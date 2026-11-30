@@ -521,13 +521,13 @@ hiding a card changes or blanks a sibling card
 Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",the last step restores the card,VCST-6078 · Archetype:SILENT · Technique:EP | Behavior chain V8 · BL-SR-031 re-based (a hidden STAT card no longer queries) · Technique:EP,Draft
 ORD-DASH-017,Dashboard — offline or failed requests show a per-card message and no global error toast,Orders > Account dashboard > Live data,Medium,BL-UI-003,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
-Buyer {{USER_EMAIL}}. The failure is injected by aborting the /graphql requests (devtools network interception), because a real offline reload cannot load the single-page app at all; the dashboard is reached by IN-APP navigation while the requests are blocked (the way the discovery lane exercised slow and offline states). Offline/failed data shows a per-card error and a block error - never a page-wide toast that blames the server (ECL-7.x).",buyer={{USER_EMAIL}},"[NAV] {{FRONT_URL}}/account/orders
+Buyer {{USER_EMAIL}}. The failure is injected by aborting the /graphql requests (`page.route` abort — browser-rules.md §Simulation recipes), because a real offline reload cannot load the single-page app at all; the dashboard is reached by IN-APP navigation while the requests are blocked (the way the discovery lane exercised slow and offline states). Offline/failed data shows a per-card error and a block error - never a page-wide toast that blames the server (ECL-7.x).",buyer={{USER_EMAIL}},"[NAV] {{FRONT_URL}}/account/orders
 [WAIT] the orders page has rendered
-[SETUP] abort every /graphql request of the tab
+[SETUP] abort every /graphql request of the tab (`page.route` — browser-rules.md §Simulation recipes)
 [ACT] click the sidebar link 'Dashboard'
 [WAIT] the dashboard has settled
 [KEY] record the text on each of the four cards (CARD_ERR_*), the text of 'My recent orders' (LIST_ERR), the presence of a toast or banner (TOAST) and whether the sidebar and header still work
-[SETUP] stop aborting /graphql requests
+[SETUP] stop aborting /graphql requests (`page.unroute`)
 [ACT] click the sidebar link 'Orders'
 [WAIT] the orders page has rendered
 [ACT] click the sidebar link 'Dashboard'
@@ -542,7 +542,7 @@ no recovery after the connection returns
 Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql other than the injected failure",stop request interception,VCST-6078 · Archetype:FALLBACK · Technique:EG | Probe:UIP-NET · BL-UI-003 · Technique:EG,Draft
 ORD-DASH-018,"Dashboard layout — a failed save keeps the draft, announces it and returns focus to Save",Orders > Account dashboard > Live data,Medium,BL-A11Y-004,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:BD_LAYOUT]
-Buyer @td(BD_LAYOUT.email) (password NAME in @td(BD_LAYOUT.passwordVar); the one seeded buyer whose layout cases may change, reset by every seed:buyer-dashboard run). Only the SaveLayout request is failed (network interception) while the layout READ works, because a failed read disables editing altogether (see the failed-read case). On a failed Save the draft stays, the edit bar shows an alert, a live region announces it, focus goes back to Save only if it was left there (A-F15) and no global toast appears.",buyer=@td(BD_LAYOUT.email),"[SETUP] normalise the saved layout of this buyer so the case starts from the defaults
+Buyer @td(BD_LAYOUT.email) (password NAME in @td(BD_LAYOUT.passwordVar); the one seeded buyer whose layout cases may change, reset by every seed:buyer-dashboard run). Only the SaveLayout request is failed (abort that operation with `page.route` — browser-rules.md §Simulation recipes) while the layout READ works, because a failed read disables editing altogether (see the failed-read case). On a failed Save the draft stays, the edit bar shows an alert, a live region announces it, focus goes back to Save only if it was left there (A-F15) and no global toast appears.",buyer=@td(BD_LAYOUT.email),"[SETUP] normalise the saved layout of this buyer so the case starts from the defaults
 [NAV] {{FRONT_URL}}/account/dashboard
 [WAIT] the page has rendered
 [ACT] press 'Edit layout'
@@ -619,7 +619,7 @@ Buyer @td(BD_LAYOUT.email) (password NAME in @td(BD_LAYOUT.passwordVar); the one
 [WAIT] the page leaves edit mode and the four cards and 'My recent orders' show the default layout
 [NAV] {{FRONT_URL}}/account/dashboard
 [WAIT] the page has rendered
-[ACT] run the axe-core scan (wcag2a, wcag2aa, wcag22aa) on the dashboard in view mode
+[ACT] run the axe-core scan (wcag2a, wcag2aa, wcag22aa) on the dashboard in view mode (`axeRunSnippet()` through `browser_evaluate`)
 [WAIT] the scan returns
 [KEY] record the violations (AXE_VIEW)
 [KEY] press Tab until 'Edit layout' has focus
@@ -841,7 +841,7 @@ Buyer @td(BD_LAYOUT.email) (password NAME in @td(BD_LAYOUT.passwordVar); the one
 [ACT] press 'Save layout'
 [WAIT] the page leaves edit mode and the four cards and 'My recent orders' show the default layout
 [NAV] {{FRONT_URL}}/account/orders
-[SETUP] abort the next GetLayout request only
+[SETUP] abort the next GetLayout request only (`page.route`, fail-once — browser-rules.md §Simulation recipes)
 [ACT] click the sidebar link 'Dashboard'
 [WAIT] the dashboard has settled
 [KEY] record the alert text (ALERT), the state of the 'Edit layout' control (EDIT_STATE), the cards and the list rendered (RENDERED) and whether a global toast appeared (TOAST)
@@ -855,12 +855,12 @@ Buyer @td(BD_LAYOUT.email) (password NAME in @td(BD_LAYOUT.passwordVar); the one
 [STATE] EDIT_STATE_AFTER is enabled after the read succeeds again {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql other than the GetLayout request this case aborts (the injected failure)","editing stays enabled so the next Save overwrites the stored layout with the defaults
 the dashboard blanks because the layout failed
-Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql other than the injected failure",stop request interception,VCST-6078 · Archetype:FALLBACK · Technique:EG | PENDING-A C34 · Behavior chain V8 · BL-SR-026 / BL-A11Y-004 (ported) · Technique:EG,Draft
+Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql other than the injected failure",stop the interception (`page.unroute`),VCST-6078 · Archetype:FALLBACK · Technique:EG | PENDING-A C34 · Behavior chain V8 · BL-SR-026 / BL-A11Y-004 (ported) · Technique:EG,Draft
 ORD-DASH-028,Dashboard — the loading skeleton has the height of the loaded content so nothing shifts on arrival,Orders > Account dashboard > Live data,Medium,BL-UI-001,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 Buyer {{USER_EMAIL}}. PENDING-A condition C44 resolved here (finding A-F14, fixed in cf4ea491): on a slow network the 'My recent orders' skeleton draws the same number of rows as the list will show, so the block does not shrink and the 'Edit layout' control does not move when data arrives. The slow network is CDP throttling (slow3g) reached by IN-APP navigation, because a full slow reload exceeds the budget.",buyer={{USER_EMAIL}},"[NAV] {{FRONT_URL}}/account/orders
 [WAIT] the orders page has rendered
-[THROTTLE] slow3g
+[THROTTLE] slow3g (CDP `Network.emulateNetworkConditions` — browser-rules.md §Simulation recipes)
 [ACT] click the sidebar link 'Dashboard'
 [WAIT] the skeleton is visible
 [SNAP] before = 'My recent orders' block and the 'Edit layout' control

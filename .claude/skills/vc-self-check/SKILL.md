@@ -181,8 +181,8 @@ For each span in the analysis set:
    - **evidence**: the signal counts / struggle list (+ delegated agent, if any) + a
      transcript reference (line/turn), no dumps.
    - **root-cause hypothesis**: one or two sentences.
-   - **proposed fix**: a concrete plugin file (and line/area if known) — e.g. "extend
-     `ALLOWED_PATTERNS` in `hooks/enforce-real-user.mjs`", "trim the bug report per
+   - **proposed fix**: a concrete plugin file (and line/area if known) — e.g. "tighten
+     a pattern in a `hooks/` script", "trim the bug report per
      `reports.md` §4", "`/qa-fix` ended without a PR or a BAIL — its Step-N should force
      one of the two terminal states".
 

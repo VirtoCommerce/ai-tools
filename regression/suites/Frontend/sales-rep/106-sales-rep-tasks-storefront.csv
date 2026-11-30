@@ -307,12 +307,12 @@ The task fixture is wall-clock relative and decays at local midnight: re-seed th
 [ACT] click the row action of {{yankee}} (Reopen) to restore it
 [WAIT] the write settles
 --- BLOCK: failed write ---
-[ACT] intercept changeSalesRepTaskStatus requests
-[ACT] respond to the intercepted request with a server error
+[ACT] intercept changeSalesRepTaskStatus requests (`page.route` on that operation — browser-rules.md §Simulation recipes)
+[ACT] respond to the intercepted request with a server error (`r.fulfill({ status: 500, … })`)
 [ACT] click the row action of {{yankee}}
 [WAIT] the request settles
 [KEY] record the chip and action label of {{yankee}} (CHIP_FAIL, ACTION_FAIL), any visible error message or toast (ERR_TEXT) and the list status line (COUNT_FAIL)
-[ACT] remove the interception","[COUNT] REQ1 - REQ0 = 1 -- a double-click sends exactly one mutation {BL}
+[ACT] remove the interception (`page.unroute`)","[COUNT] REQ1 - REQ0 = 1 -- a double-click sends exactly one mutation {BL}
 [REL] PAYLOADS names the id of {{yankee}} only, with completed = true {BL}
 [REL] CHIPS_AFTER differs from CHIPS_BEFORE only in the row {{yankee}} (Upcoming becomes Completed); both neighbours are unchanged {SPEC}
 [REL] CHIP_FAIL is still 'Upcoming' and ACTION_FAIL is still 'Mark as complete' -- a failed write leaves the row unchanged {SPEC}

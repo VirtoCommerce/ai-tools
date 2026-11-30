@@ -106,7 +106,7 @@ ticket — what's new, how to set it up, how it works — is written by QA with
 
 ## Real-user rule (analysis agents)
 
-`ba-system-analyzer` and `ba-api-specialist` drive the live UI. The **hook-enforced real-user rule**
+`ba-system-analyzer` and `ba-api-specialist` drive the live UI. The **real-user rule**
 (`.claude/knowledge/agents/qa/shared-instructions.md` §Browser Interaction) applies in full: click/type/hover/
 scroll/wait like a customer; never `browser_evaluate` / `run_code_unsafe` / `evaluate_script` to bypass
 the UI. When describing a flow or pain point, describe what a real customer experiences — a disabled

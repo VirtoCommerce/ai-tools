@@ -409,7 +409,7 @@ SR-ACT-016,Activity Page and Both Widgets Hold Their Layout From 320 px to 1920 
 [VIEWPORT] 1920x1080
 [KEY] repeat (SW_1920, SMALL_1920)
 [VIEWPORT] 1280x900
-[ACT] zoom the page to 200%
+[ACT] zoom the page to 200% (`browser_resize` to 640 px wide — browser-rules.md §Simulation recipes)
 [WAIT] the page has settled and the controls are interactive
 [KEY] repeat on the four surfaces (SW_ZOOM, SMALL_ZOOM)
 [KEY] on every width record whether a long product name is cut to two lines with the full name on hover (CLAMP_OK) when a long name is present","[OVERFLOW] every SW_* <= its viewport width - no horizontal scroll on any surface at any width {SPEC} (BL-UI-004; checklist V-1)

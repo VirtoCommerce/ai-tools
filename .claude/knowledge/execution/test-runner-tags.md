@@ -79,13 +79,15 @@ evidence.
 | Tag | Tool |
 |-----|------|
 | `[NAV]` | `browser_navigate` |
-| `[ACT]` | `browser_click`, `browser_fill`, `browser_fill_form`, `browser_type`, `browser_select_option`, `browser_hover` |
+| `[ACT]` | `browser_click`, `browser_fill_form`, `browser_type`, `browser_select_option`, `browser_hover` |
 | `[WAIT]` | `browser_wait_for` |
 | `[ASSERT]` | `browser_snapshot` + evaluate DOM (inline checkpoint — fail immediately on miss) |
 | `[SCROLL]` | `browser_evaluate` (scroll into view) |
 | `[KEY]` | `browser_press_key` |
 
 After every `[ACT]` that triggers a state change, call `browser_console_messages` — log errors immediately.
+
+A step that simulates the environment — a failed or slow request, offline, a throttled network or CPU — runs through `browser_run_code_unsafe` (`page.route`, `setOffline`, a CDP emulation command) and names the simulation in the row's evidence; the rule and the verified recipes: [`browser-rules.md`](../agents/qa/browser-rules.md) §Simulation recipes.
 
 ## Assertion Target Tags
 
