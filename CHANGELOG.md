@@ -20,10 +20,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ### Changed
 
-- **The rule stays.** `browser-rules.md` §Browser Interaction (and the inline copy in the plugin's `shared-instructions.md`), the agent banners and the skills that cited the old hook now say: a test drives the page the way a customer does, so never forge input or force a control; scripting the page is for reading, measuring, scrolling and simulating the environment, and a simulation is named in the row's evidence. A worked simulation step (`page.route`, a CDP throttle) is in `browser-rules.md`. `enforce-secret-token` (passwords) and the tracker hooks are unchanged.
+- **The rule stays.** `browser-rules.md` §Browser Interaction (and the inline copy in the plugin's `shared-instructions.md`), the agent banners and the skills that cited the old hook now say: a test drives the page the way a customer does, so never forge input or force a control; scripting the page is for reading, measuring, scrolling and simulating the environment, and a simulation is named in the row's evidence. Verified simulation recipes (`page.route`, a CDP throttle, offline, session expiry, zoom, wheel) are in `browser-rules.md` §Simulation recipes. `enforce-secret-token` (passwords) and the tracker hooks are unchanged.
 - The case template and `test-runner-tags.md` name `browser_fill_form` / `browser_type` (there is no `browser_fill`), no longer list a `browser_evaluate` fetch for `[HTTP]`, and carry one line on declaring a simulation. `qa-frontend-expert` no longer says LCP/TTI are "not on the hook's allow-list" (there is no measurement snippet for them in the repo).
 - Backlog B-05 and B-27 are marked resolved.
 - **`vc-test` `0.19.3`:** wording only — the `ui-ux-expert` banner and the `qa-design` (`layout-defects`, `a11y-audit`), `ui-kit-class` and `wcag-accessibility-checklist` texts no longer say a hook passes or refuses a snippet.
+
+### Cases
+
+Regression suite rows that the old hook blocked, deferred or described as "hook-blocked" now run. 71 cases in 19 suites (123 cells; 62 text-only; no assertion changed except one, below). Edited as raw text, so the diff is those cells and nothing else; `suites:lint`, `td:validate`, `suites:executability:check`, `models:check`, `scope:validate`, `release:check`, `bl:lint`, `ecl:lint`, `context:check` and `npm test` pass.
+
+- **`Manual` or `Reviewed` → `Draft` (9):** `IMP-023/026/027` (`page.route` on the impersonate grant), `IMP-046` (the token replay is a curl call, not an in-page fetch), `CHK-061` (session expiry by clearing the auth cookies), `CAT-023` (Forward through `page.goForward()`), `SR-CP-047` and `SR-CP-078` (the forced layout failure and the 3 s coupons delay through `page.route`, operations and hosts as the rows already observed), `B2C-LIST-057` (the axe-core audit that a hook refusal had turned into a Lighthouse step the project's lanes cannot run; the assertion names the same axe rule ids). `Draft` because none has been re-run on the new tooling.
+- **Rewritten:** `SRCH-029` clicked by script (`bc.click(); setTimeout(history.back…)`); it now uses Playwright's own click and `goBack` / `goForward`. `CMP-056` and `CMP-008` say how the request block and the `localStorage` seed are done.
+- **A mechanism where there was only a technique (about 40 rows):** "force-fail the X request (devtools network interception)", `[THROTTLE] slow3g`, zoom 200 % / 400 %, mouse-wheel scroll, an axe scan now point at `browser-rules.md` §Simulation recipes. DevTools was never reachable on a Playwright lane, so those rows named a route the executor could not take.
+- **Stale statements removed (about 30 rows):** claims that the hook "allowlists", "refuses" or "blocks" something (`CAT-040/041/049`, `CMP-008/033-053`, `CPN-066`, the CDP-session sentence in ten `CMP-*` rows that were re-based on 2026-11-20 and no longer need one).
+- **Left as they were:** rows whose manual reason was never the hook (`FWL-050/054`, `SRCH-NEW-028`, `CFG-PDP-043-COND` are hand-run DevTools performance checks; `GA-059` tampers with the DOM on purpose and stays `Manual`), and `SRCH-026`, whose scripted router navigation is not input forgery. The ledger rows of the 11-12 Nov waves are history and are not edited: many predate the 20 Nov re-base of the cases they name.
 
 ### Notes
 

@@ -159,7 +159,7 @@ Example:
 - For fill steps: `fill 'Email': {{USER_EMAIL}}`
 - One action per line — no compound steps
 - WAIT after every ACT that triggers a state change
-- A step that simulates the environment (a failed or slow request, offline, a throttled network or CPU) is its own step before the user action that depends on it, and names the simulation in the row's evidence (run it through `browser_run_code_unsafe`); restore it in Cleanup. The real-user rule and its worked example: `.claude/knowledge/agents/qa/browser-rules.md` §Browser Interaction
+- A step that simulates the environment (a failed or slow request, offline, a throttled network or CPU) is its own step before the user action that depends on it, and names the simulation in the row's evidence (run it through `browser_run_code_unsafe`); restore it in Cleanup. The real-user rule and the verified recipes: `.claude/knowledge/agents/qa/browser-rules.md` §Simulation recipes
 
 ### Assertions
 Explicit, checkable predicates. Each on its own line, prefixed with assertion target tag.

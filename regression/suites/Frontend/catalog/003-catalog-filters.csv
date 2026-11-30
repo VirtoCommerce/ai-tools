@@ -173,7 +173,7 @@ Category page with multiple filters available","url={{FRONT_URL}}","[NAV] Naviga
 [STATE] 'Reset filters' button clears all remaining filters in one action","[NETWORK] no 4xx/5xx on each filter removal
 [CONSOLE] no TypeError or JS errors","Closing one chip removes multiple filters; product count not updating after individual close; Reset not clearing all remaining; console TypeError","none","tests/Sprint26-03/VCST-4122-reset-filters-button","Manual"
 "CAT-023","Filters - Browser Back/Forward Navigation","Catalog > Filters > Navigation","Medium","BL-CAT-003",,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Category page with filters. NOTE (triage 2026-08-05, TC-001785932...): the BACK half is agent-automatable and passes (chips/URL converge after a ~2-3s Apollo refetch settle — fold into the [WAIT] before asserting). The FORWARD half has no automatable primitive today: no browser_navigate_forward in the Playwright MCP surface, Alt+ArrowRight isn't delivered via browser_press_key, and history.forward() via browser_evaluate would violate the real-user-interaction rule. Case remains Automation_Status=Manual for a human tester; an agent run should execute BACK only and report FORWARD as blocked-by-tooling, not as a case failure.","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
+Category page with filters. NOTE (triage 2026-08-05, TC-001785932...): the BACK half is agent-automatable and passes (chips/URL converge after a ~2-3s Apollo refetch settle — fold into the [WAIT] before asserting). The FORWARD half has no browser_navigate_forward tool and Alt+ArrowRight is not delivered via browser_press_key, so it runs through browser_run_code_unsafe with `await page.goForward()`: Playwright's own history navigation, a real browser Forward (not `history.forward()` in page JS). Both halves are agent-automatable; it was Manual until 2026-11-30 and has not been re-run since.","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
 [ACT] Apply any filter value A (note the chip label)
 [WAIT] Wait for chip and URL param
 [ACT] Apply any different filter value B (note the chip label)
@@ -181,13 +181,13 @@ Category page with filters. NOTE (triage 2026-08-05, TC-001785932...): the BACK 
 [KEY] Press browser Back button
 [WAIT] Wait for filter B to be removed
 [ASSERT] Verify filter B chip is gone; filter A chip remains
-[KEY] Press browser Forward button
+[ACT] Press browser Forward button — browser_run_code_unsafe `await page.goForward()`
 [WAIT] Wait for filter B to be restored
 [ASSERT] Verify filter B chip reappears","[STATE] Browser back removes the most recently applied filter
 [STATE] Browser forward restores the filter
 [STATE] Chips sync correctly with browser history navigation
 [STATE] URL params match chip state at each step","[NETWORK] no 4xx/5xx on history navigation
-[CONSOLE] no TypeError or JS errors","Back button removes all filters instead of just the last; chips not syncing with URL state after history navigation; console TypeError","none","tests/Sprint26-03/VCST-4122-reset-filters-button","Manual"
+[CONSOLE] no TypeError or JS errors","Back button removes all filters instead of just the last; chips not syncing with URL state after history navigation; console TypeError","none","tests/Sprint26-03/VCST-4122-reset-filters-button","Draft"
 "CAT-024","Filters - Page Refresh Preserves State","Catalog > Filters > Navigation","Medium","BL-CAT-003",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Category page with filters applied","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
 [ACT] Apply multiple filters

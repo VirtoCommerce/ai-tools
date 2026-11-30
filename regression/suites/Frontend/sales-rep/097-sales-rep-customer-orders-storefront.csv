@@ -208,12 +208,12 @@ SR_REP_PRIMARY serves @td(ORG_TECHFLOW.platform_id).","rep=@td(SR_REP_PRIMARY.em
 [NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5733 · Archetype:LIFECYCLE · Technique:ST | Promoted: REG-2026-09-02-2055 (2026-09-03) | Behavior:sr.customer-orders.url-restore,Automated
 SR-CO-015,A failed or slow facet request leaves the filter drawer honest rather than empty or stale,Sales Rep > Customer Orders > Storefront,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]
-SR_REP_PRIMARY serves at least two customers with different order-status histories (@td(ORG_TECHFLOW.platform_id) and @td(ORG_ACME.platform_id)). Network interception is available to throttle/block the facet request (modern-web-attack-surface.md UIP-NET mechanics).",rep=@td(SR_REP_PRIMARY.email),"[NAV] {{FRONT_URL}}/company/my-customers/@td(ORG_TECHFLOW.platform_id)/orders
+SR_REP_PRIMARY serves at least two customers with different order-status histories (@td(ORG_TECHFLOW.platform_id) and @td(ORG_ACME.platform_id)). Network interception is available to throttle/block the facet request (`browser_run_code_unsafe` `page.route`, browser-rules.md §Simulation recipes) (modern-web-attack-surface.md UIP-NET mechanics).",rep=@td(SR_REP_PRIMARY.email),"[NAV] {{FRONT_URL}}/company/my-customers/@td(ORG_TECHFLOW.platform_id)/orders
 [WAIT] the filters drawer's status option list has loaded
 [ACT] open the filters drawer
 [KEY] record the offered status options and their counts
 [NAV] {{FRONT_URL}}/company/my-customers/@td(ORG_ACME.platform_id)/orders
-[ACT] block or throttle the facet/status-options request before opening the filters drawer
+[ACT] block or throttle the facet/status-options request before opening the filters drawer (`page.route` abort or delay — browser-rules.md §Simulation recipes)
 [ACT] open the filters drawer
 [WAIT] the drawer settles into whatever state the blocked/slow request produces","[STATE] the drawer opened on @td(ORG_ACME.platform_id)'s list does not silently keep showing @td(ORG_TECHFLOW.platform_id)'s prior status options and counts -- it either shows Acme's own options or visibly indicates the facet data is loading/unavailable {OBSERVED}
 [DOM] when the facet request is blocked or slow, the drawer's status-option list area shows a skeleton/spinner element or an inline error-message element -- not the previous org's option list with no loading/error indicator present {HYPOTHESIS}
@@ -233,7 +233,7 @@ SR-CO-016,The filters drawer is usable at 375px and meets WCAG 2.2 AA for keyboa
 [ACT] open the filters drawer
 [SNAP] filters drawer open at 1920px
 [PROBE:ALIGN] measure the drawer's control alignment against the 375px capture
-[ACT] run an axe-core scan against the open drawer at both viewports","[SHIFT] no unexpected layout shift occurs while the drawer opens at either viewport {BL}
+[ACT] run an axe-core scan against the open drawer at both viewports (`axeRunSnippet()` through `browser_evaluate` — browser-rules.md §Simulation recipes)","[SHIFT] no unexpected layout shift occurs while the drawer opens at either viewport {BL}
 [TOUCH] every interactive control in the drawer (checkboxes, Apply, Reset, date inputs) measures at least 24x24px at 375px (WCAG 2.2 SC 2.5.8) {BL}
 [OVERFLOW] the Apply and Reset buttons are fully contained within the visible viewport at 375px -- neither is clipped nor requires horizontal scroll to reach {BL}
 [SPACING] the measured gap between adjacent status checkboxes matches a value in SPACING_GRID_PX (scripts/lib/design-tokens.generated.ts) rather than an ad hoc value -- the constant is named, never a transcribed number {OBSERVED}
@@ -293,9 +293,9 @@ SR-CO-021,"Sales Rep customer-orders list — a dependency is blocked, slow, 500
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]",,"[NAV] {{FRONT_URL}}/company/customer-orders
 [WAIT] the orders grid has rendered
 [KEY] record the rendered order-number row set (BASELINE_ROWS)
-[ACT] block the SalesRepCustomerOrders GraphQL operation before it resolves
+[ACT] block the SalesRepCustomerOrders GraphQL operation before it resolves (abort it with `page.route` — browser-rules.md §Simulation recipes)
 [WAIT] the page settles into its response to the blocked request
-[ACT] unblock the request
+[ACT] unblock the request (`page.unroute`)
 [ACT] override its response to return HTTP 500 with an empty body
 [ACT] reload the page
 [WAIT] the page settles
@@ -318,9 +318,9 @@ This surface has no credential fields; the relevant autofill/paste targets are t
 [NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5733 · Archetype:SILENT · Technique:EG | Promoted: REG-2026-09-02-2055 (2026-09-03),Automated
 SR-CO-023,"Sales Rep customer-orders list — zoom 200–400%, reduced motion, dark mode, print",Sales Rep > Customer Orders > Storefront,High,BL-UI-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]",,"[NAV] {{FRONT_URL}}/company/customer-orders
-[VIEWPORT] zoom 200%
+[VIEWPORT] zoom 200% (`browser_resize` to 640 px wide — browser-rules.md §Simulation recipes)
 [SNAP] customer-orders grid at 200% zoom
-[VIEWPORT] zoom 400%
+[VIEWPORT] zoom 400% (`browser_resize` to 320 px wide — browser-rules.md §Simulation recipes)
 [SNAP] customer-orders grid at 400% zoom
 [ACT] emulate prefers-reduced-motion: reduce
 [ACT] emulate prefers-color-scheme: dark
