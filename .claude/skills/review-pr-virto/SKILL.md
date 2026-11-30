@@ -120,8 +120,9 @@ every finding that depended on it as unverified.
 | "Decompiling is only my fallback" | It is not a fallback at all. See above. |
 | "I'll mark it unverified if time runs out" | Fine for the finding — and it still does not license reading source by another route without asking. |
 
-**Installing Serena** (per machine): the recipe and its check are `docs/onboarding.md` §Serena. Then
-activate each repository's local clone as a Serena project before navigating it.
+**Installing Serena** (per machine; needs `uv`/`uvx`): `/plugin install serena@claude-plugins-official`,
+restart Claude Code, check `claude mcp list` shows it Connected. Then activate each repository's local
+clone as a Serena project before navigating it.
 
 ## Severity scale
 

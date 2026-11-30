@@ -126,7 +126,6 @@ one password, `MASTER_PASSWORD` — the `master` of `test-accounts.local.json` (
 
 - **Node.js 18+**, **Git**, **GitHub CLI** (`gh`), and Claude Code (desktop app, CLI, or an IDE extension: VS Code + [extension](https://marketplace.visualstudio.com/items?itemName=anthropic.claude-code), Cursor, Windsurf).
 - From your team lead: **QA env credentials** (URLs + admin/test users), a **GitHub PAT** and **Jira** access (both stored in vc-secrets by `/project-init`), **payment test cards**; an **Anthropic API key** only for the headless `ci/` pipelines. BrowserStack is optional.
-- **Serena** (optional, whole-team semantic code-navigation MCP): enabled in the tracked `.claude/settings.json` (a no-op until installed **per machine**). Needs `uv`/`uvx` on PATH. Install: `/plugin marketplace add anthropics/claude-plugins-official` → `/plugin install serena@claude-plugins-official`, then restart Claude Code. Speeds up `/qa-fix` symbol navigation/editing. See `docs/onboarding.md` §Serena.
 
 ### Configuration
 
@@ -262,7 +261,7 @@ ai-tools/
 └── config.js             # vc-qa: Layered env loader (TEST_ENV-keyed)
 ```
 
-**Gitignored:** `.env`, `.env.local`, `test-accounts.local.json`, `.mcp.json`, `results/`, `.newman-run/`, `.fix-workspace/`, `.vc-fix/`, `project-profile.json`, `.claude/settings.local.json`. (`ci/` and `.github/` are tracked and ship.) `.claude/settings.json` is tracked — the shared project config (hooks + `enabledPlugins`, incl. Serena).
+**Gitignored:** `.env`, `.env.local`, `test-accounts.local.json`, `.mcp.json`, `results/`, `.newman-run/`, `.fix-workspace/`, `.vc-fix/`, `project-profile.json`, `.claude/settings.local.json`. (`ci/` and `.github/` are tracked and ship.) `.claude/settings.json` is tracked — the shared project config (hooks + `enabledPlugins`).
 
 ### Regression Suites
 

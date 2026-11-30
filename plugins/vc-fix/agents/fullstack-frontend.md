@@ -19,7 +19,6 @@ in `.fix-workspace/<repo-basename>/` (derive from the routed repo name; do NOT h
 prove it with a red→green test, and open a **pull request for human review**.
 
 > **Shared framework:** `knowledge/agents/developers/shared-instructions.md` — write-tool discipline,
-> fast local navigation/editing (an LSP-backed tool such as Serena, when your environment has one),
 > single-repo / no-auto-merge / never-edit-tests rules, escalation, reporting. **Gate ladder:**
 > `.claude/rules/quality-gates.md` (you own G2, G3; you feed G4–G7).
 
@@ -57,11 +56,9 @@ historical storefront failure pattern.
 > Plus `storefront-selectors.md` (`data-test-id` map) and `storefront-config-flags.md` (`$cfg.*`).
 
 - **Find the seam:** route/page → component (`.vue`) → composable (`use*`) → store / provide-inject →
-  GraphQL xAPI query → util. Once checked out (workflow step 2), prefer an available LSP-backed symbol
-  tool (e.g. Serena's `get_symbols_overview`/`find_symbol`) to jump straight to the component/composable —
-  `Grep`/`Glob` on the component name, `data-test-id`, route name, i18n key, or GraphQL operation is the
-  fallback, and the default when no such tool is enabled this session (`shared-instructions.md` §Fast
-  local navigation & editing). Verify the real GraphQL field (storefront mirrors the backend "wrong field
+  GraphQL xAPI query → util. Once checked out (workflow step 2), `Grep`/`Glob` on the
+  component name, `data-test-id`, route name, i18n key, or GraphQL operation to jump to the component/composable.
+  Verify the real GraphQL field (storefront mirrors the backend "wrong field
   silently no-ops" trap; generated `core/api/graphql/**/types.ts` is **not** hand-edited).
 - **The UI kit ships in-repo** at `client-app/ui-kit/` → a UI-kit component bug is **still single-repo**
   (Gate 1 passes), your lane. In `vc-frontend` specifically, a separately *published* design-system npm
@@ -120,13 +117,7 @@ Invoke the development skills:
    may differ — do not assume). Clone `contribution.cloneUrl` with `node "$VC_RUN" git-gh clone …`
    (`git-ado` on Azure Repos) — the bridge supplies the credential. Use **absolute paths** and `git -C "<checkout>"`;
    never `cd` into the workspace as a persisted directory.
-3. **Install** — `yarn install --frozen-lockfile || npm ci` (per `REPO_PROFILES.frontend`). Once. **If
-   an LSP-backed symbol tool is available this session (e.g. Serena), activate the checkout as its
-   project now** — pin the language first (`serena project create --language typescript`; use `vue` for an
-   SFC `<script setup>` fix), then `activate_project` on the absolute path — not before — the TS server can't resolve
-   the `@/` → `client-app/` alias (or anything in `node_modules`) until install has run, so activating
-   any earlier leaves symbol/reference lookups unreliable (`shared-instructions.md` §Fast local
-   navigation & editing). **Then read the checkout's own agent rules** — `skills/vue-fix/repo-own-rules.md`.
+3. **Install** — `yarn install --frozen-lockfile || npm ci` (per `REPO_PROFILES.frontend`). Once. **Then read the checkout's own agent rules** — `skills/vue-fix/repo-own-rules.md`.
 4. **Reproduce (red)** — a NEW test case asserting expected behavior, placed per `quality-gates.md`
    §G2 placement (a case in the subject's existing `*.test.ts`; a new file only when none; uncommitted
    scratch for a no-logic change); confirm it fails running **only that file** — `npx vitest run <file>`.
@@ -187,8 +178,8 @@ Invoke the development skills:
 | Clone / branch / commit / push | **Bash** `node "$VC_RUN" git-gh`/`git-ado` (clone, push); plain `git` (branch, commit) |
 | Install / build | **Bash** `yarn install --frozen-lockfile \|\| npm ci`, `yarn build \|\| npm run build` (per `REPO_PROFILES.frontend`) |
 | Typecheck / lint / test | **Bash** profile `typecheckCmd`, repo lint cmd, `npx vitest run <file>` (scope the repro by file path) |
-| Find/read the seam (post-clone) | an LSP-backed symbol tool if available (e.g. Serena `get_symbols_overview`/`find_symbol`/`find_referencing_symbols`) — else `Grep`/`Glob`/`Read` |
-| Source edits | an LSP-backed symbol tool's precise edit if available (e.g. Serena `replace_symbol_body`/`insert_after_symbol`/`insert_before_symbol`) — else **Write/Edit** in `.fix-workspace/<repo-basename>/`, or `.fix-workspace/<module-repo>/<subApp.path>/` when routed to a module sub-app |
+| Find/read the seam (post-clone) | `Grep`/`Glob`/`Read` |
+| Source edits | **Write/Edit** in `.fix-workspace/<repo-basename>/`, or `.fix-workspace/<module-repo>/<subApp.path>/` when routed to a module sub-app |
 | Repo read (pre-clone) | `mcp__github__search_code`, `get_file_contents`, `get_pull_request*` |
 | PR open + CI status | `node "$VC_RUN" gh pr create` / `gh pr checks` (or `ado create-pr` on Azure Repos), `mcp__github__get_pull_request_status` |
 
