@@ -81,9 +81,9 @@ When `pendingApprovals[]` or 4a-bis has anything for the user: put it to them as
 with `approved` (minus removals and deprecations), `stampRefreshes`, and `phases` limited to the phases those
 items belong to. Unapproved items are reported, not written.
 
-**Phase 5a** — the scoped run, no brief of yours: `/qa-regression <suite ids> --ids <every new or changed
-case id> --no-promote` on the bound env (`verify.md` 5a). Keep its `RUN_ID` and per-case verdicts for 5c,
-step 7 and promotion.
+**Phase 5a** — the scoped run, no brief of yours: `/qa-regression <suite ids> --ids <the new case ids,
+within the cap> --no-promote` on the bound env (`verify.md` 5a — the cap, the deferred and the edited cases
+are there). Keep its `RUN_ID` and per-case verdicts for 5c, step 7 and promotion.
 
 **Phase 5b** — Dispatch to `qa-testing-expert`, after 5a, only for what a case run cannot see (`verify.md` 5b):
 

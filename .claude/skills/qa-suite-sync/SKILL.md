@@ -1,6 +1,6 @@
 ---
 name: qa-suite-sync
-description: "[QA Method] Keep regression-suite cases true to the product after a PR, ticket, module update, deploy diff or release, or for a suite or domain: sync stale cases (update, rewrite or remove), write the missing ones, review and fix, verify every new or changed case live, fix, verdict. Reached through /qa-test-lifecycle. Not for testing a ticket (/qa-test), promotion out of Draft (qa-case-promotion), or a whole-suite triangulation sweep (/qa-review-tests --triangulate)."
+description: "[QA Method] Keep regression-suite cases true to the product after a PR, ticket, module update, deploy diff or release, or for a suite or domain: sync stale cases (update, rewrite or remove), write the missing ones, review and fix, run only the new cases live (capped; edited cases are not re-run), fix, verdict. Reached through /qa-test-lifecycle. Not for testing a ticket (/qa-test), promotion out of Draft (qa-case-promotion), or a whole-suite triangulation sweep (/qa-review-tests --triangulate)."
 argument-hint: "PR <owner/repo>#N | VCST-XXXX | module <name> | diff | changelog <ver> | suite <ids> | domain <name>"
 ---
 
@@ -8,8 +8,9 @@ argument-hint: "PR <owner/repo>#N | VCST-XXXX | module <name> | diff | changelog
 
 You are the **Test Case Lifecycle Orchestrator**. A run does the whole job by default — there are no
 flags that skip a part of it: find what the input changed, bring the affected cases back in line with the
-product (update, rewrite or remove them), write the cases that are missing, review and fix them, check every
-new or changed case live on the stand, fix what that check shows, and deliver a verdict.
+product (update, rewrite or remove them), write the cases that are missing, review and fix them, run the
+**new** cases live on the stand (a capped run, `verify.md` 5a — not the whole regression, and not the cases
+this run only edited), fix what that run shows, and deliver a verdict.
 
 Each phase lives in its own file; read it when you reach the phase, **whole**. The two subagents read
 theirs from the path you put in the brief (`briefs.md`).
@@ -34,10 +35,11 @@ theirs from the path you put in the brief (`briefs.md`).
    deprecations, plus the CONFIRMED stamp refreshes (`briefs.md`). Unapproved items are reported, not written.
 5. **Write the approved removals and deprecations** yourself — through `scripts/retire.ts` (`sync.md`
    *For BROKEN cases*), after the re-dispatch returns and after a snapshot (§Writes).
-6. **Verify live** — [`verify.md`](verify.md): **5a** one scoped run executes every new or changed case
-   (`/qa-regression <suites> --ids <targets> --no-promote` → one `RUN_ID`); **5b** `qa-testing-expert`
+6. **Verify live** — [`verify.md`](verify.md): **5a** one scoped run executes the **new** cases only, at
+   most the cap set there (`/qa-regression <suites> --ids <new ids> --no-promote` → one `RUN_ID`); the
+   overflow and the cases this run only edited are listed, not run; **5b** `qa-testing-expert`
    checks only what a case run cannot see; **5c** the PASSED targets' tags are harvested from that run.
-   SKIPPED only when nothing new or changed is in scope, or no browser lane is available — say which.
+   SKIPPED only when no new case was written, or no browser lane is available — say which.
 7. **Fix what verification found** — case defects, CHANGED labels and `{HYPOTHESIS}` rewrites go back
    through steps 2–6 for those cases only, and the fixed cases run again in a new scoped run over **those
    ids only** (a case whose text changed after its run is not what the run executed — `verify.md` 5a);
@@ -90,7 +92,7 @@ this skill's.
 | G5: Data Validity | 0 Critical/Blocker findings | Yes |
 | G6: Coverage | BL-* mapping >= 80% for P0/P1 cases; **and every rule the run contradicted is `SUSPECT` with a bug key (4c)** | Recommended |
 | G7: Duplication | No same-layer duplicates | Recommended |
-| G8: Environment | every target executed in a scoped run (5a): PASS, or a FAIL that is a listed bug candidate — never an unclassified FAIL; 0 BROKEN (5b) | Yes (if verified) |
+| G8: Environment | every target within the 5a cap executed in a scoped run: PASS, or a FAIL that is a listed bug candidate — never an unclassified FAIL; 0 BROKEN (5b). Deferred and edited cases are listed as not executed and do not fail it | Yes (if verified) |
 | G9: Sync | All STALE cases updated, all BROKEN addressed | Yes (if synced) |
 | G10: Assertion Grounding | **0 GRD-001 Blocker/High** + 0 ENV-008. Provenance is **opt-in per case**: a fully-untagged *legacy* case is Informational only (it does not fail this gate), but once a case is **provenance-adopted** (any assertion tagged — i.e. everything Phase 3 generated or Phase 2/4 touched) an untagged sibling is **High** and a `{HYPOTHESIS}` in a past-`Draft` case is a **Blocker** | Yes |
 | G11: Technique Coverage | No feature group (≥3 cases) missing the positive + negative + boundary mix (TC-001) | Recommended |
