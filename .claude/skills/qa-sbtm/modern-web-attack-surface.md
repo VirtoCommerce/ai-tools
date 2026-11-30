@@ -62,7 +62,7 @@ All probes run via the MCP servers already wired into this repo:
 - **Playwright MCP** (`mcp__playwright-chrome__*` / `playwright-firefox` / `playwright-edge`) — for cross-browser execution, programmatic clicks, evaluate-in-page.
 - **Browser DevTools UI** (manual) — when the MCPs don't expose the surface (e.g., direct edit of a cookie value, DevTools Sensors panel).
 
-Where a probe uses a specific MCP tool, the example is given inline. Every `evaluate_script` / `browser_evaluate` payload carries `/* @exploratory: <probe> — <reason> */` — a label, not a permission: it marks the call as a deliberate tamper, so the finding is read as server/API-layer. A finding from a probe is a server/API-layer finding, never a UI defect.
+Where a probe uses a specific MCP tool, the example is given inline. Every `evaluate_script` / `browser_evaluate` payload carries `/* @exploratory: <probe> — <reason> */` — it silences the `warn-forged-input` warning and marks the call as a deliberate tamper, so the finding is read as server/API-layer. A finding from a probe is a server/API-layer finding, never a UI defect.
 
 ---
 

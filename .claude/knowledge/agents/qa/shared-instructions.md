@@ -116,7 +116,7 @@ Each check's detail and commands: [`live-verification.md`](live-verification.md)
 Drive the browser like a customer: click, type, hover, scroll, wait, use Enter/Tab/Escape; never inject a
 URL to skip steps unless the test targets direct navigation; on mobile (≤500 px) open the hamburger before
 calling a control missing. `browser_evaluate` / `run_code_unsafe` / `evaluate_script` are for reading, measuring, scrolling and simulating the
-environment (a failed or slow request, offline, a throttled network or CPU), never to forge input or force a control — no hook enforces this. Only the Playwright lanes may be used
+environment (a failed or slow request, offline, a throttled network or CPU), never to forge input or force a control — `hooks/warn-forged-input.mjs` warns about it, it does not block. Only the Playwright lanes may be used
 (`.claude/rules/vc-browser.md`). **Passwords:** type the key's NAME with the env (`ORG_USER_PASSWORD_<ENV>`,
 or `MASTER_PASSWORD` on a master stand), never `{{NAME}}` — a miss is silent. The rule's detail, password check,
 the anti-example: [`browser-rules.md`](browser-rules.md).

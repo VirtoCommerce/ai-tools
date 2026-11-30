@@ -8,24 +8,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## The real-user hook is removed — `vc-fix` `0.20.0`, `vc-test` `0.19.3` — 2026-11-30
+## The real-user hook stops blocking and only warns — `vc-fix` `0.20.0`, `vc-test` `0.19.3` — 2026-11-30
 
 ### Removed
 
-- **`enforce-real-user`** (`.claude/hooks/` and `plugins/vc-fix/hooks/`, and its registration in `.claude/settings.json` and `hooks.json`). It refused a scroll, a throttled network or CPU, a failed or slow request and any mouse choreography, all of which cases legitimately need; every case it refused ended `BLOCKED / TEST_DEFECT` (85 ledger rows, sprint-26-22 to stable-16, each resolved as "give the case a `.spec` twin"), and the open backlog items B-05 and B-27 were its cost. Keeping it meant keeping a regex allow-list of read-only snippets that every new probe had to be added to, in two copies that drifted. The sentinels it read (`@allow-eval`, `@simulate`) are read by nothing now; `@exploratory` stays as a label that marks a deliberate tamper, so its finding is read as server/API-layer.
+- **`enforce-real-user`**, the blocking hook (`.claude/hooks/` and `plugins/vc-fix/hooks/`, and its registration in `.claude/settings.json` and `hooks.json`). It refused a scroll, a throttled network or CPU, a failed or slow request and any mouse choreography, all of which cases legitimately need; every case it refused ended `BLOCKED / TEST_DEFECT` (85 ledger rows, sprint-26-22 to stable-16, each resolved as "give the case a `.spec` twin"), and the open backlog items B-05 and B-27 were its cost. Keeping it meant a regex allow-list that every new read-only probe had to be added to, in two copies that drifted. The sentinels it read (`@allow-eval`, `@simulate`) are read by nothing now.
+
+### Added
+
+- **`warn-forged-input`** (`.claude/hooks/` and `plugins/vc-fix/hooks/`, registered on `browser_evaluate` / `browser_run_code_unsafe` / `evaluate_script`). It keeps the one thing the old hook protected — a real user cannot click a disabled control, so a result obtained by forging the click proves nothing about the UI (the VCST-5100 lesson) — and drops the rest. It **warns and never blocks**: the call proceeds, and the warning rides `hookSpecificOutput.additionalContext` (a system reminder next to the tool result; `systemMessage` is user-only and stderr at exit 0 reaches nobody) plus a one-line `systemMessage` for the operator. It flags only input a user's hands cannot produce: a scripted `.click()` / `.submit()`, `dispatchEvent` or a synthetic event, removing `disabled` / `readonly`, setting `.value` / `.checked`, and `force: true`. Reads, measurement, scrolling, request interception, throttling and Playwright's own locator clicks and fills are never flagged; in `run_code` only the arguments of `evaluate`-family calls are searched for page-JS patterns. `/* @exploratory: <probe> — <reason> */` silences it for a deliberate tamper. Fails open.
 
 ### Changed
 
-- **The rule stays, as guidance.** `browser-rules.md` §Browser Interaction (and the inline copy in the plugin's `shared-instructions.md`), the agent banners and the skills that cited the hook now say: a test drives the page the way a customer does, so never forge input or force a control; scripting the page is for reading, measuring, scrolling and simulating the environment, and a simulation is named in the row's evidence. A worked simulation step (`page.route`, a CDP throttle) is in `browser-rules.md`. `enforce-secret-token` (passwords) and the tracker hooks are unchanged.
+- **The rule stays.** `browser-rules.md` §Browser Interaction (and the inline copy in the plugin's `shared-instructions.md`), the agent banners and the skills that cited the old hook now say: a test drives the page the way a customer does, so never forge input or force a control; scripting the page is for reading, measuring, scrolling and simulating the environment, and a simulation is named in the row's evidence. A worked simulation step (`page.route`, a CDP throttle) is in `browser-rules.md`. `enforce-secret-token` (passwords) and the tracker hooks are unchanged.
 - The case template and `test-runner-tags.md` name `browser_fill_form` / `browser_type` (there is no `browser_fill`), no longer list a `browser_evaluate` fetch for `[HTTP]`, and carry one line on declaring a simulation. `qa-frontend-expert` no longer says LCP/TTI are "not on the hook's allow-list" (there is no measurement snippet for them in the repo).
 - Backlog B-05 and B-27 are marked resolved.
-- **`vc-test` `0.19.3`:** wording only — the `ui-ux-expert` banner and the `qa-design` (`layout-defects`, `a11y-audit`), `ui-kit-class` and `wcag-accessibility-checklist` texts no longer say the hook passes or refuses a snippet.
+- **`vc-test` `0.19.3`:** wording only — the `ui-ux-expert` banner and the `qa-design` (`layout-defects`, `a11y-audit`), `ui-kit-class` and `wcag-accessibility-checklist` texts no longer say a hook passes or refuses a snippet.
 
 ### Notes
 
-- **A client still on `vc-fix` < 0.20.0 keeps the old hook until it updates.** The self-diagnostics collector (`session-telemetry.mjs`, `skill-expectations.md`) still classes that hook's message as `policy_block`; it is left as it is for that reason.
-- **What is given up:** a mechanical stop for an agent that forces a disabled control and files the result as a bug (the VCST-5100 lesson). That check is now the prose rule above and the reviewer's.
-- `enforce-real-user.mjs` and the comments in `scripts/lib/measure-layout.ts` (generated into the `vc-test` bundle) that name it were not rewritten: the comments are stale but inert.
+- **A client still on `vc-fix` < 0.20.0 keeps the old blocking hook until it updates.** The self-diagnostics collector (`session-telemetry.mjs`, `skill-expectations.md`) still classes that hook's message as `policy_block`; it is left as it is for that reason.
+- **What is given up:** the hard stop. A forged input is flagged, not prevented, and the warning is only as good as the agent's reading of it. That the model sees `additionalContext` of a `PreToolUse` hook rests on the Claude Code hooks reference; it was not observed end to end in a live session when this was written.
+- `scripts/lib/measure-layout.ts` (generated into the `vc-test` bundle) still names the removed hook in two comments; they are stale but inert.
 
 ---
 
