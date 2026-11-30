@@ -84,7 +84,7 @@ them only on the user's explicit ask, and the review does not need them.
 
 ## Reading the code
 
-The subject is YAML, scripts and what they call. Sources, in order:
+There is no Serena step; the subject is YAML, scripts and what they call. Sources, in order:
 
 - **The worktree** (Steps 1–2) for every file the PR adds or changes, and for the rest of the repository
   at the PR head — the lead lists them with `Glob` (never `ls`/`find`, a prompt); a helper gets paths.
