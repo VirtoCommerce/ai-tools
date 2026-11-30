@@ -3,8 +3,8 @@
   "_meta": {
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
-    "generated": "2026-11-26",
-    "totalSuites": 187,
+    "generated": "2026-11-30",
+    "totalSuites": 190,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
       "purchase-flow",
@@ -2548,7 +2548,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 40,
+      "testCount": 46,
       "estimatedMinutes": 28,
       "agent": "qa-backend-expert",
       "tags": [
@@ -2563,7 +2563,13 @@
       ],
       "envRiskGate": "staging",
       "customerApplicability": "reference",
-      "clickDriven": true
+      "clickDriven": true,
+      "lanes": {
+        "machine": 15,
+        "browser": 17,
+        "manual": 1,
+        "deprecated": 13
+      }
     },
     {
       "id": "068",
@@ -2619,7 +2625,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 51,
+      "testCount": 57,
       "estimatedMinutes": 36,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2630,7 +2636,13 @@
         "sprint"
       ],
       "customerApplicability": "reference",
-      "clickDriven": true
+      "clickDriven": true,
+      "lanes": {
+        "machine": 2,
+        "browser": 37,
+        "manual": 15,
+        "deprecated": 3
+      }
     },
     {
       "id": "071",
@@ -3596,8 +3608,32 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 73,
-      "estimatedMinutes": 71,
+      "testCount": 70,
+      "estimatedMinutes": 68,
+      "agent": "qa-frontend-expert",
+      "tags": [
+        "sales-rep",
+        "storefront",
+        "customer-profile",
+        "b2b",
+        "feature-gated"
+      ],
+      "requiresModules": [
+        "sales-rep"
+      ],
+      "customerApplicability": "reference",
+      "clickDriven": true
+    },
+    {
+      "id": "091b",
+      "name": "Sales Rep — Customer Profile Sales Statistics and Primary Contact (storefront)",
+      "file": "regression/suites/Frontend/sales-rep/091b-sales-rep-customer-sales-statistics-storefront.csv",
+      "domain": "sales-rep",
+      "layer": "frontend",
+      "concern": "functional",
+      "priority": "P1",
+      "testCount": 33,
+      "estimatedMinutes": 32,
       "agent": "qa-frontend-expert",
       "tags": [
         "sales-rep",
@@ -4136,7 +4172,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 35,
+      "testCount": 36,
       "estimatedMinutes": 150,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -4264,8 +4300,8 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 51,
-      "estimatedMinutes": 150,
+      "testCount": 47,
+      "estimatedMinutes": 86,
       "agent": "qa-backend-expert",
       "tags": [
         "punchout",
@@ -4279,9 +4315,35 @@
       ],
       "envRiskGate": "staging",
       "customerApplicability": "reference",
-      "notes": "VCST-5888 (Epic VCST-5154). The ERP posts a signed cXML OrderRequest to /api/punchout/cxml and the platform turns the returned cart lines into a customer order (vc-module-punchout PR #6, x-cart #150, cart #199). PNCO-001 is the [JOURNEY] case, PNCO-034 the storefront observation. Env-scoped by requiresModules, so select it with `punchout`. Three configurations decide the data: configuration 0 (no default method codes, T17a), qa1-punchout-defaults (PUNCHOUT_CONFIG_DEFAULTS, codes of active store methods: PNCO-002, -005, -041) and qa1-punchout-badcodes (PUNCHOUT_CONFIG_BADCODES, codes that exist nowhere: PNCO-025); configuration 2 (nonexistent store) is PNCO-038. Every cart-touching case uses the dedicated buyer PUNCHOUT_MAPPING_REQUISITION and resets its carts in Setup and Cleanup (npm run seed:punchout:reset-carts), so it shares that buyer with 109 and is serialised with it by the exclusiveGroup. PNCO-050 and PNCO-052 also use a second dedicated buyer, PUNCHOUT_MAPPING_SECOND, which only this suite owns (reset with npm run seed:punchout:second:reset-carts). PNCO-052 Setup runs npm run seed:punchout:second:renew, which DELETES and recreates that account (new user id), because a Returned punchout session cannot be deleted. So never run PNCO-050 and PNCO-052 in parallel with each other, and never run PNCO-052 after PNCO-050 without that renew. PNCO-023 flips the store-wide Punchout.Enabled of the configuration-0 store, PNCO-022 deactivates the buyer mapping, PNCO-027, -028 and -042 lower the stock of the plain product: all restored in Cleanup and re-read. The cXML answers need XML parsing, so the rows run on the agent lane. The stored PunchoutOrderRequest row has no REST read and no SQL on this stand: those clauses are NOT-OBSERVABLE notes, not assertions. Several expectations are the developer plan's (a 400 for a checkout validation failure, a payment sum equal to the order total on a partial order) and are known to differ from the build (PNCO-027, -028, -041); PNCO-029, -030, -032 and -043 only RECORD. Cases stay Draft until a run promotes them.",
+      "notes": "VCST-5888 (Epic VCST-5154). The ERP posts a signed cXML OrderRequest to /api/punchout/cxml and the platform turns the returned cart lines into a customer order (vc-module-punchout PR #6, x-cart #150, cart #199). PNCO-001 is the [JOURNEY] case, PNCO-034 the storefront observation. Env-scoped by requiresModules, so select it with `punchout`. Three configurations decide the data: configuration 0 (no default method codes, T17a), qa1-punchout-defaults (PUNCHOUT_CONFIG_DEFAULTS, codes of active store methods: PNCO-002, -005, -041) and qa1-punchout-badcodes (PUNCHOUT_CONFIG_BADCODES, codes that exist nowhere: PNCO-025); configuration 2 (nonexistent store) is PNCO-038. Every cart-touching case uses the dedicated buyer PUNCHOUT_MAPPING_REQUISITION and resets its carts in Setup and Cleanup (npm run seed:punchout:reset-carts), so it shares that buyer with 109 and is serialised with it by the exclusiveGroup. PNCO-050 and PNCO-052 also use a second dedicated buyer, PUNCHOUT_MAPPING_SECOND, which only this suite owns (reset with npm run seed:punchout:second:reset-carts). PNCO-052 Setup runs npm run seed:punchout:second:renew, which DELETES and recreates that account (new user id), because a Returned punchout session cannot be deleted. So never run PNCO-050 and PNCO-052 in parallel with each other, and never run PNCO-052 after PNCO-050 without that renew. PNCO-023 flips the store-wide Punchout.Enabled of the configuration-0 store, PNCO-022 deactivates the buyer mapping, PNCO-027 lowers the stock of the plain product: all restored in Cleanup and re-read. The cXML answers need XML parsing, so the rows run on the agent lane. The stored PunchoutOrderRequest row has no REST read and no SQL on this stand: those clauses are NOT-OBSERVABLE notes, not assertions. Several expectations are the developer plan's (a 400 for a checkout validation failure, a payment sum equal to the order total on a partial order) and are known to differ from the build (PNCO-027, -041); PNCO-030 and -032 only RECORD. Cases stay Draft until a run promotes them.",
       "exclusiveGroup": "store-setting:Punchout.Enabled",
       "clickDriven": true
+    },
+    {
+      "id": "113b",
+      "name": "Punchout — cXML OrderRequest update, delete and sequencing",
+      "file": "regression/suites/Backend/punchout/113b-punchout-order-update-delete.csv",
+      "domain": "auth-security",
+      "layer": "backend",
+      "concern": "api",
+      "priority": "P1",
+      "testCount": 35,
+      "estimatedMinutes": 64,
+      "agent": "qa-backend-expert",
+      "tags": [
+        "punchout",
+        "cxml",
+        "order-request",
+        "order",
+        "journey"
+      ],
+      "requiresModules": [
+        "VirtoCommerce.Punchout"
+      ],
+      "envRiskGate": "staging",
+      "customerApplicability": "reference",
+      "notes": "VCST-5888 (Epic VCST-5154). Split from 113: the update / delete operations and the sequencing of OrderRequest documents (new vs update vs delete, orderVersion, concurrent purchase orders), PNCO-053..087. PNCO-053 is the [JOURNEY] case. Same data as 113: the dedicated buyer PUNCHOUT_MAPPING_REQUISITION, carts reset in Setup and Cleanup (npm run seed:punchout:reset-carts), shared with 109 and 113 and serialised with them by the exclusiveGroup. PNCO-071 and PNCO-079 change UpdatableOrderStatuses on the configuration: restored in Cleanup and re-read. The cXML answers need XML parsing, so the rows run on the agent lane. Cases stay Draft until a run promotes them.",
+      "exclusiveGroup": "store-setting:Punchout.Enabled"
     },
     {
       "id": "114",
@@ -4671,6 +4733,33 @@
       "customerApplicability": "reference",
       "clickDriven": true,
       "notes": "VCST-5918. Store settings group Product Comparison (Enable product comparison, Products per category, Allow guests to compare). CMP-ADM-001 Automated; CMP-ADM-002 stays Draft — it asserts the spec of Reset to default against the known platform behaviour (X23). Both cases change a shared store setting and restore it: run this suite alone, never beside 098 or 050q."
+    },
+    {
+      "id": "124",
+      "name": "Site Builder MCP Toolset",
+      "file": "regression/suites/Backend/page-builder/124-site-builder-mcp.csv",
+      "domain": "content-cms",
+      "layer": "backend",
+      "concern": "api",
+      "priority": "P1",
+      "testCount": 16,
+      "estimatedMinutes": 60,
+      "agent": "qa-backend-expert",
+      "tags": [
+        "site-builder",
+        "mcp",
+        "agent-approvals",
+        "oauth",
+        "pages",
+        "sprint"
+      ],
+      "requiresModules": [
+        "VirtoCommerce.SiteBuilder",
+        "VirtoCommerce.MCP"
+      ],
+      "envRiskGate": "staging",
+      "customerApplicability": "universal",
+      "notes": "VCST-6842. Site Builder tools on the MCP module (/admin/mcp, vc-module-site-builder PR #2, MCP 3.1001.0). First tested 2026-11-25 on vcst_dev (PASS WITH NOTES, reports/tickets/Sprint26-20/VCST-6842/). All cases Draft until a run promotes them. Excluded from backend/full until then. SBMCP-009 is KNOWN RED while VCST-7019 is open (the approval diff shows only the status): hold it red, never soften it. No BL-* domain exists for Site Builder MCP; expectations are {SPEC} (VCST-6842 AC) or {DOC} (vc-module-mcp / Site Builder READMEs). ENV PREREQUISITES: platform settings MCP:PublicOrigin={{BACK_URL}} and Authorization:Resources:0={{BACK_URL}}/admin/mcp (without them every call is 401; vcst_dev got them in vc-deploy-dev#7154); a storefront theme with Site Builder on for SBMCP-007 (vc-frontend #2698); Background Jobs for SBMCP-013. NOT RUNNABLE ON THE MACHINE LANE: graphql-runner's [MCP-EXEC] is hardwired to {{FRONT_URL}}/ucp/mcp with a password-grant token; /admin/mcp refuses password-grant tokens (not issued to an MCP client) and needs protocol 2026-07-28 with MRTR. An agent runs this suite (qa-backend-expert; a browser lane for the OAuth sign-in and SBMCP-007/009/012). FIXTURES (SBMCP-001 creates them, SBMCP-016 Cleanup removes them; all AGENT-TEST- prefixed): role AUTHOR = builder:access, builder:read [StoreSelectedScope {{STORE_ID}}], builder:create, builder:update, builder:publish, builder:templates, builder:theme, builder:shared-components:read [StoreSelectedScope {{STORE_ID}}], builder:shared-components:create, builder:shared-components:update; role NOBUILDER = platform:setting:read; role APPROVER = mcp:approve, mcp:audit:read, builder:access, builder:read [StoreSelectedScope {{STORE_ID}}], builder:publish (an approver needs the tool's own permissions besides mcp:approve). One Manager user per role, random password, never logged. OAuth public client: permissions ept:authorization, ept:token, gt:authorization_code, gt:refresh_token, rst:code, scp:offline_access, rsrc:{{BACK_URL}}/admin/mcp; requirement ft:pkce; redirect http://localhost:<free port>/callback. CLIENT RECIPE: token = authorization code + PKCE (S256) with resource={{BACK_URL}}/admin/mcp, signed in once per account in a browser, consent 'Allow'; the code is read from the redirect URL (a local listener or the failed navigation). Every request: POST {{BACK_URL}}/admin/mcp, Accept: application/json, text/event-stream; headers Mcp-Method=<method> and Mcp-Name=<tool name> for tools/call; params._meta carries io.modelcontextprotocol/protocolVersion=2026-07-28, io.modelcontextprotocol/clientInfo, io.modelcontextprotocol/clientCapabilities={elicitation:{form:{}}}. Stateless: no initialize, use server/discover. Responses may be SSE. MRTR: a result with resultType=input_required carries inputRequests.confirmation (a form with a confirm boolean) and requestState; repeat the same tools/call with inputResponses={confirmation:{action:accept,content:{confirm:true|false}}} and the requestState. On an older protocol the server refuses, saying the client cannot ask the user. Argument names are exact (store_id, page_id, version_token, expected_versions, dryRun): an unknown argument is silently ignored, so a misspelt store_id reads every store the user can read and a case can pass for the wrong reason. Pages cannot be deleted over MCP (by design): the Cleanup deletes them as the admin in the Site Builder designer."
     }
   ],
   "selections": {
@@ -4832,6 +4921,7 @@
         "089",
         "090",
         "091",
+        "091b",
         "091c",
         "107",
         "111",
@@ -4857,7 +4947,8 @@
         "118",
         "119",
         "121",
-        "122"
+        "122",
+        "124"
       ]
     },
     "sprint": {
@@ -4877,6 +4968,7 @@
         "089",
         "090",
         "091",
+        "091b",
         "091c",
         "092",
         "092b",
@@ -4903,6 +4995,7 @@
         "089",
         "090",
         "091",
+        "091b",
         "091c",
         "092",
         "092b",
@@ -4918,7 +5011,8 @@
         "118",
         "119",
         "121",
-        "122"
+        "122",
+        "124"
       ]
     },
     "sales-rep": {
@@ -5106,7 +5200,8 @@
         "108",
         "107",
         "109",
-        "113"
+        "113",
+        "113b"
       ]
     },
     "next": {
