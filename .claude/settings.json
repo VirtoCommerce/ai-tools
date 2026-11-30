@@ -5,15 +5,6 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "^mcp__.+__(browser_evaluate|browser_run_code_unsafe|evaluate_script)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/enforce-real-user.mjs\""
-          }
-        ]
-      },
-      {
         "matcher": "^mcp__playwright-[a-z]+__(browser_type|browser_fill_form)$",
         "hooks": [
           {

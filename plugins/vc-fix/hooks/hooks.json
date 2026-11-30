@@ -45,15 +45,6 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^mcp__.+__(browser_evaluate|browser_run_code_unsafe|evaluate_script)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/enforce-real-user.mjs\""
-          }
-        ]
-      },
-      {
         "matcher": "^mcp__.+__(addCommentToJiraIssue|addOrEditJiraIssueComment)$",
         "hooks": [
           {

@@ -199,16 +199,16 @@ This class needs both measurement and real interaction, and **one Playwright lan
 different tools. Briefing a measurement as a click path, or a journey as a script, does not fail loudly; it
 returns `BLOCKED` or `INCONCLUSIVE` for a tooling reason that reads like a product finding.
 
-| Needs | On the lane | What the hook refuses |
+| Needs | On the lane | What the rule says |
 |---|---|---|
-| computed colour, `getBoundingClientRect`, token reads, axe injection | **the visual lane** (`ui-ux-expert`, on the Playwright lane the run assigns), through `browser_evaluate` | the **REAL-USER RULE** (`hooks/enforce-real-user.mjs`) lets `browser_evaluate` through only for a read-only measurement — its allowlist passes `getComputedStyle`, `getBoundingClientRect`, `axe.run`, `window.axe` and their kin — so a measurement is a printed snippet (vc-test's `lib/design/snippet.mjs`), never a script that clicks, types or navigates |
-| a real keyboard `Tab` journey, `--reduced-motion=reduce`, a genuine click path | **the same lane (or any Playwright lane), driven through its real tools** (`browser_press_key`, `browser_click`, `browser_emulate_media`) | the same hook refuses a `browser_evaluate` that drives the UI, so a journey is never a script |
+| computed colour, `getBoundingClientRect`, token reads, axe injection | **the visual lane** (`ui-ux-expert`, on the Playwright lane the run assigns), through `browser_evaluate` | the **REAL-USER RULE** allows `browser_evaluate` for a read-only measurement (`getComputedStyle`, `getBoundingClientRect`, `axe.run`, `window.axe` and their kin) — so a measurement is a printed snippet (vc-test's `lib/design/snippet.mjs`), never a script that clicks, types or navigates |
+| a real keyboard `Tab` journey, `--reduced-motion=reduce`, a genuine click path | **the same lane (or any Playwright lane), driven through its real tools** (`browser_press_key`, `browser_click`, `browser_emulate_media`) | the real-user rule forbids a `browser_evaluate` that drives the UI, so a journey is never a script |
 
 **Measured twice, on the same case.** Suite `097`'s `SR-CO-016` went `BLOCKED` on a Playwright lane because
 `[TOUCH]`, `[SPACING]` and axe all needed injection the rule forbids — *"BLOCKING, and the reason is tooling
 not product"* — and in an earlier run the same case recorded *"AXE INCONCLUSIVE … blocked by the real-user
 hook; **never reported as a pass**"*. VCST-5653 answered it with a separate DevTools phase for its contrast and
-axe work; on a Playwright lane that work is a printed snippet the hook passes, so a UI-kit run is normally
+axe work; on a Playwright lane that work is a printed snippet, so a UI-kit run is normally
 **multi-phase by kind of work** (measurement, then journey), not by feature area and not by lane.
 
 **A derived PASS is legitimate only where the lane cannot reach the condition — and only if the artifact

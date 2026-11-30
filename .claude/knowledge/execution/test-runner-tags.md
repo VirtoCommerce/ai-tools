@@ -87,7 +87,7 @@ evidence.
 
 After every `[ACT]` that triggers a state change, call `browser_console_messages` — log errors immediately.
 
-A step that simulates the environment — a failed or slow request, offline, a throttled network or CPU — runs through `browser_run_code_unsafe` with `/* @simulate: <what> */` in the payload; what the hook allows and refuses: [`browser-rules.md`](../agents/qa/browser-rules.md) §Browser Interaction.
+A step that simulates the environment — a failed or slow request, offline, a throttled network or CPU — runs through `browser_run_code_unsafe` (`page.route`, `setOffline`, a CDP emulation command) and names the simulation in the row's evidence; the rule and a worked step: [`browser-rules.md`](../agents/qa/browser-rules.md) §Browser Interaction.
 
 ## Assertion Target Tags
 

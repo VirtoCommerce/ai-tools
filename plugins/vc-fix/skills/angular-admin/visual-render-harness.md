@@ -150,8 +150,8 @@ harness Option 1 / reference path below instead (see §Limitation).
    (e.g. the data source with `restrictDataSelectivity=true`).
 2. **Measure red** — read-only `getBoundingClientRect` on the failing elements; record `overlapPx > 0`.
    (This is the §4 measurement gate, run against the *real* app — the strongest possible red.)
-3. **Apply the fix as a DOM edit** via the `@allow-eval` opt-in (`/* @allow-eval: <ticket-key> UI-FIX */`
-   — the only sanctioned use of `browser_evaluate` for mutation; it is NOT for test runs). Mirror the exact
+3. **Apply the fix as a DOM edit** through `browser_evaluate`
+   (a debug experiment on the live app, NOT a test run — say so in the evidence). Mirror the exact
    markup change from the diff (move/remove/add the real nodes — never a hand-retyped approximation).
 4. **Force a relayout** so geometry settles: `angular.element(document.body).injector().get('$rootScope').$applyAsync()`
    + `window.dispatchEvent(new Event('resize'))` (+ `gridApi.core.handleWindowResize()` if you hold the api).

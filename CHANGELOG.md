@@ -8,22 +8,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## The real-user hook allows scrolling and a declared environment simulation — `vc-fix` `0.20.0` — 2026-11-30
+## The real-user hook is removed — `vc-fix` `0.20.0`, `vc-test` `0.19.3` — 2026-11-30
+
+### Removed
+
+- **`enforce-real-user`** (`.claude/hooks/` and `plugins/vc-fix/hooks/`, and its registration in `.claude/settings.json` and `hooks.json`). It refused a scroll, a throttled network or CPU, a failed or slow request and any mouse choreography, all of which cases legitimately need; every case it refused ended `BLOCKED / TEST_DEFECT` (85 ledger rows, sprint-26-22 to stable-16, each resolved as "give the case a `.spec` twin"), and the open backlog items B-05 and B-27 were its cost. Keeping it meant keeping a regex allow-list of read-only snippets that every new probe had to be added to, in two copies that drifted. The sentinels it read (`@allow-eval`, `@simulate`) are read by nothing now; `@exploratory` stays as a label that marks a deliberate tamper, so its finding is read as server/API-layer.
 
 ### Changed
 
-- **`enforce-real-user`: a scroll is no longer blocked.** `window.scrollTo`/`scrollBy`, `el.scrollIntoView` and `el.scrollTop =` read as method calls and member assignments, so the hook refused the `[SCROLL]` step the case template itself prescribes. They are now judged apart from the rest of the payload: a scroll next to a click or a DOM write is still blocked, on the click or the write.
-- **`enforce-real-user`: `/* @simulate: <what> */` unlocks a bounded set of environment simulations in `browser_run_code_unsafe`.** `page.route`/`context.route` (abort, fulfill, delay then continue, `route.fetch`), `setOffline`, `setGeolocation`/`grantPermissions`, and a CDP session that sends only `Network.emulateNetworkConditions`/`setBlockedURLs`/`setCacheDisabled` and `Emulation.setCPUThrottlingRate`/`setTimezoneOverride`/`setLocaleOverride`/`setDeviceMetricsOverride`/`setEmulatedMedia`. The same run may click and type as a user (the marker path used to refuse any `.click(`). `unroute` needs no marker. Before this, a case that needed a failed or slow request, offline or a throttled network ended `BLOCKED / TEST_DEFECT` (85 ledger rows, sprint-26-22 to stable-16).
-- The block message and `browser-rules.md` §Browser Interaction describe what is allowed instead of naming a `browser_scroll` tool that does not exist; the case template and `test-runner-tags.md` no longer name `browser_fill` (it is `browser_fill_form`/`browser_type`) or a `browser_evaluate` fetch for `[HTTP]` (still blocked).
+- **The rule stays, as guidance.** `browser-rules.md` §Browser Interaction (and the inline copy in the plugin's `shared-instructions.md`), the agent banners and the skills that cited the hook now say: a test drives the page the way a customer does, so never forge input or force a control; scripting the page is for reading, measuring, scrolling and simulating the environment, and a simulation is named in the row's evidence. A worked simulation step (`page.route`, a CDP throttle) is in `browser-rules.md`. `enforce-secret-token` (passwords) and the tracker hooks are unchanged.
+- The case template and `test-runner-tags.md` name `browser_fill_form` / `browser_type` (there is no `browser_fill`), no longer list a `browser_evaluate` fetch for `[HTTP]`, and carry one line on declaring a simulation. `qa-frontend-expert` no longer says LCP/TTI are "not on the hook's allow-list" (there is no measurement snippet for them in the repo).
+- Backlog B-05 and B-27 are marked resolved.
+- **`vc-test` `0.19.3`:** wording only — the `ui-ux-expert` banner and the `qa-design` (`layout-defects`, `a11y-audit`), `ui-kit-class` and `wcag-accessibility-checklist` texts no longer say the hook passes or refuses a snippet.
 
-### Fixed
+### Notes
 
-- **`@simulate` no longer lets arbitrary Playwright code through.** In `browser_run_code_unsafe` the marker used to wave any payload past the hook unless it held a forged click, so `page.evaluate(...)`, `addInitScript`, `addScriptTag`, `addCookies`, `setExtraHTTPHeaders` and any CDP command (`Runtime.evaluate`, `Input.dispatchMouseEvent`) passed. It now unlocks only the simulation primitives above; those stay blocked with the marker too, as does a `route.continue({postData})` that tampers with the outgoing request.
-
-### Verified
-
-- A temporary 50-payload matrix run against the old and the new hook (not committed): every opening and every closing as designed, nothing unexpected. 89 of the 97 `evaluate`/`run_code` step lines in the suites keep their decision; the 8 that were blocked are `page.route`/`unroute` steps, of which `unroute` is now allowed and `route` is allowed once the row's payload carries the marker.
-- `enforce-real-user.mjs` ships twice (`.claude/hooks/`, `plugins/vc-fix/hooks/`); the copies are identical.
+- **A client still on `vc-fix` < 0.20.0 keeps the old hook until it updates.** The self-diagnostics collector (`session-telemetry.mjs`, `skill-expectations.md`) still classes that hook's message as `policy_block`; it is left as it is for that reason.
+- **What is given up:** a mechanical stop for an agent that forces a disabled control and files the result as a bug (the VCST-5100 lesson). That check is now the prose rule above and the reviewer's.
+- `enforce-real-user.mjs` and the comments in `scripts/lib/measure-layout.ts` (generated into the `vc-test` bundle) that name it were not rewritten: the comments are stale but inert.
 
 ---
 

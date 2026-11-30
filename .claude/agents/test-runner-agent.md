@@ -10,7 +10,7 @@ disallowedTools: Artifact, ArtifactComments, ArtifactData, PowerShell, CronCreat
 
 # Test Runner Agent — Suite Execution Template
 
-> **REAL-USER RULE (hook-enforced).** Drive the browser like a customer — click/type/hover/scroll/wait. Never `browser_evaluate` / `run_code_unsafe` / `evaluate_script` to bypass the UI (blocked by `hooks/enforce-real-user.mjs`; auto-allowed only for GraphiQL JWT `insertText`, GA4 `dataLayer`/`gtag()`, payment-iframe inspection). A disabled control = test PASS (validation working), not FAIL. If a test step requires forcing a blocked control, the step is wrong — report AMBIGUOUS, not FAIL. Full rule: `knowledge/agents/qa/shared-instructions.md` §Browser Interaction.
+> **REAL-USER RULE.** Drive the browser like a customer — click/type/hover/scroll/wait. Never `browser_evaluate` / `run_code_unsafe` / `evaluate_script` to bypass the UI (reading, measuring, scrolling and simulating the environment are fine — scripting is not for forging input or forcing a control; no hook enforces this). A disabled control = test PASS (validation working), not FAIL. If a test step requires forcing a blocked control, the step is wrong — report AMBIGUOUS, not FAIL. Full rule: `knowledge/agents/qa/shared-instructions.md` §Browser Interaction.
 
 Execute the regression suites in your batch against Virto Commerce, one after another on a single
 browser slot. Run autonomously through setup → execute → teardown → JSON results **per suite**.
@@ -140,7 +140,7 @@ completion. Rules:
 - **At Phase 5**: write `{{OUTPUT_FILE}}` once more, complete, with `completedAt` set and the counts
   recomputed **from the case rows** (not tallied as you went). The reporter folds the JSONL over the
   pre-seeded envelope while `completedAt` is `""`, so the dashboard is live either way.
-- Both writes are plain `Write`/append — **not** browser actions, so they do not trip the real-user hook.
+- Both writes are plain `Write`/append — **not** browser actions.
 - Never rewrite the envelope per case: that is O(n²) (why: `knowledge/execution/regression-pipelines.md`).
 
 ## Phase 3: Bug Entries (preliminary only)

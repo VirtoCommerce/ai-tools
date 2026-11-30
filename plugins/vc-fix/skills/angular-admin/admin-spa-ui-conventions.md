@@ -340,7 +340,7 @@ overlapped (the harness rendered a no-note case; ui-grid never re-laid-out). Eye
 missed a 24px overlap. So a layout/CSS fix is **not** "done" until the geometry is **measured** and the
 overlap/alignment assertion passes numerically.
 
-**Step 1 — measure the live blade in a browser (read-only; allowed by the real-user hook).** Use the shared,
+**Step 1 — measure the live blade in a browser (read-only).** Use the shared,
 **generic** helper `bladeStaticOverflowSnippet()` from
 [`scripts/lib/measure-layout.ts`](../../scripts/lib/measure-layout.ts) (don't hand-roll a one-off — it
 works for any module's blade, not just export/catalog). Get the snippet string, pass it verbatim to Chrome

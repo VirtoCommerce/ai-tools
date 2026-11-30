@@ -159,7 +159,7 @@ Example:
 - For fill steps: `fill 'Email': {{USER_EMAIL}}`
 - One action per line — no compound steps
 - WAIT after every ACT that triggers a state change
-- A step that simulates the environment (a failed or slow request, offline, a throttled network or CPU) is its own step before the user action that depends on it, and declares `/* @simulate: <what> */` in the `browser_run_code_unsafe` payload; restore it in Cleanup. What the real-user hook allows: `.claude/knowledge/agents/qa/browser-rules.md` §Browser Interaction
+- A step that simulates the environment (a failed or slow request, offline, a throttled network or CPU) is its own step before the user action that depends on it, and names the simulation in the row's evidence (run it through `browser_run_code_unsafe`); restore it in Cleanup. The real-user rule and its worked example: `.claude/knowledge/agents/qa/browser-rules.md` §Browser Interaction
 
 ### Assertions
 Explicit, checkable predicates. Each on its own line, prefixed with assertion target tag.
@@ -458,7 +458,7 @@ Tests executed via curl, or a Postman collection authored via Postman MCP and ru
 
 | Tag | Meaning | Agent Action |
 |-----|---------|-------------|
-| `[HTTP]` | Send HTTP request (method + endpoint + body) | curl, or Newman/Postman CLI run of an authored collection — never `browser_evaluate` fetch: the real-user hook blocks it |
+| `[HTTP]` | Send HTTP request (method + endpoint + body) | curl, or Newman/Postman CLI run of an authored collection — never `browser_evaluate` fetch: an in-page fetch is the API behind the UI, not a user action |
 | `[AUTH]` | Authenticate and store token | POST to `/connect/token`, save Bearer token |
 | `[SETUP]` | Create prerequisite data via API | POST to create test entity |
 | `[CAPTURE]` | Record a value from a response for a later step or a relational assertion (an id to chain, a baseline to compare against). NOT a check — it asserts nothing, so it never decides pass/fail. Use `[ASSERT]` only for a mid-flow *gate*, and put verdicts in the `Assertions` column. | Read the field out of the response and hold it for the rest of the case |

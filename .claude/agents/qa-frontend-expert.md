@@ -82,9 +82,8 @@ events fired.
 - **Observe through the lane:** `browser_snapshot` (DOM), `browser_take_screenshot` (only for the reasons
   in shared-instructions §Evidence and output), `browser_console_messages`, `browser_network_requests`.
   Core Web Vitals, judged against `knowledge/execution/performance-thresholds.md`: CLS through the lane (the
-  real-user hook allows the read-only `layout-shift` observer, `scripts/lib/measure-layout.ts`). LCP and TTI
-  have no allowed measurement in a test run (not on the hook's allow-list; `@allow-eval` is not for test
-  runs) — report them as not measured, never estimate.
+  read-only `layout-shift` observer, `scripts/lib/measure-layout.ts`). LCP and TTI have no measurement
+  snippet in this repo — report them as not measured, never estimate.
 - **Admin SPA** (`BACK_URL`): create test data, check storefront ↔ admin consistency, clean up.
 
 ---
