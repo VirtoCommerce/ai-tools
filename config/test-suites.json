@@ -3,8 +3,8 @@
   "_meta": {
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
-    "generated": "2026-11-25",
-    "totalSuites": 188,
+    "generated": "2026-11-30",
+    "totalSuites": 189,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
       "purchase-flow",
@@ -3608,8 +3608,32 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 73,
-      "estimatedMinutes": 71,
+      "testCount": 70,
+      "estimatedMinutes": 68,
+      "agent": "qa-frontend-expert",
+      "tags": [
+        "sales-rep",
+        "storefront",
+        "customer-profile",
+        "b2b",
+        "feature-gated"
+      ],
+      "requiresModules": [
+        "sales-rep"
+      ],
+      "customerApplicability": "reference",
+      "clickDriven": true
+    },
+    {
+      "id": "091b",
+      "name": "Sales Rep — Customer Profile Sales Statistics and Primary Contact (storefront)",
+      "file": "regression/suites/Frontend/sales-rep/091b-sales-rep-customer-sales-statistics-storefront.csv",
+      "domain": "sales-rep",
+      "layer": "frontend",
+      "concern": "functional",
+      "priority": "P1",
+      "testCount": 33,
+      "estimatedMinutes": 32,
       "agent": "qa-frontend-expert",
       "tags": [
         "sales-rep",
@@ -4871,6 +4895,7 @@
         "089",
         "090",
         "091",
+        "091b",
         "091c",
         "107",
         "111",
@@ -4917,6 +4942,7 @@
         "089",
         "090",
         "091",
+        "091b",
         "091c",
         "092",
         "092b",
@@ -4943,6 +4969,7 @@
         "089",
         "090",
         "091",
+        "091b",
         "091c",
         "092",
         "092b",
