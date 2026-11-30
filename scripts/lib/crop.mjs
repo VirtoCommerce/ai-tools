@@ -13,9 +13,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { decodePng } from "./make-gif.mjs";
 import { encodePng } from "./contact-sheet.mjs";
 
+// Boxes come from getBoundingClientRect, so they are fractional. Snap each to whole pixels OUTWARD (floor the
+// near edge, ceil the far one): a mask only ever grows, never shrinks off the thing it hides, and every pixel
+// index stays an integer — a fractional index into a Uint8Array is a silent no-op, so an unsnapped mask paints nothing.
+const snap = ([x, y, w, h]) => { const x0 = Math.floor(x), y0 = Math.floor(y); return [x0, y0, Math.ceil(x + w) - x0, Math.ceil(y + h) - y0]; };
+
 export function cropMask(img, { crop, masks = [], color = [208, 208, 208], fill = "solid" } = {}) {
   const rgb = Uint8Array.from(img.rgb);
-  for (const [mx, my, mw, mh] of masks) {
+  for (const [mx, my, mw, mh] of masks.map(snap)) {
     for (let y = Math.max(0, my); y < Math.min(img.height, my + mh); y++) {
       // edge: each row takes the colour of the pixel just left of the box (right of it at the image edge), so a bar keeps its colour
       const ex = mx > 0 ? mx - 1 : Math.min(img.width - 1, mx + mw), e = (y * img.width + ex) * 3;
@@ -23,8 +28,9 @@ export function cropMask(img, { crop, masks = [], color = [208, 208, 208], fill 
       for (let x = Math.max(0, mx); x < Math.min(img.width, mx + mw); x++) { const i = (y * img.width + x) * 3; rgb[i] = c[0]; rgb[i + 1] = c[1]; rgb[i + 2] = c[2]; }
     }
   }
-  const [cx, cy, cw, ch] = crop || [0, 0, img.width, img.height];
-  if (cx < 0 || cy < 0 || cx + cw > img.width || cy + ch > img.height) throw new Error(`crop ${cx},${cy},${cw},${ch} is outside ${img.width}x${img.height}`);
+  const raw = crop || [0, 0, img.width, img.height];
+  if (raw[0] < 0 || raw[1] < 0 || raw[0] + raw[2] > img.width || raw[1] + raw[3] > img.height) throw new Error(`crop ${raw.join(",")} is outside ${img.width}x${img.height}`);
+  const [cx, cy, cw, ch] = snap(raw); // checked before snapping; the image size is whole, so the snapped box stays inside
   const out = new Uint8Array(cw * ch * 3);
   for (let y = 0; y < ch; y++) rgb.subarray(((cy + y) * img.width + cx) * 3, ((cy + y) * img.width + cx + cw) * 3).forEach((v, k) => { out[y * cw * 3 + k] = v; });
   return { width: cw, height: ch, rgb: out };
