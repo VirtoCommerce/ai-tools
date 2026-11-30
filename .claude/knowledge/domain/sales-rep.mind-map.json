@@ -4,11 +4,11 @@
   "domain_slug": "sr",
   "domain_map_rev": 5,
   "generated": "2026-09-28",
-  "amended": "2026-11-05",
+  "amended": "2026-11-30",
   "metadata": {
     "scope": "Sales Rep: rep provisioning, served-org membership, store toggle, storefront hub (dashboard, my customers, customer profile, customer orders, document library, calendar), buyer-facing rep directory, scoped GraphQL contract, layout persistence, account access removal. Impersonation (suite 082) is out, as in the domain map.",
-    "built_from": "sales-rep.md rev 3 (sections 1-8, 10), business-logic.md Domain 20 (BL-SR-001..032), suites 050m/050m2/089/090/091/093/097 titles + References, kb KB-EA467E9B / KB-1144B33E / KB-7DA9B0B7 / KB-5A0C4200; re-cited against sales-rep.md rev 4 (2026-11-03) for the tasks, schedule-call, activity, hub and coupons nodes; older rev-3 citations kept as dated evidence; updated against sales-rep.md rev 5 and VCST-6157 / vc-module-sales-rep#33 (2026-11-05)",
-    "kb_read": "2026-09-28 - 8 questions (customerSalesReps storeId scoping, GET /api/sales-rep/search, salesRepDocuments permission, /company/my-customers, sendCustomerCommunication, saveSalesRepLayout, salesRepCustomerOrderStatistics, /company/sales-reps): hits KB-EA467E9B, KB-1144B33E, KB-7DA9B0B7, KB-5A0C4200; /company/sales-reps: miss; 2026-11-03 update — 3 questions (/company/tasks chips, createSalesRepTask call, salesRepActivities): opened and cited KB-7052E6CD, KB-6693247D, KB-866853C8, KB-EE2E1EC4, KB-8B4E880C",
+    "built_from": "sales-rep.md rev 3 (sections 1-8, 10), business-logic.md Domain 20 (BL-SR-001..032), suites 050m/050m2/089/090/091/093/097 titles + References, kb KB-EA467E9B / KB-1144B33E / KB-7DA9B0B7 / KB-5A0C4200; re-cited against sales-rep.md rev 4 (2026-11-03) for the tasks, schedule-call, activity, hub and coupons nodes; older rev-3 citations kept as dated evidence; updated against sales-rep.md rev 5 and VCST-6157 / vc-module-sales-rep#33 (2026-11-05); sales-statistics nodes added for VCST-6257 / vc-module-sales-rep#38 (2026-11-30)",
+    "kb_read": "2026-09-28 - 8 questions (customerSalesReps storeId scoping, GET /api/sales-rep/search, salesRepDocuments permission, /company/my-customers, sendCustomerCommunication, saveSalesRepLayout, salesRepCustomerOrderStatistics, /company/sales-reps): hits KB-EA467E9B, KB-1144B33E, KB-7DA9B0B7, KB-5A0C4200; /company/sales-reps: miss; 2026-11-03 update — 3 questions (/company/tasks chips, createSalesRepTask call, salesRepActivities): opened and cited KB-7052E6CD, KB-6693247D, KB-866853C8, KB-EE2E1EC4, KB-8B4E880C; 2026-11-30 update — 1 question (SalesRepMonthlyOrderStatistics on the customer profile Sales statistics block): opened and cited KB-168EE593, KB-83688EB2, KB-C2AD28C1",
     "not_modelled": "Admin suites 092/092b are owned by another change and carry no stamps from this build. The perf (SR_REP_PERF) and bulk (SR_BULK_DATASET) volume datasets are not modelled: no node decides on them.",
     "data_model": "test-data/models/sales-rep.data-model.json (built 2026-11-05)"
   },
@@ -1517,6 +1517,397 @@
           "class": "OBSERVED",
           "ref": "REG-2026-09-04-1015",
           "note": "promoting run of SR-CO-029, SR-CO-030"
+        }
+      ]
+    },
+    {
+      "id": "sr.profile.sales-statistics",
+      "type": "behavior",
+      "name": "The customer profile shows the rep's sales for that customer in a 'Sales statistics' block",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront",
+        "graphql"
+      ],
+      "description": "A compact form of the Reporting card (/company/customer-sales) on /company/my-customers/:organizationId: period tabs, KPI tiles, Monthly sales and Average order value charts, footnote. Same query (SalesRepMonthlyOrderStatistics) with organizationId = the opened customer.",
+      "chain_link": "5",
+      "oracle_refs": [
+        "BL-SR-005"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-1..AC-14",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-module-sales-rep@90f5e775 StorefrontApp/src/layout/blocks.ts",
+          "note": "#38 merge: customerProfileBlocks holds `sales`, region mainLeft, order 5, no settings",
+          "date": "2026-11-30"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-168EE593",
+          "note": "vcptcore_qa, SalesRep 3.1026.0-pr-38-5280",
+          "date": "2026-11-23"
+        }
+      ],
+      "notes": "integrates with: the Reporting page (/company/customer-sales), which reads the same query; the layout (sr.layout.*) carries the block."
+    },
+    {
+      "id": "sr.profile.sales-statistics.default-placement",
+      "type": "branch",
+      "name": "A rep who never arranged the profile gets the block first in the left column, on Current year",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront",
+        "graphql"
+      ],
+      "branch_kind": "happy",
+      "technique": "FLOW",
+      "oracle_refs": [
+        "BL-SR-026"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-1, AC-13",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-module-sales-rep@90f5e775 StorefrontApp/src/layout/blocks.ts",
+          "note": "#38 merge: customerProfileBlocks holds `sales`, region mainLeft, order 5, no settings",
+          "date": "2026-11-30"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-168EE593",
+          "note": "vcptcore_qa, SalesRep 3.1026.0-pr-38-5280",
+          "date": "2026-11-23"
+        }
+      ]
+    },
+    {
+      "id": "sr.profile.sales-statistics.matches-reporting",
+      "type": "branch",
+      "name": "Tiles, charts and tooltips equal the Reporting page for the same customer and period",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront",
+        "graphql"
+      ],
+      "branch_kind": "integration",
+      "technique": "DT",
+      "oracle_refs": [
+        "BL-SR-001",
+        "BL-SR-002",
+        "BL-SR-003"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-3, AC-4",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-168EE593",
+          "note": "vcptcore_qa, SalesRep 3.1026.0-pr-38-5280",
+          "date": "2026-11-23"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-C2AD28C1",
+          "note": "observation of 2026-11-23 on the block itself, SalesRep 3.1026.0-pr-38-5280",
+          "date": "2026-11-23"
+        }
+      ],
+      "notes": "Attribution is by order.CustomerId = the rep (a buyer-created order counts on neither surface), and a parent's figure excludes its child's orders on both (KB-C2AD28C1)."
+    },
+    {
+      "id": "sr.profile.sales-statistics.cancelled-excluded",
+      "type": "branch",
+      "name": "Cancelled orders are in no tile, bar or tooltip",
+      "status": "DRIFT",
+      "maturity": "new",
+      "interfaces": [
+        "storefront",
+        "graphql"
+      ],
+      "branch_kind": "negative",
+      "technique": "DT",
+      "oracle_refs": [
+        "BL-SR-005"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-4",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-C2AD28C1",
+          "note": "observation of 2026-11-23 on the block itself, SalesRep 3.1026.0-pr-38-5280",
+          "date": "2026-11-23"
+        }
+      ],
+      "drift": {
+        "expected": "VCST-6257 AC-4: a Cancelled order is not counted in the block",
+        "observed": "kb:KB-C2AD28C1 (2026-11-23, SalesRep 3.1026.0-pr-38-5280): an IsCancelled=true order is excluded, but an order whose Status is Cancelled with IsCancelled=false is counted, on the block and on Reporting",
+        "route": "VCST-6683"
+      }
+    },
+    {
+      "id": "sr.profile.sales-statistics.month-to-date-projection",
+      "type": "branch",
+      "name": "The current month shows month-to-date inside a dashed outline up to its projection; months without last-year sales get no badge",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront",
+        "graphql"
+      ],
+      "branch_kind": "boundary",
+      "technique": "BVA",
+      "oracle_refs": [
+        "BL-SR-003"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-5",
+          "note": "vc-module-sales-rep#38"
+        }
+      ]
+    },
+    {
+      "id": "sr.profile.sales-statistics.period-memory",
+      "type": "branch",
+      "name": "The chosen period is kept per browser across customers and reloads, apart from Reporting's own URL period",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront"
+      ],
+      "branch_kind": "state",
+      "technique": "ST",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-2",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-83688EB2",
+          "note": "vcptcore_qa, SalesRep 3.1026.0-pr-38-5280, Firefox and Chromium",
+          "date": "2026-11-24"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-168EE593",
+          "note": "vcptcore_qa, SalesRep 3.1026.0-pr-38-5280",
+          "date": "2026-11-23"
+        }
+      ]
+    },
+    {
+      "id": "sr.profile.sales-statistics.open-in-reporting",
+      "type": "branch",
+      "name": "'Open in Reporting' opens /company/customer-sales with this customer and the chosen period",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront"
+      ],
+      "branch_kind": "happy",
+      "technique": "EP",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-6",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-168EE593",
+          "note": "vcptcore_qa, SalesRep 3.1026.0-pr-38-5280",
+          "date": "2026-11-23"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-83688EB2",
+          "note": "vcptcore_qa, SalesRep 3.1026.0-pr-38-5280, Firefox and Chromium",
+          "date": "2026-11-24"
+        }
+      ]
+    },
+    {
+      "id": "sr.profile.sales-statistics.compact-layout",
+      "type": "branch",
+      "name": "The block is the compact Reporting card: no table, footnote kept, fits the column at every width and theme",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront"
+      ],
+      "branch_kind": "happy",
+      "technique": "EP",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-7, AC-10, AC-11",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-168EE593",
+          "note": "vcptcore_qa, SalesRep 3.1026.0-pr-38-5280",
+          "date": "2026-11-23"
+        }
+      ],
+      "notes": "Observed: no 'Show as table' control, footnote present (KB-168EE593). Responsive widths, dark mode, presets and tokens rest on SPEC only."
+    },
+    {
+      "id": "sr.profile.sales-statistics.states",
+      "type": "branch",
+      "name": "Empty, loading and failed statistics stay inside the block: zeros and dashes, a loader overlay, an error the rest of the profile survives",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront",
+        "graphql"
+      ],
+      "branch_kind": "negative",
+      "technique": "EG",
+      "oracle_refs": [
+        "BL-SR-003"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-14",
+          "note": "vc-module-sales-rep#38"
+        }
+      ]
+    },
+    {
+      "id": "sr.profile.sales-statistics.permission-scope",
+      "type": "branch",
+      "name": "Only a rep's served customer shows the block; an unserved organization or a plain buyer gets none of its figures",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront",
+        "graphql"
+      ],
+      "branch_kind": "permission",
+      "technique": "EP",
+      "oracle_refs": [
+        "BL-SR-002",
+        "BL-SR-011"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-3, AC-9",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-C2AD28C1",
+          "note": "observation of 2026-11-23 on the block itself, SalesRep 3.1026.0-pr-38-5280",
+          "date": "2026-11-23"
+        }
+      ],
+      "notes": "Observed part: a parent organization's figure equals Reporting's and excludes its child's orders (KB-C2AD28C1, 2026-11-23). Unserved-organization and buyer access rest on SPEC."
+    },
+    {
+      "id": "sr.profile.sales-statistics.store-off",
+      "type": "branch",
+      "name": "With SalesRep.Enabled off for the store the profile and the block are unreachable; back on, the block returns",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront",
+        "graphql"
+      ],
+      "branch_kind": "state",
+      "technique": "DT",
+      "oracle_refs": [
+        "BL-SR-011"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-9",
+          "note": "vc-module-sales-rep#38"
+        }
+      ]
+    },
+    {
+      "id": "sr.profile.sales-statistics.layout-block",
+      "type": "branch",
+      "name": "The block moves, hides and resets like any layout block; a layout saved before it existed gets it appended at the end of mainLeft",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront",
+        "graphql"
+      ],
+      "branch_kind": "state",
+      "technique": "ST",
+      "oracle_refs": [
+        "BL-SR-023",
+        "BL-SR-024",
+        "BL-SR-025",
+        "BL-SR-031"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-1, AC-8",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-module-sales-rep@90f5e775 StorefrontApp/src/layout/blocks.ts",
+          "note": "#38 merge: customerProfileBlocks holds `sales`, region mainLeft, order 5, no settings",
+          "date": "2026-11-30"
+        }
+      ]
+    },
+    {
+      "id": "sr.profile.sales-statistics.localization",
+      "type": "branch",
+      "name": "The block title and 'Open in Reporting' are translated in every locale the plugin ships, with no raw key",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "storefront"
+      ],
+      "branch_kind": "happy",
+      "technique": "EP",
+      "oracle_refs": [
+        "BL-SR-013"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6257 AC-12",
+          "note": "vc-module-sales-rep#38"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-module-sales-rep#38 StorefrontApp/src/locales/*.json",
+          "note": "the PR adds the keys to every locale file",
+          "date": "2026-11-30"
         }
       ]
     },
@@ -6776,6 +7167,71 @@
     {
       "from": "sr.sales-rep",
       "to": "sr.coupons",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile",
+      "to": "sr.profile.sales-statistics",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.default-placement",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.matches-reporting",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.cancelled-excluded",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.month-to-date-projection",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.period-memory",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.open-in-reporting",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.compact-layout",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.states",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.permission-scope",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.store-off",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.layout-block",
+      "type": "contains"
+    },
+    {
+      "from": "sr.profile.sales-statistics",
+      "to": "sr.profile.sales-statistics.localization",
       "type": "contains"
     }
   ]
