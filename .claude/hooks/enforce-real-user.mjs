@@ -119,7 +119,7 @@ const DOM_MUTATION = new RegExp(
     String.raw`\b(?:dispatchEvent|fireEvent|initEvent|new\s+(?:Mouse|Keyboard|Pointer|Touch|Input|Focus|Submit|Custom)?Event)\b`,
     String.raw`\b(?:setAttribute|removeAttribute|toggleAttribute|setAttributeNS|removeAttributeNS)\b`,
     String.raw`\b(?:appendChild|insertBefore|removeChild|replaceChild|replaceChildren|replaceWith|insertAdjacent\w*|createElement|createElementNS|cloneNode|attachShadow)\b`,
-    String.raw`\.(?:append|prepend|before|after|remove|add|toggle|replace|setProperty|removeProperty|insertRule|deleteRule|replaceSync|setItem|removeItem|clear|assign|reload|pushState|replaceState|open|write|writeln|execCommand|scrollTo|scrollBy|scrollIntoView|slideNext|slidePrev|slideTo|update|destroy|init|play|pause)\s*\(`,
+    String.raw`\.(?:append|prepend|before|after|remove|add|toggle|replace|setProperty|removeProperty|insertRule|deleteRule|replaceSync|setItem|removeItem|clear|assign|reload|pushState|replaceState|open|write|writeln|execCommand|slideNext|slidePrev|slideTo|update|destroy|init|play|pause)\s*\(`,
     String.raw`\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|eval|Function|import|setTimeout|setInterval|requestAnimationFrame|postMessage)\s*\(`,
     // any member or index assignment, compound assignment or ++/-- on a member
     String.raw`(?:[\w$\])]\.[\w$]+|\])\s*(?:[-+*/%&|^]|\*\*|<<|>>>?|\?\?|&&|\|\|)?=(?!=)`,
@@ -128,40 +128,111 @@ const DOM_MUTATION = new RegExp(
   ].join("|"),
 );
 
+// 1a. Scrolling (2026-11-30). A real user scrolls, and a scroll cannot put the page in a state a user
+//     could not reach: it forges no input, unlocks no control and writes nothing. It was in
+//     DOM_MUTATION only because it is a method call, which blocked the `[SCROLL]` step the case
+//     template itself prescribes. The scroll calls and `scrollTop`/`scrollLeft` assignments are
+//     neutralised BEFORE the mutation test, so what is left of the payload is still judged:
+//     `window.scrollTo(0, 0); el.click()` stays blocked on the click, not allowed on the scroll.
+const SCROLL_CALL =
+  /(?:\.\s*(?:scrollTo|scrollBy|scroll|scrollIntoView|scrollIntoViewIfNeeded)|\b(?:scrollTo|scrollBy))\s*\(/g;
+const SCROLL_ASSIGN = /\.\s*scroll(?:Top|Left)\s*(?:[-+*/%]|\*\*)?=(?!=)/g;
+const withoutScrolling = (js) => js.replace(SCROLL_CALL, "(").replace(SCROLL_ASSIGN, " ");
+
 // 2. A browser_run_code_unsafe payload that drives the page only through Playwright's own input
 //    and capture APIs (locator actions with their actionability checks, page.mouse / keyboard /
 //    touchscreen, setViewportSize, waitFor*, screenshot, pdf, emulateMedia). Those send trusted
 //    browser input, exactly what browser_click / browser_resize do one call at a time — so a
 //    timed burst or a real paged-media print is still a real user. Anything that runs page JS,
-//    mocks the network, forces past actionability or talks to the API behind the UI is not.
+//    forces past actionability, talks to the API behind the UI or forges identity is not.
+//    `.fetch(` as a METHOD (route.fetch — re-issue the intercepted request) is not the bare
+//    `fetch(` that calls the API behind the UI, so only a bare or window.-qualified one is refused.
 const PW_FORBIDDEN =
-  /\.(?:evaluate|evaluateHandle|evaluateAll|\$eval|\$\$eval|addInitScript|addScriptTag|addStyleTag|exposeFunction|exposeBinding|route|routeFromHAR|routeWebSocket|unroute|setContent|dispatchEvent|newCDPSession|setExtraHTTPHeaders|addCookies|clearCookies|setGeolocation|grantPermissions|setOffline|setHTTPCredentials)\s*\(|\bforce\s*:\s*true\b|\.request\.|\brequest\s*\.\s*(?:get|post|put|patch|delete|fetch)\s*\(|\b(?:fetch|eval|Function|require|import)\s*\(|\bprocess\.|\bchild_process\b|\bfs\./;
+  /\.(?:evaluate|evaluateHandle|evaluateAll|\$eval|\$\$eval|addInitScript|addScriptTag|addStyleTag|exposeFunction|exposeBinding|setContent|dispatchEvent|setExtraHTTPHeaders|addCookies|clearCookies|setHTTPCredentials)\s*\(|\bforce\s*:\s*true\b|\.request\.|\brequest\s*\.\s*(?:get|post|put|patch|delete|fetch)\s*\(|(?<![\w$.])(?:fetch|eval|Function|require|import)\s*\(|\b(?:window|globalThis|self)\s*\.\s*(?:fetch|eval|Function)\s*\(|\bprocess\.|\bchild_process\b|\bfs\./;
 const PW_PAGE_CODE = /\bpage\b/;
+
+// 2a. Environment simulation in a test lane (2026-11-30). What a case needs when the question is "what
+//     does the UI do when the NETWORK / DEVICE / PLACE is not the stock one": a failed or slow
+//     request, offline, a throttled network or CPU, another geolocation or permission. That emulates
+//     the ENVIRONMENT, not the user — the same line the WebAuthn exception draws — and the user's
+//     own clicks still drive the page. Before this, `route`/`setOffline`/`newCDPSession` were
+//     forbidden outright, and every case that needed one ended BLOCKED/TEST_DEFECT (85 ledger rows,
+//     sprint-26-22 .. stable-16). It is allowed only when ALL of these hold:
+//       - the payload declares `/* @simulate: <what> */`, so a PASS under a simulated environment is
+//         never mistaken for a stock one (the same marker section 3 uses for CSS/token injection);
+//       - it uses the simulation primitives below and nothing in PW_FORBIDDEN (no evaluate, no
+//         injected script, no page.request / fetch, no forced click, no cookie or header write);
+//       - it does not tamper with the OUTGOING request (`postData:` in route.continue): a request
+//         the UI would never send is a server-layer probe, which is `@exploratory`'s business;
+//       - a CDP session sends only the emulation commands in SIM_CDP — a session is otherwise a
+//         way to run any CDP command, input forging included.
+//     `unroute` only removes a mock, so it needs no declaration.
+const PW_SIMULATION_API =
+  /\.(?:route|routeFromHAR|routeWebSocket|setOffline|setGeolocation|grantPermissions|clearPermissions|newCDPSession)\s*\(/;
+const SIM_CDP = new Set([
+  // network conditions: latency, throughput, offline, blocked URLs, cache
+  "Network.enable",
+  "Network.disable",
+  "Network.emulateNetworkConditions",
+  "Network.setBlockedURLs",
+  "Network.setCacheDisabled",
+  "Network.clearBrowserCache",
+  "Network.setUserAgentOverride",
+  // CPU, device, locale, place, media
+  "Emulation.setCPUThrottlingRate",
+  "Emulation.setTimezoneOverride",
+  "Emulation.setLocaleOverride",
+  "Emulation.setGeolocationOverride",
+  "Emulation.clearGeolocationOverride",
+  "Emulation.setUserAgentOverride",
+  "Emulation.setDeviceMetricsOverride",
+  "Emulation.clearDeviceMetricsOverride",
+  "Emulation.setTouchEmulationEnabled",
+  "Emulation.setEmulatedMedia",
+  "Emulation.setEmulatedVisionDeficiency",
+]);
+function simulationOnly(js) {
+  if (/\bpostData\s*:/.test(js)) return false;
+  if (/\bnewCDPSession\s*\(/.test(js)) {
+    const commands = [...js.matchAll(/['"]([A-Z][A-Za-z]*\.[A-Za-z]+)['"]/g)].map((m) => m[1]);
+    if (commands.length === 0 || !commands.every((c) => SIM_CDP.has(c))) return false;
+  }
+  return true;
+}
 
 // 3. Environment simulation, declared: a scenario whose technique is "what if a fork / plugin /
 //    preset ships this CSS or token" may inject that stylesheet or set that token, marked
 //    `/* @simulate: <what is simulated> */` so a reviewer can tell a simulated-environment result
 //    from a stock one. It may change the page's STYLE and attributes; it may never forge input or
-//    unlock a control — those still need a real click on what the stand renders.
+//    unlock a control — those still need a real click on what the stand renders. (This is the
+//    browser_evaluate half of the marker. In browser_run_code_unsafe the same marker unlocks the
+//    network / device simulation primitives of 2a — see allowedByBehaviour.)
 const SIMULATE = /@simulate\s*:\s*\S/;
 const FORGED_INPUT =
   /\.(?:click|dblclick|submit|requestSubmit)\s*\(|\b(?:dispatchEvent|fireEvent|initEvent)\b|\bnew\s+(?:Mouse|Keyboard|Pointer|Touch|Input|Submit)Event\b|\.(?:value|checked|selected|disabled|readOnly)\s*=(?!=)|removeAttribute\s*\(\s*['"](?:disabled|readonly|aria-disabled|inert)['"]|\b(?:fetch|XMLHttpRequest|sendBeacon)\s*\(/;
 
 function allowedByBehaviour(toolName, js) {
   if (!js.trim()) return false;
-  if (SIMULATE.test(js) && !FORGED_INPUT.test(js)) return true;
   if (/__browser_run_code_unsafe$/.test(toolName)) {
-    return PW_PAGE_CODE.test(js) && !PW_FORBIDDEN.test(js);
+    // Playwright code: its own input / capture / scroll APIs always; environment simulation only
+    // when declared and limited to the primitives of 2a. The `@simulate` marker no longer waves
+    // ANY run-code payload through (it used to let `page.evaluate(...)` pass when it held no
+    // forged click) — it now unlocks exactly the simulation primitives, and nothing else.
+    if (!PW_PAGE_CODE.test(js) || PW_FORBIDDEN.test(js)) return false;
+    if (!PW_SIMULATION_API.test(js)) return true;
+    return SIMULATE.test(js) && simulationOnly(js);
   }
-  return !DOM_MUTATION.test(js);
+  if (SIMULATE.test(js) && !FORGED_INPUT.test(js)) return true;
+  return !DOM_MUTATION.test(withoutScrolling(js));
 }
 
 const BLOCK_MESSAGE = [
   "BLOCKED by real-user interaction rule.",
   "",
-  "You attempted to call a browser evaluate/run-code tool. Use real-user MCP",
-  "tools instead: browser_click, browser_type, browser_fill_form, browser_press_key,",
-  "browser_hover, browser_scroll, browser_snapshot, browser_wait_for.",
+  "You attempted to call a browser evaluate/run-code tool with a payload that does more than",
+  "read, scroll, drive real input or simulate the environment. Prefer the real-user MCP tools:",
+  "browser_click, browser_type, browser_fill_form, browser_press_key (PageDown / End / Space",
+  "scroll), browser_hover, browser_snapshot, browser_wait_for.",
   "",
   "Why this is enforced:",
   "  - A disabled Save button = validation working, NOT a bug (VCST-5100 lesson).",
@@ -172,12 +243,23 @@ const BLOCK_MESSAGE = [
   "Allowed by what the payload does:",
   "  - browser_evaluate / evaluate_script that only READS: no synthetic input, no member",
   "    assignment, no DOM / CSSOM / storage write, no navigation, no network, no eval.",
+  "  - SCROLLING, in either tool: window.scrollTo / scrollBy, el.scrollIntoView, el.scrollTop =",
+  "    (evaluate), page.mouse.wheel / locator.scrollIntoViewIfNeeded (run_code). A scroll next to",
+  "    a click or a write is judged on the click or the write.",
   "  - browser_run_code_unsafe that drives the page only through Playwright input and capture",
   "    (locator actions, page.mouse / keyboard, setViewportSize, waitFor*, screenshot, pdf,",
-  "    emulateMedia) — no evaluate, route, addScriptTag/StyleTag, CDP, force:true, page.request.",
-  "  - /* @simulate: <what> */      — inject the CSS / token a fork, plugin or preset would ship;",
-  "                                 may restyle the page, may never click, submit, set .value or",
-  "                                 unlock a disabled control. Name it in the row's evidence.",
+  "    emulateMedia, unroute) — no evaluate, addScriptTag/StyleTag, force:true, page.request.",
+  "  - /* @simulate: <what> */ in browser_run_code_unsafe — simulate the ENVIRONMENT, never the",
+  "    user: page.route / context.route (abort, fulfill, delay then continue, route.fetch),",
+  "    setOffline, setGeolocation, grantPermissions, and a CDP session that sends only",
+  "    Network.emulateNetworkConditions / setBlockedURLs / setCacheDisabled and",
+  "    Emulation.setCPUThrottlingRate / setTimezoneOverride / setLocaleOverride / setGeolocation- /",
+  "    setDeviceMetricsOverride / setEmulatedMedia. NOT even then: evaluate, addInitScript,",
+  "    addScriptTag, force:true, page.request / fetch, cookie or header writes, route.continue",
+  "    with postData:, any other CDP command. Name the simulation in the row's evidence.",
+  "  - /* @simulate: <what> */ in browser_evaluate — inject the CSS / token a fork, plugin or",
+  "                                 preset would ship; may restyle the page, may never click,",
+  "                                 submit, set .value or unlock a disabled control.",
   "",
   "Documented auto-allow exceptions (regex match on the JS payload):",
   "  - execCommand('insertText')  — GraphiQL JWT paste into CodeMirror",

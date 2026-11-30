@@ -137,7 +137,7 @@ Each step on its own line, prefixed with a type tag.
 | Tag | Meaning | Agent Action |
 |-----|---------|-------------|
 | `[NAV]` | Navigate to URL | `browser_navigate` |
-| `[ACT]` | User action: click, fill, select, hover | `browser_click`, `browser_fill`, `browser_select_option` |
+| `[ACT]` | User action: click, fill, select, hover | `browser_click`, `browser_fill_form` / `browser_type`, `browser_select_option` |
 | `[WAIT]` | Wait for condition before proceeding | `browser_wait_for` |
 | `[ASSERT]` | Mid-flow inline check — gate before continuing (e.g. verify precondition mid-sequence). NOT a final assertion. Final pass/fail verdicts go in the `Assertions` column. | `browser_snapshot` + evaluate |
 | `[SCROLL]` | Scroll to element or position | `browser_evaluate` scroll |
@@ -159,6 +159,7 @@ Example:
 - For fill steps: `fill 'Email': {{USER_EMAIL}}`
 - One action per line — no compound steps
 - WAIT after every ACT that triggers a state change
+- A step that simulates the environment (a failed or slow request, offline, a throttled network or CPU) is its own step before the user action that depends on it, and declares `/* @simulate: <what> */` in the `browser_run_code_unsafe` payload; restore it in Cleanup. What the real-user hook allows: `.claude/knowledge/agents/qa/browser-rules.md` §Browser Interaction
 
 ### Assertions
 Explicit, checkable predicates. Each on its own line, prefixed with assertion target tag.
@@ -451,13 +452,13 @@ The base 15-column structure stays the same across all layers. What changes is t
 
 ### Layer: REST API
 
-Tests executed via `browser_evaluate` (fetch), curl, or a Postman collection authored via Postman MCP and run with Newman / Postman CLI (the MCP itself doesn't execute — see `qa-postman/execution.md`). No browser UI interaction.
+Tests executed via curl, or a Postman collection authored via Postman MCP and run with Newman / Postman CLI (the MCP itself doesn't execute — see `qa-postman/execution.md`). No browser UI interaction.
 
 **Step tags (Steps column):**
 
 | Tag | Meaning | Agent Action |
 |-----|---------|-------------|
-| `[HTTP]` | Send HTTP request (method + endpoint + body) | `browser_evaluate` fetch, curl, or Newman/Postman CLI run of an authored collection |
+| `[HTTP]` | Send HTTP request (method + endpoint + body) | curl, or Newman/Postman CLI run of an authored collection — never `browser_evaluate` fetch: the real-user hook blocks it |
 | `[AUTH]` | Authenticate and store token | POST to `/connect/token`, save Bearer token |
 | `[SETUP]` | Create prerequisite data via API | POST to create test entity |
 | `[CAPTURE]` | Record a value from a response for a later step or a relational assertion (an id to chain, a baseline to compare against). NOT a check — it asserts nothing, so it never decides pass/fail. Use `[ASSERT]` only for a mid-flow *gate*, and put verdicts in the `Assertions` column. | Read the field out of the response and hold it for the rest of the case |
@@ -560,7 +561,7 @@ Tests executed via Playwright MCP (Edge or Chrome) against Admin SPA (`{{BACK_UR
 |-----|---------|-------------|
 | `[NAV]` | Navigate to Admin URL or menu item | `browser_navigate` to `{{BACK_URL}}/...` |
 | `[BLADE]` | Wait for blade to open/close | `browser_wait_for` blade container |
-| `[ACT]` | Click, fill, select in Admin form | `browser_click`, `browser_fill` |
+| `[ACT]` | Click, fill, select in Admin form | `browser_click`, `browser_fill_form` / `browser_type` |
 | `[GRID]` | Interact with Admin grid (search, sort, filter, paginate) | Grid-specific selectors |
 | `[WIDGET]` | Interact with Admin widget (dashboard card, chart) | Widget-specific selectors |
 | `[SAVE]` | Click Save/OK in blade and wait for confirmation | Save + wait for success notification |

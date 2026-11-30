@@ -8,6 +8,25 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The real-user hook allows scrolling and a declared environment simulation — `vc-fix` `0.20.0` — 2026-11-30
+
+### Changed
+
+- **`enforce-real-user`: a scroll is no longer blocked.** `window.scrollTo`/`scrollBy`, `el.scrollIntoView` and `el.scrollTop =` read as method calls and member assignments, so the hook refused the `[SCROLL]` step the case template itself prescribes. They are now judged apart from the rest of the payload: a scroll next to a click or a DOM write is still blocked, on the click or the write.
+- **`enforce-real-user`: `/* @simulate: <what> */` unlocks a bounded set of environment simulations in `browser_run_code_unsafe`.** `page.route`/`context.route` (abort, fulfill, delay then continue, `route.fetch`), `setOffline`, `setGeolocation`/`grantPermissions`, and a CDP session that sends only `Network.emulateNetworkConditions`/`setBlockedURLs`/`setCacheDisabled` and `Emulation.setCPUThrottlingRate`/`setTimezoneOverride`/`setLocaleOverride`/`setDeviceMetricsOverride`/`setEmulatedMedia`. The same run may click and type as a user (the marker path used to refuse any `.click(`). `unroute` needs no marker. Before this, a case that needed a failed or slow request, offline or a throttled network ended `BLOCKED / TEST_DEFECT` (85 ledger rows, sprint-26-22 to stable-16).
+- The block message and `browser-rules.md` §Browser Interaction describe what is allowed instead of naming a `browser_scroll` tool that does not exist; the case template and `test-runner-tags.md` no longer name `browser_fill` (it is `browser_fill_form`/`browser_type`) or a `browser_evaluate` fetch for `[HTTP]` (still blocked).
+
+### Fixed
+
+- **`@simulate` no longer lets arbitrary Playwright code through.** In `browser_run_code_unsafe` the marker used to wave any payload past the hook unless it held a forged click, so `page.evaluate(...)`, `addInitScript`, `addScriptTag`, `addCookies`, `setExtraHTTPHeaders` and any CDP command (`Runtime.evaluate`, `Input.dispatchMouseEvent`) passed. It now unlocks only the simulation primitives above; those stay blocked with the marker too, as does a `route.continue({postData})` that tampers with the outgoing request.
+
+### Verified
+
+- A temporary 50-payload matrix run against the old and the new hook (not committed): every opening and every closing as designed, nothing unexpected. 89 of the 97 `evaluate`/`run_code` step lines in the suites keep their decision; the 8 that were blocked are `page.route`/`unroute` steps, of which `unroute` is now allowed and `route` is allowed once the row's payload carries the marker.
+- `enforce-real-user.mjs` ships twice (`.claude/hooks/`, `plugins/vc-fix/hooks/`); the copies are identical.
+
+---
+
 ## A Playwright lane ends itself when its session is gone or idle — `vc-init` `0.10.0` — 2026-11-27
 
 ### Added
