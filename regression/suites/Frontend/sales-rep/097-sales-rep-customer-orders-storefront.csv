@@ -233,7 +233,7 @@ SR-CO-016,The filters drawer is usable at 375px and meets WCAG 2.2 AA for keyboa
 [ACT] open the filters drawer
 [SNAP] filters drawer open at 1920px
 [PROBE:ALIGN] measure the drawer's control alignment against the 375px capture
-[ACT] run an axe-core scan against the open drawer at both viewports (`axeRunSnippet()` through `browser_evaluate` — browser-rules.md §Simulation recipes)","[SHIFT] no unexpected layout shift occurs while the drawer opens at either viewport {BL}
+[ACT] run an axe-core scan against the open drawer at both viewports (`axeRunSnippet(undefined, undefined, '<the drawer's CSS selector, read from the snapshot>')` through `browser_evaluate`, so only the drawer is scanned — browser-rules.md §Simulation recipes)","[SHIFT] no unexpected layout shift occurs while the drawer opens at either viewport {BL}
 [TOUCH] every interactive control in the drawer (checkboxes, Apply, Reset, date inputs) measures at least 24x24px at 375px (WCAG 2.2 SC 2.5.8) {BL}
 [OVERFLOW] the Apply and Reset buttons are fully contained within the visible viewport at 375px -- neither is clipped nor requires horizontal scroll to reach {BL}
 [SPACING] the measured gap between adjacent status checkboxes matches a value in SPACING_GRID_PX (scripts/lib/design-tokens.generated.ts) rather than an ad hoc value -- the constant is named, never a transcribed number {OBSERVED}

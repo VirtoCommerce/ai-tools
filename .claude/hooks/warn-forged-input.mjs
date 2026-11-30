@@ -11,12 +11,23 @@
 //   - a scripted `.click()` / `.dblclick()` / `.submit()` / `.requestSubmit()` in page JS
 //   - `dispatchEvent` / `fireEvent` / a synthetic `new MouseEvent(...)` and kin
 //   - removing `disabled` / `readonly` / `aria-disabled` / `inert`, or `.disabled = false`
-//   - setting `.value` / `.checked` / `.selected` / `.selectedIndex`
+//   - setting `.value` / `.checked` / `.selected` / `.selectedIndex`, also through the native prototype setter
+//   - an in-page `fetch` / `XMLHttpRequest` / `sendBeacon` (the API behind the UI, not a user action)
 //   - in browser_run_code_unsafe also `force: true` (a click past Playwright's actionability checks)
 // Reads, measurement, scrolling, request interception, throttling and Playwright's own locator actions
 // (a trusted click / fill) are never flagged: in run_code a `.click()` is the real thing, so only the
 // arguments of the evaluate family (`evaluate`, `evaluateAll`, `evaluateHandle`, `$eval`, `$$eval`) are
-// searched for page-JS patterns.
+// searched for page-JS patterns. A `dispatchEvent` of a non-input event (`resize`, `scroll`,
+// `orientationchange`, ...) is a relayout nudge, not a forged input, and is not flagged either.
+//
+// WHAT IT DOES NOT SEE (a warning, not a gate): a function handed to `evaluate` BY VARIABLE
+// (`const f = () => el.click(); await page.evaluate(f)`) is not followed, and a cookie or storage write is
+// not flagged at all — a seed or a simulated expired session is a legitimate use of one (browser-rules.md
+// §Browser Interaction says when it is not).
+//
+// ONE WARNING PER CALL: the hook is registered twice (see MIRROR NOTE), so on a machine that has both the
+// project and the plugin the same call runs it twice. The first run claims the call by creating a marker file
+// (`wx`, atomic) named after the call's `tool_use_id`; the second finds it and stays silent.
 //
 // WHAT IT DOES — nothing but tell the model. Exit 0 and no `permissionDecision`, so the call proceeds
 // through the normal permission flow. The text rides `hookSpecificOutput.additionalContext` (Claude Code
@@ -34,7 +45,10 @@
 //
 // Rule source: knowledge/agents/qa/browser-rules.md §Browser Interaction.
 
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const EXPLORATORY = /@exploratory\b/;
 
@@ -50,12 +64,24 @@ const PAGE_FORGERY = [
     /removeAttribute\s*\(\s*['"](?:disabled|readonly|aria-disabled|inert)['"]|\.(?:disabled|readOnly)\s*=\s*(?:false|!1|0)\b|setAttribute\s*\(\s*['"]aria-disabled['"]\s*,\s*['"]false['"]/,
   ],
   ["setting .value / .checked / .selected", /\.(?:value|checked|selected|selectedIndex)\s*=(?!=)/],
+  ["setting a value through the native setter", /getOwnPropertyDescriptor\s*\([^)]*['"](?:value|checked)['"]\s*\)/],
+  ["an in-page fetch / XMLHttpRequest", /\b(?:fetch|sendBeacon)\s*\(|\bXMLHttpRequest\b/],
 ];
+
+// Not input at all: nudging a layout listener. Removed before the patterns run, so what is left of the payload
+// is still judged (`window.dispatchEvent(new Event('resize')); el.click()` warns on the click).
+const BENIGN_EVENTS = "resize|scroll|orientationchange|visibilitychange|hashchange|popstate|online|offline|load|DOMContentLoaded";
+const BENIGN_DISPATCH = new RegExp(
+  `\\.dispatchEvent\\s*\\(\\s*new\\s+Event\\s*\\(\\s*['"](?:${BENIGN_EVENTS})['"][^)]*\\)\\s*\\)`,
+  "g",
+);
+const pageJs = (js) => js.replace(BENIGN_DISPATCH, "");
 
 // run_code adds one Playwright-side forgery: a click that skips the actionability checks.
 const FORCE_CLICK = /\bforce\s*:\s*true\b/;
-// run_code: a locator's own dispatchEvent is a synthetic event too.
-const LOCATOR_DISPATCH = /\.dispatchEvent\s*\(/;
+// run_code: a locator's own dispatchEvent('click') is a synthetic event too. It takes the event TYPE as a string,
+// which tells it from `window.dispatchEvent(new Event(...))` inside an evaluate argument (judged by PAGE_FORGERY).
+const LOCATOR_DISPATCH = new RegExp(`\\.dispatchEvent\\s*\\(\\s*['"](?!(?:${BENIGN_EVENTS})['"])[\\w-]+['"]`);
 
 const EVALUATE_FAMILY = /\.(?:evaluate|evaluateAll|evaluateHandle|\$eval|\$\$eval)\s*\(/g;
 
@@ -83,12 +109,46 @@ function findForgery(toolName, js) {
     if (FORCE_CLICK.test(js)) found.add("a click with force: true");
     if (LOCATOR_DISPATCH.test(js)) found.add("dispatchEvent / a synthetic event");
     for (const arg of evaluateArguments(js)) {
-      for (const [label, re] of PAGE_FORGERY) if (re.test(arg)) found.add(label);
+      const code = pageJs(arg);
+      for (const [label, re] of PAGE_FORGERY) if (re.test(code)) found.add(label);
     }
   } else {
-    for (const [label, re] of PAGE_FORGERY) if (re.test(js)) found.add(label);
+    const code = pageJs(js);
+    for (const [label, re] of PAGE_FORGERY) if (re.test(code)) found.add(label);
   }
   return [...found];
+}
+
+const MARKER_PREFIX = "warn-forged-input-";
+const SAME_CALL_MS = 10_000; // a repeat of the same key inside this window is the second registration, not a new call
+const STALE_MS = 60 * 60 * 1000;
+
+/** True when another run of this hook already warned about this call. Atomic: only one `wx` create wins. */
+function alreadyWarned(event, toolName, js) {
+  const id = event.tool_use_id ?? `${event.session_id ?? ""}|${toolName}|${js}`;
+  const file = join(tmpdir(), MARKER_PREFIX + createHash("sha256").update(String(id)).digest("hex").slice(0, 24));
+  try {
+    closeSync(openSync(file, "wx"));
+  } catch (err) {
+    if (err?.code !== "EEXIST") return false; // cannot tell: warn (twice beats never)
+    try {
+      if (Date.now() - statSync(file).mtimeMs < SAME_CALL_MS) return true;
+      utimesSync(file, new Date(), new Date()); // an old marker for a key with no tool_use_id: a new call
+    } catch {
+      return false;
+    }
+    return false;
+  }
+  try {
+    for (const f of readdirSync(tmpdir())) {
+      if (!f.startsWith(MARKER_PREFIX)) continue;
+      const q = join(tmpdir(), f);
+      if (Date.now() - statSync(q).mtimeMs > STALE_MS) unlinkSync(q);
+    }
+  } catch {
+    /* housekeeping only */
+  }
+  return false;
 }
 
 function readStdin() {
@@ -111,8 +171,10 @@ function main() {
   const toolName = String(event.tool_name || "");
   if (!/__(browser_evaluate|browser_run_code_unsafe|evaluate_script)$/.test(toolName)) return;
 
-  const found = findForgery(toolName, extractJs(event.tool_input));
+  const js = extractJs(event.tool_input);
+  const found = findForgery(toolName, js);
   if (found.length === 0) return;
+  if (alreadyWarned(event, toolName, js)) return;
 
   const list = found.join("; ");
   const context =
