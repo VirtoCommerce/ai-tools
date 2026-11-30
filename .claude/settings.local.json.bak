@@ -68,7 +68,6 @@
       "mcp__playwright-webkit__browser_take_screenshot",
       "mcp__postman__createCollection",
       "mcp__postman__getWorkspaces",
-      "mcp__serena__list_dir",
       "mcp__playwright-webkit__browser_click",
       "mcp__playwright-edge__browser_click",
       "mcp__playwright-edge__browser_fill_form",

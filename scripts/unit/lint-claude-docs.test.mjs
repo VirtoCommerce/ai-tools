@@ -203,8 +203,8 @@ test('ephemerality is decided on the path from the ROOT, however the link was wr
 });
 
 test('citationTarget drops a #fragment, and yields null for an anchor-only link', () => {
-  assert.equal(citationTarget('docs/onboarding.md', '](../docs/onboarding.md#serena)'), '../docs/onboarding.md');
-  assert.equal(citationTarget('docs/onboarding.md', '](#serena)'), null, 'a bare anchor targets this file and names no path');
+  assert.equal(citationTarget('docs/onboarding.md', '](../docs/onboarding.md#install)'), '../docs/onboarding.md');
+  assert.equal(citationTarget('docs/onboarding.md', '](#install)'), null, 'a bare anchor targets this file and names no path');
 });
 
 test('citationTarget strips a trailing slash so a directory citation compares equal', () => {

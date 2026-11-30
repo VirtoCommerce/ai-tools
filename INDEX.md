@@ -198,5 +198,5 @@ Full list: `package.json` `scripts`.
 - [knowledge/domain/sitemap.md](.claude/knowledge/domain/sitemap.md) — Storefront sitemap
 - [knowledge/domain/products.md](.claude/knowledge/domain/products.md) — Product types, xAPI fields, configurable sections
 - [test-data/README.md](test-data/README.md) — `@td()` resolver + fixture catalog
-- [docs/onboarding.md](docs/onboarding.md) — Onboarding (incl. Serena)
+- [docs/onboarding.md](docs/onboarding.md) — Onboarding
 - [docs/release-process.md](docs/release-process.md) — Plugin release + tagging

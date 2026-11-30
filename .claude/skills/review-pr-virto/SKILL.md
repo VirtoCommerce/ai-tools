@@ -1,7 +1,7 @@
 ---
 name: review-pr-virto
 description: Use when asked to review a pull request in a VirtoCommerce platform or vc-module-* GitHub repository ("review PR 123 in vc-module-cart", "look at this x-api PR", "run a review on this PR") — code that ships as NuGet packages to downstream projects the reviewer cannot see. Not for a generic code review of other repositories (/code-review), this repo's own prompt files (/prompt-review), or a /qa-fix local diff before its PR (the vc-fix reviewers).
-compatibility: Requires the gh CLI (2.48+, for --slurp) signed in to GitHub, a local clone of the repository under review, and the Serena MCP server for code navigation. Optional — the Codex CLI with its Claude Code plugin (codex-lens.md), and the dotnet-diag plugin for perf-heavy diffs.
+compatibility: Requires the gh CLI (2.48+, for --slurp) signed in to GitHub, and a local clone of the repository under review (and of every repository it touches) for code navigation. Optional — the Codex CLI with its Claude Code plugin (codex-lens.md), and the dotnet-diag plugin for perf-heavy diffs.
 ---
 
 # Review a VirtoCommerce PR
@@ -64,24 +64,22 @@ Rules for every helper — paste them into every spawn prompt (Steps 1, 4, 5):
 - The lead never pastes full thread dumps, full diffs or test logs into its own context when a digest
   suffices. Catching yourself reading paginated comment JSON means that work belonged to a helper.
 
-## Code navigation — Serena first; any other source needs the user's yes
+## Code navigation — the local clone first; any other source needs the user's yes
 
 Navigate VirtoCommerce code — the PR's own repository and every platform or module repository it
-touches — with the **Serena** MCP server: activate the local clone as a project, then
-`find_symbol`, `find_referencing_symbols`, `find_implementations`. This binds the lead and every
+touches — in its **local clone**, with `Grep` / `Glob` / `Read`. This binds the lead and every
 helper.
 
-Why Serena and not reading files: the questions this review lives on are "who overrides this
-`virtual`?", "who calls this method?", "which overload is this?". Serena answers them by symbol
-identity. A text read answers only "what text is at this path", and a text search also matches
-comments, literals and same-named members on other types.
+The questions this review lives on are "who overrides this `virtual`?", "who calls this method?",
+"which overload is this?". A text search also matches comments, literals and same-named members on
+other types, so a hit is a candidate, not an answer: read each one at its declaration and confirm the
+type and the signature before you count it as an override or a caller.
 
-Serena indexes the **clone**, so it answers about the **baseline**, not about the PR. Two
-consequences:
+The clone answers about the **baseline**, not about the PR. Two consequences:
 
-- **A symbol the diff adds does not exist in the baseline** — read it in the worktree; an empty Serena
-  result for it is expected and is not the stop condition below.
-- **A member the diff changes does exist in the baseline, and Serena must find it.** Its overrides
+- **A symbol the diff adds does not exist in the baseline** — read it in the worktree; an empty
+  search result for it is expected and is not the stop condition below.
+- **A member the diff changes does exist in the baseline, and the search must find it.** Its overrides
   and callers are the compatibility question this review exists for, so an empty result for a
   changed member *is* the stop condition below. Its new body you read in the worktree.
 - **The baseline is only right if the clone is at it.** After Step 2's fetch, check that the clone is
@@ -92,36 +90,32 @@ consequences:
   repository the PR depends on, the right state is the version its `.csproj` / `module.manifest`
   references.
 
-When Serena comes back **empty** for anything except a symbol the PR adds, or is not installed, or
-has no project for the repository you need:
+When the search comes back **empty** for anything except a symbol the PR adds, or there is no local
+clone of the repository you need:
 
-1. Check the cheap causes first: is the right project active, is its clone at the baseline (above),
-   does a shorter or substring name path find it?
+1. Check the cheap causes first: are you searching the right clone, is it at the baseline (above),
+   does a shorter or substring name find it?
 2. Still nothing → **stop and ask the user.** Offer, in this order:
-   - clone the missing repository locally and activate it in Serena;
-   - install or fix Serena (recipe below);
-   - explicit permission to read the source another way — the local clone as plain files, or
-     GitHub via `gh` **at the exact ref the PR builds against**.
-3. Only after the user picks the third option do you read source that way, and the review says which
-   findings rest on it.
+   - clone the missing repository locally (or bring the existing clone to the baseline);
+   - explicit permission to read the source another way — GitHub via `gh` **at the exact ref the PR
+     builds against**.
+3. Only after the user picks the second option do you read source that way, and the review says
+   which findings rest on it.
 
 Never, with or without permission: decompile an assembly, read NuGet XML docs or packages in the
 local NuGet cache as a stand-in for source, or state a signature from memory. A guessed signature
 reads exactly like a verified one in the review that follows.
 
-A helper that hits an empty Serena result cannot ask: it returns the question to the lead and marks
+A helper that hits an empty search result cannot ask: it returns the question to the lead and marks
 every finding that depended on it as unverified.
 
 | Thought | Reality |
 |---|---|
-| "GitHub at the base commit is the exact version — that's better than Serena" | It answers "what text is at this path", not "who overrides it". And the user decides the fallback, not you. |
-| "An empty result proves nothing; debugging Serena would eat the deadline" | Asking costs one message. The user may fix the setup in a minute — and a silent fallback hides a broken setup that then degrades every future review. |
+| "GitHub at the base commit is the exact version — that's better than the clone" | It answers "what text is at this path", one file at a time, not "who overrides it" across the repository. And the user decides the fallback, not you. |
+| "An empty result proves nothing; fixing the clone would eat the deadline" | Asking costs one message. The user may fix the setup in a minute — and a silent fallback hides a broken setup that then degrades every future review. |
 | "Reading via GitHub is fastest — I'll offer it first" | Offer the options in the order above. The fallback is the user's pick, never your recommendation: the point of asking is the chance to fix the setup. |
 | "Decompiling is only my fallback" | It is not a fallback at all. See above. |
 | "I'll mark it unverified if time runs out" | Fine for the finding — and it still does not license reading source by another route without asking. |
-
-**Installing Serena** (per machine): the recipe and its check are `docs/onboarding.md` §Serena. Then
-activate each repository's local clone as a Serena project before navigating it.
 
 ## Severity scale
 
@@ -202,7 +196,7 @@ Before any review starts, check both ends:
 
 Either mismatch means the review would cover code that is not the PR — stop and find out why.
 
-Code navigation uses Serena on the **clone**, once it is at the baseline (**Code navigation**); the
+Code navigation searches the **clone**, once it is at the baseline (**Code navigation**); the
 worktree is where the diff and the tests run. For every site the PR has not touched, the two agree by
 definition.
 
@@ -217,7 +211,7 @@ the review is complete without it.
 Spawn the diff-pass helper (`opus`) with: the worktree path, `origin/<baseRefName>`, the paths of
 the `checklist/` files in the order listed under **Review checklist**, the path of
 `verification-discipline.md` with the instruction to read it first and apply it throughout, the
-Serena rule above, and the helper rules. Its task:
+code-navigation rule above, and the helper rules. Its task:
 
 - Read the branch diff: `git -C <worktree> diff origin/<baseRefName>...HEAD`.
 - Navigate code per **Code navigation** above.

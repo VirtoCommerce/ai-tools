@@ -16,7 +16,7 @@
 
 For a teammate who works in this repo. Every step is detailed further down; this is the order.
 
-1. **Tools:** Claude Code (desktop app or CLI), Node.js 18+, `git`, `gh` (`winget install GitHub.cli`), `uv` (for Serena).
+1. **Tools:** Claude Code (desktop app or CLI), Node.js 18+, `git`, `gh` (`winget install GitHub.cli`).
 2. **Clone and install:** `git clone https://github.com/VirtoCommerce/ai-tools` → `cd ai-tools` → `npm install` → `npx playwright install chromium firefox`.
 3. **Open the folder in Claude Code** and install the plugins — **`vc-init` first**: it is the project-setup plugin (`/project-init`) and pulls in `vc-secrets`. The tracked `.claude/settings.json` already enables the rest; installing is per machine:
    ```
@@ -25,7 +25,6 @@ For a teammate who works in this repo. Every step is detailed further down; this
    /plugin install vc-fix@ai-tools          # bug lifecycle
    /plugin install vc-test@ai-tools         # needed for /vc-test:qa-ticket
    /plugin marketplace add anthropics/claude-plugins-official
-   /plugin install serena@claude-plugins-official
    ```
    **Restart Claude Code.**
 4. **Test accounts — one file.** Every test account's login and password, for every env, lives in `test-accounts.local.json` at the repo root (gitignored; shape [`templates/test-accounts.example.json`](../templates/test-accounts.example.json)). The whole team works from the same copy: **get it from the team's secret store** and put it at the repo root before step 5. Coming from the old `.env.local` / `.env.playwright.*` passwords instead: `npm run creds:migrate` (dry run), then `npm run creds:migrate -- --apply`. Never paste a password into the chat, Teams or mail. Detail: [`.claude/knowledge/execution/test-accounts.md`](../.claude/knowledge/execution/test-accounts.md).
@@ -74,7 +73,6 @@ You need each of these before you start. If any are missing, the install will fa
 | A VC Admin SPA / platform URL (`BACK_URL`) | Where the admin + API tests will run. | Browse to `${BACK_URL}/health` — should return JSON with module status. |
 | Two test accounts | One non-admin storefront user, one admin SPA user. | See [Test accounts](#test-accounts) below. |
 | Your customer's JIRA project key (e.g. `ACME`) | For bug filing. Default falls back to `VCST` if not set. | Atlassian → Projects → your project → Settings → Details. |
-| Serena plugin + `uv`/`uvx` | Shared semantic code-navigation for the whole team (enabled in tracked config; install per machine). | `uvx --version`; see [Serena setup](#serena--semantic-code-navigation-whole-team-one-time-per-machine). |
 | `vc-test` plugin | `/qa-test` calls its `/vc-test:ticket-context` and `/vc-test:qa-test-strategy` (`/qa-test` stops without it; enabled in tracked config, install per machine). | `/plugin install vc-test@ai-tools`, then restart Claude Code |
 
 ## Install
@@ -336,29 +334,6 @@ Optional (each gates specific skills):
 - **figma-remote-mcp** — manual fallback only for `/qa-design`; the `vs. DESIGN` axis compares against a Claude Design project (`plugins/vc-test/skills/qa-design/claude-design-verification.md`)
 
 `npm run env:check` will warn if a required MCP server is missing.
-
-## Serena — semantic code navigation (whole-team, one-time per machine)
-
-Serena is an LSP-backed code-navigation + editing MCP server (symbol search, find-references, precise
-symbol edits). The developer agents (`fullstack-backend` / `fullstack-frontend`) use it to find and
-apply fixes faster than the `Grep → Read → Edit` loop, and it's just as useful when *you* are reading
-this repo's TypeScript/JS tooling (`scripts/`, `ci/`, `config.js`). **Every teammate should have it.**
-
-`.claude/settings.json` (git-tracked) already ships `enabledPlugins."serena@claude-plugins-official": true`,
-and `.serena/project.yml` (git-tracked) ships the shared project config — so once you install the
-plugin, it's on and pre-configured with no extra steps. **Installing is per-machine**, though; the
-enabled flag is a no-op until you do it once:
-
-```
-/plugin marketplace add anthropics/claude-plugins-official
-/plugin install serena@claude-plugins-official
-```
-
-Then **restart Claude Code** (plugin MCP tools bind at session start). Verify with `claude mcp list`
-— you should see `plugin:serena:serena … ✔ Connected` — and the `mcp__plugin_serena_serena__*` tools
-become available in-session. Requires [`uv`/`uvx`](https://docs.astral.sh/uv/) on PATH (Serena runs via
-`uvx`); the first activation builds a local symbol cache under `.serena/cache/` (gitignored). Per-developer
-tweaks go in `.serena/project.local.yml` (gitignored), never in the shared `project.yml`.
 
 ## Atlassian / JIRA setup
 

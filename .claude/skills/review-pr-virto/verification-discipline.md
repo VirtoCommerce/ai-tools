@@ -79,8 +79,7 @@ Before committing to an answer, switch roles and try to kill it.
 - Unblock yourself before escalating: read more, search more, try another route. Escalate only for
   decisions the user genuinely owns.
 - **If a standing rule or your spawn prompt names a condition as a STOP, and that condition holds,
-  stop and report** — that rule outranks unblocking yourself. (An empty Serena result under
-  `SKILL.md` → Code navigation is such a condition.)
+  stop and report** — that rule outranks unblocking yourself. (An empty code-navigation result for a changed member under `SKILL.md` → Code navigation is such a condition.)
 - Mechanical work repeating three or more times gets a script, not per-instance reasoning.
 - Preserve by default: touch only what the task requires.
 
