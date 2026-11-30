@@ -30,13 +30,19 @@ For a teammate who works in this repo. Every step is detailed further down; this
    **Restart Claude Code.**
 4. **Test accounts — one file.** Every test account's login and password, for every env, lives in `test-accounts.local.json` at the repo root (gitignored; shape [`templates/test-accounts.example.json`](../templates/test-accounts.example.json)). The whole team works from the same copy: **get it from the team's secret store** and put it at the repo root before step 5. Coming from the old `.env.local` / `.env.playwright.*` passwords instead: `npm run creds:migrate` (dry run), then `npm run creds:migrate -- --apply`. Never paste a password into the chat, Teams or mail. Detail: [`.claude/knowledge/execution/test-accounts.md`](../.claude/knowledge/execution/test-accounts.md).
 5. **`/project-init`** (vc-init) — any env name (`qa`, `staging`, `client_eu`…; if `.env.<name>` already exists it offers to reuse it), Jira + GitHub, PAT, and where test-account passwords live (`test-accounts.local.json`, recommended, or vc-secrets; asked separately for admins and storefront users). When it pauses, in a **separate terminal** in the repo folder run `node "<VC_SECRETS>" trust` and `node "<VC_SECRETS>" set <name>` for each token it lists (`github-pat`, `jira-token`, …; the wizard prints the exact commands). Nothing secret goes into the chat. Reply `done`. Full reference: [`plugins/vc-init/README.md`](../plugins/vc-init/README.md).
-6. **Restart Claude Code** (new `.mcp.json`, `.claude/settings.local.json` with `VC_RUN`/`VC_SECRETS`, the `kb` server; the browser lanes read `test-accounts.local.json` when they start). Later: `/project-init --add-env`, `--add-user`, `--check` (after a plugin upgrade).
-7. **Check:**
+6. **Knowledge base (`kb`)** — the team's shared record of what the platform was *observed* to do, kept in the public repo `VirtoCommerce/vc-knowledge`; agents ask it (`kb_ask`) before they assert behaviour and write back what they found.
+   - **Register the server:** `npm run kb:install` (in the repo folder). A tracked `SessionStart` hook does the same on every session start, but `/project-init` rewrites `.mcp.json` from its template, so run it once now rather than wait for the next session.
+   - **Reading needs no token.** Writing (`kb_capture` / `kb_confirm` / `kb_dispute`) needs push access to `VirtoCommerce/vc-knowledge`: membership in the org team with write on it (ask a maintainer), or a fine-grained token with **Contents: Read and write** on that one repo. The token comes from **vc-secrets** (preferred: the `github-pat` `/project-init` stored is enough — `/project-init` declares the kb's use of it, you `trust` it, §[Required MCP Servers](#required-mcp-servers) → *Where the write token lives*), else from `GITHUB_TOKEN=` in `.env.local` (`KB_GITHUB_TOKEN=` overrides it for the kb alone). No token is not an error: writes queue on this machine and go out once one is there.
+   - **Allow it once:** approve the first `kb_ask` call, or add `"mcp__kb"` to `permissions.allow` in your own `.claude/settings.local.json` (never the shared `.claude/settings.json`).
+   - Opt out of the kb on this machine: `KB_ENABLED=0` in the `env` of `.claude/settings.local.json`. All of it, in detail: §[Required MCP Servers](#required-mcp-servers) → `kb`.
+7. **Restart Claude Code** (new `.mcp.json` with the `kb` server, `.claude/settings.local.json` with `VC_RUN`/`VC_SECRETS`; the browser lanes read `test-accounts.local.json` when they start). Later: `/project-init --add-env`, `--add-user`, `--check` (after a plugin upgrade) — run `npm run kb:install` again after each, since they rewrite `.mcp.json`.
+8. **Check:**
    - `npm run creds:check -- <env>` — which account names the env still lacks (a gap is a name to get from the team copy, never to make up);
    - `npm run creds:verify -- <env>` — every account in the store still signs in on its stand;
    - `/project-init --check` — the profile, every token, the readiness table;
+   - `npm run kb -- stat` — the base is reachable, what is queued, the last push (`NO WRITE ACCESS` = the token cannot push); in Claude Code the `mcp__kb__kb_ask` tool is listed;
    - before work against a stand: `/preflight` (`npm run preflight`) — env health, deployed build, MCP availability.
-8. **Work:** `/qa-test VCST-XXXX` (one ticket key; its approved strategy decides the depth), `/qa-bug`, `/qa-regression smoke`. Which tool for which job: [`.claude/ROUTING.md`](../.claude/ROUTING.md); how to invoke: [`using-commands-and-skills.md`](using-commands-and-skills.md).
+9. **Work:** `/qa-test VCST-XXXX` (one ticket key; its approved strategy decides the depth), `/qa-bug`, `/qa-regression smoke`. Which tool for which job: [`.claude/ROUTING.md`](../.claude/ROUTING.md); how to invoke: [`using-commands-and-skills.md`](using-commands-and-skills.md).
 
 > **Time:** 5–15 minutes per environment for setup. Days-to-weeks for customer-specific suite authoring (your customizations need your tests).
 >
@@ -266,13 +272,27 @@ public log lags until the next change, or until this machine next runs `kb` on a
 `kb:report` notices. `npm run kb -- stat` says which lines are waiting and why. Where the queue does not outlive the session — CI (`CI`), Codespaces, a devcontainer, a Claude
 cloud session — or with `KB_LOG_DAILY=0`, everything goes at once, as before. When GitHub answers with a rate limit, nothing is pushed before the time it names. This paragraph used to say "when the session ends", which was true and useless —
 nobody ends a session, and switching away from a tab is not ending one, so evidence sat on one laptop
-indefinitely. With no `KB_GITHUB_TOKEN` (or `GITHUB_TOKEN`) the flush reports `no-token` and **keeps
+indefinitely. With no token (below) the flush reports `no-token` and **keeps
 the queue**: nothing is lost, and the first later session with a token sends it. An unauthenticated
 teammate is a full-value reader and can still record what they found — **but note the queue only
 drains on the machine it was written on**, so a reader-only machine accumulates locally until a token
 appears there. The queue lives in the per-user state directory (`%LOCALAPPDATA%\claude-kb\queue` on
 Windows, `~/.local/state/claude-kb/queue` elsewhere), not in the temp directory a disk clean-up empties;
 an older `%TEMP%\claude-kb-queue` is moved there automatically.
+
+**Where the write token lives — vc-secrets first, then `.env.local`.** The kb pushes with `GITHUB_TOKEN`,
+the one GitHub token every tool here uses — the `github-pat` `/project-init` stored; it needs no second
+one. The process environment (where vc-secrets puts it) beats `.env.local`, and no other `.env.*` file is
+read. (`KB_GITHUB_TOKEN` is an optional override, for a machine whose shared token cannot write to
+`vc-knowledge`: when set, from either source, it wins.) It stays out of every file: `/project-init` (and `/project-init --check`) declares the kb's `kb` server
+and `kb-push` task in `.claude/vc-secrets.local.json`, bound to `github-pat`, from
+[`config/vc-secrets-uses/kb.json`](../config/vc-secrets-uses/kb.json) — then you run `node "$VC_SECRETS" trust` in a terminal in the repo, and restart. Nothing else changes: `.mcp.json`
+keeps `node scripts/kb/mcp.mjs`, and the server, finding no token of its own and a declared `kb`, relaunches
+itself through vc-secrets. **If vc-secrets refuses** (not trusted, the declaration changed since, the secret
+not set) the server still starts, read-only, and says why on stderr — reading never depends on the token.
+The `Stop` hook pushes through the `kb-push` task the same way, and so does `npm run kb -- push` from a
+plain shell (it relaunches itself as the task; a flag the task cannot carry, like `--base`, keeps it local). `npm run kb -- stat` from a plain shell cannot see a token held there and
+says so on its `token` line.
 
 **A token that can read but not write.** Writing needs push access to `VirtoCommerce/vc-knowledge`:
 membership in the org team that has write on it (ask a maintainer), or a fine-grained token with
