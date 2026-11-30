@@ -1,8 +1,9 @@
 {
   "_meta": {
     "description": "Test data aliases for @td() references in suite CSVs. Syntax: @td(ALIAS.field) or @td(file, filter, column)",
-    "version": "1.5.75",
-    "changelog_1_5_75": "ORD_DATE_FILTER_BUYER (seed:order-date-filter, guard td:validate:order-date-filter): dedicated personal buyer for the /account/orders date-range filter cases of suite 014 — a 6-order day and a 1-order day, placed on two real seed days.",
+    "version": "1.5.76",
+    "changelog_1_5_76": "ORD_DATE_FILTER_BUYER (seed:order-date-filter, guard td:validate:order-date-filter): dedicated personal buyer for the /account/orders date-range filter cases of suite 014 — a 6-order day and a 1-order day, placed on two real seed days.",
+    "changelog_1_5_75": "WL_EMPTY_RECORD + WL_USER_DEFAULT_EMPTY_RECORD + WL_USER_EMPTY_RECORD_MAINTAINER (FR-1/FR-2, seed:white-labeling), WL_DISPOSABLE_ORG + WL_DISPOSABLE_MAINTAINER (FR-3, per-run, seed:white-labeling:disposable), STORE_WITHOUT_WL (FR-4, discovered), WL_ASSET_* over white-labeling/test-assets (FR-5); guard td:validate:white-labeling. WL_* .logo/.secondary_logo/.favicon now come from the live record via aliases.<env>.json (organizations.csv *_url columns blanked: they held a stale relative path with an org GUID).",
     "changelog_1_5_74": "SIZE_RUN_MASTER (seed:size-run, guard td:validate:size-run): single-group Size picker XS,S,M,L,XL on the B2C template for B2C-VAR-001 (suite 009); sibling of VARIANT_PICKER_MASTER, which is unchanged.",
     "changelog_1_5_73": "SB_THEME_B2B + SB_STORE_EDITOR + SB_THEME_EDITOR_NOPUBLISH (seed:site-builder), SB_LEGACY_HEADER_PAGE (seed:cms-pages), SB_WL_ORG_BUYER + SB_PERSONAL_BUYER (reuse combos): the Site Builder fixtures the VCST-6571/6572 runs lacked.",
     "changelog_1_5_72": "DEMO_RETURNS_BUYER + DEMO_NO_ORDERS_CUSTOMER: demo-profile storefront personas (virtostart). Login = the spec contact email, password = the {{SR_DEMO_BUYER_PASSWORD}} token. Spec DEMO_PERSONAS in sales-rep-demo-specs.mjs; guard td:validate:sales-rep-demo [8].",
@@ -2041,6 +2042,20 @@
       "alias_name": "alias_name"
     }
   },
+  "WL_EMPTY_RECORD": {
+    "file": "white-labeling/organizations",
+    "filter": {
+      "org_id": "WL-ORG-F"
+    },
+    "fields": {
+      "name": "org_name",
+      "record_state": "record_state",
+      "id": "org_id",
+      "alias_name": "alias_name"
+    },
+    "seed": "seed:white-labeling",
+    "_notes": "FR-1/FR-2: organization whose white-labeling record is ENABLED but EMPTY (no logo, secondary logo, favicon, preset, main menu or footer). .id is the CSV key; the platform GUID is only in WL_EMPTY_RECORD_PLATFORM_ID (aliases.<env>.json, written by npm run seed:white-labeling)."
+  },
   "WL_USER_ELECTRONICS": {
     "file": "white-labeling/users",
     "filter": {
@@ -2118,6 +2133,110 @@
       "roles": "roles",
       "alias_name": "alias_name"
     }
+  },
+  "WL_USER_DEFAULT_EMPTY_RECORD": {
+    "file": "white-labeling/users",
+    "filter": {
+      "user_id": "WL-USER-07"
+    },
+    "fields": {
+      "email": "email",
+      "password": "password",
+      "org_id": "org_id",
+      "roles": "roles",
+      "alias_name": "alias_name"
+    },
+    "seed": "seed:white-labeling",
+    "_notes": "FR-1 persona (FWL-003): Organization employee of WL_EMPTY_RECORD. Password var TEST_USER_PASSWORD (lane types TEST_USER_PASSWORD_<ENV>)."
+  },
+  "WL_USER_EMPTY_RECORD_MAINTAINER": {
+    "file": "white-labeling/users",
+    "filter": {
+      "user_id": "WL-USER-08"
+    },
+    "fields": {
+      "email": "email",
+      "password": "password",
+      "org_id": "org_id",
+      "roles": "roles",
+      "alias_name": "alias_name"
+    },
+    "seed": "seed:white-labeling",
+    "_notes": "FR-2 persona (FWL-075 second half): Organization maintainer of WL_EMPTY_RECORD, an organization with no logo of its own (isOrganizationLogoUploaded false). Password var TEST_USER_PASSWORD."
+  },
+  "WL_DISPOSABLE_ORG": {
+    "_inline": true,
+    "name": "",
+    "record_id": "",
+    "fields": {
+      "name": "name",
+      "record_id": "record_id"
+    },
+    "seed": "seed:white-labeling:disposable",
+    "_notes": "FR-3 (FWL-077), PER RUN: a fresh AGENT-TEST-WL-Disposable-<ts> organization with a DISABLED white-labeling record (record_id). Empty here; aliases.<env>.json carries the armed round. Re-arm right before the case with npm run seed:white-labeling:disposable (it tears the previous round down first); npm run seed:white-labeling:disposable:teardown clears it. The organization's platform GUID is WL_DISPOSABLE_ORG_PLATFORM_ID. Records have no REST delete (KB-52D2F554): each round leaves its record(s) disabled and orphaned."
+  },
+  "WL_DISPOSABLE_MAINTAINER": {
+    "_inline": true,
+    "email": "",
+    "password": "{{TEST_USER_PASSWORD}}",
+    "id": "",
+    "fields": {
+      "email": "email",
+      "password": "password",
+      "id": "id"
+    },
+    "seed": "seed:white-labeling:disposable",
+    "_notes": "FR-3 persona: Organization maintainer (Approved, B2B-store) of WL_DISPOSABLE_ORG. email/id from aliases.<env>.json after a re-arm; empty when torn down."
+  },
+  "STORE_WITHOUT_WL": {
+    "_inline": true,
+    "id": "",
+    "name": "",
+    "fields": {
+      "id": "id",
+      "name": "name"
+    },
+    "seed": "seed:white-labeling",
+    "_notes": "FR-4: an Open store whose GET /api/white-labeling/store/{id} returns no record, other than {{STORE_ID}}. Discovered at seed time (white-labeling-specs.mjs pickStoreWithoutWl: sticky, non-AGENT-TEST, lowest id) and written to aliases.<env>.json; the seeder never writes to the store."
+  },
+  "WL_ASSET_LOGO_OK_FAVICON_REJECTED": {
+    "file": "white-labeling/test-assets",
+    "filter": {
+      "asset_id": "WL-ASSET-GIF"
+    },
+    "fields": {
+      "file": "file",
+      "format": "format",
+      "logo_allowed": "admin_logo_allowed",
+      "favicon_allowed": "admin_favicon_allowed"
+    },
+    "_notes": "FR-5: 32x32 GIF under test-data/ (path relative to test-data/, as the *_source columns of white-labeling/organizations). Inline form: @td(white-labeling/test-assets, asset_id=WL-ASSET-GIF, file)."
+  },
+  "WL_ASSET_FAVICON_OK_LOGO_REJECTED": {
+    "file": "white-labeling/test-assets",
+    "filter": {
+      "asset_id": "WL-ASSET-JPEG"
+    },
+    "fields": {
+      "file": "file",
+      "format": "format",
+      "logo_allowed": "admin_logo_allowed",
+      "favicon_allowed": "admin_favicon_allowed"
+    },
+    "_notes": "FR-5: 32x32 JPEG. Inline form: @td(white-labeling/test-assets, asset_id=WL-ASSET-JPEG, file)."
+  },
+  "WL_ASSET_REJECTED_BY_BOTH": {
+    "file": "white-labeling/test-assets",
+    "filter": {
+      "asset_id": "WL-ASSET-ICO"
+    },
+    "fields": {
+      "file": "file",
+      "format": "format",
+      "logo_allowed": "admin_logo_allowed",
+      "favicon_allowed": "admin_favicon_allowed"
+    },
+    "_notes": "FR-5: 32x32 ICO. Inline form: @td(white-labeling/test-assets, asset_id=WL-ASSET-ICO, file)."
   },
   "LANG_EN": {
     "file": "localization/languages",
@@ -11624,13 +11743,175 @@
     "categoryId": "",
     "ffcId": ""
   },
+  "PUNCHOUT_PRODUCT_C": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — plain line of multi-session S1 (×3). Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_C.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-C-001",
+    "code": "AGENT-TEST-PO-C-001",
+    "name": "AGENT-TEST-Punchout Product C",
+    "measureUnit": "",
+    "price_usd": "7.00",
+    "price_eur": "6.25",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_PRODUCT_D": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — plain line of multi-session S2 (×1). Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_D.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-D-001",
+    "code": "AGENT-TEST-PO-D-001",
+    "name": "AGENT-TEST-Punchout Product D",
+    "measureUnit": "",
+    "price_usd": "31.00",
+    "price_eur": "27.40",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_PRODUCT_E": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — plain line of multi-session S2 (×2). Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_E.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-E-001",
+    "code": "AGENT-TEST-PO-E-001",
+    "name": "AGENT-TEST-Punchout Product E",
+    "measureUnit": "",
+    "price_usd": "9.50",
+    "price_eur": "8.15",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_PRODUCT_F": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — single line of multi-session S3 (×1). Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_F.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-F-001",
+    "code": "AGENT-TEST-PO-F-001",
+    "name": "AGENT-TEST-Punchout Product F",
+    "measureUnit": "",
+    "price_usd": "45.00",
+    "price_eur": "39.90",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_PRODUCT_G": {
+    "_inline": true,
+    "_notes": "VCST-6764 OWNED punchout product (suite 113, OrderRequest lifecycle) — spare — in no session; the extra line an update case (UPD-05/UPD-06 style) adds. Same shape as @td(PUNCHOUT_PRODUCT_PLAIN): simple physical product, NO MeasureUnit (EA fallback), no variations, no min/max order quantity, isBuyable, trackInventory; same category (PROD-001's, derived live, linked into config 0's store catalog), stocked (@td(PUNCHOUT_PRODUCT_G.stock)) on that store's main fulfillment center, priced ONLY by @td(PUNCHOUT_PRICELIST_USD) (price_usd) and @td(PUNCHOUT_PRICELIST_EUR) (price_eur). Every amount is unique across all punchout products and both currencies, so a swapped line, a stale snapshot or a product replaced on a line shows by amount. Which session uses it: @td(PUNCHOUT_COMBO_MULTISESSION). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sku": "AGENT-TEST-PO-G-001",
+    "code": "AGENT-TEST-PO-G-001",
+    "name": "AGENT-TEST-Punchout Product G",
+    "measureUnit": "",
+    "price_usd": "17.25",
+    "price_eur": "14.60",
+    "stock": "500",
+    "placement": "PROD-001 (test-data/products/test-products.csv)",
+    "owned_by_seeder": true,
+    "id": "",
+    "catalogId": "",
+    "categoryId": "",
+    "ffcId": ""
+  },
+  "PUNCHOUT_COMBO_MULTISESSION": {
+    "_inline": true,
+    "_notes": "VCST-6764 COMBINATION for the multi-session OrderRequest cases of suite 113 — three sessions of one buyer with disjoint products: S1 = PLAIN×2, UOM×1, C×3; S2 = D×1, E×2; S3 = F×1; G spare (extra line for an update case). Every line is flat: s<N>_l<M>_product (the product alias), _sku, _qty, _price_usd/_price_eur (unit), _total_usd/_total_eur (line), _id (runtime product id, per env); per session s<N>_line_count, s<N>_skus, s<N>_total_usd/_eur; spare_* for the extra line. A case reads e.g. @td(PUNCHOUT_COMBO_MULTISESSION.s1_l3_id) and @td(PUNCHOUT_COMBO_MULTISESSION.s1_l3_qty) — never a literal sku or id. Session totals differ per currency; the one stated limit is in `limits`. Products are buyer-agnostic — pair them with @td(PUNCHOUT_MAPPING_REQUISITION) or @td(PUNCHOUT_MAPPING_SECOND). Every non-id field is DERIVED from punchout-specs.mjs comboFields() and checked by the guard; the _id fields are written by the seeder (same ids as the product aliases). Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "seed": "seed:punchout",
+    "sessions": "S1,S2,S3",
+    "s1_l1_product": "PUNCHOUT_PRODUCT_PLAIN",
+    "s1_l1_sku": "AGENT-TEST-PO-PLAIN-001",
+    "s1_l1_qty": "2",
+    "s1_l1_price_usd": "12.00",
+    "s1_l1_price_eur": "10.75",
+    "s1_l1_total_usd": "24.00",
+    "s1_l1_total_eur": "21.50",
+    "s1_l2_product": "PUNCHOUT_PRODUCT_UOM",
+    "s1_l2_sku": "AGENT-TEST-PO-UOM-001",
+    "s1_l2_qty": "1",
+    "s1_l2_price_usd": "24.00",
+    "s1_l2_price_eur": "21.50",
+    "s1_l2_total_usd": "24.00",
+    "s1_l2_total_eur": "21.50",
+    "s1_l3_product": "PUNCHOUT_PRODUCT_C",
+    "s1_l3_sku": "AGENT-TEST-PO-C-001",
+    "s1_l3_qty": "3",
+    "s1_l3_price_usd": "7.00",
+    "s1_l3_price_eur": "6.25",
+    "s1_l3_total_usd": "21.00",
+    "s1_l3_total_eur": "18.75",
+    "s1_line_count": "3",
+    "s1_skus": "AGENT-TEST-PO-PLAIN-001,AGENT-TEST-PO-UOM-001,AGENT-TEST-PO-C-001",
+    "s1_total_usd": "69.00",
+    "s1_total_eur": "61.75",
+    "s2_l1_product": "PUNCHOUT_PRODUCT_D",
+    "s2_l1_sku": "AGENT-TEST-PO-D-001",
+    "s2_l1_qty": "1",
+    "s2_l1_price_usd": "31.00",
+    "s2_l1_price_eur": "27.40",
+    "s2_l1_total_usd": "31.00",
+    "s2_l1_total_eur": "27.40",
+    "s2_l2_product": "PUNCHOUT_PRODUCT_E",
+    "s2_l2_sku": "AGENT-TEST-PO-E-001",
+    "s2_l2_qty": "2",
+    "s2_l2_price_usd": "9.50",
+    "s2_l2_price_eur": "8.15",
+    "s2_l2_total_usd": "19.00",
+    "s2_l2_total_eur": "16.30",
+    "s2_line_count": "2",
+    "s2_skus": "AGENT-TEST-PO-D-001,AGENT-TEST-PO-E-001",
+    "s2_total_usd": "50.00",
+    "s2_total_eur": "43.70",
+    "s3_l1_product": "PUNCHOUT_PRODUCT_F",
+    "s3_l1_sku": "AGENT-TEST-PO-F-001",
+    "s3_l1_qty": "1",
+    "s3_l1_price_usd": "45.00",
+    "s3_l1_price_eur": "39.90",
+    "s3_l1_total_usd": "45.00",
+    "s3_l1_total_eur": "39.90",
+    "s3_line_count": "1",
+    "s3_skus": "AGENT-TEST-PO-F-001",
+    "s3_total_usd": "45.00",
+    "s3_total_eur": "39.90",
+    "spare_product": "PUNCHOUT_PRODUCT_G",
+    "spare_sku": "AGENT-TEST-PO-G-001",
+    "spare_price_usd": "17.25",
+    "spare_price_eur": "14.60",
+    "limits": "In S1 the PLAIN×2 and UOM×1 lines have EQUAL line totals (24.00 USD / 21.50 EUR) — tell those two lines apart by sku, quantity or unit price, never by line total alone. Unit prices and session totals are all distinct.",
+    "s1_l1_id": "",
+    "s1_l2_id": "",
+    "s1_l3_id": "",
+    "s2_l1_id": "",
+    "s2_l2_id": "",
+    "s3_l1_id": "",
+    "spare_id": ""
+  },
   "PUNCHOUT_PRICELIST_USD": {
     "_inline": true,
-    "_notes": "VCST-5887 OWNED USD price list, assigned by STORE (unconditional) to config 0's store and config 1's store; it prices ONLY the two AGENT-TEST-PO-* products, so no other product's price moves. storeIds / assignmentIds are per env. Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "_notes": "VCST-5887 OWNED USD price list, assigned by STORE (unconditional) to config 0's store and config 1's store; it prices ONLY the AGENT-TEST-PO-* punchout products (listed in `products`), so no other product's price moves. storeIds / assignmentIds are per env. Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
     "seed": "seed:punchout",
     "name": "AGENT-TEST-Punchout-USD",
     "currency": "USD",
-    "products": "PUNCHOUT_PRODUCT_UOM,PUNCHOUT_PRODUCT_PLAIN",
+    "products": "PUNCHOUT_PRODUCT_UOM,PUNCHOUT_PRODUCT_PLAIN,PUNCHOUT_PRODUCT_C,PUNCHOUT_PRODUCT_D,PUNCHOUT_PRODUCT_E,PUNCHOUT_PRODUCT_F,PUNCHOUT_PRODUCT_G",
     "owned_by_seeder": true,
     "id": "",
     "storeIds": "",
@@ -11638,11 +11919,11 @@
   },
   "PUNCHOUT_PRICELIST_EUR": {
     "_inline": true,
-    "_notes": "VCST-5887 OWNED EUR price list, assigned by STORE (unconditional) to config 0's store only; it prices ONLY the two AGENT-TEST-PO-* products (price_eur on each product alias) and, being EUR, cannot touch any USD price. A cart in EUR for @td(PUNCHOUT_MAPPING_REQUISITION) prices both lines from it. Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
+    "_notes": "VCST-5887 OWNED EUR price list, assigned by STORE (unconditional) to config 0's store only; it prices ONLY the AGENT-TEST-PO-* punchout products (listed in `products`) (price_eur on each product alias) and, being EUR, cannot touch any USD price. A cart in EUR for @td(PUNCHOUT_MAPPING_REQUISITION) prices both lines from it. Seeded by scripts/seed-data/punchout/seed-punchout.mjs (npm run seed:punchout, or `--only catalog` for just these fixtures; teardown seed:punchout:teardown, also `--teardown --only catalog`; live re-check seed:punchout:verify); guard npm run td:validate:punchout; spec punchout-specs.mjs §5. Runtime ids live ONLY in aliases.<env>.json.",
     "seed": "seed:punchout",
     "name": "AGENT-TEST-Punchout-EUR",
     "currency": "EUR",
-    "products": "PUNCHOUT_PRODUCT_UOM,PUNCHOUT_PRODUCT_PLAIN",
+    "products": "PUNCHOUT_PRODUCT_UOM,PUNCHOUT_PRODUCT_PLAIN,PUNCHOUT_PRODUCT_C,PUNCHOUT_PRODUCT_D,PUNCHOUT_PRODUCT_E,PUNCHOUT_PRODUCT_F,PUNCHOUT_PRODUCT_G",
     "owned_by_seeder": true,
     "id": "",
     "storeIds": "",
