@@ -1,19 +1,35 @@
 {
-  "runId": "REG-2026-11-26-0805-W0R",
+  "runId": "REG-2026-11-27-1452-WLV2",
   "status": "completed",
-  "startedAt": "2026-11-26T05:01:09.712Z",
+  "startedAt": "2026-11-27T13:53:27.000Z",
+  "selection": "070,071 --ids (21 exact FWL cases, WL v2 re-run of rewritten cases)",
   "env": "vcst",
-  "ticket": "VCST-7026",
-  "selection": "042 --ids SMK-002,SMK-003,SMK-034 (sprint-26-23 W0 re-run: SMK-002/003 rewritten, SMK-034 after saving a Skyflow card)",
+  "windowStart": "2026-11-27T13:53:27.000Z",
   "suites": {
-    "042": {
+    "070": {
       "status": "done",
-      "browser": "playwright-chrome",
       "lane": "browser",
-      "pass": 3,
+      "cases": 15,
+      "description": "Whitelabeling Storefront",
+      "browser": "playwright-chrome",
+      "startedAt": "2026-11-27T13:54:05.618Z",
+      "pass": 15,
       "fail": 0,
-      "blocked": 0
+      "blocked": 0,
+      "finishedAt": "2026-11-27T14:09:34.230Z"
+    },
+    "071": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 6,
+      "description": "Whitelabeling Branding",
+      "browser": "playwright-edge",
+      "startedAt": "2026-11-27T13:54:05.618Z",
+      "pass": 6,
+      "fail": 0,
+      "blocked": 0,
+      "finishedAt": "2026-11-27T14:10:16Z"
     }
   },
-  "finishedAt": "2026-11-26T05:16:19.210Z"
+  "finishedAt": "2026-11-27T14:12:02.925Z"
 }
