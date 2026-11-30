@@ -3,13 +3,15 @@
     "description": "Maps a VirtoCommerce bundle module Id (and the Platform/Theme pseudo-modules) to its GitHub repository under github.com/VirtoCommerce. Used by scripts/bundle-version-check.ts to probe same-line hotfix releases.",
     "owner": "VirtoCommerce",
     "convention": "vc-module-{kebab(Id without 'VirtoCommerce.' prefix)} — used only as a fallback when an Id is absent from `modules` below; the script emits a warning so the missing mapping can be added here.",
-    "verifiedAgainst": "vc-modules/modules_v3.json (full module catalog) + every bundle under vc-modules/bundles (v0–v16, latest); every repo name resolved to its canonical GitHub name 2026-11-11 (archived repos kept: older bundles still pin them; VirtoCommerce.AuthorizeNet is the pre-rename Id pinned by v0–v2). Not mapped: VirtoCommerce.ScalableIndexation (lives in the VirtoEnterprise org, outside owner) and VirtoCommerce.OneShell (catalog names vc-module-one-shell, which 404s).",
+    "verifiedAgainst": "vc-modules/modules_v3.json (full module catalog) + every bundle under vc-modules/bundles (v0–v12, v14–v16, latest; there is no v13); every repo name resolved to its canonical GitHub name 2026-11-11, re-checked 2026-11-30 (added ProductComparison, SiteBuilder). Archived repos kept: older bundles still pin them; VirtoCommerce.AuthorizeNet is the pre-rename Id pinned by v0–v2. Not mapped: VirtoCommerce.ScalableIndexation (lives in the VirtoEnterprise org, outside owner) and VirtoCommerce.OneShell (catalog names vc-module-one-shell, which 404s; the package is a prerelease blob).",
     "note": "Many repo names are irregular (singular forms, dropped 'Module' suffix, collapsed casing, X-api split), so the explicit map is the source of truth — do NOT rely on the convention for these.",
-    "themeNextRepo": "vc-frontend-next is the next-generation B2B SPA theme (not stable yet, default branch dev). No bundle pins it yet — every bundle still references vc-frontend via ThemeB2BVue — and no script reads themeNextRepo today."
+    "themeNextRepo": "vc-frontend-next is the next-generation B2B SPA theme (not stable yet, default branch dev). No bundle pins it yet — every bundle still references vc-frontend via ThemeB2BVue — and no script reads themeNextRepo today.",
+    "uiKitRepo": "vc-frontend-ui-kit (created 2026-11-24, default branch main) packages the storefront UI kit as the npm package @vc-frontend/ui-kit. Its src/ is a bot-synced mirror of vc-frontend's client-app/ui-kit (`sync: vc-frontend@<sha>` commits): a UI-kit fix still goes to vc-frontend; only build/CI/Storybook outside src/ is edited in this repo. Not a bundle module — no bundle pins it, and no script reads uiKitRepo today."
   },
   "platformRepo": "vc-platform",
   "themeRepo": "vc-frontend",
   "themeNextRepo": "vc-frontend-next",
+  "uiKitRepo": "vc-frontend-ui-kit",
   "modules": {
     "VirtoCommerce.AdminAngularJs": "vc-module-admin-angular-js",
     "VirtoCommerce.AdminShell": "vc-module-admin-shell",
@@ -92,6 +94,7 @@
     "VirtoCommerce.PowerBiReports": "vc-module-power-bi-reports",
     "VirtoCommerce.PriceExportImport": "vc-module-price-export-import",
     "VirtoCommerce.Pricing": "vc-module-pricing",
+    "VirtoCommerce.ProductComparison": "vc-module-product-comparison",
     "VirtoCommerce.ProductSnapshot": "vc-module-product-snapshot",
     "VirtoCommerce.ProfileExperienceApiModule": "vc-module-profile-experience-api",
     "VirtoCommerce.Punchout": "vc-module-punchout",
@@ -107,6 +110,7 @@
     "VirtoCommerce.Shipping": "vc-module-shipping",
     "VirtoCommerce.ShipStation": "vc-module-shipstation",
     "VirtoCommerce.ShopifyTaxonomy": "vc-module-shopify-taxonomy",
+    "VirtoCommerce.SiteBuilder": "vc-module-site-builder",
     "VirtoCommerce.Sitemaps": "vc-module-sitemaps",
     "VirtoCommerce.Skyflow": "vc-module-skyflow",
     "VirtoCommerce.SqlQueries": "vc-module-sql-queries",
