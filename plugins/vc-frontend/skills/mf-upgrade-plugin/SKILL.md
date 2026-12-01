@@ -1,7 +1,7 @@
 ---
 name: mf-upgrade-plugin
 description: "Use when backend modules' storefront plugins (StorefrontApp/, Module Federation remotes for vc-frontend) should move onto a newer storefront: a new @vc-frontend/core facade, or the storefront's newer @module-federation/vite. One module, a list, or all of them found on GitHub, picked from a table like yarn upgrade-interactive. Also when check:plugin-module says a plugin's facade or bundler is behind. Not for adding a plugin to a module (mf-new-plugin)."
-argument-hint: "[<path to a module's *.Web project>... | --all] [<facade version>]"
+argument-hint: "[<path to a module's *.Web project>... | --all] [--outdated] [<facade version>]"
 ---
 
 # mf-upgrade-plugin — move a module's storefront plugin onto a newer storefront
@@ -15,12 +15,12 @@ The procedure is vc-frontend's guide "Upgrade a plugin to a new host or facade":
 `client-app/core/federation/scenarios/s4-upgrade-a-plugin.md`. Read it from the checkout first. This file adds only
 what an agent must do differently. Where they disagree, the checkout wins, and say so in the report.
 
-The skill stops for the user at least twice: after the preflight (step 1) and before it writes any file (step 2).
-It never commits or pushes.
+The skill stops for the user at least three times: after the preflight (step 1), before it writes any file
+(step 2), and before it commits (step 6). Nothing is committed or pushed without that last answer.
 
-**More than one module, `--all`, or no module named:** read [`batch.md`](batch.md) first. It shows a table of
-every module that ships a plugin, lets the user pick, runs the steps below for each picked module side by side,
-and opens draft PRs on one yes. The steps below are what each module goes through.
+**More than one module, `--all`, `--outdated`, or no module named:** read [`batch.md`](batch.md) first. It shows a
+table of every module that ships a plugin (`--outdated` stops there), lets the user pick, and runs the steps below
+for each picked module side by side. The steps below are what each module goes through.
 
 ## 1. Preflight
 
@@ -138,12 +138,26 @@ module's package with `--artifact`), under the same rules for `.env.local` and p
 5. **The release order.** After a patch facade step: the storefront with the new facade reaches an environment
    first, then the module. After a breaking one: both together. In between, one side skips the other's plugin
    silently. A bundler-only change has no order.
-6. What the user does next: commit (including `yarn.lock`), push for the module CI, release the module.
-7. Anything the vc-frontend guide says that turned out wrong, with the evidence.
+6. Anything the vc-frontend guide says that turned out wrong, with the evidence.
+
+## 6. Pull request — the user's choice
+
+Ask with `AskUserQuestion`: **Draft PR** *(Recommended)*, **Ready PR** (it notifies the repo's reviewers at once),
+or **No PR**. On a PR, in the module repo:
+
+1. `git status` first. Commit `StorefrontApp/package.json`, `vite.config.ts`, `yarn.lock`, the files step 3 fixed
+   and the `module.manifest` lines step 4 changed — nothing else; anything unexpected is shown, not committed (the
+   build output is ignored). Message: `chore: move the storefront plugin to facade <facade> and
+   @module-federation/vite <bundler>` (name only what moved).
+2. `git push -u origin <branch>`, then `gh pr create --base <the branch it was cut from>`, with `--draft` for a
+   draft. The body follows the repo's `.github/pull_request_template.md` when it has one, and carries the
+   versions before → after, the fixes, the last `check:plugin-module` output and the release order.
+3. Report the PR link. On **No PR**: say what to commit (including `yarn.lock`, which the module build installs
+   with `--immutable`), and that the module CI and the release come after the push.
 
 ## Never
 
-1. Commit or push, except `batch.md` step 6 after the user's yes. Edit a file outside `StorefrontApp/`, except the
+1. Commit or push before the user chose a PR in step 6. Edit a file outside `StorefrontApp/`, except the
    `module.manifest` lines step 4 allows.
 2. Lower a version, pin a pre-release facade, or pin a yalc, `portal:`, `link:` or `file:` facade.
 3. Write a version the checkout or the check did not print.

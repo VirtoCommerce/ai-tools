@@ -26,6 +26,8 @@ Show the table verbatim. `⬆` behind, `✓` current, `⚠` pins a newer facade 
 (with the reason). Only `⬆` rows are offered. A `(breaking)` facade step means the module and the storefront must
 reach an environment together.
 
+**`--outdated`:** stop here. The table is the whole answer; nothing is cloned or asked.
+
 ## 2. The pick
 
 Ask which `⬆` modules to upgrade with `AskUserQuestion`, `multiSelect: true`, one option per module (label: the
@@ -63,24 +65,17 @@ that stopped in step 3 is not offered: say why.
 One subagent per confirmed module, at most two at a time, each in its own folder. Brief: `SKILL.md` steps 2–4
 with the targets, the decisions taken in step 4 above, and:
 
-> Do not ask the user anything. When a step fails, stop this module there and return what failed and what you
-> tried. Return SKILL.md step 5's report as your final answer.
+> Do not ask the user anything, and do not commit: skip SKILL.md step 6. When a step fails, stop this module
+> there and return what failed and what you tried. Return SKILL.md step 5's report as your final answer.
 
 A module that fails does not stop the others.
 
-## 6. Pull requests — on one yes
+## 6. Pull requests — one choice for all
 
-Show the result table (module · result · the check's exit code · fixes made), then ask once whether to open a
-draft PR in each upgraded module. On yes, per module, in its folder:
-
-1. Commit `StorefrontApp/package.json`, `vite.config.ts`, `yarn.lock` and any file step 5 fixed — nothing else
-   (`git status` first: the build output is ignored, anything unexpected is shown, not committed). Message:
-   `chore: move the storefront plugin to facade <facade> and @module-federation/vite <bundler>`.
-2. `git push -u origin <branch>`, then `gh pr create --draft --base <the branch the table read>`. The body follows
-   the repo's `.github/pull_request_template.md` when it has one, and carries: the versions before → after, the
-   fixes, the last `check:plugin-module` output, and the release order from `SKILL.md` step 5.
-
-Without the yes, nothing is committed: report the folders and branches instead.
+Show the result table (module · result · the check's exit code · fixes made), then ask `SKILL.md` step 6's
+question once for every upgraded module: **Draft PRs** *(Recommended)*, **Ready PRs**, or **No PRs**. On a PR
+choice, do `SKILL.md` step 6 in each upgraded module's folder, one module at a time. On **No PRs**, nothing is
+committed: report the folders and branches instead.
 
 ## 7. Report
 
