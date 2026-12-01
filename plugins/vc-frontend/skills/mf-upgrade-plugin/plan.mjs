@@ -11,7 +11,8 @@
  * --web       a local module checkout, read from disk
  * --facade    `latest` (the newest stable core-v release not newer than the checkout's) or a version
  *
- * Targets: the checkout's own @module-federation/vite, always (a plugin on a newer one is "ahead", never offered). The facade only when needed: by default a
+ * Targets: the checkout's own @module-federation/vite when the plugin's is a minor or major version behind it
+ * (check:plugin-module fails that; a patch behind is shown as available); a plugin on a newer one is "ahead". The facade only when needed: by default a
  * plugin stays on its pin while that pin is on the same line as the newest stable facade (0.x: same minor,
  * else same major) — a newer patch there only adds exports — and moves to the newest stable one when it is
  * on an older line, which a storefront on the new line skips. Needs `gh`. Exit 0 = plan printed, 2 = it
@@ -76,6 +77,12 @@ function facadeTarget(current, targets) {
   return lineOf(current) === lineOf(targets.latestFacade) ? current : targets.latestFacade;
 }
 
+/** Where a plugin's bundler goes: the storefront's when a minor or major version behind it, else it stays. */
+function bundlerTarget(current, host) {
+  const [a, b] = [parseStable(current), parseStable(host)];
+  return a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? host : current;
+}
+
 /** The lowest version a range admits, for the plain forms package.json uses here: 1.2.3, ^1.2.3, ~1.2.3. */
 const floorOf = (range) => /^[\^~]?(\d+\.\d+\.\d+)$/.exec(range ?? "")?.[1];
 
@@ -105,15 +112,25 @@ function readTargets(options) {
   return { facade: asked ?? null, latestFacade, bundler, checkoutFacade };
 }
 
+/**
+ * Code search lags behind a recent push: it can count a file it does not return yet. `missed` says how many,
+ * so the table never presents a partial list as complete.
+ */
 function discover() {
   const query = 'org:VirtoCommerce "vc-frontend-core" filename:package.json';
-  const out = gh(["api", "--paginate", "-X", "GET", "search/code", "-f", `q=${query}`, "-f", "per_page=100", "-q", ".items[] | [.repository.full_name, .path] | @tsv"]);
-  return out
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => line.split("\t"))
-    .filter(([, path]) => path.endsWith(`/${STOREFRONT_APP}/package.json`))
-    .map(([repo, path]) => ({ repo, webPath: path.slice(0, -`/${STOREFRONT_APP}/package.json`.length) }));
+  const items = [];
+  let total = 0;
+  for (let page = 1; ; page++) {
+    const out = gh(["api", "-X", "GET", "search/code", "-f", `q=${query}`, "-f", "per_page=100", "-f", `page=${page}`]);
+    const result = JSON.parse(out);
+    total = result.total_count;
+    items.push(...result.items);
+    if (result.items.length < 100) break;
+  }
+  const found = items
+    .filter(({ path }) => path.endsWith(`/${STOREFRONT_APP}/package.json`))
+    .map(({ repository, path }) => ({ repo: repository.full_name, webPath: path.slice(0, -`/${STOREFRONT_APP}/package.json`.length) }));
+  return { found, missed: Math.max(0, total - items.length) };
 }
 
 /** The file's text, undefined when it does not exist; any other failure (auth, rate limit, network) throws. */
@@ -162,7 +179,9 @@ function describe(source, pkgText, viteText, targets) {
   else if (viteText === undefined) reason = `${STOREFRONT_APP}/vite.config.ts is missing`;
   const facadeTo = reason ? undefined : facadeTarget(facade, targets);
   const facadeStep = facadeTo ? compare(facadeTo, facade) : 0;
-  const bundlerStep = reason ? 0 : compare(floorOf(targets.bundler), bundler);
+  const hostBundler = floorOf(targets.bundler);
+  const bundlerTo = reason ? undefined : bundlerTarget(bundler, hostBundler);
+  const bundlerStep = reason ? 0 : compare(bundlerTo, bundler);
 
   let status = "current";
   if (reason) status = "unreadable";
@@ -170,7 +189,7 @@ function describe(source, pkgText, viteText, targets) {
   else if (facadeStep < 0 || compare(facade, targets.latestFacade) > 0) {
     status = "ahead";
     reason = `pins facade ${facade}, newer than the target`;
-  } else if (bundlerStep < 0) {
+  } else if (compare(bundler, hostBundler) > 0) {
     status = "ahead";
     reason = `bundler ${bundler} is newer than the storefront's`;
   } else if (facadeStep > 0 || bundlerStep > 0) status = "behind";
@@ -181,7 +200,11 @@ function describe(source, pkgText, viteText, targets) {
     ...(reason ? { reason } : {}),
     facade: { current: facade ?? pin ?? null, target: facadeTo ?? null, latest: targets.latestFacade, breaking: Boolean(breaking) },
     requiredHostVersion: requiredHostVersion ?? null,
-    bundler: { current: bundlerRange ?? null, target: targets.bundler },
+    bundler: {
+      current: bundlerRange ?? null,
+      target: bundlerTo === hostBundler ? targets.bundler : (bundlerRange ?? null),
+      latest: targets.bundler,
+    },
   };
 }
 
@@ -227,7 +250,11 @@ function printTable(targets, modules) {
       : "",
     module.bundler
       ? moves(module)
-        ? arrow(floorOf(module.bundler.current) ?? module.bundler.current, floorOf(module.bundler.target))
+        ? arrow(floorOf(module.bundler.current) ?? module.bundler.current, floorOf(module.bundler.target)) +
+          (module.bundler.target === module.bundler.current &&
+          compare(floorOf(module.bundler.latest), floorOf(module.bundler.current)) > 0
+            ? ` (${floorOf(module.bundler.latest)} available)`
+            : "")
         : `${module.bundler.current ?? ""}`
       : "",
     module.reason ?? module.status,
@@ -238,9 +265,14 @@ function printTable(targets, modules) {
   const facade = targets.facade
     ? `facade ${targets.facade}`
     : `facade only to a new line (newest stable ${targets.latestFacade}, checkout ${targets.checkoutFacade})`;
-  console.log(`Targets: bundler ${targets.bundler}; ${facade}\n`);
+  console.log(`Targets: bundler ${targets.bundler} when a minor or major version behind; ${facade}\n`);
   console.log(line(header));
   for (const row of rows) console.log(line(row));
+  if (targets.searchMissed) {
+    console.log(
+      `\n! GitHub code search counted ${targets.searchMissed} more match(es) than it returned: its index lags behind a recent push. Add a module you know with --repo.`,
+    );
+  }
 }
 
 const options = parseArgs(process.argv.slice(2));
@@ -271,13 +303,14 @@ for (const spec of options.repo) {
   add(spec, repo, () => planRemote(repo, branch, undefined, targets));
 }
 if (options.discover) {
-  let found;
+  let discovered;
   try {
-    found = discover();
+    discovered = discover();
   } catch (error) {
     die(`GitHub code search failed: ${error.message.split("\n")[0]}`);
   }
-  for (const { repo, webPath } of found) add(repo, repo, () => planRemote(repo, undefined, webPath, targets));
+  targets.searchMissed = discovered.missed;
+  for (const { repo, webPath } of discovered.found) add(repo, repo, () => planRemote(repo, undefined, webPath, targets));
 }
 
 if (options.json) console.log(JSON.stringify({ targets, modules }, null, 2));

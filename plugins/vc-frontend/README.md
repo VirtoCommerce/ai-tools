@@ -97,9 +97,9 @@ It needs:
 ## Upgrading a module's storefront plugin
 
 `mf-upgrade-plugin` follows vc-frontend's guide "Upgrade a plugin to a new host or facade". It moves the plugin in
-`StorefrontApp/` onto the `@module-federation/vite` of a vc-frontend checkout, and onto its facade only when it
-must: the facade pin is the plugin's floor (older storefronts skip it), so it moves only off an older line, or to
-a version you name. `yarn check:plugin-module` decides when it is done.
+`StorefrontApp/` onto a vc-frontend checkout, and moves only what has to move: the `@module-federation/vite` when it
+is a minor or major version behind the storefront's, and the facade only off an older line (its pin is the plugin's
+floor: older storefronts skip the plugin) or to a version you name. A newer patch of either is shown as available. `yarn check:plugin-module` decides when it is done.
 
 1. **[PAUSE] You confirm** the versions, current → target, the facade changes that touch the plugin, and the diffs.
 2. It edits `StorefrontApp/` (plus `module.manifest` floors the check asks for, on your yes), moves the dependencies

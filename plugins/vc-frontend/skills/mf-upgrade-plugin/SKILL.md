@@ -1,14 +1,15 @@
 ---
 name: mf-upgrade-plugin
-description: "Use when backend modules' storefront plugins (StorefrontApp/, Module Federation remotes for vc-frontend) should move onto a newer storefront: a new @vc-frontend/core facade, or the storefront's newer @module-federation/vite. One module, a list, or all of them found on GitHub, picked from a table like yarn upgrade-interactive. Also when check:plugin-module says a plugin's facade or bundler is behind. Not for adding a plugin to a module (mf-new-plugin)."
+description: "Use when backend modules' storefront plugins (StorefrontApp/, Module Federation remotes for vc-frontend) should move onto a newer storefront: the storefront's newer @module-federation/vite, or a new @vc-frontend/core facade line. One module, a list, or all of them found on GitHub, picked from a table like yarn upgrade-interactive. Also when check:plugin-module says a plugin's facade or bundler is behind. Not for adding a plugin to a module (mf-new-plugin)."
 argument-hint: "[<path to a module's *.Web project>... | --all] [--outdated] [--facade latest | <facade version>]"
 ---
 
 # mf-upgrade-plugin — move a module's storefront plugin onto a newer storefront
 
-**The bundler always moves to the storefront's; the facade only when it must.** The facade pin is the plugin's
-floor (`requiredHostVersion` equals it, and every storefront on an older facade skips the plugin), so step 1 moves it
-only off an older line. `yarn check:plugin-module` decides when the run is done, not how the edits look.
+**Nothing moves that does not have to.** The bundler moves to the storefront's when it is a minor or major version
+behind (`check:plugin-module` fails that); the facade only off an older line, because its pin is the plugin's floor
+(`requiredHostVersion` equals it, and every storefront on an older facade skips the plugin). A newer patch of either
+is shown as available and moves only on the user's word. `yarn check:plugin-module` decides when the run is done, not how the edits look.
 
 vc-frontend's guide "Upgrade a plugin to a new host or facade" (`client-app/core/federation/scenarios/s4-upgrade-a-plugin.md`
 in the checkout) governs compatibility; read it first, and report where it turned out wrong. This file governs the
@@ -48,7 +49,9 @@ Then collect, without changing anything:
 1. **Where the plugin is now:** the `@vc-frontend/core` pin in `StorefrontApp/package.json` (the `core-v<version>`
    in the tarball URL), `requiredHostVersion` in `StorefrontApp/vite.config.ts`, and `@module-federation/vite` in
    its `devDependencies`.
-2. **Where it goes.** The bundler: the string in `$FRONTEND/package.json`, always. The facade, in this order:
+2. **Where it goes.** The bundler: the string in `$FRONTEND/package.json` when the plugin's is a minor or major
+   version behind it, else it stays (a patch behind: say it exists, move it only if the user asks). The facade, in
+   this order:
    - a version the user named (or `--facade latest`, the newest stable `core-v*` release not newer than
      `$FRONTEND/client-app/core-api/package.json`) — but never newer than the facade of the storefronts the plugin
      is for; ask which those are when it is not clear;
@@ -91,7 +94,7 @@ Only files inside `StorefrontApp/`, unless step 4's check asks for a module file
 them, so `package.json` and `yarn.lock` change together:
 
 ```bash
-corepack yarn up "@vc-frontend/core@<the current tarball URL with the new version>" "@module-federation/vite@<the string in $FRONTEND/package.json>" [<a shared library on a new major>@<the host's string>]...
+corepack yarn up ["@vc-frontend/core@<the current tarball URL with the new version>"] ["@module-federation/vite@<the string in $FRONTEND/package.json>"] [<a shared library on a new major>@<the host's string>]...
 ```
 
 The facade URL keeps the current pin's shape; only the version changes, in both places it appears. Name only the
