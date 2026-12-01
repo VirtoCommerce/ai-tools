@@ -221,6 +221,23 @@ rule by inverting an assertion so a case matches current behaviour. Report the g
 `/qa-test-design` §1a → `/qa-test-cases-generator` Step 3 §1, where the chain is modelled first and the
 journey authored from it.
 
+### SEC-001: A security case does not name its probe `[Medium, per case, lint]` · SEC-002: a trust boundary with no refusal case `[judgment]`
+
+**SEC-001 (lint).** A case stamped `Technique:SEC` carries `Probe:SEC-<name>` (the closed set of
+`/qa-test-design` `security-abuse-cases.md` §The probes) and `Archetype:<token>` in `References`.
+Without the probe id the corpus cannot be asked which probes a feature has never had.
+
+**SEC-002 (reviewer judgment, never lint).** A suite whose cases send an operation that crosses one of
+the SEC triggers T1–T9 — a client-sent id, a server-owned value, an interpreter, an issued token, a
+privileged write — and has no `Technique:SEC` case for that operation. Report it as a gap with the
+trigger and the operation; whether a case is *needed* is SEC's four questions, not this rule. A SEC
+case is also checked against the oracle triple: a refusal alone, without the privileged read-back that
+nothing persisted, is a weak case (`security-abuse-cases.md` §The oracle triple).
+
+**Action under `--fix`:** add the missing `Probe:` / `Archetype:` stamp only when the case's steps make
+the probe unambiguous; a SEC-002 gap goes to `/qa-test-design` (SEC) → `/qa-test-lifecycle`, never a
+case synthesised here.
+
 ### T-006: Assertion is presence-only — cannot fail on a wrong value `[Informational file-level / Blocker at the appender]`
 
 **The rule.** Every case must carry ≥1 assertion of class `INV`, `REL`, `DER` or `SHAPE`. `PRES`
