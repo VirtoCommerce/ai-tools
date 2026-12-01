@@ -1,15 +1,18 @@
 ---
 name: mf-upgrade-plugin
 description: "Use when backend modules' storefront plugins (StorefrontApp/, Module Federation remotes for vc-frontend) should move onto a newer storefront: a new @vc-frontend/core facade, or the storefront's newer @module-federation/vite. One module, a list, or all of them found on GitHub, picked from a table like yarn upgrade-interactive. Also when check:plugin-module says a plugin's facade or bundler is behind. Not for adding a plugin to a module (mf-new-plugin)."
-argument-hint: "[<path to a module's *.Web project>... | --all] [--outdated] [<facade version>]"
+argument-hint: "[<path to a module's *.Web project>... | --all] [--outdated] [--facade latest | <facade version>]"
 ---
 
 # mf-upgrade-plugin — move a module's storefront plugin onto a newer storefront
 
 **The checkout says where to go, this skill edits, the check decides.** The targets come from the vc-frontend
-checkout: its facade version (`client-app/core-api/package.json`) and its `@module-federation/vite`
-(`package.json`). The skill edits the plugin, builds it, and `yarn check:plugin-module` is the verdict. The skill
-is done when the check passes, not when the edits look right.
+checkout: its `@module-federation/vite` (`package.json`), always, and the facade only when the plugin has to move
+(step 1). The skill edits the plugin, builds it, and `yarn check:plugin-module` is the verdict. The skill is done
+when the check passes, not when the edits look right.
+
+**The facade pin is the plugin's floor**, because `requiredHostVersion` equals it: every storefront on an older
+facade skips the plugin. So the facade moves only when it must, and the bundler always does.
 
 The procedure is vc-frontend's guide "Upgrade a plugin to a new host or facade":
 `client-app/core/federation/scenarios/s4-upgrade-a-plugin.md`. Read it from the checkout first. This file adds only
@@ -43,19 +46,27 @@ Stop and report, changing nothing, when:
 | the module repo is on its default branch | ask for a branch first |
 | `corepack yarn node -e 0` fails in `$FRONTEND` | show the message: no corepack, the wrong Node, or no `yarn install` yet |
 | `corepack yarn install --immutable` fails in `$WEB/StorefrontApp` | a fresh clone has no `node_modules`, so run it (it writes only ignored files); a failure means the committed `yarn.lock` does not match `package.json`, or the Node is wrong: show the message |
-| the target facade is a pre-release (`-alpha…`) | a pre-release is deleted by the next stable release; ask which stable version to target |
-| the target facade is not released: `curl -sIL -o /dev/null -w '%{http_code}' https://github.com/VirtoCommerce/vc-frontend/releases/download/core-v<version>/vc-frontend-core-<version>.tgz` prints `404` | the install would fail. Any other code but `200` means GitHub could not be reached: say so |
+| the facade moves (below) and its target is a pre-release (`-alpha…`) | a pre-release is deleted by the next stable release; ask which stable version to target |
+| the facade moves and its target is not released: `curl -sIL -o /dev/null -w '%{http_code}' https://github.com/VirtoCommerce/vc-frontend/releases/download/core-v<version>/vc-frontend-core-<version>.tgz` prints `404` | the install would fail. Any other code but `200` means GitHub could not be reached: say so |
 
 Then collect, without changing anything:
 
 1. **Where the plugin is now:** the `@vc-frontend/core` pin in `StorefrontApp/package.json` (the `core-v<version>`
    in the tarball URL), `requiredHostVersion` in `StorefrontApp/vite.config.ts`, and `@module-federation/vite` in
    its `devDependencies`.
-2. **Where it goes:** the facade version from the argument, else `$FRONTEND/client-app/core-api/package.json`; the
-   bundler from `$FRONTEND/package.json`. The facade must not be newer than the facade of the storefronts the
-   plugin is for: it becomes the plugin's floor. Ask which storefronts those are when it is not clear.
+2. **Where it goes.** The bundler: the string in `$FRONTEND/package.json`, always. The facade, in this order:
+   - a version the user named (or `--facade latest`, the newest stable `core-v*` release not newer than
+     `$FRONTEND/client-app/core-api/package.json`) — but never newer than the facade of the storefronts the plugin
+     is for; ask which those are when it is not clear;
+   - **the newest stable release, when the pin is on an older line** (0.x: an older minor, `0.2.x` against `0.3.y`;
+     else an older major). A storefront on the new line skips the plugin, so this move is required, and breaking;
+   - **otherwise the pin stays.** A newer patch on the same line only adds exports; moving to it raises the floor
+     for nothing. Say in the table that it exists, and move only if the plugin is to use one of its exports — that
+     is a feature change, asked by the user.
+
+   When the facade stays, skip item 4, the facade's stop conditions above, and `requiredHostVersion`.
 3. **The baseline:** `corepack yarn check:plugin-module "$WEB"` from `$FRONTEND`, output kept.
-4. **What changed in the facade:** `git -C "$FRONTEND" diff core-v<old> core-v<new> -- client-app/core-api/contract/index.d.ts`.
+4. **What changed in the facade** (only when it moves): `git -C "$FRONTEND" diff core-v<old> core-v<new> -- client-app/core-api/contract/index.d.ts`.
    The raw diff is mostly renumbered generated names, so compare the exported names of the two versions first,
    then the declarations of the names the plugin imports (grep `StorefrontApp/src` for them). List each removed or
    changed export the plugin uses. On 0.x a minor step (`0.2.x → 0.3.0`) is breaking; read the declarations even
@@ -94,7 +105,7 @@ The files no command writes:
 
 | File | Edit |
 |---|---|
-| `vite.config.ts` | `requiredHostVersion: "^<new facade>"`, and an old-bundler workaround the user agreed to remove |
+| `vite.config.ts` | `requiredHostVersion: "^<new facade>"` when the facade moves, and an old-bundler workaround the user agreed to remove |
 | `storefront-plugin.targets` | when it differs, replace it whole with the checkout's text: it is generated, never hand-merged |
 
 ## 3. Build and fix

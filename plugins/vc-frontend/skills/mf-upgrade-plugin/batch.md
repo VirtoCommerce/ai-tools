@@ -13,13 +13,14 @@ The vc-frontend checkout (`$FRONTEND`) is found and checked as in `SKILL.md` ste
 (`gh auth status`). Then, with this file's folder as `<skill dir>`:
 
 ```bash
-node "<skill dir>/plan.mjs" --frontend "$FRONTEND" --discover [--repo <owner/name>[@branch]]... [--web <path>]... [--facade <version>]
+node "<skill dir>/plan.mjs" --frontend "$FRONTEND" --discover [--repo <owner/name>[@branch]]... [--web <path>]... [--facade latest | <version>]
 ```
 
 - `--discover` finds every VirtoCommerce repo whose default branch pins the facade. A plugin that exists only on
   another branch is added with `--repo owner/name@branch`; a module the user already has cloned, with `--web`.
-- The script picks the targets (the newest stable facade not newer than the checkout's, and the checkout's
-  bundler) and reads every module. Never work a version out by hand; pass `--facade` when the user names one.
+- The script picks the targets by `SKILL.md` step 1's rule — the checkout's bundler always; the facade only for a
+  plugin on an older line, else its pin stays and the newer patch is shown as available — and reads every module.
+  Never work a version out by hand; pass `--facade` only when the user names a version or asks for the latest.
 - Exit 2: show its message and stop.
 
 Show the table verbatim. `⬆` behind, `✓` current, `⚠` pins a newer facade than the target, `✗` unreadable

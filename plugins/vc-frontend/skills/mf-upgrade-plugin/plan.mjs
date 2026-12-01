@@ -9,10 +9,13 @@
  * --discover  every VirtoCommerce repo whose default branch pins the facade tarball (GitHub code search)
  * --repo      a repo to add by hand, read at its default branch or the one after "@"
  * --web       a local module checkout, read from disk
- * --facade    the facade to go to; default: the newest stable core-v release not newer than the checkout's
+ * --facade    `latest` (the newest stable core-v release not newer than the checkout's) or a version
  *
- * Targets: the facade above, and the checkout's own @module-federation/vite. Needs `gh` for --discover,
- * --repo and the default facade. Exit 0 = plan printed, 2 = it could not be made.
+ * Targets: the checkout's own @module-federation/vite, always. The facade only when needed: by default a
+ * plugin stays on its pin while that pin is on the same line as the newest stable facade (0.x: same minor,
+ * else same major) — a newer patch there only adds exports — and moves to the newest stable one when it is
+ * on an older line, which a storefront on the new line skips. Needs `gh`. Exit 0 = plan printed, 2 = it
+ * could not be made.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -60,6 +63,19 @@ function compare(a, b) {
   return 0;
 }
 
+/** The facade line: a breaking step crosses it (0.x: the minor, else the major). */
+function lineOf(version) {
+  const [major, minor] = parseStable(version);
+  return major === 0 ? `0.${minor}` : `${major}`;
+}
+
+/** Where a plugin's facade goes: the asked version, else its own pin unless that is on an older line. */
+function facadeTarget(current, targets) {
+  if (targets.facade) return targets.facade;
+  if (compare(current, targets.latestFacade) >= 0) return current;
+  return lineOf(current) === lineOf(targets.latestFacade) ? current : targets.latestFacade;
+}
+
 /** The lowest version a range admits, for the plain forms package.json uses here: 1.2.3, ^1.2.3, ~1.2.3. */
 const floorOf = (range) => /^[\^~]?(\d+\.\d+\.\d+)$/.exec(range ?? "")?.[1];
 
@@ -71,18 +87,17 @@ function readTargets(options) {
   const bundler = hostPkg.devDependencies?.[BUNDLER] ?? hostPkg.dependencies?.[BUNDLER];
   if (!floorOf(bundler)) die(`${frontend}/package.json: ${BUNDLER} "${bundler}" is not a plain version`);
 
-  let facade = options.facade;
-  if (!facade) {
-    const tags = gh(["release", "list", "-R", "VirtoCommerce/vc-frontend", "--limit", "100", "--json", "tagName"]);
-    const released = JSON.parse(tags)
-      .map(({ tagName }) => /^core-v(.+)$/.exec(tagName)?.[1])
-      .filter((version) => parseStable(version) && compare(version, checkoutFacade) <= 0)
-      .sort(compare);
-    facade = released.at(-1);
-    if (!facade) die(`no stable core-v release at or below the checkout's facade ${checkoutFacade}`);
-  }
-  if (!parseStable(facade)) die(`--facade ${facade}: a stable x.y.z is required`);
-  return { facade, bundler, checkoutFacade };
+  const tags = gh(["release", "list", "-R", "VirtoCommerce/vc-frontend", "--limit", "100", "--json", "tagName"]);
+  const released = JSON.parse(tags)
+    .map(({ tagName }) => /^core-v(.+)$/.exec(tagName)?.[1])
+    .filter((version) => parseStable(version) && compare(version, checkoutFacade) <= 0)
+    .sort(compare);
+  const latestFacade = released.at(-1);
+  if (!latestFacade) die(`no stable core-v release at or below the checkout's facade ${checkoutFacade}`);
+
+  const asked = options.facade === "latest" ? latestFacade : options.facade;
+  if (asked && !parseStable(asked)) die(`--facade ${asked}: "latest" or a stable x.y.z is required`);
+  return { facade: asked ?? null, latestFacade, bundler, checkoutFacade };
 }
 
 function discover() {
@@ -133,22 +148,20 @@ function describe(source, pkgText, viteText, targets) {
   const bundlerRange = pkg.devDependencies?.[BUNDLER] ?? pkg.dependencies?.[BUNDLER];
   const bundler = floorOf(bundlerRange);
   const requiredHostVersion = /requiredHostVersion:\s*["']([^"']+)["']/.exec(viteText ?? "")?.[1];
-  const facadeStep = facade ? compare(targets.facade, facade) : undefined;
+  const facadeTo = facade && parseStable(facade) ? facadeTarget(facade, targets) : undefined;
+  const facadeStep = facadeTo ? compare(facadeTo, facade) : undefined;
   const bundlerStep = bundler ? compare(floorOf(targets.bundler), bundler) : undefined;
 
   let status = "current";
   if (!facade || !bundler) status = "unreadable";
   else if (facadeStep < 0) status = "ahead";
   else if (facadeStep > 0 || bundlerStep > 0) status = "behind";
-  const breaking =
-    facadeStep > 0 && parseStable(facade)[0] === 0
-      ? parseStable(facade)[1] !== parseStable(targets.facade)[1]
-      : facadeStep > 0 && parseStable(facade)[0] !== parseStable(targets.facade)[0];
+  const breaking = facadeStep > 0 && lineOf(facade) !== lineOf(facadeTo);
   return {
     ...source,
     status,
     ...(status === "unreadable" ? { reason: !facade ? `${FACADE} is "${pin ?? "missing"}", not a released tarball` : `${BUNDLER} "${bundlerRange ?? "missing"}" is not a plain version` } : {}),
-    facade: { current: facade ?? pin ?? null, target: targets.facade, breaking: Boolean(breaking) },
+    facade: { current: facade ?? pin ?? null, target: facadeTo ?? null, latest: targets.latestFacade, breaking: Boolean(breaking) },
     requiredHostVersion: requiredHostVersion ?? null,
     bundler: { current: bundlerRange ?? null, target: targets.bundler },
   };
@@ -185,14 +198,23 @@ function printTable(targets, modules) {
   const mark = { behind: "⬆", current: "✓", ahead: "⚠", unreadable: "✗" };
   const rows = modules.map((module) => [
     `${mark[module.status]} ${name(module)}`,
-    module.facade ? arrow(module.facade.current, module.facade.target) + (module.facade.breaking ? " (breaking)" : "") : "",
+    module.facade?.target
+      ? arrow(module.facade.current, module.facade.target) +
+        (module.facade.breaking ? " (breaking)" : "") +
+        (module.facade.target === module.facade.current && compare(module.facade.latest, module.facade.current) > 0
+          ? ` (${module.facade.latest} available)`
+          : "")
+      : "",
     module.bundler ? arrow(floorOf(module.bundler.current) ?? module.bundler.current, floorOf(module.bundler.target)) : "",
     module.status === "unreadable" ? module.reason : module.status === "ahead" ? "pins a newer facade than the target" : module.status,
   ]);
   const header = ["Module", "Facade", "Bundler", "Status"];
   const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column].length)));
   const line = (row) => row.map((cell, column) => cell.padEnd(widths[column])).join("   ").trimEnd();
-  console.log(`Targets: facade ${targets.facade} (checkout ${targets.checkoutFacade}), bundler ${targets.bundler}\n`);
+  const facade = targets.facade
+    ? `facade ${targets.facade}`
+    : `facade only to a new line (newest stable ${targets.latestFacade}, checkout ${targets.checkoutFacade})`;
+  console.log(`Targets: bundler ${targets.bundler}; ${facade}\n`);
   console.log(line(header));
   for (const row of rows) console.log(line(row));
 }

@@ -28,7 +28,7 @@ It installs disabled. Enable it in `/plugin`, or with `claude plugin enable vc-f
 | Bring upstream into the fork (`upstream/dev`, a release tag, or `origin/<base>` into a redesign branch) | `/vc-frontend:merge-upstream <ref>` |
 | Find upstream fixes the fork never got, because it renders its own component instead | `/vc-frontend:port-upstream-to-fork` |
 | Make a backend module ship a storefront plugin (Module Federation) | `/vc-frontend:mf-new-plugin <name> <*.Web path>` |
-| Move modules' storefront plugins onto a newer storefront (facade, bundler): one, a list, or all, picked from a table | `/vc-frontend:mf-upgrade-plugin [<*.Web path>... \| --all] [--outdated] [<facade version>]` |
+| Move modules' storefront plugins onto a newer storefront (facade, bundler): one, a list, or all, picked from a table | `/vc-frontend:mf-upgrade-plugin [<*.Web path>... \| --all] [--outdated] [--facade latest \| <version>]` |
 
 `merge-upstream` runs `port-upstream-to-fork` itself. Run the second one alone only to audit a fork.
 
@@ -97,8 +97,9 @@ It needs:
 ## Upgrading a module's storefront plugin
 
 `mf-upgrade-plugin` follows vc-frontend's guide "Upgrade a plugin to a new host or facade". It moves the plugin in
-`StorefrontApp/` onto the facade and the `@module-federation/vite` of a vc-frontend checkout, and
-`yarn check:plugin-module` decides when it is done.
+`StorefrontApp/` onto the `@module-federation/vite` of a vc-frontend checkout, and onto its facade only when it
+must: the facade pin is the plugin's floor (older storefronts skip it), so it moves only off an older line, or to
+a version you name. `yarn check:plugin-module` decides when it is done.
 
 1. **[PAUSE] You confirm** the versions, current → target, the facade changes that touch the plugin, and the diffs.
 2. It edits `StorefrontApp/` only, installs, builds, and fixes what the new facade broke in the plugin's code.
