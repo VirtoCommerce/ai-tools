@@ -121,7 +121,7 @@ PLAT-012,"Generate New API Key for an Existing Key (confirm, shown once, old key
 [WAIT] Wait for the new key panel
 [CAPTURE] the key shown in the ""New API key"" panel as newKey
 [HTTP] GET {{BACK_URL}}/api/platform/modules with header api_key: oldKey - expect 401
-[HTTP] GET {{BACK_URL}}/api/platform/modules with header api_key: newKey - expect 200","[DOM] Generate opens a confirmation dialog with a Yes button before anything changes {OBSERVED}
+[HTTP] GET {{BACK_URL}}/api/platform/modules with header api_key: newKey - expect 200","[DOM] Generate opens the dialog titled ""Generate a new API key"" with the text ""The current key stops working at once. Clients that use it need the new key."" and the buttons Yes and No, before anything changes {OBSERVED}
 [DOM] The ""New API key"" panel shows newKey once, with Copy and ""Copy the key now. It is not stored and will not be shown again."" {OBSERVED}
 [STATE] newKey differs from oldKey and has the form ""vc_"" + 43 characters {OBSERVED}
 [STATUS] oldKey answers 401 after the regenerate; newKey answers 200 on the same protected endpoint {OBSERVED}
@@ -160,7 +160,7 @@ PLAT-015,API Key Active FALSE - Unlocked Account Returns No Results,Platform > A
 [DOM] Authentication error displayed
 [STATE] Access denied","[NETWORK] Response status 401 or 403
 [CONSOLE] No unhandled server errors",200 returned for inactive key; data exposed despite inactive key,restore API key to Active=TRUE,C184253; smoke-baseline,Draft
-PLAT-016,API Key Active TRUE - Locked Account Returns No Results,Platform > API Keys,High,BL-PLAT-001; BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); a disposable AGENT-TEST user with an active API key is provisioned by the [SETUP] steps; the account is locked inside the case,uA=AGENT-TEST-apikey-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-016,API Key Active TRUE - Locked Account Returns No Results,Platform > API Keys,High,BL-PLAT-001; BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); a disposable AGENT-TEST user with an active API key is provisioned by the [SETUP] steps; the account is locked inside the case,uA=AGENT-TEST-apikey-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -218,7 +218,7 @@ PLAT-017,API Key Active FALSE - Locked Account Returns No Results,Platform > API
 [DOM] Authentication error displayed
 [STATE] Access denied","[NETWORK] Response status 401 or 403
 [CONSOLE] No unhandled server errors",200 returned; data accessible despite both locked account and inactive key,unlock account and activate key after test,C184251; smoke-baseline,Draft
-PLAT-018,Delete Account with API Key - Key Invalidated,Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); a disposable AGENT-TEST user with an active API key is provisioned by the [SETUP] steps,uA=AGENT-TEST-apikey-gone-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-018,Delete Account with API Key - Key Invalidated,Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); a disposable AGENT-TEST user with an active API key is provisioned by the [SETUP] steps,uA=AGENT-TEST-apikey-gone-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -805,7 +805,7 @@ PLAT-105,"Cron-type setting save - valid cron accepted, invalid cron rejected wi
 [STATUS] the invalid_value save is rejected (non-2xx; observed 500) with message 'Setting with name VirtoCommerce.Platform.Security.CronPruneExpiredTokensJob is invalid' {OBSERVED}
 [BODY] after the rejected save the GET still returns alt_value - the invalid value is not stored {OBSERVED}
 [NETWORK] the Admin Save sends POST {{BACK_URL}}/api/platform/settings/v2/global/values and it returns 204 {OBSERVED}","[ADMIN] after the Admin Save the field shows prior_value with its 'Runs:' description, and no error toast appears","An unchanged or valid cron value rejected with 'is invalid' (VCST-6315: intermittent, mostly on the first saves after a platform start); an invalid cron accepted with 204 and stored; a rejected save overwrites the stored value; the Admin Save shows an error",POST the setting back with value = prior_value and GET it to confirm,"VCST-6315 (fix vc-platform#3135, ObjectSettingEntryValidator cron regex); Catches: valid cron rejected / invalid cron accepted; observed 2026-10-14 on vcptcore-qa1, Platform 3.1079.0-pr-3135-163c; docs: cron accepts 5 or 6 fields (platform/developer-guide/Fundamentals/Background-Jobs/recurring-jobs)",Draft
-PLAT-128,"Generate API Key - vc_ Key Returned Once, Reads Carry Only the Hint",Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-gen-{{RUN_ID}}; uB=AGENT-TEST-apikey-gen2-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-128,"Generate API Key - vc_ Key Returned Once, Reads Carry Only the Hint",Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-gen-{{RUN_ID}}; uB=AGENT-TEST-apikey-gen2-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -874,7 +874,7 @@ Body: {""userId"":""{{id_b}}"",""isActive"":true}
 [DATA label=gen2] body.[0].apiKey matches /^(?!{{key1}}$)vc_/ {OBSERVED}","[NETWORK] Every response is application/json, none carries apiKeyHash
 [CONSOLE] n/a (REST only)","Key shorter or longer than 46, or without the vc_ prefix; value or hash readable in a GET/PUT response; PUT with the hint replaces or breaks the key; two users get the same key","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names={{uA}}&names={{uB}}]","VCST-7074; Archetype:SILENT; Technique:EP; Catches:VCST-7074; Layer: REST. Recast 2026-12-01 (VCST-7074) for the machine lane: REST-OP/REST-EXEC steps, assertions in [ERRORS]/[DATA]/[NULL]/[COUNT] form, the issued key sent as ?api_key= (the runner sends only a Bearer header), run with RUN_ID exported. | Promoted: REG-2026-12-01-0914-M (2026-12-01)",Automated
-PLAT-129,"Toggle API Key Off and On - Same Key Returns, Hint Kept",Platform > API Keys,High,BL-PLAT-001; BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-tog-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-129,"Toggle API Key Off and On - Same Key Returns, Hint Kept",Platform > API Keys,High,BL-PLAT-001; BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-tog-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -940,7 +940,7 @@ GET {{BACK_URL}}/api/platform/security/users/{{id_a}}/apikeys
 [DATA label=list] body.[0].createdDate = {{created0}} {OBSERVED}
 [DATA label=list] body.[0].modifiedDate matches /^(?!{{mod0}}$)/ {OBSERVED}","[API] GET shows isActive true after the second PUT, createdDate unchanged, modifiedDate moved",Toggle on issues a new key or empties the stored value; key still authenticates while inactive; hint lost after a toggle,"[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names={{uA}}]","VCST-7074; Archetype:LIFECYCLE; Technique:ST; Catches:VCST-7074; Layer: REST. Recast 2026-12-01 (VCST-7074) for the machine lane: REST-OP/REST-EXEC steps, assertions in [ERRORS]/[DATA]/[NULL]/[COUNT] form, the issued key sent as ?api_key= (the runner sends only a Bearer header), run with RUN_ID exported. | Promoted: REG-2026-12-01-0914-M (2026-12-01)",Automated
-PLAT-130,"Regenerate API Key - Old Key 401, New Key 200",Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-rgn-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-130,"Regenerate API Key - Old Key 401, New Key 200",Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-rgn-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -992,7 +992,7 @@ GET {{BACK_URL}}/api/platform/security/users/{{id_a}}/apikeys
 [DATA label=list] body.[0].apiKey = {{hint2}} {OBSERVED}
 [NULL label=list] body.[0].apiKeyHash {OBSERVED}","[API] modifiedDate moves, createdDate is kept",Old key still works after regenerate; the response omits the new key (user locked out); the id changes; new key readable later,"[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names={{uA}}]","VCST-7074; Archetype:SESSION; Technique:ST; Catches:VCST-7074; Layer: REST. Concurrent regenerate is last-wins by design and is deliberately NOT a case. Recast 2026-12-01 (VCST-7074) for the machine lane: REST-OP/REST-EXEC steps, assertions in [ERRORS]/[DATA]/[NULL]/[COUNT] form, the issued key sent as ?api_key= (the runner sends only a Bearer header), run with RUN_ID exported. | Promoted: REG-2026-12-01-0914-M (2026-12-01)",Automated
-PLAT-131,"Client-Chosen API Key Value - Length, Trim and Character Partition",Platform > API Keys,High,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-val-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-131,"Client-Chosen API Key Value - Length, Trim and Character Partition",Platform > API Keys,High,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-val-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -1093,7 +1093,7 @@ GET {{BACK_URL}}/api/platform/security/users/{{id_a}}/apikeys
 [COUNT label=list] body[*?apiKey={{id_a}}].length = 0 {OBSERVED}
 [COUNT label=list] body[*?apiKey=Ak9fffffffffffffffffffffffffffff].length = 0 {OBSERVED}",[NETWORK] Every refusal is application/problem+json; no 500,"Boundary off by one (31 or 129 accepted, 32 or 128 refused); padded value stored with spaces so the header never matches; masked value accepted and overwrites a real key with a hint; a refused value still creates a key","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names={{uA}}]","VCST-7074; Archetype:BOUNDARY; Technique:BVA; Catches:VCST-7074; Layer: REST; the exact detail strings of the inner-space and non-ASCII refusals were not recorded (assert status and problem+json only). Recast 2026-12-01 (VCST-7074) for the machine lane: REST-OP/REST-EXEC steps, assertions in [ERRORS]/[DATA]/[NULL]/[COUNT] form, the issued key sent as ?api_key= (the runner sends only a Bearer header), run with RUN_ID exported; The masked check uses a hint-shaped value (4 chars + ellipsis + 4 chars); on Platform 3.1107.0 a longer value containing an ellipsis also answers ""looks masked"", so it is asserted by status only; the padded value is fresh (one built from a stored key is a duplicate). | Promoted: REG-2026-12-01-0914-M (2026-12-01)",Automated
-PLAT-132,"Client API Key Value Already in Use - 400 Without Leaks, Never 500",Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-dupA-{{RUN_ID}}; uB=AGENT-TEST-apikey-dupB-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-132,"Client API Key Value Already in Use - 400 Without Leaks, Never 500",Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-dupA-{{RUN_ID}}; uB=AGENT-TEST-apikey-dupB-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -1169,7 +1169,7 @@ GET {{BACK_URL}}/api/platform/security/currentuser?api_key=Ak9ssssssssssssssssss
 [DATA label=whoShared] body.userName = {{uA}} {OBSERVED}","[NETWORK] 400 bodies are application/problem+json
 [CONSOLE] n/a",500 with raw SQL / sha256 text; refusal names the other user; a concurrent burst returns several 200 or a 500; the duplicate overwrites the original key,"[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names={{uA}}&names={{uB}}]","VCST-7074; Archetype:RACE; Technique:EG; Catches:VCST-7074; Layer: REST; the duplicate used to answer 500 with raw SQL text and an unsalted sha256 (round-3 triage X2); the burst result ""one 200, rest 400"" was observed in run REG-2026-11-30-1509. Recast 2026-12-01 (VCST-7074) for the machine lane: REST-OP/REST-EXEC steps, assertions in [ERRORS]/[DATA]/[NULL]/[COUNT] form, the issued key sent as ?api_key= (the runner sends only a Bearer header), run with RUN_ID exported; The concurrent burst is not automated: no lane can send parallel requests (verified by hand in VCST-7074 round 2, 10 parallel saves: one 200, rest 400). | Promoted: REG-2026-12-01-0914-M (2026-12-01)",Automated
-PLAT-133,New Value and isActive=false in One Save - Both Applied,Platform > API Keys,High,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-both-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-133,New Value and isActive=false in One Save - Both Applied,Platform > API Keys,High,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-both-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -1235,7 +1235,7 @@ GET {{BACK_URL}}/api/platform/security/users/{{id_a}}/apikeys
 [DATA label=list2] body.[0].isActive = true {OBSERVED}
 [DATA label=list2] body.[0].id = {{keyId}} {OBSERVED}",[API] modifiedDate moves on both saves,"Only one of the two changes applied (value dropped when the flag changes, or flag ignored when a value is sent); old value still works","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names={{uA}}]","VCST-7074; Archetype:SILENT; Technique:PW; Catches:VCST-7074; Layer: REST. Recast 2026-12-01 (VCST-7074) for the machine lane: REST-OP/REST-EXEC steps, assertions in [ERRORS]/[DATA]/[NULL]/[COUNT] form, the issued key sent as ?api_key= (the runner sends only a Bearer header), run with RUN_ID exported. | Promoted: REG-2026-12-01-0914-M (2026-12-01)",Automated
-PLAT-134,Error Contract - Every Refusal Is problem+json with message = detail,Platform > API Keys,High,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-err-{{RUN_ID}}; uM=AGENT-TEST-apikey-errm-{{RUN_ID}}; rM=AGENT-TEST-apikey-errmgr-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-134,Error Contract - Every Refusal Is problem+json with message = detail,Platform > API Keys,High,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-err-{{RUN_ID}}; uM=AGENT-TEST-apikey-errm-{{RUN_ID}}; rM=AGENT-TEST-apikey-errmgr-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -1379,7 +1379,7 @@ Body: {""userId"":""{{id_m}}"",""isActive"":true,""apiKey"":""ab12…cd34""}
 [API] The live swagger declares ApiKeyProblemDetails for 400/404 on POST, PUT and regenerate",Plain text or HTML error; message missing or different from detail; instance empty; a refusal echoes the submitted id; a status 500 with SQL text,"[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names={{uA}}&names={{uM}}]
 [REST DELETE /api/platform/security/roles?ids={{rid_m}}]","VCST-7074; Archetype:SILENT; Technique:DT; Catches:VCST-7074; Layer: REST. Recast 2026-12-01 (VCST-7074) for the machine lane: REST-OP/REST-EXEC steps, assertions in [ERRORS]/[DATA]/[NULL]/[COUNT] form, the issued key sent as ?api_key= (the runner sends only a Bearer header), run with RUN_ID exported; Manager refusal targets the manager's OWN userId (on the administrator's user it is 403 with an empty body, PLAT-136); instance is the request path, so only detail/title/message are checked for an echoed id; Content-Type is not exposed by the runner (Cross_Layer_Checks). | Promoted: REG-2026-12-01-0914-M (2026-12-01)",Automated
-PLAT-135,"API Key Id Rules - Blank or 129 Chars 400, Unknown or Deleted Id 404, Nothing Created",Platform > API Keys,High,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-ids-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-135,"API Key Id Rules - Blank or 129 Chars 400, Unknown or Deleted Id 404, Nothing Created",Platform > API Keys,High,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users are provisioned by the [SETUP] steps (the case never relies on a pre-existing user or key),uA=AGENT-TEST-apikey-ids-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mk_a]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
@@ -1544,7 +1544,7 @@ GET {{BACK_URL}}/api/platform/modules?api_key={{key1}}
 [DATA label=list] body.[0].id = {{keyId}} {OBSERVED}
 [ERRORS label=alive] HTTP 200 {OBSERVED}","[NETWORK] All refusals are application/problem+json, none is 500",A client-chosen id creates a key; a deleted key is silently re-created by PUT; 500 or SQL text for a long id; the id is echoed,"[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names={{uA}}]","VCST-7074; Archetype:BOUNDARY; Technique:BVA; Catches:VCST-7074; Layer: REST. An empty id """" is treated as new (200 with a platform GUID) - out of this case. Recast 2026-12-01 (VCST-7074) for the machine lane: REST-OP/REST-EXEC steps, assertions in [ERRORS]/[DATA]/[NULL]/[COUNT] form, the issued key sent as ?api_key= (the runner sends only a Bearer header), run with RUN_ID exported; regenerate instance carries the path id, so only detail/title/message are checked for an echoed id. | Promoted: REG-2026-12-01-0914-M (2026-12-01)",Automated
-PLAT-136,Owner Guard - Manager Cannot Touch an Administrator's Key; No security:update Is 403,Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users and roles are created by the [SETUP] steps,uO=AGENT-TEST-apikey-own-{{RUN_ID}}; uM=AGENT-TEST-apikey-mgr-{{RUN_ID}}; uR=AGENT-TEST-apikey-rdr-{{RUN_ID}}; rM=AGENT-TEST-apikey-secmgr-{{RUN_ID}}; rR=AGENT-TEST-apikey-secread-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-136,Owner Guard - Manager Cannot Touch an Administrator's Key; No security:update Is 403,Platform > API Keys,Critical,BL-PLAT-002,ECL-2.1,Admin logged into backend ({{BACK_URL}}); disposable AGENT-TEST users and roles are created by the [SETUP] steps,uO=AGENT-TEST-apikey-own-{{RUN_ID}}; uM=AGENT-TEST-apikey-mgr-{{RUN_ID}}; uR=AGENT-TEST-apikey-rdr-{{RUN_ID}}; rM=AGENT-TEST-apikey-secmgr-{{RUN_ID}}; rR=AGENT-TEST-apikey-secread-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mkrole_m]
 PUT {{BACK_URL}}/api/platform/security/roles
 Content-Type: application/json
@@ -1701,7 +1701,7 @@ GET {{BACK_URL}}/api/platform/security/users/{{id_o}}/apikeys
 [REST DELETE /api/platform/security/users?names={{uO}}&names={{uM}}&names={{uR}}]
 [REST DELETE /api/platform/security/roles?ids={{rid_m}}]
 [REST DELETE /api/platform/security/roles?ids={{rid_r}}]","VCST-7074; Archetype:SCOPE; Technique:DT; Catches:VCST-7074; Layer: REST. Known interaction: after the owner is later promoted to administrator the manager who issued the key loses the right to manage it (triage X1a, High, by design of the owner guard) - not asserted here. Recast 2026-12-01 (VCST-7074) for the machine lane: REST-OP/REST-EXEC steps, assertions in [ERRORS]/[DATA]/[NULL]/[COUNT] form, the issued key sent as ?api_key= (the runner sends only a Bearer header), run with RUN_ID exported; Reader gets its own key in [SETUP]; manager and reader act through their own keys (?api_key=), the alive oracle is currentuser userName. | Promoted: REG-2026-12-01-0914-M (2026-12-01)",Automated
-PLAT-137,"API Key Authenticates as Its Owner - ?api_key= Query Form, Wrong Key 401",Platform > API Keys,Critical,BL-PLAT-001; BL-PLAT-002,ECL-2.1,"Admin logged into backend ({{BACK_URL}}); a disposable AGENT-TEST user with an order-only role is created by the [SETUP] steps; the platform allows the api_key query string (AllowQueryString default true) - if not, BLOCKED",rO=AGENT-TEST-apikey-orders-{{RUN_ID}}; uA=AGENT-TEST-apikey-own2-{{RUN_ID}},"[AUTH role=ADMIN_DEFAULT]
+PLAT-137,"API Key Authenticates as Its Owner - ?api_key= Query Form, Wrong Key 401",Platform > API Keys,Critical,BL-PLAT-001; BL-PLAT-002,ECL-2.1,"Admin logged into backend ({{BACK_URL}}); a disposable AGENT-TEST user with an order-only role is created by the [SETUP] steps; the platform allows the api_key query string (AllowQueryString default true) - if not, BLOCKED",rO=AGENT-TEST-apikey-orders-{{RUN_ID}}; uA=AGENT-TEST-apikey-own2-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP mkrole_o]
 PUT {{BACK_URL}}/api/platform/security/roles
 Content-Type: application/json
