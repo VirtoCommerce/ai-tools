@@ -8,7 +8,7 @@
   ".claude/skills/qa-review-oracles/SKILL.md": 23273,
   ".claude/skills/qa-review-tests/SKILL.md": 41919,
   ".claude/skills/qa-seed-data/SKILL.md": 32249,
-  ".claude/skills/qa-test-cases-generator/SKILL.md": 41943,
+  ".claude/skills/qa-test-cases-generator/SKILL.md": 41920,
   ".claude/skills/vc-self-check/SKILL.md": 27380,
   "plugins/vc-fix/commands/qa-bug.md": 46983,
   "plugins/vc-fix/commands/qa-fix.md": 36070,

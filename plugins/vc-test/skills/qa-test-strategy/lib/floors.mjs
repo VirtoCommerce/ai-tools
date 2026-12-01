@@ -1,4 +1,4 @@
-// plugins/vc-test/skills/qa-test-strategy/lib/floors.mjs — the floors F1–F13, computed from the /ticket-context bundle.
+// plugins/vc-test/skills/qa-test-strategy/lib/floors.mjs — the floors F1–F14, computed from the /ticket-context bundle.
 // R2 of the /qa-test redesign: a floor is a gate rule, never a model judgment. This script reads signals; it
 // never chooses a risk. F9 (doubt ⇒ the floor applies) is built in: a signal that cannot be read fires its floor.
 import { existsSync, readFileSync } from "node:fs";
@@ -40,6 +40,14 @@ const CONFIG = /ModuleConstants\.Settings|settingsManager|SettingsManager|store\
 // (`VirtoCommerce.Return 3.1002.0`). A CSS custom property (`--vc-…`) is a theme key, not a setting.
 const SETTING_KEY = /(?<![\w./$@-])[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)+(?!\w)(?![\w.]*\s+v?\d+\.\d)/;
 const CSS_VAR = /--[\w-]+/g;
+// F14 — a security ticket, or the read diff hands a client value to an interpreter (security-abuse-cases.md T7/T8).
+// The ticket signal is the tracker's own triage — a `security` label, or a summary that opens with "Security" /
+// "[Security]" — never a word anywhere in the prose. The sink list is case-sensitive API names: raw SQL, a file path,
+// a process, an HTML-to-PDF renderer, an AngularJS/Vue expression or raw-HTML sink, a link built from the request.
+const SECURITY_LABEL = /^security$/i;
+const SECURITY_TITLE = /^\s*\[?security\b/i;
+export const SINK = /\bFromSqlRaw\b|\bExecuteSqlRaw\w*|\bSqlQueryRaw\b|\bSqlCommand\b|\bPath\.Combine\b|\bFile\.(?:Open|Read)\w*|\bProcess\.Start\b|wkhtmltopdf|\bHtmlToPdf\w*|\$compile\b|\$interpolate\b|\$parse\(|\bv-html\b|\binnerHTML\b|\bRequest\.Host\b|X-Forwarded-Host|\breturnUrl\b/;
+const F14_REQUIRES = ["a risk with technique SEC, Source carrying floor:F14 — its cases picked by security-abuse-cases.md's four questions"];
 // An entry that says nothing changed ("No feature flags added or changed") is never a signal, for any floor.
 const NEGATIVE = /^\s*no\s/i;
 
@@ -227,8 +235,16 @@ function baseFloors(bundle, { domainMapText, p01Names, changeMap }) {
   const f13 = diffFloor("F13", f13signal, "no access check in the diff surface", f13signal ? F13_REQUIRES
     : ["a floor:F13 deny: risk if the unread diff checks access, else Out of scope naming F13 and the unread diff (clause 15b)"]);
 
+  // F14 reads only positive signals, like F4: a security label or title, or a sink in the read diff. It never fires on
+  // doubt — an unread diff already fires F10/F11/F13, and SEC's own trigger (T1–T9) still applies through the technique guide.
+  const secLabel = (fields.labels ?? []).find((l) => SECURITY_LABEL.test(String(l)));
+  const secTitle = SECURITY_TITLE.test(fields.summary ?? "");
+  const sink = surface.match(SINK);
+  const f14 = floor("F14", !!(secLabel || secTitle || sink), secLabel ? `label: ${secLabel}` : secTitle ? "summary opens with Security"
+    : sink ? `sink in the diff: ${sink[0]}` : "no security label or title, no sink in the read diff", F14_REQUIRES);
+
   return { product_prs: prs.length, floors: [f1, f2, f3, f4, f5, f6, f7, f8,
-    floor("F9", false, "doubt rule — applied inside every floor above"), f10, f11, f12, f13] };
+    floor("F9", false, "doubt rule — applied inside every floor above"), f10, f11, f12, f13, f14] };
 }
 
 /** A JSON file, or one line naming the file and the reason, then exit 2 — never a stack trace. */

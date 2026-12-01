@@ -124,6 +124,7 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
   const fired = floors.floors.filter((f) => f.fired).map((f) => f.id);
   const running = (name) => /^RUN\b/i.test((artifacts.get(name) ?? "").trim());
   const isModel = (r) => /\bMODEL\b/.test(approach.find((a) => a.r === r)?.technique ?? "");
+  const isSec = (r) => /\bSEC\b/.test(approach.find((a) => a.r === r)?.technique ?? "");
   const names = (x, id) => new RegExp(`\\bfloor:${id}\\b`).test(x.source);
   // vc-test (a change map is given) runs no regression (vc-test spec U7, §5.3): F5 then asks for the cases at risk and
   // the follow-up in Out of scope (6h), not for the regression row.
@@ -148,6 +149,8 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
     for (const name of requiredFor(id)) if (!satisfied(id, name)) errors.push(`6: ${id} fired but '${name}' is not RUN (SKIP, N/A, missing or other)`);
     if (MODEL_RISK_FOR[id] && !risks.some((x) => names(x, id) && isModel(x.r)))
       errors.push(`6: ${id} fired but no risk carries floor:${id} in its Source with technique MODEL (${MODEL_RISK_FOR[id]} risk, M10)`);
+    if (id === "F14" && !risks.some((x) => names(x, id) && isSec(x.r)))
+      errors.push("6: F14 fired but no risk carries floor:F14 in its Source with technique SEC (security-abuse-cases.md)");
   }
   const skippedLine = /^Floors fired:[^\n]*?\bskipped:([^\n]*)/m.exec(sec)?.[1] ?? "";
   for (const f of floors.floors.filter((x) => x.skipped)) {
