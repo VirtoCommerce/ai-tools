@@ -8,6 +8,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## `mf-upgrade-plugin` — `vc-frontend` `0.4.0` — 2026-12-01
+
+### Added
+
+- **`/vc-frontend:mf-upgrade-plugin <*.Web path> [<facade version>]`** moves a backend module's storefront plugin onto a newer storefront: the `@vc-frontend/core` facade and the `@module-federation/vite` of a vc-frontend checkout. It follows vc-frontend's guide "Upgrade a plugin to a new host or facade", stops for the user after the preflight (versions current → target, the facade changes the plugin imports, the planned diffs), edits only `StorefrontApp/` (plus `module.manifest` floors the check asks for, on the user's yes), builds, and is done when `yarn check:plugin-module` passes and none of the chunks `mf-manifest.json` lists fetches `remoteEntry.js` itself. Plugins built with an older bundler have chunks that import `remoteEntry.js` without the version the storefront adds to its URL, so a copy a browser or CDN cached before the module's deploy breaks the plugin (seen on vcst-qa with the sales-rep plugin). It never commits.
+
+### Verified
+
+- Headless run (`claude -p --plugin-dir`) on `vc-module-sales-rep` `dev`, facade 0.2.11 → 0.2.15 and `@module-federation/vite` 1.18.2 → 1.23.6: one pause answered, type-check, lint, 1114 tests and the build passed, `check:plugin-module` exit 0, about $2.50. The run found two defects that are fixed here: the preflight stopped on a fresh clone with no `yarn install`, and the `remoteEntry.js` grep also matched the standalone page's bootstrap chunk. The manifest-scoped check lists none of the new build's 68 chunks and 24 chunks of the 1.18.2 build.
+
 ## The real-user hook stops blocking and only warns — `vc-fix` `0.20.0`, `vc-test` `0.19.3` — 2026-11-30
 
 ### Removed

@@ -1,0 +1,146 @@
+---
+name: mf-upgrade-plugin
+description: "Use when a backend module's storefront plugin (StorefrontApp/, a Module Federation remote for vc-frontend) should move onto a newer storefront: a new @vc-frontend/core facade, or the storefront's newer @module-federation/vite. Also when check:plugin-module says the plugin's facade or bundler is behind. Not for adding a plugin to a module (mf-new-plugin)."
+argument-hint: "<path to the module's *.Web project> [<facade version>]"
+---
+
+# mf-upgrade-plugin — move a module's storefront plugin onto a newer storefront
+
+**The checkout says where to go, this skill edits, the check decides.** The targets come from the vc-frontend
+checkout: its facade version (`client-app/core-api/package.json`) and its `@module-federation/vite`
+(`package.json`). The skill edits the plugin, builds it, and `yarn check:plugin-module` is the verdict. The skill
+is done when the check passes, not when the edits look right.
+
+The procedure is vc-frontend's guide "Upgrade a plugin to a new host or facade":
+`client-app/core/federation/scenarios/s4-upgrade-a-plugin.md`. Read it from the checkout first. This file adds only
+what an agent must do differently. Where they disagree, the checkout wins, and say so in the report.
+
+The skill stops for the user at least twice: after the preflight (step 1) and before it writes any file (step 2).
+It never commits or pushes.
+
+## 1. Preflight
+
+Find two folders and write them down:
+
+- **The vc-frontend checkout** (`$FRONTEND`), up to date and with `yarn install` done. Ask if it is not obvious.
+  Its `client-app/core-api/plugin-module.mjs` must mention `@module-federation/vite`; without that it predates
+  the bundler check, so stop and ask for a newer checkout.
+- **The module's `*.Web` project** (`$WEB`), the folder holding `module.manifest`, with a committed
+  `StorefrontApp/`. No `StorefrontApp/` means there is no plugin yet: that is `mf-new-plugin`.
+
+`$FRONTEND` and `$WEB` name the two folders in this file only. In commands, write the absolute paths: every shell
+call starts fresh.
+
+Stop and report, changing nothing, when:
+
+| Finding | Why |
+|---|---|
+| the module repo has uncommitted changes | the diffs in step 2 must show only this skill's edits |
+| the module repo is on its default branch | ask for a branch first |
+| `corepack yarn node -e 0` fails in `$FRONTEND` | show the message: no corepack, the wrong Node, or no `yarn install` yet |
+| `corepack yarn install --immutable` fails in `$WEB/StorefrontApp` | a fresh clone has no `node_modules`, so run it (it writes only ignored files); a failure means the committed `yarn.lock` does not match `package.json`, or the Node is wrong: show the message |
+| the target facade is a pre-release (`-alpha…`) | a pre-release is deleted by the next stable release; ask which stable version to target |
+| the target facade is not released: `curl -sIL -o /dev/null -w '%{http_code}' https://github.com/VirtoCommerce/vc-frontend/releases/download/core-v<version>/vc-frontend-core-<version>.tgz` prints `404` | the install would fail. Any other code but `200` means GitHub could not be reached: say so |
+
+Then collect, without changing anything:
+
+1. **Where the plugin is now:** the `@vc-frontend/core` pin in `StorefrontApp/package.json` (the `core-v<version>`
+   in the tarball URL), `requiredHostVersion` in `StorefrontApp/vite.config.ts`, and `@module-federation/vite` in
+   its `devDependencies`.
+2. **Where it goes:** the facade version from the argument, else `$FRONTEND/client-app/core-api/package.json`; the
+   bundler from `$FRONTEND/package.json`. The facade must not be newer than the facade of the storefronts the
+   plugin is for: it becomes the plugin's floor. Ask which storefronts those are when it is not clear.
+3. **The baseline:** `corepack yarn check:plugin-module "$WEB"` from `$FRONTEND`, output kept.
+4. **What changed in the facade:** `git -C "$FRONTEND" diff core-v<old> core-v<new> -- client-app/core-api/contract/index.d.ts`.
+   The raw diff is mostly renumbered generated names, so compare the exported names of the two versions first,
+   then the declarations of the names the plugin imports (grep `StorefrontApp/src` for them). List each removed or
+   changed export the plugin uses. On 0.x a minor step (`0.2.x → 0.3.0`) is breaking; read the declarations even
+   for a patch, since a changed prop can arrive in one.
+5. **Shared libraries on a new major** (Vue, Apollo, vue-router, vue-i18n…): compare the plugin's
+   `devDependencies` with `$FRONTEND/package.json`.
+6. **The plugin's MSBuild file:** compare `StorefrontApp/storefront-plugin.targets` with what the checkout
+   generates: `node --input-type=module -e 'import("<FRONTEND>/client-app/core-api/plugin-module.mjs").then(m => process.stdout.write(m.STOREFRONT_PLUGIN_TARGETS))'`.
+   No command upgrades it. A module whose `.csproj` builds the plugin with inline targets has no such file (the
+   check warns about it): list what the inline targets lack compared with the generated file, and report it as a
+   separate change. Replacing them edits the `.csproj`, which is `mf-new-plugin`'s step 3, not this skill's.
+7. **Workarounds for the old bundler:** comments in `StorefrontApp/vite.config.ts` that say to drop something once
+   the host moves past a bundler version. Offer to remove each one the new bundler covers; keep it only if
+   type-check and build fail without it.
+
+**[PAUSE]** Show one table, current → target, for the facade, `requiredHostVersion`, the bundler, each shared
+library that moves, and the targets file (same or differs). Under it: the contract changes that touch the plugin,
+whether the step is breaking, and every file edit planned in step 2 as a unified diff. Write nothing until the
+user agrees.
+
+## 2. Edit
+
+Only files inside `StorefrontApp/`, unless step 4's check asks for a module file (below).
+
+| File | Edit |
+|---|---|
+| `package.json` | the `@vc-frontend/core` tarball URL with the new version (keep the URL's shape, change only the version, twice); `@module-federation/vite` in `devDependencies` to the string in `$FRONTEND/package.json`; a shared library on a new major to the host's string |
+| `vite.config.ts` | `requiredHostVersion: "^<new facade>"` |
+| `storefront-plugin.targets` | when it differs, replace it whole with the checkout's text: it is generated, never hand-merged |
+
+Then, in `StorefrontApp/`, `corepack yarn install`. It rewrites `yarn.lock`, which is committed with the rest: the
+module build installs with `--immutable`.
+
+## 3. Build and fix
+
+In `StorefrontApp/`, through corepack (a global `yarn` is often 1.x, the plugin pins Yarn 4):
+
+```bash
+corepack yarn type-check && corepack yarn lint && corepack yarn test && corepack yarn build
+```
+
+Fix what breaks in the plugin's own code, with the least change, and list each fix for the report. A break caused
+by the facade is fixed from the contract diff of step 1. When a fix needs something the facade does not export,
+stop: that is a change to vc-frontend's facade, not to this plugin. Never edit an existing test to make it pass;
+when the contract changed what a test checks, show the change and ask.
+
+## 4. Check
+
+From `$FRONTEND`:
+
+```bash
+corepack yarn check:plugin-module "$WEB"
+```
+
+✅ `All checks passed.` (exit code 0) decides. Only the exit code counts; the wording of the lines can change
+between vc-frontend versions. When it fails on `module.manifest` (a newer facade can raise the backend floors),
+make those edits the way `mf-new-plugin` step 3 does: copy the version from the check's `→` line, show the diff,
+call out that raising a floor changes who can install the module, and apply it only on the user's yes.
+
+Then check the build itself: no chunk the storefront loads may load `remoteEntry.js` itself. Such a chunk bypasses
+the version the storefront adds to its URL, and a copy cached before the module's deploy breaks the plugin. The
+chunks the storefront loads are the ones `mf-manifest.json` lists; the standalone `index.html` has its own
+bootstrap chunks that do load `remoteEntry.js`, and those do not count. In `$WEB/plugins/vc-frontend`:
+
+```bash
+node -e 'const m=require("./mf-manifest.json"),s=new Set();for(const e of [...m.exposes,...m.shared])for(const k of ["sync","async"])for(const f of e.assets.js[k])s.add(f);console.log([...s].join("\n"))' | xargs grep -l 'remoteEntry\.js'
+```
+
+It must list nothing. If it lists a file, the bundler did not move: report it.
+
+Offer the optional checks of `mf-new-plugin` step 5 (the plugin in a local storefront on the new version, the
+module's package with `--artifact`), under the same rules for `.env.local` and ports. Do only what the user wants.
+
+## 5. Report
+
+1. Where the run got to: upgraded and checked, or not done (and what blocks it).
+2. The versions, before → after, and each file edited.
+3. Every fix made to the plugin's code, and every *decision* the user took.
+4. The last `check:plugin-module` output, verbatim, and the `remoteEntry.js` grep result.
+5. **The release order.** After a patch facade step: the storefront with the new facade reaches an environment
+   first, then the module. After a breaking one: both together. In between, one side skips the other's plugin
+   silently. A bundler-only change has no order.
+6. What the user does next: commit (including `yarn.lock`), push for the module CI, release the module.
+7. Anything the vc-frontend guide says that turned out wrong, with the evidence.
+
+## Never
+
+1. Commit, push, or edit a file outside `StorefrontApp/`, except the `module.manifest` lines step 4 allows.
+2. Lower a version, pin a pre-release facade, or pin a yalc, `portal:`, `link:` or `file:` facade.
+3. Write a version the checkout or the check did not print.
+4. Edit anything under `$FRONTEND`. Never `git checkout` or `git restore` a file there: it may hold the user's
+   own work.

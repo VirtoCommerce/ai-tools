@@ -28,6 +28,7 @@ It installs disabled. Enable it in `/plugin`, or with `claude plugin enable vc-f
 | Bring upstream into the fork (`upstream/dev`, a release tag, or `origin/<base>` into a redesign branch) | `/vc-frontend:merge-upstream <ref>` |
 | Find upstream fixes the fork never got, because it renders its own component instead | `/vc-frontend:port-upstream-to-fork` |
 | Make a backend module ship a storefront plugin (Module Federation) | `/vc-frontend:mf-new-plugin <name> <*.Web path>` |
+| Move a module's storefront plugin onto a newer storefront (facade, bundler) | `/vc-frontend:mf-upgrade-plugin <*.Web path> [<facade version>]` |
 
 `merge-upstream` runs `port-upstream-to-fork` itself. Run the second one alone only to audit a fork.
 
@@ -93,6 +94,22 @@ It needs:
 - the module repo on a branch, with no uncommitted changes;
 - for the package: the .NET SDK the module targets, and `vc-build`.
 
+## Upgrading a module's storefront plugin
+
+`mf-upgrade-plugin` follows vc-frontend's guide "Upgrade a plugin to a new host or facade". It moves the plugin in
+`StorefrontApp/` onto the facade and the `@module-federation/vite` of a vc-frontend checkout, and
+`yarn check:plugin-module` decides when it is done.
+
+1. **[PAUSE] You confirm** the versions, current → target, the facade changes that touch the plugin, and the diffs.
+2. It edits `StorefrontApp/` only, installs, builds, and fixes what the new facade broke in the plugin's code.
+3. It runs the check, and makes sure none of the chunks the storefront loads fetches `remoteEntry.js` itself: such
+   a plugin breaks when a browser or CDN still holds the previous deploy's copy. It never commits.
+4. It says in which order the storefront and the module must be released.
+
+It needs a vc-frontend checkout whose `check:plugin-module` compares the bundler, and the module repo on a branch,
+with no uncommitted changes.
+
 Full details: [`skills/merge-upstream/SKILL.md`](skills/merge-upstream/SKILL.md),
-[`skills/port-upstream-to-fork/SKILL.md`](skills/port-upstream-to-fork/SKILL.md) and
-[`skills/mf-new-plugin/SKILL.md`](skills/mf-new-plugin/SKILL.md).
+[`skills/port-upstream-to-fork/SKILL.md`](skills/port-upstream-to-fork/SKILL.md),
+[`skills/mf-new-plugin/SKILL.md`](skills/mf-new-plugin/SKILL.md) and
+[`skills/mf-upgrade-plugin/SKILL.md`](skills/mf-upgrade-plugin/SKILL.md).
