@@ -107,6 +107,8 @@ Companion to `~/.claude/plans/functional-singing-cosmos.md` (the strategic plan)
 | `qa-plan/` | **B** | E2E scenario catalog — scenarios are C, the planning skill is B. |
 | `qa-seed-data/` | **C** | Storefront data seeding (catalogs, orgs, products). Per-project. |
 | `qa-docs/` | **B** | Documentation method, template and film helper are generic; each ticket document and film is a Tier C artifact. |
+| `qa-docs-site/` | **B** | Gather, page-search, style, screenshot and branch/PR method for the vc-docs site is generic; each docs PR is a Tier C artifact. |
+| `qa-monthly-release-notes/` | **B** | Release window, filtering and post shape are generic; each monthly draft is a Tier C artifact. |
 | `qa-test-mind-map/` | **B** | Behaviour-graph method + schema are generic; each `<name>.mind-map.json` is a Tier C artifact. |
 | `qa-test-data-model/` | **B** | Data-contract method + schema are generic; each data model names Tier C seeders and aliases, by reference only. |
 
