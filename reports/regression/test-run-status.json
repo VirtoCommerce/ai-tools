@@ -1,31 +1,21 @@
 {
-  "runId": "REG-2026-11-30-1804-R3",
+  "runId": "REG-2026-12-02-0014",
   "status": "completed",
-  "startedAt": "2026-11-30T17:04:39.000Z",
-  "selection": "121,122 --ids NXT-020,NXR-045 (VCST-7055 lifecycle fix round 2)",
-  "env": "vcst",
-  "windowStart": "2026-11-30T17:04:39.000Z",
+  "startedAt": "2026-12-01T21:15:58.000Z",
+  "selection": "049 --ids API-053 (VCST-7072 lifecycle 5a)",
+  "env": "vcptcore_qa1",
+  "windowStart": "2026-12-01T21:15:58.000Z",
   "suites": {
-    "121": {
+    "049": {
       "status": "done",
       "lane": "browser",
       "cases": 1,
-      "description": "Next P0 Smoke (vc-frontend-next)",
-      "browser": "playwright-chrome",
-      "pass": 1,
-      "fail": 0,
-      "blocked": 0
-    },
-    "122": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 1,
-      "description": "Next Release-Merge Regression (vc-frontend-next)",
-      "browser": "playwright-chrome",
+      "description": "Platform API",
+      "browser": "none (HTTP only)",
       "pass": 1,
       "fail": 0,
       "blocked": 0
     }
   },
-  "finishedAt": "2026-11-30T17:14:13.847Z"
+  "finishedAt": "2026-12-01T21:17:17.197Z"
 }
