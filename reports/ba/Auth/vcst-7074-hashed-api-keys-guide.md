@@ -62,6 +62,10 @@ Shipped in: Platform@3.1107.0, VirtoCommerce.AdminAngularJs@3.1099.0, VirtoComme
 
 ![](../../../test-results/edge/docs/VCST-7074/crops/15-shell-create-list-hint.png)
 
+#### Walkthrough video
+
+The whole flow in the back office, about one minute: the video file attached to this comment.
+
 #### Use a key
 Send the key in the `api_key` header. The call runs with the permissions of the key's owner: a key of a user with only order permissions can search orders and gets 403 elsewhere. `?api_key=` in the query string works too while `AllowQueryString` is `true`.
 
@@ -76,7 +80,7 @@ Send the key in the `api_key` header. The call runs with the permissions of the 
 !!! warning
     A lost key cannot be recovered: only its hash is stored. Generate a new one and update its clients.
 
-Not documented: film — not made for this document; database upgrade on MySQL/PostgreSQL and multi-instance (not tested); `AllowQueryString=false` (verified on a PR build, not on the release).
+Not documented: database upgrade on MySQL/PostgreSQL and multi-instance (not tested); `AllowQueryString=false` (verified on a PR build, not on the release).
 Verified on vcptcore_qa1 · run REG-2026-11-29-1345 + REG-2026-12-01-0914-M · verdict PASS WITH NOTES · captured 2026-12-01 · versions run · hotfixes verified on vcptcore-regression and vcptcore-stable
 
 Sources: https://docs.virtocommerce.org/platform/user-guide/security/api-key (describes the previous behaviour — out of date for 3.1107.0) · vc-platform#3182 · vc-module-admin-angular-js#7 · vc-module-admin-shell#25 · kb KB-98307E42, KB-B323BA37, KB-253C50A0
