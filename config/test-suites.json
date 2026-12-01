@@ -573,7 +573,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 80,
+      "testCount": 78,
       "estimatedMinutes": 29,
       "agent": "qa-backend-expert",
       "tags": [
@@ -588,7 +588,7 @@
       "clickDriven": true,
       "lanes": {
         "machine": 12,
-        "browser": 63,
+        "browser": 61,
         "manual": 3,
         "deprecated": 2
       }
