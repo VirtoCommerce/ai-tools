@@ -28,7 +28,7 @@ It installs disabled. Enable it in `/plugin`, or with `claude plugin enable vc-f
 | Bring upstream into the fork (`upstream/dev`, a release tag, or `origin/<base>` into a redesign branch) | `/vc-frontend:merge-upstream <ref>` |
 | Find upstream fixes the fork never got, because it renders its own component instead | `/vc-frontend:port-upstream-to-fork` |
 | Make a backend module ship a storefront plugin (Module Federation) | `/vc-frontend:mf-new-plugin <name> <*.Web path>` |
-| Move a module's storefront plugin onto a newer storefront (facade, bundler) | `/vc-frontend:mf-upgrade-plugin <*.Web path> [<facade version>]` |
+| Move modules' storefront plugins onto a newer storefront (facade, bundler): one, a list, or all, picked from a table | `/vc-frontend:mf-upgrade-plugin [<*.Web path>... \| --all] [<facade version>]` |
 
 `merge-upstream` runs `port-upstream-to-fork` itself. Run the second one alone only to audit a fork.
 
@@ -106,8 +106,13 @@ It needs:
    a plugin breaks when a browser or CDN still holds the previous deploy's copy. It never commits.
 4. It says in which order the storefront and the module must be released.
 
-It needs a vc-frontend checkout whose `check:plugin-module` compares the bundler, and the module repo on a branch,
-with no uncommitted changes.
+**Several modules, like `yarn upgrade-interactive`:** with `--all`, a list, or nothing named, it finds every
+VirtoCommerce module that ships a plugin, shows one table (current → target facade and bundler), and you pick.
+It analyses the picked ones side by side, asks one question for all of them, upgrades them (two at a time, each
+in its own clone), and on one more yes opens a draft PR in each.
+
+It needs a vc-frontend checkout whose `check:plugin-module` compares the bundler, and each module repo on a branch,
+with no uncommitted changes; `gh` signed in for the table and the PRs.
 
 Full details: [`skills/merge-upstream/SKILL.md`](skills/merge-upstream/SKILL.md),
 [`skills/port-upstream-to-fork/SKILL.md`](skills/port-upstream-to-fork/SKILL.md),

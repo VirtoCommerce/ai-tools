@@ -1,7 +1,7 @@
 ---
 name: mf-upgrade-plugin
-description: "Use when a backend module's storefront plugin (StorefrontApp/, a Module Federation remote for vc-frontend) should move onto a newer storefront: a new @vc-frontend/core facade, or the storefront's newer @module-federation/vite. Also when check:plugin-module says the plugin's facade or bundler is behind. Not for adding a plugin to a module (mf-new-plugin)."
-argument-hint: "<path to the module's *.Web project> [<facade version>]"
+description: "Use when backend modules' storefront plugins (StorefrontApp/, Module Federation remotes for vc-frontend) should move onto a newer storefront: a new @vc-frontend/core facade, or the storefront's newer @module-federation/vite. One module, a list, or all of them found on GitHub, picked from a table like yarn upgrade-interactive. Also when check:plugin-module says a plugin's facade or bundler is behind. Not for adding a plugin to a module (mf-new-plugin)."
+argument-hint: "[<path to a module's *.Web project>... | --all] [<facade version>]"
 ---
 
 # mf-upgrade-plugin — move a module's storefront plugin onto a newer storefront
@@ -17,6 +17,10 @@ what an agent must do differently. Where they disagree, the checkout wins, and s
 
 The skill stops for the user at least twice: after the preflight (step 1) and before it writes any file (step 2).
 It never commits or pushes.
+
+**More than one module, `--all`, or no module named:** read [`batch.md`](batch.md) first. It shows a table of
+every module that ships a plugin, lets the user pick, runs the steps below for each picked module side by side,
+and opens draft PRs on one yes. The steps below are what each module goes through.
 
 ## 1. Preflight
 
@@ -139,7 +143,8 @@ module's package with `--artifact`), under the same rules for `.env.local` and p
 
 ## Never
 
-1. Commit, push, or edit a file outside `StorefrontApp/`, except the `module.manifest` lines step 4 allows.
+1. Commit or push, except `batch.md` step 6 after the user's yes. Edit a file outside `StorefrontApp/`, except the
+   `module.manifest` lines step 4 allows.
 2. Lower a version, pin a pre-release facade, or pin a yalc, `portal:`, `link:` or `file:` facade.
 3. Write a version the checkout or the check did not print.
 4. Edit anything under `$FRONTEND`. Never `git checkout` or `git restore` a file there: it may hold the user's
