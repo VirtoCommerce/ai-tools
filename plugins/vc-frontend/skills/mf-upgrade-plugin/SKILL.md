@@ -6,20 +6,14 @@ argument-hint: "[<path to a module's *.Web project>... | --all] [--outdated] [--
 
 # mf-upgrade-plugin — move a module's storefront plugin onto a newer storefront
 
-**The checkout says where to go, this skill edits, the check decides.** The targets come from the vc-frontend
-checkout: its `@module-federation/vite` (`package.json`), always, and the facade only when the plugin has to move
-(step 1). The skill edits the plugin, builds it, and `yarn check:plugin-module` is the verdict. The skill is done
-when the check passes, not when the edits look right.
+**The bundler always moves to the storefront's; the facade only when it must.** The facade pin is the plugin's
+floor (`requiredHostVersion` equals it, and every storefront on an older facade skips the plugin), so step 1 moves it
+only off an older line. `yarn check:plugin-module` decides when the run is done, not how the edits look.
 
-**The facade pin is the plugin's floor**, because `requiredHostVersion` equals it: every storefront on an older
-facade skips the plugin. So the facade moves only when it must, and the bundler always does.
-
-The procedure is vc-frontend's guide "Upgrade a plugin to a new host or facade":
-`client-app/core/federation/scenarios/s4-upgrade-a-plugin.md`. Read it from the checkout first. This file adds only
-what an agent must do differently. Where they disagree, the checkout wins, and say so in the report.
-
-The skill stops for the user at least three times: after the preflight (step 1), before it writes any file
-(step 2), and before it commits (step 6). Nothing is committed or pushed without that last answer.
+vc-frontend's guide "Upgrade a plugin to a new host or facade" (`client-app/core/federation/scenarios/s4-upgrade-a-plugin.md`
+in the checkout) governs compatibility; read it first, and report where it turned out wrong. This file governs the
+commands (`yarn up`), the scope and the approvals: nothing is written before the user agrees in step 1, and nothing
+is committed before they choose in step 6.
 
 **More than one module, `--all`, `--outdated`, or no module named:** read [`batch.md`](batch.md) first. It shows a
 table of every module that ships a plugin (`--outdated` stops there), lets the user pick, and runs the steps below
@@ -64,9 +58,11 @@ Then collect, without changing anything:
      for nothing. Say in the table that it exists, and move only if the plugin is to use one of its exports — that
      is a feature change, asked by the user.
 
-   When the facade stays, skip item 4, the facade's stop conditions above, and `requiredHostVersion`.
+   When the facade stays, skip item 4 and the facade's stop conditions above, and keep `requiredHostVersion`
+   unless the baseline check (item 3) fails it: then propose the check's fix.
 3. **The baseline:** `corepack yarn check:plugin-module "$WEB"` from `$FRONTEND`, output kept.
-4. **What changed in the facade** (only when it moves): `git -C "$FRONTEND" diff core-v<old> core-v<new> -- client-app/core-api/contract/index.d.ts`.
+4. **What changed in the facade** (only when it moves; `git -C "$FRONTEND" fetch --tags` first):
+   `git -C "$FRONTEND" diff core-v<old> core-v<new> -- client-app/core-api/contract/index.d.ts`.
    The raw diff is mostly renumbered generated names, so compare the exported names of the two versions first,
    then the declarations of the names the plugin imports (grep `StorefrontApp/src` for them). List each removed or
    changed export the plugin uses. On 0.x a minor step (`0.2.x → 0.3.0`) is breaking; read the declarations even
@@ -164,9 +160,9 @@ module's package with `--artifact`), under the same rules for `.env.local` and p
 Ask with `AskUserQuestion`: **Draft PR** *(Recommended)*, **Ready PR** (it notifies the repo's reviewers at once),
 or **No PR**. On a PR, in the module repo:
 
-1. `git status` first. Commit `StorefrontApp/package.json`, `vite.config.ts`, `yarn.lock`, the files step 3 fixed
-   and the `module.manifest` lines step 4 changed — nothing else; anything unexpected is shown, not committed (the
-   build output is ignored). Message: `chore: move the storefront plugin to facade <facade> and
+1. `git status` first. Commit every change the user approved in steps 1–4 (the Yarn files, `vite.config.ts`,
+   `storefront-plugin.targets`, the files step 3 fixed, the `module.manifest` lines) and nothing else; anything
+   unexpected is shown, not committed (the build output is ignored). Message: `chore: move the storefront plugin to facade <facade> and
    @module-federation/vite <bundler>` (name only what moved).
 2. `git push -u origin <branch>`, then `gh pr create --base <the branch it was cut from>`, with `--draft` for a
    draft. The body follows the repo's `.github/pull_request_template.md` when it has one, and carries the
@@ -179,6 +175,6 @@ or **No PR**. On a PR, in the module repo:
 1. Commit or push before the user chose a PR in step 6. Edit a file outside `StorefrontApp/`, except the
    `module.manifest` lines step 4 allows.
 2. Lower a version, pin a pre-release facade, or pin a yalc, `portal:`, `link:` or `file:` facade.
-3. Write a version the checkout or the check did not print.
-4. Edit anything under `$FRONTEND`. Never `git checkout` or `git restore` a file there: it may hold the user's
-   own work.
+3. Write a version that the checkout, the check or the user did not give.
+4. Edit anything under `$FRONTEND`, except `.env.local` for step 4's optional checks, restored afterwards. Never
+   `git checkout` or `git restore` a file there: it may hold the user's own work.

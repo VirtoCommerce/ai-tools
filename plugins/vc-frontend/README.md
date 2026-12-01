@@ -102,7 +102,8 @@ must: the facade pin is the plugin's floor (older storefronts skip it), so it mo
 a version you name. `yarn check:plugin-module` decides when it is done.
 
 1. **[PAUSE] You confirm** the versions, current → target, the facade changes that touch the plugin, and the diffs.
-2. It edits `StorefrontApp/` only, installs, builds, and fixes what the new facade broke in the plugin's code.
+2. It edits `StorefrontApp/` (plus `module.manifest` floors the check asks for, on your yes), moves the dependencies
+   with `yarn up`, builds, and fixes what a new facade broke in the plugin's code.
 3. It runs the check, and makes sure none of the chunks the storefront loads fetches `remoteEntry.js` itself: such
    a plugin breaks when a browser or CDN still holds the previous deploy's copy.
 4. It says in which order the storefront and the module must be released.

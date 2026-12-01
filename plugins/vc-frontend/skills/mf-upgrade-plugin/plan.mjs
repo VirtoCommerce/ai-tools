@@ -11,7 +11,7 @@
  * --web       a local module checkout, read from disk
  * --facade    `latest` (the newest stable core-v release not newer than the checkout's) or a version
  *
- * Targets: the checkout's own @module-federation/vite, always. The facade only when needed: by default a
+ * Targets: the checkout's own @module-federation/vite, always (a plugin on a newer one is "ahead", never offered). The facade only when needed: by default a
  * plugin stays on its pin while that pin is on the same line as the newest stable facade (0.x: same minor,
  * else same major) — a newer patch there only adds exports — and moves to the newest stable one when it is
  * on an older line, which a storefront on the new line skips. Needs `gh`. Exit 0 = plan printed, 2 = it
@@ -87,10 +87,15 @@ function readTargets(options) {
   const bundler = hostPkg.devDependencies?.[BUNDLER] ?? hostPkg.dependencies?.[BUNDLER];
   if (!floorOf(bundler)) die(`${frontend}/package.json: ${BUNDLER} "${bundler}" is not a plain version`);
 
-  const tags = gh(["release", "list", "-R", "VirtoCommerce/vc-frontend", "--limit", "100", "--json", "tagName"]);
-  const released = JSON.parse(tags)
+  // A pre-release checkout (0.2.19-alpha.1) is above every 0.2.18 and below 0.2.19, which is not released yet.
+  const ceiling = /^(\d+\.\d+\.\d+)/.exec(checkoutFacade ?? "")?.[1];
+  if (!ceiling) die(`${frontend}/client-app/core-api/package.json: version "${checkoutFacade}" is not semver`);
+  const belowCeiling = (version) => compare(version, ceiling) < (ceiling === checkoutFacade ? 1 : 0);
+  const list = gh(["release", "list", "-R", "VirtoCommerce/vc-frontend", "--limit", "1000", "--json", "tagName,isDraft,isPrerelease"]);
+  const released = JSON.parse(list)
+    .filter((release) => !release.isDraft && !release.isPrerelease)
     .map(({ tagName }) => /^core-v(.+)$/.exec(tagName)?.[1])
-    .filter((version) => parseStable(version) && compare(version, checkoutFacade) <= 0)
+    .filter((version) => parseStable(version) && belowCeiling(version))
     .sort(compare);
   const latestFacade = released.at(-1);
   if (!latestFacade) die(`no stable core-v release at or below the checkout's facade ${checkoutFacade}`);
@@ -102,7 +107,7 @@ function readTargets(options) {
 
 function discover() {
   const query = 'org:VirtoCommerce "vc-frontend-core" filename:package.json';
-  const out = gh(["api", "-X", "GET", "search/code", "-f", `q=${query}`, "-q", ".items[] | [.repository.full_name, .path] | @tsv"]);
+  const out = gh(["api", "--paginate", "-X", "GET", "search/code", "-f", `q=${query}`, "-f", "per_page=100", "-q", ".items[] | [.repository.full_name, .path] | @tsv"]);
   return out
     .split("\n")
     .filter(Boolean)
@@ -111,11 +116,13 @@ function discover() {
     .map(([repo, path]) => ({ repo, webPath: path.slice(0, -`/${STOREFRONT_APP}/package.json`.length) }));
 }
 
+/** The file's text, undefined when it does not exist; any other failure (auth, rate limit, network) throws. */
 function readRemote(repo, branch, path) {
   try {
     return gh(["api", `repos/${repo}/contents/${path}?ref=${encodeURIComponent(branch)}`, "-H", "Accept: application/vnd.github.raw"]);
-  } catch {
-    return undefined;
+  } catch (error) {
+    if (/HTTP 404/.test(String(error.stderr))) return undefined;
+    throw new Error(`${repo}: ${String(error.stderr || error.message).trim().split("\n")[0]}`);
   }
 }
 
@@ -148,19 +155,30 @@ function describe(source, pkgText, viteText, targets) {
   const bundlerRange = pkg.devDependencies?.[BUNDLER] ?? pkg.dependencies?.[BUNDLER];
   const bundler = floorOf(bundlerRange);
   const requiredHostVersion = /requiredHostVersion:\s*["']([^"']+)["']/.exec(viteText ?? "")?.[1];
-  const facadeTo = facade && parseStable(facade) ? facadeTarget(facade, targets) : undefined;
-  const facadeStep = facadeTo ? compare(facadeTo, facade) : undefined;
-  const bundlerStep = bundler ? compare(floorOf(targets.bundler), bundler) : undefined;
+  let reason;
+  if (!facade) reason = `${FACADE} is "${pin ?? "missing"}", not a released tarball`;
+  else if (!parseStable(facade)) reason = `${FACADE} pins ${facade}, not a stable release`;
+  else if (!bundler) reason = `${BUNDLER} "${bundlerRange ?? "missing"}" is not a plain version`;
+  else if (viteText === undefined) reason = `${STOREFRONT_APP}/vite.config.ts is missing`;
+  const facadeTo = reason ? undefined : facadeTarget(facade, targets);
+  const facadeStep = facadeTo ? compare(facadeTo, facade) : 0;
+  const bundlerStep = reason ? 0 : compare(floorOf(targets.bundler), bundler);
 
   let status = "current";
-  if (!facade || !bundler) status = "unreadable";
-  else if (facadeStep < 0) status = "ahead";
-  else if (facadeStep > 0 || bundlerStep > 0) status = "behind";
+  if (reason) status = "unreadable";
+  // Never offered: the upgrade would lower a version (the pin past the newest stable facade, or a newer bundler).
+  else if (facadeStep < 0 || compare(facade, targets.latestFacade) > 0) {
+    status = "ahead";
+    reason = `pins facade ${facade}, newer than the target`;
+  } else if (bundlerStep < 0) {
+    status = "ahead";
+    reason = `bundler ${bundler} is newer than the storefront's`;
+  } else if (facadeStep > 0 || bundlerStep > 0) status = "behind";
   const breaking = facadeStep > 0 && lineOf(facade) !== lineOf(facadeTo);
   return {
     ...source,
     status,
-    ...(status === "unreadable" ? { reason: !facade ? `${FACADE} is "${pin ?? "missing"}", not a released tarball` : `${BUNDLER} "${bundlerRange ?? "missing"}" is not a plain version` } : {}),
+    ...(reason ? { reason } : {}),
     facade: { current: facade ?? pin ?? null, target: facadeTo ?? null, latest: targets.latestFacade, breaking: Boolean(breaking) },
     requiredHostVersion: requiredHostVersion ?? null,
     bundler: { current: bundlerRange ?? null, target: targets.bundler },
@@ -195,6 +213,8 @@ function planLocal(path, targets) {
 function printTable(targets, modules) {
   const name = (module) => (module.repo ?? module.local).replace(/^VirtoCommerce\//, "");
   const arrow = (current, target) => (current === target ? `${current ?? "?"}` : `${current ?? "?"} → ${target}`);
+  // An "ahead" or unreadable row moves nothing, so it shows where it is, not a target.
+  const moves = (module) => module.status === "behind" || module.status === "current";
   const mark = { behind: "⬆", current: "✓", ahead: "⚠", unreadable: "✗" };
   const rows = modules.map((module) => [
     `${mark[module.status]} ${name(module)}`,
@@ -205,8 +225,12 @@ function printTable(targets, modules) {
           ? ` (${module.facade.latest} available)`
           : "")
       : "",
-    module.bundler ? arrow(floorOf(module.bundler.current) ?? module.bundler.current, floorOf(module.bundler.target)) : "",
-    module.status === "unreadable" ? module.reason : module.status === "ahead" ? "pins a newer facade than the target" : module.status,
+    module.bundler
+      ? moves(module)
+        ? arrow(floorOf(module.bundler.current) ?? module.bundler.current, floorOf(module.bundler.target))
+        : `${module.bundler.current ?? ""}`
+      : "",
+    module.reason ?? module.status,
   ]);
   const header = ["Module", "Facade", "Bundler", "Status"];
   const widths = header.map((title, column) => Math.max(title.length, ...rows.map((row) => row[column].length)));
@@ -227,25 +251,24 @@ try {
   die(`could not read the targets: ${error.message.split("\n")[0]}`);
 }
 
+// One row per module: a local clone, then each named repo@branch, then a discovered repo not already listed.
 const seen = new Set();
 const modules = [];
-const add = (key, make) => {
+const add = (key, label, make) => {
   if (seen.has(key)) return;
   seen.add(key);
   try {
-    modules.push(make());
+    const module = make();
+    if (module.repo) seen.add(module.repo);
+    modules.push(module);
   } catch (error) {
-    modules.push({ repo: key, status: "unreadable", reason: error.message.split("\n")[0] });
+    modules.push({ repo: label, status: "unreadable", reason: error.message.split("\n")[0] });
   }
 };
-for (const path of options.web) {
-  const module = planLocal(path, targets);
-  if (module.repo) seen.add(module.repo);
-  modules.push(module);
-}
+for (const path of options.web) add(resolve(path), resolve(path), () => planLocal(path, targets));
 for (const spec of options.repo) {
   const [repo, branch] = spec.split("@");
-  add(repo, () => planRemote(repo, branch, undefined, targets));
+  add(spec, repo, () => planRemote(repo, branch, undefined, targets));
 }
 if (options.discover) {
   let found;
@@ -254,7 +277,7 @@ if (options.discover) {
   } catch (error) {
     die(`GitHub code search failed: ${error.message.split("\n")[0]}`);
   }
-  for (const { repo, webPath } of found) add(repo, () => planRemote(repo, undefined, webPath, targets));
+  for (const { repo, webPath } of found) add(repo, repo, () => planRemote(repo, undefined, webPath, targets));
 }
 
 if (options.json) console.log(JSON.stringify({ targets, modules }, null, 2));

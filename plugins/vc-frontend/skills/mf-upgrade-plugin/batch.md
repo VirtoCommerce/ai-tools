@@ -23,8 +23,8 @@ node "<skill dir>/plan.mjs" --frontend "$FRONTEND" --discover [--repo <owner/nam
   Never work a version out by hand; pass `--facade` only when the user names a version or asks for the latest.
 - Exit 2: show its message and stop.
 
-Show the table verbatim. `⬆` behind, `✓` current, `⚠` pins a newer facade than the target, `✗` unreadable
-(with the reason). Only `⬆` rows are offered. A `(breaking)` facade step means the module and the storefront must
+Show the table verbatim. `⬆` behind, `✓` current, `⚠` ahead (a newer facade or bundler than the target: the
+upgrade would lower it), `✗` unreadable (with the reason). Only `⬆` rows are offered. A `(breaking)` facade step means the module and the storefront must
 reach an environment together.
 
 **`--outdated`:** stop here. The table is the whole answer; nothing is cloned or asked.
@@ -39,7 +39,7 @@ call, ask:
   `$FRONTEND` named `mf-upgrade`). Each is cloned there with `gh repo clone`, and its branch is cut from the
   branch the table read.
 - **The branch name**, the same in every module: with a tracker key when the user has one
-  (`chore/<KEY>-mf-upgrade-plugin`), else `chore/mf-upgrade-plugin-<facade>`.
+  (`chore/<KEY>-mf-upgrade-plugin`), else `chore/mf-upgrade-plugin`.
 
 A `--web` module is used where it is, and must pass `SKILL.md`'s stop conditions (clean, not on the default
 branch); otherwise ask, or leave it out.
@@ -47,8 +47,8 @@ branch); otherwise ask, or leave it out.
 ## 3. Analyse, in parallel
 
 One subagent per picked module, at most **two at a time** (each installs and later builds; more stalls the
-machine). The brief names: the module's `*.Web` path, `$FRONTEND`, the target facade, this skill's `SKILL.md` by
-absolute path, and:
+machine). The brief names: the module's `*.Web` path, `$FRONTEND`, the module's targets from its table row (facade
+and bundler), this skill's `SKILL.md` by absolute path, and:
 
 > Follow SKILL.md step 1 for this module with these targets. Do not ask the user anything: at the [PAUSE], return
 > its whole content (the table, the facade changes the plugin uses, every planned diff, every decision with your
@@ -66,10 +66,12 @@ that stopped in step 3 is not offered: say why.
 One subagent per confirmed module, at most two at a time, each in its own folder. Brief: `SKILL.md` steps 2–4
 with the targets, the decisions taken in step 4 above, and:
 
-> Do not ask the user anything, and do not commit: skip SKILL.md step 6. When a step fails, stop this module
-> there and return what failed and what you tried. Return SKILL.md step 5's report as your final answer.
+> Do not ask the user anything, and do not commit: skip SKILL.md step 6. When a step needs the user's decision
+> (a changed test, a `module.manifest` floor), stop there and return `needs-decision` with the proposed diff.
+> When a step fails, stop and return what failed and what you tried. Otherwise return SKILL.md step 5's report.
 
-A module that fails does not stop the others.
+A module that fails does not stop the others. A `needs-decision` is asked as it comes in, and the answer is sent
+to that same subagent, which goes on from where it stopped.
 
 ## 6. Pull requests — one choice for all
 
