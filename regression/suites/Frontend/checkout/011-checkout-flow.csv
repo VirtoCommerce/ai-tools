@@ -480,11 +480,11 @@ password={{ORG_USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}} and proceed to ch
 [NETWORK] no 4xx/5xx on address pagination request","'Show more' or pagination absent despite 22 addresses; clicking pagination causes full page refresh or error; duplicate addresses across pages; addresses not selectable after loading next page","No cleanup required","Coverage Gap Analysis, Synced: VCST-4710 (2026-04-23); Corrected 2026-07-31: the precondition named a seed file that never existed and stated the wrong page size (8) and page count (3); page size is 6, so 22 rows give 4 pages. The server-side-via-cursor note is also wrong - pagination is OFFSET-based (useCustomerAddresses.ts:30 sends after=(page-1)*itemsPerPage; the backend maps Skip/Take) and pages REPLACE rather than accumulate. The cursor/accumulate assertions in this case and in CHK-098 remain UNGROUNDED pending a live check once the 22-address fixture lands. Audited: 2026-07-31 (TCA-2026-07-31-011); Source: vc-frontend useCheckout.ts:32 + useCustomerAddresses.ts:30; Live: GetCurrentOrganizationAddresses first=6 after=6 (offset), page 2 replaced all 6 rows; Docs: N/A - implementation-detail: pagination mechanics","Reviewed"
 "CHK-061","Session Timeout During Checkout - Cart Preserved After Re-authentication","Checkout > Session > Timeout","Medium",,"ECL-1.2","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-MANUAL-ONLY: Simulating session expiry requires deleting the access_token/refresh_token cookies. browser_evaluate is blocked by the real-user-interaction enforcement hook, so automated runners must SKIP (not BLOCK) this case. Manual execution: clear the auth cookies via the browser's DevTools > Application > Cookies panel (a real-user action), or wait for the natural session timeout, then proceed.","url={{FRONT_URL}}
+Session expiry is simulated by removing the access_token / refresh_token cookies: browser_run_code_unsafe with `await page.context().clearCookies({ name: /^(access_token|refresh_token)$/ })` leaves the state an expired session leaves (a declared simulation, name it in the evidence); every action after it is the user's own.","url={{FRONT_URL}}
 user={{USER_EMAIL}}
 password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}} and add items to cart; proceed to checkout payment step
 [ASSERT] note cart contents (item names, quantities, total)
-[ACT] Clear auth cookies via browser DevTools (manually delete access_token/refresh_token cookies) to simulate session expiry
+[ACT] Simulate session expiry: browser_run_code_unsafe `await page.context().clearCookies({ name: /^(access_token|refresh_token)$/ })` removes the auth cookies the way an expired session does
 [ACT] attempt to interact with checkout (e.g., click 'Place Order')
 [WAIT] wait for response
 [ASSERT] verify user redirected to login page or session expired message shown (not a 500 error)
@@ -496,7 +496,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}} and add items to cart
 [STATE] user can proceed through checkout after re-authentication
 [DOM] no 'internal server error' or blank page on session expiry","[API] requests with expired token return 401 (not 500)
 [CONSOLE] no unhandled exceptions on session timeout; 401 handled gracefully
-[NETWORK] 401 response on expired session; 200 on successful re-auth","500 error on session expiry; cart emptied after re-login; user redirected to homepage with no message; checkout state lost entirely","Clear test cart items; re-login if needed","Coverage Gap Analysis","Manual"
+[NETWORK] 401 response on expired session; 200 on successful re-auth","500 error on session expiry; cart emptied after re-login; user redirected to homepage with no message; checkout state lost entirely","Clear test cart items; re-login if needed","Coverage Gap Analysis; Was Manual until 2026-11-30 (removing the cookies was refused by the real-user hook); not yet re-run on the new tooling","Draft"
 "CHK-062","Browser Back Button After Payment - No Duplicate Order Created","Checkout > Submission > Navigation","High","BL-CHK-002","ECL-1.2","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in; order successfully placed; user is on order confirmation page","url={{FRONT_URL}}

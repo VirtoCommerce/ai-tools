@@ -208,7 +208,7 @@ in every report:
 
 ## Agent Automation Recipes
 
-The agent runs these on a Playwright MCP lane — `browser_evaluate`, which the real-user hook passes for `axe.run` and the computed-style reads below. **Do not reference axe DevTools browser extension** — extensions can't be loaded in MCP-driven browsers.
+The agent runs these on a Playwright MCP lane — `browser_evaluate` for `axe.run` and the computed-style reads below. **Do not reference axe DevTools browser extension** — extensions can't be loaded in MCP-driven browsers.
 
 ### Recipe 1 — Inject and run axe-core
 

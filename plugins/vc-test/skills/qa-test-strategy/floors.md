@@ -1,4 +1,4 @@
-# Floors F1–F13, the staleness check, and the depth label
+# Floors F1–F14, the staleness check, and the depth label
 
 **Floors are deterministic.** Each is computed by `lib/floors.mjs` from the `/vc-test:ticket-context` bundle; this table is what the
 script implements and what a reviewer checks it against. F1's register half (a High/Critical risk) is checked by
@@ -21,11 +21,12 @@ Source carries the token `floor:<id>`, and no risk carries two (test-model redes
 | F6 | a `NOT DEPLOYED:` line in the bundle's `blockers[]` — a counted PR whose build the stand does not carry. A `DEPLOYMENT UNKNOWN:` line (no live source for that layer, or not checked) does **not** fire it | **BLOCKED** before any browser opens. `UNKNOWN` is not blocked: the run proceeds and the verdict says "deployment unverified", quoting the line |
 | F7 | `Review task` — no ACs | oracles from the diff only; F5 on by default (the strategy's job: the script fires F7 but does not touch F5) |
 | F8 | the change IS the design system or the token layer (`ui-kit`, [`ui-kit-class.md`](../../knowledge/ui-kit-class.md)) | F3 + token audit + a risk whose technique names `PIXEL` when the change modifies an existing ui-kit file (§VISUAL); fails closed |
-| F9 | any doubt about a floor's signal | the floor applies (every floor except F8, which fails closed; F4 and F6 read only what was read) |
+| F9 | any doubt about a floor's signal | the floor applies (every floor except F8, which fails closed; F4, F6 and F14 read only what was read) |
 | F10 | the change surface names org context: an `organizationId`-style argument, `xapi:my_organization:*`, an org route or list, `/graphql/sales-rep` or a `sales-rep:*` permission, `loginOnBehalf` / `CanImpersonate` / `/account/impersonate` | an org-context risk with technique `MODEL` whose Source carries `floor:F10` |
 | F11 | the PR adds or changes a setting (a settings entry names its key — see below), a hidden-behaviour row answers `yes` for `feature-flags` / `default-values`, or the diff reads one (`ModuleConstants.Settings`, `settingsManager`, `store.settings`, `$cfg.`) (§5a) | a configuration risk with technique `MODEL` whose Source carries `floor:F11`, + the stand's values in Inputs (`npm run store:caps -- --settings` / `--store` for public settings, the admin REST API for the rest — SKILL.md step 2) |
 | F12 | vc-test's layer-0 change map (`--change-map`) has a hotspot whose `zone` is not `none` — access, money, data, order state, buyer path. Without a change map it never fires (vc-test spec U47); with one, a map with no hotspots list or a hotspot with no zone fires it (F9). The strategy's `Change map:` line names the map (gate clause 6g) | exploratory, its charter covering those hotspots |
 | F13 | the change checks a **permission**: a settings entry names a permission, the diff surface holds a permission check (`[Authorize`, `…Permissions.<Name>` such as `XApiPermissions.CanEditOrganization`, `$permissions.`, `$can(`, `checkPermissions(`, `HasGlobalPermission`, an `…AuthorizationHandler` or `…AuthorizationRequirement`, `AuthorizeAsync`), or the change map has a hotspot in zone `access`. A role name or an AC actor is not a signal: roles are each project's own, permissions are the platform's | a risk whose Source carries `floor:F13`, checked as `deny:<permission> <KEY|P-n>` — a member without that permission (clause 15b); the roles by [`personas.md`](../qa-design/personas.md) §1, the KEY per §3 and §15 |
+| F14 | a **security** ticket — a `security` label, or a summary that opens with `Security` / `[Security]` — or the read diff hands a client value to an interpreter: raw SQL (`FromSqlRaw`, `ExecuteSqlRaw…`, `SqlQueryRaw`, `SqlCommand`), a file path (`Path.Combine`, `File.Open…` / `File.Read…`), `Process.Start`, an HTML-to-PDF renderer (`wkhtmltopdf`, `HtmlToPdf…`), an expression or raw-HTML sink (`$compile`, `$interpolate`, `$parse(`, `v-html`, `innerHTML`), or a link built from the request (`Request.Host`, `X-Forwarded-Host`, `returnUrl`). Positive signals only: it never fires on doubt | a risk with technique `SEC` whose Source carries `floor:F14`; its cases are the probes that pass the four questions of [`security-abuse-cases.md`](../../knowledge/security-abuse-cases.md) (triggers T1–T9) — a probe that fails one is one line, never a case |
 
 ## Unavailable
 
@@ -75,7 +76,10 @@ not have — a change that declares no visual effect or moves shared UI), `DESIG
 
 ## How `floors.mjs` reads the bundle
 
-- **F9 is built into every floor except F8, F4 and F6:** a floor that cannot be read fires, with a `doubt:`
+- **F14 reads only what was read, like F4.** A label, the summary's opening word and the sink names in the read diff;
+  an unread diff already fires F10/F11/F13 on doubt, and SEC's own trigger (T1–T9) still applies through the
+  technique guide, so F14 adds no doubt of its own.
+- **F9 is built into every floor except F8, F4, F6 and F14:** a floor that cannot be read fires, with a `doubt:`
   signal. That is: no priority (F1), no type (F2, F7 — then F7 requires only F5 on), a domain map that is not
   `PRESENT` (F2), F5 when no case is at risk (a `known.domain` gap or a failed `known.tc:scope` /
   `known.regression:select` lookup), and F3, F10, F11, F13 as the next bullet says. **F4** needs a named flow to apply and **F6** needs

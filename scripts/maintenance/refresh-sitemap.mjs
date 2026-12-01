@@ -4,8 +4,7 @@
  *
  * Captures the *structural* + *version* facts of the vcst storefront over
  * xAPI GraphQL + the Platform modules API — NO browser, so it is fast, cheap,
- * and CI-safe (sidesteps the SPA-shell 200 problem and the enforce-real-user
- * hook that blocks DOM `evaluate`). Writes a committed JSON snapshot and prints
+ * and CI-safe (sidesteps the SPA-shell 200 problem and the need for a DOM `evaluate`). Writes a committed JSON snapshot and prints
  * a diff against the previous snapshot so `/qa-sitemap` can rewrite only the
  * sections of `sitemap.md` that actually changed (diff-gated).
  *

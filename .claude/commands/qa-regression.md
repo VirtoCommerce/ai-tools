@@ -158,7 +158,7 @@ Exit 1 = the selection cannot run as-is (unknown id, missing CSV, no executor, o
    ```
    npm run report:regression:watch -- --run-id {RUN_ID}
    ```
-   Run it **detached** (never block on it). It opens `reports/regression/{RUN_ID}/regression-report.html` immediately (a "pending" view), regenerates every ~10s and auto-refreshes (`<meta refresh>`, reading `test-run-status.json`) until the run is `completed`, then settles into the final static report and exits. A Node script, not a browser action: it does not trip the real-user hook.
+   Run it **detached** (never block on it). It opens `reports/regression/{RUN_ID}/regression-report.html` immediately (a "pending" view), regenerates every ~10s and auto-refreshes (`<meta refresh>`, reading `test-run-status.json`) until the run is `completed`, then settles into the final static report and exits. A Node script, not a browser action.
 
    > **⚠ Watcher OWNERSHIP + lifecycle — the load-bearing rule (this is why the dashboard "freezes"):** the watcher MUST be launched by the **persistent session that owns the run for its whole duration** — i.e. the top-level `/qa-regression` session, using ITS OWN background mechanism. **NEVER let an ephemeral sub-agent own the watcher.** A sub-agent's background processes are **killed the instant its turn ends** while the run outlives it, so a watcher spawned inside `regression-orchestrator`/`test-runner` dies mid-run and the HTML goes stale. Therefore:
    > - If you (the top-level session) **dispatch** suite execution to the `regression-orchestrator` sub-agent or runner sub-agents, **YOU launch the watcher here first, in your own background** — do not delegate the launch.

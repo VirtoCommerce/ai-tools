@@ -227,6 +227,9 @@ rules:
       ref: Fill one category group to MaxItems → add one more product of that group → a warning, the list is unchanged (xAPI saveProductsToCompareList → COMPARE_LIST_LIMIT_REACHED, nothing saved, also for a product of a free group in the same call). Lower MaxItems → the group shows only the first products up to the new cap; raise it back → every product is still there.
     violation_signal: A group holds more than MaxItems; the cap counts the whole list; a refused save stores part of its products; lowering the cap deletes products.
     status: ACTIVE
+    verified:
+      date: 2026-11-30
+      by: REG-2026-11-30-1648
   - id: BL-CAT-014
     title: A compare list belongs to one user, store and organization
     rule: A compare list is kept per user, store and organization; the organization comes from the caller's token, never from an argument, so a buyer who switches organization sees that organization's list. A signed-in buyer uses only their own user id — another user's id is refused — and a guest reaches only guest lists through the anonymous id the storefront keeps for them.

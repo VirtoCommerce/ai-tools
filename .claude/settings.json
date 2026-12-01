@@ -9,7 +9,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/enforce-real-user.mjs\""
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/warn-forged-input.mjs\""
           }
         ]
       },

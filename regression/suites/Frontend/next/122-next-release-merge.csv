@@ -34,13 +34,14 @@ The org user has >= 1 order","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}"
 [NETWORK] no GraphQL response carries errors[]; no 5xx",Header or footer in the print layout; line items clipped,none,"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Theme (print), §Footer (hidden in print)",Draft
 NXR-004,"Header counter — two products in Compare show ""2"" on the Compare icon, named ""Compare: 2""",Next Merge > Header counters,High,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
-Compare list empty",front_url={{FRONT_URL}},"[SETUP] live-discover: open the first top-level category of the header ""Main navigation"" menubar
+Compare list empty
+VirtoCommerce.ProductComparison installed and ProductComparison.Enabled effective true for the store (store.settings.modules); from 3.4.0 the theme draws no compare UI of its own, so without the module the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[SETUP] live-discover: open the first top-level category of the header ""Main navigation"" menubar
 [ACT] click ""Add to Compare"" on the first two cards
 [WAIT] header updates
 [ACT] read the header Compare link's badge, its accessible name and the badge and icon bounding boxes","[DOM] the badge text is ""2"" {SPEC}
 [DOM] the Compare link's accessible name is ""Compare: 2"" and the badge itself is aria-hidden {SPEC}
 [REL] the badge's left edge is at the icon's horizontal centre (±2 px) and the icon stays visible {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx","Badge covers the icon; screen reader reads ""2"" alone or ""Compare"" without the count","On /compare click ""Clear all""","VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Header counters, vc-frontend#2644; useHeaderCountLabel (""{title}: {count}"") | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx","Badge covers the icon; screen reader reads ""2"" alone or ""Compare"" without the count","On /compare click ""Clear all""","VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Header counters, vc-frontend#2644; useHeaderCountLabel (""{title}: {count}"") | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-005,"Header counter — a cart over 99 units shows ""99+"" with the exact count in the tooltip and the accessible name",Next Merge > Header counters,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 [PRE:RESET_CART]
@@ -66,14 +67,15 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [NETWORK] no GraphQL response carries errors[]; no 5xx","Badge ""0""; name ""Cart: 0""",none,"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Header counters | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
 NXR-007,"Header counter — the mobile menu Compare row carries a count pill named ""Compare: N""",Next Merge > Header counters,Medium,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
-Viewport 390 × 844, Compare list empty",front_url={{FRONT_URL}},"[SETUP] live-discover: open the first top-level category from the mobile menu ""Catalog""
+Viewport 390 × 844, Compare list empty
+VirtoCommerce.ProductComparison installed and ProductComparison.Enabled effective true for the store (store.settings.modules); from 3.4.0 the theme draws no compare UI of its own, so without the module the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[SETUP] live-discover: open the first top-level category from the mobile menu ""Catalog""
 [ACT] click ""Add to Compare"" on the first two cards
 [WAIT] the Compare count updates
 [ACT] click ""Main menu""
 [WAIT] drawer visible
 [ACT] read the ""Compare"" row","[DOM] the Compare row shows a pill with ""2"" {SPEC}
 [DOM] the Compare row's accessible name is ""Compare: 2"" {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx","No pill in the drawer; drawer count differs from the compare page ""N of 5 added""","On /compare click ""Clear all""","VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Header counters | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx","No pill in the drawer; drawer count differs from the compare page ""N of 5 added""","On /compare click ""Clear all""","VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Header counters | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-008,Header counter — in dark mode the badges use the primary fill and stay readable,Next Merge > Header counters,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
@@ -167,23 +169,23 @@ NXR-016,Cart — the mobile sticky bar keeps 8 px between its Total row and the 
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
 Viewport 390 × 844","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[SETUP] live-discover: open the first top-level category in the header ""Main navigation"" menubar; take the first card with no ""Variants"" and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (skip an ""In stock"" card with no count: its available quantity is 0); store its title as p_title
 [ACT] add p_title with + on its card
-[WAIT] the card shows ""in Cart 1""
+[WAIT] the card's in-cart badge reads ""1"" (chip titled ""in Cart"")
 [NAV] {{FRONT_URL}}/cart
 [ACT] read the boxes of the sticky bar (.cart__mobile-bar), its Total row and its button (data-test-id sticked-place-order-button)
 [WAIT] the page reflects the action (no spinner, no pending request)","[MATH] button top − Total row bottom == 8 px (±1) {OBSERVED}
 [DOM] the bar stays at the bottom of the viewport while the page scrolls {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Button flush with the bar edge; bar hidden behind the page,[PRE:RESET_CART],"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Cart (cart.vue, vc-frontend#2577) | Promoted: REG-2026-11-17-1426 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Button flush with the bar edge; bar hidden behind the page,[PRE:RESET_CART],"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Cart (cart.vue, vc-frontend#2577) | Promoted: REG-2026-11-17-1426 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-017,"Images — product and cart line images are contained, not cropped; a product without an image shows the fallback",Next Merge > Images,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[SETUP] live-discover: open the first top-level category in the header ""Main navigation"" menubar; take the first card with no ""Variants"" and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (skip an ""In stock"" card with no count: its available quantity is 0); store its title as p_title
 [SETUP] live-discover: instead of p_title, a product whose main image is not square (naturalWidth / naturalHeight outside 0.95–1.05) — a square image renders the same under contain and cover, so it cannot fail this case; none ⇒ BLOCKED (data)
 [ACT] open that product page; read the main gallery image and the thumbnails
 [ACT] add p_title to the cart; on /cart read the line image
-[WAIT] the card shows ""in Cart"" and the header cart count updates (up to 6 s, debounced)
+[WAIT] the card's in-cart badge (a chip titled ""in Cart"" whose text is the quantity) appears and the header cart count updates (up to 6 s, debounced)
 [SETUP] live-discover: a product whose GetProduct images list is empty (search results), open it","[DOM] gallery, thumbnail and cart line images have computed object-fit contain {SPEC}
 [REL] each image's rendered box keeps the natural aspect ratio of the file (naturalWidth/naturalHeight ±2%) {SPEC}
 [COND: a product with an empty images list exists] [DOM] the image-less product shows the fallback image, smaller than the image box {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",object-fit cover (cropped product); broken image icon for an image-less product,[PRE:RESET_CART],"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Cart, §Product images (image-gallery.vue, vc-line-item.vue) | Promoted: REG-2026-11-17-1426 (2026-11-17)",Draft
+[NETWORK] no GraphQL response carries errors[]; no 5xx",object-fit cover (cropped product); broken image icon for an image-less product,[PRE:RESET_CART],"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Cart, §Product images (image-gallery.vue, vc-line-item.vue) | Promoted: REG-2026-11-17-1426 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Draft
 NXR-018,Forms — a required field's asterisk is not part of its accessible name,Next Merge > Forms,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[NAV] {{FRONT_URL}}/company/info
@@ -199,7 +201,7 @@ NXR-019,"Forms — the card payment form shows its Card number and Security code
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
 A CyberSource card payment method is enabled on the store","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[SETUP] live-discover: open the first top-level category in the header ""Main navigation"" menubar; take the first card with no ""Variants"" and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (skip an ""In stock"" card with no count: its available quantity is 0); store its title as p_title
 [ACT] add p_title to the cart
-[WAIT] the card shows ""in Cart"" and the header cart count updates (up to 6 s, debounced)
+[WAIT] the card's in-cart badge (a chip titled ""in Cart"" whose text is the quantity) appears and the header cart count updates (up to 6 s, debounced)
 [NAV] {{FRONT_URL}}/cart
 [ACT] set the shipping address and the first delivery method
 [ACT] choose ""Bank card (CyberSource)""
@@ -207,7 +209,7 @@ A CyberSource card payment method is enabled on the store","front_url={{FRONT_UR
 [ACT] click the ""Card number*"" label (div.vc-label), then the ""Security code*"" label
 [WAIT] 1 s","[COUNT] the form shows exactly the labels ""Card number*"", ""Cardholder name*"", ""Expiration date*"", ""Security code*"" {OBSERVED}
 [STATE] no console error after either click {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Labels missing for the hosted fields; TypeError on label click,"[PRE:RESET_CART] — no order is placed, no card data is entered","VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Form labels (not covered by the dev smoke: payment forms); payment methods observed on virtostart 2026-11-17 | Promoted: REG-2026-11-17-1426 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Labels missing for the hosted fields; TypeError on label click,"[PRE:RESET_CART] — no order is placed, no card data is entered","VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Form labels (not covered by the dev smoke: payment forms); payment methods observed on virtostart 2026-11-17 | Promoted: REG-2026-11-17-1426 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-020,Coupons — a long coupon code wraps inside its button,Next Merge > Account,Low,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
@@ -236,13 +238,14 @@ Network throttled to Slow 3G for the first click",front_url={{FRONT_URL}},"[NAV]
 [NETWORK] no GraphQL response carries errors[]; no 5xx",URL of the first category with the second category's content (or the reverse),none,"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Upstream features, vc-frontend#2633 | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
 NXR-023,Compare — the page stays responsive at the compact-header width,Next Merge > Compare,Medium,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
-Compare list empty",front_url={{FRONT_URL}},"[SETUP] live-discover: add the first three products of one category to Compare
+Compare list empty
+VirtoCommerce.ProductComparison installed and ProductComparison.Enabled effective true for the store (store.settings.modules); from 3.4.0 the theme draws no compare UI of its own, so without the module the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[SETUP] live-discover: add the first three products of one category to Compare
 [NAV] {{FRONT_URL}}/compare
 [ACT] resize from 1440 to 1100, 1024 and 900 wide
 [ACT] at each width click the ""Differences"" tab, then ""All""
 [WAIT] the page reflects the action (no spinner, no pending request)","[STATE] each tab click switches the rows within 2 s at every width {SPEC}
 [PERF] no long task over 1 s during the resizes (PerformanceObserver longtask) {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Tab freezes; page unresponsive after crossing the header breakpoint,"On /compare click ""Clear all""","VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Upstream features, vc-frontend#2613 | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Tab freezes; page unresponsive after crossing the header breakpoint,"On /compare click ""Clear all""","VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Upstream features, vc-frontend#2613 | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-024,Addresses — Line 1 longer than 128 characters is saved whole,Next Merge > Company,Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[SETUP] random-data: line1 = ""AGENT-TEST "" + 190 letters (200 characters in all)
@@ -260,25 +263,25 @@ NXR-025,Cart and checkout — selection checkboxes and method selectors carry th
 [PRE:RESET_CART]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[SETUP] live-discover: open the first top-level category in the header ""Main navigation"" menubar; take the first card with no ""Variants"" and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (skip an ""In stock"" card with no count: its available quantity is 0); store its title as p_title
 [ACT] add p_title to the cart
-[WAIT] the card shows ""in Cart"" and the header cart count updates (up to 6 s, debounced)
+[WAIT] the card's in-cart badge (a chip titled ""in Cart"" whose text is the quantity) appears and the header cart count updates (up to 6 s, debounced)
 [NAV] {{FRONT_URL}}/cart
 [ACT] read the accessible names of the select-all checkbox, the line checkbox, the billing checkbox and the delivery and payment method selectors","[DOM] select-all is named ""Select all items"" {OBSERVED}
 [REL] the line checkbox name contains p_title {SPEC}
 [DOM] the billing checkbox is named ""Same as shipping address""; the two selectors are named ""Delivery method"" and ""Payment method"" {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Unnamed checkbox; selector named by its current value only,[PRE:RESET_CART],"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Upstream features, vc-frontend#2587, #2632 | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Unnamed checkbox; selector named by its current value only,[PRE:RESET_CART],"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Upstream features, vc-frontend#2587, #2632 | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-026,Forms — the Order comment holds at most 1000 characters and its counter says so,Next Merge > Forms,Low,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 [PRE:RESET_CART]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[SETUP] live-discover: open the first top-level category in the header ""Main navigation"" menubar; take the first card with no ""Variants"" and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (skip an ""In stock"" card with no count: its available quantity is 0); store its title as p_title
 [ACT] add p_title to the cart
-[WAIT] the card shows ""in Cart 1""
+[WAIT] the card's in-cart badge reads ""1"" (chip titled ""in Cart"")
 [NAV] {{FRONT_URL}}/cart
 [SETUP] random-data: 1001 letters
 [ACT] fill ""Order comment"" with them
 [WAIT] counter updates","[DOM] the textarea has maxlength=""1000"" {OBSERVED}
 [MATH] the textarea value length == 1000 {SPEC}
 [DOM] the counter reads ""1000 / 1000"" {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",A 1001st character accepted; counter out of step with the value,[PRE:RESET_CART],"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Upstream features, vc-frontend#2629. Retargeted after REG-2026-11-17-1257: this textarea has maxlength=1000 and cannot enter an error state, so the aria-invalid half of #2629 has no reachable surface here (checklist-trace: not covered) | Promoted: REG-2026-11-17-1426 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",A 1001st character accepted; counter out of step with the value,[PRE:RESET_CART],"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Upstream features, vc-frontend#2629. Retargeted after REG-2026-11-17-1257: this textarea has maxlength=1000 and cannot enter an error state, so the aria-invalid half of #2629 has no reachable surface here (checklist-trace: not covered) | Promoted: REG-2026-11-17-1426 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-027,Popovers — opening the header account or settings popover does not scroll the page,Next Merge > Header,Low,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[SETUP] live-discover: open the first top-level category in the header ""Main navigation"" menubar; take the first card with no ""Variants"" and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (skip an ""In stock"" card with no count: its available quantity is 0); store its title as p_title
@@ -290,7 +293,8 @@ Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on
 [NETWORK] no GraphQL response carries errors[]; no 5xx",Page jumps to the top when a popover opens,none,"VCST-6841 dev checklist (release 2.62.0 into Next, vc-frontend-next#23) §Upstream features, vc-frontend#2608",Draft
 NXR-028,"Compare — ""Differences"" shows exactly the rows counted in ""Differ: N of M rows""",Next Merge > Compare,Medium,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
-Compare list empty, desktop 1920",front_url={{FRONT_URL}},"[SETUP] live-discover: add two products of one category with different properties to Compare
+Compare list empty, desktop 1920
+VirtoCommerce.ProductComparison installed and ProductComparison.Enabled effective true for the store (store.settings.modules); from 3.4.0 the theme draws no compare UI of its own, so without the module the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[SETUP] live-discover: add two products of one category with different properties to Compare
 [NAV] {{FRONT_URL}}/compare
 [ACT] read ""Differ: N of M rows""
 [ACT] count rows under ""All""
@@ -299,27 +303,28 @@ Compare list empty, desktop 1920",front_url={{FRONT_URL}},"[SETUP] live-discover
 [SCROLL] down 600 px and read the header row box","[REL] rows under ""All"" == M {SPEC}
 [REL] rows under ""Differences"" == N and N <= M {SPEC}
 [REL] after the scroll the table header row sits directly under the app header (top equal ±1 px) {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Differences shows equal rows; header row scrolls away,"On /compare click ""Clear all""","VCST-6398 dev checklist (release 2.60.0 into Next, vc-frontend-next#11) §1 Compare page; vc-frontend 098 CMP-* cover the upstream behaviour | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Differences shows equal rows; header row scrolls away,"On /compare click ""Clear all""","VCST-6398 dev checklist (release 2.60.0 into Next, vc-frontend-next#11) §1 Compare page; vc-frontend 098 CMP-* cover the upstream behaviour | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-029,"Compare — on a phone the tabs and ""Clear category"" share one bar above the table",Next Merge > Compare,Low,,,"[PRE:CLEAR_SESSION]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
-Viewport 390 × 844, Compare list empty",front_url={{FRONT_URL}},"[SETUP] live-discover: add two products of one category to Compare
+Viewport 390 × 844, Compare list empty
+VirtoCommerce.ProductComparison installed and ProductComparison.Enabled effective true for the store (store.settings.modules); from 3.4.0 the theme draws no compare UI of its own, so without the module the case is BLOCKED for the build, never FAIL",front_url={{FRONT_URL}},"[SETUP] live-discover: add two products of one category to Compare
 [NAV] {{FRONT_URL}}/compare
 [ACT] read the boxes of the ""All"" and ""Differences"" tabs, ""Clear category"" and the table","[REL] the tabs and ""Clear category"" have the same vertical centre (±4 px) {SPEC}
 [REL] that bar's bottom <= the table's top {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx","""Clear category"" wraps to its own line or sits inside the table","On /compare click ""Clear all""","VCST-6398 dev checklist (release 2.60.0 into Next, vc-frontend-next#11) §1 Compare page | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx","""Clear category"" wraps to its own line or sits inside the table","On /compare click ""Clear all""","VCST-6398 dev checklist (release 2.60.0 into Next, vc-frontend-next#11) §1 Compare page | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-030,Cart — a quantity above the allowed range is explained under the line,Next Merge > Cart,High,BL-CART-001,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:ORG_USER]
 [PRE:RESET_CART]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[SETUP] live-discover: open the first top-level category in the header ""Main navigation"" menubar; take the first card with no ""Variants"" and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more (skip an ""In stock"" card with no count: its available quantity is 0); store its title as p_title
 [ACT] open the p_title product page and store its stock as s
 [ACT] add p_title to the cart
-[WAIT] the card shows ""in Cart"" and the header cart count updates (up to 6 s, debounced)
+[WAIT] the card's in-cart badge (a chip titled ""in Cart"" whose text is the quantity) appears and the header cart count updates (up to 6 s, debounced)
 [NAV] {{FRONT_URL}}/cart
 [ACT] type s + 1 into the line quantity field and move focus out
 [WAIT] validation","[FORMAT] a message under the line matches /^You can order (maximum|from) .*item\(s\)$/ {SPEC}
 [REL] the number in the message == the quantity the line may hold (s, or the product's max quantity if lower) {SPEC}
 [STATE] ""Place order"" is disabled while the line is out of range {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
-[NETWORK] no GraphQL response carries errors[]; no 5xx",Out-of-range quantity silently clamped with no message; message under another line,[PRE:RESET_CART],"VCST-6398 dev checklist (release 2.60.0 into Next, vc-frontend-next#11) §3 Quantity out of range (cart PASS on 2026-10-20; quotes do not explain the range, as upstream vc-frontend#2533) | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Out-of-range quantity silently clamped with no message; message under another line,[PRE:RESET_CART],"VCST-6398 dev checklist (release 2.60.0 into Next, vc-frontend-next#11) §3 Quantity out of range (cart PASS on 2026-10-20; quotes do not explain the range, as upstream vc-frontend#2533) | Promoted: REG-2026-11-17-1257 (2026-11-17) | Synced: VCST-7055 PR vc-frontend-next#28 (2026-11-30)",Automated
 NXR-031,Missions — cards show skeletons while loading and the rewards banner links to the loyalty catalog,Next Merge > Loyalty,Low,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:LOYALTY_VIP_USER]
 Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
@@ -354,3 +359,282 @@ The signed-in user is a sales rep (the header shows ""Sales Rep Hub"")","front_u
 [NETWORK] every hub chunk loads from /modules/$(VirtoCommerce.SalesRep)/plugins/vc-frontend/ {OBSERVED}
 [COUNT] the customers list shows >= 1 customer {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
 [NETWORK] no GraphQL response carries errors[]; no 5xx",A built-in hub route answers instead of the plugin; hub chunks 404,none,"VCST-6398 dev checklist (release 2.60.0 into Next, vc-frontend-next#11) §5, VCST-6626 dev checklist (release 2.61.0 into Next, vc-frontend-next#19) §Sales Rep Hub; the hub looks like the upstream hub by design; vc-frontend 093b SR-HD-100 covers the plugin journey | Promoted: REG-2026-11-17-1257 (2026-11-17)",Automated
+NXR-034,Organization switcher — a multi-organization user picks another organization in the header briefcase list and the page reloads in it,Next Merge > Organization switcher,High,BL-B2B-001,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:MULTI_ORG_TF_BR]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+Desktop 1920; the account belongs to 2 organizations (TechFlow, BuildRight), both Approved and unlocked","front_url={{FRONT_URL}}, user=@td(MULTI_ORG_TF_BR.email)","[NAV] {{FRONT_URL}}
+[ACT] count the buttons with data-test-id organizations-button in the header
+[ACT] store the accessible name of button ""Organizations: …"" (data-test-id organizations-button) as btn_a
+[ACT] store the organization named in btn_a as org_a
+[ACT] click button ""Organizations: …"" (data-test-id organizations-button)
+[WAIT] listbox ""Organizations"" visible
+[ACT] store the option names in order as opts
+[ACT] store the first option name that differs from org_a as org_b
+[ACT] click the option org_b in listbox ""Organizations""
+[WAIT] the page reloads and button ""Organizations: …"" (data-test-id organizations-button) is visible again
+[ACT] store the accessible name of button ""Organizations: …"" (data-test-id organizations-button) as btn_b
+[ACT] read me.organization.name from the page's own GetMe answer as api_org
+[ACT] click button ""Organizations: …"" (data-test-id organizations-button)
+[WAIT] listbox ""Organizations"" visible","[COUNT] exactly 1 organizations-button in the header, placed after the account (initials) button, and no organization item in the links row {SPEC}
+[REL] btn_a == ""Organizations: "" + org_a, and the first option of opts is org_a with the checked state {SPEC}
+[STATE] picking org_b reloads the page (navigation type reload) {SPEC}
+[REL] btn_b == ""Organizations: "" + org_b, and the reopened list shows org_b checked and first {SPEC}
+[REL] api_org == org_b: the next xAPI call acts in the new organization, not the old one {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Page does not reload after the pick; the button keeps the old name; the list still marks org_a; xAPI still answers org_a; a second switcher control appears in the links row,"Pick org_a again in the list and confirm the button reads ""Organizations: "" + org_a on a fresh load","VCST-7055 AC-3, AC-4, AC-7 (comment 113631); vc-frontend#2667; checklist C-3, C-4, C-5, C-8; KB-F97583AC no longer holds on this build. Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:SCOPE | Technique:EP | Promoted: REG-2026-11-30-1648 (2026-11-30)",Automated
+NXR-035,"Organization switcher — Escape closes the open list wherever the focus is, and leaves a closed list closed",Next Merge > Organization switcher,Medium,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:MULTI_ORG_11]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+Desktop 1920; the account belongs to 11 organizations, so the list carries its search field","front_url={{FRONT_URL}}, user=@td(MULTI_ORG_11.email)","[NAV] {{FRONT_URL}}
+[ACT] click button ""Organizations: …"" (data-test-id organizations-button)
+[WAIT] listbox ""Organizations"" visible
+[ACT] focus the searchbox inside listbox ""Organizations""
+[ACT] press Escape
+[WAIT] up to 2 s for the closing animation
+[ACT] click button ""Organizations: …"" (data-test-id organizations-button)
+[WAIT] listbox ""Organizations"" visible
+[ACT] focus the first option in listbox ""Organizations""
+[ACT] press Escape
+[WAIT] up to 2 s for the closing animation
+[ACT] click button ""Organizations: …"" (data-test-id organizations-button)
+[WAIT] listbox ""Organizations"" visible
+[ACT] press Shift+Tab until the focus is on button ""USD · EN""
+[ACT] press Escape
+[WAIT] up to 2 s for the closing animation
+[ACT] press Escape with the list closed
+[WAIT] 1 s","[STATE] after Escape with the focus in the search field the button has aria-expanded false and the listbox is hidden {SPEC}
+[STATE] after Escape with the focus on an option the same holds {SPEC}
+[STATE] after Escape with the focus outside the list the same holds {SPEC}
+[REL] after Escape with the focus in the search field, and after Escape with the focus on an option, the focused element == button ""Organizations: …"" (focus returns to the trigger) {OBSERVED}
+[STATE] Escape with the list already closed leaves aria-expanded false and no listbox {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",List stays open after Escape from one of the three focus places; Escape on a closed list reopens it; focus lost to the page body,none,"VCST-7055 AC-5 (comment 113631); checklist C-6 (the closing animation takes about 1 s before the node is hidden). Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:RENDER | Technique:ST | Synced: VCST-7055 fix round 1, REG-2026-11-30-1648 (2026-11-30) | Promoted: REG-2026-11-30-1743-R2 (2026-11-30)",Automated
+NXR-036,Organization switcher — a single-organization user sees no briefcase button on desktop and no switcher in the mobile menu,Next Merge > Organization switcher,Medium,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:ORG_USER]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+The account belongs to exactly 1 organization","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[NAV] {{FRONT_URL}}/account/dashboard at 1920 wide
+[WAIT] h1 ""Dashboard"" visible
+[ACT] count the buttons with data-test-id organizations-button in the header
+[ACT] count the elements with role listbox named ""Organizations"" in the header
+[ACT] resize to 375 × 844
+[ACT] reload the page
+[WAIT] h1 ""Dashboard"" visible
+[ACT] click button ""Main menu""
+[WAIT] drawer visible
+[ACT] read the element type of the organization name in the drawer","[COUNT] 0 organizations-button and 0 ""Organizations"" listbox in the desktop header {SPEC}
+[COUNT] the links row holds no empty list item where the button would sit {SPEC}
+[DOM] in the drawer ""Main menu"" the organization name is rendered as plain text (no button, no link, no role menuitem) {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",A briefcase button for a one-organization account; an empty list item or a list with one row; the drawer offers a switcher,none,"VCST-7055 AC-6 (comment 113631); checklist C-7; counterpart of NXR-034. Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:CONFIG | Technique:EP | Promoted: REG-2026-11-30-1648 (2026-11-30)",Automated
+NXR-037,Organization switcher — an organization whose membership is locked shows as a disabled option that cannot be picked,Next Merge > Organization switcher,Medium,,,"[PRE:CLEAR_SESSION]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+Desktop 1920; fixture PK_BUYER_MULTI (member of PK_ORG_MAIN and PK_ORG_LOCKABLE), both memberships unlocked at the start (npm run seed:passkey re-arms it). Disposable: one case per run, never beside another suite on this account","front_url={{FRONT_URL}}, user=@td(PK_BUYER_MULTI.email), lock_membership=@td(PK_BUYER_MULTI.membership_a_id), locked_org=@td(PK_ORG_LOCKABLE.name)","[SETUP] REST as the admin: POST /api/customer/organization-memberships/{lock_membership}/lock (permanent lock)
+[SETUP] REST as the admin: GET the membership back, isCurrentlyLocked true
+[PRE:SIGNIN_AS:PK_BUYER_MULTI]
+[NAV] {{FRONT_URL}}
+[ACT] click button ""Organizations: …"" (data-test-id organizations-button)
+[WAIT] listbox ""Organizations"" visible
+[ACT] read the disabled state of the option locked_org
+[ACT] read the title of the option locked_org
+[ACT] click the option locked_org in listbox ""Organizations"" with a 1 s timeout (Playwright refuses a disabled element)
+[WAIT] 2 s
+[ACT] read the accessible name of button ""Organizations: …"" (data-test-id organizations-button)","[DOM] the option named locked_org is disabled and its title reads ""This organization is locked. Contact your administrator for access."" {OBSERVED}
+[DOM] the other organization's option is the selected one {OBSERVED}
+[NETWORK] clicking the locked option sends no POST /connect/token and the page does not reload {OBSERVED}
+[REL] the button still reads ""Organizations: "" + the other organization's name {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",The locked option is selectable; a token request for the locked organization is sent; the list hides the locked organization instead of marking it,REST as the admin: POST /api/customer/organization-memberships/{lock_membership}/unlock and read isCurrentlyLocked false; npm run seed:passkey if the membership state cannot be read back,"VCST-7055 AC-4 (a locked row cannot be picked is the spec reading; no AC names it, source: checklist SC-5.1…SC-5.4 observed); BL-AUTH-012 (lock is per membership); data owner: test-data-engineer confirms PK_BUYER_MULTI.membership_a_id is the PK_ORG_LOCKABLE row. Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:SCOPE | Technique:DT | Promoted: REG-2026-11-30-1648 (2026-11-30)",Automated
+NXR-038,Compare — a sixth product of one category is refused with a toast while a product of another category is still accepted,Next Merge > Compare,Medium,BL-CAT-013,,"[PRE:CLEAR_SESSION]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+VirtoCommerce.ProductComparison installed and ProductComparison.Enabled effective true for the store (store.settings.modules); without the module the case is BLOCKED for the build, never FAIL
+Compare list empty; ProductComparison.MaxItems is 5 (default); fixtures Compare Fixtures > Group A (6+ products) and Group C seeded (npm run seed:compare)","front_url={{FRONT_URL}}, a1=@td(PROD_CMP_A.url), a2=@td(PROD_CMP_B.url), a3=@td(PROD_PROP_PRICE.url), a4=@td(PROD_LONGNAME.url), a5=@td(PROD_CMP_FILL_1.url), a6=@td(PROD_CMP_FILL_2.url), c1=@td(PROD_CMP_C.url), a6_name=@td(PROD_CMP_FILL_2.name)","[NAV] a1
+[ACT] click ""Add to Compare""
+[WAIT] toast ""is added to compare list""
+[NAV] a2
+[ACT] click ""Add to Compare""
+[WAIT] toast ""is added to compare list""
+[NAV] a3
+[ACT] click ""Add to Compare""
+[WAIT] toast ""is added to compare list""
+[NAV] a4
+[ACT] click ""Add to Compare""
+[WAIT] toast ""is added to compare list""
+[NAV] a5
+[ACT] click ""Add to Compare""
+[WAIT] toast ""is added to compare list""
+[NAV] a6
+[ACT] click ""Add to Compare""
+[WAIT] toast
+[ACT] read the accessible name of the header link ""Compare""
+[NAV] c1
+[ACT] click ""Add to Compare""
+[WAIT] toast
+[NAV] {{FRONT_URL}}/compare
+[WAIT] h1 ""Compare products"" visible","[DOM] each of the first five adds shows a toast with ""is added to compare list"" {OBSERVED}
+[DOM] the sixth Group A add shows the toast ""Only 5 products from the same category can be compared"" {OBSERVED}
+[REL] after the refused add the header Compare link's name is still ""Compare: 5"" and a6_name is not on /compare {SPEC}
+[REL] the Group C product is accepted: the header reads ""Compare: 6"" and /compare shows a ""Group A"" tab with 5 and a ""Group C"" tab with 1 {SPEC}
+[REL] /compare reads ""5 of 5 added in Group A"" for the Group A tab {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",The sixth Group A product is added; the cap counts the whole list so the Group C product is refused; the toast text differs; header and /compare disagree,"On /compare click ""Clear all"", then OK in the confirmation","VCST-7055 AC-17; BL-CAT-013 (per category group, VCST-5918 AC-6/AC-9); KB-BF456194; checklist SC-3.1. Divergence by design: Group A is full while Group C is empty, so a whole-list cap and a per-category cap give different answers. Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:BOUNDARY | Technique:BVA | Promoted: REG-2026-11-30-1648 (2026-11-30)",Automated
+NXR-039,"Orders — ""All orders"" and ""My orders"" switch the list between the organization and the signed-in member",Next Merge > Orders,High,BL-B2B-005,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:MULTI_ORG_USER]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+The account is an organization maintainer; its current organization holds at least one order placed by another member and at least one of its own (told apart by order number, no column is read for it) (else BLOCKED for the data, never FAIL)","front_url={{FRONT_URL}}, email={{MULTI_ORG_USER_EMAIL}}","[NAV] {{FRONT_URL}}/account/orders
+[WAIT] h1 ""Orders"" visible
+[ACT] read the aria-pressed state of button ""All orders""
+[ACT] read the aria-pressed state of button ""My orders""
+[ACT] click button ""My orders""
+[WAIT] the list reloads
+[ACT] store the table's column headers as cols_my
+[ACT] store the order numbers on the page as my_nums
+[ACT] store the GraphQL operation the page sent as op_my
+[ACT] click button ""All orders""
+[WAIT] the list reloads
+[ACT] store the table's column headers as cols_all
+[ACT] store the order numbers on the page as all_nums
+[ACT] store the GraphQL operation the page sent as op_all","[DOM] ""All orders"" and ""My orders"" are buttons with aria-pressed, exactly one pressed at a time, and the clicked one becomes pressed {OBSERVED}
+[NETWORK] op_my is the query orders with the signed-in user's id as userId; op_all is organizationOrders {OBSERVED}
+[DOM] both tabs (cols_my and cols_all) show the column headers Order number, Date, Status and Total {OBSERVED} (vcst 2026-11-30, REG-2026-11-30-1648)
+[REL] all_nums holds at least one order number that is not in my_nums (an order placed by another member) {SPEC}
+[REL] every number in my_nums that falls on the same page of the date-ordered list is also in all_nums {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx","Both buttons pressed or neither; ""My orders"" lists another member's order; ""All orders"" equals ""My orders"" while the organization has other members' orders","Click ""My orders"" (the default on first load)","VCST-7055 AC-19 (orders All/My switch); KB-31224A5E; checklist C-20, SC-9.1. Not asserted: arrow-key movement on this switch (C-21: the switch is two aria-pressed buttons; whether it must act as a radio group is a PO question, listed in verdict Noticed). Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:SCOPE | Technique:EP | Synced: VCST-7055 fix round 1, REG-2026-11-30-1648 (2026-11-30)",Draft
+NXR-040,"Cart — a selected line carries a coloured bar on its leading edge with no tint, and unselecting removes the bar",Next Merge > Cart,Medium,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:ORG_USER]
+[PRE:RESET_CART]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[NAV] {{FRONT_URL}}
+[SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; store its name as cat_name
+[NAV] open the cat_name category page
+[SETUP] live-discover: the first two cards with no ""Variants"" badge and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more; store their titles as p1_title and p2_title
+[ACT] click ""Increase quantity"" on the p1_title card
+[WAIT] the header link ""Cart"" reads ""Cart: 1"" (up to 6 s, debounced)
+[ACT] click ""Increase quantity"" on the p2_title card
+[WAIT] the header link ""Cart"" reads ""Cart: 2"" (up to 6 s, debounced)
+[NAV] {{FRONT_URL}}/cart
+[WAIT] h1 ""Shopping cart"" visible
+[ACT] read the ::before width of the line ""p1_title""
+[ACT] read the ::before colour of the line ""p1_title""
+[ACT] read the background colour of the line ""p1_title""
+[ACT] read the background colour of the line ""p2_title""
+[ACT] uncheck the checkbox ""Select p1_title""
+[WAIT] the checkbox is unchecked
+[ACT] read the ::before width of the line ""p1_title""
+[ACT] read the background colour of the line ""p1_title""","[DOM] while selected, the ::before of the line ""p1_title"" is a bar of non-zero width on the leading (left) edge and its colour equals the colour of the primary button on the page {SPEC}
+[REL] the selected line's background colour is not tinted: it equals the background colour of the unselected state {SPEC}
+[DOM] after unselecting, the ::before of the line ""p1_title"" has computed width 0px {SPEC}
+[REL] the line ""p1_title"" keeps the same background colour before and after unselecting {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",No bar on a selected line; a tinted background on a selected line; the bar stays after unselecting; the bar on the trailing edge,[PRE:RESET_CART],"VCST-7055 AC-24 (vc-frontend#2686); checklist C-25 (observed a 4 px left-only bar, light and dark, 1920 and 375; the case reads the colour from the page's primary token, not a literal). Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:RENDER | Technique:ST | Promoted: REG-2026-11-30-1648 (2026-11-30)",Automated
+NXR-041,Catalog — breadcrumbs sit inside the category head and the chosen list view survives a reload,Next Merge > Catalog,Low,,,"[PRE:CLEAR_SESSION]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+The view kept across categories is covered by the smoke suite; this case covers placement and the reload
+Some categories (seen: the first menu category on vcst) render a Builder.io-composed page with the breadcrumbs in a page-builder container instead of the head block; this case is about the built-in category page, so such a category is skipped, never FAIL",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
+[SETUP] live-discover: walking the header ""Main navigation"" menubar in order, the first category whose page shows the built-in category head (an element with class category__head-plate holding the h1) and no Builder.io content block; store its name as cat_name
+[NAV] open the cat_name category page
+[ACT] read the parent chain of nav ""Breadcrumbs navigation""
+[ACT] read the parent chain of the h1
+[ACT] click radio ""Switch to list view"" in radiogroup ""Layout""
+[WAIT] list rows shown
+[ACT] reload the page
+[WAIT] product list visible
+[ACT] click radio ""Switch to grid view"" in radiogroup ""Layout""
+[WAIT] grid shown
+[ACT] reload the page
+[WAIT] product list visible
+[SETUP] live-discover: the first card with no ""Variants"" badge; open its product page
+[ACT] read where nav ""Breadcrumbs navigation"" sits relative to the product h1","[REL] nav ""Breadcrumbs navigation"" is a descendant of the category head block that also holds the h1, not a sibling above it {SPEC}
+[REL] the last breadcrumb text == the h1 text on the category page {SPEC}
+[STATE] after the reload with list chosen the radio ""Switch to list view"" is checked and products render as rows (data-test-id products-list-view) {SPEC}
+[STATE] after the reload with grid chosen the radio ""Switch to grid view"" is checked {SPEC}
+[REL] the checked Layout radio after each reload == the radio chosen before it {SPEC}
+[DOM] on the product page nav ""Breadcrumbs navigation"" is the element directly before the product h1 {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Breadcrumbs outside the head block; view back to grid after the reload; both views rendered at once,none,"VCST-7055 AC-26 (vc-frontend#2630, #2635); checklist C-27 (the category head block was observed as .category__head-plate). Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:RENDER | Technique:EP | Author proof 2026-11-30 (guest, /accessories): breadcrumbs inside .category__head-plate, list view survives a reload; first menu category /alcoholic-drinks is Builder-composed (breadcrumbs outside the head) -> locator rewritten | Promoted: REG-2026-11-30-1648 (2026-11-30)",Automated
+NXR-042,Dashboard — the Sales Statistics widget shows the amounts of the monthly statistics answer,Next Merge > Dashboard,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:ORG_USER]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+The account has at least 1 non-cancelled order this year in the header currency (else BLOCKED for the data, never FAIL)","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}","[NAV] {{FRONT_URL}}/account/dashboard
+[WAIT] the widget ""Sales Statistics"" has left its skeleton
+[ACT] capture the page's own GraphQL answer GetMonthlyOrderStatistics
+[ACT] store its monthly rows (count, amount) as months
+[ACT] read the widget value ""Sales"" for the period ""Current year""
+[ACT] read the widget value ""Orders"" for the period ""Current year""
+[ACT] read the widget value ""Average order value"" for the period ""Current year""","[DOM] the dashboard has a widget titled ""Sales Statistics"" {SPEC}
+[REL] the widget's Orders (Current year) == the sum of count over months {SPEC}
+[REL] the widget's Sales (Current year) == the sum of amount over months, at the shown precision (whole currency units below 1,000, one decimal in K above) {SPEC}
+[REL] the widget's Average order value == Sales / Orders at the shown precision {SPEC}
+[DOM] the amounts carry the header currency's symbol {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",No widget; the widget empty while orders exist; the widget sums differ from the answer the page itself received; a symbol of another currency,none,"VCST-7055 AC-29 (vc-frontend#2625); checklist C-30, C-31, SC-7.2, SC-8.1; companion to NXR-011 (the order cards). Not asserted: the scope split between members (checklist limit) and the exchange rate (SC-10.3: every rate on the stand is 1). Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:PARITY | Technique:EP | Promoted: REG-2026-11-30-1648 (2026-11-30)",Automated
+NXR-043,"Sign-in — Continue with a registered email requests a code and opens the ""Check your email"" step",Next Merge > Auth,Medium,,,"[PRE:CLEAR_SESSION]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+The store's authentication types include OTP (xAPI store.settings.authenticationTypes holds ""OTP""); without it the case is BLOCKED for the configuration, never FAIL. OtpSignIn.Enabled is a global-only setting since VirtoCommerce.OTP 3.1003.0, so the case sets none","front_url={{FRONT_URL}}, email=@td(OTP_TRUSTED_STORE_CONTACT.email)","[NAV] {{FRONT_URL}}/sign-in
+[WAIT] form visible
+[ACT] fill Email (data-test-id email-input): email
+[ACT] click ""Continue"" (data-test-id otp-email-continue-button)
+[WAIT] the step changes","[NETWORK] POST /api/otp/request answers 200 with succeeded true and a maskedEmail {OBSERVED}
+[DOM] the step reads ""Check your email"" and offers a Code field, ""Resend code"" and ""Use a different email"" {OBSERVED}
+[STATE] still signed out: the header shows ""Sign in"" {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Continue stays on the email step for a registered address; the request answers succeeded false; the step has no Code field,"Click ""Use a different email"". The code notification stays in the journal; no code is read","VCST-7055 AC-30 (vc-frontend#2683); checklist C-32, SC-2.2, C-39; NXT-021 covers the first view and the password switch. Not asserted: SC-12.4 (unknown email answers user_not_found) and SC-12.7 (typed email not carried to the password form), both PO questions. Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:SILENT | Technique:EP | Promoted: REG-2026-11-30-1648 (2026-11-30)",Automated
+NXR-044,"Segmented switches — arrow keys move the selection in the Layout, Sort and Appearance radio groups",Next Merge > Catalog,Medium,,,"[PRE:CLEAR_SESSION]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+Desktop 1920; light mode at the start",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
+[SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar whose page shows the radiogroup ""Sort""; a Builder.io-composed category page is skipped, never FAIL; store its name as cat_name
+[NAV] open the cat_name category page
+[ACT] press Tab until the focus is on the checked radio of radiogroup ""Layout""
+[ACT] press ArrowRight
+[WAIT] list rows shown
+[ACT] press Tab until the focus is on the checked radio of radiogroup ""Sort""
+[ACT] press ArrowRight
+[WAIT] the grid reloads
+[ACT] click button ""USD · EN""
+[WAIT] the settings menu is visible
+[ACT] press Tab until the focus is on the checked radio of the Appearance group
+[ACT] press ArrowRight
+[WAIT] up to 3 s until the html element carries class ""dark"" exactly when the checked radio is Dark (Light: no dark class)","[STATE] each group is one tab stop, on its checked radio {OBSERVED}
+[STATE] ArrowRight in ""Layout"" checks ""Switch to list view"" and the products render as rows {OBSERVED}
+[STATE] ArrowRight in ""Sort"" checks the next sort and the URL gets its sort value (from Featured: sort=price-ascending) {OBSERVED}
+[STATE] ArrowRight in Appearance checks the next mode (System → Light → Dark) and the page palette matches the checked radio (html class dark present only for Dark) {OBSERVED}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",A group with several tab stops; an arrow key that moves the focus without checking; a selection that is not applied,Set Appearance back to its first value and clear the stored colour mode (localStorage vc-color-mode) with the reload,"VCST-7055 AC-20 (vc-frontend#2654); checklist C-20, C-21. The orders All/My switch is excluded: it is two aria-pressed buttons without group semantics and ignores arrows (C-21, Low, PO question). Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:RENDER | Technique:ST | Synced: VCST-7055 fix round 1, REG-2026-11-30-1648 (2026-11-30) | Promoted: REG-2026-11-30-1743-R2 (2026-11-30)",Automated
+NXR-045,"[JOURNEY] Organization switcher — after a switch the cart, the addresses and the dashboard statistics are the new organization's own",Next Merge > Organization switcher,High,BL-B2B-001,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:MULTI_ORG_USER]
+Stand serves the vc-frontend-next 3.x theme (footer text starts ""Ver. 3.""); on a vc-frontend 2.x stand the case is BLOCKED for the build, never FAIL
+Desktop 1920; the account belongs to 2+ organizations (current org_a, another org_b), has at least one order of its own in org_b this year (else BLOCKED for the data, never FAIL)","front_url={{FRONT_URL}}, email={{MULTI_ORG_USER_EMAIL}}","--- SCREEN: Cart (organization A) ---
+[NAV] {{FRONT_URL}}
+[ACT] store the accessible name of button ""Organizations: …"" (data-test-id organizations-button) as btn_a
+[ACT] store the organization named in btn_a as org_a
+[SETUP] live-discover: the first top-level category in the header ""Main navigation"" menubar; take the first card with no ""Variants"" and no ""Digital"" badge whose ""In stock"" badge shows a count of 1 or more; store its title as p_title
+[ACT] click ""Increase quantity"" on the p_title card
+[WAIT] the header link ""Cart"" reads ""Cart: 1"" (up to 6 s, debounced)
+[NAV] {{FRONT_URL}}/cart
+[WAIT] h1 ""Shopping cart"" visible
+[ACT] store the selected shipping address text as addr_a
+--- SCREEN: Switch ---
+[ACT] click button ""Organizations: …"" (data-test-id organizations-button)
+[WAIT] listbox ""Organizations"" visible
+[ACT] store the first option name that differs from org_a as org_b
+[ACT] click the option org_b in listbox ""Organizations""
+[WAIT] the page reloads
+--- SCREEN: Cart (organization B) ---
+[NAV] {{FRONT_URL}}/cart
+[WAIT] h1 ""Shopping cart"" visible
+[ACT] read the cart lines
+[ACT] read the header link ""Cart"" name
+--- SCREEN: Company info (organization B) ---
+[NAV] {{FRONT_URL}}/company/info
+[WAIT] the company info page has loaded
+[ACT] store the organization's addresses listed on the page as addrs_b
+--- SCREEN: Dashboard (organization B) ---
+[NAV] {{FRONT_URL}}/account/dashboard
+[WAIT] the stat cards have left their skeleton
+[ACT] store the ""Orders placed"" YTD value as ytd_n
+[ACT] store the ""Orders placed"" YTD amount as ytd_amt
+[NAV] {{FRONT_URL}}/account/orders
+[ACT] click button ""My orders""
+[WAIT] the list reloads
+[ACT] store the number of non-cancelled orders of this year across all pages in the scope ""My orders"" as n_b
+[ACT] store the sum of their totals as sum_b
+--- SCREEN: Back to organization A ---
+[ACT] click button ""Organizations: …"" (data-test-id organizations-button)
+[WAIT] listbox ""Organizations"" visible
+[ACT] click the option org_a in listbox ""Organizations""
+[WAIT] the page reloads
+[NAV] {{FRONT_URL}}/cart
+[WAIT] h1 ""Shopping cart"" visible","[ASSERT] after the switch the header names org_b (button ""Organizations: "" + org_b) {SPEC}
+[REL] organization B's cart does not contain p_title and the header link ""Cart"" is not ""Cart: 1"" because of org_a's line {SPEC}
+[REL] addrs_b does not include addr_a unless both organizations really share that address {OBSERVED} (vcst 2026-11-30, REG-2026-11-30-1743-R2: org B /company/info addresses exclude addr_a)
+[REL] ytd_n == n_b and ytd_amt == sum_b (member scope: the dashboard shows the signed-in member's own orders, never the organization's total) {OBSERVED}
+[REL] back in org_a the cart still holds p_title once {SPEC}","[CONSOLE] no uncaught JS error (CSP blocks of Application Insights and jsdelivr are known noise)
+[NETWORK] no GraphQL response carries errors[]; no 5xx",Cart or addresses of the previous organization after the switch; dashboard statistics of the previous organization (stale Apollo cache); org_a's cart lost on the way back,"[PRE:RESET_CART] in org_a; confirm the button reads ""Organizations: "" + org_a","VCST-7055 AC-4, AC-29; BL-B2B-001 (switching isolates cart, addresses, lists); the value chain switch -> cart -> addresses -> statistics; checklist SC-12.1, SC-12.2 (observed on 3.4.0-pr-28: cart empty after the switch, addresses per organization, YTD 5 / $4,992.34 equal to the org's non-cancelled orders). Observed on vcst, vc-frontend-next 3.4.0-pr-28-a2bc-a2bcadb3, 2026-11-30 (VCST-7055 round 1) | Archetype:SCOPE | Technique:FLOW | Synced: VCST-7055 fix round 2, REG-2026-11-30-1743-R2 (2026-11-30) | Promoted: REG-2026-11-30-1804-R3 (2026-11-30)",Automated

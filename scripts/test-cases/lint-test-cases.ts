@@ -12,6 +12,7 @@
  *   FLOW-001             Frontend suite with no [JOURNEY] / Technique:FLOW case —
  *                        nothing in it crosses the value chain end to end (file-level,
  *                        Informational; baseline 2026-08-28: 8/58 Frontend suites had one)
+ *   SEC-001              a Technique:SEC case without Probe:SEC-<name> or Archetype:<token> (per case, Medium)
  *   Dim 4 Testability    T-001..T-003 T-005 T-006
  *                        T-006 = assertion STRENGTH class (file-level tally here;
  *                        the hard per-row gate is in the appender, new rows only)
@@ -806,7 +807,10 @@ function jaccard(a: Set<string>, b: Set<string>): number {
   return inter / (a.size + b.size - inter);
 }
 
-/** Dim 7 (DUP-001 / DUP-004) + Dim 9 (TC-001) + Dim 11 (TRI-000) + FLOW-001 operate across rows. */
+/** The closed probe set of /qa-test-design security-abuse-cases.md §The probes. */
+const SEC_PROBE_RE = /\bProbe:\s*SEC-(?:IDENT|AUTHZ|OBJ|TAMPER|INJECT|EXPOSE|REPEAT|NAV|PARITY)\b/;
+
+/** Dim 7 (DUP-001 / DUP-004) + Dim 9 (TC-001) + Dim 11 (TRI-000) + FLOW-001 + SEC-001 operate across rows. */
 function lintCrossRow(rows: Row[], now = new Date(), staleDays = DEFAULT_STALE_DAYS, file = ""): Finding[] {
   const f: Finding[] = [];
   const tokenSets = rows.map((r) => stepTokens(r.Steps));
@@ -899,6 +903,19 @@ function lintCrossRow(rows: Row[], now = new Date(), staleDays = DEFAULT_STALE_D
       f.push(find("FLOW-001", "Informational", rows[0].ID || "<file>",
         `${rows.length} case(s), none marked [JOURNEY] / Technique:FLOW — nothing here crosses the ` +
           `feature's value chain end to end on the customer's surface; see /qa-test-design §1a (FLOW)`));
+  }
+
+  // SEC-001 — a case stamped Technique:SEC names the probe it runs (`Probe:SEC-<name>`) and the archetype it hunts.
+  // Without the probe id the corpus cannot be asked which probes a feature has never had — the reason the stamp
+  // exists (/qa-test-design security-abuse-cases.md §Coverage rule). Authored stamps only, never inferred.
+  for (const r of rows) {
+    if (!/\bTechnique:\s*SEC\b/i.test(r.References)) continue;
+    const missing = [
+      ...(SEC_PROBE_RE.test(r.References) ? [] : ["Probe:SEC-<name>"]),
+      ...(/\bArchetype:\s*[A-Z]+/.test(r.References) ? [] : ["Archetype:<token>"]),
+    ];
+    if (missing.length)
+      f.push(find("SEC-001", "Medium", r.ID, `Technique:SEC without ${missing.join(" and ")} in References — security-abuse-cases.md §Coverage rule`));
   }
 
   // Dim 11 (TRI-000) staleness tally — one file-level signal, same shape as the

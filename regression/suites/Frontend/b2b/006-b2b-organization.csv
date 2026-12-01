@@ -1427,7 +1427,7 @@ The probe: GetOrganizations is failed at the network layer (HTTP 500, or a 200 c
 [ACT] record every other reachable item in the mobile navigation as part of the HEALTHY baseline — Corporate submenu items, other top-level entries
 [ACT] close the mobile navigation back to the page
 --- SCREEN: mobile — the dependency fails ---
-[ACT] install a network interception that fails ONLY the organization-list GraphQL operation, GetOrganizations, responding 500 — or 200 with a non-empty errors[] plus null data — leaving every other /graphql operation on the page unaffected
+[ACT] `page.route` (browser-rules.md §Simulation recipes): install an interception that fails ONLY the organization-list GraphQL operation, GetOrganizations, responding 500 — or 200 with a non-empty errors[] plus null data — leaving every other /graphql operation on the page unaffected
 [NAV] {{FRONT_URL}}/account/dashboard (fresh load, same session, so the interception applies to this page's own fetch)
 [WAIT] the mobile layout settles
 [ACT] tap the top-header mobile navigation toggle — the hamburger control
@@ -1440,7 +1440,7 @@ The probe: GetOrganizations is failed at the network layer (HTTP 500, or a 200 c
 [ACT] record whether the hamburger, the Corporate submenu, its other entries remain reachable, interactive
 [ACT] record every console message raised during this leg
 --- SCREEN: recovery ---
-[ACT] remove the network interception installed above
+[ACT] remove the interception installed above (`page.unroute`)
 [NAV] {{FRONT_URL}}/account/dashboard
 [WAIT] the page renders with the organization-list query succeeding again
 [ACT] tap the top-header mobile navigation toggle — the hamburger control

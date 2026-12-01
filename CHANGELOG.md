@@ -8,6 +8,42 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The real-user hook stops blocking and only warns — `vc-fix` `0.20.0`, `vc-test` `0.19.3` — 2026-11-30
+
+### Removed
+
+- **`enforce-real-user`**, the blocking hook (`.claude/hooks/` and `plugins/vc-fix/hooks/`, and its registration in `.claude/settings.json` and `hooks.json`). It refused a scroll, a throttled network or CPU, a failed or slow request and any mouse choreography, all of which cases legitimately need; every case it refused ended `BLOCKED / TEST_DEFECT` (85 ledger rows, sprint-26-22 to stable-16, each resolved as "give the case a `.spec` twin"), and the open backlog items B-05 and B-27 were its cost. Keeping it meant a regex allow-list that every new read-only probe had to be added to, in two copies that drifted. The sentinels it read (`@allow-eval`, `@simulate`) are read by nothing now.
+
+### Added
+
+- **`warn-forged-input`** (`.claude/hooks/` and `plugins/vc-fix/hooks/`, registered on `browser_evaluate` / `browser_run_code_unsafe` / `evaluate_script`). It keeps the one thing the old hook protected — a real user cannot click a disabled control, so a result obtained by forging the click proves nothing about the UI (the VCST-5100 lesson) — and drops the rest. It **warns and never blocks**: the call proceeds, and the warning rides `hookSpecificOutput.additionalContext` (a system reminder next to the tool result; `systemMessage` is user-only and stderr at exit 0 reaches nobody) plus a one-line `systemMessage` for the operator. It flags only input a user's hands cannot produce: a scripted `.click()` / `.submit()`, `dispatchEvent` or a synthetic event, removing `disabled` / `readonly`, setting `.value` / `.checked` (also through the native setter), an in-page `fetch` / `XMLHttpRequest` / `sendBeacon`, and `force: true`. Reads, measurement, scrolling, request interception, throttling, Playwright's own locator clicks and fills, and a `dispatchEvent(new Event('resize'))` relayout nudge are never flagged; in `run_code` only the arguments of `evaluate`-family calls are searched for page-JS patterns. `/* @exploratory: <probe> — <reason> */` silences it for a deliberate tamper. **One warning per call:** the hook is registered in both the project and the plugin, so the first run claims the call with an atomic marker file named after its `tool_use_id` and the second stays silent. **What it does not see:** a function handed to `evaluate` by variable, and cookie or storage writes (a seed or a simulated expired session is a legitimate use of one). Fails open.
+
+### Changed
+
+- **The rule stays.** `browser-rules.md` §Browser Interaction (and the inline copy in the plugin's `shared-instructions.md`), the agent banners and the skills that cited the old hook now say: a test drives the page the way a customer does, so never forge input or force a control; scripting the page is for reading, measuring, scrolling and simulating the environment, and a simulation is named in the row's evidence. Verified simulation recipes (`page.route`, a CDP throttle, offline, session expiry, zoom, wheel) are in `browser-rules.md` §Simulation recipes. `enforce-secret-token` (passwords) and the tracker hooks are unchanged.
+- The case template and `test-runner-tags.md` name `browser_fill_form` / `browser_type` (there is no `browser_fill`), no longer list a `browser_evaluate` fetch for `[HTTP]`, and carry one line on declaring a simulation. `qa-frontend-expert` no longer says LCP/TTI are "not on the hook's allow-list" (there is no measurement snippet for them in the repo).
+- `scripts/lib/axe-runner.ts`: `axeRunSnippet(src, tags, context)` takes an optional CSS selector, so a dialog or drawer can be scanned alone. Without it the whole document is scanned, as before; a selector that matches nothing returns `axeAvailable:false`, never a clean result. (`B2C-LIST-057` and `SR-CO-016` need it: filtering the result afterwards loses nodes, it keeps 5 per rule.)
+- Backlog B-05 and B-27 are marked resolved.
+- **`vc-test` `0.19.3`:** wording only — the `ui-ux-expert` banner and the `qa-design` (`layout-defects`, `a11y-audit`), `ui-kit-class` and `wcag-accessibility-checklist` texts no longer say a hook passes or refuses a snippet.
+
+### Cases
+
+Regression suite rows that the old hook blocked, deferred or described as "hook-blocked" now run. 71 cases in 19 suites (123 cells; 62 text-only; no assertion changed except one, below). Edited as raw text, so the diff is those cells and nothing else; `suites:lint`, `td:validate`, `suites:executability:check`, `models:check`, `scope:validate`, `release:check`, `bl:lint`, `ecl:lint`, `context:check` and `npm test` pass.
+
+- **`Manual` or `Reviewed` → `Draft` (9):** `IMP-023/026/027` (`page.route` on the impersonate grant), `IMP-046` (the token replay is a curl call, not an in-page fetch), `CHK-061` (session expiry by clearing the auth cookies), `CAT-023` (Forward through `page.goForward()`), `SR-CP-047` and `SR-CP-078` (the forced layout failure and the 3 s coupons delay through `page.route`, operations and hosts as the rows already observed), `B2C-LIST-057` (the axe-core audit that a hook refusal had turned into a Lighthouse step the project's lanes cannot run; the assertion names the same axe rule ids). `Draft` because none has been re-run on the new tooling.
+- **Rewritten:** `SRCH-029` clicked by script (`bc.click(); setTimeout(history.back…)`); it now uses Playwright's own click and `goBack` / `goForward`. `CMP-056` and `CMP-008` say how the request block and the `localStorage` seed are done.
+- **A mechanism where there was only a technique (about 40 rows):** "force-fail the X request (devtools network interception)", `[THROTTLE] slow3g`, zoom 200 % / 400 %, mouse-wheel scroll, an axe scan now point at `browser-rules.md` §Simulation recipes. DevTools was never reachable on a Playwright lane, so those rows named a route the executor could not take.
+- **Stale statements removed (about 30 rows):** claims that the hook "allowlists", "refuses" or "blocks" something (`CAT-040/041/049`, `CMP-008/033-053`, `CPN-066`, the CDP-session sentence in ten `CMP-*` rows that were re-based on 2026-11-20 and no longer need one).
+- **Left as they were:** rows whose manual reason was never the hook (`FWL-050/054`, `SRCH-NEW-028`, `CFG-PDP-043-COND` are hand-run DevTools performance checks; `GA-059` tampers with the DOM on purpose and stays `Manual`), and `SRCH-026`, whose scripted router navigation is not input forgery. The ledger rows of the 11-12 Nov waves are history and are not edited: many predate the 20 Nov re-base of the cases they name.
+
+### Notes
+
+- **A client still on `vc-fix` < 0.20.0 keeps the old blocking hook until it updates.** The self-diagnostics collector (`session-telemetry.mjs`, `skill-expectations.md`) still classes that hook's message as `policy_block`; it is left as it is for that reason.
+- **What is given up:** the hard stop. A forged input is flagged, not prevented, and the warning is only as good as the agent's reading of it. That the model sees `additionalContext` of a `PreToolUse` hook rests on the Claude Code hooks reference; it was not observed end to end in a live session when this was written.
+- `scripts/lib/measure-layout.ts` (generated into the `vc-test` bundle) still names the removed hook in two comments; they are stale but inert.
+
+---
+
 ## A Playwright lane ends itself when its session is gone or idle — `vc-init` `0.10.0` — 2026-11-27
 
 ### Added
