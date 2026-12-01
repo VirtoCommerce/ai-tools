@@ -73,21 +73,29 @@ Then collect, without changing anything:
 
 **[PAUSE]** Show one table, current → target, for the facade, `requiredHostVersion`, the bundler, each shared
 library that moves, and the targets file (same or differs). Under it: the contract changes that touch the plugin,
-whether the step is breaking, and every file edit planned in step 2 as a unified diff. Write nothing until the
-user agrees.
+whether the step is breaking, the `yarn up` command of step 2, and every other edit it plans as a unified diff.
+Write nothing until the user agrees.
 
 ## 2. Edit
 
 Only files inside `StorefrontApp/`, unless step 4's check asks for a module file (below).
 
+**Dependencies move through Yarn, never by editing `package.json`.** In `StorefrontApp/`, one command for all of
+them, so `package.json` and `yarn.lock` change together:
+
+```bash
+corepack yarn up "@vc-frontend/core@<the current tarball URL with the new version>" "@module-federation/vite@<the string in $FRONTEND/package.json>" [<a shared library on a new major>@<the host's string>]...
+```
+
+The facade URL keeps the current pin's shape; only the version changes, in both places it appears. Name only the
+packages that move. `yarn.lock` is committed with the rest: the module build installs with `--immutable`.
+
+The files no command writes:
+
 | File | Edit |
 |---|---|
-| `package.json` | the `@vc-frontend/core` tarball URL with the new version (keep the URL's shape, change only the version, twice); `@module-federation/vite` in `devDependencies` to the string in `$FRONTEND/package.json`; a shared library on a new major to the host's string |
-| `vite.config.ts` | `requiredHostVersion: "^<new facade>"` |
+| `vite.config.ts` | `requiredHostVersion: "^<new facade>"`, and an old-bundler workaround the user agreed to remove |
 | `storefront-plugin.targets` | when it differs, replace it whole with the checkout's text: it is generated, never hand-merged |
-
-Then, in `StorefrontApp/`, `corepack yarn install`. It rewrites `yarn.lock`, which is committed with the rest: the
-module build installs with `--immutable`.
 
 ## 3. Build and fix
 
