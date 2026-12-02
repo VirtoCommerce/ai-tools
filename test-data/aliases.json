@@ -12323,6 +12323,69 @@
     },
     "notes": "L10N-ROUTE-001/002 (suite 046): a TOP-LEVEL storefront category whose slug starts with a supported 2-letter locale code (de), with the SAME slug in every store language so a language switch keeps the slug and only the prefix changes - the slug-eating defect (VCST-5144) is then the only way the URL can differ. Seeded by scripts/seed-data/catalog/seed-locale-slug-category.mjs (npm run seed:locale-slug); guard npm run td:validate:locale-slug; category_id only in aliases.<env>.json."
   },
+  "PAY_NOPERM": {
+    "seed": "seed:payment-security",
+    "_inline": true,
+    "_comment": "VCST-7086 (Payment module permissions, Admin SPA Stores > Payment methods) Manager account, isAdministrator=false, emailConfirmed, not locked out — role AGENT-TEST-Payment-NoPerm: store:access + store:read + store:update, NO payment:read / payment:update. Opens Stores > store and sees the Payment methods widget; the list opens empty with Error 403 (suite 034 STORE-070). Global (unscoped) permissions; storeId = the env's {{STORE_ID}}. Single source of truth: scripts/seed-data/platform/payment-security-specs.mjs; seed: npm run seed:payment-security -- --verify; drift-guard: npm run td:validate:payment-security; teardown: npm run seed:payment-security:teardown. Runtime id/platform_id/role_id resolve from aliases.<env>.json. The PASSWORD is the {{DEFAULT_TEST_PASSWORD}} secret (Playwright lane NAME: DEFAULT_TEST_PASSWORD_<ENV>).",
+    "email": "AGENT-TEST-pay-noperm@test.virtocommerce.com",
+    "login": "AGENT-TEST-pay-noperm@test.virtocommerce.com",
+    "password": "{{DEFAULT_TEST_PASSWORD}}",
+    "password_var": "DEFAULT_TEST_PASSWORD",
+    "role": "AGENT-TEST-Payment-NoPerm",
+    "permissions": [
+      "store:access",
+      "store:read",
+      "store:update"
+    ],
+    "excluded_permissions": [
+      "payment:read",
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "PAY_READONLY": {
+    "seed": "seed:payment-security",
+    "_inline": true,
+    "_comment": "VCST-7086 (Payment module permissions, Admin SPA Stores > Payment methods) Manager account, isAdministrator=false, emailConfirmed, not locked out — role AGENT-TEST-Payment-ReadOnly: store:access + store:read + store:update + payment:read, NO payment:update. The method detail blade opens but Save is not usable although store:update is held (STORE-071 negative). Differs from PAY_NOPERM on payment:read and from PAY_EDITOR on payment:update AND store:update. Global (unscoped) permissions; storeId = the env's {{STORE_ID}}. Single source of truth: scripts/seed-data/platform/payment-security-specs.mjs; seed: npm run seed:payment-security -- --verify; drift-guard: npm run td:validate:payment-security; teardown: npm run seed:payment-security:teardown. Runtime id/platform_id/role_id resolve from aliases.<env>.json. The PASSWORD is the {{DEFAULT_TEST_PASSWORD}} secret (Playwright lane NAME: DEFAULT_TEST_PASSWORD_<ENV>).",
+    "email": "AGENT-TEST-pay-readonly@test.virtocommerce.com",
+    "login": "AGENT-TEST-pay-readonly@test.virtocommerce.com",
+    "password": "{{DEFAULT_TEST_PASSWORD}}",
+    "password_var": "DEFAULT_TEST_PASSWORD",
+    "role": "AGENT-TEST-Payment-ReadOnly",
+    "permissions": [
+      "store:access",
+      "store:read",
+      "store:update",
+      "payment:read"
+    ],
+    "excluded_permissions": [
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "PAY_EDITOR": {
+    "seed": "seed:payment-security",
+    "_inline": true,
+    "_comment": "VCST-7086 (Payment module permissions, Admin SPA Stores > Payment methods) Manager account, isAdministrator=false, emailConfirmed, not locked out — role AGENT-TEST-Payment-Editor: store:access + store:read + payment:read + payment:update, NO store:update. Save on the method detail blade is usable (STORE-071 positive) — lacking store:update is what makes \"Save follows payment:update, not store:update\" decidable. Global (unscoped) permissions; storeId = the env's {{STORE_ID}}. Single source of truth: scripts/seed-data/platform/payment-security-specs.mjs; seed: npm run seed:payment-security -- --verify; drift-guard: npm run td:validate:payment-security; teardown: npm run seed:payment-security:teardown. Runtime id/platform_id/role_id resolve from aliases.<env>.json. The PASSWORD is the {{DEFAULT_TEST_PASSWORD}} secret (Playwright lane NAME: DEFAULT_TEST_PASSWORD_<ENV>).",
+    "email": "AGENT-TEST-pay-editor@test.virtocommerce.com",
+    "login": "AGENT-TEST-pay-editor@test.virtocommerce.com",
+    "password": "{{DEFAULT_TEST_PASSWORD}}",
+    "password_var": "DEFAULT_TEST_PASSWORD",
+    "role": "AGENT-TEST-Payment-Editor",
+    "permissions": [
+      "store:access",
+      "store:read",
+      "payment:read",
+      "payment:update"
+    ],
+    "excluded_permissions": [
+      "store:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
   "RESTRICTED_USER": {
     "seed": "seed:rbac",
     "_inline": true,
