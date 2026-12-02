@@ -80,3 +80,13 @@ test("the fallback replies: a call is an error result, a notification gets nothi
   assert.equal(unavailableReply({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "x" } }, "r").result.isError, true);
   assert.equal(unavailableReply({ jsonrpc: "2.0", id: 4, method: "resources/list" }, "r").error.code, -32601);
 });
+
+test("when the lane that answered exits, the bridge lets go of stdin, so it exits too", async () => {
+  const stdin = new PassThrough();
+  const run = launchFirst([{ label: "all", command: "x", args: [] }],
+    { spawnFn: fakeSpawn([answer], []), stdin, stdout: new PassThrough(), stderr: new PassThrough() });
+  stdin.write('{"jsonrpc":"2.0","id":1,"method":"initialize"}\n');
+  assert.equal(await run, 0);
+  assert.equal(stdin.listenerCount("data"), 0, "no stdin listener keeps the process alive");
+  assert.ok(stdin.destroyed);
+});

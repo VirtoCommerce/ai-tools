@@ -152,7 +152,15 @@ export function launchFirst(candidates, { spawnFn = spawn, stdin = process.stdin
       });
       child.on("error", (e) => { errText += `\n${e?.message || e}`; });
       child.on("close", (code) => {
-        if (committed) { unhook(); finish(code ?? 0); return; }
+        if (committed) {
+          // The lane is gone: let go of stdin, or its listener keeps this process (and the client's connection) alive.
+          stdin.off("data", onData);
+          stdin.off("end", onEnd);
+          try { stdin.pause?.(); stdin.destroy?.(); } catch { /* already closed */ }
+          unhook();
+          finish(code ?? 0);
+          return;
+        }
         reasons.push(`${c.label} did not start${errText ? `: ${stderrReason(errText)}` : ` (exit ${code})`}.`);
         child = null;
         next(i + 1);

@@ -142,6 +142,18 @@ export function pinnedVersion(spec) {
 }
 
 /**
+ * The env of a `NAME_<ENV>` password key (a password name, then an env suffix — what an every-env lane server binds,
+ * --vc-all-envs), lower-cased; null for any other key. Pure.
+ */
+export function suffixedEnv(k) {
+  for (const { index } of String(k).matchAll(/_/g)) {
+    const suffix = k.slice(index + 1);
+    if (isPasswordName(k.slice(0, index)) && /^[A-Z0-9_]+$/.test(suffix)) return suffix.toLowerCase();
+  }
+  return null;
+}
+
+/**
  * Split the environment: the passwords to hand Playwright MCP, and the environment to keep. Every key
  * that mentions PASSWORD leaves the environment, suffixed ones (another env's) included; only bare
  * password names with a value become secrets — and, with `suffixed` (an every-env server), NAME_<ENV> ones. Pure.
@@ -151,8 +163,7 @@ export function takePasswords(source, { suffixed = false } = {}) {
   const secrets = {};
   const env = {};
   const dropped = [];
-  // `NAME_<ENV>`: a password name, then an env suffix — what an every-env lane server binds (--vc-all-envs).
-  const isSuffixed = (k) => [...k.matchAll(/_/g)].some(({ index }) => isPasswordName(k.slice(0, index)) && /^[A-Z0-9_]+$/.test(k.slice(index + 1)));
+  const isSuffixed = (k) => suffixedEnv(k) !== null;
   for (const [k, v] of Object.entries(source || {})) {
     if (/PASSWORD/i.test(k) || k.toUpperCase() === "PLAYWRIGHT_MCP_SECRETS_FILE") {
       dropped.push(k);
@@ -257,6 +268,16 @@ export async function runPlaywrightMcp(argv) {
     fromFile = envFilePasswords(readFileSync(join(root, ".env.local"), "utf8"), laneEnv);
   } catch {
     /* no .env.local */
+  }
+  // The every-env server is handed every declared env's passwords: a production env's stay out, as in the store path.
+  if (allEnvs) {
+    for (const k of Object.keys(fromVcSecrets)) {
+      const e = suffixedEnv(k);
+      if (e && isProductionEnv(root, e)) {
+        delete fromVcSecrets[k];
+        say(`${k} not held: ${e} is a production env (ENV_RISK=production)`);
+      }
+    }
   }
   const vcSecrets = withEnvNames(fromVcSecrets, env);
   const secrets = { ...fromFile, ...fromStore, ...vcSecrets };

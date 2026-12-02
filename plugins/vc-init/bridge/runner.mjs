@@ -68,18 +68,18 @@ const real = (p) => {
 };
 
 /**
+ * The one command that gives a project without vc-test a runner: vc-init's profile-set.mjs writes the test block's
+ * environment and the folder it may run files from (`<vc-init>`: the vc-init install, `claude plugin list --json`).
+ */
+export const RUNNER_SETUP = `node <vc-init>/skills/project-init/profile-set.mjs --merge 'test={"environments":{"<env>":{"writable":false}},"scriptRoots":["scripts"]}'`;
+
+/**
  * Every file the command runs must exist and lie inside one of the profile's `test.scriptRoots`
  * (project-relative), compared after realpath on both sides. A file argument is relative to `base` (the
  * caller's cwd; default the project root). Returns the real paths to run, and `given` — the same files
  * resolved but not realpath'd, the form a directory walk from the project sees (fileFilter).
  * @returns {{ ok: boolean, reason: string, files: string[], given: string[] }}
  */
-/**
- * The one command that gives a project without vc-test a runner: vc-init's profile-set.mjs writes the test block's
- * environment and the folder it may run files from (`<vc-init>`: the vc-init install, `claude plugin list --json`).
- */
-export const RUNNER_SETUP = `node <vc-init>/skills/project-init/profile-set.mjs --merge 'test={"environments":{"<env>":{"writable":false}},"scriptRoots":["scripts"]}'`;
-
 export function checkRunnerFiles(args, { projectRoot, scriptRoots, base = projectRoot } = {}) {
   if (!Array.isArray(scriptRoots) || !scriptRoots.some((r) => typeof r === "string" && r.trim())) {
     return { ...no(`the profile's test block names no scriptRoots — run /vc-test:init, or without vc-test: ${RUNNER_SETUP}`), files: [], given: [] };

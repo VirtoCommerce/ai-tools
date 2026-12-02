@@ -524,6 +524,10 @@ function Wait-PlatformReady([int]$TimeoutSec = 180) {
 # a just-removed container's port; wait the ports out before starting.
 function Wait-PortsFree([int]$TimeoutSec = 45, [int[]]$Ports) {
   if (-not $Ports) { $Ports = $RequiredPorts }
+  if (-not $IsWindows -and -not (Get-Command ss -ErrorAction SilentlyContinue)) {
+    Write-Warn "ss not found — cannot check that ports $($Ports -join ', ') are free; continuing."
+    return
+  }
   $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSec)
   do {
     # Get-NetTCPConnection is Windows-only; on Linux/macOS use ss, the same check start-local runs.

@@ -313,8 +313,8 @@ try {
       process.stdout.write(JSON.stringify({ systemMessage: kind === "legacy"
         ? `${lane} still reads a --secrets file (the old setup). Sign-ins work for now; move to test-accounts.local.json: ` +
           "npm run creds:migrate, then npm run creds:migrate -- --apply, then restart Claude Code."
-        : `${lane} runs through the vc-init bridge, which leaves no manifest before vc-init 0.11.0, so this hook cannot check "${named}" ` +
-          "against what the lane holds. A miss is typed literally — confirm fill(process.env['NAME']) in the response. Update vc-init, then restart Claude Code." }));
+        : `${lane} runs through the vc-init bridge but left no manifest (vc-init before 0.11.0, or the lane could not write .vc-fix/lanes — see its log), so this hook cannot check "${named}" ` +
+          "against what the lane holds. A miss is typed literally — confirm fill(process.env['NAME']) in the response. Update vc-init if it is older, then restart Claude Code." }));
       process.exit(0);
     }
     if (named) {

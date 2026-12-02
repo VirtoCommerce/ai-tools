@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findPackage, laneNameFromArgs, pinnedVersion, refusal, takePasswords, withEnvNames, writeLaneManifest } from "./playwright-mcp.mjs";
+import { findPackage, laneNameFromArgs, pinnedVersion, refusal, suffixedEnv, takePasswords, withEnvNames, writeLaneManifest } from "./playwright-mcp.mjs";
 import { buildInnerEnv, onboardRoute, passwordEnvs } from "./run.mjs";
 import { checkPlaywright } from "./allowlist.mjs";
 import { currentEnv, declaredLanes, declaredPasswords, envFilePasswords, passwordSecret, splitSuffixedKey, vcSecretsRoles } from "../skills/project-init/lib/passwords.mjs";
@@ -262,4 +262,10 @@ test("an every-env lane keeps NAME_<ENV> passwords; a per-env one only bare name
   assert.deepEqual(takePasswords(src, { suffixed: true }).secrets, { ADMIN_PASSWORD_QA: "a", ADMIN_PASSWORD: "b" });
   assert.deepEqual(takePasswords(src).secrets, { ADMIN_PASSWORD: "b" });
   assert.deepEqual(takePasswords(src, { suffixed: true }).env, { PATH: "/bin" });
+});
+
+test("the env of a NAME_<ENV> key, so an every-env lane can leave a production env's passwords out", () => {
+  assert.equal(suffixedEnv("ADMIN_PASSWORD_VCPTCORE_DEV"), "vcptcore_dev");
+  assert.equal(suffixedEnv("ADMIN_PASSWORD"), null);
+  assert.equal(suffixedEnv("GITHUB_TOKEN_PASSWORD_X"), null);
 });
