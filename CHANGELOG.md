@@ -12,7 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ### Added
 
-- **vc-init: one lane for every env.** With more than one env, `write-secrets-decl` declares `playwright-<lane>.all-envs`, holding each env's vc-secrets passwords as `NAME_<ENV>` (`--vc-all-envs`), so a session that switches env (`env:use`, a command's env argument) signs in on the new stand without editing `.env.test-env` or restarting. The per-env servers stay as its fallback. **Migration:** `/project-init --check`, then `vc-secrets trust` in a terminal; until then the lanes run as before.
+- **vc-init: one lane for every env.** With more than one env, `write-secrets-decl` declares `playwright-<lane>.all-envs`, holding each env's vc-secrets passwords as `NAME_<ENV>` (`--vc-all-envs`), so a session that switches env (`env:use`, a command's env argument) signs in on the new stand without editing `.env.test-env` or restarting. The per-env servers stay as its fallback; a production env's (`ENV_RISK=production`) passwords are never held. **Migration:** `/project-init --check`, then `vc-secrets trust` in a terminal; until then the lanes run as before.
 - **vc-init: a lane says why it did not start.** `bridge/lane-launch.mjs`: the outer side tries the every-env server, then the current env's, replaying the client's first messages; when none answers, the lane serves one MCP tool, `lane_unavailable`, whose text is the reason (a secret not set, a locked gpg agent, a declaration not trusted, an env not declared) — before, every lane closed with CONNECTION_CLOSED and the reason was only in a log.
 - **qa-local-env `gen-manifest.mjs --at <date>` / `--ref <commit>`:** the baseline manifest as the deploy branch had it on that date or at that commit (forwarded by `resolve-task.mjs`) — an old bug's env without assembling it by hand.
 - **vc-init: the runner's setup is named.** `/project-init`'s closing table names it when the profile's `test.scriptRoots` is empty (`/vc-test:init`, or without vc-test one `profile-set.mjs --merge 'test=…'`), and the runner's refusals give the same command.
@@ -25,13 +25,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **vc-init `scaffold-env`:** a project key in `.env.defaults` is never written into an env file, and a key copied into a new `.env.<env>` from the team's git-tracked env files is announced by name.
 - **ai-tools `qa-local-env` on Linux:** the work dir defaults to the OS temp dir instead of a folder in the repo (an existing `.local-env-tmp` stack is still found); `stop` without its WorkDir warns and stops the compose containers instead of a ✅ that did nothing; PR modules pinned by `BlobName` alone are verified (`{Id}_{Version}.zip`); Linux prerequisites documented.
 
-## Fixed
-
-- **vc-init: a lane started through vc-secrets leaves a manifest.** `bridge/playwright-mcp.mjs` writes `.vc-fix/lanes/<lane>-<pid>.json` (names + salted fingerprints, no value; the format of ai-tools' `scripts/lanes/playwright-lane.mjs`) and removes it on exit. Before, ai-tools' `enforce-secret-token` hook found no manifest for a `node $VC_RUN playwright <lane>` lane and blocked every password name, so a project onboarded with vc-secrets could not sign in without removing the hook.
-- **vc-init: one name scheme on every lane.** A `--vc-env <env>` lane now holds each vc-secrets password as `NAME_<ENV>` as well as the bare `NAME` — the form `vc-browser.md` tells the agent to type.
-- **ai-tools hook:** a lane started through the vc-init bridge without a manifest (vc-init < 0.10.1) is let through with a warning instead of blocked; `{{NAME}}` placeholders are blocked on every lane; names a lane took from vc-secrets are not reported stale when the test-account store disagrees.
-- **vc-init `scaffold-env`:** a project key in `.env.defaults` is never written into an env file, and a key copied into a new `.env.<env>` from the team's git-tracked env files is announced by name (`--add-env` used to add `JIRA_BASE_URL` / `JIRA_PROJECT_KEY` to the new file without saying so).
-- **ai-tools `qa-local-env` on Linux:** the work dir defaults to the OS temp dir instead of a folder in the repo (an existing `.local-env-tmp` stack is still found); `stop` without its WorkDir warns and stops the compose containers instead of a ✅ that did nothing; PR modules pinned by `BlobName` alone are verified (`{Id}_{Version}.zip`); Linux prerequisites documented.
 ## The real-user hook stops blocking and only warns — `vc-fix` `0.20.0`, `vc-test` `0.19.3` — 2026-11-30
 
 ### Removed
