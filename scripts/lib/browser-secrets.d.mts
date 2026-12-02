@@ -64,6 +64,8 @@ export interface LaneManifest { lane: string; pid: number; startedAt: string; en
 export declare function fingerprint(salt: string, value: string): string;
 export declare function writeLaneManifest(root: string, lane: string, secrets: Map<string, string>, options?: { pid?: number; envs?: string[] }): string;
 export declare function removeLaneManifest(root: string, lane: string, pid?: number): void;
+/** The checkout whose lanes serve `root`: itself, or — a linked worktree without its own .mcp.json — the main checkout. */
+export declare function laneRoot(root?: string): string;
 /** Manifests of running lanes (`lane` given: that lane's only), newest first. */
 export declare function readLaneManifests(root: string, lane?: string | null, options?: { isAlive?: (pid: number) => boolean }): LaneManifest[];
 /** How a running lane differs from the store now. */

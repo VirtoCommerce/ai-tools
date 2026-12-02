@@ -274,6 +274,7 @@ try {
     ]);
     lib = {
       laneSecrets: secretsLib.laneSecrets, readLaneManifests: secretsLib.readLaneManifests, laneDrift: secretsLib.laneDrift,
+      laneRoot: secretsLib.laneRoot ?? ((r) => r),
       fingerprint: secretsLib.fingerprint,
       splitQualifiedName: secretsLib.splitQualifiedName, usesMaster: layers.usesMaster, layered: layers.layered,
       testEnvChoice: resolver.testEnvChoice,
@@ -290,7 +291,8 @@ try {
   }
 
   const lane = toolName.split("__")[1];
-  const manifests = lib.readLaneManifests(ROOT, lane);
+  const lanesAt = lib.laneRoot(ROOT);   // a worktree's lanes run from the main checkout
+  const manifests = lib.readLaneManifests(lanesAt, lane);
   if (!manifests.length) {
     // A placeholder is never a lane name, whatever started the lane.
     const placeholder = values.find((v) => PLACEHOLDER.test(v));
@@ -348,7 +350,7 @@ try {
   const bases = new Set([...registered].map((n) => lib.splitQualifiedName(n, laneEnvs)?.name).filter(Boolean));
   let current;
   try {
-    current = lib.laneSecrets(ROOT, { names: bases }).secrets;
+    current = lib.laneSecrets(lanesAt, { names: bases }).secrets;
   } catch (e) {
     // An unreadable store (malformed, an older format) leaves nothing to compare with — but the master password still
     // goes nowhere this hook cannot confirm (item 5).
