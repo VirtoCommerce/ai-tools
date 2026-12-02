@@ -567,12 +567,13 @@ Store has requireEmailVerification enabled for new registrations (VirtoCommerce.
 [WAIT] form validation settles (no inline field errors)
 [ACT] click the terms/conditions checkbox if present
 [WAIT] checkbox reflects checked state
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the sign-up is submitted
 [ACT] click 'Sign up'
 [WAIT] response settles
 [ASSERT] registration completes: either an email-verification prompt is shown (confirms requireEmailVerification=true — proceed) or an immediate redirect to storefront home (requireEmailVerification=false on this store — mark this case BLOCKED, note the store setting, do not FAIL)
 [SETUP] via REST GET {{BACK_URL}}/api/members?memberId=<contact id resolved from POST /api/members/search {email: 'AGENT-TEST-auth073-$TS_SUFFIX@yopmail.com'}> — capture $CONTACT_ID and its 'status' field as $STATUS_AFTER_REGISTER
 [ASSERT] $STATUS_AFTER_REGISTER = 'Locked' (matches RegisterRequestCommandHandler.ToContact behavior under requireEmailVerification)
-[SETUP] confirm the email via the verification link (retrieve via Admin SPA > Notifications > activity feed > Preview, or REST POST /api/notifications/journal — per testing-checklist.md Prerequisites §3) and navigate to it
+[SETUP] confirm the email via the verification link: read it with npm run email -- link --to AGENT-TEST-auth073-$TS_SUFFIX@yopmail.com --type ConfirmationEmailNotification --match confirm --after mailAfter (link = the whole URL; no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL) and navigate to it
 [WAIT] confirmation completes
 [NAV] {{FRONT_URL}}/sign-in
 [ACT] fill 'Email': 'AGENT-TEST-auth073-$TS_SUFFIX@yopmail.com'
@@ -586,4 +587,4 @@ Store has requireEmailVerification enabled for new registrations (VirtoCommerce.
 [STATE] Contact.Status remains 'Locked' after email confirmation — never reset to 'Approved' {SPEC}
 [STATE] A user in this state, once given any org membership with no per-row status override, is blocked from every org-scoped query (BL-B2B-005) — this is the downstream symptom exercised end-to-end in COMP-E2E-024/025 (011b) and B2C-ORG-040 (006) {BL}","[API] GET /api/members/{contactId} 'status' field = 'Locked' both immediately after registration and after email confirmation (no transition observed)
 [CONSOLE] no uncaught JS errors during registration, confirmation, or login
-[NETWORK] no 4xx/5xx on sign-up, confirm-email, or sign-in requests","Contact.Status resolves to 'Approved' after confirmation (would indicate the defect is already fixed — reconfirm as a PASS, not a failure, if observed); login itself fails after confirmation (a different regression than the one under test); requireEmailVerification is not enabled on this store (mark BLOCKED with that note, not FAIL)","[SAVE] Delete the AGENT-TEST fixture user via Admin SPA (Platform > Security > Users) or REST DELETE {{BACK_URL}}/api/platform/security/users?names=AGENT-TEST-auth073-$TS_SUFFIX@yopmail.com; DELETE {{BACK_URL}}/api/members?ids=$CONTACT_ID",VCST-5281; root_cause + testing-checklist.md conditions #40/#41 | Behavior:auth.signin.password.unverified-email | DataProfile:profile.auth.password-unverified-email,"Draft"
+[NETWORK] no 4xx/5xx on sign-up, confirm-email, or sign-in requests","Contact.Status resolves to 'Approved' after confirmation (would indicate the defect is already fixed — reconfirm as a PASS, not a failure, if observed); login itself fails after confirmation (a different regression than the one under test); requireEmailVerification is not enabled on this store (mark BLOCKED with that note, not FAIL)","[SAVE] Delete the AGENT-TEST fixture user via Admin SPA (Platform > Security > Users) or REST DELETE {{BACK_URL}}/api/platform/security/users?names=AGENT-TEST-auth073-$TS_SUFFIX@yopmail.com; DELETE {{BACK_URL}}/api/members?ids=$CONTACT_ID",VCST-5281; root_cause + testing-checklist.md conditions #40/#41 | Behavior:auth.signin.password.unverified-email | DataProfile:profile.auth.password-unverified-email | Synced: VCST-7087 (2026-12-02),"Draft"

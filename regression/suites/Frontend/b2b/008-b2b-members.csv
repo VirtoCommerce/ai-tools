@@ -373,12 +373,14 @@ or action menus = a REGRESSION of the VCST-5028 fix (fail the case), not an expe
 [WAIT] Invite member dialog opens
 [ACT] Fill invite email field with AGENT-TEST-invite-5028@yopmail.com
 [ACT] Select role Organization employee (org-employee)
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the invite is sent
 [ACT] Click Invite / Send confirm button
 [WAIT] Success toast or dialog close
 [ASSERT] [DOM] Success toast shown; dialog closed
 [ASSERT] [DOM] Invited member email appears in members list row (pending or active)
 --- SCREEN: Invitee Accepts Invite ---
-[NAV] Resolve the invite link from the notification journal (POST {{BACK_URL}}/api/notifications/journal -- newest entry addressed to the invitee)
+[ACT] Read invite link for AGENT-TEST-invite-5028@yopmail.com (npm run email -- link --to AGENT-TEST-invite-5028@yopmail.com --match invitation --after mailAfter): no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
+[CAPTURE] inviteLink = the link of that JSON (its params: userId, email, token, organizationId)
 [NAV] Open the resolved {{FRONT_URL}}/confirm-invitation?userId&email&token&organizationId link
 [ACT] Fill ""First name""
 [ACT] Fill ""Last name"" using letters only -- digits are rejected by validation
@@ -439,7 +441,7 @@ or action menus = a REGRESSION of the VCST-5028 fix (fail the case), not an expe
 [API] After unblock: same search -> TechFlow membership isLocked=false
 [API] After delete: same search -> TechFlow membership of the invited member has status 'Deleted' (the row is still returned; it is not removed)","Invite button absent after TechFlow login (BUG-A: empty permissions[] regression -- BL-B2B-007 mid-journey signal); per-row action menus missing (BUG-A same cause); block action sets global ApplicationUser.LockoutEnd instead of org-scoped lock (BL-AUTH-012 violation -- critical); GET .../locked returns {locked: true} after block action (BL-AUTH-012 regression); unblock does not restore active state; the member row VANISHES after Delete although the user guide says it stays with an Inactive badge; the row shows any badge other than Inactive after Delete or does not survive a reload; the removed member keeps org access (their /company/members renders instead of redirecting to /account/dashboard); success toasts absent after any write action","[SAVE] If blocked: unblock invited AGENT-TEST- member via REST POST {{BACK_URL}}/api/customer/organization-memberships/{{membership_id}}/unlock
 [SAVE] Hard-delete the invited AGENT-TEST- member's TechFlow membership via REST (the storefront Delete only sets status Deleted): POST {{BACK_URL}}/api/customer/organization-memberships/search {userId} -> get membershipId -> DELETE {{BACK_URL}}/api/customer/organization-memberships/{id}
-[SAVE] Restore actor @td(MULTI_ORG_TF_BR.email) TechFlow role to org-maintainer if changed as side effect","VCST-5028; BA-2026-06-15; BL-B2B-005; BL-B2B-007; BL-AUTH-012; Technique: State Transition (invite>active>role-changed>blocked>unblocked>deleted/Inactive); VirtoOZ storefront user guide Company Members; Corrected: 2026-11-12 (row stays Inactive)","Draft"
+[SAVE] Restore actor @td(MULTI_ORG_TF_BR.email) TechFlow role to org-maintainer if changed as side effect",VCST-5028; BA-2026-06-15; BL-B2B-005; BL-B2B-007; BL-AUTH-012; Technique: State Transition (invite>active>role-changed>blocked>unblocked>deleted/Inactive); VirtoOZ storefront user guide Company Members; Corrected: 2026-11-12 (row stays Inactive) | Synced: VCST-7087 (2026-12-02),"Draft"
 "B2C-MBR-024","Members List Roles Column Shows Merged Org-Level, Membership, and Global Roles","B2C Features > Members > Roles Display","High","BL-B2B-005","","[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:TECHFLOW_ADMIN]
 TechFlow org admin logged in. @td(MULTI_ORG_TF_BR.email) is a TechFlow member holding an org-maintainer membership role. VCST-5239 (PR #2354, useOrganizationContacts.ts) merges rolesInOrganization + securityAccounts.roles into one comma-joined, deduped display.","url={{FRONT_URL}},org_user={{ORG_USER_EMAIL}},org_password={{ORG_USER_PASSWORD}},target_member_email=@td(MULTI_ORG_TF_BR.email)","1. [NAV] Navigate to {{FRONT_URL}}/sign-in
