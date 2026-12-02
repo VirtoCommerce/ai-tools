@@ -52,6 +52,8 @@ export class EmailContentRedacted extends Error {
       + 'Set EMAIL_SOURCE=mailbox, MAILBOX_KIND and MAILBOX_URL in .env.<env> (see .claude/knowledge/execution/reading-email.md).');
     this.name = 'EmailContentRedacted';
     this.journalId = row?.id ?? null;
+    this.type = row?.notificationType ?? null;
+    this.status = row?.status ?? null;
   }
 }
 

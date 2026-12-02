@@ -13,7 +13,7 @@
  *   npm run email -- body   --to <email> [--type ...] [--html] [...]
  *   npm run email -- record --to <email> [--type ...] [--after <ISO>]     journal METADATA only (no body)
  *
- * Prints ONE JSON object on stdout. Exit 0 found · 1 nothing arrived before the timeout · 2 usage/config error
+ * Prints ONE JSON object on stdout, on every exit but a usage error. Exit 0 found · 1 nothing arrived before the timeout · 2 usage/config error
  * · 3 the journal redacts content on this stand (EMAIL_SOURCE=journal on Notifications >= 3.1022.0).
  * An admin token is minted only when the source or `--type` needs the journal (VC_ADMIN_TOKEN is used as-is when set).
  */
@@ -74,6 +74,10 @@ try {
   console.log(JSON.stringify({ found: true, ...meta, ...(verb === 'body' ? {} : { textLength: (text || '').length }) }, null, 2));
   process.exit(0);
 } catch (e) {
-  if (e instanceof EmailContentRedacted) fail(3, e.message);
+  if (e instanceof EmailContentRedacted) {
+    // The case records this JSON as its BLOCKED evidence: the stand redacts, and the env reads the journal.
+    console.log(JSON.stringify({ found: false, redacted: true, source, to, type, after, journalId: e.journalId, journalType: e.type, journalStatus: e.status, reason: e.message }, null, 2));
+    fail(3, e.message);
+  }
   fail(2, e.message);
 }
