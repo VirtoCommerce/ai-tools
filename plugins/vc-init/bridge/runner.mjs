@@ -16,6 +16,7 @@
  */
 import { existsSync, realpathSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ok = () => ({ ok: true, reason: "" });
 const no = (reason) => ({ ok: false, reason });
@@ -67,11 +68,14 @@ const real = (p) => {
   }
 };
 
+/** This install's profile-set.mjs — the path the setup command names, so it runs as printed. */
+export const PROFILE_SET = fileURLToPath(new URL("../skills/project-init/profile-set.mjs", import.meta.url));
+
 /**
- * The one command that gives a project without vc-test a runner: vc-init's profile-set.mjs writes the test block's
- * environment and the folder it may run files from (`<vc-init>`: the vc-init install, `claude plugin list --json`).
+ * The one command that gives a project without vc-test a runner, run in the project folder: vc-init's profile-set.mjs
+ * writes the test block's environment and the folder it may run files from. `<env>` is replaced where the env is known.
  */
-export const RUNNER_SETUP = `node <vc-init>/skills/project-init/profile-set.mjs --merge 'test={"environments":{"<env>":{"writable":false}},"scriptRoots":["scripts"]}'`;
+export const RUNNER_SETUP = `node "${PROFILE_SET}" --merge 'test={"environments":{"<env>":{"writable":false}},"scriptRoots":["scripts"]}' (in the project folder)`;
 
 /**
  * Every file the command runs must exist and lie inside one of the profile's `test.scriptRoots`

@@ -598,7 +598,9 @@ function Test-PinnedModules {
         foreach ($mod in $s.Modules) {
           $id = $mod.Id; $ver = $mod.Version
           # A PR module pinned by BlobName alone ("{Id}_{Version}.zip", gen-manifest.mjs §4) carries no Id/Version.
-          if ((-not $id -or -not $ver) -and $mod.BlobName -match '^(?<id>[^_]+)_(?<ver>\d[^/]*?)\.zip$') {
+          # Match the file name only: a folder in front of it is not part of the Id.
+          $blobFile = if ($mod.BlobName) { ([string]$mod.BlobName -split '[\\/]')[-1] } else { "" }
+          if ((-not $id -or -not $ver) -and $blobFile -match '^(?<id>[^_]+)_(?<ver>\d.*)\.zip$') {
             if (-not $id) { $id = $Matches.id }; if (-not $ver) { $ver = $Matches.ver }
           }
           if ($id -and $ver) { $expect += @("--expect-module", "$id=$ver") }

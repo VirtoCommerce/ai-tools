@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
-import { launchFirst, unavailableReply } from "./lane-launch.mjs";
+import { launchFirst, startTimeout, unavailableReply } from "./lane-launch.mjs";
 
 /** A fake child: `script(child, input)` decides what it does with what it is sent. */
 function fakeSpawn(scripts, log) {
@@ -89,4 +89,32 @@ test("when the lane that answered exits, the bridge lets go of stdin, so it exit
   assert.equal(await run, 0);
   assert.equal(stdin.listenerCount("data"), 0, "no stdin listener keeps the process alive");
   assert.ok(stdin.destroyed);
+});
+
+test("a candidate that never answers is killed after the start timeout and the next one runs", async () => {
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const killed = [];
+  const hang = (child) => { child.kill = (sig) => { killed.push(sig); if (!child.done) { child.done = true; setImmediate(() => child.emit("close", null)); } }; };
+  const said = [];
+  const run = launchFirst([{ label: "all", command: "x", args: [] }, { label: "qa", command: "x", args: [] }],
+    { spawnFn: fakeSpawn([hang, answer], []), stdin, stdout, stderr: new PassThrough(), say: (m) => said.push(m), startTimeoutMs: 30 });
+  stdin.write('{"jsonrpc":"2.0","id":1,"method":"initialize"}\n');
+  assert.equal(await run, 0);
+  assert.deepEqual(killed.slice(0, 1), ["SIGTERM"]);
+  assert.match(said.join(" "), /qa started instead.*all did not answer within 0 s/);
+  assert.equal(startTimeout(undefined), 180000);
+  assert.equal(startTimeout("0"), 0);
+  assert.equal(startTimeout("abc"), 180000);
+});
+
+test("once the client has closed stdin, no further candidate is started", async () => {
+  const stdin = new PassThrough();
+  let spawned = 0;
+  const spawnFn = (...a) => { spawned++; return fakeSpawn([die("secret not set")], [])(...a); };
+  const run = launchFirst([{ label: "all", command: "x", args: [] }, { label: "qa", command: "x", args: [] }],
+    { spawnFn, stdin, stdout: new PassThrough(), stderr: new PassThrough() });
+  stdin.end();
+  assert.equal(await run, 0);
+  assert.equal(spawned, 1);
 });

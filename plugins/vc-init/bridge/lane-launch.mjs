@@ -9,6 +9,8 @@
  *   - tries the candidates in order (bridge/run.mjs: every env's server first, then the current env's). The client's
  *     first messages are kept until a candidate answers, and replayed to the next one when it dies first — a server
  *     that ends before writing a byte to stdout never started (vc-secrets resolves secrets before it spawns anything);
+ *   - a candidate silent for VC_LANE_START_TIMEOUT_S (default 180 s: npx's first install fits) is killed and counts as
+ *     not started; once the client has closed stdin, no further candidate is started;
  *   - once a candidate has answered, it is the lane: stdin and stdout go straight through, and its exit code is ours;
  *   - when none answers, it serves a minimal MCP server itself: `initialize` succeeds, and the only tool,
  *     `lane_unavailable`, says what failed (the candidates' own error lines: a secret not set, a declaration not
@@ -19,6 +21,12 @@
 import { spawn } from "node:child_process";
 
 const REASON_CAP = 1500;
+
+/** How long a candidate may take to answer — npx's first install included: VC_LANE_START_TIMEOUT_S (default 180, 0 = no limit). */
+export function startTimeout(value = process.env.VC_LANE_START_TIMEOUT_S) {
+  const n = Number(value);
+  return value === undefined || value === "" || !Number.isFinite(n) || n < 0 ? 180_000 : n * 1000;
+}
 
 /** The last error lines of a candidate's stderr, for the reason. Pure. */
 export function stderrReason(text, cap = 600) {
@@ -87,7 +95,7 @@ export function serveUnavailable(reason, { pending = [], stdin = process.stdin, 
  * @param {{ spawnFn?: Function, stdin?: any, stdout?: any, stderr?: any, say?: (m: string) => void, hint?: string }} [io]
  * @returns {Promise<number>}  the exit code
  */
-export function launchFirst(candidates, { spawnFn = spawn, stdin = process.stdin, stdout = process.stdout, stderr = process.stderr, say = () => {}, hint = "" } = {}) {
+export function launchFirst(candidates, { spawnFn = spawn, stdin = process.stdin, stdout = process.stdout, stderr = process.stderr, say = () => {}, hint = "", startTimeoutMs = startTimeout() } = {}) {
   return new Promise((done) => {
     const pending = [];
     const reasons = [];
@@ -136,6 +144,16 @@ export function launchFirst(candidates, { spawnFn = spawn, stdin = process.stdin
         return;
       }
       child.stdin.on("error", () => { /* the child went away; its exit decides what happens next */ });
+      // A candidate that neither answers nor exits (a pinentry dialog nobody sees, a hung Key Vault read) is given up on.
+      let timedOut = false;
+      const proc = child;
+      const timer = startTimeoutMs > 0 ? setTimeout(() => {
+        if (committed) return;
+        timedOut = true;
+        try { proc.kill("SIGTERM"); } catch { /* already gone */ }
+        setTimeout(() => { try { proc.kill("SIGKILL"); } catch { /* already gone */ } }, 5000).unref?.();
+      }, startTimeoutMs) : null;
+      timer?.unref?.();
       for (const c2 of pending) child.stdin.write(c2);
       if (stdinEnded) child.stdin.end();
       child.stderr.on("data", (d) => {
@@ -145,6 +163,7 @@ export function launchFirst(candidates, { spawnFn = spawn, stdin = process.stdin
       child.stdout.on("data", (d) => {
         if (!committed) {
           committed = true;
+          if (timer) clearTimeout(timer);
           pending.length = 0;
           if (i > 0) say(`${c.label} started instead (${reasons.join(" ")})`);
         }
@@ -161,9 +180,13 @@ export function launchFirst(candidates, { spawnFn = spawn, stdin = process.stdin
           finish(code ?? 0);
           return;
         }
-        reasons.push(`${c.label} did not start${errText ? `: ${stderrReason(errText)}` : ` (exit ${code})`}.`);
+        if (timer) clearTimeout(timer);
+        reasons.push(timedOut
+          ? `${c.label} did not answer within ${Math.round(startTimeoutMs / 1000)} s (VC_LANE_START_TIMEOUT_S)${errText ? `: ${stderrReason(errText)}` : ""}.`
+          : `${c.label} did not start${errText ? `: ${stderrReason(errText)}` : ` (exit ${code})`}.`);
         child = null;
-        next(i + 1);
+        // The client has gone: starting the next server would only launch a browser nobody reads.
+        next(stdinEnded ? candidates.length : i + 1);
       });
     };
     next(0);

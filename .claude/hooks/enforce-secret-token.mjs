@@ -274,6 +274,7 @@ try {
     ]);
     lib = {
       laneSecrets: secretsLib.laneSecrets, readLaneManifests: secretsLib.readLaneManifests, laneDrift: secretsLib.laneDrift,
+      fingerprint: secretsLib.fingerprint,
       splitQualifiedName: secretsLib.splitQualifiedName, usesMaster: layers.usesMaster, layered: layers.layered,
       testEnvChoice: resolver.testEnvChoice,
     };
@@ -323,6 +324,21 @@ try {
         `Run npm run creds:migrate (it points .mcp.json's playwright-* lanes at the launcher), then ${RECONNECT}.` }));
     }
     process.exit(0);
+  }
+  // A plaintext value of a password the lane holds (item 2) — checked against the manifests' fingerprints, so a value
+  // the lane took from vc-secrets (the vc-init bridge), which the store below never sees, is caught too.
+  for (const v of values) {
+    if (!v || KEY_SHAPED.test(v.trim())) continue;
+    for (const m of manifests) {
+      const hit = Object.entries(m.names).find(([, fp]) => fp === lib.fingerprint(m.salt, v));
+      if (hit) {
+        process.stdout.write(JSON.stringify({ decision: "block", reason: contract(
+          `BLOCKED: that is the PLAINTEXT value of ${hit[0]}.\n` +
+          "Typing it directly puts the credential in the transcript — which is exactly\n" +
+          `what the lane's names exist to prevent. Type the name ${hit[0]} instead.`, { envs: m.envs }) }));
+        process.exit(0);
+      }
+    }
   }
   // Several sessions may run this lane at once: a name is held when any of them holds it, and stale only when every
   // one that holds it holds an old value.
