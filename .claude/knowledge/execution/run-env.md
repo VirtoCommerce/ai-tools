@@ -100,7 +100,9 @@ and the password form — `MASTER_PASSWORD` in every password field on a master 
 (`ORG_USER_PASSWORD_VCPTCORE_DEV`) otherwise ([`browser-lanes.md`](browser-lanes.md) §Browser login secrets). A
 `⚠ passwords` or `⚠ lanes` line from `env:use` means a sign-in on this env would type an old password, or none: fix
 it (`npm run creds:check`; add the account to `test-accounts.local.json` or seed it; reconnect the `playwright-*`
-servers) before any browser lane starts.
+servers) before any browser lane starts. A lane started from vc-secrets (`node $VC_RUN playwright <lane>`) holds every
+declared env's `NAME_<ENV>` only from vc-init 0.11.0 and a `/project-init --check` + `vc-secrets trust` after it; before
+that it holds the env `.env.test-env` named when it started.
 
 ## Limits
 

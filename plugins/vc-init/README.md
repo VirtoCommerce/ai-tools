@@ -99,8 +99,13 @@ storefront users:
   passwords and never a token, only for an env the profile's `test` block lists and only on files inside its
   `scriptRoots` (`bridge/runner.mjs`); `runner plugin <name>` starts one of vc-test's own scripts by name
   (`RUNNER_PLUGIN_SCRIPTS`, from the trusted install — F6's `deployed`). A lane also reads the passwords of the roles kept in the store for its
-  env, so a mixed setup needs no generated file. One declaration per env means an env whose passwords are not stored yet
-  breaks only itself, and switching `TEST_ENV` asks for no new trust.
+  env, so a mixed setup needs no generated file. With more than one env, `playwright-<lane>.all-envs` holds every env's
+  passwords as `NAME_<ENV>`, so a session may switch env with no restart; the outer side tries it first and then the
+  current env's server (`bridge/lane-launch.mjs`), so an env whose passwords are not stored yet breaks only itself. When
+  no server starts, the lane answers with one tool, `lane_unavailable`, that names the reason (a secret not set, a
+  locked gpg agent, a declaration not trusted). Each lane leaves `.vc-fix/lanes/<lane>-<pid>.json` (names and salted
+  fingerprints, never a value) for a project hook to read. A project without vc-test gives the runner its folders with
+  `profile-set.mjs --merge 'test=…'` (`RUNNER_SETUP` in `bridge/runner.mjs`; `/project-init` names it at the end).
 
 **The lane HAR keeps no password.** The lane masks a typed password in its responses, but its `recordHar`
 captures the sign-in request's body (`POST /api/platform/security/login`, `POST /connect/token`). Either
