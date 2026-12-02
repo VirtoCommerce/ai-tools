@@ -23,7 +23,7 @@ Observed on vcptcore_qa1: kb `KB-1414B5EB`.
 | `EMAIL_SOURCE` (`.env.<env>`, default in `.env.defaults`) | Reads | Use on |
 |---|---|---|
 | `journal` | the journal body | stands below Notifications 3.1022.0 / 3.1018.3. On a redacted row the helper **throws `EmailContentRedacted`** (CLI exit 3) instead of waiting out its timeout |
-| `mailbox` | the Mailpit API at `MAILBOX_URL`; Basic auth from `MAILBOX_USER` / `MAILBOX_PASSWORD` (`.env.local` or vc-secrets); `MAILBOX_QUERY` adds Mailpit search terms (e.g. a tag on a shared sink) | a stand whose SMTP sends to that mailbox |
+| `mailbox` | a test mailbox's API: `MAILBOX_KIND` names the adapter (`MAILBOX_KINDS` in `email-inbox.mjs`; today `mailpit`), `MAILBOX_URL` its API, Basic auth from `MAILBOX_USER` / `MAILBOX_PASSWORD` (`.env.local` or vc-secrets), `MAILBOX_QUERY` extra search terms in the sink's own syntax (e.g. a tag on a shared sink) | a stand whose SMTP sends to that mailbox |
 
 With an admin token and a `--type`, the mailbox backend first asks the journal's **metadata** which
 notification it is (recipient + type + after → subject, createdDate, status, sendDate). It waits until that row
@@ -32,6 +32,8 @@ so a second code sent seconds later cannot hand back the first one's mail. Two s
 recipient are not told apart: space them, or read each before triggering the next. So no subject text is written into our code, and
 `id` stays the journal row id a case keeps in its already-read list. Without a token: the newest message to
 the recipient after `--after`.
+
+**Any test mailbox works once it has an adapter** — a `search` and a `fetch` returning one shape (`MAILBOX_ADAPTERS`). A new sink is a new adapter, checked against the real sink before a case relies on it; cases and callers never change.
 
 A sink the stand sends to takes **every** recipient, `@example.com` included: test accounts keep their
 addresses. A public disposable inbox (yopmail and the like) is not a sink: it needs the stand to deliver to the

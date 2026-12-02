@@ -9,8 +9,10 @@
  * Source, per env (`.env.<env>`, never hardcoded here):
  *   EMAIL_SOURCE=journal   the body from POST /api/notifications/journal — stands below 3.1022.0. A redacted row
  *                          THROWS EmailContentRedacted (it never waits out the timeout on a body that cannot hold it).
- *   EMAIL_SOURCE=mailbox   a Mailpit API at MAILBOX_URL (Basic auth from MAILBOX_USER / MAILBOX_PASSWORD when set;
- *                          MAILBOX_QUERY = extra Mailpit search terms, e.g. `tag:<stand>` on a shared sink).
+ *   EMAIL_SOURCE=mailbox   a test mailbox the stand's SMTP sends to. MAILBOX_KIND names its adapter (one of
+ *                          MAILBOX_KINDS below — any sink works once it has an adapter: search + fetch, nothing
+ *                          else), MAILBOX_URL its API, MAILBOX_USER / MAILBOX_PASSWORD its Basic auth when set,
+ *                          MAILBOX_QUERY extra search terms in the sink's own syntax (e.g. a tag on a shared sink).
  *                          With an admin `api` and a `type`, the journal's METADATA picks the notification (its
  *                          subject, createdDate, status, sendDate): only a row with status Sent is looked for, and the
  *                          mailbox message is the one to that recipient with that subject received closest to its
@@ -44,7 +46,7 @@ export class EmailContentRedacted extends Error {
   constructor(row) {
     super(`the notification journal redacts message content on this stand (row ${row?.id}, ${row?.notificationType}: `
       + `body "${String(row?.body || '').slice(0, 40)}…") — a code or link is readable only from a test mailbox. `
-      + 'Set EMAIL_SOURCE=mailbox and MAILBOX_URL in .env.<env> (see .claude/knowledge/execution/reading-email.md).');
+      + 'Set EMAIL_SOURCE=mailbox, MAILBOX_KIND and MAILBOX_URL in .env.<env> (see .claude/knowledge/execution/reading-email.md).');
     this.name = 'EmailContentRedacted';
     this.journalId = row?.id ?? null;
   }
@@ -114,14 +116,14 @@ export function pickMailboxMessage(messages, { to, subject = null, notBefore = -
   const e = lc(to);
   const ex = new Set(excludeIds);
   const hits = (messages || [])
-    .filter((m) => (m.To || []).some((a) => lc(a?.Address) === e))
-    .filter((m) => subject == null || sameSubject(m.Subject, subject))
-    .filter((m) => !ex.has(m.ID) && serverTime(m.Created) >= notBefore);
-  const key = near == null ? (m) => -serverTime(m.Created) : (m) => Math.abs(serverTime(m.Created) - near);
+    .filter((m) => (m.to || []).some((a) => lc(a) === e))
+    .filter((m) => subject == null || sameSubject(m.subject, subject))
+    .filter((m) => !ex.has(m.id) && serverTime(m.receivedAt) >= notBefore);
+  const key = near == null ? (m) => -serverTime(m.receivedAt) : (m) => Math.abs(serverTime(m.receivedAt) - near);
   return hits.sort((a, b) => key(a) - key(b))[0] || null;
 }
 
-/** A Mailpit search query: recipient, exact subject when known, and the env's extra terms. */
+/** A Mailpit search query (its search syntax; used by the mailpit adapter): recipient, exact subject when known, and the env's extra terms. */
 export function mailboxQuery({ to, subject = null, extra = '' }) {
   const q = (s) => `"${String(s).replace(/"/g, ' ').replace(/\s+/g, ' ').trim()}"`;
   return [`to:${q(to)}`, subject ? `subject:${q(subject)}` : '', String(extra || '').trim()].filter(Boolean).join(' ');
@@ -134,6 +136,26 @@ export function emailSourceOf(env = process.env) {
   return s;
 }
 
+/* ── mailbox adapters: one per sink kind, all returning the same shape ────────────
+ * search({ to, subject }) → [{ id, to: [address], subject, receivedAt }]   (the sink may over-match; we filter)
+ * fetch(id)              → { to: [address], subject, html, text }
+ * Add a sink = add an entry here. Never build a case or a caller around one sink's fields.
+ */
+export const MAILBOX_ADAPTERS = Object.freeze({
+  /** Mailpit REST API v1 (https://mailpit.axllent.org/docs/api-v1/). */
+  mailpit: ({ get, env }) => ({
+    async search({ to, subject }) {
+      const r = await get(`/api/v1/search?query=${encodeURIComponent(mailboxQuery({ to, subject, extra: env.MAILBOX_QUERY }))}&limit=50`);
+      return (r?.messages || r?.Messages || []).map((m) => ({ id: m.ID, to: (m.To || []).map((a) => a?.Address), subject: m.Subject, receivedAt: m.Created }));
+    },
+    async fetch(id) {
+      const m = await get(`/api/v1/message/${encodeURIComponent(id)}`);
+      return { to: (m.To || []).map((a) => a?.Address), subject: m.Subject, html: m.HTML || '', text: m.Text || '' };
+    },
+  }),
+});
+export const MAILBOX_KINDS = Object.freeze(Object.keys(MAILBOX_ADAPTERS));
+
 /* ── the reader ───────────────────────────────────────────────────────────── */
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -141,7 +163,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export function createEmailReader({ api = null, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const source = emailSourceOf(env);
   const mailboxUrl = String(env.MAILBOX_URL || '').replace(/\/+$/, '');
-  if (source === 'mailbox' && !mailboxUrl) throw new Error('EMAIL_SOURCE=mailbox but MAILBOX_URL is not set for this env (.env.<env>)');
+  const kind = lc(env.MAILBOX_KIND);
+  if (source === 'mailbox') {
+    if (!MAILBOX_KINDS.includes(kind)) throw new Error(`EMAIL_SOURCE=mailbox needs MAILBOX_KIND in .env.<env>, one of ${MAILBOX_KINDS.join(', ')} (got "${env.MAILBOX_KIND ?? ''}"); another sink = a new adapter in MAILBOX_ADAPTERS`);
+    if (!mailboxUrl) throw new Error('EMAIL_SOURCE=mailbox but MAILBOX_URL is not set for this env (.env.<env>)');
+  }
   const mailboxHeaders = env.MAILBOX_USER
     ? { Authorization: `Basic ${Buffer.from(`${env.MAILBOX_USER}:${env.MAILBOX_PASSWORD || ''}`).toString('base64')}` }
     : {};
@@ -159,10 +185,7 @@ export function createEmailReader({ api = null, env = process.env, fetchImpl = g
     if (!res.ok) throw new Error(`mailbox GET ${path.split('?')[0]} → ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
     return res.json();
   }
-  async function mailboxSearch(query, limit = 50) {
-    const r = await mailboxGet(`/api/v1/search?query=${encodeURIComponent(query)}&limit=${limit}`);
-    return r?.messages || r?.Messages || [];
-  }
+  const mailbox = source === 'mailbox' ? MAILBOX_ADAPTERS[kind]({ get: mailboxGet, env }) : null;
 
   const journalMeta = (row) => row && ({
     journalId: row.id, type: row.notificationType, status: row.status, to: row.to, subject: row.subject,
@@ -191,13 +214,13 @@ export function createEmailReader({ api = null, env = process.env, fetchImpl = g
     const since = meta ? serverTime(meta.createdDate) - SINK_SKEW_MS : a == null ? -Infinity : a - CLOCK_SKEW_MS;
     const near = meta?.sendDate ? serverTime(meta.sendDate) : null;
     const subject = meta?.subject ?? null;
-    const hit = pickMailboxMessage(await mailboxSearch(mailboxQuery({ to, subject, extra: env.MAILBOX_QUERY })), { to, subject, notBefore: since, near, excludeIds });
+    const hit = pickMailboxMessage(await mailbox.search({ to, subject }), { to, subject, notBefore: since, near, excludeIds });
     if (!hit) return null;
-    const full = await mailboxGet(`/api/v1/message/${encodeURIComponent(hit.ID)}`);
+    const full = await mailbox.fetch(hit.id);
     return {
       ...(meta || { journalId: null, type: type ?? null, status: null, createdDate: null }),
-      to: (full.To || []).map((a) => a.Address).join(';'), subject: full.Subject,
-      html: full.HTML || '', text: full.Text || '', receivedAt: hit.Created, mailboxId: hit.ID,
+      to: (full.to || []).join(';'), subject: full.subject,
+      html: full.html || '', text: full.text || '', receivedAt: hit.receivedAt, mailboxId: hit.id,
     };
   }
 
