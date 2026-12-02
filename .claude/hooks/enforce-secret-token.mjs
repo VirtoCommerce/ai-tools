@@ -31,7 +31,7 @@
 //      project root.
 //   7. A lane that left no manifest: it holds no store password — `npm run creds:migrate` points .mcp.json at the
 //      launcher. The vc-init bridge (`node $VC_RUN playwright <lane>`, passwords from vc-secrets) writes the same
-//      manifest since vc-init 0.10.1 (plugins/vc-init/bridge/playwright-mcp.mjs writeLaneManifest). TRANSITION: while
+//      manifest since vc-init 0.11.0 (plugins/vc-init/bridge/playwright-mcp.mjs writeLaneManifest). TRANSITION: while
 //      .mcp.json still starts the lane with a `--secrets` file (not migrated yet) or through an older bridge, the lane
 //      types from its own source, so the name is let through with a warning — except MASTER_PASSWORD on a stand not
 //      confirmed as a master stand.
@@ -48,7 +48,7 @@ const RECONNECT = "reconnect the playwright-* lanes in /mcp (never while a run h
 
 /** How .mcp.json starts `lane` when it leaves no manifest: "legacy" — with a `--secrets` file (or
  *  PLAYWRIGHT_MCP_SECRETS_FILE); "bridge" — through the vc-init bridge (`node $VC_RUN playwright <lane>`), whose
- *  passwords come from vc-secrets and which writes a manifest only since vc-init 0.10.1; else null. */
+ *  passwords come from vc-secrets and which writes a manifest only since vc-init 0.11.0; else null. */
 function unmanifestedLaneKind(lane) {
   try {
     const s = JSON.parse(readFileSync(`${ROOT}/.mcp.json`, "utf8")).mcpServers?.[lane];
@@ -301,7 +301,7 @@ try {
     const kind = named ? unmanifestedLaneKind(lane) : null;
     if (kind) {
       // TRANSITION: a lane .mcp.json still starts with a `--secrets` file (no `npm run creds:migrate` yet), or through
-      // a vc-init bridge older than 0.10.1 (no manifest), holds its names itself, so a sign-in works — let it through
+      // a vc-init bridge older than 0.11.0 (no manifest), holds its names itself, so a sign-in works — let it through
       // with a nudge. Only the master password stays guarded.
       if (values.some((v) => v.trim() === MASTER_NAME)) {
         const stand = sessionStand({ lib });
@@ -313,7 +313,7 @@ try {
       process.stdout.write(JSON.stringify({ systemMessage: kind === "legacy"
         ? `${lane} still reads a --secrets file (the old setup). Sign-ins work for now; move to test-accounts.local.json: ` +
           "npm run creds:migrate, then npm run creds:migrate -- --apply, then restart Claude Code."
-        : `${lane} runs through the vc-init bridge, which leaves no manifest before vc-init 0.10.1, so this hook cannot check "${named}" ` +
+        : `${lane} runs through the vc-init bridge, which leaves no manifest before vc-init 0.11.0, so this hook cannot check "${named}" ` +
           "against what the lane holds. A miss is typed literally — confirm fill(process.env['NAME']) in the response. Update vc-init, then restart Claude Code." }));
       process.exit(0);
     }

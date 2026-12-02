@@ -29,7 +29,7 @@ test-user passwords — from `test-accounts.local.json` (or vc-secrets) — so t
 - Type the password's NAME with the env under test into the password field — `browser_type` with
   `text: "ADMIN_PASSWORD_<ENV>"` (e.g. `ADMIN_PASSWORD_QA`; or `USER_PASSWORD_<ENV>`, or another
   `*_PASSWORD` the project declares). Every lane knows this form — a lane started for one env from
-  vc-secrets too (vc-init ≥ 0.10.1). The bare name (`ADMIN_PASSWORD`) works only on a project with one
+  vc-secrets too (vc-init ≥ 0.11.0). The bare name (`ADMIN_PASSWORD`) works only on a project with one
   env, or on such a vc-secrets lane. On a master stand, `MASTER_PASSWORD`. The lane types the value and
   masks it in every response.
 - Never type `{{ADMIN_PASSWORD}}`, `$ADMIN_PASSWORD` or the value itself, never read a password
