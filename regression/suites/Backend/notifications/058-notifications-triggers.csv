@@ -657,47 +657,61 @@ HOLD: the all-or-nothing outcome of a mixed batch is OBSERVED (KB-F8E5F779), not
 [COUNT] after equals before - the in-window id was not resent either {OBSERVED} (KB-F8E5F779; HOLD, see Preconditions)
 [STATUS] the control resend of heldId alone answers 200 - the held id was a valid resend, so the batch refusal is the gone id's doing {OBSERVED} (KB-F8E5F779)","[NETWORK] no 5xx on any resend
 [API] the 409 response names only the gone id","The batch answering 200 and resending the held id while skipping the gone one (partial success - a decision for the PO, see HOLD); a 409 naming heldId; a 500; the control answering anything but 200 (the case set up no valid held id)","DELETE {{BACK_URL}}/api/platform/security/users?names=<userEmail> with the admin Bearer token to remove the disposable user; the journal rows stay (journal retention is 396 days), nothing else to remove","VCST-7087 AC9 · KB-F8E5F779 · KB-9772B388 · HOLD: all-or-nothing awaiting PO confirmation (KB-F8E5F779) · Docs: BL-NOTIF-008 source (vc-module-notification README, Notifications 3.1022.0 / 3.1018.3 notes; the published platform user guide does not describe it yet) · Archetype:LIFECYCLE · Technique:EG · Fixed: REG-2026-12-02-1707 (2026-12-02)",Draft
-NOTIF-088,"Both admin UIs - the notification journal has no ""Search in body"" filter and no body preview, while status, date and type filters and the template preview still work","Notifications > Journal (content isolation, VCST-7087)",Medium,BL-NOTIF-008,,"GATE: needs VirtoCommerce.Notifications >= 3.1022.0 (or >= 3.1018.3 on the 3.1018 line; check GET /api/platform/modules). On an older stand mark BLOCKED (env/deploy), never FAIL.
+NOTIF-088,"Both admin UIs - the notification journal has no ""Search in body"" filter and no body preview, while the list filters and the template preview still work","Notifications > Journal (content isolation, VCST-7087)",Medium,BL-NOTIF-008,,"GATE: needs VirtoCommerce.Notifications >= 3.1022.0 (or >= 3.1018.3 on the 3.1018 line; check GET /api/platform/modules). On an older stand mark BLOCKED (env/deploy), never FAIL.
 Admin signed in at {{BACK_URL}} (the AngularJS admin) and at {{BACK_URL}}/apps/admin-shell/ (the new Admin Shell) with notification management permissions; at least one journal row exists (any recent notification), so the list, its filters and a details view are reachable. Admin password is typed by NAME in the lane (.claude/rules/vc-browser.md).
-Labels of the new Admin Shell journal screen are {OBSERVED} on the first run: the case names what the ticket names (""Search in body"", Body card, Preview command) and the filters by their role; a label that differs is a CHANGED label for the author, not a product failure.","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","--- SCREEN: AngularJS admin - Notification log ---
+Labels are {OBSERVED} (REG-2026-12-02-1727, vcptcore_qa1). AngularJS admin: More > Notifications > 'Notification activity feed' (details blade 'Notification Info'; the email types list is 'Notification list' with a 'Templates' widget); its filters are 'Status' (All/Success/Processing/Error) and 'Date' (default 'Last 24 hours') only - the list has no type filter. Admin Shell: Settings > Notifications > 'Notification activity' (toolbar: Refresh, Resend, Search, Filters; the Filters dialog has 'Notification' (type), 'Status' and 'Created' (date)). The case names the ticket's own words (""Search in body"", Body card, Preview command) for the AC16/AC17 checks; a label that differs on a later build is a CHANGED label for the author, not a product failure.","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","--- SCREEN: AngularJS admin - Notification activity feed ---
 [NAV] {{BACK_URL}}
 [WAIT] the Admin workspace loads
-[ACT] open 'Notifications' in the Admin main menu
+[ACT] click 'More' in the Admin main menu
+[WAIT] the More menu is shown
+[ACT] click 'Notifications' in the More menu
 [WAIT] the Notifications blade is shown
-[ACT] click 'Notification log' in the Notifications blade
-[WAIT] the Notification log blade loaded with its entries listed
+[ACT] click 'Notification activity feed' in the Notifications blade
+[WAIT] the Notification activity feed blade loaded with its entries listed
 [ACT] list every control of the list toolbar
-[ACT] select one status in the status filter that rows have
+[ACT] select one status ('Success', 'Processing' or 'Error') in the 'Status' filter that rows have
 [WAIT] the list shows only rows of that status
-[ACT] clear the status filter
+[ACT] select 'All' in the 'Status' filter
 [WAIT] the list shows its entries again
 [ACT] open the newest log entry
-[WAIT] the notification details ('Notification info' blade) are shown
+[WAIT] the notification details ('Notification Info' blade) are shown
 [ACT] list every command of the details blade toolbar
+[ACT] list every field of the details blade
 [NAV] {{BACK_URL}}/#!/workspace/notifications
 [WAIT] Notifications list blade loaded
-[ACT] select any email notification type row in the list
+[ACT] select any email notification type row in the 'Notification list'
 [WAIT] the notification type blade opens
-[ACT] select a template row in that blade
+[ACT] click the 'Templates' widget in that blade
+[WAIT] the templates list opens
+[ACT] select a template row in that list
 [WAIT] the '...: Template' blade opens
 [ACT] open the 'Preview' tab
 --- SCREEN: Admin Shell - notification journal ---
 [NAV] {{BACK_URL}}/apps/admin-shell/
 [WAIT] the Admin Shell workspace loads
-[ACT] open 'Notifications' in the Admin Shell menu
+[ACT] click 'Settings' in the Admin Shell menu
+[WAIT] the Settings menu is shown
+[ACT] click 'Notifications' in the Settings menu
+[WAIT] 'Notification activity' is listed under Notifications
+[ACT] click 'Notification activity'
 [WAIT] the journal list is loaded with its entries listed
 [ACT] list every control of the list toolbar
-[ACT] select one status in the status filter that rows have
+[ACT] click 'Filters' in the list toolbar
+[WAIT] the Filters dialog is shown
+[ACT] list every filter of the Filters dialog
+[ACT] select one status in the 'Status' filter that rows have
 [WAIT] the list shows only rows of that status
-[ACT] clear the status filter
+[ACT] clear the filters
 [WAIT] the list shows its entries again
 [ACT] open the newest journal entry
-[WAIT] the notification details are shown","[COUNT] the number of controls labelled ""Search in body"" in the AngularJS Notification log list equals 0 {SPEC} (VCST-7087 AC16)
-[DOM] the status, date and type filters of the AngularJS list are still visible, and selecting a status leaves only rows of that status {SPEC} (VCST-7087 AC16)
+[WAIT] the notification details are shown
+[ACT] list every field of the details view
+[ACT] list every card of the details view","[COUNT] the number of controls labelled ""Search in body"" in the AngularJS Notification log list equals 0 {SPEC} (VCST-7087 AC16)
+[DOM] the 'Status' and 'Date' filters of the AngularJS list are still visible, and selecting a status leaves only rows of that status {SPEC} (VCST-7087 AC16); the list has no type filter {OBSERVED} (REG-2026-12-02-1727)
 [COUNT] the number of commands labelled 'Preview' in the AngularJS 'Notification info' blade toolbar equals 0 {SPEC} (VCST-7087 AC17)
-[DOM] the AngularJS details blade shows the entry's type, recipient, subject and status as visible fields, and no message body is present {OBSERVED} (KB-1414B5EB)
+[DOM] the AngularJS 'Notification Info' blade shows the entry's metadata - the recipient ('To'), 'Subject' and 'Created at' - and no message body is present {OBSERVED} (KB-1414B5EB; REG-2026-12-02-1727)
 [DOM] the template editor 'Preview' tab renders the template with its sample data - the template preview is unchanged {SPEC} (VCST-7087 AC17)
 [COUNT] the number of controls labelled ""Search in body"" in the Admin Shell journal list equals 0 {SPEC} (VCST-7087 AC16)
-[DOM] the status, date and type filters of the Admin Shell list are still visible, and selecting a status leaves only rows of that status {SPEC} (VCST-7087 AC16)
-[COUNT] the number of cards labelled 'Body' in the Admin Shell details view equals 0, while its metadata (type, recipient, subject, status) is shown {SPEC} (VCST-7087 AC17)","[NETWORK] no 4xx/5xx while either journal list or details view loads
-[CONSOLE] no JS errors in either admin while the journal is shown","A ""Search in body"" control in either admin; a Preview command on the old details blade or a Body card in the new details view (the content would be requested from, or shown by, the UI); a status, date or type filter that vanished with the body filter; the template Preview tab broken by the same change",Close the blades without saving; sign out of the Admin Shell,"VCST-7087 AC16, AC17 · KB-1414B5EB · Docs: BL-NOTIF-008 source (vc-module-notification README) · Archetype:RENDER · Technique:EP",Draft
+[DOM] the 'Notification' (type), 'Status' and 'Created' (date) filters of the Admin Shell list are still visible in the Filters dialog, and selecting a status leaves only rows of that status {SPEC} (VCST-7087 AC16)
+[COUNT] the number of cards labelled 'Body' in the Admin Shell details view equals 0, while its metadata (Status, Recipient, the subject as title, the type as subtitle) is shown {SPEC} (VCST-7087 AC17); the shown fields are Id, Status, Created, Sent, From, Recipient, CC, BCC, Reply to, Attempts, Language {OBSERVED} (REG-2026-12-02-1727)","[NETWORK] no 4xx/5xx while either journal list or details view loads
+[CONSOLE] no JS errors in either admin while the journal is shown","A ""Search in body"" control in either admin; a Preview command on the old details blade or a Body card in the new details view (the content would be requested from, or shown by, the UI); a status or date filter (in the Admin Shell also the notification type filter) that vanished with the body filter; the template Preview tab broken by the same change",Close the blades without saving; sign out of the Admin Shell,"VCST-7087 AC16, AC17 · KB-1414B5EB · Docs: BL-NOTIF-008 source (vc-module-notification README) · Archetype:RENDER · Technique:EP · Fixed: REG-2026-12-02-1727 (2026-12-02)",Draft
