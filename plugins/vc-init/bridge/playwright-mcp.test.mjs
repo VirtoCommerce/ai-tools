@@ -136,7 +136,7 @@ test("the onboard child gets the injected passwords (masked in its output); anot
   assert.equal(buildInnerEnv(source, "jira").env.ADMIN_PASSWORD, undefined);
 });
 
-test("a lane of an env with no declaration fails with the envs that have one, and starts nothing", () => {
+test("a lane of an env with no declaration starts nothing and answers with lane_unavailable naming the declared envs", () => {
   const dir = mkdtempSync(join(tmpdir(), "vc-lane-"));
   mkdirSync(join(dir, ".claude"));
   writeFileSync(join(dir, ".claude", "vc-secrets.local.json"), JSON.stringify({
@@ -144,9 +144,13 @@ test("a lane of an env with no declaration fails with the envs that have one, an
     servers: { "playwright-chrome.vcst": { command: "npx", args: [] } },
   }));
   const env = { ...process.env, TEST_ENV: "staging", VC_SECRETS: join(dir, "no-such-shim.mjs") };
-  const r = spawnSync(process.execPath, [RUN, "playwright", "chrome"], { cwd: dir, encoding: "utf8", env });
-  assert.equal(r.status, 69);
-  assert.match(r.stderr, /no vc-secrets server playwright-chrome\.staging .*declared for vcst/);
+  const input = '{"jsonrpc":"2.0","id":1,"method":"initialize"}\n{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n';
+  const r = spawnSync(process.execPath, [RUN, "playwright", "chrome"], { cwd: dir, encoding: "utf8", env, input });
+  assert.equal(r.status, 0);
+  assert.match(r.stderr, /playwright-chrome\.staging: not declared .*declared for vcst/);
+  const tool = JSON.parse(r.stdout.trim().split("\n")[1]).result.tools[0];
+  assert.equal(tool.name, "lane_unavailable");
+  assert.match(tool.description, /playwright-chrome\.staging: not declared .*declared for vcst/);
   const refused = spawnSync(process.execPath, [RUN, "playwright", "chrome", "--secrets"], { cwd: dir, encoding: "utf8", env });
   assert.equal(refused.status, 64);
 });
@@ -236,4 +240,26 @@ test("the lane manifest names what the lane holds and carries no value", () => {
   assert.deepEqual(Object.keys(m.names), ["ADMIN_PASSWORD", "ADMIN_PASSWORD_QA"]);
   assert.equal(m.names.ADMIN_PASSWORD, m.names.ADMIN_PASSWORD_QA);
   assert.ok(m.salt);
+});
+
+test("declarations: with more than one env, an every-env lane holds each env's passwords as NAME_<ENV>", () => {
+  const LANES2 = { chrome: { command: "npx", args: ["-y", "-p", "@playwright/mcp@0.0.83", "node", SHIM, "--playwright", "@playwright/mcp@0.0.83", "--config", "c.json"] } };
+  const d = buildDeclarations(null, { pat: {}, shim: SHIM, projectId: "p", passwords: { qa: ["ADMIN_PASSWORD"], vcst: ["ADMIN_PASSWORD", "USER_PASSWORD"] }, lanes: LANES2 });
+  const all = d.servers["playwright-chrome.all-envs"];
+  assert.deepEqual(all.env, {
+    ADMIN_PASSWORD_QA: "secret:admin-password-qa", ADMIN_PASSWORD_VCST: "secret:admin-password-vcst", USER_PASSWORD_VCST: "secret:user-password-vcst", npm_config_prefer_offline: "literal:true",
+  });
+  assert.deepEqual(all.args.slice(5, 8), ["--playwright", "@playwright/mcp@0.0.83", "--vc-all-envs"]);
+  assert.ok(d.servers["playwright-chrome.qa"] && d.servers["playwright-chrome.vcst"], "the per-env lanes stay as the fallback");
+  // Rebuilt from itself: unchanged (no trust asked again); one env: no every-env lane.
+  assert.equal(JSON.stringify(buildDeclarations(d, { pat: {}, shim: SHIM, projectId: "p" })), JSON.stringify(d));
+  const one = buildDeclarations(d, { pat: {}, shim: SHIM, projectId: "p", passwords: { qa: ["ADMIN_PASSWORD"] }, lanes: LANES2 });
+  assert.equal(one.servers["playwright-chrome.all-envs"], undefined);
+});
+
+test("an every-env lane keeps NAME_<ENV> passwords; a per-env one only bare names", () => {
+  const src = { ADMIN_PASSWORD_QA: "a", ADMIN_PASSWORD: "b", GITHUB_TOKEN_PASSWORD_X: "t", PATH: "/bin" };
+  assert.deepEqual(takePasswords(src, { suffixed: true }).secrets, { ADMIN_PASSWORD_QA: "a", ADMIN_PASSWORD: "b" });
+  assert.deepEqual(takePasswords(src).secrets, { ADMIN_PASSWORD: "b" });
+  assert.deepEqual(takePasswords(src, { suffixed: true }).env, { PATH: "/bin" });
 });

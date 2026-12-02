@@ -144,17 +144,19 @@ export function pinnedVersion(spec) {
 /**
  * Split the environment: the passwords to hand Playwright MCP, and the environment to keep. Every key
  * that mentions PASSWORD leaves the environment, suffixed ones (another env's) included; only bare
- * password names with a value become secrets. Pure.
+ * password names with a value become secrets — and, with `suffixed` (an every-env server), NAME_<ENV> ones. Pure.
  * @returns {{ secrets: Record<string,string>, env: Record<string,string>, dropped: string[] }}
  */
-export function takePasswords(source) {
+export function takePasswords(source, { suffixed = false } = {}) {
   const secrets = {};
   const env = {};
   const dropped = [];
+  // `NAME_<ENV>`: a password name, then an env suffix — what an every-env lane server binds (--vc-all-envs).
+  const isSuffixed = (k) => [...k.matchAll(/_/g)].some(({ index }) => isPasswordName(k.slice(0, index)) && /^[A-Z0-9_]+$/.test(k.slice(index + 1)));
   for (const [k, v] of Object.entries(source || {})) {
     if (/PASSWORD/i.test(k) || k.toUpperCase() === "PLAYWRIGHT_MCP_SECRETS_FILE") {
       dropped.push(k);
-      if (isPasswordName(k) && typeof v === "string" && v.length) secrets[k] = v;
+      if ((isPasswordName(k) || (suffixed && isSuffixed(k))) && typeof v === "string" && v.length) secrets[k] = v;
       continue;
     }
     env[k] = v;
@@ -205,6 +207,9 @@ export async function runPlaywrightMcp(argv) {
     return 64;
   }
   let env = null;
+  // --vc-all-envs: the every-env server (write-secrets-decl.mjs) — vc-secrets hands every env's passwords as NAME_<ENV>.
+  const allEnvs = args[0] === "--vc-all-envs";
+  if (allEnvs) args.splice(0, 1);
   if (args[0] === "--vc-env") {
     env = args[1];
     args.splice(0, 2);
@@ -224,7 +229,7 @@ export async function runPlaywrightMcp(argv) {
     say(`@playwright/mcp@${version} is not on PATH — start this through npx -p @playwright/mcp@${version} (the vc-secrets declaration does)`);
     return 69;
   }
-  const { secrets: fromVcSecrets, dropped } = takePasswords(process.env);
+  const { secrets: fromVcSecrets, dropped } = takePasswords(process.env, { suffixed: allEnvs });
   for (const k of dropped) delete process.env[k];
   // The lane's env: --vc-env (a vc-secrets server's), else what the session resolves (a one-env project: that env).
   const root = process.cwd();
