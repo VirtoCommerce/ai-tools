@@ -129,7 +129,10 @@ ORDA-047,Notifications widget (view and refresh and resend),Orders > Notificatio
 Order with notifications exists",,"1. Open order details
 2. Click Notifications widget > Verify notifications display
 3. Click Refresh > Verify updated state
-4. Click Resend on a notification > Verify new email sent",,,,,C292301 C292302 C292303,
+4. [CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before Resend is clicked
+5. Click Resend on a notification
+6. [ACT] Read notification records raised for the recipient of the resent notification (npm run email -- record --to <recipient email of the resent notification> --after mailAfter): type, recipient, status are not redacted
+7. [ASSERT] Verify new email sent (a new record exists after mailAfter)",,,,,C292301 C292302 C292303 | Synced: VCST-7087 (2026-12-02),
 ORDA-048,Order paid/sent notification settings,Orders > Notifications,Medium,,,Admin logged in to Backend,,"1. Enable 'Use order paid and order sent notifications'
 2. Process order through paid > sent workflow
 3. Verify notifications generated",,,,,C357126,

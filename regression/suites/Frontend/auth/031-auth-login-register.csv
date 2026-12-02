@@ -148,19 +148,21 @@
 [STATE] Skipping verification allows immediate login
 [DOM] Reminder banner shown if verification was skipped","[CONSOLE] no TypeError or JS errors","No skip option presented when optional mode enabled; login blocked despite skip option; console TypeError","Delete test account after test","regression-qa-theme-26.csv","Manual"
 "AUTH-015","Email Verification - Mandatory","Registration > Email","Medium","BL-AUTH-001","ECL-6.1","Mandatory email verification enabled in admin; email access available","url={{FRONT_URL}}/sign-up;email=mandatory+{{timestamp}}@example.com;password={{USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-up
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the registration is submitted
 [ACT] Register new account with valid unique email
 [WAIT] Wait for post-registration screen
 [NAV] Attempt to navigate to {{FRONT_URL}}/sign-in
 [ACT] Login with new credentials before verifying email
 [ASSERT] Login is rejected with verification required error
-[ACT] Open verification link from email inbox
+[SETUP] Read verification link for mandatory+{{timestamp}}@example.com (npm run email -- link --to mandatory+{{timestamp}}@example.com --type ConfirmationEmailNotification --match confirm --after mailAfter): no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
+[NAV] Open the verification link read above
 [WAIT] Wait for verification confirmation
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Login with same credentials after verification","[STATE] Login attempt before verification is rejected
 [DOM] Error message: email verification required shown
 [DOM] Option to resend verification email present
 [STATE] Login succeeds after clicking verification link","[NETWORK] POST /connect/token returns HTTP 200 after verified login
-[CONSOLE] no TypeError or JS errors","Login succeeds before email verified; verification link broken; no resend option; console TypeError","Delete test account after test","regression-qa-theme-26.csv","Automated"
+[CONSOLE] no TypeError or JS errors","Login succeeds before email verified; verification link broken; no resend option; console TypeError","Delete test account after test",regression-qa-theme-26.csv | Synced: VCST-7087 (2026-12-02),"Automated"
 "AUTH-016","Login - Empty Email","Login > Validation","Medium","BL-AUTH-002","","Login page open","url={{FRONT_URL}}/sign-in","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Leave 'Email' field empty
 [ACT] Fill 'Password': 'AnyPassword1!'
