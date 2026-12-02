@@ -31,6 +31,7 @@
 //   --require <Id>=<Ver>  forwarded to gen-manifest (released min-version bump)
 //   --platform <Ver>      forwarded to gen-manifest (platform bump)
 //   --branch <deploy>     forwarded to gen-manifest (baseline deploy branch)
+//   --at <date> / --ref <commit>  forwarded to gen-manifest (the baseline as of a date / at a commit)
 //   --out <path>          forwarded to gen-manifest (manifest output path)
 //
 // ENV (loaded from .env.local / .env.<env> / .env.defaults):
@@ -64,7 +65,7 @@ function parseArgs(argv) {
     else if (a === "--print") o.print = true;
     else if (a === "--json") o.json = true;
     else if (a === "--pr") o.prs.push(next());
-    else if (a === "--require" || a === "--platform" || a === "--branch" || a === "--out") { o.passthrough.push(a, next()); }
+    else if (["--require", "--platform", "--branch", "--at", "--ref", "--out"].includes(a)) { o.passthrough.push(a, next()); }
     else if (a === "-h" || a === "--help") { printBanner(); process.exit(0); }
     else if (!a.startsWith("--") && !o.key) o.key = a;
     else { console.error(`Unknown arg: ${a}`); process.exit(2); }

@@ -50,7 +50,9 @@ npm run deploy:pr:apply -- <ticket-key> --env=vcst      # a human reviews + merg
 1. **Resolve the artifact set** = the union of the ticket's linked PRs and any explicit
    `--pr`/`--module`/`--platform`/`--theme`. Each PR yields its **latest** `vc3prerelease`
    build (`{Id}_{Version}.zip` → module/platform; `vc-theme-*.zip` → storefront). PRs whose CI
-   hasn't published yet are flagged and omitted.
+   hasn't published yet are flagged and omitted. A linked PR whose build nothing can place stops
+   `--apply`; `--skip=<owner/repo#N>` leaves it (or any linked PR) out. An explicit `--theme` always
+   wins over the ticket's storefront builds.
    - **Ticket → PRs is tracker-driven.** The explicit `--pr`/`--module` path is fully
      tracker-agnostic. Ticket-key auto-resolution uses the configured tracker's dev links
      (Jira today, via `JIRA_EMAIL`/`JIRA_API_TOKEN`); on **Azure Boards** (or when the tracker

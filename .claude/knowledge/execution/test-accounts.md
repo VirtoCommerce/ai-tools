@@ -84,6 +84,8 @@ A stand with `ENV_RISK=production` is never given to a lane, by design.
 - **Never** prints, pastes or commits a value, sends the store through chat, Teams or mail, or puts a token or
   API key in it (that is vc-secrets; the loader rejects token-shaped names).
 - **Never** reseeds a shared stand to "fix" a password without the operator's yes — that changes it for everyone.
+- **Treats a locked or expired fixture as `BLOCKED`** for the operator, not a bug — and stops after one refused
+  sign-in, since five lock the account for everyone ([`platform-run-modes.md`](platform-run-modes.md)).
 
 ## Not solved yet
 
