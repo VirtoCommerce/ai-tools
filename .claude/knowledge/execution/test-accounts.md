@@ -84,10 +84,8 @@ A stand with `ENV_RISK=production` is never given to a lane, by design.
 - **Never** prints, pastes or commits a value, sends the store through chat, Teams or mail, or puts a token or
   API key in it (that is vc-secrets; the loader rejects token-shaped names).
 - **Never** reseeds a shared stand to "fix" a password without the operator's yes — that changes it for everyone.
-- **On a Production-mode stand (platform ≥ 3.1108.0)** an account is locked after 5 wrong passwords (30 min) or
-  90 days without a sign-in, a password expires after 180 days, and a new one needs 12+ characters, a digit and
-  none of the last 4. A locked or expired fixture is `BLOCKED` for the operator, not a bug:
-  [`platform-run-modes.md`](platform-run-modes.md).
+- **Treats a locked or expired fixture as `BLOCKED`** for the operator, not a bug — and stops after one refused
+  sign-in, since five lock the account for everyone ([`platform-run-modes.md`](platform-run-modes.md)).
 
 ## Not solved yet
 

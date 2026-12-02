@@ -125,7 +125,7 @@ Each row names THE file that is normative for its topic. Read it before acting o
 | Regression — modes, manifest, suite-authoring, selection groups | `.claude/rules/regression.md`; lanes / promotion / scaffold / selection / selectors / pipelines / suites under `.claude/knowledge/execution/regression-*.md` |
 | Agents — roster, browser lanes, delegation | `.claude/rules/agents.md`; knowledge-base read-before-write rules `.claude/ROUTING.md` |
 | MCP servers, `--secrets`, Chrome DevTools auth options | `.claude/knowledge/execution/browser-lanes.md` |
-| **Platform run mode** (`ASPNETCORE_ENVIRONMENT` Production vs Development, platform ≥ 3.1108.0) — lockout, inactivity lock, password policy, Backoffice idle sign-out, Swagger/playground off, MFA code: what an agent does differently | `.claude/knowledge/execution/platform-run-modes.md` |
+| **Platform run mode** (`ASPNETCORE_ENVIRONMENT`, platform ≥ 3.1108.0) — what an agent does differently on a Development stand, and how to tell a stand that runs Production | `.claude/knowledge/execution/platform-run-modes.md` |
 | Oracles — BL invariants, ECL edge cases, bug catalog; their audit + value gate | `.claude/knowledge/oracles/`, `.claude/skills/qa-review-oracles/` (`npm run oracles:rank`, `bl:lint`, `ecl:lint`) |
 | Test-case staleness audit (Dim 11, `--triangulate`) | `.claude/skills/qa-review-tests/triangulation-criteria.md` |
 | Claude Design `vs. DESIGN` axis | `plugins/vc-test/skills/qa-design/claude-design-verification.md` |
