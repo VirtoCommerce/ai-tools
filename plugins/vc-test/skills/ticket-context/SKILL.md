@@ -162,6 +162,11 @@ It resolves each PR to its CI artifact and asks the pre-flight core whether that
 storefront bundle's version; a platform PR is `UNKNOWN` (`no-live-source`) by design; an over-cap PR is `UNKNOWN` (not checked). A PR closed without merge is
 shown as `UNKNOWN` (`closed without merge`) and is not counted in `chain_deployed` and gets no blocker.
 
+**A PR not deployed on purpose** is the operator's decision, never yours: only when the caller passes it, add
+`--exclude <owner/repo#N> --reason "<their words>"` (repeatable; `redeploy` takes the same). That PR is not asked
+about: it reads `EXCLUDED` (`not deployed on purpose — <reason>`), is in no chain and no blocker, and the bundle keeps
+the decision as `deploy.excluded[]` (`pr`, `reason`, `at`); a later `deploy` or `redeploy` keeps earlier decisions.
+
 ## Step 5 — known ground
 
 Follow [`known-ground.md`](known-ground.md): run
@@ -202,7 +207,8 @@ PR body", so the consumer knows its oracle is the author's word;
 `blockers[]` verbatim; the gaps that change what can be tested; and, when `kb.out.json` carries the
 `not-read` row, the line `kb: not read (<reason>)`. Never paste the bundle, a diff or an
 attachment. A `NOT DEPLOYED:` blocker is BLOCKED-on-deploy for the consumer, never a FAIL; a
-`DEPLOYMENT UNKNOWN:` blocker means the consumer's verdict says "deployment unverified".
+`DEPLOYMENT UNKNOWN:` blocker means the consumer's verdict says "deployment unverified"; each `deploy.excluded[]` PR is
+named as "not deployed on purpose — <reason>", never as a blocker.
 
 ## Not this skill
 

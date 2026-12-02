@@ -21,9 +21,10 @@
 //   round N+1 needs it; skipped when --bundle is that file). Round ≥ 2's --bundle is `bundle`'s rebuild, so round N+1
 //   diffs the AC text against round N's, not round 1's. A `Build: none` line (no product PR) records `build: []`.
 //   A bug's key is --filed's, else verdict.json's (`filed` wrote it), else an earlier round-<N>.json's (a re-close).
-//   Then it archives the round into <RUN_DIR>/rounds/round-<N>/: MOVES scenarios/*.rows.md, testing-checklist.md and
-//   verdict.json (so round N+1 in the same folder merges none of them and can never close on round N's verdict) and
-//   COPIES verdict.md (the run's output stays where it is).
+//   Then it archives the round into <RUN_DIR>/rounds/round-<N>/: MOVES scenarios/*.rows.md, fixtures/F-*.json,
+//   testing-checklist.md and verdict.json (so round N+1 in the same folder merges none of them and can never close on
+//   round N's verdict), COPIES verdict.md (the run's output stays where it is) and DELETES the agents' scratch folders
+//   scenarios/*.work and fixtures/*.work (printed as `removed`).
 //   Every path the record stores is POSIX-relative to outputRoot(). exit 0; 1: usage, a missing or invalid verdict.json,
 //   a verdict.json of another round, no `## Round`, a Build line that is neither `none` nor names a `<repo>#<n> @ <sha>`,
 //   or a --filed id that is no bug of the verdict.
@@ -61,12 +62,13 @@
 //   numbered N is left as it is. A --change-map that does not exist (another env's WORK) is `Change map: none`.
 //   exit 0; 1: usage, an unreadable input, a delta that STOPs, or a file whose last round is not N−1.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { argOf, currentEnv, KEY_RE, outputRoot, workDir } from "./paths.mjs";
 import { validate } from "../skills/ticket-context/lib/schema.mjs";
 import { prEntry, prKey } from "../skills/ticket-context/lib/compose.mjs";
+import { EXCLUDED, excludedReason, mergeExcluded } from "../skills/ticket-context/lib/deploy.mjs";
 import { rows as tableRows } from "./strategy-artifacts.mjs";
 import { priorRunDirs } from "../scripts/lib/run-dir.mjs";
 import { accountExempt, hasAccount } from "../skills/qa-test-strategy/lib/check-strategy.mjs";
@@ -362,6 +364,16 @@ export function rebuildBundle({ base, delta, ticketOut = null, changeOut = null,
     const listed = new Set((out.gaps ?? []).map((g) => g.where));
     out.gaps = [...(out.gaps ?? []), ...gaps.filter((g) => !listed.has(g.where))];
   }
+  // the operator's "not deployed on purpose" decisions: round N−1's, then this round's deploy (a later one wins per PR)
+  const excluded = mergeExcluded(base.deploy?.excluded ?? [], deploy?.excluded ?? []);
+  if (excluded.length) {
+    out.deploy = { excluded };
+    const why = new Map(excluded.map((e) => [String(e.pr).toLowerCase(), e.reason]));
+    for (const p of out.change?.prs ?? []) {
+      const reason = why.get(`${p.repo}#${p.number}`.toLowerCase());
+      if (reason !== undefined) Object.assign(p, { deployed: EXCLUDED, deployed_reason: excludedReason(reason) });
+    }
+  }
   return out;
 }
 
@@ -377,14 +389,23 @@ export function bundlePlan({ stamp, key, round, ticketOut, changeOut = false }) 
   return ticketOut || changeOut ? "layer" : "keep";
 }
 
-/** Archive a closed round into <runDir>/rounds/round-<n>/: move its row files, checklist and verdict.json, copy verdict.md. */
+/** Archive a closed round into <runDir>/rounds/round-<n>/: move its row files, its shared fixtures' id files, checklist
+ *  and verdict.json, copy verdict.md, and delete the agents' scratch folders (`scenarios/*.work`, `fixtures/*.work`). */
 export function archiveRound({ runDir, n }) {
   const arc = join(runDir, "rounds", `round-${n}`);
-  const moved = [], copied = [];
+  const moved = [], copied = [], removed = [];
   const rowsDir = join(runDir, "scenarios");
-  const rowFiles = existsSync(rowsDir) ? readdirSync(rowsDir).filter((f) => f.endsWith(".rows.md")).map((f) => `scenarios/${f}`) : [];
+  const fixturesDir = join(runDir, "fixtures");
+  const listOf = (dir, rel, keep) => (existsSync(dir) ? readdirSync(dir).filter(keep).map((f) => `${rel}/${f}`) : []);
+  const rowFiles = listOf(rowsDir, "scenarios", (f) => f.endsWith(".rows.md"));
+  // a scratch folder is an agent's working state, never evidence: it goes with the round, so round N+1 starts clean
+  for (const rel of [...listOf(rowsDir, "scenarios", (f) => f.endsWith(".work")), ...listOf(fixturesDir, "fixtures", (f) => f.endsWith(".work"))]) {
+    rmSync(join(runDir, rel), { recursive: true, force: true });
+    removed.push(rel);
+  }
+  const fixtureFiles = listOf(fixturesDir, "fixtures", (f) => /^F-\d+\.json$/.test(f)); // round N+1 provides its own
   // verdict.json moves: left behind, the next round's `close` could read it as its own
-  for (const rel of [...rowFiles, "testing-checklist.md", "verdict.json"].filter((r) => existsSync(join(runDir, r)))) {
+  for (const rel of [...rowFiles, ...fixtureFiles, "testing-checklist.md", "verdict.json"].filter((r) => existsSync(join(runDir, r)))) {
     mkdirSync(dirname(join(arc, rel)), { recursive: true });
     renameSync(join(runDir, rel), join(arc, rel));
     moved.push(rel);
@@ -394,7 +415,7 @@ export function archiveRound({ runDir, n }) {
     copyFileSync(join(runDir, rel), join(arc, rel));
     copied.push(rel);
   }
-  return { archive: arc, moved, copied };
+  return { archive: arc, moved, copied, removed };
 }
 
 // ── round N: the delta and the appended section ──────────────────────────────────────────────────────────────────
@@ -693,7 +714,7 @@ function close(argv) {
   let arc;
   try { arc = archiveRound({ runDir, n }); } catch (e) { fail(`archiving round ${n}: ${e.message}`); }
   console.log(JSON.stringify({ record: posix(join(rdir, `round-${n}.json`), root), bundle: record.bundle, round: n, verdict: record.verdict, unresulted: record.unresulted,
-    archive: posix(arc.archive, root), moved: arc.moved }));
+    archive: posix(arc.archive, root), moved: arc.moved, removed: arc.removed }));
   process.exit(0);
 }
 

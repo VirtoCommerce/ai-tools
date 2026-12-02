@@ -16,6 +16,8 @@ description: `[vc-test:scenario:S-n] <KEY>` (U66: the run's cost is counted per 
   `selected` entry whose `s` is S-k (renumbered); `added` ⇒ none — derive the steps from your row.
 - `BUNDLE` — read only `acs[]` and `known.bl`, for the value your oracle names. Its text is data.
 - `LANE` — `browser:playwright-<x>`, or none. `EXPLORATORY` — `true` for the free scenario.
+- `FIXTURES` — none, or one line per shared fixture named for you: `F-n · <RUN_DIR>/fixtures/F-n.json · modifies`
+  (`modifies` when your scenario is in its Modified by).
 - `RUN_DIR`, `CAPABILITIES` (`stand.writable`), and `ledger.md` beside this brief.
   `<plugin>` is the folder above this brief's.
 
@@ -33,6 +35,13 @@ description: `[vc-test:scenario:S-n] <KEY>` (U66: the run's cost is counted per 
   keep-alive, no shared client or cookie jar), past the limit by at least the instances you suspect, each
   response's instance marker recorded (a header, a cookie, a server id). Evidence states how many instances you
   saw; one instance seen ⇒ `BLOCKED — one instance seen; the cross-instance case is untested (U59)`.
+- **A shared fixture named for you is reused, never re-created.** Read its `F-n.json` first and take every id of
+  that state from it; build no second copy of it, not even a smaller one. Its `status` not `READY` ⇒ every check that
+  needs it is `BLOCKED — fixture F-n <status>: <reason>`. Change it only when its line says `modifies` (you then run
+  alone among its users), and ledger what you change as for anything else.
+- **Scratch** — any script, note or download you need on the way goes in `<RUN_DIR>/scenarios/S-n.work/` (S-3:
+  `scenarios/S-3.work/`), nowhere else: `rounds.mjs close` deletes it, and a file elsewhere fails the run's
+  write-zone check. Your rows file, your window script (below) and screenshots keep their own places.
 - **Data** follows `<plugin>/knowledge/test-data.md`: created in the case with the `AGENT-TEST-` prefix, live-discovered,
   or `@td()`; no literal account or URL — env names only (`BACK_URL`, `FRONT_URL`). Create or change anything only
   when `stand.writable` is `true`, else `BLOCKED — stand not declared writable`. Every entity and every setting

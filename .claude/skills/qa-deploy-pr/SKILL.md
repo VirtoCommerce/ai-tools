@@ -1,7 +1,7 @@
 ---
 name: qa-deploy-pr
 description: "[QA Methodology] Gather ALL fresh CI prerelease artifacts for a change (modules + platform + vc-frontend) and deploy them together to the test env (vc-deploy-dev@<TEST_ENV branch>) in ONE manifest update: resolve a tracker ticket's linked PRs across all repos (or an explicit --module/--platform/--theme/--pr set) → each PR's latest vc3prerelease build → minimal-diff repin of backend/packages.json (AzureBlob/BlobName + PlatformVersion) and theme/artifact.json → dry-run combined diff (default) or a gated deploy PR (direct same-repo when the account has write, else a fork PR) → --verify polls the env-branch pin + /api/platform/modules per target. Never merges (a human merges to deploy); writes route through gh's keyring token; prints the web-edit URL when it can't push. Unblocks /qa-test PR#N and /qa-verify-fix."
-argument-hint: "<ticket-key> [<env>] [--pr owner/repo#N ...] [--module Id=Ver ...] [--platform Ver] [--theme <url>] [--env <name>] [--apply] [--verify]"
+argument-hint: "<ticket-key> [<env>] [--pr owner/repo#N ...] [--module Id=Ver ...] [--platform Ver] [--theme <url>] [--skip owner/repo#N] [--allow-downgrade] [--env <name>] [--apply] [--verify]"
 disable-model-invocation: true
 ---
 
@@ -47,8 +47,14 @@ npm run deploy:pr:apply -- <ticket-key> --env=vcst      # a human reviews + merg
 
 ## What it does
 
-1. **Resolve the artifact set** = the union of the ticket's linked PRs and any explicit
-   `--pr`/`--module`/`--platform`/`--theme`. Each PR yields its **latest** `vc3prerelease`
+1. **Resolve the artifact set** = the ticket's linked PRs plus any explicit `--module`/`--platform`/`--theme`.
+   With `--pr`, **only** the `--pr` PRs are deployed: the key gives the title, and the ticket's other PRs are
+   listed as "not pinned". A merged ticket PR already in its repo's latest release is listed "already released"
+   and left out (Jira links every PR that ever mentioned the key, other tickets' merged ones too). Several builds
+   of one module / the platform / one storefront: an explicit one wins, then the PR whose title or branch names
+   the ticket, then an open PR, then the newest — the output names the ones left out. A build whose base version
+   is **below** the env's pin is a **VERSION DROP** (named with how far the PR branch is behind its base): the dry
+   run warns, `--apply` stops unless `--allow-downgrade`. Each PR yields its **latest** `vc3prerelease`
    build (`{Id}_{Version}.zip` → module/platform; `vc-theme-*.zip` → storefront). PRs whose CI
    hasn't published yet are flagged and omitted. A linked PR whose build nothing can place stops
    `--apply`; `--skip=<owner/repo#N>` leaves it (or any linked PR) out. An explicit `--theme` always

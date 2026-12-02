@@ -72,11 +72,22 @@ Regression-averse <✔/—: why> · Process-compliant <✔/—: why>
 | Case authoring | never in the run (D2) — candidate cases are listed at close-out |
 
 ### Data
-<per risk or global: existing @td() alias · live-discover · create in the case (FIFTH RULE) · seeder named by a Data cell · FIXTURE-GAP: <the state no source reaches>>
+<per risk or global: existing @td() alias · live-discover · create in the case (FIFTH RULE) · seeder named by a Data cell · a shared fixture F-n (below) · FIXTURE-GAP: <the state no source reaches>>
 Must differ: <which values must differ for R-n to be decidable> · Before redeploy: <records to create on the old build, or none>
+
+<!-- VC-TEST ONLY — delete outside vc-test, and delete the heading too when no state is needed by two or more users.
+     A state two scenarios (or a scenario and the AC run) need is built ONCE, by one agent, in the first wave
+     (`fixture:F-n`, plan-run.mjs), never once per scenario. Provided by: `seeder <name>` | `live-discover` | `create once`.
+     Used by: S-n, PB-n, ac-checks. Modified by: the users that change the state (each runs in a wave of its own among
+     that fixture's users); `—` when none. Clause 16 (floors.md §16). -->
+### Shared fixtures
+| F | State | Provided by | Used by | Modified by |
+|---|---|---|---|---|
+| F-1 | <the state, e.g. "a sales rep serving 1001 customer organisations"> | <seeder <name> / live-discover / create once> | <S-1, S-3, ac-checks> | <S-3 / —> |
 
 ### Out of scope
 - <what> — <why> — residual risk <level>
+- <owner/repo#N> — not deployed on purpose — <the reason the bundle's deploy.excluded[] records> — residual risk <level> (one line per excluded PR, clause 6n; its ACs are NOT DELIVERED)
 
 ### Criteria
 Entry: <build carries the PRs · env:check green · data reachable> · Suspend (BLOCKED): <condition>

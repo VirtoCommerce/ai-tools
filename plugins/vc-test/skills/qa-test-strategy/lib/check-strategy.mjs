@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ARTIFACT_NEEDS, ARTIFACTS_FOR, computeFloors, domainMapTextOf, isAbandoned, p01NamesOf, PIXEL_REQUIREMENT, readCapabilitiesOrExit, readJsonOrExit } from "./floors.mjs";
+import { fixturesOf } from "../../../lib/strategy-artifacts.mjs";
 
 const CAP = 120; // lines per round section (D9)
 // A lane that opens no browser, by its leading word. Every other lane counts toward the three of agents.md §Parallel
@@ -173,6 +174,12 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
   if (high.length && !satisfied("6b", "Exploratory")) errors.push(`6b: ${high.map((x) => x.r).join(", ")} High/Critical ⇒ Exploratory runs (F1)`);
   for (const x of high) { const a = approach.find((y) => y.r === x.r); if (a && /\{HYPOTHESIS\}/.test(a.oracle) && !isModel(x.r)) errors.push(`6c: ${x.r} High/Critical on {HYPOTHESIS} needs MODEL (M1)`); }
   if (fired.includes("F6") && !/Deployed:\s*NO\b/.test(sec)) errors.push("6d: F6 fired but the header does not say 'Deployed: NO'");
+  // 6n: a PR the operator excluded from the stand (bundle deploy.excluded[], ticket-context `deploy --exclude`) is no
+  // blocker, so the strategy says it instead: one Out of scope line naming the PR and "not deployed on purpose".
+  for (const e of bundle.deploy?.excluded ?? []) {
+    if (!outOfScope.split("\n").some((l) => l.toLowerCase().includes(String(e.pr).toLowerCase()) && /not deployed on purpose/i.test(l)))
+      errors.push(`6n: ${e.pr} is excluded from the stand on purpose (${String(e.reason).slice(0, 60)}) but no Out of scope line says '${e.pr} — not deployed on purpose — <reason>'`);
+  }
   const modelRisks = risks.filter((x) => isModel(x.r)).map((x) => x.r);
   // Under vc-test the scenarios, not a model file, carry a MODEL risk (B18): 6e's "RUN" half becomes clause 13.
   if (!vcTest && modelRisks.length && !running("Test model")) errors.push(`6e: ${modelRisks.join(", ")} technique MODEL ⇒ Test model is RUN (M9)`);
@@ -253,6 +260,22 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
       if (!want) errors.push(`14: ${pb} Severity "${severity ?? ""}" is not Critical/High/Medium`);
       if (!risk) errors.push(`14: ${pb} names no risk of the round ("${r ?? ""}")`);
       else if (want && risk.level && RANK.indexOf(risk.level) < RANK.indexOf(want)) errors.push(`14: ${pb} is ${severity}, but ${risk.r}'s Level is ${risk.level} — a prior bug's risk is never below its severity`);
+    }
+  }
+  // 16 (vc-test): a `### Shared fixtures` table, when there is one, is something plan-run.mjs can place — each F-n once,
+  // provided by `seeder <name>`, `live-discover` or `create once`, used by ids this round has (S-n, PB-n, ac-checks), no
+  // two rows for the same state. Whether two scenarios need one state that no F-n covers is judgment: the verifier's.
+  if (vcTest && HEADING("Shared fixtures").test(sec)) {
+    const have = new Set([...rows(block(sec, "Scenarios")).map((c) => c[0]), ...rows(block(sec, "Prior bugs")).map((c) => c[0]), "ac-checks"].filter(Boolean));
+    const seen = new Map();
+    for (const f of fixturesOf(sec)) {
+      const state = f.state.trim().toLowerCase().replace(/\s+/g, " ");
+      if (seen.has(f.f)) errors.push(`16: ${f.f} is listed twice`);
+      else if ([...seen.values()].includes(state) && state) errors.push(`16: ${f.f} states the same data state as another row — one fixture per state`);
+      seen.set(f.f, state);
+      if (!/^(?:seeder\s+\S|live-discover\b|create once\b)/i.test(f.provided.trim())) errors.push(`16: ${f.f} Provided by "${f.provided}" is not 'seeder <name>', 'live-discover' or 'create once'`);
+      if (!f.users.length) errors.push(`16: ${f.f} Used by names no S-n, PB-n or ac-checks`);
+      for (const u of f.users) if (!have.has(u)) errors.push(`16: ${f.f} names ${u}, which is no scenario, prior bug or ac-checks of this round`);
     }
   }
   // 15, every strategy: the account each risk is checked as — the LAST `·` segment of the lane cell (floors.md §15,

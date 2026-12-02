@@ -30,7 +30,10 @@ it and say so: an independent check that starts from the drafter's reading is a 
 2. **Then every clause the script cannot settle** — the gate names them (whether a risk's rationale is real,
    whether an Out of scope line states its residual risk, whether a project risk hides product behaviour, whether
    an oracle was weakened). Re-read the strategy and the bundle for those, and only those. An APPROVE addresses
-   every one of them.
+   every one of them. **On a vc-test strategy, clause 16's judgment half is yours** (no script can read it): from
+   each scenario's What, its steps in `scenarios.json` when you are given it, and `### Data`, list the data state
+   each user (`S-n`, `PB-n`, `ac-checks`) must have; two users needing the same state with no `### Shared fixtures`
+   row covering both ⇒ REJECT, naming them and the `F-n` row to add (Modified by for the one that changes it).
 3. **The script's errors are not negotiable**: an error it prints is a REJECT reason as printed. You may add
    reasons it cannot see; you may not explain one of its errors away.
 

@@ -119,5 +119,6 @@ export function compose(prep, outs) {
     questions: [...t.questions, ...m.questions, ...c.questions, ...j.questions],
     embedded_instructions: [...t.embedded_instructions, ...m.embedded_instructions, ...c.embedded_instructions],
     blockers: d.blockers ?? [],
+    ...(d.excluded?.length ? { deploy: { excluded: d.excluded } } : {}), // the operator's "not deployed on purpose" (deploy --exclude)
   };
 }

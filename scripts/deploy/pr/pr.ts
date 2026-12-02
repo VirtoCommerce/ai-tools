@@ -18,10 +18,15 @@
  *                       field vc-deploy-dev's deploy-backend.yml reads for the platform.
  *   • storefront theme→ the artifact URL inside theme/artifact.json
  *
- * INPUT — the artifact set is the UNION of:
- *   • a tracker ticket's linked PRs across ALL repos, and
- *   • explicit --pr / --module / --platform / --theme flags.
- * Each PR yields its LATEST vc3prerelease build (last Artifact URL in the PR body wins).
+ * INPUT — the artifact set is:
+ *   • a tracker ticket's linked PRs across ALL repos, minus a merged PR already in its repo's latest release
+ *     (listed "already released", never pinned) — unless --pr is given: then ONLY the --pr PRs, the key giving the
+ *     title and the ticket's other PRs listed as "not pinned"; plus
+ *   • explicit --module / --platform / --theme flags (overrides, added either way).
+ * Each PR yields its LATEST vc3prerelease build (last Artifact URL in the PR body wins). Several builds of one
+ * module / the platform / one storefront: an explicit one, then the PR naming the ticket, then an open PR, then
+ * the newest (pickCandidate). A build whose base version is BELOW the env's pin is a VERSION DROP: warned on the
+ * dry run, and --apply stops unless --allow-downgrade.
  * The explicit --pr/--module path is tracker-agnostic. Ticket-key auto-resolution uses the
  * configured tracker's dev links — Jira today (dev-status API + a PR-URL regex over the issue,
  * via JIRA_EMAIL/JIRA_API_TOKEN); on Azure Boards (or no GitHub dev-links) pass PRs via --pr.
@@ -59,6 +64,8 @@
  *   --apply                     Gated write: commit the bundle to the fork + open/print the cross-fork PR. Omit = dry-run.
  *   --dry-run                   Explicit no-op form of the default (wins over --apply if both given).
  *   --verify                    Report per-target deploy state (env-branch pin + live module version). Read-only.
+ *   --skip=<owner/repo#N>       Leave one of the ticket's linked PRs out (repeatable).
+ *   --allow-downgrade           Let --apply pin a build older than the env's pin (the deploy PR body says so).
  *   --fork-owner=<login>        Fork account to push --apply to (default: the token owner from `gh api user`).
  *   --message=<text>            Commit / PR title (default "VCST-XXXX: <ticket title>", else
  *                               "VCST-XXXX: deploy N artifacts to <env>" when no summary resolved).
@@ -67,8 +74,9 @@
  *   --json                      Machine-readable output.
  *
  * Exit codes:
- *   0  clean dry-run plan / apply hand-off prepared / verify all-green
- *   1  a gate blocked (no artifacts resolved, a PR has no build yet, verify found a target NOT deployed)
+ *   0  clean dry-run plan / apply hand-off prepared / verify all-green / every linked PR already released
+ *   1  a gate blocked (no artifacts resolved, a PR has no build yet, verify found a target NOT deployed,
+ *      --apply on a version drop without --allow-downgrade)
  *   2  tool error: bad args, missing token, GitHub/JIRA auth or rate-limit
  *
  * Auth: GIT_TOKEN (a PAT; read/PR on the product repos + push on YOUR fork of vc-deploy-dev),
@@ -84,7 +92,7 @@ import { selectTestEnv } from '../../lib/load-env.mjs';
 import { fetchFile, getToken, ghJson, setToken } from '../lib/github.ts';
 import { DeliverError, deliverPr } from '../lib/deliver.ts';
 import type { DeliverResult } from '../lib/deliver.ts';
-import { countChangedLines, editPackagesText, editThemeText, pinnedModule, tagOf, themeUrlOf } from '../lib/manifest.ts';
+import { countChangedLines, editPackagesText, editThemeText, pinnedModule, storefrontCmp, tagOf, themeUrlOf } from '../lib/manifest.ts';
 import type { Target } from '../lib/manifest.ts';
 import { getAdminToken, liveModules, platformHealthy, probeThemeVersion, type AdminAuth } from '../lib/live.ts';
 import { Exit, fail } from '../lib/exit.ts';
@@ -237,17 +245,73 @@ export function artifactFromPrBody(
   if (storefrontFork) return { target: { kind: 'theme', themeUrl: url, source: src }, state, note: `${src} [${state}] → theme ${file} (storefront fork)` };
   return { state, note: `${src} [${state}]: artifact not recognised (${file}) — not a module, platform or storefront build`, unrecognised: true };
 }
-/** Network wrapper: fetch the PR, then delegate the (pure, unit-tested) body parse. An artifact the name
- *  does not place is re-read once as a storefront build when the repo is a fork of a storefront repo. */
-async function artifactFromPr(ref: PrRef): Promise<{ target?: Target; state?: string; note: string; unrecognised?: true }> {
-  const pr = await ghJson(`https://api.github.com/repos/${ref.owner}/${ref.repo}/pulls/${ref.number}`);
+/** What the PR itself says, beyond its build: used to pick between PRs that build the same thing and to explain
+ *  a version drop. `state` is `merged` for a merged PR (GitHub reports it as `closed`). */
+export interface PrMeta { title: string; headRef: string; headSha: string; baseRef: string; state: string; mergeSha: string | null; }
+export const prMetaOf = (pr: any): PrMeta => ({
+  title: String(pr?.title ?? ''), headRef: String(pr?.head?.ref ?? ''), headSha: String(pr?.head?.sha ?? ''),
+  baseRef: String(pr?.base?.ref ?? ''), state: pr?.merged_at ? 'merged' : String(pr?.state ?? ''),
+  mergeSha: pr?.merged_at ? (pr.merge_commit_sha ?? null) : null,
+});
+const prApi = (ref: PrRef) => `https://api.github.com/repos/${ref.owner}/${ref.repo}`;
+type Resolved = { target?: Target; state?: string; note: string; unrecognised?: true; meta?: PrMeta };
+
+/** Network wrapper: fetch the PR (unless the caller already has it), then delegate the (pure, unit-tested) body
+ *  parse. An artifact the name does not place is re-read once as a storefront build when the repo is a fork of a
+ *  storefront repo. */
+async function artifactFromPr(ref: PrRef, fetched?: any): Promise<Resolved> {
+  const pr = fetched ?? await ghJson(`${prApi(ref)}/pulls/${ref.number}`);
   if (!pr) return { note: `${ref.owner}/${ref.repo}#${ref.number}: not found` };
-  const a = artifactFromPrBody(ref, pr.body || '', pr.state);
-  if (!a.unrecognised) return a;
-  const repo = await ghJson(`https://api.github.com/repos/${ref.owner}/${ref.repo}`).catch(() => null);
+  const meta = prMetaOf(pr);
+  const a = artifactFromPrBody(ref, pr.body || '', meta.state);
+  if (!a.unrecognised) return { ...a, meta };
+  const repo = await ghJson(prApi(ref)).catch(() => null);
   const upstream = [repo?.parent?.full_name, repo?.source?.full_name].filter(Boolean).map((n: string) => n.split('/').pop()!);
-  return upstream.some((n) => STOREFRONT_REPO_RE.test(n)) ? artifactFromPrBody(ref, pr.body || '', pr.state, true) : a;
+  return { ...(upstream.some((n) => STOREFRONT_REPO_RE.test(n)) ? artifactFromPrBody(ref, pr.body || '', meta.state, true) : a), meta };
 }
+
+/**
+ * The repo's latest release already holds this merged PR's merge commit ⇒ the change is live wherever that
+ * release is, and its (older) PR build must not be pinned. A ticket's Development panel links every PR that
+ * ever mentioned the key, merged ones of other tickets included (VCST-7005: VCST-6670 linked #28 and #37 of
+ * VCST-6255/6256 next to its own #40). `compare/<tag>...<sha>` is `behind`/`identical` when the commit is an
+ * ancestor of the tag. A squash-merged release, no release or an unreadable compare answers null (not known),
+ * and the PR then goes through the choice and the version-drop check like any other.
+ */
+async function releasedIn(ref: PrRef, meta: PrMeta): Promise<string | null> {
+  if (!meta.mergeSha) return null;
+  const rel = await ghJson(`${prApi(ref)}/releases/latest`).catch(() => null);
+  if (!rel?.tag_name) return null;
+  const cmp = await ghJson(`${prApi(ref)}/compare/${encodeURIComponent(rel.tag_name)}...${meta.mergeSha}`).catch(() => null);
+  return cmp && (cmp.status === 'behind' || cmp.status === 'identical') ? String(rel.tag_name) : null;
+}
+
+/**
+ * Several builds of one module / the platform / one storefront product: which is pinned. An explicit target
+ * (--pr, --module, --platform, --theme) first, then a ticket PR whose title or branch names the ticket, then an
+ * open PR, then a merged or closed one; a tie goes to the newer PR (the higher number), else to the later
+ * target. "Last read wins" pinned a merged PR of another ticket instead of the ticket's own (VCST-7005).
+ */
+export interface Candidate { target: Target; explicit: boolean; meta?: PrMeta; number?: number; }
+export function rankOf(c: Candidate, key?: string): { rank: number; why: string } {
+  if (c.explicit || !c.meta) return { rank: 0, why: 'named explicitly' };
+  const k = key ? new RegExp(`(^|[^A-Za-z0-9])${key.replace(/[-]/g, '\\-')}($|[^0-9])`, 'i') : null;
+  if (k && (k.test(c.meta.title) || k.test(c.meta.headRef))) return { rank: 1, why: `names ${key}` };
+  return c.meta.state === 'open' ? { rank: 2, why: 'open PR' } : { rank: 3, why: `${c.meta.state} PR` };
+}
+export function pickCandidate(cs: Candidate[], key?: string): { winner: Candidate; why: string } {
+  let best = cs[0];
+  for (const c of cs.slice(1)) {
+    const a = rankOf(best, key).rank, b = rankOf(c, key).rank;
+    if (b < a || (b === a && ((c.number ?? -1) >= (best.number ?? -1)))) best = c;
+  }
+  return { winner: best, why: rankOf(best, key).why };
+}
+
+/** The base version a build would move the stand to is LOWER than what it runs now: pinning it rolls the stand
+ *  back and removes what shipped in between (VCST-7005: a PR build 31 commits behind dev took 3.1026 → 3.1018). */
+export const isDowngrade = (current: string | null | undefined, proposed: string | null | undefined): boolean =>
+  !!current && !!proposed && /^\d/.test(current) && /^\d/.test(proposed) && storefrontCmp(proposed, current) < 0;
 
 export function parsePrRef(ref: string): PrRef | null {
   const url = /github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/.exec(ref);
@@ -306,12 +370,25 @@ export async function runPr(args: string[]): Promise<void> {
   const skip = flags('skip').map((s) => { const p = parsePrRef(s); if (!p) fail(`--skip could not be parsed: "${s}" (want owner/repo#N or a PR URL).`); return p; });
   const skipped = (r: PrRef) => skip.some((s) => s.owner.toLowerCase() === r.owner.toLowerCase() && s.repo.toLowerCase() === r.repo.toLowerCase() && s.number === r.number);
 
+  const origin = new Map<Target, { ref: PrRef; meta?: PrMeta; explicit: boolean }>(); // the PR each target came from
+  const released: string[] = [];   // ticket PRs already in a release: nothing of theirs to deploy
+  const explicitPrs = flags('pr').map((ref) => { const p = parsePrRef(ref); if (!p) fail(`--pr could not be parsed: "${ref}" (want owner/repo#N or a PR URL).`); return p; });
+  const samePr = (a: PrRef, b: PrRef) => a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase() && a.number === b.number;
+  const take = (a: Resolved, ref: PrRef, explicit: boolean) => {
+    // A merged PR with no build (a docs or tooling repo linked to the ticket) has nothing to deploy and never will:
+    // reporting it as "CI still running?" raised the "NO CI build yet" warning on every run.
+    if (!a.target && !a.unrecognised && a.meta?.state === 'merged') { resolveNotes.push(`PR ${ref.owner}/${ref.repo}#${ref.number} [merged]: publishes no build — nothing to deploy`); return; }
+    resolveNotes.push(a.note);
+    if (a.target) { targets.push(a.target); origin.set(a.target, { ref, meta: a.meta, explicit }); }
+    if (a.target?.kind === 'theme') themeRefs.set(a.target, ref);
+    if (a.unrecognised) unrecognised.push(a.note);
+  };
   if (key) {
     if (!/^[A-Z][A-Z0-9]{1,9}-\d+$/.test(key)) fail(`"${key}" is not a ticket key. Usage: vc-deploy.ts pr <ticket-key> [--pr ...] [--module Id=Ver] [--platform Ver] [--theme url] [--skip owner/repo#N]`);
     // A tracker lookup failure is only FATAL when the ticket is the sole source of targets. With an
     // explicit --pr/--module/--platform/--theme the run is tracker-agnostic by design (Azure Boards,
     // no dev-links, dead creds) — the key then only labels the branch / commit message.
-    const explicit = flags('pr').length + flags('module').length + flags('theme').length + (flag('platform') ? 1 : 0) > 0;
+    const explicit = explicitPrs.length + flags('module').length + flags('theme').length + (flag('platform') ? 1 : 0) > 0;
     const r = await prsFromJira(key).catch((e) => {
       if (!explicit) fail(e.message);
       resolveNotes.push(`ticket ${key}: tracker lookup FAILED (${e.message}) — using the explicit targets only`);
@@ -322,18 +399,19 @@ export async function runPr(args: string[]): Promise<void> {
     for (const ref of r.prs) {
       // A previous deploy PR for this ticket is linked to it too; it is the delivery, not an artifact.
       if (ref.owner === c.deployOwner && ref.repo === c.deployRepo) continue;
-      if (skipped(ref)) { resolveNotes.push(`PR ${ref.owner}/${ref.repo}#${ref.number}: left out (--skip)`); continue; }
-      const a = await artifactFromPr(ref); resolveNotes.push(a.note); if (a.target) targets.push(a.target);
-      if (a.target?.kind === 'theme') themeRefs.set(a.target, ref);
-      if (a.unrecognised) unrecognised.push(a.note);
+      const id = `PR ${ref.owner}/${ref.repo}#${ref.number}`;
+      // --pr names the PRs to deploy: the key then only gives the title, and the ticket's other PRs are listed,
+      // never pulled in (VCST-7005). --module/--platform/--theme still add to the ticket's PRs, as overrides.
+      if (explicitPrs.length) { if (!explicitPrs.some((p) => samePr(p, ref))) resolveNotes.push(`${id}: linked to ${key}, not pinned (--pr names the PRs to deploy)`); continue; }
+      if (skipped(ref)) { resolveNotes.push(`${id}: left out (--skip)`); continue; }
+      const pr = await ghJson(`${prApi(ref)}/pulls/${ref.number}`);
+      if (!pr) { resolveNotes.push(`${ref.owner}/${ref.repo}#${ref.number}: not found`); continue; }
+      const tag = await releasedIn(ref, prMetaOf(pr));
+      if (tag) { const n = `${id} [merged]: already released in ${tag} — left out (its change is live wherever ${tag} is)`; resolveNotes.push(n); released.push(n); continue; }
+      take(await artifactFromPr(ref, pr), ref, false);
     }
   }
-  for (const ref of flags('pr')) {
-    const parsed = parsePrRef(ref); if (!parsed) fail(`--pr could not be parsed: "${ref}" (want owner/repo#N or a PR URL).`);
-    const a = await artifactFromPr(parsed); resolveNotes.push(a.note); if (a.target) targets.push(a.target);
-    if (a.target?.kind === 'theme') themeRefs.set(a.target, parsed);
-    if (a.unrecognised) unrecognised.push(a.note);
-  }
+  for (const parsed of explicitPrs) take(await artifactFromPr(parsed), parsed, true);
   for (const raw of flags('module')) {
     const i = raw.indexOf('='); if (i < 0) fail(`--module wants Id=Version, got "${raw}"`);
     const id = raw.slice(0, i).trim(), version = raw.slice(i + 1).trim();
@@ -346,17 +424,27 @@ export async function runPr(args: string[]): Promise<void> {
     targets.push({ kind: 'theme', themeUrl, source: '--theme' });
   }
 
-  // De-dup: latest module Id wins; single platform (last wins). An env runs ONE storefront: an explicit
-  // --theme always wins (the last one); otherwise, of several storefront builds (a ticket with a vc-frontend
-  // and a vc-frontend-next PR) the one of the product the env runs is pinned, and when none is, the run stops
-  // rather than guess.
+  // De-dup: several builds of one module, of the platform or of one storefront product → pickCandidate (explicit,
+  // then the PR naming the ticket, then open, then newest). An env runs ONE storefront: an explicit --theme always
+  // wins; otherwise, of several storefront products (a ticket with a vc-frontend and a vc-frontend-next PR) the one
+  // the env runs is pinned, and when none is, the run stops rather than guess.
+  const groups = new Map<string, Candidate[]>();
+  for (const t of targets) {
+    const g = t.kind === 'module' ? `module:${t.id}` : t.kind === 'platform' ? 'platform' : `theme:${storefrontProduct(t.themeUrl!)}`;
+    const o = origin.get(t);
+    const cand: Candidate = { target: t, explicit: o ? o.explicit : true, meta: o?.meta, number: o?.ref.number };
+    groups.set(g, [...(groups.get(g) ?? []), cand]);
+  }
   const byModule = new Map<string, Target>();
   let platformT: Target | undefined; let themeT: Target | undefined;
   const themeTargets: Target[] = [];
-  for (const t of targets) {
+  for (const [g, cs] of groups) {
+    const { winner, why } = pickCandidate(cs, key);
+    if (cs.length > 1) resolveNotes.push(`${g.replace(/^module:/, '')}: ${cs.length} builds — pinned ${winner.target.source} (${why}); left out ${cs.filter((x) => x !== winner).map((x) => x.target.source).join(', ')}`);
+    const t = winner.target;
     if (t.kind === 'module') byModule.set(t.id!, t);
     else if (t.kind === 'platform') platformT = t;
-    else if (t.kind === 'theme') { const i = themeTargets.findIndex((x) => storefrontProduct(x.themeUrl!) === storefrontProduct(t.themeUrl!)); if (i >= 0) themeTargets[i] = t; else themeTargets.push(t); }
+    else themeTargets.push(t);
   }
   const theme = themeTargets.length ? await fetchFile(c, c.themePath).catch((e) => fail(e.message)) : null;
   const explicitTheme = themeTargets.filter((t) => t.source === '--theme').pop();
@@ -395,8 +483,16 @@ export async function runPr(args: string[]): Promise<void> {
     if (key) console.log(`Ticket:  ${key}${summary ? ` — ${summary}` : ''}`);
     if (resolveNotes.length) { console.log('Resolved PR artifacts:'); for (const n of resolveNotes) console.log(`  · ${n}`); }
   }
-  const noArtifactPr = resolveNotes.some((n) => /no vc3prerelease Artifact URL yet/.test(n));
+  // The note says "no vc3prerelease Artifact URL or platform image tag yet": matching "... URL yet" never fired.
+  const noArtifactPr = resolveNotes.some((n) => /no vc3prerelease Artifact URL/.test(n));
   if (bundle.length === 0) {
+    // Every linked PR is already released and nothing else is pending: there is nothing to deploy, which is an
+    // answer, not a blocked gate.
+    if (released.length && !unrecognised.length && !noArtifactPr) {
+      if (asJson) console.log(JSON.stringify({ env, branch: c.branch, key, summary, bundle: [], released, nothingToApply: true }, null, 2));
+      else console.log(`\nNothing to deploy — every linked PR is already released (listed above). Check the stand runs that release: npm run preflight -- --for ticket --ticket ${key} --env ${env}`);
+      throw new Exit(0);
+    }
     if (!asJson) console.error(`[deploy-pr] No artifacts resolved${unrecognised.length ? ` — ${unrecognised.length} PR build(s) not recognised, listed above` : ''}. Pass --pr / --module / --platform / --theme, or a JIRA key whose PRs have published CI builds.`);
     throw new Exit(1);
   }
@@ -440,6 +536,28 @@ export async function runPr(args: string[]): Promise<void> {
     }
   }
 
+  // ── version drop: a build older than what the env pins rolls the stand back (VCST-7005) ──
+  // Compared on the base version by the storefront's rule (a PR tail dropped), so 3.1026.0-pr-40 over 3.1026.0 is
+  // not a drop. A storefront of another product is a replacement, already warned above, not a drop.
+  const downgrades: { target: Target; label: string; from: string; to: string; behind?: string }[] = [];
+  for (const t of modules) { const cur = pinnedModule(pkg.json, t.id!); if (isDowngrade(cur?.version, t.version)) downgrades.push({ target: t, label: t.id!, from: cur!.version, to: t.version! }); }
+  if (platformT && isDowngrade(String(pkg.json.PlatformVersion ?? ''), platformT.version)) downgrades.push({ target: platformT, label: 'Platform', from: String(pkg.json.PlatformVersion), to: platformT.version! });
+  if (themeT && theme && !themeForeign) {
+    const verOf = (f: string) => f.replace(/\.zip$/i, '').slice(storefrontProduct(f).length + 1);
+    const cur = editThemeText(theme.text, '', { anyUrl: true }).from?.split('/').pop();
+    const next = themeT.themeUrl!.split('/').pop()!;
+    if (cur && isDowngrade(verOf(cur), verOf(next))) downgrades.push({ target: themeT, label: 'Theme', from: verOf(cur), to: verOf(next) });
+  }
+  for (const d of downgrades) {
+    // Name the cause when the build is a PR's: its branch is behind its base, so CI built it from old code.
+    const o = origin.get(d.target);
+    if (!o?.meta?.baseRef || !o.meta.headSha) continue;
+    const cmp = await ghJson(`${prApi(o.ref)}/compare/${encodeURIComponent(o.meta.baseRef)}...${o.meta.headSha}`).catch(() => null);
+    if (cmp?.behind_by) d.behind = `the PR branch is ${cmp.behind_by} commit(s) behind ${o.meta.baseRef}`;
+  }
+  const dropLine = (d: (typeof downgrades)[number]) => `${d.label} ${d.from} → ${d.to} (${d.target.source})${d.behind ? ` — ${d.behind}` : ''}`;
+  const allowDowngrade = has('allow-downgrade');
+
   const webEditPkg = `https://github.com/${c.deployOwner}/${c.deployRepo}/edit/${c.branch}/${c.packagesPath}`;
   const webEditTheme = `https://github.com/${c.deployOwner}/${c.deployRepo}/edit/${c.branch}/${c.themePath}`;
   // What --apply would actually change. A target already pinned edits nothing; the dry run must not offer an
@@ -462,6 +580,7 @@ export async function runPr(args: string[]): Promise<void> {
     if (noArtifactPr) console.log('⚠ Some linked PRs have NO CI build yet — they are omitted. Re-run once their CI publishes.');
     for (const n of unrecognised) console.log(`⚠ NOT DEPLOYABLE AS IS: ${n} — --apply stops; leave the PR out with --skip=<owner/repo#N> (and pin what it should deploy with --module/--platform/--theme).`);
     if (themeT && newThemeText === null) console.log(`⚠ NOT DEPLOYABLE AS IS: the storefront build cannot be placed in ${c.themePath} — --apply stops; edit it by hand: ${webEditTheme}`);
+    for (const d of downgrades) console.log(`⚠ VERSION DROP: ${dropLine(d)} — pinning it rolls ${env} back and removes what shipped in between. ${allowDowngrade ? '--allow-downgrade given: --apply pins it anyway.' : '--apply stops; rebase the PR so CI publishes a newer build, or pass --allow-downgrade.'}`);
   }
 
   // ── VERIFY (read-only live/branch state) ──
@@ -532,7 +651,7 @@ export async function runPr(args: string[]): Promise<void> {
   if (keyless && apply) fail('No ticket key — the deploy commit/PR title would be "' + title + '". Pass the ticket key first (vc-deploy.ts pr VCST-XXXX --pr ...) or --message="VCST-XXXX: ...".');
   if (!apply) {
     if (keyless && !asJson) console.error('[deploy-pr] ⚠ no ticket key — --apply will refuse until you pass one (or --message).');
-    if (asJson) { console.log(JSON.stringify({ env, branch: c.branch, key, summary, title, bundle, rows, webEditPkg: pkgChanges ? webEditPkg : null, webEditTheme: themeChanges ? webEditTheme : null, nothingToApply, apply: false }, null, 2)); throw new Exit(0); }
+    if (asJson) { console.log(JSON.stringify({ env, branch: c.branch, key, summary, title, bundle, rows, released, downgrades: downgrades.map(({ target, ...d }) => ({ ...d, source: target.source })), webEditPkg: pkgChanges ? webEditPkg : null, webEditTheme: themeChanges ? webEditTheme : null, nothingToApply, apply: false }, null, 2)); throw new Exit(0); }
     console.log('\nDry-run — nothing was written.');
     if (nothingToApply) {
       console.log(`  Nothing to apply — every target is already pinned on ${c.branch}${unrecognised.length || (themeT && newThemeText === null) ? ', or cannot be placed (see the warnings above)' : ''}. --apply would open no PR.`);
@@ -562,6 +681,8 @@ export async function runPr(args: string[]): Promise<void> {
     ];
     fail(`not applied — part of the change cannot be pinned:\n  ${unplaceable.join('\n  ')}\n${how.join('\n')}`);
   }
+  // A version drop removes shipped features from a shared stand without a word in the deploy PR's title.
+  if (downgrades.length && !allowDowngrade) fail(`not applied — it would roll ${env} back:\n  ${downgrades.map(dropLine).join('\n  ')}\nRebase the PR so CI publishes a newer build, or pass --allow-downgrade to pin it anyway (the deploy PR then says so).`);
   // Storybook first: its build is the slow, fallible step, and a failure here must not leave a
   // deploy PR that carries the theme without the Storybook the run said it would deploy.
   let newSbText: string | null = null, sbFrom: string | null = null;
@@ -583,6 +704,7 @@ export async function runPr(args: string[]): Promise<void> {
     ...(key ? ['', `Ref: https://virtocommerce.atlassian.net/browse/${key}`] : []),
     ...(pkgMinimal ? [] : ['', '> Manifest shape was unexpected — this fell back to a full reserialize; JSON is semantically identical, review with **"Hide whitespace changes"** enabled.']),
     ...(themeForeign ? ['', `> ⚠ This replaces a different storefront (\`${themeForeign}\`) the env was running — restore it when the verification is done.`] : []),
+    ...(downgrades.length ? ['', `> ⚠ **Version drop** (pinned with --allow-downgrade) — this rolls the env back:`, ...downgrades.map((d) => `> - ${dropLine(d)}`)] : []),
     '', '**DO NOT MERGE until reviewed.** Revert this pin after the change is verified on the env.',
   ].join('\n');
 

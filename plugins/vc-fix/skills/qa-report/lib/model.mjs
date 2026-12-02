@@ -52,12 +52,26 @@ export function buildLine(build) {
 
 const empty = () => ({ rows: [], areas: [], questions: [], notTested: [], context: [], shots: [], lede: "", issues: [], failures: null, beforeAfter: [], notFiled: [], toFix: [], suggested: [] });
 
+// An operator override (summary.json `operator_verdict` { value, reason, by, at }) becomes the verdict shown,
+// and the comment says so beside the generated one — a silent swap would hide that a person decided it.
+function operatorOf(s, generated) {
+  const o = s.operator_verdict;
+  if (o == null) return null;
+  if (!String(o.reason ?? "").trim()) throw new SourceError("summary.json operator_verdict needs a `reason`: an override no one can explain is not a verdict");
+  const v = verdictOf("test", o.value);
+  return { ...v, operator: { label: v.verdictLabel, generated: generated.verdictLabel, reason: String(o.reason).replace(/\s+/g, " ").trim(), by: o.by ?? "", at: o.at ?? "" } };
+}
+
 export function fromQaTest(path) {
   const s = readJson(path);
   const est = s.ac_analysis?.ac_dod_estimate ?? {};
   const c1 = s.regression?.c1;
+  const generated = verdictOf("test", s.verdict);
   return {
-    ...empty(), ...verdictOf("test", s.verdict),
+    ...empty(), ...(operatorOf(s, generated) ?? { ...generated, operator: null }),
+    // An acceptance criterion is shown by what it says, its id only as a citation (VCST-7005).
+    rows: (s.ac_rows ?? []).map(r => ({ id: r.id ?? "", text: r.title ? `${r.title} (${r.id})` : String(r.id ?? ""),
+      result: r.result ?? "", evidence: r.reason ?? (r.rows ?? []).join(", ") })),
     ticket: s.ticket ?? null, title: s.ticket ?? "", runLabel: s.path ? `path ${s.path}` : "",
     env: s.environment ?? "", build: buildLine(s.build), date: s.date ?? "",
     counts: { total: s.total_cases ?? 0, passed: s.passed ?? 0, failed: s.failed ?? 0, blocked: s.blocked ?? 0, notRun: 0 },
@@ -339,6 +353,7 @@ function verdictText(m) {
 export function templateData(m, dialect = "markdown") {
   return {
     ICON: m.icon, VERDICT_LABEL: m.verdictLabel, LEDE: m.lede, TICKET: m.ticket ?? "", RUN_ID: m.runLabel ?? "",
+    OPERATOR_LINE: m.operator ? `Verdict: ${m.operator.label} (operator) — generated: ${m.operator.generated}, because ${m.operator.reason}` : null,
     ENV: compact(m.env), BUILD: compact(m.build), DATE: m.date ?? "",
     TOTAL: m.counts.total, PASSED: m.counts.passed, FAILED: m.counts.failed, BLOCKED: m.counts.blocked, NOT_RUN: m.counts.notRun,
     ...m.lines,
