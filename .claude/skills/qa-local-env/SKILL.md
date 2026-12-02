@@ -105,14 +105,12 @@ node skills/qa-local-env/gen-manifest.mjs \
 ```
 Merge rules: released → `GithubReleases` source; PR build → `AzureBlob` (vc3prerelease) source
 with the Id removed from `GithubReleases` (no duplicate). `--require`/`--platform` only ever raise,
-never lower. Offline? `--baseline-file <path>`. Other env? `--branch <deploy-branch>`.
+never lower. Offline? `--baseline-file <path>`. Other env? `--branch <deploy-branch>`. An old bug?
+`--at <YYYY-MM-DD>` (or `--ref <commit>`): the whole baseline as the env ran then.
 
-> **Version-switch tests:** the `vcptcore-demo` baseline usually already tracks the **latest** release
-> of every module + platform, so `--require <Id>=<higher>` is typically a no-op (there's nothing higher).
-> For a deterministic switch use **`--set <Id>=<exact version>`** (raises *or* lowers). Switch a **leaf**
-> module (no dependents — e.g. a payment/shipping provider like `VirtoCommerce.Datatrans`); switching a
-> module that others depend on *below* their requirement builds fine but leaves the platform 503
-> ("Some modules have errors").
+> **Version-switch tests:** the baseline tracks the **latest** releases, so `--require` is usually a no-op.
+> Use **`--set <Id>=<exact version>`** (raises *or* lowers) on a **leaf** module (e.g. `VirtoCommerce.Datatrans`);
+> lowering a module others depend on leaves the platform 503 ("Some modules have errors") — use `--at`.
 
 ### 3. Provision (PowerShell + Docker)
 
