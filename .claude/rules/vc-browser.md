@@ -34,6 +34,9 @@ test-user passwords — from `test-accounts.local.json` (or vc-secrets) — so t
   masks it in every response.
 - Never type `{{ADMIN_PASSWORD}}`, `$ADMIN_PASSWORD` or the value itself, never read a password
   from a file to type it, and never ask the operator for a password in chat.
+- **One refused sign-in ⇒ stop and report; never retry.** On a Production-mode platform (≥ 3.1108.0) five
+  failures lock a SHARED test account for 30 minutes, and the Backoffice signs out after 15 idle minutes
+  (re-sign in — not a finding): [`../knowledge/execution/platform-run-modes.md`](../knowledge/execution/platform-run-modes.md).
 - The login (user name / email) is not secret: read it from the env (`ADMIN`, `USER_EMAIL`,
   `<KEY>_LOGIN` — the loader takes them from `test-accounts.local.json`) and type it as plain text.
 
