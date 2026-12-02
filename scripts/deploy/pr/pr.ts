@@ -301,9 +301,13 @@ export async function runPr(args: string[]): Promise<void> {
   const unrecognised: string[] = []; // PRs with a build nothing here can place: reported, and --apply stops on them
   let summary: string | null = null;
   const themeRefs = new Map<Target, PrRef>(); // each storefront PR, whose Storybook may need deploying too
+  // --skip=<owner/repo#N>: leave one of the ticket's linked PRs out (a build nothing here can place, or a
+  // storefront PR not meant for this env). Without it, the only way past such a PR was dropping the ticket key.
+  const skip = flags('skip').map((s) => { const p = parsePrRef(s); if (!p) fail(`--skip could not be parsed: "${s}" (want owner/repo#N or a PR URL).`); return p; });
+  const skipped = (r: PrRef) => skip.some((s) => s.owner.toLowerCase() === r.owner.toLowerCase() && s.repo.toLowerCase() === r.repo.toLowerCase() && s.number === r.number);
 
   if (key) {
-    if (!/^[A-Z][A-Z0-9]{1,9}-\d+$/.test(key)) fail(`"${key}" is not a ticket key. Usage: vc-deploy.ts pr <ticket-key> [--pr ...] [--module Id=Ver] [--platform Ver] [--theme url]`);
+    if (!/^[A-Z][A-Z0-9]{1,9}-\d+$/.test(key)) fail(`"${key}" is not a ticket key. Usage: vc-deploy.ts pr <ticket-key> [--pr ...] [--module Id=Ver] [--platform Ver] [--theme url] [--skip owner/repo#N]`);
     // A tracker lookup failure is only FATAL when the ticket is the sole source of targets. With an
     // explicit --pr/--module/--platform/--theme the run is tracker-agnostic by design (Azure Boards,
     // no dev-links, dead creds) — the key then only labels the branch / commit message.
@@ -318,6 +322,7 @@ export async function runPr(args: string[]): Promise<void> {
     for (const ref of r.prs) {
       // A previous deploy PR for this ticket is linked to it too; it is the delivery, not an artifact.
       if (ref.owner === c.deployOwner && ref.repo === c.deployRepo) continue;
+      if (skipped(ref)) { resolveNotes.push(`PR ${ref.owner}/${ref.repo}#${ref.number}: left out (--skip)`); continue; }
       const a = await artifactFromPr(ref); resolveNotes.push(a.note); if (a.target) targets.push(a.target);
       if (a.target?.kind === 'theme') themeRefs.set(a.target, ref);
       if (a.unrecognised) unrecognised.push(a.note);
@@ -341,9 +346,10 @@ export async function runPr(args: string[]): Promise<void> {
     targets.push({ kind: 'theme', themeUrl, source: '--theme' });
   }
 
-  // De-dup: latest module Id wins; single platform (last wins). An env runs ONE storefront: of several
-  // storefront builds (a ticket with a vc-frontend and a vc-frontend-next PR) the one of the product the env
-  // runs is pinned; when none or more than one is, the run stops rather than guess.
+  // De-dup: latest module Id wins; single platform (last wins). An env runs ONE storefront: an explicit
+  // --theme always wins (the last one); otherwise, of several storefront builds (a ticket with a vc-frontend
+  // and a vc-frontend-next PR) the one of the product the env runs is pinned, and when none is, the run stops
+  // rather than guess.
   const byModule = new Map<string, Target>();
   let platformT: Target | undefined; let themeT: Target | undefined;
   const themeTargets: Target[] = [];
@@ -353,11 +359,15 @@ export async function runPr(args: string[]): Promise<void> {
     else if (t.kind === 'theme') { const i = themeTargets.findIndex((x) => storefrontProduct(x.themeUrl!) === storefrontProduct(t.themeUrl!)); if (i >= 0) themeTargets[i] = t; else themeTargets.push(t); }
   }
   const theme = themeTargets.length ? await fetchFile(c, c.themePath).catch((e) => fail(e.message)) : null;
-  if (themeTargets.length === 1) themeT = themeTargets[0];
+  const explicitTheme = themeTargets.filter((t) => t.source === '--theme').pop();
+  if (explicitTheme) {
+    themeT = explicitTheme;
+    if (themeTargets.length > 1) resolveNotes.push(`storefront: --theme is pinned; the PR storefront build(s) are left out`);
+  } else if (themeTargets.length === 1) themeT = themeTargets[0];
   else if (themeTargets.length > 1) {
     const running = storefrontProduct(editThemeText(theme!.text, '', { anyUrl: true }).from ?? '');
     const match = themeTargets.filter((t) => storefrontProduct(t.themeUrl!) === running);
-    if (match.length !== 1) fail(`${themeTargets.length} storefront builds resolved (${themeTargets.map((t) => storefrontProduct(t.themeUrl!)).join(', ')}) and ${env} runs ${running || 'none recognised'} — pass the one to pin with --theme=<url>.`);
+    if (match.length !== 1) fail(`${themeTargets.length} storefront builds resolved (${themeTargets.map((t) => `${storefrontProduct(t.themeUrl!)} from ${t.source}`).join(', ')}) and ${env} runs ${running || 'none recognised'} — pass the one to pin with --theme=<url>, or leave the others out with --skip=<owner/repo#N>.`);
     themeT = match[0];
     resolveNotes.push(`storefront: ${env} runs ${running}, so ${themeT.source} is pinned; the other storefront build(s) are left out`);
   }
@@ -444,7 +454,7 @@ export async function runPr(args: string[]): Promise<void> {
     console.log('─'.repeat(104));
     if (pkgTouched) console.log(`packages.json: ${pkgChanged} line(s) change${!pkgMinimal ? `  ⚠ could not do a minimal edit (manifest shape unexpected) — fell back to a full reserialize; JSON is semantically identical, review the PR with "Hide whitespace changes" enabled` : ' (minimal)'}`);
     if (noArtifactPr) console.log('⚠ Some linked PRs have NO CI build yet — they are omitted. Re-run once their CI publishes.');
-    for (const n of unrecognised) console.log(`⚠ NOT DEPLOYABLE AS IS: ${n} — --apply stops; pin it with --module/--platform/--theme, or leave the PR out.`);
+    for (const n of unrecognised) console.log(`⚠ NOT DEPLOYABLE AS IS: ${n} — --apply stops; leave the PR out with --skip=<owner/repo#N> (and pin what it should deploy with --module/--platform/--theme).`);
     if (themeT && newThemeText === null) console.log(`⚠ NOT DEPLOYABLE AS IS: the storefront build cannot be placed in ${c.themePath} — --apply stops; edit it by hand: ${webEditTheme}`);
   }
 
@@ -534,7 +544,13 @@ export async function runPr(args: string[]): Promise<void> {
   // A part of the change that cannot be pinned stops the run: a deploy PR without it reads as "deployed" and
   // the test runs on half the change (VCST-6999: the theme was left out of vc-deploy-dev#7145 silently).
   const unplaceable = [...unrecognised, ...(themeT && newThemeText === null ? [`storefront build ${themeT.themeUrl!.split('/').pop()} — ${c.themePath} has no single "URL" field`] : [])];
-  if (unplaceable.length) fail(`not applied — part of the change cannot be pinned:\n  ${unplaceable.join('\n  ')}\nPin it explicitly (--module Id=Ver / --platform / --theme=<url>) or leave that PR out with explicit --pr targets.`);
+  if (unplaceable.length) {
+    const how = [
+      ...(unrecognised.length ? ['Leave such a PR out with --skip=<owner/repo#N>, and pin what it should deploy with --module Id=Ver / --platform / --theme=<url>.'] : []),
+      ...(unplaceable.length > unrecognised.length ? [`Edit ${c.themePath} by hand: ${webEditTheme}`] : []),
+    ];
+    fail(`not applied — part of the change cannot be pinned:\n  ${unplaceable.join('\n  ')}\n${how.join('\n')}`);
+  }
   // Storybook first: its build is the slow, fallible step, and a failure here must not leave a
   // deploy PR that carries the theme without the Storybook the run said it would deploy.
   let newSbText: string | null = null, sbFrom: string | null = null;
