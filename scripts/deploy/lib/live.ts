@@ -117,18 +117,65 @@ export function parseThemeVersion(js: string): string | null {
  * previous build). Read-only GETs of FRONT_URL. `signal` lets a caller with a deadline (the kb build
  * stamp) abort both requests rather than only stop waiting for them.
  */
-export async function probeThemeVersion(frontUrl: string, signal?: AbortSignal): Promise<{ ok: true; version: string } | { ok: false; status: ProbeStatus | 'no-front-url' | 'no-entry-script' | 'no-version-in-bundle' }> {
+export type ThemeEntryStatus = ProbeStatus | 'no-front-url' | 'no-entry-script';
+export type ThemeEntry = { ok: true; url: string; js: string } | { ok: false; status: ThemeEntryStatus };
+/** The storefront's entry bundle (cache-busted HTML → `/assets/index-*.js`), fetched once for every reader below. */
+export async function fetchThemeEntry(frontUrl: string, signal?: AbortSignal): Promise<ThemeEntry> {
   if (!frontUrl) return { ok: false, status: 'no-front-url' };
   try {
     const page = await fetch(`${frontUrl}/?_preflight=${Date.now()}`, { signal, headers: { 'Cache-Control': 'no-cache' } });
     if (page.status !== 200) return { ok: false, status: page.status };
     const entry = parseThemeEntry(await page.text());
     if (!entry) return { ok: false, status: 'no-entry-script' };
-    const js = await fetch(new URL(entry, `${frontUrl}/`).href, { signal });
+    const url = new URL(entry, `${frontUrl}/`).href;
+    const js = await fetch(url, { signal });
     if (js.status !== 200) return { ok: false, status: js.status };
-    const version = parseThemeVersion(await js.text());
-    return version ? { ok: true, version } : { ok: false, status: 'no-version-in-bundle' };
+    return { ok: true, url, js: await js.text() };
   } catch { return { ok: false, status: 'network' }; }
+}
+export function themeVersionOf(entry: ThemeEntry): { ok: true; version: string } | { ok: false; status: ThemeEntryStatus | 'no-version-in-bundle' } {
+  if (!entry.ok) return entry;
+  const version = parseThemeVersion(entry.js);
+  return version ? { ok: true, version } : { ok: false, status: 'no-version-in-bundle' };
+}
+export async function probeThemeVersion(frontUrl: string, signal?: AbortSignal): Promise<{ ok: true; version: string } | { ok: false; status: ThemeEntryStatus | 'no-version-in-bundle' }> {
+  return themeVersionOf(await fetchThemeEntry(frontUrl, signal));
+}
+
+/**
+ * The backend module versions a storefront build requires: its `backend-packages.json`, which the build
+ * inlines as `Sources:[{…,Modules:[{Id:"…",Version:"…"},…]}]` (vc-frontend `checkModulesVersions.ts` imports
+ * it). Keys may be quoted when the bundler emits it as JSON. Null when the text carries no such list.
+ */
+export function parseRequiredModules(js: string): Record<string, string> | null {
+  const out: Record<string, string> = {};
+  let found = false;
+  for (const arr of js.matchAll(/"?Modules"?:\[([^\]]*)\]/g)) {
+    for (const m of arr[1].matchAll(/\{"?Id"?:"([^"]+)","?Version"?:"([^"]+)"\}/g)) { out[m[1]] = m[2]; found = true; }
+  }
+  return found ? out : null;
+}
+/** Static imports of a bundle (`from"./x.js"`, `import"./x.js"`), resolved against its URL. */
+const staticImports = (js: string, base: string): string[] =>
+  [...new Set([...js.matchAll(/(?:from|import)\s*["'](\.\.?\/[^"']+\.js)["']/g)].map((m) => new URL(m[1], base).href))];
+/**
+ * Where the storefront build states the module versions it requires. vc-frontend inlines the list in the
+ * entry bundle; vc-frontend-next keeps it in a chunk the entry imports statically, so those are read next
+ * (at most `maxChunks`, stopping at the first that has it). Read-only anonymous GETs of FRONT_URL assets.
+ */
+export async function probeFrontendRequirements(entry: ThemeEntry, signal?: AbortSignal, maxChunks = 25): Promise<{ ok: true; modules: Record<string, string>; from: string } | { ok: false; status: ThemeEntryStatus | 'no-module-manifest' }> {
+  if (!entry.ok) return entry;
+  const own = parseRequiredModules(entry.js);
+  if (own) return { ok: true, modules: own, from: entry.url };
+  for (const url of staticImports(entry.js, entry.url).slice(0, maxChunks)) {
+    try {
+      const r = await fetch(url, { signal });
+      if (r.status !== 200) continue;
+      const mods = parseRequiredModules(await r.text());
+      if (mods) return { ok: true, modules: mods, from: url };
+    } catch { /* one unreadable chunk is not the answer — try the next */ }
+  }
+  return { ok: false, status: 'no-module-manifest' };
 }
 export async function platformHealthy(c: EnvCoords): Promise<boolean> {
   try { return (await fetch(`${c.backUrl}/health`, { redirect: 'manual' })).status === 200; } catch { return false; }

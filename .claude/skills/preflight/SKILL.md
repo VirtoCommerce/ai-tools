@@ -164,6 +164,9 @@ step 2's level-3 rows under `mcp`, `verdict` combined per step 4, and `kbHits`, 
 rule, stated in the consumer — not here. One id is defined here because it is easy to misread:
 `unknown-deployed:*` = the ledger released it but no live source reports the deployed version
 (the storefront theme only when its entry bundle gave no version; Platform only when the Admin page gave none). It is **not** `not-deployed:*` — confirm the version, never assume either way.
+`frontend-modules` = the storefront build's own `backend-packages.json` against the installed modules, by the
+storefront's rule: an installed module below what the build requires is what the storefront reports as "outdated
+backend modules" on every start. BLOCK for `ticket`, WARN otherwise; never crop that message out of evidence.
 
 ## Not this skill
 
