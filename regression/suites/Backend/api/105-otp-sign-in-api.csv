@@ -142,21 +142,26 @@ PasswordLogin:DetailedErrors is true on the target environment (the distinct ref
 [STATUS] The grant answers 400 and carries no access_token {SPEC}
 [BODY] The grant never signs the account into {{STORE_ID}} {SPEC}","[NETWORK] no unexpected 5xx on the endpoint under test
 [API] response body is valid JSON with the documented error shape","A token for a store the contact may not enter; a code email created for a foreign contact; 200 succeeded=true for a refused account; 4xx/5xx other than the asserted one, empty or malformed response body, an access_token where a refusal is expected",none (the single grant attempt may count one failed attempt on a non-shared fixture account),VCST-5748 · Archetype:SCOPE · Technique:DT | Behavior:auth.signin.otp.store-rule | DataProfile:profile.auth.otp-store-rule,Draft
-OTP-025,"OTP email — subject, code and sender of the notification",Auth > OTP Sign-In > API,Medium,,,"OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}}; admin credentials resolve
-The store has an email address configured (Stores > store > General > Email)","email={{USER_EMAIL}}, store={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+OTP-025,"OTP email — subject, code and sender of the notification",Auth > OTP Sign-In > API,Medium,BL-NOTIF-008,,"OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}}; admin credentials resolve
+The store has an email address configured (Stores > store > General > Email)
+The code, the subject and the sender are read from the DELIVERED mail in a test mailbox the stand's SMTP sends to (EMAIL_SOURCE=mailbox, .claude/knowledge/execution/reading-email.md): from Notifications 3.1022.0 / 3.1018.3 the journal body is the [REDACTED] marker (VCST-7087). No mail in 90 s (exit 1) or no test mailbox on a redacting stand (exit 3) = BLOCKED with the CLI JSON, never FAIL.
+The journal-body assertions apply only where Notifications >= 3.1022.0 (or >= 3.1018.3 on the 3.1018 line; check GET /api/platform/modules); on an older stand skip those two assertions (the journal body still holds the mail there).","email={{USER_EMAIL}}, store={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [HTTP] POST {{BACK_URL}}/api/otp/request, no Authorization header, JSON body {""storeId"":""{{STORE_ID}}"",""email"":""{{USER_EMAIL}}""}
+[ACT] read the sign-in mail for {{USER_EMAIL}} into mail (npm run email -- body --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter - its JSON carries value (the body text), subject, from, to, status, journalId)
+[NOTE] no mail in 90 s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
+[CAPTURE] code = the 6-digit value in mail.value
 [HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
-[CAPTURE] msg = the whole OtpSignInEmailNotification journal message (from, subject, body, status)
+[CAPTURE] msg = the whole OtpSignInEmailNotification journal message of that call whose id equals mail.journalId (from, subject, body, isContentRedacted, status)
 [HTTP] GET {{BACK_URL}}/api/stores/{{STORE_ID}} with the admin Bearer token
 [CAPTURE] storeEmail = the store email address","[BODY] msg.subject is exactly ""Your sign-in code"" with no trailing whitespace or line break {OBSERVED}
-[BODY] msg.body contains the 6-digit code inside <strong>...</strong> {OBSERVED}
-[BODY] msg.from is set and equals storeEmail - the same sender a store password-reset email carries {SPEC}
-[BODY] msg is addressed to {{USER_EMAIL}} {OBSERVED}","[NETWORK] no unexpected 5xx on the endpoint under test
-[API] response body is valid JSON with the documented error shape","KNOWN GAP (VCST-5748, round 2): from is empty on the OTP notification (the platform default sender is used) and the subject ends with a line break (Low; observed on 3.1075.0-pr-3114 / OTP 3.1000.0-pr-1) - expected to FAIL on those two assertions until fixed. Notification status Error when SMTP is off is NOT a failure of this case.",none,VCST-5748 · Archetype:FALLBACK · Technique:EP,Draft
+[EMAIL] code is a 6-digit string and mail.value (the delivered body text, read from the mailbox) contains it {OBSERVED}
+[BODY] mail.from (the sender the mail was delivered with) is set and equals storeEmail - the same sender a store password-reset email carries {SPEC}
+[BODY] msg.from carries the same sender as mail.from - the journal keeps the sender readable {OBSERVED}
+[BODY] msg is addressed to {{USER_EMAIL}} and mail.to is {{USER_EMAIL}} {OBSERVED}
+[BODY] on a redacting stand (see Preconditions) msg.body starts with ""[REDACTED]"" and msg.isContentRedacted is true {SPEC} (VCST-7087 AC1, BL-NOTIF-008)
+[BODY] on a redacting stand msg.body does not contain code - the journal holds no sign-in code {SPEC} (VCST-7087 AC1, BL-NOTIF-008)","[NETWORK] no unexpected 5xx on the endpoint under test
+[API] response body is valid JSON with the documented error shape","KNOWN GAP (VCST-5748, round 2): from is empty on the OTP notification (the platform default sender is used) and the subject ends with a line break (Low; observed on 3.1075.0-pr-3114 / OTP 3.1000.0-pr-1) - expected to FAIL on those two assertions until fixed. No delivered mail (journal status Error: the stand's SMTP could not send) = BLOCKED, never a failure of this case; a 6-digit code readable in the journal body on a redacting stand IS a failure (VCST-7087).",none,VCST-5748 · Archetype:FALLBACK · Technique:EP | Synced: VCST-7087 (2026-12-02),Draft
 OTP-026,Sign-in log - OTP success and wrong code are recorded with signInType OTP and the real failure reason,Auth > OTP Sign-In > API,Medium,,,"OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled
 Sign-in log recording is enabled (Settings > Platform > Sign In Log > Record sign-in attempts = On); admin credentials resolve
 The lockout row is asserted in the lockout case (it owns the disposable account that locks); this case keeps its shared persona away from the threshold","email={{USER_EMAIL}}, store={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
