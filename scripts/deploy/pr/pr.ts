@@ -84,9 +84,9 @@ import { selectTestEnv } from '../../lib/load-env.mjs';
 import { fetchFile, getToken, ghJson, setToken } from '../lib/github.ts';
 import { DeliverError, deliverPr } from '../lib/deliver.ts';
 import type { DeliverResult } from '../lib/deliver.ts';
-import { THEME_URL_RE, countChangedLines, editPackagesText, editThemeText, pinnedModule, tagOf } from '../lib/manifest.ts';
+import { countChangedLines, editPackagesText, editThemeText, pinnedModule, tagOf, themeUrlOf } from '../lib/manifest.ts';
 import type { Target } from '../lib/manifest.ts';
-import { getAdminToken, liveModules, platformHealthy, type AdminAuth } from '../lib/live.ts';
+import { getAdminToken, liveModules, platformHealthy, probeThemeVersion, type AdminAuth } from '../lib/live.ts';
 import { Exit, fail } from '../lib/exit.ts';
 import { STORYBOOK_WORKFLOW, buildStorybook, editStorybookText, existingStorybookTag, storybookNeed } from './storybook.ts';
 import type { StorybookNeed } from './storybook.ts';
@@ -188,11 +188,19 @@ async function prsFromJira(key: string): Promise<{ summary: string | null; prs: 
  * a CONTAINER IMAGE, so its PR body has an empty "Artifact URL:" and an `Image tag:` line — which is
  * checked before giving up, otherwise every platform PR reads as "CI still running" forever.
  */
+/** The storefront repos whose PRs publish a storefront build, and a fork of either (a customer theme). */
+export const STOREFRONT_REPO_RE = /^vc-frontend(-next)?$/i;
+/** A storefront build's product: its zip name before the version (`vc-theme-b2b-vue`, `vc-frontend-next`, a fork's). */
+export const storefrontProduct = (urlOrFile: string): string =>
+  decodeURIComponent(urlOrFile.split('/').pop() || '').replace(/\.zip$/i, '').replace(/-\d+\.\d+\.\d+.*$/, '').toLowerCase();
+
 export function artifactFromPrBody(
   ref: PrRef,
   body: string,
   state: string,
-): { target?: Target; state?: string; note: string } {
+  /** The PR's repo is a fork of a storefront repo (a customer theme): its zip is a storefront build. */
+  storefrontFork = false,
+): { target?: Target; state?: string; note: string; unrecognised?: true } {
   const urls = (body || '').match(ARTIFACT_RE) || [];
   const src = `PR ${ref.owner}/${ref.repo}#${ref.number}`;
   const imageTag = PLATFORM_IMAGE_TAG_RE.exec(body || '')?.[1];
@@ -206,7 +214,7 @@ export function artifactFromPrBody(
   }
   const url = urls[urls.length - 1]; // last wins (bodies sometimes list older→newer)
   const file = decodeURIComponent(url.split('/').pop() || '');
-  if (ref.repo.toLowerCase() === 'vc-frontend' || /^vc-theme/i.test(file)) {
+  if (STOREFRONT_REPO_RE.test(ref.repo) || /^(vc-theme|vc-frontend)/i.test(file)) {
     return { target: { kind: 'theme', themeUrl: url, source: src }, state, note: `${src} [${state}] → theme ${file}` };
   }
   // A platform build that ALSO published a zip: keep the zip's version as PlatformVersion but prefer
@@ -226,13 +234,19 @@ export function artifactFromPrBody(
     const pv = file.replace(/\.zip$/i, '').match(/_(\d.*)$/);
     if (pv) return platform(pv[1]);
   }
-  return { state, note: `${src} [${state}]: artifact not recognised (${file})` };
+  if (storefrontFork) return { target: { kind: 'theme', themeUrl: url, source: src }, state, note: `${src} [${state}] → theme ${file} (storefront fork)` };
+  return { state, note: `${src} [${state}]: artifact not recognised (${file}) — not a module, platform or storefront build`, unrecognised: true };
 }
-/** Network wrapper: fetch the PR, then delegate the (pure, unit-tested) body parse. */
-async function artifactFromPr(ref: PrRef): Promise<{ target?: Target; state?: string; note: string }> {
+/** Network wrapper: fetch the PR, then delegate the (pure, unit-tested) body parse. An artifact the name
+ *  does not place is re-read once as a storefront build when the repo is a fork of a storefront repo. */
+async function artifactFromPr(ref: PrRef): Promise<{ target?: Target; state?: string; note: string; unrecognised?: true }> {
   const pr = await ghJson(`https://api.github.com/repos/${ref.owner}/${ref.repo}/pulls/${ref.number}`);
   if (!pr) return { note: `${ref.owner}/${ref.repo}#${ref.number}: not found` };
-  return artifactFromPrBody(ref, pr.body || '', pr.state);
+  const a = artifactFromPrBody(ref, pr.body || '', pr.state);
+  if (!a.unrecognised) return a;
+  const repo = await ghJson(`https://api.github.com/repos/${ref.owner}/${ref.repo}`).catch(() => null);
+  const upstream = [repo?.parent?.full_name, repo?.source?.full_name].filter(Boolean).map((n: string) => n.split('/').pop()!);
+  return upstream.some((n) => STOREFRONT_REPO_RE.test(n)) ? artifactFromPrBody(ref, pr.body || '', pr.state, true) : a;
 }
 
 export function parsePrRef(ref: string): PrRef | null {
@@ -284,11 +298,16 @@ export async function runPr(args: string[]): Promise<void> {
   // ── 1. resolve the artifact set ──
   const targets: Target[] = [];
   const resolveNotes: string[] = [];
+  const unrecognised: string[] = []; // PRs with a build nothing here can place: reported, and --apply stops on them
   let summary: string | null = null;
-  let themeRef: PrRef | undefined; // the storefront PR, whose Storybook may need deploying too
+  const themeRefs = new Map<Target, PrRef>(); // each storefront PR, whose Storybook may need deploying too
+  // --skip=<owner/repo#N>: leave one of the ticket's linked PRs out (a build nothing here can place, or a
+  // storefront PR not meant for this env). Without it, the only way past such a PR was dropping the ticket key.
+  const skip = flags('skip').map((s) => { const p = parsePrRef(s); if (!p) fail(`--skip could not be parsed: "${s}" (want owner/repo#N or a PR URL).`); return p; });
+  const skipped = (r: PrRef) => skip.some((s) => s.owner.toLowerCase() === r.owner.toLowerCase() && s.repo.toLowerCase() === r.repo.toLowerCase() && s.number === r.number);
 
   if (key) {
-    if (!/^[A-Z][A-Z0-9]{1,9}-\d+$/.test(key)) fail(`"${key}" is not a ticket key. Usage: vc-deploy.ts pr <ticket-key> [--pr ...] [--module Id=Ver] [--platform Ver] [--theme url]`);
+    if (!/^[A-Z][A-Z0-9]{1,9}-\d+$/.test(key)) fail(`"${key}" is not a ticket key. Usage: vc-deploy.ts pr <ticket-key> [--pr ...] [--module Id=Ver] [--platform Ver] [--theme url] [--skip owner/repo#N]`);
     // A tracker lookup failure is only FATAL when the ticket is the sole source of targets. With an
     // explicit --pr/--module/--platform/--theme the run is tracker-agnostic by design (Azure Boards,
     // no dev-links, dead creds) — the key then only labels the branch / commit message.
@@ -303,14 +322,17 @@ export async function runPr(args: string[]): Promise<void> {
     for (const ref of r.prs) {
       // A previous deploy PR for this ticket is linked to it too; it is the delivery, not an artifact.
       if (ref.owner === c.deployOwner && ref.repo === c.deployRepo) continue;
+      if (skipped(ref)) { resolveNotes.push(`PR ${ref.owner}/${ref.repo}#${ref.number}: left out (--skip)`); continue; }
       const a = await artifactFromPr(ref); resolveNotes.push(a.note); if (a.target) targets.push(a.target);
-      if (a.target?.kind === 'theme') themeRef = ref;
+      if (a.target?.kind === 'theme') themeRefs.set(a.target, ref);
+      if (a.unrecognised) unrecognised.push(a.note);
     }
   }
   for (const ref of flags('pr')) {
     const parsed = parsePrRef(ref); if (!parsed) fail(`--pr could not be parsed: "${ref}" (want owner/repo#N or a PR URL).`);
     const a = await artifactFromPr(parsed); resolveNotes.push(a.note); if (a.target) targets.push(a.target);
-    if (a.target?.kind === 'theme') themeRef = parsed;
+    if (a.target?.kind === 'theme') themeRefs.set(a.target, parsed);
+    if (a.unrecognised) unrecognised.push(a.note);
   }
   for (const raw of flags('module')) {
     const i = raw.indexOf('='); if (i < 0) fail(`--module wants Id=Version, got "${raw}"`);
@@ -324,14 +346,32 @@ export async function runPr(args: string[]): Promise<void> {
     targets.push({ kind: 'theme', themeUrl, source: '--theme' });
   }
 
-  // De-dup: latest module Id wins; single platform + single theme (last wins).
+  // De-dup: latest module Id wins; single platform (last wins). An env runs ONE storefront: an explicit
+  // --theme always wins (the last one); otherwise, of several storefront builds (a ticket with a vc-frontend
+  // and a vc-frontend-next PR) the one of the product the env runs is pinned, and when none is, the run stops
+  // rather than guess.
   const byModule = new Map<string, Target>();
   let platformT: Target | undefined; let themeT: Target | undefined;
+  const themeTargets: Target[] = [];
   for (const t of targets) {
     if (t.kind === 'module') byModule.set(t.id!, t);
     else if (t.kind === 'platform') platformT = t;
-    else if (t.kind === 'theme') themeT = t;
+    else if (t.kind === 'theme') { const i = themeTargets.findIndex((x) => storefrontProduct(x.themeUrl!) === storefrontProduct(t.themeUrl!)); if (i >= 0) themeTargets[i] = t; else themeTargets.push(t); }
   }
+  const theme = themeTargets.length ? await fetchFile(c, c.themePath).catch((e) => fail(e.message)) : null;
+  const explicitTheme = themeTargets.filter((t) => t.source === '--theme').pop();
+  if (explicitTheme) {
+    themeT = explicitTheme;
+    if (themeTargets.length > 1) resolveNotes.push(`storefront: --theme is pinned; the PR storefront build(s) are left out`);
+  } else if (themeTargets.length === 1) themeT = themeTargets[0];
+  else if (themeTargets.length > 1) {
+    const running = storefrontProduct(editThemeText(theme!.text, '', { anyUrl: true }).from ?? '');
+    const match = themeTargets.filter((t) => storefrontProduct(t.themeUrl!) === running);
+    if (match.length !== 1) fail(`${themeTargets.length} storefront builds resolved (${themeTargets.map((t) => `${storefrontProduct(t.themeUrl!)} from ${t.source}`).join(', ')}) and ${env} runs ${running || 'none recognised'} — pass the one to pin with --theme=<url>, or leave the others out with --skip=<owner/repo#N>.`);
+    themeT = match[0];
+    resolveNotes.push(`storefront: ${env} runs ${running}, so ${themeT.source} is pinned; the other storefront build(s) are left out`);
+  }
+  const themeRef = themeT ? themeRefs.get(themeT) : undefined;
   const modules = [...byModule.values()];
   const bundle = [...modules, ...(platformT ? [platformT] : []), ...(themeT ? [themeT] : [])];
 
@@ -357,13 +397,12 @@ export async function runPr(args: string[]): Promise<void> {
   }
   const noArtifactPr = resolveNotes.some((n) => /no vc3prerelease Artifact URL yet/.test(n));
   if (bundle.length === 0) {
-    if (!asJson) console.error('[deploy-pr] No artifacts resolved. Pass --pr / --module / --platform / --theme, or a JIRA key whose PRs have published CI builds.');
+    if (!asJson) console.error(`[deploy-pr] No artifacts resolved${unrecognised.length ? ` — ${unrecognised.length} PR build(s) not recognised, listed above` : ''}. Pass --pr / --module / --platform / --theme, or a JIRA key whose PRs have published CI builds.`);
     throw new Exit(1);
   }
 
   // ── 2. read current manifest(s) ──
   const pkg = await fetchFile(c, c.packagesPath).catch((e) => fail(e.message));
-  const theme = themeT ? await fetchFile(c, c.themePath).catch((e) => fail(e.message)) : null;
 
   // ── 3. compute the combined diff + a per-target row (minimal text surgery, fallback to reserialize) ──
   interface Row { target: Target; current: string; proposed: string; }
@@ -388,15 +427,27 @@ export async function runPr(args: string[]): Promise<void> {
   const pkgChanged = countChangedLines(pkg.text, newPkgText);
 
   let newThemeText: string | null = null;
+  let themeForeign: string | null = null;   // the non-vc-theme build this pin replaces (e.g. vc-frontend-next)
   if (themeT && theme) {
-    const te = editThemeText(theme.text, themeT.themeUrl!);
+    const te = editThemeText(theme.text, themeT.themeUrl!, { anyUrl: true });
     rows.push({ target: themeT, current: te.from ? te.from.split('/').pop()! : 'absent', proposed: themeT.themeUrl!.split('/').pop()! });
-    newThemeText = te.text;
-    if (!te.from && !asJson) console.error('[deploy-pr] ⚠ theme/artifact.json had no recognisable vc-theme URL to replace — review the diff by hand.');
+    if (te.from) newThemeText = te.text;
+    // Another storefront PRODUCT (vc-frontend ↔ vc-frontend-next ↔ a customer theme), not just another build of it.
+    if (te.from && storefrontProduct(te.from) !== storefrontProduct(themeT.themeUrl!)) themeForeign = te.from.split('/').pop()!;
+    if (!asJson) {
+      if (!te.from) console.error(`[deploy-pr] ⚠ ${c.themePath} has no single "URL" field to replace — --apply stops; edit it by hand.`);
+      else if (themeForeign) console.error(`[deploy-pr] ⚠ ${env} runs a different storefront (${themeForeign}) — this pin REPLACES it. Restore it after verification.`);
+    }
   }
 
   const webEditPkg = `https://github.com/${c.deployOwner}/${c.deployRepo}/edit/${c.branch}/${c.packagesPath}`;
   const webEditTheme = `https://github.com/${c.deployOwner}/${c.deployRepo}/edit/${c.branch}/${c.themePath}`;
+  // What --apply would actually change. A target already pinned edits nothing; the dry run must not offer an
+  // apply that then stops on "nothing to commit". Storybook changes unless its tag is known and already pinned.
+  const pkgChanges = pkgTouched && newPkgText !== pkg.text;
+  const themeChanges = newThemeText !== null && newThemeText !== theme!.text;
+  const sbChanges = !!(sbNeed?.needed && sbFile && (!sbTag || editStorybookText(sbFile.text, '').from !== sbTag.tag));
+  const nothingToApply = !pkgChanges && !themeChanges && !sbChanges;
 
   if (!asJson) {
     console.log(`\n${'Artifact'.padEnd(42)}  ${'Current'.padEnd(26)}  Proposed`);
@@ -409,6 +460,8 @@ export async function runPr(args: string[]): Promise<void> {
     console.log('─'.repeat(104));
     if (pkgTouched) console.log(`packages.json: ${pkgChanged} line(s) change${!pkgMinimal ? `  ⚠ could not do a minimal edit (manifest shape unexpected) — fell back to a full reserialize; JSON is semantically identical, review the PR with "Hide whitespace changes" enabled` : ' (minimal)'}`);
     if (noArtifactPr) console.log('⚠ Some linked PRs have NO CI build yet — they are omitted. Re-run once their CI publishes.');
+    for (const n of unrecognised) console.log(`⚠ NOT DEPLOYABLE AS IS: ${n} — --apply stops; leave the PR out with --skip=<owner/repo#N> (and pin what it should deploy with --module/--platform/--theme).`);
+    if (themeT && newThemeText === null) console.log(`⚠ NOT DEPLOYABLE AS IS: the storefront build cannot be placed in ${c.themePath} — --apply stops; edit it by hand: ${webEditTheme}`);
   }
 
   // ── VERIFY (read-only live/branch state) ──
@@ -435,7 +488,17 @@ export async function runPr(args: string[]): Promise<void> {
       vrows.push({ label: 'Platform', pinned: ok ? 'yes' : 'no', liveVer: healthy ? 'healthy' : '?', verdict: ok ? (healthy ? 'LIVE' : 'PINNED') : 'MISSING' });
       if (!ok) anyMissing = true;
     }
-    if (themeT && theme) { const has = THEME_URL_RE.test(theme.text) && theme.text.includes(themeT.themeUrl!.split('/').pop()!); vrows.push({ label: 'Theme', pinned: has ? 'yes' : 'no', liveVer: '—', verdict: has ? 'PINNED' : 'MISSING' }); if (!has) anyMissing = true; }
+    if (themeT && theme) {
+      const file = themeT.themeUrl!.split('/').pop()!;
+      const has = (themeUrlOf(theme.text) ?? '').split('/').pop() === file;
+      // Live: the storefront's version (meta tag, else bundle) is the zip name minus its product prefix.
+      const want = file.replace(/\.zip$/i, '').slice(storefrontProduct(file).length + 1);
+      const tv = await probeThemeVersion(c.frontUrl ?? '');
+      const live = tv.ok ? tv.version : null;
+      const isLive = !!live && (live === want || want.startsWith(`${live}-`) || live.startsWith(`${want}-`));
+      vrows.push({ label: 'Theme', pinned: has ? 'yes' : 'no', liveVer: live ?? '?', verdict: !has ? 'MISSING' : isLive ? 'LIVE' : 'PINNED' });
+      if (!has) anyMissing = true;
+    }
     if (sbNeed?.needed && sbFile) {
       // A storybook-ci tag ends with the 8-char head SHA it was built from.
       const cur = editStorybookText(sbFile.text, '').from ?? '';
@@ -469,11 +532,16 @@ export async function runPr(args: string[]): Promise<void> {
   if (keyless && apply) fail('No ticket key — the deploy commit/PR title would be "' + title + '". Pass the ticket key first (vc-deploy.ts pr VCST-XXXX --pr ...) or --message="VCST-XXXX: ...".');
   if (!apply) {
     if (keyless && !asJson) console.error('[deploy-pr] ⚠ no ticket key — --apply will refuse until you pass one (or --message).');
-    if (asJson) { console.log(JSON.stringify({ env, branch: c.branch, key, summary, title, bundle, rows, webEditPkg: pkgTouched ? webEditPkg : null, webEditTheme: newThemeText ? webEditTheme : null, apply: false }, null, 2)); throw new Exit(0); }
+    if (asJson) { console.log(JSON.stringify({ env, branch: c.branch, key, summary, title, bundle, rows, webEditPkg: pkgChanges ? webEditPkg : null, webEditTheme: themeChanges ? webEditTheme : null, nothingToApply, apply: false }, null, 2)); throw new Exit(0); }
     console.log('\nDry-run — nothing was written.');
+    if (nothingToApply) {
+      console.log(`  Nothing to apply — every target is already pinned on ${c.branch}${unrecognised.length || (themeT && newThemeText === null) ? ', or cannot be placed (see the warnings above)' : ''}. --apply would open no PR.`);
+      console.log(`  Check that the stand runs it: npm run deploy:pr -- ${args.filter((a) => a !== '--dry-run' && a !== '--json').join(' ')} --verify`);
+      throw new Exit(0);
+    }
     console.log(`  PR title would be: ${title}`);
-    if (pkgTouched) console.log(`  packages.json web-edit: ${webEditPkg}`);
-    if (newThemeText) console.log(`  artifact.json web-edit: ${webEditTheme}`);
+    if (pkgChanges) console.log(`  packages.json web-edit: ${webEditPkg}`);
+    if (themeChanges) console.log(`  artifact.json web-edit: ${webEditTheme}`);
     if (sbNeed?.needed && !sbTag) console.log(`  Storybook: --apply first runs ${STORYBOOK_WORKFLOW} on ${sbNeed.headRef} (~2 min; also re-tags the image's :latest), then pins the tag it pushed.`);
     console.log(`\nTo open the deploy PR (gated; direct same-repo PR if you have write, else a fork PR — never merges):`);
     const applyArgs = args.filter((a) => a !== '--dry-run' && a !== '--apply' && a !== '--json' && a !== '--verify');
@@ -484,6 +552,16 @@ export async function runPr(args: string[]): Promise<void> {
   }
 
   // ── APPLY (gated write; DIRECT same-repo PR when the account has write, else a fork PR) ──
+  // A part of the change that cannot be pinned stops the run: a deploy PR without it reads as "deployed" and
+  // the test runs on half the change (VCST-6999: the theme was left out of vc-deploy-dev#7145 silently).
+  const unplaceable = [...unrecognised, ...(themeT && newThemeText === null ? [`storefront build ${themeT.themeUrl!.split('/').pop()} — ${c.themePath} has no single "URL" field`] : [])];
+  if (unplaceable.length) {
+    const how = [
+      ...(unrecognised.length ? ['Leave such a PR out with --skip=<owner/repo#N>, and pin what it should deploy with --module Id=Ver / --platform / --theme=<url>.'] : []),
+      ...(unplaceable.length > unrecognised.length ? [`Edit ${c.themePath} by hand: ${webEditTheme}`] : []),
+    ];
+    fail(`not applied — part of the change cannot be pinned:\n  ${unplaceable.join('\n  ')}\n${how.join('\n')}`);
+  }
   // Storybook first: its build is the slow, fallible step, and a failure here must not leave a
   // deploy PR that carries the theme without the Storybook the run said it would deploy.
   let newSbText: string | null = null, sbFrom: string | null = null;
@@ -504,14 +582,18 @@ export async function runPr(args: string[]): Promise<void> {
     ...(newSbText && sbTag ? [`- \`storybook\`: ${sbFrom} → ${sbTag.tag} (${sbTag.runUrl})`] : []),
     ...(key ? ['', `Ref: https://virtocommerce.atlassian.net/browse/${key}`] : []),
     ...(pkgMinimal ? [] : ['', '> Manifest shape was unexpected — this fell back to a full reserialize; JSON is semantically identical, review with **"Hide whitespace changes"** enabled.']),
+    ...(themeForeign ? ['', `> ⚠ This replaces a different storefront (\`${themeForeign}\`) the env was running — restore it when the verification is done.`] : []),
     '', '**DO NOT MERGE until reviewed.** Revert this pin after the change is verified on the env.',
   ].join('\n');
 
+  // Only files whose text actually changes: an unchanged file used to be committed anyway, which opened
+  // an EMPTY deploy PR that reads as "deployed" and deploys nothing (vc-deploy-dev#7202).
   const files = [
-    ...(pkgTouched ? [{ path: c.packagesPath, text: newPkgText }] : []),
-    ...(newThemeText ? [{ path: c.themePath, text: newThemeText }] : []),
-    ...(newSbText ? [{ path: c.storybookPath, text: newSbText }] : []),
+    ...(pkgChanges ? [{ path: c.packagesPath, text: newPkgText }] : []),
+    ...(themeChanges ? [{ path: c.themePath, text: newThemeText! }] : []),
+    ...(newSbText !== null && newSbText !== sbFile!.text ? [{ path: c.storybookPath, text: newSbText }] : []),
   ];
+  if (files.length === 0) fail(`nothing to commit — every target is already pinned on ${c.branch}, or could not be placed (see the warnings above). No branch or PR was created.`);
   let r: DeliverResult;
   try { r = await deliverPr({ coords: c, headBranch, title, body, files, forkOwner: flag('fork-owner'), log: asJson ? undefined : (l) => console.log(l) }); }
   catch (e) { if (e instanceof DeliverError) fail(e.message); throw e; }
