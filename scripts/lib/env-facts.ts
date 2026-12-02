@@ -6,7 +6,7 @@ import { selectTestEnv } from "./load-env.mjs";
 import { isLocalUrl, loadEnvFiles, resolveEnvCoords, REPO_ROOT, type EnvCoords } from "../deploy/lib/env.ts";
 import { fetchFile, setToken } from "../deploy/lib/github.ts";
 import { fetchThemeEntry, platformHealthy, probeAdminToken, probeFrontendRequirements, probeLiveModules, probePlatformVersion, themeVersionOf, type LiveModule } from "../deploy/lib/live.ts";
-import { listPinnedModules, THEME_URL_RE } from "../deploy/lib/manifest.ts";
+import { listPinnedModules, themeUrlOf } from "../deploy/lib/manifest.ts";
 import { probeStorefrontModules } from "./storefront-caps.mjs";
 import { readLedger, type Ledger, type LedgerRow } from "./release-ledger-read.ts";
 import { cmpSemver } from "../maintenance/refresh-release-ledger.mjs";
@@ -188,7 +188,7 @@ export async function getEnvFacts(opts: EnvFactsOptions = {}): Promise<EnvFacts>
     let theme: string | null = null;
     try {
       const th = await fetchFile(c, c.themePath);
-      const url = THEME_URL_RE.exec(th.text)?.[0];
+      const url = themeUrlOf(th.text); // vc-theme, vc-frontend-next or a customer theme
       theme = url ? basename(url).replace(/\.zip$/i, "") : null;
     } catch { theme = null; }
     declared = { platform: pk.json.PlatformImageTag ?? pk.json.PlatformVersion ?? null, theme, modules };

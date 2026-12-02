@@ -288,6 +288,9 @@ export function editThemeText(text: string, newUrl: string, opts: { anyUrl?: boo
   }
   return { text, from: null };
 }
+/** The storefront build theme/artifact.json pins: its vc-theme URL, else its single `"URL"` field (vc-frontend-next,
+ *  a customer theme). Null when neither is there. */
+export const themeUrlOf = (text: string): string | null => editThemeText(text, '', { anyUrl: true }).from;
 
 // ── upgrade edits (vc-deploy.ts upgrade) ────────────────────────────────────────────────────────
 // Same contract as the surgery above: edit the RAW text, keep EOL and indentation, and return null

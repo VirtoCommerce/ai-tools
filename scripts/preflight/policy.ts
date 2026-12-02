@@ -38,7 +38,7 @@ const deployAdvice = (i: PolicyInput) => isLocalStand(i.facts)
   ? "build the change into this local stand and restart it (/qa-deploy-pr does not deploy to a local stand)"
   : `/qa-deploy-pr ${i.ticket ?? "<KEY>"}, or wait`;
 /** `--expect` names the storefront theme rather than a module: its repo, its artifact name or the manifest key. */
-export const isThemeId = (id: string) => /^(vc-frontend|vc-theme[\w-]*|theme|themeb2bvue|virtocommerce\.theme)$/i.test(id);
+export const isThemeId = (id: string) => /^(vc-frontend(-next)?|vc-theme[\w-]*|theme|themeb2bvue|virtocommerce\.theme)$/i.test(id);
 const DUP_WINDOW_MIN: Record<ChangeFor, number | null> = { "ticket": 120, "exploratory": 1440, "lifecycle": 1440, "domain-map": null, "ba": null };
 const SECRET = /PASSWORD|TOKEN|SECRET|KEY/;
 

@@ -17,7 +17,7 @@ npm run preflight -- --for <for> [--ticket KEY] [--components A,B] [--domain slu
 ```
 
 - `--components` — the ticket's components (ledger names, `vc-module-*` repos or `VirtoCommerce.*` ids).
-- `--expect` — the PR artifact under test (`/qa-test`: the linked PR's module + version). A storefront (`vc-frontend`) PR is `--expect vc-frontend@<version from the theme zip name>`: it is checked against the live storefront bundle (`facts.deployedTheme`), not the modules API.
+- `--expect` — the PR artifact under test (`/qa-test`: the linked PR's module + version). A storefront (`vc-frontend`, `vc-frontend-next`) PR is `--expect <repo>@<version from the zip name>`: it is checked against the live storefront version (`facts.deployedTheme`: the `<meta name="version">` tag, else the entry bundle), not the modules API.
 - `--storefront` — the scope touches the storefront (adds the anonymous `InitializeApplication` probe).
 - `--env` — check that env instead of the one this session resolves. A run never needs it: its Step 0 bound
   the env for the session (`npm run env:use`, [`run-env.md`](../../knowledge/execution/run-env.md)), and this

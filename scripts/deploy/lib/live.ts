@@ -105,37 +105,45 @@ export async function probePlatformVersion(c: EnvCoords, signal?: AbortSignal): 
 export function parseThemeEntry(html: string): string | null {
   return /["'](\/?assets\/index-[\w-]+\.js)["']/.exec(html)?.[1] ?? null;
 }
-/** The theme's package version, which the vc-frontend build inlines as `x="2.60.0-pr-…",y={version:x}`. */
+/** The theme's package version, which a vc-frontend build before 2.64 inlines as `x="2.60.0-pr-…",y={version:x}`. */
 export function parseThemeVersion(js: string): string | null {
   const v = /["'](\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)["'],[\w$]+=\{version:[\w$]+\}/.exec(js)?.[1]
     ?? /\{version:["'](\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)["']\}/.exec(js)?.[1];
   return v ?? null;
 }
-/**
- * The live, anonymous source of the storefront theme version: the entry bundle the index HTML loads.
- * The HTML is cache-busted (kb KB-D9DF8E54: it is served max-age=7200, so a plain GET can name the
- * previous build). Read-only GETs of FRONT_URL. `signal` lets a caller with a deadline (the kb build
- * stamp) abort both requests rather than only stop waiting for them.
- */
+/** `<meta name="version" content="…">`: vc-frontend 2.64+ (vc-frontend#2702) and vc-frontend-next render the
+ *  package version there, and the bundle no longer carries it. */
+export function parseThemeMetaVersion(html: string): string | null {
+  const tag = /<meta\b[^>]*\bname=["']version["'][^>]*>/i.exec(html)?.[0];
+  const v = tag ? /\bcontent=["'](\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)["']/i.exec(tag)?.[1] : undefined;
+  return v ?? null;
+}
 export type ThemeEntryStatus = ProbeStatus | 'no-front-url' | 'no-entry-script';
-export type ThemeEntry = { ok: true; url: string; js: string } | { ok: false; status: ThemeEntryStatus };
-/** The storefront's entry bundle (cache-busted HTML → `/assets/index-*.js`), fetched once for every reader below. */
+export type ThemeEntry = { ok: true; url: string; js: string; html: string } | { ok: false; status: ThemeEntryStatus };
+/**
+ * The live, anonymous source of the storefront build: the index HTML and the entry bundle it loads, fetched
+ * once for every reader below. The HTML is cache-busted (kb KB-D9DF8E54: it is served max-age=7200, so a plain
+ * GET can name the previous build). Read-only GETs of FRONT_URL. `signal` lets a caller with a deadline (the kb
+ * build stamp) abort both requests rather than only stop waiting for them.
+ */
 export async function fetchThemeEntry(frontUrl: string, signal?: AbortSignal): Promise<ThemeEntry> {
   if (!frontUrl) return { ok: false, status: 'no-front-url' };
   try {
     const page = await fetch(`${frontUrl}/?_preflight=${Date.now()}`, { signal, headers: { 'Cache-Control': 'no-cache' } });
     if (page.status !== 200) return { ok: false, status: page.status };
-    const entry = parseThemeEntry(await page.text());
+    const html = await page.text();
+    const entry = parseThemeEntry(html);
     if (!entry) return { ok: false, status: 'no-entry-script' };
     const url = new URL(entry, `${frontUrl}/`).href;
     const js = await fetch(url, { signal });
     if (js.status !== 200) return { ok: false, status: js.status };
-    return { ok: true, url, js: await js.text() };
+    return { ok: true, url, js: await js.text(), html };
   } catch { return { ok: false, status: 'network' }; }
 }
+/** The theme version: the meta tag, else (builds before it) the version the entry bundle inlines. */
 export function themeVersionOf(entry: ThemeEntry): { ok: true; version: string } | { ok: false; status: ThemeEntryStatus | 'no-version-in-bundle' } {
   if (!entry.ok) return entry;
-  const version = parseThemeVersion(entry.js);
+  const version = parseThemeMetaVersion(entry.html) ?? parseThemeVersion(entry.js);
   return version ? { ok: true, version } : { ok: false, status: 'no-version-in-bundle' };
 }
 export async function probeThemeVersion(frontUrl: string, signal?: AbortSignal): Promise<{ ok: true; version: string } | { ok: false; status: ThemeEntryStatus | 'no-version-in-bundle' }> {
@@ -159,8 +167,8 @@ export function parseRequiredModules(js: string): Record<string, string> | null 
 const staticImports = (js: string, base: string): string[] =>
   [...new Set([...js.matchAll(/(?:from|import)\s*["'](\.\.?\/[^"']+\.js)["']/g)].map((m) => new URL(m[1], base).href))];
 /**
- * Where the storefront build states the module versions it requires. vc-frontend inlines the list in the
- * entry bundle; vc-frontend-next keeps it in a chunk the entry imports statically, so those are read next
+ * Where the storefront build states the module versions it requires. A vc-frontend build before 2.64 inlines
+ * the list in the entry bundle; 2.64 keeps it in a chunk the entry imports statically, so those are read next
  * (at most `maxChunks`, stopping at the first that has it). Read-only anonymous GETs of FRONT_URL assets.
  */
 export async function probeFrontendRequirements(entry: ThemeEntry, signal?: AbortSignal, maxChunks = 25): Promise<{ ok: true; modules: Record<string, string>; from: string } | { ok: false; status: ThemeEntryStatus | 'no-module-manifest' }> {
