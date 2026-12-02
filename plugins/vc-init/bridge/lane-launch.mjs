@@ -152,8 +152,7 @@ export function launchFirst(candidates, { spawnFn = spawn, stdin = process.stdin
         timedOut = true;
         try { proc.kill("SIGTERM"); } catch { /* already gone */ }
         setTimeout(() => { try { proc.kill("SIGKILL"); } catch { /* already gone */ } }, 5000).unref?.();
-      }, startTimeoutMs) : null;
-      timer?.unref?.();
+      }, startTimeoutMs) : null; // not unref'd: it is the one thing waiting while a silent candidate holds no handle
       for (const c2 of pending) child.stdin.write(c2);
       if (stdinEnded) child.stdin.end();
       child.stderr.on("data", (d) => {
