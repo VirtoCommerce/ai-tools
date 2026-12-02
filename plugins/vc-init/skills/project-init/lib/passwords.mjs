@@ -86,6 +86,8 @@ export const runnerTask = (env) => `vc-init-runner.${env}`;
 
 /** The Playwright lane server of an env. */
 export const laneServer = (lane, env) => `playwright-${lane}.${env}`;
+/** The lane server that holds every declared env's passwords as NAME_<ENV> (bridge/run.mjs tries it first). */
+export const laneServerAllEnvs = (lane) => `playwright-${lane}.all-envs`;
 
 const ONBOARD_ENV_TASK_RE = /^vc-init-onboard\.([a-z0-9_]+)$/;
 const LANE_SERVER_RE = /^playwright-([a-z0-9]+)\.([a-z0-9_]+)$/;
@@ -123,6 +125,13 @@ export function laneArgsForEnv(args, env) {
   const at = args.indexOf("--playwright");
   if (at < 0) return [...args];
   return [...args.slice(0, at + 2), "--vc-env", env, ...args.slice(at + 2)];
+}
+
+/** The every-env lane server's args: `--vc-all-envs` right after `--playwright <spec>`. Pure. */
+export function laneArgsAllEnvs(args) {
+  const at = args.indexOf("--playwright");
+  if (at < 0) return [...args];
+  return [...args.slice(0, at + 2), "--vc-all-envs", ...args.slice(at + 2)];
 }
 
 /** The lane servers a declaration file carries: { <lane>: { command, args } } (any env's copy, env-free). */
