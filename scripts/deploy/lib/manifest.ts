@@ -268,9 +268,25 @@ export function editPackagesText(origText: string, origJson: any, modules: Targe
   if (platformT) applyPlatform(clone, platformT.version!, tagOf(platformT));
   return { text: serialize(clone), minimal: false };
 }
-export function editThemeText(text: string, newUrl: string): { text: string; from: string | null } {
+/** theme/artifact.json's `"URL"` field, whatever build it names. */
+const ARTIFACT_URL_FIELD_RE = /("URL"\s*:\s*")(https?:\/\/[^"]+)(")/g;
+
+/** Swap the storefront URL in theme/artifact.json. Strict by default: only a vc-theme URL is replaced
+ *  (`upgrade` STOPs on anything else). `anyUrl` (used by `pr`, where the operator names the build to pin)
+ *  falls back to the file's single `"URL"` field, so an env running another storefront build — e.g.
+ *  vc-frontend-next — is replaced too, and `foreign` says so. Without it `pr` left the file unchanged
+ *  and opened an empty deploy PR (VCST-6741, vc-deploy-dev#7202). Two or more URL fields → no edit. */
+export function editThemeText(text: string, newUrl: string, opts: { anyUrl?: boolean } = {}): { text: string; from: string | null; foreign?: boolean } {
   const m = THEME_URL_RE.exec(text);
-  return m ? { text: subLiteral(text, THEME_URL_RE, newUrl), from: m[0] } : { text, from: null };
+  if (m) return { text: subLiteral(text, THEME_URL_RE, newUrl), from: m[0] };
+  if (opts.anyUrl) {
+    const fields = [...text.matchAll(ARTIFACT_URL_FIELD_RE)];
+    if (fields.length === 1) {
+      const f = fields[0];
+      return { text: text.slice(0, f.index! + f[1].length) + newUrl + text.slice(f.index! + f[1].length + f[2].length), from: f[2], foreign: true };
+    }
+  }
+  return { text, from: null };
 }
 
 // ── upgrade edits (vc-deploy.ts upgrade) ────────────────────────────────────────────────────────

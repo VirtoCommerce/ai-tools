@@ -388,11 +388,16 @@ export async function runPr(args: string[]): Promise<void> {
   const pkgChanged = countChangedLines(pkg.text, newPkgText);
 
   let newThemeText: string | null = null;
+  let themeForeign: string | null = null;   // the non-vc-theme build this pin replaces (e.g. vc-frontend-next)
   if (themeT && theme) {
-    const te = editThemeText(theme.text, themeT.themeUrl!);
+    const te = editThemeText(theme.text, themeT.themeUrl!, { anyUrl: true });
     rows.push({ target: themeT, current: te.from ? te.from.split('/').pop()! : 'absent', proposed: themeT.themeUrl!.split('/').pop()! });
-    newThemeText = te.text;
-    if (!te.from && !asJson) console.error('[deploy-pr] ⚠ theme/artifact.json had no recognisable vc-theme URL to replace — review the diff by hand.');
+    if (te.from) newThemeText = te.text;
+    if (te.foreign) themeForeign = te.from!.split('/').pop()!;
+    if (!asJson) {
+      if (!te.from) console.error(`[deploy-pr] ⚠ ${c.themePath} has no single "URL" field to replace — it is left out; edit it by hand.`);
+      else if (te.foreign) console.error(`[deploy-pr] ⚠ ${env} runs a different storefront build (${themeForeign}) — this pin REPLACES it. Restore it after verification.`);
+    }
   }
 
   const webEditPkg = `https://github.com/${c.deployOwner}/${c.deployRepo}/edit/${c.branch}/${c.packagesPath}`;
@@ -504,14 +509,18 @@ export async function runPr(args: string[]): Promise<void> {
     ...(newSbText && sbTag ? [`- \`storybook\`: ${sbFrom} → ${sbTag.tag} (${sbTag.runUrl})`] : []),
     ...(key ? ['', `Ref: https://virtocommerce.atlassian.net/browse/${key}`] : []),
     ...(pkgMinimal ? [] : ['', '> Manifest shape was unexpected — this fell back to a full reserialize; JSON is semantically identical, review with **"Hide whitespace changes"** enabled.']),
+    ...(themeForeign ? ['', `> ⚠ This replaces a different storefront build (\`${themeForeign}\`) the env was running — restore it when the verification is done.`] : []),
     '', '**DO NOT MERGE until reviewed.** Revert this pin after the change is verified on the env.',
   ].join('\n');
 
+  // Only files whose text actually changes: an unchanged file used to be committed anyway, which opened
+  // an EMPTY deploy PR that reads as "deployed" and deploys nothing (vc-deploy-dev#7202).
   const files = [
-    ...(pkgTouched ? [{ path: c.packagesPath, text: newPkgText }] : []),
-    ...(newThemeText ? [{ path: c.themePath, text: newThemeText }] : []),
-    ...(newSbText ? [{ path: c.storybookPath, text: newSbText }] : []),
+    ...(pkgTouched && newPkgText !== pkg.text ? [{ path: c.packagesPath, text: newPkgText }] : []),
+    ...(newThemeText !== null && newThemeText !== theme!.text ? [{ path: c.themePath, text: newThemeText }] : []),
+    ...(newSbText !== null && newSbText !== sbFile!.text ? [{ path: c.storybookPath, text: newSbText }] : []),
   ];
+  if (files.length === 0) fail(`nothing to commit — every target is already pinned on ${c.branch}, or could not be placed (see the warnings above). No branch or PR was created.`);
   let r: DeliverResult;
   try { r = await deliverPr({ coords: c, headBranch, title, body, files, forkOwner: flag('fork-owner'), log: asJson ? undefined : (l) => console.log(l) }); }
   catch (e) { if (e instanceof DeliverError) fail(e.message); throw e; }
