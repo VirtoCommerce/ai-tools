@@ -289,8 +289,10 @@ async function releasedIn(ref: PrRef, meta: PrMeta): Promise<string | null> {
 /**
  * Several builds of one module / the platform / one storefront product: which is pinned. An explicit target
  * (--pr, --module, --platform, --theme) first, then a ticket PR whose title or branch names the ticket, then an
- * open PR, then a merged or closed one; a tie goes to the newer PR (the higher number), else to the later
- * target. "Last read wins" pinned a merged PR of another ticket instead of the ticket's own (VCST-7005).
+ * open PR, then a merged or closed one. A tie goes to an override (--module, --platform, --theme: a target with no
+ * PR number), the later one of several; between PRs, to the newer one (the higher number). An override is what the
+ * operator typed over a PR build, so a --pr build of the same module never displaces it. "Last read wins" pinned a
+ * merged PR of another ticket instead of the ticket's own (VCST-7005).
  */
 export interface Candidate { target: Target; explicit: boolean; meta?: PrMeta; number?: number; }
 export function rankOf(c: Candidate, key?: string): { rank: number; why: string } {
@@ -303,7 +305,8 @@ export function pickCandidate(cs: Candidate[], key?: string): { winner: Candidat
   let best = cs[0];
   for (const c of cs.slice(1)) {
     const a = rankOf(best, key).rank, b = rankOf(c, key).rank;
-    if (b < a || (b === a && ((c.number ?? -1) >= (best.number ?? -1)))) best = c;
+    const wins = c.number === undefined || (best.number !== undefined && c.number >= best.number);
+    if (b < a || (b === a && wins)) best = c;
   }
   return { winner: best, why: rankOf(best, key).why };
 }

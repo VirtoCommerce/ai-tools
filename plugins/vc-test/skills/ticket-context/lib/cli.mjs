@@ -371,12 +371,17 @@ async function prepare() {
         catch (e) { gaps.push(asGap(`bug:${k}`, e)); bugStatus.push({ key: k, status: null }); }
       }
       // The round's bundle copy holds the description and AC text that round tested; unreadable is "changed", said as a gap.
-      let changed = true;
-      try { changed = acceptanceChanged(tf.fields, readJson(resolve(root, String(since.record.bundle)))); }
+      // It also holds the operator's earlier "not deployed on purpose" decisions, which this round's deploy keeps.
+      let changed = true, excluded = [];
+      try {
+        const prev = readJson(resolve(root, String(since.record.bundle)));
+        changed = acceptanceChanged(tf.fields, prev);
+        excluded = Array.isArray(prev.deploy?.excluded) ? prev.deploy.excluded : [];
+      }
       catch { gaps.push(gap("delta.acceptance", "unreadable", `the round's bundle copy ${String(since.record.bundle).slice(0, 120)} could not be read: acceptance treated as changed`)); }
       const rel = relative(root, since.path);
       delta = { since: !rel.startsWith("..") && !isAbsolute(rel) ? rel.split(sep).join("/") : since.path, closed_at: since.record.closedAt,
-        comments: kept.fields?.comment?.comments?.length ?? 0, acceptance_changed: changed, bug_status: bugStatus };
+        comments: kept.fields?.comment?.comments?.length ?? 0, acceptance_changed: changed, bug_status: bugStatus, excluded };
     }
 
     if (HOST?.run.pending.length) throw new NeedsFetch(); // the run folder goes in the catch below
@@ -452,7 +457,9 @@ function mergeChangeCmd() {
 }
 
 // The operator's decision that a PR is not deployed on purpose (`--exclude <ref> --reason <text>`, repeatable). It is
-// kept in deploy.json (and so in the bundle's `deploy.excluded[]`); a later deploy keeps the earlier decisions.
+// kept in deploy.json (and so in the bundle's `deploy.excluded[]`); a later deploy keeps the earlier decisions — in
+// the same run folder from its deploy.json, and on a round-N delta read from the round's bundle copy (prepare.json
+// `delta.excluded`): a fresh run folder has no deploy.json, and the excluded PR read NOT DEPLOYED again (VCST-7005).
 function exclusions(refs, earlier) {
   const { errors, excluded } = excludeArgs(argv, refs);
   if (errors.length) usage(errors.join("; "));
@@ -464,7 +471,7 @@ function deploy() {
   const file = join(prep.run_dir, OUT_FILES.deploy);
   let earlier = [];
   if (existsSync(file)) { try { earlier = readJson(file).excluded ?? []; } catch { earlier = []; } }
-  const excluded = exclusions(prep.prs.map((p) => p.ref), earlier);
+  const excluded = exclusions(prep.prs.map((p) => p.ref), mergeExcluded(prep.delta?.excluded ?? [], earlier));
   const d = checkDeployment({ root, key: prep.ticket, prs: prep.prs, env: prep.env ?? null, since: prep.fetched_at ?? null, excluded });
   writeJson(file, d);
   out({ status: "deploy-checked", chain_deployed: d.chain_deployed, blockers: d.blockers, excluded: d.excluded });

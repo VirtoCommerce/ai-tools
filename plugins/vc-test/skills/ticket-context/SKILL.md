@@ -165,7 +165,8 @@ shown as `UNKNOWN` (`closed without merge`) and is not counted in `chain_deploye
 **A PR not deployed on purpose** is the operator's decision, never yours: only when the caller passes it, add
 `--exclude <owner/repo#N> --reason "<their words>"` (repeatable; `redeploy` takes the same). That PR is not asked
 about: it reads `EXCLUDED` (`not deployed on purpose — <reason>`), is in no chain and no blocker, and the bundle keeps
-the decision as `deploy.excluded[]` (`pr`, `reason`, `at`); a later `deploy` or `redeploy` keeps earlier decisions.
+the decision as `deploy.excluded[]` (`pr`, `reason`, `at`); a later `deploy` or `redeploy` keeps earlier decisions,
+a round-N `deploy` included (it reads them from the round's bundle copy) — never pass a past `--exclude` again.
 
 ## Step 5 — known ground
 
