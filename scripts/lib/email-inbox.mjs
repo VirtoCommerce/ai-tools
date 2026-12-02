@@ -173,7 +173,7 @@ export function emailSourceOf(env = process.env) {
 
 /* ── mailbox adapters: one per sink kind, all returning the same shape ────────────
  * search({ to, subject }) → [{ id, to: [address], subject, receivedAt }]   (the sink may over-match; we filter)
- * fetch(id)              → { to: [address], subject, html, text }
+ * fetch(id)              → { from: address, to: [address], subject, html, text }
  * Add a sink = add an entry here. Never build a case or a caller around one sink's fields.
  */
 export const MAILBOX_ADAPTERS = Object.freeze({
@@ -185,7 +185,7 @@ export const MAILBOX_ADAPTERS = Object.freeze({
     },
     async fetch(id) {
       const m = await get(`/api/v1/message/${encodeURIComponent(id)}`);
-      return { to: (m.To || []).map((a) => a?.Address), subject: m.Subject, html: m.HTML || '', text: m.Text || '' };
+      return { from: m.From?.Address ?? null, to: (m.To || []).map((a) => a?.Address), subject: m.Subject, html: m.HTML || '', text: m.Text || '' };
     },
   }),
 });
@@ -223,7 +223,7 @@ export function createEmailReader({ api = null, env = process.env, fetchImpl = g
   const mailbox = source === 'mailbox' ? MAILBOX_ADAPTERS[kind]({ get: mailboxGet, env }) : null;
 
   const journalMeta = (row) => row && ({
-    journalId: row.id, type: row.notificationType, status: row.status, to: row.to, subject: row.subject,
+    journalId: row.id, type: row.notificationType, status: row.status, from: row.from ?? null, to: row.to, subject: row.subject,
     createdDate: row.createdDate, sendDate: row.sendDate ?? null, languageCode: row.languageCode ?? null,
     tenant: row.tenantIdentity ?? null, isContentRedacted: row.isContentRedacted ?? null, bodyIsMarker: isRedactedBody(row),
   });
@@ -254,7 +254,7 @@ export function createEmailReader({ api = null, env = process.env, fetchImpl = g
     const full = await mailbox.fetch(hit.id);
     return {
       ...(meta || { journalId: null, type: type ?? null, status: null, createdDate: null }),
-      to: (full.to || []).join(';'), subject: full.subject,
+      from: full.from ?? meta?.from ?? null, to: (full.to || []).join(';'), subject: full.subject,
       html: full.html || '', text: full.text || '', receivedAt: hit.receivedAt, mailboxId: hit.id,
     };
   }
