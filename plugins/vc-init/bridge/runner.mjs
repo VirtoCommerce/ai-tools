@@ -74,9 +74,15 @@ const real = (p) => {
  * resolved but not realpath'd, the form a directory walk from the project sees (fileFilter).
  * @returns {{ ok: boolean, reason: string, files: string[], given: string[] }}
  */
+/**
+ * The one command that gives a project without vc-test a runner: vc-init's profile-set.mjs writes the test block's
+ * environment and the folder it may run files from (`<vc-init>`: the vc-init install, `claude plugin list --json`).
+ */
+export const RUNNER_SETUP = `node <vc-init>/skills/project-init/profile-set.mjs --merge 'test={"environments":{"<env>":{"writable":false}},"scriptRoots":["scripts"]}'`;
+
 export function checkRunnerFiles(args, { projectRoot, scriptRoots, base = projectRoot } = {}) {
   if (!Array.isArray(scriptRoots) || !scriptRoots.some((r) => typeof r === "string" && r.trim())) {
-    return { ...no("the profile's test block names no scriptRoots — run /vc-test:init"), files: [], given: [] };
+    return { ...no(`the profile's test block names no scriptRoots — run /vc-test:init, or without vc-test: ${RUNNER_SETUP}`), files: [], given: [] };
   }
   const project = real(projectRoot);
   // `strict`: the path must lie strictly below the root, not be the root itself.
@@ -107,10 +113,10 @@ export function checkRunnerFiles(args, { projectRoot, scriptRoots, base = projec
 
 /** Only an environment the profile's `test.environments` lists; writability is vc-test's business. */
 export function runnerEnvAllowed(testBlock, env) {
-  if (!testBlock || typeof testBlock !== "object") return no("the profile has no test block — run /vc-test:init");
+  if (!testBlock || typeof testBlock !== "object") return no(`the profile has no test block — run /vc-test:init, or without vc-test: ${RUNNER_SETUP}`);
   const envs = testBlock.environments && typeof testBlock.environments === "object" ? testBlock.environments : {};
   if (!Object.prototype.hasOwnProperty.call(envs, env)) {
-    return no(`environment ${JSON.stringify(env)} is not in the profile's test.environments (${Object.keys(envs).join(", ") || "none"}) — run /vc-test:init`);
+    return no(`environment ${JSON.stringify(env)} is not in the profile's test.environments (${Object.keys(envs).join(", ") || "none"}) — run /vc-test:init, or without vc-test: ${RUNNER_SETUP.replace("<env>", env)}`);
   }
   return ok();
 }
