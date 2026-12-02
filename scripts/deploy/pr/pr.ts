@@ -442,6 +442,12 @@ export async function runPr(args: string[]): Promise<void> {
 
   const webEditPkg = `https://github.com/${c.deployOwner}/${c.deployRepo}/edit/${c.branch}/${c.packagesPath}`;
   const webEditTheme = `https://github.com/${c.deployOwner}/${c.deployRepo}/edit/${c.branch}/${c.themePath}`;
+  // What --apply would actually change. A target already pinned edits nothing; the dry run must not offer an
+  // apply that then stops on "nothing to commit". Storybook changes unless its tag is known and already pinned.
+  const pkgChanges = pkgTouched && newPkgText !== pkg.text;
+  const themeChanges = newThemeText !== null && newThemeText !== theme!.text;
+  const sbChanges = !!(sbNeed?.needed && sbFile && (!sbTag || editStorybookText(sbFile.text, '').from !== sbTag.tag));
+  const nothingToApply = !pkgChanges && !themeChanges && !sbChanges;
 
   if (!asJson) {
     console.log(`\n${'Artifact'.padEnd(42)}  ${'Current'.padEnd(26)}  Proposed`);
@@ -526,11 +532,16 @@ export async function runPr(args: string[]): Promise<void> {
   if (keyless && apply) fail('No ticket key — the deploy commit/PR title would be "' + title + '". Pass the ticket key first (vc-deploy.ts pr VCST-XXXX --pr ...) or --message="VCST-XXXX: ...".');
   if (!apply) {
     if (keyless && !asJson) console.error('[deploy-pr] ⚠ no ticket key — --apply will refuse until you pass one (or --message).');
-    if (asJson) { console.log(JSON.stringify({ env, branch: c.branch, key, summary, title, bundle, rows, webEditPkg: pkgTouched ? webEditPkg : null, webEditTheme: newThemeText ? webEditTheme : null, apply: false }, null, 2)); throw new Exit(0); }
+    if (asJson) { console.log(JSON.stringify({ env, branch: c.branch, key, summary, title, bundle, rows, webEditPkg: pkgChanges ? webEditPkg : null, webEditTheme: themeChanges ? webEditTheme : null, nothingToApply, apply: false }, null, 2)); throw new Exit(0); }
     console.log('\nDry-run — nothing was written.');
+    if (nothingToApply) {
+      console.log(`  Nothing to apply — every target is already pinned on ${c.branch}${unrecognised.length || (themeT && newThemeText === null) ? ', or cannot be placed (see the warnings above)' : ''}. --apply would open no PR.`);
+      console.log(`  Check that the stand runs it: npm run deploy:pr -- ${args.filter((a) => a !== '--dry-run' && a !== '--json').join(' ')} --verify`);
+      throw new Exit(0);
+    }
     console.log(`  PR title would be: ${title}`);
-    if (pkgTouched) console.log(`  packages.json web-edit: ${webEditPkg}`);
-    if (newThemeText) console.log(`  artifact.json web-edit: ${webEditTheme}`);
+    if (pkgChanges) console.log(`  packages.json web-edit: ${webEditPkg}`);
+    if (themeChanges) console.log(`  artifact.json web-edit: ${webEditTheme}`);
     if (sbNeed?.needed && !sbTag) console.log(`  Storybook: --apply first runs ${STORYBOOK_WORKFLOW} on ${sbNeed.headRef} (~2 min; also re-tags the image's :latest), then pins the tag it pushed.`);
     console.log(`\nTo open the deploy PR (gated; direct same-repo PR if you have write, else a fork PR — never merges):`);
     const applyArgs = args.filter((a) => a !== '--dry-run' && a !== '--apply' && a !== '--json' && a !== '--verify');
@@ -578,8 +589,8 @@ export async function runPr(args: string[]): Promise<void> {
   // Only files whose text actually changes: an unchanged file used to be committed anyway, which opened
   // an EMPTY deploy PR that reads as "deployed" and deploys nothing (vc-deploy-dev#7202).
   const files = [
-    ...(pkgTouched && newPkgText !== pkg.text ? [{ path: c.packagesPath, text: newPkgText }] : []),
-    ...(newThemeText !== null && newThemeText !== theme!.text ? [{ path: c.themePath, text: newThemeText }] : []),
+    ...(pkgChanges ? [{ path: c.packagesPath, text: newPkgText }] : []),
+    ...(themeChanges ? [{ path: c.themePath, text: newThemeText! }] : []),
     ...(newSbText !== null && newSbText !== sbFile!.text ? [{ path: c.storybookPath, text: newSbText }] : []),
   ];
   if (files.length === 0) fail(`nothing to commit — every target is already pinned on ${c.branch}, or could not be placed (see the warnings above). No branch or PR was created.`);
