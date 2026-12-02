@@ -245,33 +245,6 @@ export function accountProblems(kind, user) {
   return out;
 }
 
-/** The 6-digit code out of a rendered MfaSignInEmailNotification body (tags stripped). */
-export function extractCode(body) {
-  const strong = String(body || '').match(/<strong>\s*(\d{6})\s*<\/strong>/i);
-  if (strong) return strong[1];
-  const text = String(body || '')
-    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
-  const m = text.match(/(?<![#\w])(\d{6})\b/);
-  return m ? m[1] : null;
-}
-
-/** How far the runner's clock may run ahead of the server's: `after` is taken locally, createdDate on the server. */
-export const CLOCK_SKEW_MS = 10000;
-/** A server timestamp without an offset is UTC (the platform serializes it so); never let it parse as local time. */
-const serverTime = (d) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(String(d)) ? d : `${d}Z`).getTime();
-
-/** Newest journal row for exactly this recipient, created after `after` (less the clock skew) and not in `excludeIds`. */
-export function pickLatestRow(rows, { email, after = null, excludeIds = [] }) {
-  const e = String(email || '').toLowerCase();
-  const t = after ? new Date(after).getTime() - CLOCK_SKEW_MS : 0;
-  const ex = new Set(excludeIds);
-  return (rows || [])
-    .filter((r) => String(r.to || '').toLowerCase().split(/;\s*/).includes(e))
-    .filter((r) => !ex.has(r.id) && serverTime(r.createdDate) > t)
-    .sort((a, b) => serverTime(b.createdDate) - serverTime(a.createdDate))[0] || null;
-}
-
 /** Decode a JWT payload without verifying (read amr/claims of a token we just minted). */
 export function jwtClaims(token) {
   try { return JSON.parse(Buffer.from(String(token).split('.')[1], 'base64url').toString('utf8')); } catch { return null; }

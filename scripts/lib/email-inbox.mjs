@@ -1,0 +1,213 @@
+/**
+ * email-inbox.mjs — the ONE way a script or a case reads an email the platform sent: a code, a link, a body.
+ *
+ * Why: from VirtoCommerce.Notifications 3.1022.0 / 3.1018.3 (VCST-7087) the notification journal keeps the FACT
+ * of a message (type, recipient, subject, status, dates) but its Body/Message is `[REDACTED] content-ref:{id}`;
+ * the content lives encrypted until delivery and only the sender decrypts it. A code or link is then readable
+ * only where the email was DELIVERED: a test mailbox (an SMTP sink) the stand sends to.
+ *
+ * Source, per env (`.env.<env>`, never hardcoded here):
+ *   EMAIL_SOURCE=journal   the body from POST /api/notifications/journal — stands below 3.1022.0. A redacted row
+ *                          THROWS EmailContentRedacted (it never waits out the timeout on a body that cannot hold it).
+ *   EMAIL_SOURCE=mailbox   a Mailpit API at MAILBOX_URL (Basic auth from MAILBOX_USER / MAILBOX_PASSWORD when set;
+ *                          MAILBOX_QUERY = extra Mailpit search terms, e.g. `tag:<stand>` on a shared sink).
+ *                          With an admin `api` and a `type`, the journal's METADATA picks the notification (its
+ *                          subject and createdDate) and the mailbox message is the one to that recipient with that
+ *                          subject; without them, the newest message to the recipient after `after`.
+ *
+ * Library:
+ *   createEmailReader({ api, env })  → { source, readEmail, readCode, readLink, journalRecords }
+ *     api: async (method, path, body, opts) => json — an ADMIN-authenticated platform call (seed-common `api`,
+ *          or a module's own wrapper). Needed for EMAIL_SOURCE=journal and for picking by `type`.
+ *   readEmail({ to, type, after, excludeIds, timeoutMs, intervalMs, extract })
+ *     → { value, text, html, subject, to, receivedAt, createdDate, status, journalId, mailboxId, id, source, latencyMs }
+ *       | null on timeout. `id` = journalId when known (the id a case keeps in its "already read" list), else mailboxId.
+ *       `excludeIds` matches either id. `extract(email) → value` (null = keep polling).
+ *   readCode(opts)              value = the 6-digit code (a <strong> code first, else the first standalone 6 digits).
+ *   readLink(opts, { match })   value = the first http(s) URL in the body whose text matches `match` (RegExp/string).
+ *   journalRecords({ to, type, after, take }) — journal METADATA only (status, to, subject, type, dates,
+ *     isContentRedacted, bodyIsMarker); never the body. For cases that assert that a message was raised.
+ *
+ * CLI: scripts/email/read-email.mjs (`npm run email -- code|link|body|record ...`).
+ */
+
+export const EMAIL_SOURCES = Object.freeze(['journal', 'mailbox']);
+/** A journal row's Body/Message after VCST-7087. */
+export const REDACTED_MARKER = '[REDACTED]';
+/** How far the runner's clock may run ahead of the server's / the sink's. */
+export const CLOCK_SKEW_MS = 10000;
+
+export class EmailContentRedacted extends Error {
+  constructor(row) {
+    super(`the notification journal redacts message content on this stand (row ${row?.id}, ${row?.notificationType}: `
+      + `body "${String(row?.body || '').slice(0, 40)}…") — a code or link is readable only from a test mailbox. `
+      + 'Set EMAIL_SOURCE=mailbox and MAILBOX_URL in .env.<env> (see .claude/knowledge/execution/reading-email.md).');
+    this.name = 'EmailContentRedacted';
+    this.journalId = row?.id ?? null;
+  }
+}
+
+/* ── pure helpers ─────────────────────────────────────────────────────────── */
+
+/** A server timestamp without an offset is UTC (the platform serializes it so); never let it parse as local time. */
+export const serverTime = (d) => (d ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(String(d)) ? d : `${d}Z`).getTime() : NaN);
+
+export const isRedactedBody = (row) => row?.isContentRedacted === true || String(row?.body ?? '').trimStart().startsWith(REDACTED_MARKER);
+
+const lc = (s) => String(s || '').trim().toLowerCase();
+const recipientsOf = (to) => String(to || '').toLowerCase().split(/[;,]\s*/).map((s) => s.trim()).filter(Boolean);
+
+/** Visible text of an HTML body (style/script dropped, tags stripped, entities that matter decoded). */
+export function htmlToText(html) {
+  return String(html || '')
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
+
+/** The 6-digit code: a <strong>NNNNNN</strong> first (how VC's code templates render it), else the first standalone 6 digits of the visible text. */
+export function extractCodeFrom({ html, text } = {}) {
+  const strong = String(html || '').match(/<strong>\s*(\d{6})\s*<\/strong>/i);
+  if (strong) return strong[1];
+  const visible = `${text || ''}\n${htmlToText(html)}`;
+  const m = visible.match(/(?<![#\w])(\d{6})\b/);
+  return m ? m[1] : null;
+}
+
+/** Every http(s) URL in the body (href values first, then bare URLs in the text), de-duplicated, entities decoded. */
+export function extractLinks({ html, text } = {}) {
+  const out = [];
+  for (const m of String(html || '').matchAll(/href\s*=\s*["']([^"']+)["']/gi)) out.push(m[1]);
+  for (const m of `${text || ''}\n${htmlToText(html)}`.matchAll(/https?:\/\/[^\s"'<>)]+/gi)) out.push(m[0]);
+  return [...new Set(out.map((u) => u.replace(/&amp;/g, '&')).filter((u) => /^https?:\/\//i.test(u)))];
+}
+
+/** Newest journal row for exactly this recipient, created after `after` (less the skew) and not excluded. */
+export function pickLatestJournalRow(rows, { to, after = null, excludeIds = [] }) {
+  const e = lc(to);
+  const t = after ? new Date(after).getTime() - CLOCK_SKEW_MS : -Infinity;
+  const ex = new Set(excludeIds);
+  return (rows || [])
+    .filter((r) => recipientsOf(r.to).includes(e))
+    .filter((r) => !ex.has(r.id) && serverTime(r.createdDate) > t)
+    .sort((a, b) => serverTime(b.createdDate) - serverTime(a.createdDate))[0] || null;
+}
+
+/** Newest mailbox message to exactly this recipient (and this subject, when given), received after `notBefore`, not excluded. */
+export function pickLatestMailboxMessage(messages, { to, subject = null, notBefore = -Infinity, excludeIds = [] }) {
+  const e = lc(to);
+  const ex = new Set(excludeIds);
+  return (messages || [])
+    .filter((m) => (m.To || []).some((a) => lc(a?.Address) === e))
+    .filter((m) => subject == null || String(m.Subject || '').trim() === String(subject).trim())
+    .filter((m) => !ex.has(m.ID) && serverTime(m.Created) >= notBefore)
+    .sort((a, b) => serverTime(b.Created) - serverTime(a.Created))[0] || null;
+}
+
+/** A Mailpit search query: recipient, exact subject when known, and the env's extra terms. */
+export function mailboxQuery({ to, subject = null, extra = '' }) {
+  const q = (s) => `"${String(s).replace(/"/g, ' ').replace(/\s+/g, ' ').trim()}"`;
+  return [`to:${q(to)}`, subject ? `subject:${q(subject)}` : '', String(extra || '').trim()].filter(Boolean).join(' ');
+}
+
+/** The env's email source; anything else is a configuration error, not a silent default. */
+export function emailSourceOf(env = process.env) {
+  const s = lc(env.EMAIL_SOURCE) || 'journal';
+  if (!EMAIL_SOURCES.includes(s)) throw new Error(`EMAIL_SOURCE=${env.EMAIL_SOURCE} — expected one of ${EMAIL_SOURCES.join(', ')}`);
+  return s;
+}
+
+/* ── the reader ───────────────────────────────────────────────────────────── */
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export function createEmailReader({ api = null, env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const source = emailSourceOf(env);
+  const mailboxUrl = String(env.MAILBOX_URL || '').replace(/\/+$/, '');
+  if (source === 'mailbox' && !mailboxUrl) throw new Error('EMAIL_SOURCE=mailbox but MAILBOX_URL is not set for this env (.env.<env>)');
+  const mailboxHeaders = env.MAILBOX_USER
+    ? { Authorization: `Basic ${Buffer.from(`${env.MAILBOX_USER}:${env.MAILBOX_PASSWORD || ''}`).toString('base64')}` }
+    : {};
+
+  const needApi = (why) => { if (!api) throw new Error(`email reader: ${why} needs an admin-authenticated api`); };
+
+  async function journalRows({ to, type, take = 20 }) {
+    needApi('the notification journal');
+    const r = await api('POST', '/api/notifications/journal', { ...(type ? { notificationType: type } : {}), keyword: to, sort: 'createdDate:desc', take });
+    return r?.results || [];
+  }
+
+  async function mailboxGet(path) {
+    const res = await fetchImpl(`${mailboxUrl}${path}`, { headers: { Accept: 'application/json', ...mailboxHeaders }, signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(`mailbox GET ${path.split('?')[0]} → ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
+    return res.json();
+  }
+  async function mailboxSearch(query, limit = 50) {
+    const r = await mailboxGet(`/api/v1/search?query=${encodeURIComponent(query)}&limit=${limit}`);
+    return r?.messages || r?.Messages || [];
+  }
+
+  const journalMeta = (row) => row && ({
+    journalId: row.id, type: row.notificationType, status: row.status, to: row.to, subject: row.subject,
+    createdDate: row.createdDate, sendDate: row.sendDate ?? null, languageCode: row.languageCode ?? null,
+    tenant: row.tenantIdentity ?? null, isContentRedacted: row.isContentRedacted ?? null, bodyIsMarker: isRedactedBody(row),
+  });
+
+  /** One poll: the email, or null when it is not there yet. */
+  async function tryOnce({ to, type, after, excludeIds }) {
+    if (source === 'journal') {
+      const row = pickLatestJournalRow(await journalRows({ to, type }), { to, after, excludeIds });
+      if (!row) return null;
+      if (isRedactedBody(row)) throw new EmailContentRedacted(row);
+      return { ...journalMeta(row), html: row.body ?? '', text: htmlToText(row.body), receivedAt: row.createdDate, mailboxId: null };
+    }
+    // mailbox: the journal (metadata) says WHICH notification, when we can ask it
+    let meta = null;
+    if (api && type) {
+      const row = pickLatestJournalRow(await journalRows({ to, type }), { to, after, excludeIds });
+      if (!row) return null;
+      meta = journalMeta(row);
+    }
+    const since = meta ? serverTime(meta.createdDate) - CLOCK_SKEW_MS : after ? new Date(after).getTime() - CLOCK_SKEW_MS : -Infinity;
+    const subject = meta?.subject ?? null;
+    const hit = pickLatestMailboxMessage(await mailboxSearch(mailboxQuery({ to, subject, extra: env.MAILBOX_QUERY })), { to, subject, notBefore: since, excludeIds });
+    if (!hit) return null;
+    const full = await mailboxGet(`/api/v1/message/${encodeURIComponent(hit.ID)}`);
+    return {
+      ...(meta || { journalId: null, type: type ?? null, status: null, createdDate: null }),
+      to: (full.To || []).map((a) => a.Address).join(';'), subject: full.Subject,
+      html: full.HTML || '', text: full.Text || '', receivedAt: hit.Created, mailboxId: hit.ID,
+    };
+  }
+
+  async function readEmail({ to, type = null, after = null, excludeIds = [], timeoutMs = 90000, intervalMs = 1500, extract = null } = {}) {
+    if (!to) throw new Error('readEmail: `to` (the recipient email) is required');
+    const t0 = Date.now();
+    for (;;) {
+      const mail = await tryOnce({ to, type, after, excludeIds });
+      if (mail) {
+        const value = extract ? extract(mail) : mail.text || mail.html;
+        if (value != null) return { ...mail, value, id: mail.journalId ?? mail.mailboxId, source, latencyMs: Date.now() - t0 };
+      }
+      if (Date.now() - t0 > timeoutMs) return null;
+      await sleep(intervalMs);
+    }
+  }
+
+  const readCode = (opts) => readEmail({ ...opts, extract: extractCodeFrom });
+  const readLink = (opts, { match = null } = {}) => readEmail({
+    ...opts,
+    extract: (m) => {
+      const re = match == null ? null : match instanceof RegExp ? match : new RegExp(String(match), 'i');
+      return extractLinks(m).find((u) => !re || re.test(u)) ?? null;
+    },
+  });
+
+  async function journalRecords({ to, type = null, after = null, take = 20 } = {}) {
+    const rows = await journalRows({ to, type, take });
+    const t = after ? new Date(after).getTime() - CLOCK_SKEW_MS : -Infinity;
+    return rows.filter((r) => recipientsOf(r.to).includes(lc(to)) && serverTime(r.createdDate) > t).map(journalMeta);
+  }
+
+  return { source, readEmail, readCode, readLink, journalRecords };
+}

@@ -1,0 +1,57 @@
+# Reading an email the platform sent — code, link or body
+
+A case that needs what an email SAYS (an OTP or MFA code, a reset / confirmation / invite link, the rendered
+text) reads it through ONE helper, never off `POST /api/notifications/journal` directly:
+
+- script: `createEmailReader({ api })` from [`scripts/lib/email-inbox.mjs`](../../../scripts/lib/email-inbox.mjs)
+  → `readCode` · `readLink` · `readEmail` · `journalRecords`
+- case step (a command): `npm run email -- code|link|body|record --to <email> --type <NotificationType> [--after <ISO>] [--exclude <id,id>]`
+  — one JSON object on stdout; exit `0` found · `1` nothing arrived in time · `2` usage/config · `3` the journal redacts content here
+- MFA fixtures: `readLatestMfaCode` (`scripts/seed-data/auth/mfa-fixtures.mjs`) already goes through it
+
+## Why — VCST-7087
+
+From VirtoCommerce.Notifications **3.1022.0** (platform 3.1107.0) and **3.1018.3** (Stable 16 hotfix) the
+journal keeps the *fact* of a message, not its content: `Body` / `Message` is `[REDACTED] content-ref:{id}`
+(`isContentRedacted: true`), `SearchInBody` is ignored, and the content is deleted once the email is
+delivered (kept at most 60 min for sensitive types after a failed send, unreadable either way). A code or
+link is then readable only where the email was **delivered**: a test mailbox (an SMTP sink) the stand sends to.
+Observed on vcptcore_qa1: kb `KB-1414B5EB`.
+
+## Where it reads from — per env, never in the case
+
+| `EMAIL_SOURCE` (`.env.<env>`, default in `.env.defaults`) | Reads | Use on |
+|---|---|---|
+| `journal` | the journal body | stands below Notifications 3.1022.0 / 3.1018.3. On a redacted row the helper **throws `EmailContentRedacted`** (CLI exit 3) instead of waiting out its timeout |
+| `mailbox` | the Mailpit API at `MAILBOX_URL`; Basic auth from `MAILBOX_USER` / `MAILBOX_PASSWORD` (`.env.local` or vc-secrets); `MAILBOX_QUERY` adds Mailpit search terms (e.g. a tag on a shared sink) | a stand whose SMTP sends to that mailbox |
+
+With an admin token and a `--type`, the mailbox backend first asks the journal's **metadata** which
+notification it is (recipient + type + after → subject + createdDate), then takes the mailbox message to
+that recipient with that subject, received after it. So no subject text is written into our code, and
+`id` stays the journal row id a case keeps in its already-read list. Without a token: the newest message to
+the recipient after `--after`.
+
+A sink the stand sends to takes **every** recipient, `@example.com` included: test accounts keep their
+addresses. A public disposable inbox (yopmail and the like) is not a sink: it needs the stand to deliver to the
+internet, has no API, and makes a test account's codes readable by anyone.
+
+## Writing the step
+
+- Name the source, not the endpoint: `[ACT] read the sign-in code for <email> (npm run email -- code --to <email> --type OtpSignInEmailNotification --after <t0>)`,
+  never "POST /api/notifications/journal … the 6 digits inside `<strong>`".
+- Take `--after` before the action that sends, and pass the ids already read as `--exclude` — two codes to one
+  recipient in one case are told apart by these, not by sleeping.
+- A missing email is `BLOCKED` with the CLI's JSON (it lists the journal rows it saw: status `Error` = the stand
+  could not send), never `FAIL` of the feature under test — unless the case asserts that the email is sent.
+
+## What the journal still proves
+
+Status, recipient, subject, type, language, tenant, dates and counts are not redacted: a case that asserts a
+message was **raised** (exactly one per return, none on a refusal) keeps the journal as its oracle —
+`npm run email -- record`. A case that asserts what the email **says** reads the mailbox body; on a
+redacting stand the journal half of it asserts only that the body is the `[REDACTED]` marker and holds no secret.
+
+## Which cases still read the journal body
+
+Count, don't transcribe: `grep -ril "notifications/journal" regression/suites` and look for `<strong>`, `body`,
+`readLatestMfaCode` in the matching rows.
