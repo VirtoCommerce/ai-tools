@@ -6,11 +6,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findPackage, pinnedVersion, refusal, takePasswords } from "./playwright-mcp.mjs";
+import { findPackage, laneNameFromArgs, pinnedVersion, refusal, takePasswords, withEnvNames, writeLaneManifest } from "./playwright-mcp.mjs";
 import { buildInnerEnv, onboardRoute, passwordEnvs } from "./run.mjs";
 import { checkPlaywright } from "./allowlist.mjs";
 import { currentEnv, declaredLanes, declaredPasswords, envFilePasswords, passwordSecret, splitSuffixedKey, vcSecretsRoles } from "../skills/project-init/lib/passwords.mjs";
@@ -207,4 +207,33 @@ test("a lane takes the store's passwords: every env as NAME_<ENV>, its own env b
   assert.ok(!Object.values(p).includes("Prod-admin-1aA!"), "no production password, bare or NAME_<ENV>");
   assert.equal(p.USER_PASSWORD_QA, "Qa-user-1aA!");
   assert.ok(!("USER_PASSWORD" in storeLaneSecrets(root, "qa", { bare: false })), "bare: false holds no bare name");
+});
+
+test("a --vc-env lane holds its vc-secrets passwords as NAME and NAME_<ENV>; MASTER_PASSWORD stays bare", () => {
+  assert.deepEqual(withEnvNames({ ADMIN_PASSWORD: "a", USER_PASSWORD_QA: "u", MASTER_PASSWORD: "m" }, "qa"), {
+    ADMIN_PASSWORD: "a", ADMIN_PASSWORD_QA: "a", USER_PASSWORD_QA: "u", MASTER_PASSWORD: "m",
+  });
+  assert.deepEqual(withEnvNames({ ADMIN_PASSWORD: "a" }, null), { ADMIN_PASSWORD: "a" });
+});
+
+test("the lane's server name comes from its --config file", () => {
+  assert.equal(laneNameFromArgs(["--config", "/p/config/mcp-playwright-chrome.config.json"]), "playwright-chrome");
+  assert.equal(laneNameFromArgs(["--config=/p/mcp-playwright-edge.config.json"]), "playwright-edge");
+  assert.equal(laneNameFromArgs(["--isolated"]), null);
+  assert.equal(laneNameFromArgs(["--config", "/p/other.json"]), null);
+});
+
+test("the lane manifest names what the lane holds and carries no value", () => {
+  const root = mkdtempSync(join(tmpdir(), "lane-manifest-"));
+  const file = writeLaneManifest(root, "playwright-chrome", { ADMIN_PASSWORD: "s3cret-value", ADMIN_PASSWORD_QA: "s3cret-value" }, { envs: ["qa"], vcSecrets: ["ADMIN_PASSWORD"], pid: 4242 });
+  assert.deepEqual(readdirSync(join(root, ".vc-fix", "lanes")), ["playwright-chrome-4242.json"]);
+  const text = readFileSync(file, "utf8");
+  assert.ok(!text.includes("s3cret-value"));
+  const m = JSON.parse(text);
+  assert.equal(m.lane, "playwright-chrome");
+  assert.equal(m.pid, 4242);
+  assert.deepEqual(m.envs, ["qa"]);
+  assert.deepEqual(Object.keys(m.names), ["ADMIN_PASSWORD", "ADMIN_PASSWORD_QA"]);
+  assert.equal(m.names.ADMIN_PASSWORD, m.names.ADMIN_PASSWORD_QA);
+  assert.ok(m.salt);
 });

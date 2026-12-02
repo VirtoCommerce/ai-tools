@@ -8,6 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A vc-secrets Playwright lane passes the secret-token hook — `vc-init` `0.10.1` — 2026-12-02
+
+### Fixed
+
+- **vc-init: a lane started through vc-secrets leaves a manifest.** `bridge/playwright-mcp.mjs` writes `.vc-fix/lanes/<lane>-<pid>.json` (names + salted fingerprints, no value; the format of ai-tools' `scripts/lanes/playwright-lane.mjs`) and removes it on exit. Before, ai-tools' `enforce-secret-token` hook found no manifest for a `node $VC_RUN playwright <lane>` lane and blocked every password name, so a project onboarded with vc-secrets could not sign in without removing the hook.
+- **vc-init: one name scheme on every lane.** A `--vc-env <env>` lane now holds each vc-secrets password as `NAME_<ENV>` as well as the bare `NAME` — the form `vc-browser.md` tells the agent to type.
+- **ai-tools hook:** a lane started through the vc-init bridge without a manifest (vc-init < 0.10.1) is let through with a warning instead of blocked; `{{NAME}}` placeholders are blocked on every lane; names a lane took from vc-secrets are not reported stale when the test-account store disagrees.
+- **vc-init `scaffold-env`:** a project key in `.env.defaults` is never written into an env file, and a key copied into a new `.env.<env>` from the team's git-tracked env files is announced by name (`--add-env` used to add `JIRA_BASE_URL` / `JIRA_PROJECT_KEY` to the new file without saying so).
+- **ai-tools `qa-local-env` on Linux:** the work dir defaults to the OS temp dir instead of a folder in the repo (an existing `.local-env-tmp` stack is still found); `stop` without its WorkDir warns and stops the compose containers instead of a ✅ that did nothing; PR modules pinned by `BlobName` alone are verified (`{Id}_{Version}.zip`); Linux prerequisites documented.
 ## The real-user hook stops blocking and only warns — `vc-fix` `0.20.0`, `vc-test` `0.19.3` — 2026-11-30
 
 ### Removed

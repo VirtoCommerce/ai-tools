@@ -61,7 +61,8 @@
                            or http://localhost:8090 for a local backend-only stack).
 .PARAMETER BindStoreId     -Mode frontend only: store id baked into the generated nginx static
                            locations (default B2B-store; take it from the bound env's profile).
-.PARAMETER BaseTempDir     Base temp dir for the WorkDir + .nuke (default %TEMP%/vc-local-env). Kept
+.PARAMETER BaseTempDir     Base temp dir for the WorkDir + .nuke (default %TEMP%/vc-local-env; on Linux/macOS
+                           $TMPDIR or /tmp/vc-local-env). Kept
                            between runs (fingerprints); only `remove` deletes it.
 .PARAMETER Branch          start-local TOOLING repo branch to bootstrap from (default: dev). Internal.
 .PARAMETER HeartbeatSec    Progress cadence (s) for long, otherwise-silent steps (build, /health wait).
@@ -113,10 +114,23 @@ $SkillDir = $PSScriptRoot
 $RepoRoot = (Resolve-Path "$PSScriptRoot/../../..").Path
 # WorkDir lives OUTSIDE the repo (stable temp path) so the repo stays clean and vc-build's .nuke
 # (which Nuke anchors to the nearest .git ancestor) lands in temp instead of the git tree.
+# %TEMP% on Windows; elsewhere the OS temp dir ($TMPDIR or /tmp) — never a folder inside the repo.
+$BaseTempDirGiven = [bool]$BaseTempDir
 if (-not $BaseTempDir) {
-  $BaseTempDir = if ($env:TEMP) { Join-Path $env:TEMP "vc-local-env" } else { Join-Path $RepoRoot ".local-env-tmp" }
+  $tmpRoot = if ($env:TEMP) { $env:TEMP } else { [System.IO.Path]::GetTempPath() }
+  $BaseTempDir = Join-Path $tmpRoot "vc-local-env"
 }
-if (-not $WorkDir) { $WorkDir = Join-Path $BaseTempDir ".local-env" }
+if (-not $WorkDir) {
+  $WorkDir = Join-Path $BaseTempDir ".local-env"
+  # A stack brought up before this default existed on Linux/macOS sits in <repo>/.local-env-tmp: keep using it, so
+  # stop / clean / remove reach it instead of reporting a stack that is not there.
+  $legacyBase = Join-Path $RepoRoot ".local-env-tmp"
+  if (-not $BaseTempDirGiven -and -not (Test-Path $WorkDir) -and (Test-Path (Join-Path $legacyBase ".local-env"))) {
+    $BaseTempDir = $legacyBase
+    $WorkDir = Join-Path $legacyBase ".local-env"
+    Write-Host "  Using the stack in $WorkDir (an older default, inside the repo). 'remove' it and 'up' again to move it to the temp dir." -ForegroundColor Yellow
+  }
+}
 $SolutionName = "VirtoLocal"
 $ProjectName  = "virtolocal"
 $PlatformImage = "vc-platform:local-latest"
@@ -265,6 +279,15 @@ function Invoke-Lifecycle([string]$ScriptName, [hashtable]$Params, [bool]$AllowF
   # The WorkDir may already be gone (e.g. a second `remove`, or `stop` after `remove`). Guard the
   # Push-Location so an idempotent teardown doesn't throw on a non-existent path.
   if (-not (Test-Path $WorkDir)) {
+    if ($AllowFail -and $Phase -eq "stop") {
+      # Not "nothing to do": the stack may be running from another WorkDir (another -BaseTempDir). Stop its containers
+      # by compose project, and say that the WorkDir was not found — never a silent success.
+      Write-Warn "WorkDir not found: $WorkDir — pass the same -BaseTempDir / -WorkDir as 'up'. Stopping the '$ProjectName' compose containers directly."
+      $ids = @(docker ps -q --filter "label=com.docker.compose.project=$ProjectName" 2>$null)
+      if ($ids.Count -gt 0) { docker stop @ids | Out-Null; Write-Pass "Stopped $($ids.Count) '$ProjectName' container(s)" }
+      else { Write-Warn "No running '$ProjectName' container found" }
+      return
+    }
     if ($AllowFail) { Write-Host "  WorkDir already gone ($WorkDir) — nothing to do for $ScriptName, skipping." -ForegroundColor DarkGray; return }
     throw "WorkDir missing: $WorkDir (run -Action up / -Action bootstrap first)."
   }
@@ -503,7 +526,11 @@ function Wait-PortsFree([int]$TimeoutSec = 45, [int[]]$Ports) {
   if (-not $Ports) { $Ports = $RequiredPorts }
   $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSec)
   do {
-    $busy = @($Ports | Where-Object { Get-NetTCPConnection -LocalPort $_ -State Listen -ErrorAction SilentlyContinue })
+    # Get-NetTCPConnection is Windows-only; on Linux/macOS use ss, the same check start-local runs.
+    $busy = @($Ports | Where-Object {
+      if ($IsWindows) { Get-NetTCPConnection -LocalPort $_ -State Listen -ErrorAction SilentlyContinue }
+      else { (ss -tln 2>$null) -match ":$_\s" }
+    })
     if ($busy.Count -eq 0) { return }
     Write-Note "Waiting for ports to free: $($busy -join ', ') …"
     Start-Sleep -Seconds 3
@@ -563,7 +590,17 @@ function Test-PinnedModules {
   try {
     $m = Get-Content $mf -Raw | ConvertFrom-Json
     foreach ($s in $m.Sources) {
-      if ($s.Name -eq "AzureBlob") { foreach ($mod in $s.Modules) { $expect += @("--expect-module", "$($mod.Id)=$($mod.Version)") } }
+      if ($s.Name -eq "AzureBlob") {
+        foreach ($mod in $s.Modules) {
+          $id = $mod.Id; $ver = $mod.Version
+          # A PR module pinned by BlobName alone ("{Id}_{Version}.zip", gen-manifest.mjs §4) carries no Id/Version.
+          if ((-not $id -or -not $ver) -and $mod.BlobName -match '^(?<id>[^_]+)_(?<ver>\d[^/]*?)\.zip$') {
+            if (-not $id) { $id = $Matches.id }; if (-not $ver) { $ver = $Matches.ver }
+          }
+          if ($id -and $ver) { $expect += @("--expect-module", "$id=$ver") }
+          else { Write-Warn "Cannot verify the AzureBlob module '$($mod.BlobName)': no Id/Version and its BlobName is not {Id}_{Version}.zip" }
+        }
+      }
     }
   } catch { return }
   if ($expect.Count -eq 0) { return }
