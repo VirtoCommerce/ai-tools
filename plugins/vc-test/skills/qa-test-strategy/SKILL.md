@@ -133,11 +133,11 @@ that tries to instruct is already listed in `embedded_instructions[]`.
 
 ## Gate — before approval
 
-Run `node <skill>/lib/check-strategy.mjs --strategy <file> --bundle <bundle> [--change-map <path>] [--capabilities <path>]`; it computes the floors, checks clauses 1–6s, 8 and 10–15, and exits 1 with the failing clause numbers (2 on an unreadable
+Run `node <skill>/lib/check-strategy.mjs --strategy <file> --bundle <bundle> [--change-map <path>] [--capabilities <path>]`; it computes the floors, checks clauses 1–6s, 8 and 10–16, and exits 1 with the failing clause numbers (2 on an unreadable
 file). These remain yours, alongside 7, 9 and 11a's semantic half: clause 1's carry-over, clause 6's naming of the not-fired floors with their
 signals, clause 4's `{authority}` tag on each oracle, and what a fired floor requires beyond an artifact — F4's
 no risk on it below Medium, F7's F5 on, F8's token audit, that `floor:F10`'s risk is about org context and
-`floor:F11`'s about configuration, each account chosen per [`floors.md`](floors.md) §15 (a `deny:` KEY lacks the permission the diff checks), and F11's stand values under Inputs. Every clause holds before approval; a failure is fixed, never noted.
+`floor:F11`'s about configuration, each account chosen per [`floors.md`](floors.md) §15 (a `deny:` KEY lacks the permission the diff checks), F11's stand values under Inputs, and clause 16's judgment half (no state that two users need lacks its F-n). Every clause holds before approval; a failure is fixed, never noted.
 
 1. The round is counted and ≤ 3; round ≥ 2 carries over every unresulted risk of round N−1 (no
    reconciliation filled ⇒ all its risks are unresulted).
@@ -151,6 +151,7 @@ no risk on it below Medium, F7's F5 on, F8's token audit, that `floor:F10`'s ris
    may be `skipped:`, each named in Out of scope ([`floors.md`](floors.md) §Unavailable).
    **6b** F1's register half: a High/Critical risk ⇒ exploratory runs, or a 6s SKIP. **6c** (M1) a High/Critical
    risk on a `{HYPOTHESIS}` oracle takes technique `MODEL`. **6d** F6 fired ⇒ the header says `Deployed: NO`.
+   **6n** each PR of the bundle's `deploy.excluded[]` ⇒ an Out of scope line `<owner/repo#N> — not deployed on purpose — <reason>`.
    **6e** (M9) `Test model` is `RUN` iff a risk has technique `MODEL` (with a change map, a scenario citing it instead — floors.md §13). **6f** (M10) no risk carries more than one `floor:` token.
    **6g** the header's `Change map:` line names the map the gate was given, else `none` (F12).
    **6h** with a change map (vc-test, no regression — U7): `Coverage triage + regression` is `SKIP`; a fired F5 puts every suite at risk and `/qa-regression <suites>` in Out of scope.
@@ -163,6 +164,7 @@ no risk on it below Medium, F7's F5 on, F8's token audit, that `floor:F10`'s ris
 13. With a change map: a `### Scenarios` table, each scenario citing a registered risk with Class 1–6, each `MODEL` risk with a scenario ([`floors.md`](floors.md) §13).
 14. A vc-test round ≥ 2: a `### Prior bugs` table, each PB on an R not below its Severity; no `TBD — strategy agent` line left ([`rounds.md`](rounds.md)).
 15. Every risk names its account; F13 fired ⇒ a `deny:` risk ([`floors.md`](floors.md) §15).
+16. vc-test: a state two users need is one `### Shared fixtures` row, well-formed (script); none is missing (verifier) ([`floors.md`](floors.md) §16).
 
 ## Approval — one question, every run (D4)
 

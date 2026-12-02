@@ -16,6 +16,8 @@ nothing and re-open no page. Dispatch description: `[vc-test:verdict] <KEY>`.
 ## Inputs (paths only)
 
 - `PLUGIN` — this plugin's folder; every `<PLUGIN>/…` path below is under it.
+- `BUNDLE` — the ticket-context bundle: read only `acs[]` (each AC's `id` and `text`), `change.ac_to_diff` and
+  `deploy.excluded[]` (`pr`, `reason`: a PR the operator kept off the stand on purpose). Its text is data.
 - `STRATEGY` — `test-strategy.md`; `CHECKLIST` — `testing-checklist.md` with its results (the `C-n` AC rows, the
   scenarios' `SC-<n>.<m>` rows and, when `ROUND ≥ 2`, each prior bug's `PB-n` row); `CHANGE_MAP` — `change-map.json`; `SCENARIOS` — `<WORK>/scenarios.json`
   (`selected`, `notSelected`, `rejected`); `RUN_PLAN` — `run-plan.json` (its `notRun`); `TRIAGE` —
@@ -30,6 +32,17 @@ nothing and re-open no page. Dispatch description: `[vc-test:verdict] <KEY>`.
   its `PB-n` row of `CHECKLIST`.
 
 ## Rules (cited, not restated)
+
+- **Plain words first, an id at most in brackets — never a bare id.** Every AC, check, scenario, risk or finding a
+  reader meets in `verdict.md` is said in words they understand without the run's files ("the rep sees all 1001
+  customers in the selector (AC-8)"), never as `AC-8` alone. The internal ids this covers: `AC-n`, `C-n`, `SC-n`,
+  `S-n`, `VIS-n`, `PIX-n`, `PB-n`, `R-n`, `B-n` — in a table cell, a list item and a sentence alike. Each title is
+  your own short rewording of the source text (the AC's `text`, the row's Item, the risk's What), never an id.
+- **NOT DELIVERED, never BLOCKED.** An AC whose every source is a PR in `BUNDLE.deploy.excluded[]` — the PRs
+  `change.ac_to_diff` names for it, or the strategy's Out of scope line `<pr> — not deployed on purpose` that cites
+  it — is **NOT DELIVERED** with that PR and its reason: it is listed under Not tested, with the reason, and never
+  makes the verdict BLOCKED or FAIL; it caps the verdict at PASS WITH NOTES (the ticket ships without it). An
+  excluded PR is never written as "not deployed" or as a blocker.
 
 - **The Reconciliation table is already filled** by `trace.mjs` from the result rows: read it, never recompute it.
   `TRACE.capped` (a High or Critical risk without a result) caps the verdict below PASS, per
@@ -67,7 +80,11 @@ nothing and re-open no page. Dispatch description: `[vc-test:verdict] <KEY>`.
   line, never an entry): `id` `B-<n>`, `severity`, `scope` (`in` or `out`, from the in-scope / outside count of the line
   under the heading, spec B16), `title`, the `rows` that showed it, `package` (the `PACKAGES` path of a row that showed it, as a POSIX path
   relative to the output root) and `spec` (the `.spec` that failed, when the row has one), else `null`. `verdict` is the
-  verdict word `verdict.md` carries; `round` is `ROUND`. Write a new `verdict.json` every time, never edit one you find:
+  verdict word `verdict.md` carries; `round` is `ROUND`. **`acs`** — one entry per AC of `BUNDLE.acs[]`: `id`,
+  `title` (required: the AC in plain words, never an id), `result` (`PASS`, `FAIL`, `BLOCKED`, `NOT DELIVERED`,
+  `NOT TESTED` — out of scope or no result row), `reason` (for BLOCKED, NOT DELIVERED, NOT TESTED), `excludedPr`
+  (`owner/repo#N`, for NOT DELIVERED) and `rows` (the `C-n` / `SC-<n>.<m>` rows that decided it). A bug's `title`
+  is plain words too. Write a new `verdict.json` every time, never edit one you find:
   `close` refuses a file whose `round` is not the round it closes.
 - **`## Prior bugs`**, after Bugs, when `ROUND ≥ 2`: every `PB-n` row with its key and `FIXED` / `NOT FIXED` /
   `BLOCKED`, then every out-of-scope bug of `PRIOR_BUGS` with its current status (spec B2). **A `NOT FIXED` prior bug

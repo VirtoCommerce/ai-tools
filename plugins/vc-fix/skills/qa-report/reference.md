@@ -45,9 +45,19 @@ template.
 
 | Kind | Machine record | Fields read |
 |---|---|---|
-| `test` | `summary.json` | ticket, verdict, environment, build, date, case totals, `ac_analysis.ac_dod_estimate` (AC / DoD), the regression block, business rules verified, `to_fix` (the **To fix** table: `id`, `what`, `severity`, `ref`, `status`; optional `repro` `{ impact, repo, file, where, steps[], expected, actual, found_by[], snippet: { caption, lang, text } }` → its row of the ONE **What to fix and how to reproduce** table: what is broken + why it matters · numbered steps + the check that found it **by title, never an internal id** · ✅ expected / ❌ actual · repo + file:line. Keep cells short (≤3 steps, one line each for expected and actual); the long explanation stays in the draft. Never trimmed. `snippet` is the server's own response as confirmation, rendered verbatim as a code block under the table ("Server response (evidence)"); keep it an excerpt, no tokens or hosts), `bugs_filed`, `suggested_tickets` (`type`, `what`, `severity`), `bugs_not_filed`, `release`, `report.page_url`, `screenshots` |
+| `test` | `summary.json` | ticket, verdict, environment, build, date, case totals, `ac_analysis.ac_dod_estimate` (AC / DoD), the regression block, business rules verified, `to_fix` (the **To fix** table: `id`, `what`, `severity`, `ref`, `status`; optional `repro` `{ impact, repo, file, where, steps[], expected, actual, found_by[], snippet: { caption, lang, text } }` → its row of the ONE **What to fix and how to reproduce** table: what is broken + why it matters · numbered steps + the check that found it **by title, never an internal id** · ✅ expected / ❌ actual · repo + file:line. Keep cells short (≤3 steps, one line each for expected and actual); the long explanation stays in the draft. Never trimmed. `snippet` is the server's own response as confirmation, rendered verbatim as a code block under the table ("Server response (evidence)"); keep it an excerpt, no tokens or hosts), `bugs_filed`, `suggested_tickets` (`type`, `what`, `severity`), `bugs_not_filed`, `release`, `report.page_url`, `screenshots`, `ac_rows` (`id`, `title`, `result`, `reason`, `rows` → the page's Conditions table as "title (AC-n)"), `operator_verdict` (§Verdicts) |
 | `fix` | `verification-summary.json` | ticket, verdict, environment, build, date, checklist totals, STR and baseline results, `before_after[]`, regression / side-effect issues, `bugs_filed`, `evidence_artifact` |
 | `regression`, `smoke` | the run folder `suite-*-results*.json` | per suite: id, name, environment, start / completion, each case's status, id and title. A suite with no `completedAt` is an unconsolidated run — refused |
+
+**A `/vc-test:qa-ticket` round → `summary.json`** (`from-vc-test.mjs`; `render.mjs` runs it when the round's
+`verdict.json` — in the run folder, or the newest `rounds/round-<N>/` after `close` — is newer than `summary.json`).
+From `verdict.json`: `verdict`, `ac_rows` (its `acs`, with `ac_dod_estimate.ac_coverage_pct` = the share decided
+PASS or FAIL), and the bugs — in scope with no key ⇒ `to_fix` (`F-n`, the check named by its checklist Item's first
+clause, the row ids only as a citation), a key ⇒ `bugs_filed`, out of scope with no key ⇒ `bugs_not_filed`. From
+`test-strategy.md`'s `## Round N`: `date`, `environment` (`Stand:`), `build.pr_build` (`Build:`). From the round's
+`testing-checklist.md`: the case totals. Never supplied, so absent: the regression block, business rules,
+`suggested_tickets`, `release`, a fix's repro steps. Kept from the old `summary.json`: `tracker`,
+`status_transitions`, `report`, and an `operator_verdict` set after that `verdict.json` was written.
 
 `before_after[]` items: `check`, `before`, `after`, and optionally `before_shot`, `after_shot`. A
 VERIFIED / VERIFIED_WITH_NOTES / NEW_REGRESSION verdict without a pair is refused: a fix is proven by a
@@ -61,6 +71,19 @@ belong in the run folder and never in a ticket comment.
 The vocabulary per kind is `lib/model.mjs` `VERDICTS`. A `test` and a `fix` verdict come from the machine
 record; a `regression` / `smoke` verdict is the pipeline's own quality-gate verdict and is passed in
 with `--verdict`, because a run folder records none.
+
+**`operator_verdict` `{ value, reason, by, at }`** (`test` only): the operator's override of the generated
+`verdict`, which stays as it was. It drives the heading, and the comment adds "Verdict: X (operator) — generated: Y,
+because <reason>". No `reason` ⇒ exit 2. Set it with `from-vc-test.mjs <run folder> --operator-verdict <V> --reason
+"<why>" --by <who>`; a newer round's `verdict.json` drops it, since it answered another verdict.
+
+## Internal ids
+
+A comment never carries a bare internal id — `AC-n`, `C-n`, `SC-n`, `S-n`, `VIS-n`, `PIX-n`, `PB-n`, `R-n`, `B-n`: a
+developer cannot read them. One is allowed only in brackets after plain words in the same line or table cell
+("Discount shown on the cart (AC-2)"). Tracker keys, file names, URLs and code blocks pass. `render.mjs` refuses
+(exit 2, each line named) before writing, and the ai-tools repo's `tracker:comment` before posting — one function,
+`../../scripts/lib/report-ids.mjs`. The page may show ids: it has room to say what each one is.
 
 ## Dialects
 

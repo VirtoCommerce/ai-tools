@@ -6,7 +6,7 @@ import { selectTestEnv } from "./load-env.mjs";
 import { isLocalUrl, loadEnvFiles, resolveEnvCoords, REPO_ROOT, type EnvCoords } from "../deploy/lib/env.ts";
 import { fetchFile, setToken } from "../deploy/lib/github.ts";
 import { fetchThemeEntry, platformHealthy, probeAdminToken, probeFrontendRequirements, probeLiveModules, probePlatformVersion, themeVersionOf, type LiveModule } from "../deploy/lib/live.ts";
-import { listPinnedModules, themeUrlOf } from "../deploy/lib/manifest.ts";
+import { listPinnedModules, storefrontCmp, themeUrlOf } from "../deploy/lib/manifest.ts";
 import { probeStorefrontModules } from "./storefront-caps.mjs";
 import { readLedger, type Ledger, type LedgerRow } from "./release-ledger-read.ts";
 import { cmpSemver } from "../maintenance/refresh-release-ledger.mjs";
@@ -55,13 +55,6 @@ export interface EnvFactsOptions { env?: string; components?: string[]; storefro
 
 export interface OutdatedModule { id: string; required: string; installed: string }
 
-/** The storefront's own comparison (vc-frontend `checkModulesVersions.ts`): each dot part as an integer,
- *  so a prerelease tail is dropped (`0-pr-19-4ae3` → 0) and 3.1010.0-pr-19 compares as 3.1010.0. */
-function storefrontCmp(a: string, b: string): number {
-  const pa = a.split(".").map((p) => parseInt(p, 10) || 0), pb = b.split(".").map((p) => parseInt(p, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
-  return 0;
-}
 /**
  * The modules the storefront will report as outdated: installed below the version its build requires. A
  * required module that is not installed is skipped, as the storefront skips it. `installed` keys are lower-case ids.

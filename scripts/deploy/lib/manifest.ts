@@ -19,6 +19,15 @@ export interface Target {
 /** The tag a platform pin writes to PlatformImageTag (falls back to the version for a plain bump). */
 export const tagOf = (t: Target): string => t.imageTag ?? t.version!;
 
+/** The storefront's own version comparison (vc-frontend `checkModulesVersions.ts`): each dot part as an integer,
+ *  so a prerelease tail is dropped (`0-pr-19-4ae3` → 0) and 3.1010.0-pr-19 compares as 3.1010.0. Preflight uses it
+ *  for "installed below what the storefront needs", deploy:pr for "this build rolls the stand back". */
+export function storefrontCmp(a: string, b: string): number {
+  const pa = a.split('.').map((p) => parseInt(p, 10) || 0), pb = b.split('.').map((p) => parseInt(p, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
+  return 0;
+}
+
 /** Current pin of a module Id: its version + which source it sits in (blob vs GithubReleases).
  *  Recognises BOTH {Id,Version} entries AND BlobName-only AzureBlob entries ("<Id>_<version>.zip",
  *  which carry no Id field — the shape vc-deploy-dev uses for prerelease pins). */

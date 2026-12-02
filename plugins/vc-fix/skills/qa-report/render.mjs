@@ -3,19 +3,23 @@
 // char budget) + the HTML page. Posts NOTHING; posting, the publish gate and the yes/no are the
 // skill's (SKILL.md). Templates and budgets: ./templates/*.md front-matter — never restated.
 //
-//   node render.mjs --kind test       --source <run folder>/summary.json              --out <dir>
+//   node render.mjs --kind test       --source <run folder>[/summary.json]            --out <dir>
+//     (a /vc-test:qa-ticket round whose verdict.json is newer than summary.json is adapted first: from-vc-test.mjs)
 //   node render.mjs --kind fix        --source <run folder>/verification-summary.json --out <dir> [--dialect wiki]
 //   node render.mjs --kind regression --source reports/regression/<REG-…>   --verdict GO          --out <dir> [--ticket K] [--bugs "K1:what it is about,K2"]
 //   node render.mjs --kind smoke      --source reports/regression/<SMOKE-…> --verdict NO_GO       --out <dir>
 //   common: --lede "<1-3 sentences>" (required) [--title T] [--extra file.json] [--set KEY=VALUE]...
 //           [--page-url URL] [--dialect markdown|wiki|html] [--images ref|embed] [--json]
-// Exit: 0 ok · 2 bad input/source · 3 over the comment budget with every list already at one item.
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+// Exit: 0 ok · 2 bad input/source, or a bare internal id in the comment (AC-2, C-21 … — refused before writing)
+//       · 3 over the comment budget with every list already at one item.
+import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseTemplate, fitBudget, toWiki, toHtml, BudgetError } from "./lib/template.mjs";
 import { fromQaTest, fromVerifyFix, fromRun, applyExtras, requireLede, templateData, readJson, bugEntry, SourceError } from "./lib/model.mjs";
 import { renderPage } from "./lib/page.mjs";
+import { adaptIfNewer } from "./from-vc-test.mjs";
+import { bareIdRefusal } from "../../scripts/lib/report-ids.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const KINDS = ["test", "fix", "regression", "smoke"];
@@ -59,8 +63,17 @@ export function parseArgs(argv) {
   return a;
 }
 
+// `test`: a run folder means its summary.json; a vc-test round newer than it is adapted into it first (VCST-7005).
+function testSource(a) {
+  let src = resolve(a.source);
+  if (existsSync(src) && statSync(src).isDirectory()) src = join(src, "summary.json");
+  a.adapted = adaptIfNewer(src);
+  if (a.adapted && !a.json) console.error(`qa-report: ${a.adapted}`);
+  return src;
+}
+
 function load(a) {
-  const src = resolve(a.source);
+  const src = a.kind === "test" ? testSource(a) : resolve(a.source);
   let m = a.kind === "test" ? fromQaTest(src)
     : a.kind === "fix" ? fromVerifyFix(src)
     : fromRun(src, a.kind, a.verdict, a.ticket ?? null);
@@ -78,6 +91,9 @@ export function render(a) {
   // fitBudget, so an over-long lede is named as such instead of surfacing as a budget failure.
   const model = requireLede(load(a), tpl.meta.lede_max);
   const comment = fitBudget(tpl, templateData(model, a.dialect), DIALECTS[a.dialect][0]);
+  // A developer cannot read AC-2 / C-21 / SC-3.1: refused here, before anything is written (VCST-7005).
+  const ids = bareIdRefusal(comment.text);
+  if (ids) throw new SourceError(`the comment is not written. ${ids}\n    Fix the record (summary.json, --extra, --lede), never the rendered comment.`);
   const page = renderPage(readFileSync(join(HERE, "templates", "page.html"), "utf8"), model, { images: a.images });
   return { model, comment, page };
 }
@@ -95,7 +111,7 @@ function main() {
       kind: a.kind, verdict: r.model.verdict, ticket: r.model.ticket,
       artifact: a.kind === "test" || a.kind === "fix" ? r.model.build : r.model.runLabel,
       comment: commentPath, chars: r.comment.chars, budget: r.comment.budget, dropped: r.comment.dropped,
-      page: pagePath, shots: r.model.shots,
+      page: pagePath, shots: r.model.shots, ...(a.adapted ? { adapted: a.adapted } : {}),
     };
     console.log(a.json ? JSON.stringify(out, null, 2) : `comment ${commentPath} (${out.chars}/${out.budget} chars)\npage    ${pagePath}`);
   } catch (e) {

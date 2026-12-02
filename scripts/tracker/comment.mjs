@@ -31,7 +31,9 @@
 //        never mirrored into summary.json. A second --doc post for the ticket is refused (amend the recorded one), and
 //        a body headed `Documentation —`, or an amend of the recorded documentation comment, is refused without --doc.
 //
-// --attach  <img>  uploads an IMAGE/GIF and embeds it inline — that forces the v2 API + wiki body (§5c).
+// --attach  <img>  uploads an IMAGE/GIF and embeds it inline — that forces the v2 API + wiki body (§5c); a Markdown
+//                   body is refused there, never converted (./wiki-body.mjs): send the `.wiki` rendering.
+// Every body: a bare internal id (AC-2, C-21, SC-3.1 …) is refused — plugins/vc-fix/scripts/lib/report-ids.mjs.
 //                   The post-write renderedBody check counts both embed forms as rendered, `!name.png|width=700!`
 //                   and `!name.png|thumbnail!`, and warns on a thumbnail: it is not the house form
 //                   (tracker-ops.md §5c, the positive-signal table).
@@ -56,6 +58,9 @@ import { resolve, join } from "node:path";
 import { resolveTestEnv } from "../lib/resolve-test-env.js";
 import { priorRunDirs, runLayout, sessionRun } from "../lib/run-dir.mjs";
 import { wikiMarkupRefusal } from "../lib/jira-body-format.mjs";
+// The bare-id refusal lives in vc-fix (self-contained; qa-report's render.mjs runs the same one).
+import { bareIdRefusal } from "../../plugins/vc-fix/scripts/lib/report-ids.mjs";
+import { markdownOnWikiRefusal } from "./wiki-body.mjs";
 import { markdownToAdf } from "./markdown-to-adf.mjs";
 import { isVideo, withVideoLine } from "./video.mjs";
 import { renderedMedia, renderFailed } from "./rendered-media.mjs";
@@ -275,7 +280,14 @@ const useWiki = Boolean(a.wiki || a.attach?.length);
 if (!useWiki) {
   const wiki = wikiMarkupRefusal(body);   // one detection, shared with the PreToolUse hook
   if (wiki) die(wiki);
+} else {
+  // The reverse mistake: a Markdown body on the wiki API shows literal markup and no image. Never converted here.
+  const md = markdownOnWikiRefusal(body, a.attach?.length ? "--attach" : "--wiki");
+  if (md) die(md);
 }
+// A developer cannot read AC-2 / C-21 / SC-3.1 — an id rides only as a citation after plain words (VCST-7005).
+const ids = bareIdRefusal(body);
+if (ids) die(ids);
 const API = useWiki ? "2" : "3";
 
 // v2 takes a WIKI-markup STRING; v3 takes ADF and REFUSES a string
