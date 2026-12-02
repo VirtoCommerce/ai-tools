@@ -64,7 +64,7 @@ function commitsOf(coords, since) {
 }
 
 /** The manifest of S at `sha` as a canonical build, or null when the file is unreadable. */
-function buildAt(coords, sha, { listPinnedModules, THEME_URL_RE }) {
+function buildAt(coords, sha, { listPinnedModules, themeUrlOf }) {
   const pk = gh(`repos/${coords.deployOwner}/${coords.deployRepo}/contents/${coords.packagesPath}?ref=${sha}`, { raw: true });
   if (!pk) return null;
   let json;
@@ -72,7 +72,7 @@ function buildAt(coords, sha, { listPinnedModules, THEME_URL_RE }) {
   const modules = {};
   for (const m of listPinnedModules(json)) modules[m.id] = m.version;
   const th = gh(`repos/${coords.deployOwner}/${coords.deployRepo}/contents/${coords.themePath}?ref=${sha}`, { raw: true });
-  const zip = th ? THEME_URL_RE.exec(th)?.[0] : null;
+  const zip = th ? themeUrlOf(th) : null; // any storefront build, vc-frontend-next too
   return canonicalBuild({ platform: json.PlatformImageTag ?? json.PlatformVersion ?? null, theme: zip ? zip.split('/').pop().replace(/\.zip$/i, '') : null, modules });
 }
 
