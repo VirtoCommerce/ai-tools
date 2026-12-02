@@ -40,9 +40,23 @@
 // Fails OPEN on any error — a hook bug must never block legitimate work — except for the master password (item 5),
 // which goes nowhere this hook cannot confirm.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 const ROOT = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+// In a git worktree session CLAUDE_PROJECT_DIR is the main checkout, while env:use binds the session in the worktree
+// (the event's cwd) and the lanes run from the main checkout. WORK: where the session's env is read; LANES_AT: where
+// the lanes' manifests and .mcp.json are (browser-secrets.mjs laneRoot).
+let WORK = ROOT;
+let LANES_AT = ROOT;
+/** The checkout holding `dir` (the nearest folder with a .git entry), or null. */
+function checkoutOf(dir) {
+  if (typeof dir !== "string" || !dir) return null;
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    if (existsSync(join(d, ".git"))) return d;
+    if (dirname(d) === d) return null;
+  }
+}
 const MASTER_NAME = "MASTER_PASSWORD";
 const RECONNECT = "reconnect the playwright-* lanes in /mcp (never while a run has browser suites in flight)";
 
@@ -51,7 +65,7 @@ const RECONNECT = "reconnect the playwright-* lanes in /mcp (never while a run h
  *  passwords come from vc-secrets and which writes a manifest only since vc-init 0.11.0; else null. */
 function unmanifestedLaneKind(lane) {
   try {
-    const s = JSON.parse(readFileSync(`${ROOT}/.mcp.json`, "utf8")).mcpServers?.[lane];
+    const s = JSON.parse(readFileSync(`${LANES_AT}/.mcp.json`, "utf8")).mcpServers?.[lane];
     const args = (s?.args ?? []).map(String);
     if (args.some((a) => a === "--secrets" || a.startsWith("--secrets=")) || !!s?.env?.PLAYWRIGHT_MCP_SECRETS_FILE) return "legacy";
     if (args.includes("playwright") && args.some((a) => a.includes("VC_RUN") || /vc-run\.mjs$/.test(a))) return "bridge";
@@ -111,7 +125,7 @@ function sessionStand(ctx) {
       } else {
         const { env, source } = ctx.lib.testEnvChoice("vcst");
         // Only the decision: masterValues false skips the scan of every suite and test-data file for password names.
-        const values = ctx.lib.layered(env, { root: ROOT, masterValues: false }).env;
+        const values = ctx.lib.layered(env, { root: WORK, masterValues: false }).env;
         ctx.stand = { env, source, master: ctx.lib.usesMaster(values), values };
       }
     } catch (e) {
@@ -259,8 +273,9 @@ try {
   // .env.test-env from the cwd, so resolve from the project root.
   const sid = typeof event.session_id === "string" && /^[A-Za-z0-9-]+$/.test(event.session_id) ? event.session_id : null;
   if (!process.env.CLAUDE_CODE_SESSION_ID && sid) process.env.CLAUDE_CODE_SESSION_ID = sid;
+  WORK = checkoutOf(event.cwd) ?? ROOT;
   try {
-    process.chdir(ROOT);
+    process.chdir(WORK);
   } catch {
     /* no such directory: resolve from the cwd */
   }
@@ -291,8 +306,8 @@ try {
   }
 
   const lane = toolName.split("__")[1];
-  const lanesAt = lib.laneRoot(ROOT);   // a worktree's lanes run from the main checkout
-  const manifests = lib.readLaneManifests(lanesAt, lane);
+  LANES_AT = lib.laneRoot(WORK);   // a worktree's lanes run from the main checkout
+  const manifests = lib.readLaneManifests(LANES_AT, lane);
   if (!manifests.length) {
     // A placeholder is never a lane name, whatever started the lane.
     const placeholder = values.find((v) => PLACEHOLDER.test(v));
@@ -350,7 +365,7 @@ try {
   const bases = new Set([...registered].map((n) => lib.splitQualifiedName(n, laneEnvs)?.name).filter(Boolean));
   let current;
   try {
-    current = lib.laneSecrets(lanesAt, { names: bases }).secrets;
+    current = lib.laneSecrets(LANES_AT, { names: bases }).secrets;
   } catch (e) {
     // An unreadable store (malformed, an older format) leaves nothing to compare with — but the master password still
     // goes nowhere this hook cannot confirm (item 5).
