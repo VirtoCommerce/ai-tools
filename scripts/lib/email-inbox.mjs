@@ -12,8 +12,9 @@
  *   EMAIL_SOURCE=mailbox   a Mailpit API at MAILBOX_URL (Basic auth from MAILBOX_USER / MAILBOX_PASSWORD when set;
  *                          MAILBOX_QUERY = extra Mailpit search terms, e.g. `tag:<stand>` on a shared sink).
  *                          With an admin `api` and a `type`, the journal's METADATA picks the notification (its
- *                          subject and createdDate) and the mailbox message is the one to that recipient with that
- *                          subject; without them, the newest message to the recipient after `after`.
+ *                          subject, createdDate, status, sendDate): only a row with status Sent is looked for, and the
+ *                          mailbox message is the one to that recipient with that subject received closest to its
+ *                          sendDate; without them, the newest message to the recipient after `after`.
  *
  * Library:
  *   createEmailReader({ api, env })  → { source, readEmail, readCode, readLink, journalRecords }
@@ -36,6 +37,8 @@ export const EMAIL_SOURCES = Object.freeze(['journal', 'mailbox']);
 export const REDACTED_MARKER = '[REDACTED]';
 /** How far the runner's clock may run ahead of the server's / the sink's. */
 export const CLOCK_SKEW_MS = 10000;
+/** Platform pod vs sink pod: both NTP-synced servers, so the window around a journal row is tight. */
+export const SINK_SKEW_MS = 2000;
 
 export class EmailContentRedacted extends Error {
   constructor(row) {
@@ -55,6 +58,14 @@ export const serverTime = (d) => (d ? new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(Strin
 export const isRedactedBody = (row) => row?.isContentRedacted === true || String(row?.body ?? '').trimStart().startsWith(REDACTED_MARKER);
 
 const lc = (s) => String(s || '').trim().toLowerCase();
+/** Subjects compared as a reader sees them: the journal keeps a trailing newline, a mail header may fold. */
+const sameSubject = (a, b) => String(a ?? '').replace(/\s+/g, ' ').trim() === String(b ?? '').replace(/\s+/g, ' ').trim();
+const timeOf = (d, what) => {
+  if (d == null || d === '') return null;
+  const t = new Date(d).getTime();
+  if (Number.isNaN(t)) throw new Error(`${what}: not a date — "${d}"`);
+  return t;
+};
 const recipientsOf = (to) => String(to || '').toLowerCase().split(/[;,]\s*/).map((s) => s.trim()).filter(Boolean);
 
 /** Visible text of an HTML body (style/script dropped, tags stripped, entities that matter decoded). */
@@ -85,7 +96,8 @@ export function extractLinks({ html, text } = {}) {
 /** Newest journal row for exactly this recipient, created after `after` (less the skew) and not excluded. */
 export function pickLatestJournalRow(rows, { to, after = null, excludeIds = [] }) {
   const e = lc(to);
-  const t = after ? new Date(after).getTime() - CLOCK_SKEW_MS : -Infinity;
+  const a = timeOf(after, 'after');
+  const t = a == null ? -Infinity : a - CLOCK_SKEW_MS;
   const ex = new Set(excludeIds);
   return (rows || [])
     .filter((r) => recipientsOf(r.to).includes(e))
@@ -93,15 +105,20 @@ export function pickLatestJournalRow(rows, { to, after = null, excludeIds = [] }
     .sort((a, b) => serverTime(b.createdDate) - serverTime(a.createdDate))[0] || null;
 }
 
-/** Newest mailbox message to exactly this recipient (and this subject, when given), received after `notBefore`, not excluded. */
-export function pickLatestMailboxMessage(messages, { to, subject = null, notBefore = -Infinity, excludeIds = [] }) {
+/**
+ * The mailbox message to exactly this recipient (and this subject, when given), received at or after `notBefore`,
+ * not excluded: the one received CLOSEST to `near` (the journal row's sendDate) when given, else the newest.
+ * `near` is what keeps two codes sent seconds apart from swapping: the newest message is not necessarily this row's.
+ */
+export function pickMailboxMessage(messages, { to, subject = null, notBefore = -Infinity, near = null, excludeIds = [] }) {
   const e = lc(to);
   const ex = new Set(excludeIds);
-  return (messages || [])
+  const hits = (messages || [])
     .filter((m) => (m.To || []).some((a) => lc(a?.Address) === e))
-    .filter((m) => subject == null || String(m.Subject || '').trim() === String(subject).trim())
-    .filter((m) => !ex.has(m.ID) && serverTime(m.Created) >= notBefore)
-    .sort((a, b) => serverTime(b.Created) - serverTime(a.Created))[0] || null;
+    .filter((m) => subject == null || sameSubject(m.Subject, subject))
+    .filter((m) => !ex.has(m.ID) && serverTime(m.Created) >= notBefore);
+  const key = near == null ? (m) => -serverTime(m.Created) : (m) => Math.abs(serverTime(m.Created) - near);
+  return hits.sort((a, b) => key(a) - key(b))[0] || null;
 }
 
 /** A Mailpit search query: recipient, exact subject when known, and the env's extra terms. */
@@ -168,9 +185,13 @@ export function createEmailReader({ api = null, env = process.env, fetchImpl = g
       if (!row) return null;
       meta = journalMeta(row);
     }
-    const since = meta ? serverTime(meta.createdDate) - CLOCK_SKEW_MS : after ? new Date(after).getTime() - CLOCK_SKEW_MS : -Infinity;
+    // Not delivered yet (New/Pending) or failed (Error, the sender may retry): the mailbox cannot hold it — poll on.
+    if (meta && meta.status !== 'Sent') return null;
+    const a = timeOf(after, 'after');
+    const since = meta ? serverTime(meta.createdDate) - SINK_SKEW_MS : a == null ? -Infinity : a - CLOCK_SKEW_MS;
+    const near = meta?.sendDate ? serverTime(meta.sendDate) : null;
     const subject = meta?.subject ?? null;
-    const hit = pickLatestMailboxMessage(await mailboxSearch(mailboxQuery({ to, subject, extra: env.MAILBOX_QUERY })), { to, subject, notBefore: since, excludeIds });
+    const hit = pickMailboxMessage(await mailboxSearch(mailboxQuery({ to, subject, extra: env.MAILBOX_QUERY })), { to, subject, notBefore: since, near, excludeIds });
     if (!hit) return null;
     const full = await mailboxGet(`/api/v1/message/${encodeURIComponent(hit.ID)}`);
     return {
@@ -205,7 +226,8 @@ export function createEmailReader({ api = null, env = process.env, fetchImpl = g
 
   async function journalRecords({ to, type = null, after = null, take = 20 } = {}) {
     const rows = await journalRows({ to, type, take });
-    const t = after ? new Date(after).getTime() - CLOCK_SKEW_MS : -Infinity;
+    const a = timeOf(after, 'after');
+    const t = a == null ? -Infinity : a - CLOCK_SKEW_MS;
     return rows.filter((r) => recipientsOf(r.to).includes(lc(to)) && serverTime(r.createdDate) > t).map(journalMeta);
   }
 

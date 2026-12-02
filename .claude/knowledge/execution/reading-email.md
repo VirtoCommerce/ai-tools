@@ -26,8 +26,10 @@ Observed on vcptcore_qa1: kb `KB-1414B5EB`.
 | `mailbox` | the Mailpit API at `MAILBOX_URL`; Basic auth from `MAILBOX_USER` / `MAILBOX_PASSWORD` (`.env.local` or vc-secrets); `MAILBOX_QUERY` adds Mailpit search terms (e.g. a tag on a shared sink) | a stand whose SMTP sends to that mailbox |
 
 With an admin token and a `--type`, the mailbox backend first asks the journal's **metadata** which
-notification it is (recipient + type + after → subject + createdDate), then takes the mailbox message to
-that recipient with that subject, received after it. So no subject text is written into our code, and
+notification it is (recipient + type + after → subject, createdDate, status, sendDate). It waits until that row
+is `Sent`, then takes the mailbox message to that recipient with that subject received closest to its sendDate —
+so a second code sent seconds later cannot hand back the first one's mail. Two sends under ~2 s apart to one
+recipient are not told apart: space them, or read each before triggering the next. So no subject text is written into our code, and
 `id` stays the journal row id a case keeps in its already-read list. Without a token: the newest message to
 the recipient after `--after`.
 
