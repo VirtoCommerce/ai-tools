@@ -5,7 +5,11 @@
  * .claude/knowledge/execution/reading-email.md.
  *
  *   npm run email -- code   --to <email> [--type <NotificationType>] [--after <ISO>] [--exclude <id,id>] [--timeout <s>]
- *   npm run email -- link   --to <email> [--type ...] [--match <regex>] [...]
+ *   npm run email -- link   --to <email> [--type ...] [--match <regex>] [--param <name>] [...]
+ *                           value = the link, or with --param that query parameter (a token: percent-decoded once,
+ *                           `+` kept, name case-insensitive); `link` and `params` are printed either way
+ *   npm run email -- extract --to <email> [--type ...] --pattern <regex> [--flags <imsu>] [...]
+ *                           value = the first capture group of the regex in the text, then the raw HTML
  *   npm run email -- body   --to <email> [--type ...] [--html] [...]
  *   npm run email -- record --to <email> [--type ...] [--after <ISO>]     journal METADATA only (no body)
  *
@@ -17,7 +21,7 @@ import '../lib/sync-stdio.mjs';
 import { auth, useToken, api, BACK_URL } from '../lib/seed-common.mjs';
 import { createEmailReader, emailSourceOf, EmailContentRedacted } from '../lib/email-inbox.mjs';
 
-const VERBS = ['code', 'link', 'body', 'record'];
+const VERBS = ['code', 'link', 'extract', 'body', 'record'];
 const argv = process.argv.slice(2);
 const verb = argv[0];
 const flag = (f) => { const i = argv.indexOf(f); return i >= 0 ? argv[i + 1] : undefined; };
@@ -25,7 +29,7 @@ const has = (f) => argv.includes(f);
 const fail = (code, msg) => { console.error(`✗ ${msg}`); process.exit(code); };
 
 if (!VERBS.includes(verb)) fail(2, `first argument must be one of ${VERBS.join(', ')}`);
-const known = new Set(['--to', '--type', '--after', '--exclude', '--timeout', '--match', '--html']);
+const known = new Set(['--to', '--type', '--after', '--exclude', '--timeout', '--match', '--param', '--pattern', '--flags', '--html']);
 for (const a of argv.slice(1)) if (a.startsWith('--') && !known.has(a)) fail(2, `unknown flag ${a}`);
 const to = flag('--to');
 if (!to) fail(2, '--to <recipient email> is required');
@@ -34,6 +38,9 @@ const after = flag('--after') ?? null;
 if (after && Number.isNaN(new Date(after).getTime())) fail(2, `--after expects an ISO date, got "${after}"`);
 const timeoutSec = flag('--timeout') === undefined ? 90 : Number(flag('--timeout'));
 if (!Number.isFinite(timeoutSec) || timeoutSec < 0) fail(2, `--timeout expects seconds, got "${flag('--timeout')}"`);
+if (verb === 'extract' && !flag('--pattern')) fail(2, 'extract needs --pattern <regex>');
+let pattern = null;
+if (verb === 'extract') { try { pattern = new RegExp(flag('--pattern'), flag('--flags') || ''); } catch (e) { fail(2, `--pattern: ${e.message}`); } }
 const excludeIds = (flag('--exclude') || '').split(',').map((s) => s.trim()).filter(Boolean);
 
 let source;
@@ -55,7 +62,8 @@ try {
   }
   const opts = { to, type, after, excludeIds, timeoutMs: timeoutSec * 1000 };
   const mail = verb === 'code' ? await reader.readCode(opts)
-    : verb === 'link' ? await reader.readLink(opts, { match: flag('--match') ?? null })
+    : verb === 'link' ? await reader.readLink(opts, { match: flag('--match') ?? null, param: flag('--param') ?? null })
+      : verb === 'extract' ? await reader.readMatch(opts, { pattern })
       : await reader.readEmail({ ...opts, extract: (m) => (has('--html') ? m.html : m.text) || null });
   if (!mail) {
     const seen = needsJournal ? await reader.journalRecords({ to, type, after }).catch(() => []) : [];

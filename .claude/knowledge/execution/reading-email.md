@@ -4,8 +4,8 @@ A case that needs what an email SAYS (an OTP or MFA code, a reset / confirmation
 text) reads it through ONE helper, never off `POST /api/notifications/journal` directly:
 
 - script: `createEmailReader({ api })` from [`scripts/lib/email-inbox.mjs`](../../../scripts/lib/email-inbox.mjs)
-  → `readCode` · `readLink` · `readEmail` · `journalRecords`
-- case step (a command): `npm run email -- code|link|body|record --to <email> --type <NotificationType> [--after <ISO>] [--exclude <id,id>]`
+  → `readCode` · `readLink` · `readMatch` · `readEmail` · `journalRecords`
+- case step (a command): `npm run email -- code|link|extract|body|record --to <email> --type <NotificationType> [--after <ISO>] [--exclude <id,id>]`
   — one JSON object on stdout; exit `0` found · `1` nothing arrived in time · `2` usage/config · `3` the journal redacts content here
 - MFA fixtures: `readLatestMfaCode` (`scripts/seed-data/auth/mfa-fixtures.mjs`) already goes through it
 
@@ -17,6 +17,16 @@ journal keeps the *fact* of a message, not its content: `Body` / `Message` is `[
 delivered (kept at most 60 min for sensitive types after a failed send, unreadable either way). A code or
 link is then readable only where the email was **delivered**: a test mailbox (an SMTP sink) the stand sends to.
 Observed on vcptcore_qa1: kb `KB-1414B5EB`.
+
+## A token in the email
+
+- **In a link** (reset password, confirm email, invitation): `npm run email -- link --to <email> --type <Type> --match <path regex> --param token`
+  → `value` is the token, `params` every parameter of that link (`userId`, `email`, `organizationId` …), `link` the whole URL.
+  The parameter name is case-insensitive (VC writes both `token` and `Token`), `&amp;` in the HTML is decoded, and each
+  value is percent-decoded **once** with `+` kept — a URL parser that turns `+` into a space breaks an Identity token.
+  Pass the token on as it comes out (to an API body as-is; into a URL re-encoded), never re-typed or trimmed.
+- **In the text** ("your key: …"): `npm run email -- extract --to <email> --type <Type> --pattern '<regex with one capture group>'`.
+- A step that needs the whole link (open it in the browser) uses `link` without `--param`.
 
 ## Where it reads from — per env, never in the case
 

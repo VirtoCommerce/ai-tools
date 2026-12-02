@@ -27,7 +27,10 @@
  *       | null on timeout. `id` = journalId when known (the id a case keeps in its "already read" list), else mailboxId.
  *       `excludeIds` matches either id. `extract(email) → value` (null = keep polling).
  *   readCode(opts)              value = the 6-digit code (a <strong> code first, else the first standalone 6 digits).
- *   readLink(opts, { match })   value = the first http(s) URL in the body whose text matches `match` (RegExp/string).
+ *   readLink(opts, { match, param })  the first http(s) URL in the body matching `match` (RegExp/string) → `link`,
+ *                               `params` (each percent-decoded once; `+` kept); value = the link, or with `param` that
+ *                               parameter, case-insensitive (a reset / confirm / invite token, a user id).
+ *   readMatch(opts, { pattern }) value = the first capture group of `pattern` in the text, then the raw HTML.
  *   journalRecords({ to, type, after, take }) — journal METADATA only (status, to, subject, type, dates,
  *     isContentRedacted, bodyIsMarker); never the body. For cases that assert that a message was raised.
  *
@@ -93,6 +96,38 @@ export function extractLinks({ html, text } = {}) {
   for (const m of String(html || '').matchAll(/href\s*=\s*["']([^"']+)["']/gi)) out.push(m[1]);
   for (const m of `${text || ''}\n${htmlToText(html)}`.matchAll(/https?:\/\/[^\s"'<>)]+/gi)) out.push(m[0]);
   return [...new Set(out.map((u) => u.replace(/&amp;/g, '&')).filter((u) => /^https?:\/\//i.test(u)))];
+}
+
+/**
+ * A link's query parameters, each value percent-decoded ONCE and nothing else. Not URLSearchParams: it turns `+`
+ * into a space, and an ASP.NET Identity token (reset, confirm, invite) is base64 — a literal `+` in it must survive.
+ * A value that is not valid percent-encoding is returned as written.
+ */
+export function linkParams(url) {
+  const q = String(url || '').split('#')[0].split('?').slice(1).join('?');
+  const out = {};
+  for (const pair of q.split('&')) {
+    if (!pair) continue;
+    const i = pair.indexOf('=');
+    const dec = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+    const k = dec(i < 0 ? pair : pair.slice(0, i));
+    if (!(k in out)) out[k] = i < 0 ? '' : dec(pair.slice(i + 1));
+  }
+  return out;
+}
+/** A parameter by name, case-insensitively (`token` and `Token` both occur in VC's emails); undefined when absent. */
+export function paramOf(params, name) {
+  const k = Object.keys(params || {}).find((x) => x.toLowerCase() === String(name).toLowerCase());
+  return k === undefined ? undefined : params[k];
+}
+/** The first capture group (else the whole match) of `pattern` in the visible text, then in the raw HTML. */
+export function extractPattern({ html, text } = {}, pattern) {
+  const re = pattern instanceof RegExp ? pattern : new RegExp(String(pattern));
+  for (const hay of [`${text || ''}\n${htmlToText(html)}`, String(html || '').replace(/&amp;/g, '&')]) {
+    const m = hay.match(re);
+    if (m) return m[1] ?? m[0];
+  }
+  return null;
 }
 
 /** Newest journal row for exactly this recipient, created after `after` (less the skew) and not excluded. */
@@ -239,13 +274,25 @@ export function createEmailReader({ api = null, env = process.env, fetchImpl = g
   }
 
   const readCode = (opts) => readEmail({ ...opts, extract: extractCodeFrom });
-  const readLink = (opts, { match = null } = {}) => readEmail({
-    ...opts,
-    extract: (m) => {
-      const re = match == null ? null : match instanceof RegExp ? match : new RegExp(String(match), 'i');
-      return extractLinks(m).find((u) => !re || re.test(u)) ?? null;
-    },
-  });
+  /**
+   * The first link matching `match`; with `param`, only a link that carries that parameter counts, and `value` is the
+   * parameter (a token, a user id) — `link` and `params` are returned either way.
+   */
+  async function readLink(opts, { match = null, param = null } = {}) {
+    const re = match == null ? null : match instanceof RegExp ? match : new RegExp(String(match), 'i');
+    const mail = await readEmail({
+      ...opts,
+      extract: (m) => extractLinks(m).find((u) => (!re || re.test(u)) && (param == null || paramOf(linkParams(u), param) !== undefined)) ?? null,
+    });
+    if (!mail) return null;
+    const params = linkParams(mail.value);
+    return { ...mail, link: mail.value, params, value: param == null ? mail.value : paramOf(params, param) };
+  }
+  /** `value` = the first capture group (else the whole match) of `pattern` — a token or code written in the text. */
+  const readMatch = (opts, { pattern }) => {
+    if (pattern == null || pattern === '') throw new Error('readMatch: a pattern is required');
+    return readEmail({ ...opts, extract: (m) => extractPattern(m, pattern) });
+  };
 
   async function journalRecords({ to, type = null, after = null, take = 20 } = {}) {
     const rows = await journalRows({ to, type, take });
@@ -254,5 +301,5 @@ export function createEmailReader({ api = null, env = process.env, fetchImpl = g
     return rows.filter((r) => recipientsOf(r.to).includes(lc(to)) && serverTime(r.createdDate) > t).map(journalMeta);
   }
 
-  return { source, readEmail, readCode, readLink, journalRecords };
+  return { source, readEmail, readCode, readLink, readMatch, journalRecords };
 }
