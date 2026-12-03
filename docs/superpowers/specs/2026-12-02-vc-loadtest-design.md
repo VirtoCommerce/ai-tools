@@ -152,19 +152,24 @@ the script check (§4.1).
 
 **The `vc-init` change (one, as a separate PR and a tagged `vc-init` release, `docs/release-process.md`).**
 The bridge's shared allowlist is not widened: `gh workflow run` in it would allow launching any workflow in any
-repository the token reaches. Instead the bridge gets three tools — modelled on
+repository the token reaches. Instead the bridge gets three tools **[decided 2026-12-03]** — modelled on
 `jira`/`ado`, which launch `vc-fix` scripts. Each launches one script of `vc-loadtest` itself
-and receives only the secrets of its own vc-secrets group (the bridge hands out secrets by the tool's group):
+and receives only the secrets of its vc-secrets group (the bridge hands out secrets by the tool's group,
+`TOOL_GROUP` in `bridge/allowlist.mjs`). New secrets only where they are new: the GitHub and Jira tokens are the
+ones `vc-init` already holds; only the environment's passwords get a new group:
 
 | Tool | What it does | Secrets |
 |---|---|---|
-| `loadtest-dispatch` | `workflow_dispatch` only to the pinned repository and only the pinned workflows: the run and the one-off ES export (§7.1); the profile only from `model.json`, an unknown one is rejected | GitHub token |
-| `loadtest-stand` | platform API: `check`, order cleanup, stock; only the pinned environment host | the environment's admin password; the password of the `JmeterAccount` accounts for the sample sign-in (§5.1) |
-| `loadtest-publish` | a comment and an attachment in Jira; the needed part of `jira.mjs` is copied into the plugin, as in `vc-fix`: no dependency on `vc-fix` appears | Jira token |
+| `loadtest-dispatch` | `workflow_dispatch` only to the pinned repository and only the pinned workflows: the run and the one-off ES export (§7.1); the profile only from `model.json`, an unknown one is rejected | the existing `github` group's token; it needs Actions, Contents and Pull requests write on `vc-loadtests` |
+| `loadtest-stand` | platform API: `check`, order cleanup, the Inventory restore, reindex; only the pinned environment host | a new `loadtest` group: the environment's admin password (held only here, §2.4) and the `JmeterAccount` password for the sample sign-in (§5.1) |
+| `loadtest-publish` | a comment and an attachment in Jira; the needed part of `jira.mjs` is copied into the plugin, as in `vc-fix`: no dependency on `vc-fix` appears | the existing `jira` group's token |
 
 **The pins (repository, workflow, environment host) live not in the profile but in the vc-secrets declaration**,
 in the arguments of these three tasks. `/loadtest-init` writes it through `vc-init`, and the operator confirms it
-(trust) the same way as the other tasks; the agent cannot change it with a standard script. The `loadtest` block
+(trust) the same way as the other tasks; the agent cannot change it with a standard script. Where the pins of a tool
+that uses the `github` group live — read from the `loadtest` task's declaration, or the GitHub token declared again under
+`loadtest` pointing at the same stored secret — is settled in the implementation by what vc-secrets allows.
+A separate GitHub token limited to `vc-loadtests` is possible but not required: the tool, not the token, is the boundary. The `loadtest` block
 of the profile (which `vc-init` adds to `MERGEABLE` in `profile-set.mjs` in the same release) holds only
 what protects nothing. The bridge is credential-handling code with committed tests
 (`plugins/vc-init/bridge/*.test.mjs`); the change goes in with them.
@@ -925,7 +930,7 @@ SQL role is not enough: switching the connection string, the restart and the Red
 ## 10. Open questions
 
 Questions 1–6 are from the first version; 7–14 came up in the review by the CTO, DevOps, DEV, Delivery and QA roles
-on 2026-12-03. **Blocking the MVP start:** 10, 13 (questions 1, 5 and 8 were decided on 2026-12-03).
+on 2026-12-03. **Blocking the MVP start:** 13 (questions 1, 5, 8 and 10 were decided on 2026-12-03).
 
 1. **Thresholds and the reference verdict — [decided 2026-12-03].**
    - Thresholds count from the pinned baseline of the line, never from the previous sprint.
@@ -1007,10 +1012,11 @@ on 2026-12-03. **Blocking the MVP start:** 10, 13 (questions 1, 5 and 8 were dec
 9. **Order cleanup runs under a standing, bounded permission — [decided 2026-12-03].** One environment, group 3's
    accounts only, at most `cleanup.maxOrders` per cleanup; everything else is asked in chat, and an unattended run
    stops with NO-GO (§5.1).
-10. **The `vc-init` bridge.** Does the `vc-init` owner agree to three `loadtest-*` tools (§2.4) instead of
-   widening the shared allowlist, and who reviews it as credential-handling code? It requires a tagged
-   `vc-init` release before the first `/loadtest-run`. *Recommendation:* a separate tool: the shared allowlist
-   does not get wider.
+10. **The `vc-init` bridge — [decided 2026-12-03].** Three `loadtest-*` tools (§2.4), the shared allowlist is not
+   widened; the existing GitHub and Jira tokens are reused, and only the environment's passwords get a new
+   `loadtest` group. Review of the change, as credential-handling code with its committed tests: Claude Code
+   (`/code-review`), and with no blockers the author merges it. A tagged `vc-init` release follows, before the first
+   `/loadtest-run` (`docs/release-process.md`).
 11. **Environment.** Is `vcptcore-loadtest` dedicated to load testing or shared? Who books it, can full
    runs be done outside the sprint window? MVP debugging needs two full 2.5 h runs; if a full
    run is possible once per sprint, the MVP will take at least two calendar sprints.
