@@ -601,12 +601,14 @@ secrets. So the migration is a one-off workflow in the harness that exports the
 `<index>__statistic` indices (except `debug__…`) into an artifact. It is merged into `main` through an ordinary PR reviewed by
 the harness owner and launched through `loadtest-dispatch` as the second pinned workflow (§2.4);
 the plugin downloads the artifact through `gh run download` and lays it out into the folders of the `legacy-sprint-closed` line.
-ES holds no error texts, so for legacy runs whose job log is still retained, the plugin
-downloads the log and saves the computed signatures (not the log itself) into the run folder. **Urgent:** the log
-of the 26-18 run (run 35785152302, 2026-09-22), with a 90-day retention, will disappear around 2026-12-21, and
-it is the reference case of §11a. If we miss it, the 26-18 signatures are taken from the manual analysis in VCST-5896
-(18 of 157 orders on `PRODUCT_FFC_QTY`). The ES statistics hold only
-Name/Samples/Errors/Avg/Min/Max/Median/90p/95p/99p (`create-statistics-index.ps1`). Runs
+The error texts are in ES too (checked 2026-12-03): each run index keeps one document per error
+(`MetricName` `graphqlErrors` or `httpErrors`, with the tags `name`, `scenario`, `status` and `error_message`), so
+the same workflow also exports those documents, and the plugin computes the signatures from them and saves
+only the signatures into the run folder. The job log is not needed for legacy runs, and its 90-day retention no
+longer matters. `error_message` can hold tokens and request details (a dropped connection carries the request
+line), so the export scrubs it the same way as the log (§7.4a) and the raw text never reaches the run folder.
+The `<index>__statistic` indices hold only Name/Samples/Errors/Avg/Min/Max/Median/90p/95p/99p
+(`create-statistics-index.ps1`). Runs
 that failed before the statistics step are missing from ES.
 
 ### 7.2 Where to store it at the client
@@ -689,8 +691,11 @@ The noise band is Post-MVP, so in the MVP the "within noise" marker is replaced 
 - How the two sources are combined. The error rate per operation comes from `summary.json`, the classes from the log
   (below). For each operation, errors of the "environment data" and
   "infrastructure" classes from the log are subtracted from its error count, and the threshold is checked again on the remainder.
-- The starting threshold values, `minEffect*`, `minSamples`, `standErrorLimit`, `stockFloor` and the expected
-  26-18 verdict are approved by the owner (§10, question 1).
+- **Completed orders.** The run is also INCONCLUSIVE when the plateau completed fewer orders than
+  `minOrdersPct` of the line baseline, even with no order errors: the scenarios then did not reach checkout
+  for some other reason (26-19: 114 orders against 148–172 before, §10, question 1).
+- The starting values are derived from the legacy runs in VCST-6058 and approved by the owner; the expected
+  26-18 verdict is INCONCLUSIVE (§10, question 1, decided).
 
 **Error signatures.** `summary.json` holds no error texts: the texts are tags of the `httpErrors` and
 `graphqlErrors` metrics (`_ParentRequest.js`), and tags are aggregated in the summary. So the source in the MVP is
@@ -768,21 +773,32 @@ SQL role is not enough: switching the connection string, the restart and the Red
 ## 10. Open questions
 
 Questions 1–6 are from the first version; 7–14 came up in the review by the CTO, DevOps, DEV, Delivery and QA roles
-on 2026-12-03. **Blocking the MVP start:** 1, 5, 8, 10, 13.
+on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided on 2026-12-03).
 
-1. **Thresholds and the reference verdict.** What are the starting values of the p95 and error-rate thresholds for the
-   `sprint-closed` profile, `minEffectPct`/`minEffectMs`, `minSamples` (§7.4a), and what verdict should
-   the 26-18 run get? The sources currently disagree: the AC of VCST-6058 — "26-18 passes on the initial
-   values", the earlier text of §11 of this spec — "26-18 fails on the order error threshold", the manual analysis
-   in VCST-5896 — PASS. This also covers `standErrorLimit` and `stockFloor` (§5.1, §7.4a) and what to base the thresholds
-   of the first MVP line on: the legacy percentiles were computed by ES over the whole run including the ramp-up, while the MVP judges
-   the plateau on k6 percentiles, so a direct comparison is biased.
-   *Recommendation:* thresholds from the pinned baseline (the median of the last three legacy runs plus
-   headroom), not "last sprint + 15 %": between 26-17 and 26-18 p95 changed by 39 %, and a threshold based on the previous
-   run would accumulate degradation. For 26-18 expect INCONCLUSIVE (environment data): the order error threshold
-   is breached, but the cause is an empty warehouse. Fix the AC of 6058 accordingly. For the first MVP line — starting
-   thresholds from legacy with headroom, and after three MVP runs pin the baseline on them (`--pin`) and recalculate the thresholds
-   once.
+1. **Thresholds and the reference verdict — [decided 2026-12-03].**
+   - Thresholds count from the pinned baseline of the line, never from the previous sprint.
+   - The starting numbers (headroom, `minEffectPct`/`minEffectMs`, `minSamples`, `standErrorLimit`,
+     `stockFloor`, `minOrdersPct`) are derived from the legacy runs in ES in VCST-6058 by the rules of §7.4a,
+     and the owner approves them in the harness PR. The spec keeps the rules, not the numbers.
+   - **26-18 is INCONCLUSIVE.** Evidence from ES (index `platform__3.1071.0__2026-09-22__21-14-52`):
+     `CreateOrderFromCart` has 19 errors in 157 orders (12.1 %); 18 of them are "Changed quantity is
+     unavailable" (stock ran out; all after 22:48, the last hour of the plateau) and 1 is "All line items
+     unselected". Without the environment-data errors the order step has 1 error in 157 (0.6 %). The rest of
+     the run: 8 `GetMe` server errors and 3 dropped connections, 30 errors in 467,578 requests overall.
+     Performance improved on 26-17 (p95: `CreateOrderFromCart` 4,241 → 3,789 ms, `SearchProducts` 1,214 →
+     911 ms, `GetProduct` 512 → 345 ms), so on latency alone the run would pass, but checkout ran for an
+     hour against an empty warehouse and the load mix was not the planned one. The AC of VCST-6058 is fixed
+     to match.
+   - What the same data showed, as input for 6058 (ES p95 values cover the whole run, ramp-up included):
+     - The spread between runs with no known regression is wide: over the nine runs of 2026-06-16 … 2026-10-09,
+       `SearchProducts` p95 ranged 636–1,600 ms and `CreateOrderFromCart` 2,513–4,659 ms. `minEffect*` has to
+       sit above that spread, or the report flags noise as DEGRADED.
+     - `GetMe` fails with "Error trying to resolve field organizationId / selectedAddressId" in every run
+       checked (8–42 times per run in 26-16 … 26-19). It is a recurring product error, not noise: the per-operation
+       error threshold cannot be zero, and the signature table marks it as a known product error. No bug is filed yet.
+     - 26-19 (3.1076.0) has 0 order errors but only 114 completed orders against 148–172 before, plus 127
+       dropped connections (status 0). The error rate alone calls that run clean, hence the completed-orders
+       rule in §7.4a.
 2. Does App Insights on our environment see the GraphQL operation name, or only `POST /graphql`?
    Traffic coverage depends on it (§4.1, step 5).
 3. Does Virto Cloud offer DB snapshots/cloning as a service for clients? If not, that is
@@ -856,8 +872,8 @@ on 2026-12-03. **Blocking the MVP start:** 1, 5, 8, 10, 13.
    runs is measured and compared with the "≈1.2 h" from §1a. These may be the same two full runs as in
    the "Debugging" row of §1a, if the plugin code did not change between them; otherwise two more are needed.
 2. Reference cases that show the plugin judges correctly:
-   - the migrated 26-18 run gets the verdict approved in §10, question 1; its error classes come
-     from the signatures saved during the migration (the job log, §7.1) or from VCST-5896;
+   - the migrated 26-18 run gets INCONCLUSIVE (§10, question 1); its error classes come from the
+     signatures computed from the ES error documents during the migration (§7.1);
    - a substituted `summary.json` with one operation's p95 worse by more than `minEffect` gives DEGRADED, and with a
      breached threshold — FAIL (checked without an environment);
    - an environment with the stock of several products zeroed and with group 3 orders gives NO-GO with both
