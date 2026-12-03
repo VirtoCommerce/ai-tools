@@ -26,7 +26,10 @@ token in vc-secrets.
   probe-lib is a plain static import — the same relative path now resolves in both homes. No change to
   what the plugin loads.
 - `scripts/unit/discover-repos.test.mjs` tests the vc-init copy of the helpers (it tested the removed
-  one; vc-init's had no other test for them); its two-copy parity case is gone.
+  one; vc-init's were reached only by the two-copy parity case, which is gone).
+
+- `docs/teams-monitor-qa-fix-routine.md` runs the token probe as `node "$VC_RUN" onboard derive-context`;
+  it pointed at a vc-fix path that has not existed since VCST-6402.
 
 ### Removed
 
