@@ -1053,27 +1053,28 @@ order emails on the load-test environment (question 3). **Blocking the MVP start
 
 ## 11. How this maps onto the epic's tasks
 
-| Task | Stage | What it covers |
-|---|---|---|
-| VCST-6072 | MVP | plugin skeleton, the `/loadtest` chain and its state, debugging, acceptance (§11a), 0.1.0 |
-| VCST-6073 | MVP | `model.json`, `/loadtest-init`, vc-secrets declarations, the three `vc-init` bridge tools (§2.4) |
-| VCST-6058 | MVP | thresholds per profile, the starting numbers from clean legacy runs (§7.4a, question 1) |
-| VCST-6059 | MVP | `summary.json`/`run.json`, workflow inputs, the frozen k6 image, the test password in a secret, the read-only CI account, branch rules (§6, §6.2, §7.1, questions 6 and 8) |
-| VCST-6070 | MVP | `/loadtest-script`: the check, the fix branch, the debug run, the PR (§4.1) |
-| VCST-6065 | MVP | `/loadtest-stand`: check, order and cart cleanup, the golden-ZIP restore, reindex, the cleanup permission (§5) |
-| VCST-6063 | MVP | `/loadtest-run`: launch, wait, resume, the artifact (§6) |
-| VCST-6060 | MVP | the `loadtest-history` branch and the ES migration (§7.1, §7.2, §7.6) |
-| VCST-6061 | MVP | `/loadtest-report`: verdict, comparison, publishing (§7.4, §7.4a) |
-| VCST-6062 | MVP | error signatures and classes in the report (§7.4a) |
-| VCST-6066 | Post-MVP | client stands and the exact rollback via a DB copy (§5) |
-| VCST-6069 | Post-MVP | the noise band and the trend (§7.4, §7.6) |
-| VCST-6071 | Post-MVP | App Insights in the report and its access (§7.3) |
+Six MVP tasks, one per repository and deliverable **[decided 2026-12-03]**; a task may take more than one PR.
 
+| Task | Stage | What it covers | Where | Hours |
+|---|---|---|---|---|
+| VCST-6059 | MVP | harness: thresholds, `summary.json`/`run.json`, workflow inputs, the ES export workflow, the frozen k6 image, the test password in a secret, the read-only CI account, branch rules (§6, §6.2, §7.1, §7.4a; questions 1, 6, 8) | `vc-loadtests` | 22 |
+| VCST-6073 | MVP | the three `loadtest-*` tools in the `vc-init` bridge, their vc-secrets declarations, the `vc-init` release (§2.4; question 10) | `ai-tools/plugins/vc-init` | 10 |
+| VCST-6072 | MVP | plugin core: skeleton, `model.json`, `/loadtest-init`, `/loadtest-run`, the `/loadtest` chain and its state, debugging, acceptance (§11a), 0.1.0 (§2.4, §3, §6) | `ai-tools/plugins/vc-loadtest` | 29 |
+| VCST-6070 | MVP | `/loadtest-script`: the check, the fix branch, the debug run, the PR (§4.1) | plugin | 31 |
+| VCST-6065 | MVP | `/loadtest-stand`: check, order and cart cleanup, the golden-ZIP restore, reindex, the cleanup permission (§5) | plugin | 26 |
+| VCST-6061 | MVP | `/loadtest-report` with the run history and ES migration and the error signatures (§7.1, §7.2, §7.4, §7.4a, §7.6) | plugin | 44 |
+| VCST-6066 | Post-MVP | client stands and the exact rollback via a DB copy (§5) | plugin | 32 |
+| VCST-6069 | Post-MVP | the noise band and the trend (§7.4, §7.6) | plugin | 12 |
+| VCST-6071 | Post-MVP | App Insights in the report and its access (§7.3) | plugin | 20 |
+
+The MVP rows sum to the 162 h of §1a. VCST-6059 and VCST-6073 come first: the plugin's run and report depend on them.
 Not yet in tasks (Post-MVP): the `sprint-open` / `stress` / `spike` / `soak` profiles, new scenarios from a description,
-the client questionnaire and script from scratch, CI templates for clients. Proposed for deletion on 2026-12-03:
-VCST-6064 (updating the stand stays outside the plugin, §5.1), VCST-6067 (sprint-scope mapping has no place in the
-design), VCST-6068 (thresholds come from the baseline, question 1; client SLOs come from the questionnaire),
-VCST-6074 (decided in §2.4 and part of VCST-6072).
+the client questionnaire and script from scratch, CI templates for clients.
+
+Proposed for deletion on 2026-12-03 (the owner deletes): merged into the tasks above — VCST-6058 (into 6059),
+VCST-6060 and VCST-6062 (into 6061), VCST-6063 (into 6072); not part of the design — VCST-6064 (updating the stand
+stays outside the plugin, §5.1), VCST-6067 (sprint-scope mapping), VCST-6068 (thresholds come from the baseline,
+question 1; client SLOs from the questionnaire), VCST-6074 (decided in §2.4, part of 6072).
 
 ### 11a. MVP done criteria **[decided 2026-12-03]**
 
