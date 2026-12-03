@@ -200,7 +200,7 @@ generation from `model.json`). The verb `update` is easy to confuse with updatin
 **A PR from the script check stops the chain until it is merged [decided 2026-12-03].** The sprint's official
 run is always launched from `main`, after the script's PR has been reviewed and merged, so everything that goes
 into the history was checked by a person. When the check finds no change, there is no PR and the chain goes on at
-once. When it opens a PR, `/loadtest` stops after `/loadtest-script` with the state "waiting for PR #N" in
+once. When it opens a PR (only after the debug run on the fix branch passed, §4.1, step 6), `/loadtest` stops after `/loadtest-script` with the state "waiting for PR #N" in
 `.vc-loadtest/state.json` and says so; `/loadtest --resume` (or a new `/loadtest sprint`) checks the PR through
 `gh`: merged — the chain goes on with `/loadtest-stand`, so the environment is prepared right before the run, not
 before the wait; closed without merge — the person decides whether to run on the old script. The plugin compares the
@@ -209,8 +209,8 @@ If the change is not mechanical (a new operation, shares), `/loadtest-script` as
 Checked: `actions/checkout` in `main.yml` takes `ref: ${{ github.base_ref }}`, which is empty on `workflow_dispatch`,
 so checkout goes to the launch branch.
 
-The `smoke` run that validates the change still runs on the PR branch (§4.1, step 6), and there the job receives the
-repository secrets before the review. So `/loadtest-script` changes only `load-tests/graphql/` and
+The debug `smoke` that validates the change runs on the fix branch before any PR exists (§4.1, step 6), and there the job
+receives the repository secrets before the review. So `/loadtest-script` changes only `load-tests/graphql/` and
 `load-tests/requests/`, and `loadtest-dispatch` refuses to launch a branch whose diff against `main` touches `.github/`,
 `pipeline/`, `Dockerfile*`, `docker-compose.yml` or `model.json` (a model change is always a question for a person).
 This protects the workflow, but `requests/*.js` is also code. Hence two more measures: k6 runs with
@@ -229,7 +229,8 @@ This is what a launch looks like to a person (an illustration from the video; th
 ```
 > /loadtest sprint
 Launching skill /loadtest-script
-  ✓ script checked against the site: 1 change, PR opened
+  ✓ script checked against the site: 1 change, fixed on a branch
+  ✓ debug run on the branch (1 user per group): passed, PR opened
   … waiting for the PR to be merged; run /loadtest --resume after the review
 > /loadtest --resume
   ✓ the PR is merged, continuing from main
@@ -271,9 +272,21 @@ NO-GO to GO after the fixes.
    frequent in production but missing from the script; present in the script but gone from production.
    App Insights names GraphQL requests `POST graphql/<OperationName>`, so the counts come straight from the
    `requests` table (§10, question 2; to be confirmed on our environment once access exists).
-6. **Auto-fix** of mechanical changes only (document text, variables, removal) →
-   validation → a `smoke` profile run (§6.1) on the PR branch → a PR to the harness. New operations and share
-   changes are a question for a person.
+6. **Auto-fix, then a debug run, then the PR [decided 2026-12-03].** Only mechanical changes are fixed by the
+   agent (document text, variables, removal); new operations and share changes are a question for a person.
+   1. The agent commits the fix to a branch `loadtest/script-<sprint>` and pushes it. **No PR yet.**
+   2. Schema validation of the changed documents (step 3).
+   3. A `smoke` run on that branch (§6.1): one user per group, one pass, debug mode, results in a `debug__…` index,
+      launched through `loadtest-dispatch` with the branch as `ref` (§3 has the branch-safety rules).
+   4. The debug run passes when every group finished its pass, no error of the "product" or "script" class
+      occurred, and every changed operation returned data without GraphQL errors. Environment-data errors do not
+      fail it: the environment is fixed later, right before the sprint run.
+   5. **Passed — the agent opens the PR**, with the debug run attached: the CI run link, a per-operation table
+      (changed operations first: status, errors, response size) and the schema-validation result. The reviewer
+      sees the change already proven on the live environment.
+   6. **Failed — no PR.** The agent reads the debug run's request log, fixes the branch and repeats steps 2–4, at
+      most three attempts; after that it stops and hands a person the branch, the last debug run and what it tried.
+   The chain then waits for the merge (§3).
 
 We do not build on the old `Update.js`/`CheckHeaders.js` **[decided]**: their valuable part (document diff,
 variable comparison, header check) is rewritten as steps 4 and 2.
@@ -538,7 +551,7 @@ the sprint profile named in the settings file: in the MVP it is `sprint-closed`;
 
 | Profile | Load model | Duration | When | Verdict |
 |---|---|---|---|---|
-| `smoke` | 1 user per group, 1 pass (`per-vu-iterations`), `debugMode` — index `debug__…` | 5–10 min | in `/loadtest-script`: before the check (request log) and on the PR branch after the change; always before `/loadtest-stand`, because it creates an order | only errors of the "product" or "script" class block the chain; environment data errors do not, the environment is fixed afterwards; performance is not judged and does not go into the trend |
+| `smoke` | 1 user per group, 1 pass (`per-vu-iterations`), `debugMode` — index `debug__…` | 5–10 min | in `/loadtest-script`: before the check (request log) and on the fix branch before the PR is opened (§4.1, step 6); always before `/loadtest-stand`, because it creates an order | only errors of the "product" or "script" class block the chain; environment data errors do not, the environment is fixed afterwards; performance is not judged and does not go into the trend |
 | `sprint-closed` | closed: 50 constant users, 30 min ramp-up, 120 min plateau — **as today** | ~2.5 h | every sprint | p95 and error-rate thresholds; comparison with past sprints of this profile |
 | `sprint-open` | open: a flow of new sessions per minute for each group | ~2 h | every sprint during the transition period, then by decision | the same thresholds; comparison only with `sprint-open` |
 | `stress` | open, in steps: 100 → 150 → 200 → 300 % of the `sprint-open` flow, each step 15–20 min | ~1.5 h | before a major release, on request | no pass/fail on time: the report names the step at which p95 or errors went past the thresholds |
@@ -962,7 +975,7 @@ on 2026-12-03. **Blocking the MVP start:** 8, 10, 13 (questions 1 and 5 were dec
    make one test build on k6 v1.8, upgrade on a schedule with an overlap run, and move to k6 v2 only together
    with dropping the Elasticsearch extension. Details and evidence: §6.2.
 7. **A run on an unmerged PR branch is not official — [decided 2026-12-03].** The chain waits for the script's PR
-   to be merged and runs from `main` (§3); only the validating `smoke` runs on the PR branch. The sprint run is
+   to be merged and runs from `main` (§3); only the debug `smoke` runs on the fix branch, before the PR is opened (§4.1, step 6). The sprint run is
    pushed back by the review time, which makes the reviewer's turnaround part of question 8.
 8. **Harness.** Who is the owner and reviewer of `VirtoCommerce/vc-loadtests`, how long is the wait for a review, and do they agree
    to the changes in §6 (the `profile`/`runId` inputs, reading `model.json`, the artifact, `!cancelled()`,
