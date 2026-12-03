@@ -265,8 +265,8 @@ NO-GO to GO after the fixes.
    selection set changed. The last matters: the name is the same, but the cost of the request is different.
 5. **Traffic-weighted coverage**: the share of production GraphQL calls the script reproduces;
    frequent in production but missing from the script; present in the script but gone from production.
-   *Condition:* App Insights must see the operation name, not just `POST /graphql` — to be checked on
-   our environment (§10, question 2).
+   App Insights names GraphQL requests `POST graphql/<OperationName>`, so the counts come straight from the
+   `requests` table (§10, question 2; to be confirmed on our environment once access exists).
 6. **Auto-fix** of mechanical changes only (document text, variables, removal) →
    validation → a `smoke` profile run (§6.1) on the PR branch → a PR to the harness. New operations and share
    changes are a question for a person.
@@ -637,8 +637,11 @@ How it works in the MVP:
 
 ### 7.3 App Insights in the report (Post-MVP)
 
-- k6 sends `traceparent` (W3C; App Insights turns it into `operation_Id`), `User-Agent:
-  vc-loadtest/<runId>` and `X-Load-Test-Id` — the server-side telemetry is filtered by run.
+- k6 sends `traceparent` (W3C), `User-Agent: vc-loadtest/<runId>` and `X-Load-Test-Id`. On the
+  OpenTelemetry build `traceparent` becomes `operation_Id`; on the old SDK build the platform replaces it
+  with a new id (§10, question 2). Neither build records request headers by default, so until the
+  environment is set up to record them, server-side telemetry is filtered by the run's time window. On a
+  dedicated load-test environment that is enough; on a shared one it is not, and the report says so.
 - Parameterised KQL over the run window: `requests` p50/p95/p99 and errors per operation;
   `dependencies` by type and target (SQL, Elasticsearch, Redis, HTTP); `exceptions` by `problemId`;
   Hangfire; Azure Monitor metrics (App Service or AKS CPU/memory, SQL DTU/CPU/log/workers).
@@ -824,8 +827,21 @@ on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided 
      - 26-19 (3.1076.0) has 0 order errors but only 114 completed orders against 148–172 before, plus 127
        dropped connections (status 0). The error rate alone calls that run clean, hence the completed-orders
        rule in §7.4a.
-2. Does App Insights on our environment see the GraphQL operation name, or only `POST /graphql`?
-   Traffic coverage depends on it (§4.1, step 5).
+2. **Does App Insights see the GraphQL operation name — [answered 2026-12-03].** Yes. Both telemetry
+   paths of the platform name a request `POST graphql/<OperationName>`: the old SDK path
+   (`CustomGraphQLExecuter`) and the OpenTelemetry path of `VirtoCommerce.Xapi`
+   (`GraphQLHttpMiddlewareWithLogs`, source read through VirtoOZ). The knowledge base has the same as an
+   observation (KB-E918AC14, vcptcore_qa1, OpenTelemetry PR builds of 2026-11-11). Details that matter here:
+   - a request without an operation name is not recorded at all; the harness always sends `operationName`
+     (seen in the ES error payloads), so load-test requests are named too;
+   - on the OpenTelemetry build, `exceptions.operation_Name` is empty: exceptions join their request by
+     `operation_Id`, not by name;
+   - the old SDK path replaces the incoming trace id with a new GUID, so on that build k6's `traceparent`
+     does not become `operation_Id` (§7.3); the OpenTelemetry path keeps the incoming trace context;
+   - which path our environment runs depends on its `VirtoCommerce.ApplicationInsights` and
+     `VirtoCommerce.Xapi` versions. Not yet seen on `vcptcore-loadtest` itself: the first KQL query after
+     VCST-6071 grants access confirms it (`requests | where name startswith "POST graphql/"`).
+   Traffic-weighted coverage (§4.1, step 5) is therefore possible.
 3. Does Virto Cloud offer DB snapshots/cloning as a service for clients? If not, that is
    a product opportunity.
 4. Do we run `sprint-closed` and `sprint-open` in the same sprint (≈5 h of environment time + reset) or alternate them?
