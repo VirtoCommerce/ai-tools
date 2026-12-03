@@ -336,7 +336,7 @@ a single run; `--batch --purge` clears all batched sessions without sending.
   action). Local capture + diagnosis never need consent — only this outbound step does.
 
 **Routes by the GitHub token's real rights** on `VirtoCommerce/ai-tools`
-(via `../../scripts/lib/probe-lib.mjs`): push/maintain/admin → **PR**; authenticated
+(`plugins/vc-fix/scripts/lib/probe-lib.mjs`): push/maintain/admin → **PR**; authenticated
 no-push → **fork-PR**; issues-only → **GitHub Issue**; no token → **local + auth
 instructions**.
 
