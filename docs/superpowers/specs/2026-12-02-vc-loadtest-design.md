@@ -676,7 +676,7 @@ The noise band is Post-MVP, so in the MVP the "within noise" marker is replaced 
 | Verdict | When |
 |---|---|
 | **PASS** | all of the profile's thresholds on the plateau are met, no DEGRADED signals |
-| **DEGRADED** | thresholds are met, but an operation's p95 on the plateau is worse than the base by more than the minimum effect (`minEffectPct` and `minEffectMs`, both conditions). The base is the line's pinned baseline and the median of the line's last 3 runs, and it must be worse than both; while the line has fewer than 3 runs — only the baseline. This is a signal, not a sentence: whether it counts as a regression is decided by a person (§3) |
+| **DEGRADED** | thresholds are met, but an operation's p95 on the plateau is worse than the base by more than the minimum effect (`minEffectPct` and `minEffectMs`, both conditions). The base is the line's pinned baseline and the median of the line's last 3 clean runs (below), and it must be worse than both; while the line has fewer than 3 clean runs — only the baseline. This is a signal, not a sentence: whether it counts as a regression is decided by a person (§3) |
 | **FAIL** | a threshold is breached, and the breach remains when errors of the "environment data" and "infrastructure" classes are not counted |
 | **INCONCLUSIVE** | the run was interrupted (`aborted`), or the `check` before it did not give GO, or a threshold is breached only because of environment data and infrastructure errors, or the share of "environment data" errors is above `standErrorLimit` from `model.json`, even if no threshold is breached: the warehouse ran out, the scenarios silently skip products, and the load mix is no longer the same. So 12 % order errors on `PRODUCT_FFC_QTY` (26-18) are not a product FAIL, but not a PASS either |
 
@@ -687,7 +687,15 @@ The noise band is Post-MVP, so in the MVP the "within noise" marker is replaced 
   recalculated from the previous run, otherwise degradation accumulates a little every sprint. Thresholds are not
   part of the settings file version hash: changing them does not start a new history line.
 - A person pins the line's baseline with `/loadtest-report --pin <runId>`; without a pin the base is
-  the line's first run.
+  the line's first clean run.
+- **Only clean runs are used for statistics [decided 2026-12-03]:** the baseline, the median of the last
+  three runs and the starting thresholds are computed only from complete runs of the line with minimal errors.
+  "Minimal" counts environment-data, infrastructure, network (status 0, 502) and script errors; the known
+  product errors from the signature table (today the `GetMe` resolve error, §7.6) are not counted here,
+  because the per-operation error threshold judges them. A run with any environment-data or script error,
+  an interrupted run, or a run below `minOrdersPct` is never clean. The limit for the rest (`cleanErrorLimit`)
+  is derived from the legacy runs in VCST-6058: clean runs there have up to about 12 such errors per 420,000
+  requests. The report still compares every run with the base; only the base is built from clean runs.
 - How the two sources are combined. The error rate per operation comes from `summary.json`, the classes from the log
   (below). For each operation, errors of the "environment data" and
   "infrastructure" classes from the log are subtracted from its error count, and the threshold is checked again on the remainder.
@@ -717,6 +725,23 @@ It stays as it is for us **[proposal]**: we do not break the dashboards. But:
   publish step. We do not propose streaming from the client's CI into our ES through `xk6-output-elasticsearch`:
   that would put our credentials into every client's CI, and the extension has not been released since February 2024 and may
   not build with k6 v2.
+
+### 7.6 What the legacy runs show (ES, read 2026-12-03)
+
+All 47 `platform__*` run indices, 2025-12-06 … 2026-10-09: about 420,000 requests and 130–172 orders per full
+run, 51 VUs. ES p95 values cover the whole run, ramp-up included.
+
+| Finding | Runs | What it means for the plugin |
+|---|---|---|
+| The run length changed from 136 to 141 to 151 min in January 2026 | 3.906.0 … 3.919.0 | the load profile changed; runs on both sides are different lines (§6.1), which is why the comparison key carries the profile version |
+| Two runs with about 170,000 errors each: the script called fields and input types the deployed schema did not have (`searchHistory`, `InputSaveSearchQueryType`, `InputPushHistoricalEventType`) | 3.1007.0 (2026-02-27), 3.1039.3 (2026-07-13) | exactly what the script check against the live schema (§4.1, step 3) stops before a run; such a run is INCONCLUSIVE, never part of a baseline |
+| Two runs with no statistics (19 min and 101 min, 0 requests in `__statistic`) | 2026-01-16 08:15, 2026-03-02 12:08 | interrupted runs; they stay out of the history line |
+| Six runs of a PR build (`3.1000.0-pr-2965-*`) | January 2026 | a separate line, never compared with sprint runs |
+| The same build run several times gives very different p95: `SearchProducts` 1,259–2,271 ms over five runs of 3.1037.0, `CreateOrderFromCart` 3,308–5,385 ms over three runs of 3.1027.0 | 3.919.0, 3.1027.0, 3.1037.0 | the environment's own noise is large; `minEffect*` must sit above it, and the median of three runs is a safer base than any single run |
+| `GetMe` "Error trying to resolve field organizationId / selectedAddressId" in almost every run: 1–9 per run until July 2026, then 22, 42, 22 in 26-15 … 26-17 | most runs | a recurring product error that is growing; the per-operation error threshold catches the growth, and the signature table marks it as known |
+| Dropped connections (status 0) and 502 Bad Gateway: up to 127 per run | e.g. 3.1001.0 (18), 3.1061.0 (26), 3.1076.0 (127) | infrastructure or network class; a run with many of them is a poor baseline |
+| Out-of-stock order errors | only 3.1071.0 (26-18, 18 errors) | the environment-data class (§5.1, §10, question 1) |
+| Completed orders fell to 114 with no order errors | 3.1076.0 (26-19) | the completed-orders rule (§7.4a) |
 
 ## 8. Access
 
