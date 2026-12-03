@@ -714,7 +714,7 @@ that failed before the statistics step are missing from ES.
 
 The human-readable report goes where the team will see it. **MVP:** for us — a comment on the sprint
 task in Jira (this is how reports are published today, VCST-5700, VCST-5896); `report.html` — as an attachment,
-if k6 exported it (optional in the MVP, §7.1). A separate place for report pages and the trend (Confluence or something else) is an open question (§10, question 14); the history itself lives in the `loadtest-history` branch (§10, question 5).
+if k6 exported it (optional in the MVP, §7.1). No separate place for report pages: the trend is in the Jira comment and in Grafana (§10, question 14, decided); the history itself lives in the `loadtest-history` branch (§10, question 5).
 
 How it works in the MVP:
 - The task. The `[QA testing] Load test Sprint XX-YY` tasks are created by Jira Automation. The plugin searches for the task
@@ -884,7 +884,7 @@ run, 51 VUs. ES p95 values cover the whole run, ramp-up included.
 | Platform: the environment's admin account | `check`, API reset, versions | available | `order:delete`, `cart:delete`, `platform:backuprestore:*`, asset upload, `search:index:rebuild` |
 | Azure SQL (optional) | DB-level reset | needed (VCST-6071) | SQL Server Contributor or through the Virto Cloud team |
 | App Insights + Azure Monitor (read) | model, coverage, report | needed (VCST-6071) | Monitoring Reader + access to App Insights |
-| Tracker | publication | Jira available; Confluence not confirmed (§10, question 14) | their tracker |
+| Tracker | publication | Jira available; Confluence not needed (§10, question 14) | their tracker |
 | Test account pool | run, browser walk | available (`JmeterAccount<N>`, ≈4,300 across the group ranges, §5.1); for the walk — one account in `test-accounts.local.json` | we create it in `golden` |
 | Elasticsearch (read) | history migration | not needed separately: a one-off harness workflow with its secret (§7.1) | — |
 | Write to the `loadtest-history` branch | run history | a GitHub token with write rights; `/loadtest-init` checks that a push goes through (branch rules) | their repository |
@@ -1029,7 +1029,9 @@ on 2026-12-03. **Blocking the MVP start:** none (questions 1, 5, 8, 10 and 13 we
 13. **MVP done criteria and publishing — [decided 2026-12-03].** The §11a criteria are approved, with four more
    checks for today's decisions (the debug run before the PR, the cleanup limit, the 26-19 case, the engine and
    reset fields). Publishing: 0.1.0 in the `ai-tools` catalog after acceptance, off by default; 1.0 after Post-MVP.
-14. Do we also need Confluence for report pages, if the history lives in git and the report in Jira?
+14. **Confluence — [decided 2026-12-03]: not needed.** Each run's report is the Jira comment with the trend chart and
+    `report.html` attached, the history is the `loadtest-history` branch, the dashboards stay in Grafana. Revisit only if
+    someone asks for a standing page.
 15. **Server exceptions survive sampling only if they are excluded from it.** On `vcptcore-loadtest` no exception
     was kept during 26-19 (§7.3). The classic SDK can leave chosen telemetry types out of adaptive sampling;
     whether the `VirtoCommerce.ApplicationInsights` module exposes that setting is not checked yet. *Recommendation:*
