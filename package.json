@@ -100,6 +100,7 @@
     "td:mfa": "node scripts/seed-data/auth/mfa-fixtures.mjs --prove",
     "td:mfa:signin-proof": "node scripts/seed-data/auth/mfa-fixtures.mjs --signin-proof",
     "td:mfa:teardown": "node scripts/seed-data/auth/mfa-fixtures.mjs --teardown",
+    "email": "node scripts/email/read-email.mjs",
     "sales-rep:stats": "node scripts/seed-data/sales-rep/probe-sales-rep-statistics.mjs",
     "seed:sales-rep-demo": "node scripts/seed-data/sales-rep/seed-sales-rep-demo.mjs",
     "seed:sales-rep-demo:teardown": "node scripts/seed-data/sales-rep/seed-sales-rep-demo.mjs --teardown",
