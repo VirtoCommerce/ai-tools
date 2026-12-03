@@ -18,10 +18,11 @@ token in vc-secrets.
 
 ### Changed
 
-- **`/vc-self-check` (`.claude/`) loads its GitHub probes from `.claude/scripts/lib/probe-lib.mjs`**, a
-  byte copy of `plugins/vc-fix/scripts/lib/probe-lib.mjs`. Before, it found the older probes beside the
-  removed skill, so the in-repo self-check now routes with the same probes as the plugin.
-  **The two `probe-lib.mjs` copies must change together** — nothing checks it since `mirror:check` went.
+- **`.claude/skills/vc-self-check/deliver.mjs` imports its GitHub probes from `.claude/scripts/lib/probe-lib.mjs`**,
+  a byte copy of `plugins/vc-fix/scripts/lib/probe-lib.mjs`; before, it found the older probes beside the
+  removed skill. Nothing runs that copy any more — the in-repo `/vc-self-check` goes through `$VC_RUN`
+  (below) and the unit tests import the plugin's — but it stays loadable. **The two `probe-lib.mjs`
+  copies must change together** — nothing checks it since `mirror:check` went.
 - **`vc-self-check/deliver.mjs` (both copies, still byte-identical):** the first-match import chain for
   probe-lib is a plain static import — the same relative path now resolves in both homes. No change to
   what the plugin loads.
@@ -29,7 +30,8 @@ token in vc-secrets.
   one; vc-init's were reached only by the two-copy parity case, which is gone).
 - **The in-repo `/vc-self-check` runs `deliver` as `node "$VC_RUN" deliver`**, like the plugin's. Run
   directly, it never saw a GitHub token stored in vc-secrets, so its "store a token in vc-secrets"
-  advice could not work. `$VC_RUN` runs vc-fix's installed `deliver.mjs`, byte-identical to this one.
+  advice could not work. `$VC_RUN` runs vc-fix's installed `deliver.mjs` with the plugin's own
+  probe-lib — the same code as the in-repo copies only while the installed vc-fix matches this checkout.
 - `docs/teams-monitor-qa-fix-routine.md` runs the token probe as `node "$VC_RUN" onboard derive-context`;
   it pointed at a vc-fix path that has not existed since VCST-6402.
 
