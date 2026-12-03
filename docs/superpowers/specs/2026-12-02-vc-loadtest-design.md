@@ -666,6 +666,17 @@ How it works in the MVP:
 - Parameterised KQL over the run window: `requests` p50/p95/p99 and errors per operation;
   `dependencies` by type and target (SQL, Elasticsearch, Redis, HTTP); `exceptions` by `problemId`;
   Hangfire; Azure Monitor metrics (App Service or AKS CPU/memory, SQL DTU/CPU/log/workers).
+- **What `vcptcore-loadtest` showed (2026-12-03, the 26-19 window):**
+  - adaptive sampling keeps about one request row in 30 (15,983 rows for 471,546 requests);
+  - plain `percentile(duration, 95)` over the kept rows is badly biased toward slow requests: `SearchProducts`
+    3,357 ms, while `percentilew(duration, itemCount, 95)` gives 526 ms and k6 measured 636 ms on the client. Every
+    server-side percentile in the report is weighted by `itemCount`;
+  - rare operations leave almost nothing: `CreateOrderFromCart` (114 orders in the run) has 2 rows. Server-side
+    numbers for them are not shown, only the k6 ones;
+  - no exceptions were kept in the window while k6 counted 142 errors: the error counts and signatures stay
+    with k6 (§7.4a), and App Insights only adds the server-side breakdown;
+  - `GetMenu` takes 1–17 ms on the server against a 42 ms median at the client: the run-wide offset of §7.6 sits
+    outside the platform (network, storefront proxy, generator location).
 - **Sampling:** the classic SDK's adaptive sampling defaults to ~5 events/s per host — under
   load it will drop most requests. All requests are counted through `sum(itemCount)`, and the report shows
   the share of retained telemetry as a quality flag. For a load-test environment we recommend turning sampling off.
@@ -861,9 +872,11 @@ on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided 
      `operation_Id`, not by name;
    - the old SDK path replaces the incoming trace id with a new GUID, so on that build k6's `traceparent`
      does not become `operation_Id` (§7.3); the OpenTelemetry path keeps the incoming trace context;
-   - which path our environment runs depends on its `VirtoCommerce.ApplicationInsights` and
-     `VirtoCommerce.Xapi` versions. Not yet seen on `vcptcore-loadtest` itself: the first KQL query after
-     VCST-6071 grants access confirms it (`requests | where name startswith "POST graphql/"`).
+   - **checked live on `vcptcore-loadtest` on 2026-12-03** (App Insights resource `vcptcore-loadtest`, the
+     26-19 run window 2026-10-09 10:58–13:35 UTC): 15,294 of 15,983 request rows are `POST graphql/<Operation>`
+     (32 operations), none is an unnamed GraphQL request, and `sum(itemCount)` is 471,546 against 460,796 k6
+     requests. The SDK is the classic one (`aspnet5c:2.23.0`), so on this environment `traceparent` does not
+     become `operation_Id` (§7.3). What else the data showed is in §7.3.
    Traffic-weighted coverage (§4.1, step 5) is therefore possible.
 3. **How to reset an environment without DB access — [decided 2026-12-03].** Virto Cloud offers no
    self-service DB snapshot or copy (neither the portal nor the `vc-build` cloud commands `CloudInit`, `CloudUp`,
