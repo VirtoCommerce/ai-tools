@@ -1,22 +1,23 @@
 {
-  "runId": "REG-2026-12-02-1615",
+  "runId": "REG-2026-12-03-1513",
   "status": "completed",
-  "startedAt": "2026-12-02T15:15:49.363Z",
-  "selection": "110 --ids MFA-006,MFA-010 (VCST-6506 lifecycle, edited cases)",
+  "startedAt": "2026-12-03T14:13:11.000Z",
+  "selection": "111 --ids MFASF-016 --no-promote (VCST-6985 regression lane, operator window W4 AdminManaged)",
   "env": "vcst",
-  "windowStart": "2026-12-02T15:15:49.363Z",
+  "windowStart": "2026-12-03T14:13:11.000Z",
   "suites": {
-    "110": {
+    "111": {
       "status": "done",
       "lane": "browser",
-      "cases": 2,
-      "description": "MFA Sign-In API and Backoffice",
+      "cases": 1,
+      "description": "Auth MFA Sign-In (storefront)",
       "browser": "playwright-chrome",
-      "startedAt": "2026-12-02T15:17:10.932Z",
-      "pass": 2,
+      "startedAt": "2026-12-03T14:13:27.349Z",
+      "pass": 1,
       "fail": 0,
-      "blocked": 0
+      "blocked": 0,
+      "finishedAt": "2026-12-03T14:16:49.452Z"
     }
   },
-  "finishedAt": "2026-12-02T15:21:21.373Z"
+  "finishedAt": "2026-12-03T14:16:51.376Z"
 }
