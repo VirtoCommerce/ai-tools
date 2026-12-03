@@ -548,10 +548,12 @@ exactly the difference between the models. After that the flow changes only by e
 
 **In the MVP** — only `smoke` and `sprint-closed`; the other profiles are Post-MVP.
 
-**Proposed order.** For 3–5 sprints we run both: `sprint-closed` (the history is not interrupted) and
-`sprint-open` (a new one accumulates). To fit into the environment's time, they can alternate by sprint —
-but then each is compared with the sprint before last, not the last one. After that we decide whether to keep
-both or one. `stress`, `soak`, `spike` — as needed; for a client the set of profiles is chosen
+**Order of the transition [decided 2026-12-03].** For 3–5 sprints both run in the same sprint, on the same build,
+one after the other with a reset between them (§5): `sprint-closed` keeps its history going, `sprint-open`
+starts a new one. That is about 5.5 h of environment time per sprint, so the pair is launched through CI
+outside working hours. Alternating by sprint was rejected: each profile would be compared with the sprint
+before last, and the difference between the models would be mixed with a build change, while the same build
+already varies up to 1.8× in p95 between runs (§7.6). After 3–5 sprints we decide whether to keep both or one. `stress`, `soak`, `spike` — as needed; for a client the set of profiles is chosen
 during `/loadtest-init`.
 
 **Constraints.**
@@ -907,8 +909,8 @@ on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided 
    it moves into the MVP. A DB copy stays an optional exact mode where DB access exists (Post-MVP). Open for the
    owner: each created order sends a real email (`Order.SendOrderNotifications`, on by default) to the
    `yopmail.com` test accounts; turning it off on the load-test environment is a settings change for the owner to approve.
-4. Do we run `sprint-closed` and `sprint-open` in the same sprint (≈5 h of environment time + reset) or alternate them?
-   After how many sprints do we decide whether to keep both (§6.1)?
+4. **`sprint-closed` and `sprint-open` in the transition — [decided 2026-12-03].** Both in the same sprint, on the
+   same build, with a reset between them, for 3–5 sprints; then decide whether to keep both (§6.1).
 5. Where do we keep the run history and reports beyond the comment on the sprint task (Confluence,
    the harness repository or something else)? The MVP delta does not work without history.
    *Recommendation:* the `loadtest-history` branch in the harness (§2.4): no new access, history in git,
