@@ -27,7 +27,9 @@ token in vc-secrets.
   what the plugin loads.
 - `scripts/unit/discover-repos.test.mjs` tests the vc-init copy of the helpers (it tested the removed
   one; vc-init's were reached only by the two-copy parity case, which is gone).
-
+- **The in-repo `/vc-self-check` runs `deliver` as `node "$VC_RUN" deliver`**, like the plugin's. Run
+  directly, it never saw a GitHub token stored in vc-secrets, so its "store a token in vc-secrets"
+  advice could not work. `$VC_RUN` runs vc-fix's installed `deliver.mjs`, byte-identical to this one.
 - `docs/teams-monitor-qa-fix-routine.md` runs the token probe as `node "$VC_RUN" onboard derive-context`;
   it pointed at a vc-fix path that has not existed since VCST-6402.
 
@@ -36,8 +38,11 @@ token in vc-secrets.
 - `scripts/unit/gen-mcp-vcqa.test.mjs` — it tested the removed `gen-mcp.mjs`; vc-init's
   `ensureNodeOptions` is covered by `gen-mcp-evidence.test.mjs`. The removed skill's
   `scaffold-secrets.mjs` is dropped from `deliver-route.test.mjs`, and its entry from the prompt-size baseline.
-- `templates/.mcp.json.example` stays: no script reads it any more, but `README.md` and
-  `docs/test-accounts-migration.md` point people at it and `playwright-lane-configs.test.mjs` checks it.
+  Its "no `@latest` in the template" check goes with it: `playwright-lane-configs.test.mjs` still
+  requires one exact `@playwright/mcp` version there, but the template's other servers are no longer checked.
+
+**Kept:** `templates/.mcp.json.example`. No script reads it any more, but `README.md` and
+`docs/test-accounts-migration.md` point people at it and `playwright-lane-configs.test.mjs` checks its lanes.
 
 ## vc-secrets lanes sign in, say why they did not start, and hold every env — `vc-init` `0.11.0` — 2026-12-02
 
