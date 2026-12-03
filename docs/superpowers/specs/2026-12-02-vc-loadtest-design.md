@@ -62,20 +62,19 @@ materials.
 
 | MVP | Hours | Rationale |
 |---|---|---|
-| Plugin skeleton, settings file, link to `vc-init` | 8 | by analogy with `vc-frontend`: manifest, profile, documentation |
-| Thresholds and the run summary in k6 (VCST-6058, VCST-6059) | 12 | two harness changes and a smoke check |
+| Plugin skeleton, settings file, link to `vc-init` | 11 | by analogy with `vc-frontend`: manifest, profile, documentation; the environment's env in `/project-init`, the standing cleanup permission |
+| Thresholds and the run summary in k6 (VCST-6058, VCST-6059) | 18 | two harness changes and a smoke check; the §6 workflow inputs, artifact and `concurrency`, the test password into a secret, a read-only CI account, branch rules |
 | k6 image: a versioned copy of today's tar, version recording, one test build on k6 v1.8 (§6.2) | 4 | no behaviour change; the test build is not used for runs yet |
-| Script check: walking the scenarios, comparison, PR | 24 | the largest part: browser, parsing requests and variables |
+| Script check: walking the scenarios, comparison, debug run, PR | 31 | the largest part: browser, parsing requests and variables; the debug run on the fix branch with retries, the wait for the merge and `--resume` |
 | Environment preparation: readiness check, order and cart cleanup, Inventory restore from the golden ZIP, reindex | 26 | platform API; waiting for the stock-release jobs after order cleanup and for the restore and the reindex |
-| CI launch and run registration | 8 | including the `vc-init` bridge change for launching the workflow |
-| Report: verdict, delta, errors, publication | 24 | model — the manual Sprint 26-18 analysis (VCST-5896) |
-| History and migrating past runs from ES | 8 | the statistics already sit in the `<index>__statistic` indices |
+| CI launch, run registration, the three `vc-init` bridge tools | 16 | the tools with their committed tests and a tagged `vc-init` release |
+| Report: verdict, delta, errors, publication | 32 | model — the manual Sprint 26-18 analysis (VCST-5896); error signatures and their class table, the clean-run and completed-orders rules |
+| History and migrating past runs from ES | 12 | the statistics sit in the `<index>__statistic` indices; the export also takes the error documents |
 | Debugging on real runs | 12 | two full 2.5 h runs and smoke runs |
-| **Total** | **126** | **+30 % ≈ 164 h (≈21 person-days)** |
+| **Total** | **162** | **+30 % ≈ 211 h (≈26 person-days)** |
 
-The 2026-12-03 review added work that is not in the table's rows (three bridge tools, harness changes
-beyond 6058/6059, the environment's env, the ES export, signatures from the log). Reserve or re-estimate — §10,
-question 12.
+Re-estimated on 2026-12-03 **[decided]**: the work the five-role review and the owner's decisions added (36 h) is in the
+rows, so the 30 % reserve stays for the real risks. One person with Claude does the whole MVP (§10, question 12).
 
 | Post-MVP | Hours | Rationale |
 |---|---|---|
@@ -1022,13 +1021,11 @@ on 2026-12-03. **Blocking the MVP start:** 13 (questions 1, 5, 8 and 10 were dec
    is in, §7.3). Full runs for the MVP's debugging can go on any day, so they do not stretch the MVP over sprints.
    This matches the data: ES has days with 2–5 runs of one build, and in the 26-19 window App Insights counted only
    about 2 % more requests than k6 sent.
-12. **Assignees and task links.** The 126 h estimate was made for one person with Claude, while in Jira 6058/6059
-   are assigned to Danil and the rest to Elena, with no links and no estimates. We need an assignee per block and "blocks"
-   links: harness (6058/6059) → report (6060–6062); the `vc-init` change → `/loadtest-run` (6063).
-   The review added work that was not in the estimate's rows: the bridge tool, harness changes beyond
-   6058/6059, the environment's env, the ES export, parsing the log for signatures. Fitting it into the 30 % reserve or
-   re-estimating is the owner's decision. The owner also names who answers the blocking
-   questions 1, 5, 8, 10, 13 and by when: the critical path starts from that date.
+12. **Assignees, links and the estimate — [decided 2026-12-03].** One person with Claude does the whole MVP, as the
+   estimate assumes; the owner names that person when assigning the tasks, and a second person reviews and runs.
+   The added work is re-estimated into the rows: MVP 162 h, ≈211 h with the reserve (§1a). The Jira tasks get one
+   assignee and "blocks" links: harness (6058/6059) → report (6060–6062); the `vc-init` bridge → `/loadtest-run`
+   (6063). The Jira changes are made by a person; this spec writes nothing to Jira.
 13. **MVP done criteria** (§11a) — to be approved. And do we publish `vc-loadtest` in the `ai-tools` catalog
    right away (version 0.x, a tag) or keep it internal until Post-MVP?
 14. Do we also need Confluence for report pages, if the history lives in git and the report in Jira?
