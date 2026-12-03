@@ -5,8 +5,8 @@ import { CORE_REQUIRED_VARS } from "./env-core.js";
 import { selectTestEnv } from "./load-env.mjs";
 import { isLocalUrl, loadEnvFiles, resolveEnvCoords, REPO_ROOT, type EnvCoords } from "../deploy/lib/env.ts";
 import { fetchFile, setToken } from "../deploy/lib/github.ts";
-import { platformHealthy, probeAdminToken, probeLiveModules, probePlatformVersion, probeThemeVersion, type LiveModule } from "../deploy/lib/live.ts";
-import { listPinnedModules, THEME_URL_RE } from "../deploy/lib/manifest.ts";
+import { fetchThemeEntry, platformHealthy, probeAdminToken, probeFrontendRequirements, probeLiveModules, probePlatformVersion, themeVersionOf, type LiveModule } from "../deploy/lib/live.ts";
+import { listPinnedModules, storefrontCmp, themeUrlOf } from "../deploy/lib/manifest.ts";
 import { probeStorefrontModules } from "./storefront-caps.mjs";
 import { readLedger, type Ledger, type LedgerRow } from "./release-ledger-read.ts";
 import { cmpSemver } from "../maintenance/refresh-release-ledger.mjs";
@@ -45,11 +45,28 @@ export interface EnvFacts {
   /** The storefront theme (vc-frontend) version, read anonymously from FRONT_URL's entry bundle — not behind the admin token. */
   deployedTheme: string | Unknown;
   storefrontVisible: { versionsHidden: boolean; modules: Record<string, string> } | Unknown | null;
+  /** The module versions the deployed storefront build requires, against the installed ones (`outdatedModules`). */
+  frontendRequires: { required: number; outdated: OutdatedModule[]; installedFrom: "modules-api" | "storefront" } | Unknown;
   drift: DriftRow[] | Unknown;
   ledger: LedgerFacts | Unknown;
   components: { input: string; repo: string | null }[];
 }
 export interface EnvFactsOptions { env?: string; components?: string[]; storefront?: boolean; now?: Date }
+
+export interface OutdatedModule { id: string; required: string; installed: string }
+
+/**
+ * The modules the storefront will report as outdated: installed below the version its build requires. A
+ * required module that is not installed is skipped, as the storefront skips it. `installed` keys are lower-case ids.
+ */
+export function outdatedModules(required: Record<string, string>, installed: Record<string, string>): OutdatedModule[] {
+  const out: OutdatedModule[] = [];
+  for (const [id, want] of Object.entries(required)) {
+    const has = installed[id.toLowerCase()];
+    if (has && storefrontCmp(has, want) < 0) out.push({ id, required: want, installed: has });
+  }
+  return out.sort((x, y) => x.id.localeCompare(y.id));
+}
 
 /** The base version a PR / prerelease build is built from: 3.1006.0-pr-21-8964 → 3.1006.0. */
 export const baseOf = (v: string) => v.split("-")[0];
@@ -164,7 +181,7 @@ export async function getEnvFacts(opts: EnvFactsOptions = {}): Promise<EnvFacts>
     let theme: string | null = null;
     try {
       const th = await fetchFile(c, c.themePath);
-      const url = THEME_URL_RE.exec(th.text)?.[0];
+      const url = themeUrlOf(th.text); // vc-theme, vc-frontend-next or a customer theme
       theme = url ? basename(url).replace(/\.zip$/i, "") : null;
     } catch { theme = null; }
     declared = { platform: pk.json.PlatformImageTag ?? pk.json.PlatformVersion ?? null, theme, modules };
@@ -188,7 +205,8 @@ export async function getEnvFacts(opts: EnvFactsOptions = {}): Promise<EnvFacts>
     }
   }
 
-  const tv = await probeThemeVersion(frontUrl);
+  const themeEntry = await fetchThemeEntry(frontUrl);
+  const tv = themeVersionOf(themeEntry);
   const deployedTheme: string | Unknown = tv.ok ? tv.version : U(`storefront-bundle: ${tv.status}`);
 
   let storefrontVisible: EnvFacts["storefrontVisible"] = null;
@@ -206,6 +224,19 @@ export async function getEnvFacts(opts: EnvFactsOptions = {}): Promise<EnvFacts>
   }
 
   const deployedMods = isUnknown(deployed) ? null : deployed.modules;
+
+  // What the storefront build requires, against the modules API (else what the storefront itself sees).
+  let frontendRequires: EnvFacts["frontendRequires"];
+  const req = await probeFrontendRequirements(themeEntry);
+  if (!req.ok) frontendRequires = U(`storefront-bundle: ${req.status}`);
+  else {
+    const sv = storefrontVisible && !isUnknown(storefrontVisible) && !storefrontVisible.versionsHidden ? storefrontVisible.modules : null;
+    const installed = deployedMods ? Object.fromEntries(Object.entries(deployedMods).map(([id, m]) => [id, m.version])) : sv;
+    frontendRequires = installed
+      ? { required: Object.keys(req.modules).length, outdated: outdatedModules(req.modules, installed), installedFrom: deployedMods ? "modules-api" : "storefront" }
+      : U("installed-unknown");
+  }
+
   const platformVersion = isUnknown(livePlatform) ? null : livePlatform;
   let drift: EnvFacts["drift"];
   if (isUnknown(declared) || !deployedMods) drift = U(isUnknown(declared) ? "declared-unknown" : "deployed-unknown");
@@ -222,5 +253,5 @@ export async function getEnvFacts(opts: EnvFactsOptions = {}): Promise<EnvFacts>
   const ledger: EnvFacts["ledger"] = ledgerError !== null ? U(`ledger: ${ledgerError}`)
     : ledgerDoc ? computeLedgerFacts(ledgerDoc, deployedMods, repos, now, platformVersion, isUnknown(deployedTheme) ? null : deployedTheme) : U("ledger-file-absent");
 
-  return { env, observedAt: now.toISOString(), backUrl: c.backUrl, frontUrl, config: { missing }, health, declared, deployed, deployedTheme, storefrontVisible, drift, ledger, components };
+  return { env, observedAt: now.toISOString(), backUrl: c.backUrl, frontUrl, config: { missing }, health, declared, deployed, deployedTheme, storefrontVisible, frontendRequires, drift, ledger, components };
 }

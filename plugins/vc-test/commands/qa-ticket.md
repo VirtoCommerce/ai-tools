@@ -77,7 +77,10 @@ without `--full`: `node <plugin>/lib/route.mjs --bundle <BUNDLE> [--prepare <PRE
 diffs in `PREPARE` let it see a page git records as a rename). `technical-change` ⇒ STOP:
 print its `reason` and its `shape.signals`, name `next` (`/qa-test <KEY>` for the scoped regression, then `/qa-test-lifecycle <KEY>` for the case sync), and
 say `--full` runs the scenario hunt anyway. A `NOT DEPLOYED:` line in `blockers[]` ⇒ BLOCKED on deploy: write
-`verdict.md` with it and stop. The bundle's `acs` empty, or a blocker / gap naming a component no PR touches ⇒ print
+`verdict.md` with it, naming the way on — the operator may decide a PR is not deployed on purpose:
+`node <plugin>/skills/ticket-context/lib/cli.mjs redeploy <TICKET> --bundle <BUNDLE> --exclude <owner/repo#N> --reason
+"<why>"` (round ≥ 2: on `deploy --prepare`), then a new run, where that PR is EXCLUDED: no blocker, an Out of scope
+line, its ACs NOT DELIVERED — and stop. The bundle's `acs` empty, or a blocker / gap naming a component no PR touches ⇒ print
 "Looks like a ticket for `/vc-test:qa-goal` (no ACs / unlinked component)" and continue; never start it.
 
 ## 2 — Change map, then scenarios
@@ -116,7 +119,9 @@ Ref `PB-n · R<k>`, the `R` of its `### Prior bugs` row.
 | `contract-refresh` | both commands of its `run.commands` |
 | `checklist`, `ac-checks`, `scenario:S-n` | its `run.agent` (a brief entry: on `run.model`, brief `<plugin>/<run.brief>`); checklist + `CHANGE_MAP`; ac-checks + `CHECKLIST`, `CHANGE_MAP`, `CAPABILITIES`; a scenario + `S`, `SCENARIOS`, `BUNDLE`, `CAPABILITIES`, `LANE`, `EXPLORATORY` (its `lane`, `exploratory`) |
 | `bug:PB-n` (round ≥ 2) | the same, + `PB`, `CAPABILITIES`, `LANE` (its `lane`, if any) |
-| `visual` | its `run.agent` on the lane `plan-run` assigned (`LANE`, its `lane`), + the account role it signs in as: the account of the risk the approved scenarios on that surface cite (several ⇒ the first scenario's account that is not `deny:`), else the project's default storefront user (`USER_LOGIN` / `USER_PASSWORD`), else anonymous for a public route; `<plugin>/briefs/ledger.md` always (its `vs. USER` tasks may create data); `--full` or not (a FAST run is one task, its own actor); the agent loads Skill `vc-test:qa-design` first (`<plugin>/skills/qa-design/visual-axis.md` §2, §4, §5, §6) |
+| `fixture:F-n` | its `run.agent` on `run.model`, brief `<plugin>/<run.brief>`, + `F`, `BUNDLE`, `CAPABILITIES`; it provides the strategy's shared state once, in the first wave |
+| an entry with `fixtures` | + `FIXTURES`: one line per item, `F-n · <RUN_DIR>/<its file>`, `· modifies` when `modifies` — the agent reuses that state and never re-creates it |
+| `visual` | its `run.agent` on the lane `plan-run` assigned (`LANE`, its `lane`), + the account role it signs in as: the account of the risk the approved scenarios on that surface cite (several ⇒ the first scenario's account that is not `deny:`), else the project's default storefront user (`USER_LOGIN` / `USER_PASSWORD`), else anonymous for a public route; `<plugin>/briefs/ledger.md` always (its `vs. USER` tasks may create data); `--full` or not (a FAST run is one task, its own actor); its scratch files only in `<RUN_DIR>/scenarios/visual.work/`; the agent loads Skill `vc-test:qa-design` first (`<plugin>/skills/qa-design/visual-axis.md` §2, §4, §5, §6) |
 
 **A `global/…` writer is BLOCKED before dispatch** if `node <plugin>/lib/window.mjs check` exits 1: write its row,
 `BLOCKED — no channel to announce the window (U68)`, to `<RUN_DIR>/scenarios/S-n.rows.md`. The visual lane's
@@ -157,7 +162,7 @@ absent: merge `pixel` after that wave. A PIXEL risk that runs has Lane `scripts 
    <WORK>/write-zones.json` → `WRITE_ZONES`. Exit 2 ⇒ BLOCKED, the verdict names each file; 3 ⇒ "not checked"; any other exit ⇒ write
    `{"outside":[],"gitScope":false,"reason":"<its registryErrors, or its first stderr line>"}` there instead.
 3. `node <plugin>/lib/run-cost.mjs --since <start> --budget qa --key <TICKET>` → keep its output, `budget:` line too.
-4. Dispatch `verdict` (`vc-test:verdict-writer`) with its paths, `PACKAGES`, `TRACE`, `WRITE_ZONES`, the table, `ROUND`
+4. Dispatch `verdict` (`vc-test:verdict-writer`) with its paths, `BUNDLE`, `PACKAGES`, `TRACE`, `WRITE_ZONES`, the table, `ROUND`
    and, round ≥ 2, `PRIOR_BUGS` = `DELTA`.
 
 ## 8 — Human point 2
@@ -165,7 +170,8 @@ absent: merge `pixel` after that wave. A PIXEL risk that runs has Lane `scripts 
 Each confirmed Medium+ bug: `/vc-fix:qa-bug` with its investigation package (U50), one at a time; its own
 question decides filing; each one filed ⇒ at once `node <plugin>/lib/rounds.mjs filed --run-dir <RUN_DIR> --bug
 <id>=<KEY>`. A `verdict.json` bug with `priorBug` is skipped: it is already filed (P6). Then
-`node <plugin>/lib/rounds.mjs close --key <TICKET> --run-dir <RUN_DIR> --bundle <BUNDLE>`. Tear down: `node <plugin>/lib/teardown.mjs --key <TICKET>`. Exit 2 ⇒ name what failed and
+`node <plugin>/lib/rounds.mjs close --key <TICKET> --run-dir <RUN_DIR> --bundle <BUNDLE>` (it also deletes the agents'
+`*.work` scratch folders). Tear down: `node <plugin>/lib/teardown.mjs --key <TICKET>`. Exit 2 ⇒ name what failed and
 its `manual`, `unknown`, `foreign` lists; 3 ⇒ the stand is not writable: all manual. Print `verdict.md`'s first two
 lines and path. The visual lane returned **proposed personas**? Offer them once, add the accepted ones: `skills/qa-design/visual-axis.md` §3.
 

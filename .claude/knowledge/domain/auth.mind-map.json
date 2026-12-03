@@ -4,10 +4,10 @@
   "domain_slug": "auth",
   "domain_map_rev": 4,
   "generated": "2026-10-21",
-  "amended": "2026-11-04",
+  "amended": "2026-12-02",
   "metadata": {
     "scope": "Storefront and Admin sign-in (password, emailed code, MFA second factor, passkeys, external IdP, punchout as a method), organization resolution at sign-in, lockout, Admin entry restriction, API challenge, impersonation, managing one's own sign-in methods (passkey keys, password), sign-out and session termination, password reset, sign-in log. Registration, password policy and org membership mechanics are out, as in the domain map.",
-    "built_from": "auth.md rev 2 (§1-§6), BL-AUTH-001..017 (bl:extract --domain auth), suites 031/032/033/082/101/104/105 titles + References + Automation_Status, test models VCST-5748-2026-09-29 and VCST-6132-2026-10-20 Part 0, scripts/seed-data/auth/otp-signin-specs.mjs header, vc-module-mfa#1 / vc-module-otp#3 / vc-frontend#2570 as read for the domain map · UPDATE 2026-10-28 from auth.md rev 3 (Changed since rev 2, §1 links 1-9, §2, §3 D5-D25, §5 G10-G28), suites 110/111 Automated rows with their promoting runs (REG-2026-10-26-1422/1503/1652/1715/1726, all vcst), VCST-5904 round 1 verdict + round 2 checklist/summary + BUG VCST-6506, VCST-6121 vcptcore test-model.md (incl. 3x amendments) + exploratory/SBTM-VCST-6121-2026-10-28.md (run in progress) · UPDATE 2026-11-04 from auth.md rev 4 (Changed since rev 3, §1 links 10-13, §2, §3 D26-D36, §5 G29-G41), VCST-6597 description + comments 112561/112608/112620, vc-module-mfa#3 at 1a0f481 (README.md, MfaRequirementService.cs, MfaSelfService.cs), vc-frontend#2622 as read for the domain map; vcst runs MFA 3.1002.0-pr-3-1a0f with global MFA off and no store in AdminManaged/CustomerChoice, so every write path is UNVERIFIED",
+    "built_from": "auth.md rev 2 (§1-§6), BL-AUTH-001..017 (bl:extract --domain auth), suites 031/032/033/082/101/104/105 titles + References + Automation_Status, test models VCST-5748-2026-09-29 and VCST-6132-2026-10-20 Part 0, scripts/seed-data/auth/otp-signin-specs.mjs header, vc-module-mfa#1 / vc-module-otp#3 / vc-frontend#2570 as read for the domain map · UPDATE 2026-10-28 from auth.md rev 3 (Changed since rev 2, §1 links 1-9, §2, §3 D5-D25, §5 G10-G28), suites 110/111 Automated rows with their promoting runs (REG-2026-10-26-1422/1503/1652/1715/1726, all vcst), VCST-5904 round 1 verdict + round 2 checklist/summary + BUG VCST-6506, VCST-6121 vcptcore test-model.md (incl. 3x amendments) + exploratory/SBTM-VCST-6121-2026-10-28.md (run in progress) · UPDATE 2026-11-04 from auth.md rev 4 (Changed since rev 3, §1 links 10-13, §2, §3 D26-D36, §5 G29-G41), VCST-6597 description + comments 112561/112608/112620, vc-module-mfa#3 at 1a0f481 (README.md, MfaRequirementService.cs, MfaSelfService.cs), vc-frontend#2622 as read for the domain map; vcst runs MFA 3.1002.0-pr-3-1a0f with global MFA off and no store in AdminManaged/CustomerChoice, so every write path is UNVERIFIED · UPDATE 2026-12-02 for VCST-7072: auth.lockout.temporary.basic-auth from the ticket, vc-platform#3180, kb KB-4546D567 and suite 049 API-057 (REG-2026-12-02-1641-R4, vcptcore_qa1)",
     "kb_read": "2026-10-21 - impersonate grant self/nested: miss; sign-out /connect/logout: hit KB-761B2013; plus the domain-map pass hits KB-06FE6C8D KB-08CC76A3 KB-3CBA0D5F KB-9AF5645D KB-0080ED6D KB-4E1FD1E8 KB-83483C4E KB-262ADDFB KB-8646A9CB KB-C196A782 KB-CC18E96D KB-3466E783 KB-1D5CC609 KB-D42D6CAA KB-6B10CB0E KB-A3E16349 KB-12E99BF8 KB-EF3CB7FB KB-7A4C260E KB-444EF3F4 KB-CA2AE929 KB-675F86C2 KB-9D80EE6B KB-33B89BDD · 2026-10-28 update: opened KB-7EFFA0AD KB-3BF84A5E KB-12E99BF8 KB-CD356AF4 KB-CA7DBAD0 KB-4E12E506 (verify reads, no capture — no live observation in this pass) · 2026-11-04 update: asked \"StoreMode AdminManaged CustomerChoice … mfaSettings\" (kb_none); the domain-map pass captured KB-621637B5 KB-69D90CC1 KB-985D3EED KB-C59DA55D and confirmed KB-12E99BF8 KB-2338B876 on vcst_qa",
     "not_modelled": "No auth data model exists yet, so requires/produces are omitted; the requirement ids are listed in the build result for /qa-test-data-model build. Suite 101 rows are Draft and decide sign-in-log details below the behaviour level; only rows that decide a node are stamped."
   },
@@ -2286,6 +2286,44 @@
       "requires": [
         "data.auth.account.temporarily-locked"
       ]
+    },
+    {
+      "type": "branch",
+      "id": "auth.lockout.temporary.basic-auth",
+      "name": "Wrong passwords sent with HTTP Basic authentication count toward the same lockout",
+      "branch_kind": "integration",
+      "technique": "DT",
+      "status": "CONFIRMED",
+      "interfaces": [
+        "rest"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7072",
+          "note": "Basic authentication must count failures, lock after MaxFailedAccessAttempts and log sign-in attempts like /connect/token",
+          "date": "2026-11-27"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-platform#3180",
+          "note": "BasicAuthenticationHandler uses CheckPasswordSignInAsync(lockoutOnFailure: true) + DelayedResponse; released 3.1104.0, backported 3.1076.18 and 3.1039.21",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-4546D567",
+          "note": "counts 1→4, lock on the 5th, correct password refused while locked, 4×InvalidPassword + 1×LockedOut with provider BasicAuthentication (qa1 3.1107.0, regression 3.1076.21, stable 3.1039.23)",
+          "date": "2026-12-01"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-02-1641-R4",
+          "note": "API-057 PASS on vcptcore_qa1 (Automated; earlier runs REG-2026-12-02-0014, 0955-R3 executed the same case as API-053 before review fixes)",
+          "date": "2026-12-02"
+        }
+      ],
+      "notes": "GET /api/platform/security/currentuser answers 200 whether or not Basic authenticated (kb:KB-F438ABE9), so a case reads userName in the body. The sign-in log does not exist on the 3.1039 and 3.1007 lines (search answers 404); lockout behaves the same there. PasswordLogin:Enabled = false (non-admin Basic sign-in refused) is not observed yet."
     },
     {
       "id": "auth.lockout.expire",
@@ -5698,6 +5736,11 @@
     {
       "from": "auth.lockout.temporary",
       "to": "auth.lockout.temporary.storefront-message",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.lockout.temporary",
+      "to": "auth.lockout.temporary.basic-auth",
       "type": "branches_to"
     },
     {

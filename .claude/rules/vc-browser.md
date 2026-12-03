@@ -21,20 +21,23 @@ alternative" — yields to this rule.
   (`start msedge`, `Start-Process chrome`, an ad-hoc Playwright or Puppeteer script).
 
 **Why.** None of those can sign in: they refuse to type a password, and none of them can take one
-from vc-secrets. Only the Playwright lanes `/project-init` configured receive the test-user
-passwords — from vc-secrets, or (this repo) `test-accounts.local.json` through
-`scripts/lanes/playwright-lane.mjs` — so the agent never holds one.
+from the project's credential store. Only the Playwright lanes `/project-init` configured receive the
+test-user passwords — from `test-accounts.local.json` (or vc-secrets) — so the agent never holds one.
 
 **Signing in.**
 
-- Type the password's bare NAME into the password field — `browser_type` with
-  `text: "ADMIN_PASSWORD"` (or `USER_PASSWORD`, or another `*_PASSWORD` the project declares). The
-  lane types the value and masks it in every response.
+- Type the password's NAME with the env under test into the password field — `browser_type` with
+  `text: "ADMIN_PASSWORD_<ENV>"` (e.g. `ADMIN_PASSWORD_QA`; or `USER_PASSWORD_<ENV>`, or another
+  `*_PASSWORD` the project declares). Every lane knows this form — a lane started for one env from
+  vc-secrets too (vc-init ≥ 0.11.0). The bare name (`ADMIN_PASSWORD`) works only on a project with one
+  env, or on such a vc-secrets lane. On a master stand, `MASTER_PASSWORD`. The lane types the value and
+  masks it in every response.
 - Never type `{{ADMIN_PASSWORD}}`, `$ADMIN_PASSWORD` or the value itself, never read a password
   from a file to type it, and never ask the operator for a password in chat.
+- **One refused sign-in ⇒ stop and report; never retry.** Five failures lock a SHARED test account for everyone:
+  [`../knowledge/execution/platform-run-modes.md`](../knowledge/execution/platform-run-modes.md).
 - The login (user name / email) is not secret: read it from the env (`ADMIN`, `USER_EMAIL`,
-  … — in this repo from `test-accounts.local.json`) and type it as plain text.
-- This repo's lanes hold every env's passwords: type `NAME_<ENV>` (`USER_PASSWORD_VCST`).
+  `<KEY>_LOGIN` — the loader takes them from `test-accounts.local.json`) and type it as plain text.
 
 **When Playwright is not available, stop — do not switch browsers.** If no `mcp__playwright-*`
 tool is loaded, a lane fails to start, or the typed name lands in the field as literal text, report

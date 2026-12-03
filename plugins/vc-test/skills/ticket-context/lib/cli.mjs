@@ -23,7 +23,7 @@ import { exportFigmaItems, figmaToken } from "./figma.mjs";
 import { extractFrames, extractGifFrames } from "./frames.mjs";
 import { isHarText, loadSecretValues, scrubFile } from "./scrub.mjs";
 import { CONTEXT_ONLY_REPOS, collectContextPr, collectPr, followCompanions, orderPrMeta, runLadder } from "./github.mjs";
-import { checkDeployment } from "./deploy.mjs";
+import { checkDeployment, excludeArgs, mergeExcluded } from "./deploy.mjs";
 import { bundleFile, freshnessKey, isIgnored, readCached, skillFingerprint, writeCache } from "./cache.mjs";
 import { DOMAIN_RE, knownGround } from "./known.mjs";
 import { CHANGE_PART_RE, OUT_FILES, checkAgentOutputs, compose, mergeChange } from "./compose.mjs";
@@ -42,7 +42,7 @@ const writeJson = (p, o) => writeFileSync(p, JSON.stringify(o, null, 2));
 /** An output a model (or the runner) wrote: unparsable is a schema failure naming the file — the documented
  *  re-dispatch path (exit 2) — never a crash (exit 3). */
 const readOutput = (dir, name, errors) => { try { return readJson(join(dir, name)); } catch { errors.push(`${name}: not valid JSON`); return undefined; } };
-const USAGE = "usage: cli.mjs prepare <KEY> [--domain <slug>] [--fresh] [--before <iso>] [--hide <KEY,KEY>] [--since <round record>] | attach --prepare <p> --ref <ref> (--file <path> | --gap <reason> [--detail <text>]) | save --prepare <p> --agent <id> --as <file> | merge-change --prepare <p> | deploy --prepare <p> | known --prepare <p> | compose --prepare <p> | check --prepare <p> | finish --prepare <p> | abort --prepare <p> | redeploy <KEY> --bundle <p>";
+const USAGE = "usage: cli.mjs prepare <KEY> [--domain <slug>] [--fresh] [--before <iso>] [--hide <KEY,KEY>] [--since <round record>] | attach --prepare <p> --ref <ref> (--file <path> | --gap <reason> [--detail <text>]) | save --prepare <p> --agent <id> --as <file> | merge-change --prepare <p> | deploy --prepare <p> [--exclude <owner/repo#N> --reason <text>]... | known --prepare <p> | compose --prepare <p> | check --prepare <p> | finish --prepare <p> | abort --prepare <p> | redeploy <KEY> --bundle <p> [--exclude <owner/repo#N> --reason <text>]...";
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
 function usage(msg) { console.error(`✗ ${msg}\n${USAGE}`); process.exit(1); }
 // flag()/has() read only `--name value`: a `--before=<iso>` would be ignored and a blind prepare would run unblinded.
@@ -371,12 +371,17 @@ async function prepare() {
         catch (e) { gaps.push(asGap(`bug:${k}`, e)); bugStatus.push({ key: k, status: null }); }
       }
       // The round's bundle copy holds the description and AC text that round tested; unreadable is "changed", said as a gap.
-      let changed = true;
-      try { changed = acceptanceChanged(tf.fields, readJson(resolve(root, String(since.record.bundle)))); }
+      // It also holds the operator's earlier "not deployed on purpose" decisions, which this round's deploy keeps.
+      let changed = true, excluded = [];
+      try {
+        const prev = readJson(resolve(root, String(since.record.bundle)));
+        changed = acceptanceChanged(tf.fields, prev);
+        excluded = Array.isArray(prev.deploy?.excluded) ? prev.deploy.excluded : [];
+      }
       catch { gaps.push(gap("delta.acceptance", "unreadable", `the round's bundle copy ${String(since.record.bundle).slice(0, 120)} could not be read: acceptance treated as changed`)); }
       const rel = relative(root, since.path);
       delta = { since: !rel.startsWith("..") && !isAbsolute(rel) ? rel.split(sep).join("/") : since.path, closed_at: since.record.closedAt,
-        comments: kept.fields?.comment?.comments?.length ?? 0, acceptance_changed: changed, bug_status: bugStatus };
+        comments: kept.fields?.comment?.comments?.length ?? 0, acceptance_changed: changed, bug_status: bugStatus, excluded };
     }
 
     if (HOST?.run.pending.length) throw new NeedsFetch(); // the run folder goes in the catch below
@@ -451,11 +456,25 @@ function mergeChangeCmd() {
   out({ status: "merged", parts: names.length, prs: merged.prs.length });
 }
 
+// The operator's decision that a PR is not deployed on purpose (`--exclude <ref> --reason <text>`, repeatable). It is
+// kept in deploy.json (and so in the bundle's `deploy.excluded[]`); a later deploy keeps the earlier decisions — in
+// the same run folder from its deploy.json, and on a round-N delta read from the round's bundle copy (prepare.json
+// `delta.excluded`): a fresh run folder has no deploy.json, and the excluded PR read NOT DEPLOYED again (VCST-7005).
+function exclusions(refs, earlier) {
+  const { errors, excluded } = excludeArgs(argv, refs);
+  if (errors.length) usage(errors.join("; "));
+  return mergeExcluded(earlier ?? [], excluded);
+}
+
 function deploy() {
   const prep = readJson(prepPath());
-  const d = checkDeployment({ root, key: prep.ticket, prs: prep.prs, env: prep.env ?? null, since: prep.fetched_at ?? null });
-  writeJson(join(prep.run_dir, OUT_FILES.deploy), d);
-  out({ status: "deploy-checked", chain_deployed: d.chain_deployed, blockers: d.blockers });
+  const file = join(prep.run_dir, OUT_FILES.deploy);
+  let earlier = [];
+  if (existsSync(file)) { try { earlier = readJson(file).excluded ?? []; } catch { earlier = []; } }
+  const excluded = exclusions(prep.prs.map((p) => p.ref), mergeExcluded(prep.delta?.excluded ?? [], earlier));
+  const d = checkDeployment({ root, key: prep.ticket, prs: prep.prs, env: prep.env ?? null, since: prep.fetched_at ?? null, excluded });
+  writeJson(file, d);
+  out({ status: "deploy-checked", chain_deployed: d.chain_deployed, blockers: d.blockers, excluded: d.excluded });
 }
 
 function known() {
@@ -546,8 +565,9 @@ function redeploy() {
   // Likewise `fields` (2026-10-14): empty values, so an old bundle validates and floors.mjs reads them as doubt.
   b.fields ??= { summary: "", type: null, status: null, priority: null, components: [], labels: [], fix_versions: [], description: "", acceptance: "" };
   // Script values only: compose took repo, number, state, merged and gap from prepare, never from an agent.
+  const excluded = exclusions(b.change.prs.map((p) => `${p.repo}#${p.number}`), b.deploy?.excluded);
   const d = checkDeployment({ root, key, prs: b.change.prs.map((p) => ({ ref: `${p.repo}#${p.number}`, number: p.number, state: p.state, merged: p.merged,
-    context_only: p.context_only, gap: p.gap })), env: resolveTestEnv(root), since: started });
+    context_only: p.context_only, gap: p.gap })), env: resolveTestEnv(root), since: started, excluded });
   const byRef = new Map(d.prs.map((r) => [r.ref, r]));
   for (const p of b.change.prs) {
     const r = byRef.get(`${p.repo}#${p.number}`);
@@ -555,10 +575,11 @@ function redeploy() {
   }
   b.change.chain_deployed = d.chain_deployed;
   b.blockers = [...b.blockers.filter((l) => !/^(NOT DEPLOYED|DEPLOYMENT UNKNOWN): /.test(l)), ...d.blockers];
+  if (d.excluded.length) b.deploy = { excluded: d.excluded };
   const errors = validateDef(b, SCHEMA, "bundle");
   if (errors.length) { out({ status: "schema-failed", errors }); process.exit(2); }
   writeJson(bp, b);
-  out({ status: "redeployed", bundle_path: bp, chain_deployed: d.chain_deployed, blockers: d.blockers });
+  out({ status: "redeployed", bundle_path: bp, chain_deployed: d.chain_deployed, blockers: d.blockers, excluded: d.excluded });
 }
 
 const commands = { prepare, attach, save, "merge-change": mergeChangeCmd, deploy, known, compose: composeCmd, check, finish, abort, redeploy };

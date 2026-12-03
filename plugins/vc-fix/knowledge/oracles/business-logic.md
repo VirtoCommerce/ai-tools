@@ -499,7 +499,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Source:** ASP.NET Core Identity (release/10.0) `SignInManager.PasskeySignInAsync` runs `PreSignInCheck` but never `ResetLockout`; the counter is reset only by `CheckPasswordSignInAsync` (password success) and `DoTwoFactorSignInAsync` (second-factor success).
 - **Source:** KB-CA7DBAD0 — passkey success leaves the counter unchanged; a temporarily or admin-locked account is refused for passkey (user_is_temporary_locked_out / user_is_locked_out).
 - **Trust:** DECLARED
-- **Lifecycle:** SUSPECT — [case] BSM-068 failed in REG-2026-10-27-SR-SWEEP
+- **Lifecycle:** SUSPECT — [bug] VCST-6527 (MFA-010 in REG-2026-12-02-1615). Earlier, separate and unfiled: BSM-068 failed in REG-2026-10-27-SR-SWEEP
 
 ### BL-AUTH-004: Returning vs new customer defaults `[P2-ux]`
 - **Rule:** Shipping-address pre-fill at checkout is **config-gated and off by default.** The store's shipping-address policy setting has exactly two values — a disabled value (the **default**) and a previous-order value. Only under the previous-order value does checkout pre-fill the shipping address, and it then copies the **shipping (or billing-and-shipping) address of the customer's most recent order** — not the customer's saved address book — and only when the cart's shipment has **no** delivery address yet. Under the disabled value a returning customer sees **no** pre-filled shipping address, exactly like a first-time customer, and must select one; that is by design, not a defect. A new customer (first order) always sees empty address forms and no saved payment methods. Saved payment methods are a separate per-customer store of tokenized cards, offered only by card processors that support saving, and are **not** governed by the shipping-address policy. In every configuration the system must not show addresses or payment methods belonging to another account, even if the email was reused across organizations.
@@ -1977,6 +1977,17 @@ Transport-layer invariants for the xAPI GraphQL endpoint at `{BACK_URL}/graphql`
 - **Source:** VCST-5369 (Done) — fixed Place Order blocked on Review in multistep checkout with an AllowCartPayment method.
 - **Trust:** DECLARED
 
+### BL-PAY-005: api/payment enforces payment:read / payment:update, globally or per store; a caller without the permission for the store gets 403 `[P0-security]`
+- **Rule:** The payment REST API (`api/payment`) is permission-gated, not merely authenticated. Two permissions exist, `payment:read` (view payment methods) and `payment:update` (create and update payment methods and their settings); each can be granted globally or scoped to selected stores (StoreSelectedScope), and scopes from all of a user's roles combine. A user without the permission for the store concerned gets 403 and nothing is saved. Read operations (search, get by id, list of method types) require `payment:read`; the write (PUT) requires `payment:update` for the store named in the request AND, when it differs, for the store of the already-saved record, so a store-scoped user cannot move another store's method into their own store (403, record unchanged). A store-scoped user must name an allowed store in search (search without storeId is 403) and cannot list method types (403). A global grant reaches every store; Administrator is unaffected. Saving a payment method in the back office is gated on `payment:update`, not `store:update`.
+- **Verify:** API matrix: regression/suites/Backend/api/049-platform-api.csv API-058..API-063 (no permission, global, store-scoped, search/types/unknown id, cross-store PUT, permission registration) plus regression/suites/Backend/store/034-store-management.csv STORE-070/071 (back-office list and Save gate).
+- **Violation signal:** A user without the permission for the store gets 200 on search, get by id, types or PUT, or sees gateway settings. A store-scoped user reads or writes another store, searches without a storeId, lists types, or moves another store's method into their own store via PUT. Save is offered according to store:update instead of payment:update.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Source:** VCST-7086 description — a non-admin PUT to `api/payment` is expected to get 403; the endpoint must not be open to every authenticated user.
+- **Source:** VCST-7086 (Done) implementation comment — new permissions payment:read / payment:update with StoreSelectedScope (replacing the description's store:* proposal); per-endpoint checks; PUT checks the incoming and the saved store; the admin detail blade uses payment:update; upgrade note for non-admin users who manage payment methods.
+- **Source:** VCST-7086 verification comments — no-permission user 403 on types/search/get/PUT; global grant 200; store-scoped user 200 in its own store and 403 on another store, on search without storeId, on types and on the cross-store PUT.
+- **Source:** VirtoCommerce/vc-module-payment#86 (dev) and #87 (support/3.1000); released in 3.1015.0, 3.1010.2, 3.1004.1, 3.1000.1.
+- **Trust:** DECLARED
+
 ---
 
 ## Domain 19: White Labeling (BL-WL)
@@ -2879,7 +2890,7 @@ ticket or a docs page disputes (`status`).
 | UI Display & Layout Stability | BL-UI-001–007 | 7 | 0 | 2 | 5 | 5 | 5 |
 | GraphQL xAPI Contract | BL-GQL-001–005 | 5 | 2 | 2 | 1 | 3 | 5 |
 | Loyalty & Mixed Cart | BL-LOY-001–020 | 19 | 10 | 7 | 2 | 10 | 0 |
-| Payment Processors | BL-PAY-001–004 | 3 | 3 | 0 | 0 | 2 | 0 |
+| Payment Processors | BL-PAY-001–005 | 4 | 4 | 0 | 0 | 3 | 0 |
 | White Labeling | BL-WL-001–006 | 6 | 0 | 2 | 4 | 4 | 1 |
 | Sales Rep | BL-SR-001–032 | 32 | 3 | 18 | 11 | 6 | 11 |
 | Accessibility | BL-A11Y-001–004 | 4 | 0 | 4 | 0 | 4 | 4 |
@@ -2892,4 +2903,4 @@ ticket or a docs page disputes (`status`).
 | Returns | — | 0 | 0 | 0 | 0 | 0 | 0 |
 | Punchout | BL-PUNCHOUT-001–009 | 9 | 5 | 3 | 1 | 9 | 0 |
 | Site Builder | BL-SB-001–006 | 6 | 3 | 3 | 0 | 6 | 1 |
-| **Total** | | **256** | **80** | **137** | **39** | **148** | **89** |
+| **Total** | | **257** | **81** | **137** | **39** | **149** | **89** |

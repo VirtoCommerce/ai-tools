@@ -52,7 +52,7 @@
       "properties": { "kind": { "enum": ["module", "platform", "theme"] }, "id": { "type": ["string", "null"] }, "version": { "type": ["string", "null"] } } },
     "prBundle": { "allOf": [ { "$ref": "#/$defs/prAgent" },
       { "type": "object", "required": ["artifact", "deployed", "deployed_reason", "context_only"],
-        "properties": { "artifact": { "$ref": "#/$defs/artifact" }, "deployed": { "enum": ["YES", "NO", "UNKNOWN"] },
+        "properties": { "artifact": { "$ref": "#/$defs/artifact" }, "deployed": { "enum": ["YES", "NO", "UNKNOWN", "EXCLUDED"] },
           "deployed_reason": { "$ref": "#/$defs/text" }, "context_only": { "type": "boolean" }, "found_via": { "$ref": "#/$defs/text" },
           "added": { "$ref": "#/$defs/strings" } } } ] },
     "hidden": { "type": "object", "additionalProperties": false, "required": ["pr", "item", "answer"],
@@ -114,6 +114,10 @@
             "ac_to_diff": { "type": "array", "items": { "$ref": "#/$defs/acTrace" } }, "diff_to_ac": { "type": "array", "items": { "$ref": "#/$defs/diffTrace" } },
             "hidden_behaviour": { "type": "array", "items": { "$ref": "#/$defs/hidden" } } } },
         "known": { "$ref": "#/$defs/known" }, "gaps": { "$ref": "#/$defs/gaps" }, "questions": { "$ref": "#/$defs/questions" },
-        "embedded_instructions": { "$ref": "#/$defs/sourcedList" }, "blockers": { "$ref": "#/$defs/strings" } } }
+        "embedded_instructions": { "$ref": "#/$defs/sourcedList" }, "blockers": { "$ref": "#/$defs/strings" },
+        "deploy": { "type": "object", "additionalProperties": false, "required": ["excluded"],
+          "description": "the operator's decisions (cli.mjs deploy/redeploy --exclude): a PR not deployed on purpose — its change.prs entry reads EXCLUDED, it is in no blocker; absent when there is none",
+          "properties": { "excluded": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["pr", "reason", "at"],
+            "properties": { "pr": { "type": "string", "pattern": "^[^/ ]+/[^/ #]+#[0-9]+$" }, "reason": { "$ref": "#/$defs/text" }, "at": { "$ref": "#/$defs/text" } } } } } } } }
   }
 }

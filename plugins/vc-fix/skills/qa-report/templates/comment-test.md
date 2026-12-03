@@ -6,6 +6,9 @@ trim: "[QUESTIONS, SUGGESTED, BUGS]"
 ---
 > [!{{ALERT}}] **{{ICON}} {{HEADLINE}}**
 > {{LEDE}}
+{{?OPERATOR_LINE}}
+> {{OPERATOR_LINE}}
+{{/OPERATOR_LINE}}
 
 Tested on {{ENV}} · {{DATE}} · {{BUILD}} · {{TOTAL}} checks: {{PASSED}} passed, {{FAILED}} failed, {{BLOCKED}} blocked
 {{?AS_USER}}
