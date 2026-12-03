@@ -36,7 +36,7 @@ Post-MVP. The Post-MVP blocks are independent and are taken by priority.
 |---|---|---|
 | Settings file | filled in by hand: VU groups, shares, thresholds, environment | a questionnaire for the client; suggested figures from statistics, if access is granted |
 | Script update | the agent walks the VU groups' scenarios in the browser, compares the requests with the script, opens a PR | a new VU group from a text description; a script from scratch for a client |
-| Environment preparation | one command: readiness check (version, accounts, index, stock, orders), restock, cleanup of the previous run's orders, GO / NO-GO summary | rollback to the golden snapshot via a DB copy; environment preparation on client projects |
+| Environment preparation | one command: readiness check (version, accounts, index, stock, orders), cleanup of the previous run's orders, clearing the pool's carts, stock restored from the golden Inventory ZIP (restock to target until that ZIP exists), product reindex, GO / NO-GO summary | an exact rollback via a DB copy where DB access exists; environment preparation on client projects |
 | Launch | launching the workflow in GitHub Actions, monitoring, recording in the history; profiles `smoke` and `sprint-closed` | profiles `sprint-open`, `stress`, `soak`, `spike`; CI templates for clients (GitHub Actions, Azure DevOps) |
 | Report | verdict by thresholds, delta to past runs of the same profile, errors by signature, a comment on the sprint task | App Insights data; accounting for run-to-run variance; history at the client |
 
@@ -65,12 +65,12 @@ materials.
 | Plugin skeleton, settings file, link to `vc-init` | 8 | by analogy with `vc-frontend`: manifest, profile, documentation |
 | Thresholds and the run summary in k6 (VCST-6058, VCST-6059) | 12 | two harness changes and a smoke check |
 | Script check: walking the scenarios, comparison, PR | 24 | the largest part: browser, parsing requests and variables |
-| Environment preparation: readiness check, stock, order cleanup | 18 | platform API; waiting for background jobs after order cleanup |
+| Environment preparation: readiness check, order and cart cleanup, Inventory restore from the golden ZIP, reindex | 26 | platform API; waiting for the stock-release jobs after order cleanup and for the restore and the reindex |
 | CI launch and run registration | 8 | including the `vc-init` bridge change for launching the workflow |
 | Report: verdict, delta, errors, publication | 24 | model — the manual Sprint 26-18 analysis (VCST-5896) |
 | History and migrating past runs from ES | 8 | the statistics already sit in the `<index>__statistic` indices |
 | Debugging on real runs | 12 | two full 2.5 h runs and smoke runs |
-| **Total** | **114** | **+30 % ≈ 150 h (≈19 person-days)** |
+| **Total** | **122** | **+30 % ≈ 159 h (≈20 person-days)** |
 
 The 2026-12-03 review added work that is not in the table's rows (three bridge tools, harness changes
 beyond 6058/6059, the environment's env, the ES export, signatures from the log). Reserve or re-estimate — §10,
@@ -183,11 +183,11 @@ must be rotated in both (who does it — §10, question 8).
 | `/loadtest <profile>` | the whole workflow in one command: `/loadtest-script` → `/loadtest-stand` → `/loadtest-run` → `/loadtest-report`. Before each step it prints which skill it is launching. Environment fixes and the repeat check happen inside `/loadtest-stand`; the chain stops only if the repeat check also gave NO-GO. Each step can also be run on its own. The usual call is `/loadtest sprint` (§6.1) | MVP | only what is decided in the individual steps |
 | `/loadtest-init` | fills in the settings file. The technical part: the `loadtest` block in `project-profile.json` through `vc-init`'s `profile-set.mjs` (after the `MERGEABLE` change, §2.4), the environment's env and the account for the browser walk through `/project-init`, an access check (§8). The load model (`model.json`): if groups, shares and thresholds are known, they are entered by hand (MVP, our environment); if not — client questionnaire + telemetry, 3 model variants: expected / best / worst (Post-MVP, §4.2) | MVP + Post-MVP (questionnaire) | which environment, CI, where to keep reports; target load, growth factor, SLO |
 | `/loadtest-script` | bring the existing script up to date (MVP) or build one from scratch / add a group from a description (Post-MVP) (§4) | MVP + Post-MVP | which journey a new operation belongs to |
-| `/loadtest-stand` | `check` — readiness check and go/no-go, restock, cleanup of the previous run's orders (MVP); `golden`/`reset` — golden snapshot and rollback (Post-MVP) (§5) | MVP + Post-MVP | — |
+| `/loadtest-stand` | `check` — readiness check and go/no-go, order and cart cleanup, stock restored from the golden Inventory ZIP, product reindex; `golden` — create that ZIP once (MVP); `reset --db` — exact rollback via a DB copy where DB access exists (Post-MVP) (§5) | MVP + Post-MVP | — |
 | `/loadtest-run` | launch CI, wait, register the run (§6) | MVP | — |
 | `/loadtest-report` | verdict, delta to history, errors, publication (MVP); App Insights and accounting for variance (Post-MVP) (§7) | MVP + Post-MVP | whether a change counts as a regression |
 
-Post-MVP arguments: `/loadtest-stand reset` (rollback to the golden snapshot), `/loadtest-run stress|spike|soak`
+Post-MVP arguments: `/loadtest-stand reset --db` (exact rollback via a DB copy), `/loadtest-run stress|spike|soak`
 (profiles, §6.1), `/loadtest-script new` (a new group from a description); the client questionnaire is a mode of `/loadtest-init` that
 turns on by itself when there is no load model yet (there is no separate `/loadtest-model` command **[decided]**);
 App Insights data is added to the report by the same `/loadtest-report` command.
@@ -342,37 +342,45 @@ and to App Insights.
 
 ## 5. `/loadtest-stand`: the same data before every run
 
-**Checked in the module code:** Backup & Restore (`vc-module-backup-restore`) on restore only
-**adds and updates** records, and deletes nothing. Orders, carts and users created by the
-run remain after a restore; stock is restored (the inventory rows are overwritten). Carts are not in the
-backup at all (`vc-module-cart` does not implement `IImportSupport`). After a successful restore
-the module **deletes the ZIP** it restored from. The search index has to be rebuilt: the import runs with
-events suppressed.
+**Checked in the module code** (`vc-module-backup-restore` 3.1009.0, platform 3.1108.0, order 3.1024.0):
 
-Hence two mechanisms:
+- Restore **adds and updates** records and deletes nothing; no option clears data first. Orders created by a run
+  survive a restore; stock rows are overwritten with the absolute values from the ZIP.
+- A restore can be limited to chosen modules (`Modules[]` in the import request; the security, settings,
+  dynamic-property and binary-data sections can be switched off), so an **Inventory-only** backup and restore works.
+- Restore runs with events suppressed: no index updates, no reservations, no notifications. The product index
+  has to be rebuilt afterwards.
+- The ZIP is deleted after a restore **only when it finished with zero errors**; a partial failure keeps it.
+- Not in any backup: carts (`vc-module-cart`, `x-cart`), search and browsing history (`x-recommend`:
+  `SearchQuery`, `HistoricalEvents`), push messages, customer reviews, loyalty.
+- The stock-release job after an order deletion goes through the platform's engine-agnostic background-job
+  facade (Hangfire or RabbitMQ), and has no REST surface to wait on.
 
-| | Reset at the DB level | Reset through the API |
+**The main reset — Backup & Restore plus API cleanup [decided 2026-12-03].** It needs no DB access, so it works
+the same on our environment, on Virto Cloud (which offers no self-service DB copy, §10, question 3) and on a
+client's own servers. It is in the MVP. A DB copy is an optional exact mode where DB access exists (Post-MVP).
+
+| | Backup & Restore + API (main, MVP) | DB copy (optional, Post-MVP) |
 |---|---|---|
-| How | the `golden` reference DB → a copy into the working one (Azure SQL `db copy`), switch the connection string, restart, full reindex, Redis flush | delete what the run created (orders by tag/time, carts, users) → wait for Hangfire (reservation release) → restore Inventory/Pricing from the golden ZIP → reindex |
-| Precision | full: the same orders, reservations, counters | approximate: order numbers, history and logs do not come back |
-| Needs | Azure RBAC: SQL Server Contributor or equivalent | platform permissions `order:delete`, `platform:backuprestore:*`, `search:index:rebuild` |
-| For whom | our environment; a client with their own Azure subscription | a client on Virto Cloud (Entra-only DB; the client most likely has no access to Azure SQL) |
+| How | delete the run's orders → wait for the stock release → clear the pool's carts → restore Inventory from the golden ZIP → reindex products → `check` (§5.1) | the `golden` reference DB → a copy into the working one (Azure SQL `db copy`), switch the connection string, restart, full reindex, Redis flush |
+| Exact | orders, stock, carts | everything |
+| Keeps growing | search history and recently browsed (`x-recommend`, no API, not in backup), OpenIddict tokens (pruned only when expired), operation log, notification messages, reservation transactions, sign-in log, soft-deleted carts, order numbers | nothing |
+| Needs | the environment's admin account: `order:delete`, `cart:delete`, `platform:backuprestore:backup`/`restore`, asset upload, `search:index:rebuild` | DB access: Azure RBAC (SQL Server Contributor or equivalent), or the hosting team |
 
-`golden` — the golden snapshot is created once: seeding through the API (our seeders) or sample data → a Backup ZIP with
-its password in `vc-secrets` → a copy of the ZIP is kept outside the environment. `reset` writes a **reset id** into the run
-metadata: only runs with the same golden snapshot can be compared.
+**Does the growth matter?** `GetSearchHistory` reads the user's `SearchQuery` rows, which every `SaveSearchQuery`
+adds to and nothing removes, so in theory it slows down run after run. Over a year of runs in ES (§7.6) it did
+not: its median stays 5–10 ms above `GetMenu`, the lightest operation, in December 2025 and in October 2026 alike.
+The report still shows "runs since golden", and the residue list is a caveat in every report.
+
+**The golden snapshot in the MVP** is an Inventory-only ZIP: `/loadtest-stand golden` makes it once from a known-good
+stock state (`POST api/platform/export` with `Modules: ["VirtoCommerce.Inventory"]`), its password goes to
+`vc-secrets`, and a copy of the ZIP is kept outside the environment (the restore deletes the one it used). The reset
+id in the run metadata names that ZIP (§6.1): only runs with the same golden snapshot are compared. A new ZIP
+(a catalog change, new warehouses) starts a new line.
 
 `check` (go/no-go, formerly VCST-6065): module versions; the order count (`take=0`); stock for each
 SKU the scenarios buy, with headroom for the profile; the account pool; restore errors = 0; the index is
-ready, search counters match; an App Insights sample (§7.3). The output is a decision, not a dump.
-
-**MVP and Post-MVP.** The MVP includes `check` without the restore and App Insights items, plus two fixes
-the agent makes itself if `check` found the problems: restocking the SKUs the scenarios
-buy, and deleting the orders created by the previous run (`order:delete`, then waiting for the background
-reservation-release jobs). After the fixes — a repeat `check`, and the launch only on GO.
-This is an approximate reset: order numbers and logs do not come back, but the two sources of non-comparability
-found in 26-18 (an empty warehouse and accumulated orders) are closed. An exact rollback to the golden snapshot via a DB
-copy (`golden`/`reset`) is Post-MVP: it needs access to Azure SQL (VCST-6071).
+ready, search counters match; an App Insights sample (§7.3, Post-MVP). The output is a decision, not a dump.
 
 ### 5.1 `check` and the fixes in the MVP: rules
 
@@ -412,7 +420,21 @@ Checked in the harness (`lib/utils.js`, `reorder.js`, `browse-and-buy.js`) and i
   for which accounts, on which environment. A standing permission — §10, question 9. Orders are deleted one
   id at a time: a batch request continues past a refusal on one id and returns 403 at the end. Deleting
   an id that is already gone again is safe.
-- **Which SKUs and how many.** The scenarios have no fixed SKU set: a product is picked at random from the
+- **Carts: clear, do not delete.** A cart is reused: `CreateOrderFromCart` empties it and the next iteration fills it
+  again. Deleting a cart is a soft delete (`DELETE api/carts?ids=`), and the next run would then take the
+  "create cart" path, which changes the load mix. So for each pool account the plugin finds its default and
+  saved-for-later carts and removes their items (`DELETE api/carts/{id}/items`). Soft-deleted carts are only purged
+  by `DeleteObsoleteCartsJob`, which is off by default (`Cart.EnableDeleteObsoleteCarts`); the setting goes into the
+  run metadata.
+- **Stock: restore from the golden ZIP.** After the orders are deleted and their stock has come back (above), the
+  plugin uploads the golden Inventory ZIP (`POST api/assets?folderUrl=backups`, or `&url=` with a link so the server
+  fetches it, which avoids the request-size cap on Virto Cloud), reads its manifest
+  (`GET api/platform/export/manifest/load`) and starts `POST api/platform/import` with `Modules: ["VirtoCommerce.Inventory"]`
+  and the other sections off. It waits until the ZIP is gone from `backups/` (deleted only on a clean restore) and
+  the push notification reports no errors; push notifications live in memory per instance, so the ZIP is the signal
+  that does not depend on which instance answers. The restore is absolute, so a repeat is safe. Order matters:
+  restoring before the deleted orders' stock has come back would let a late release add on top.
+- **Which SKUs and how many — the fallback until a golden ZIP exists.** The scenarios have no fixed SKU set: a product is picked at random from the
   first page (16 items) of a search by category or by a word from `Utils.getKeywords()`, with an "in
   stock" filter, 1 item per line, 40 lines per order. A product that runs out is replaced by the next one, so the
   set grows during the run. So all stock-tracked products of the environment's catalog (`CatalogId` from the
@@ -426,11 +448,10 @@ Checked in the harness (`lib/utils.js`, `reorder.js`, `browse-and-buy.js`) and i
   the deletion they exist nowhere else. A run that had out-of-stock errors is not taken into account:
   its sales are understated. While there is no history (the first run), the target = `stockFloor`. The harness silently
   skips an unavailable product (`add-items.js`), so an empty warehouse is visible only here.
-- **Index.** No indexing job is running, and a search for each word from `getKeywords()` returns
-  products. The scenarios search with an "in stock" filter, and the in-stock flag in the index is updated after stock is
-  written only if event-based indexing is running on the environment. So after the restock `check`
-  compares, on a sample of SKUs, availability from xAPI with stock from REST. If they differ — a reindex of the
-  changed products through the search API (the environment's admin has the rights); if that does not help — NO-GO.
+- **Index.** A restore suppresses events, so after it the plugin always rebuilds the product index through the
+  search API and waits until no indexing job is running (after a restock-to-target it does so only if the check
+  below fails). Then a search for each word from `getKeywords()` must return products, and on a sample of SKUs
+  availability from xAPI must match stock from REST; if it does not — NO-GO.
 - **Versions.** Not compared with expected ones: updating the environment to the sprint build stays, as it is
   today, outside the plugin (6064 is Post-MVP). `check` records the platform and module versions
   (`/api/platform/diagnostics/systeminfo`) for `run.json` and the report.
@@ -550,8 +571,8 @@ the report says so: "nothing to compare with, this is a new baseline".
 
 How the labels are filled in the MVP **[proposal]**:
 - the profile and settings file versions are hashes (§2.4), not manual numbers;
-- there is no golden snapshot in the MVP, so instead of a reset id `api-clean-v<N>` is written, where N is the version of the §5.1 rules.
-  The rules changed — a new line;
+- the MVP's golden snapshot is the Inventory-only ZIP (§5), so the reset id is `api-inv-<ZIP hash>-v<N>`, where N is the version of
+  the §5.1 rules; until that ZIP exists it is `api-clean-v<N>`. A new ZIP or changed rules — a new line;
 - the harness sha and the generator's location are not part of the key, but are written into `run.json` and shown in the report. Changing
   the script's documents every sprint is exactly the product change we are measuring; if the sha
   were part of the key, every sprint would start a new line;
@@ -745,6 +766,8 @@ run, 51 VUs. ES p95 values cover the whole run, ramp-up included.
 | Dropped connections (status 0) and 502 Bad Gateway: up to 127 per run | e.g. 3.1001.0 (18), 3.1061.0 (26), 3.1076.0 (127) | infrastructure or network class; a run with many of them is a poor baseline |
 | Out-of-stock order errors | only 3.1071.0 (26-18, 18 errors) | the environment-data class (§5.1, §10, question 1) |
 | Completed orders fell to 114 with no order errors | 3.1076.0 (26-19) | the completed-orders rule (§7.4a) |
+| The median of `GetMenu`, the lightest operation, sits either at about 20 ms or at about 100 ms from run to run, and every operation shifts with it | e.g. 3.1071.0 (18 ms) vs 3.1064.0 (102 ms) | a run-wide offset, most likely where the load generator ran; the generator's location goes into `run.json` (§6), and the report shows the `GetMenu` median as a sanity line |
+| `GetSearchHistory` stays 5–10 ms above `GetMenu` from December 2025 to October 2026 | all sprint runs | the search-history growth the API reset cannot clean has not shown in timings (§5) |
 
 ## 8. Access
 
@@ -753,7 +776,7 @@ run, 51 VUs. ES p95 values cover the whole run, ramp-up included.
 | Harness repository (read/PR) | script, CI templates | `VirtoCommerce/vc-loadtests` | their repository |
 | Frontend repository (read) | operation inventory | `vc-frontend` | their fork |
 | CI: launching and reading runs | `/loadtest-run` | GitHub Actions | GitHub Actions or Azure DevOps |
-| Platform: the environment's admin account | `check`, API reset, versions | available | `order:delete`, `platform:backuprestore:*`, `search:index:rebuild` |
+| Platform: the environment's admin account | `check`, API reset, versions | available | `order:delete`, `cart:delete`, `platform:backuprestore:*`, asset upload, `search:index:rebuild` |
 | Azure SQL (optional) | DB-level reset | needed (VCST-6071) | SQL Server Contributor or through the Virto Cloud team |
 | App Insights + Azure Monitor (read) | model, coverage, report | needed (VCST-6071) | Monitoring Reader + access to App Insights |
 | Tracker | publication | Jira available; Confluence not confirmed (§10, question 14) | their tracker |
@@ -772,7 +795,7 @@ SQL role is not enough: switching the connection string, the restart and the Red
 |---|---|---|
 | Script freshness | HAR by hand; covers what was clicked through | sources + walk + schema + traffic weighting; a PR before the run |
 | Script from scratch | no tool | questionnaire → model → script → calibration |
-| Environment data | drifts, runs are not comparable | MVP: go/no-go, restock, order cleanup, the `api-clean-v<N>` label; Post-MVP: golden snapshot and reset id |
+| Environment data | drifts, runs are not comparable | MVP: go/no-go, order and cart cleanup, stock restored from the golden Inventory ZIP, reset id; Post-MVP: an exact DB-copy rollback where DB access exists |
 | Verdict | none | thresholds in k6 + a verdict in the report |
 | Analysis | by hand in Grafana, including the dashboard comparing runs per request | the same comparison is assembled automatically and lands in the report; plus trend, noise band, error signatures, App Insights |
 | History | ES indices with no link to sprints | a run registry in git |
@@ -794,8 +817,8 @@ SQL role is not enough: switching the connection string, the restart and the Red
 - The MVP depends on two outside reviews: the harness changes (§10, question 8) and the bridge tool in `vc-init`
   (§10, question 10). Both sit on the critical path ahead of the report and the launch.
 - Switching to the open model resets comparability with the history — a new baseline is needed.
-- An API reset for a client on Virto Cloud is imprecise; an exact reset depends on DB access.
-- Traffic coverage is impossible if App Insights does not see GraphQL operation names.
+- The reset without DB access leaves some tables growing (search and browsing history, tokens, logs, §5); a fully exact reset needs DB access.
+- Traffic coverage depends on App Insights; the operation names are there (§10, question 2), the access is not yet (VCST-6071).
 - The quality of a "from scratch" model without the client's telemetry is an estimate; calibration will not fix it.
 
 ## 10. Open questions
@@ -842,8 +865,13 @@ on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided 
      `VirtoCommerce.Xapi` versions. Not yet seen on `vcptcore-loadtest` itself: the first KQL query after
      VCST-6071 grants access confirms it (`requests | where name startswith "POST graphql/"`).
    Traffic-weighted coverage (§4.1, step 5) is therefore possible.
-3. Does Virto Cloud offer DB snapshots/cloning as a service for clients? If not, that is
-   a product opportunity.
+3. **How to reset an environment without DB access — [decided 2026-12-03].** Virto Cloud offers no
+   self-service DB snapshot or copy (neither the portal nor the `vc-build` cloud commands `CloudInit`, `CloudUp`,
+   `CloudDeploy`, `CloudDown`, `CloudEnvRestart`, `CloudEnvList`), and some clients host the platform on their own
+   servers. So the main reset is Backup & Restore plus API cleanup (§5), for every client and for our environment;
+   it moves into the MVP. A DB copy stays an optional exact mode where DB access exists (Post-MVP). Open for the
+   owner: each created order sends a real email (`Order.SendOrderNotifications`, on by default) to the
+   `yopmail.com` test accounts; turning it off on the load-test environment is a settings change for the owner to approve.
 4. Do we run `sprint-closed` and `sprint-open` in the same sprint (≈5 h of environment time + reset) or alternate them?
    After how many sprints do we decide whether to keep both (§6.1)?
 5. Where do we keep the run history and reports beyond the comment on the sprint task (Confluence,
@@ -876,7 +904,7 @@ on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided 
 11. **Environment.** Is `vcptcore-loadtest` dedicated to load testing or shared? Who books it, can full
    runs be done outside the sprint window? MVP debugging needs two full 2.5 h runs; if a full
    run is possible once per sprint, the MVP will take at least two calendar sprints.
-12. **Assignees and task links.** The 114 h estimate was made for one person with Claude, while in Jira 6058/6059
+12. **Assignees and task links.** The 122 h estimate was made for one person with Claude, while in Jira 6058/6059
    are assigned to Danil and the rest to Elena, with no links and no estimates. We need an assignee per block and "blocks"
    links: harness (6058/6059) → report (6060–6062); the `vc-init` change → `/loadtest-run` (6063).
    The review added work that was not in the estimate's rows: the bridge tool, harness changes beyond
@@ -901,7 +929,8 @@ on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided 
 | History: migration from ES and the history branch | MVP | — | a new task (§7.1, §7.2) |
 | `/loadtest` — the chain and its state | MVP | — | a new task (§3) |
 | Debugging on real runs and acceptance | MVP | — | a new task; the §11a criteria |
-| `/loadtest-stand golden/reset`, env-update | Post-MVP | 6066, 6064 | rollback via a DB copy; client environments |
+| `/loadtest-stand golden` + Inventory restore | MVP | 6065 | §5: golden Inventory ZIP, restore through the API, reindex |
+| `/loadtest-stand reset --db`, env-update | Post-MVP | 6066, 6064 | exact rollback via a DB copy where DB access exists; client environments |
 | App Insights, trend and variance | Post-MVP | 6069 | §7.3, §7.4 |
 | Questionnaire in `/loadtest-init`, script from scratch | Post-MVP | — | new tasks |
 | SLO, scope, access | Post-MVP / now | 6068, 6067, 6071 | file 6071 now: the DB reset and App Insights depend on it |
@@ -918,7 +947,7 @@ on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided 
    - a substituted `summary.json` with one operation's p95 worse by more than `minEffect` gives DEGRADED, and with a
      breached threshold — FAIL (checked without an environment);
    - an environment with the stock of several products zeroed and with group 3 orders gives NO-GO with both
-     reasons, and GO after the fixes; a group 4 account with no orders gives a NO-GO that
+     reasons, and GO after the fixes, with sampled stock equal to the golden ZIP's values after the restore; a group 4 account with no orders gives a NO-GO that
      the fixes do not clear (§5.1).
 3. A run that failed on a threshold (k6 exit code 99) is present both in the history and in ES. Checked with a `smoke` with
    a deliberately lowered threshold on a check branch, without debug mode — without waiting for a real FAIL.
