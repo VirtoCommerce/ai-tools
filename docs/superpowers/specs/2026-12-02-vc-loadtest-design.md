@@ -1017,9 +1017,11 @@ on 2026-12-03. **Blocking the MVP start:** 13 (questions 1, 5, 8 and 10 were dec
    `loadtest` group. Review of the change, as credential-handling code with its committed tests: Claude Code
    (`/code-review`), and with no blockers the author merges it. A tagged `vc-init` release follows, before the first
    `/loadtest-run` (`docs/release-process.md`).
-11. **Environment.** Is `vcptcore-loadtest` dedicated to load testing or shared? Who books it, can full
-   runs be done outside the sprint window? MVP debugging needs two full 2.5 h runs; if a full
-   run is possible once per sprint, the MVP will take at least two calendar sprints.
+11. **Environment — [decided 2026-12-03].** `vcptcore-loadtest` is dedicated to load testing: no booking. The plugin
+   itself checks that it is free (no harness run in CI, §5.1, and no foreign traffic in the window once App Insights
+   is in, §7.3). Full runs for the MVP's debugging can go on any day, so they do not stretch the MVP over sprints.
+   This matches the data: ES has days with 2–5 runs of one build, and in the 26-19 window App Insights counted only
+   about 2 % more requests than k6 sent.
 12. **Assignees and task links.** The 126 h estimate was made for one person with Claude, while in Jira 6058/6059
    are assigned to Danil and the rest to Elena, with no links and no estimates. We need an assignee per block and "blocks"
    links: harness (6058/6059) → report (6060–6062); the `vc-init` change → `/loadtest-run` (6063).
