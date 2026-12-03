@@ -147,7 +147,7 @@ the script check (§4.1).
 | Run file format | a `schemaVersion` field in `run.json` and `summary.json`; the report does not judge an unknown version and names it | the harness and the plugin are versioned separately |
 | Local binding (path to the harness, Jira project) | the `loadtest` block in `project-profile.json` | the profile is local and in `.gitignore`; it is not part of the comparison key; no security pins live here (below) |
 | Claude's working folder | the harness clone (`outputRoot()` = it); `project-profile.json`, `.env.*`, `.mcp.json`, `test-accounts.local.json`, `config/` (lane configs from `/project-init`), `test-results/`, `.vc-loadtest/` — in the harness's `.gitignore` | the script, `model.json` and the run folders are at hand without a separate clone |
-| Run folders (history) | the harness's `loadtest-history` branch, one folder per run | pending the decision in §10, question 5; the plugin reads the history through one module, so the location can change without rework |
+| Run folders (history) | the harness's `loadtest-history` branch, one folder per run | **[decided 2026-12-03]** (§10, question 5). Only the JSON files go there; `report.html` stays a Jira attachment, because the private harness repository is already about 1.4 GB. The plugin reads the history through one module, so the location can change without rework |
 
 **The `vc-init` change (one, as a separate PR and a tagged `vc-init` release, `docs/release-process.md`).**
 The bridge's shared allowlist is not widened: `gh workflow run` in it would allow launching any workflow in any
@@ -644,7 +644,7 @@ that failed before the statistics step are missing from ES.
 
 The human-readable report goes where the team will see it. **MVP:** for us — a comment on the sprint
 task in Jira (this is how reports are published today, VCST-5700, VCST-5896); `report.html` — as an attachment,
-if k6 exported it (optional in the MVP, §7.1). A separate place for report pages and the trend (Confluence or something else) is an open question (§10, questions 5 and 14).
+if k6 exported it (optional in the MVP, §7.1). A separate place for report pages and the trend (Confluence or something else) is an open question (§10, question 14); the history itself lives in the `loadtest-history` branch (§10, question 5).
 
 How it works in the MVP:
 - The task. The `[QA testing] Load test Sprint XX-YY` tasks are created by Jira Automation. The plugin searches for the task
@@ -859,7 +859,7 @@ SQL role is not enough: switching the connection string, the restart and the Red
 ## 10. Open questions
 
 Questions 1–6 are from the first version; 7–14 came up in the review by the CTO, DevOps, DEV, Delivery and QA roles
-on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided on 2026-12-03).
+on 2026-12-03. **Blocking the MVP start:** 8, 10, 13 (questions 1 and 5 were decided on 2026-12-03).
 
 1. **Thresholds and the reference verdict — [decided 2026-12-03].**
    - Thresholds count from the pinned baseline of the line, never from the previous sprint.
@@ -911,10 +911,11 @@ on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided 
    `yopmail.com` test accounts; turning it off on the load-test environment is a settings change for the owner to approve.
 4. **`sprint-closed` and `sprint-open` in the transition — [decided 2026-12-03].** Both in the same sprint, on the
    same build, with a reset between them, for 3–5 sprints; then decide whether to keep both (§6.1).
-5. Where do we keep the run history and reports beyond the comment on the sprint task (Confluence,
-   the harness repository or something else)? The MVP delta does not work without history.
-   *Recommendation:* the `loadtest-history` branch in the harness (§2.4): no new access, history in git,
-   the location can be changed later without reworking the report.
+5. **Where the run history lives — [decided 2026-12-03].** The `loadtest-history` branch of the private harness
+   repository `VirtoCommerce/vc-loadtests` (§2.4): no new access, history in git, next to the script. Only the
+   run folder's JSON files are committed; `report.html` stays a Jira attachment (the repository is already about
+   1.4 GB). The readable report stays the comment on the sprint task. The harness owner still has to agree to the
+   branch and its rule (question 8).
 6. The k6 version in the image is unknown (`Dockerfile.k6` builds `xk6@latest`), and the compatibility of
    `xk6-output-elasticsearch` with k6 v2 has not been checked. In the MVP only `report.html` depends on it
    (§7.1). *Recommendation:* in the MVP write `k6 version` into `run.json`; pinning the image versions —
