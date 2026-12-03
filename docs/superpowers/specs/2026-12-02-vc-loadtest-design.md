@@ -171,11 +171,14 @@ what protects nothing. The bridge is credential-handling code with committed tes
 
 Reading runs (`gh run list/view/download`) and committing to `loadtest-history` (`git-gh push`) go
 through the bridge's shared allowlist — that is reading plus writing to one branch, and needs no new rights. The
-`loadtest-history` branch needs a "no force-push and no deletion" rule, but with ordinary push;
-`/loadtest-init` checks that a push goes through (§8).
+`loadtest-history` branch has a "no force-push and no deletion" rule with ordinary push allowed;
+`/loadtest-init` checks that a push goes through (§8). Branch rules for the whole repository: §10, question 8.
 
-The environment's admin password is stored in two places: in vc-secrets and in the harness's GitHub secrets. It
-must be rotated in both (who does it — §10, question 8).
+**Two accounts on the environment, not one [decided 2026-12-03].** CI only reads the platform version, so the
+harness's GitHub secrets get a separate read-only account. The admin account the plugin needs (order deletion,
+the Inventory restore, reindexing) lives only in vc-secrets. The two passwords rotate independently, and a leaked
+CI secret cannot change the environment. `/loadtest-stand check` signs in first and, on failure, stops and names
+the vc-secrets entry to update.
 
 ## 3. Commands
 
@@ -914,7 +917,7 @@ SQL role is not enough: switching the connection string, the restart and the Red
 ## 10. Open questions
 
 Questions 1–6 are from the first version; 7–14 came up in the review by the CTO, DevOps, DEV, Delivery and QA roles
-on 2026-12-03. **Blocking the MVP start:** 8, 10, 13 (questions 1 and 5 were decided on 2026-12-03).
+on 2026-12-03. **Blocking the MVP start:** 10, 13 (questions 1, 5 and 8 were decided on 2026-12-03).
 
 1. **Thresholds and the reference verdict — [decided 2026-12-03].**
    - Thresholds count from the pinned baseline of the line, never from the previous sprint.
@@ -977,15 +980,22 @@ on 2026-12-03. **Blocking the MVP start:** 8, 10, 13 (questions 1 and 5 were dec
 7. **A run on an unmerged PR branch is not official — [decided 2026-12-03].** The chain waits for the script's PR
    to be merged and runs from `main` (§3); only the debug `smoke` runs on the fix branch, before the PR is opened (§4.1, step 6). The sprint run is
    pushed back by the review time, which makes the reviewer's turnaround part of question 8.
-8. **Harness.** Who is the owner and reviewer of `VirtoCommerce/vc-loadtests`, how long is the wait for a review, and do they agree
-   to the changes in §6 (the `profile`/`runId` inputs, reading `model.json`, the artifact, `!cancelled()`,
-   `concurrency`, `timeout-minutes`, `conf.debug: false`, the one-off ES export workflow)? They go beyond
-   the text of 6058/6059 and come first on the critical path. Who reviews the agent's PR, and against what checklist?
-   This also covers the `loadtest-history` branch the plugin commits to without a PR (branch rule: no force-push and no deletion, ordinary push allowed, §2.4; the token in
-   vc-secrets needs write rights on the harness repository), and who rotates the environment's admin password, which
-   now lives in two places — vc-secrets and the harness's GitHub secrets (§2.4).
-   *Recommendation:* review checklist — a diff only in `graphql/` and `requests/`, `smoke` green, the check table in the PR
-   description; while at it, move the password of the `JmeterAccount1` accounts out of `lib/utils.js` into a secret.
+8. **Harness ownership and rules — [decided 2026-12-03].**
+   - **Owner:** Dan-BV (the main author of `VirtoCommerce/vc-loadtests`). The owner agrees to the §6 workflow changes
+     (the `profile`/`runId` inputs, reading `model.json`, the artifact, `!cancelled()`, `concurrency`,
+     `timeout-minutes`, `conf.debug: false`, the one-off ES export workflow), the `loadtest-history` branch and the
+     secrets.
+   - **Review of the agent's script PR:** the owner or a second person the owner names, whoever is first. The PR is
+     opened under the token owner's account, so the repository must let an author merge their own PR (below).
+     Checklist: the diff touches only `graphql/` and `requests/`; the debug run on the branch is green (§4.1, step 6);
+     the check table is in the PR description. The plugin never merges: the bridge tools allow no `gh pr merge`.
+   - **Branch rules** (none exist today, no CODEOWNERS either): `main` — changes only through a PR, with **no required
+     approvals**, so an author can merge their own PR after looking at it; no force-push, no deletion.
+     `loadtest-history` — no force-push, no deletion, ordinary push allowed. The history is protected; the merge is the review.
+   - **The test accounts' password** moves out of `K6_Platform/load-tests/lib/utils.js` (a literal there today) into a
+     GitHub secret, passed to k6 explicitly with `-e` (k6 runs with `--include-system-env-vars=false`) and read through
+     `__ENV`; the password is changed once afterwards, because the old one stays in the git history. Part of VCST-6059.
+   - **Two environment accounts**, a read-only one for CI and the admin one in vc-secrets only (§2.4).
 9. Confirm order cleanup in chat every time, or grant a standing permission for group 3's accounts
    on the load-test environment (§5.1)? *Recommendation:* in the MVP ask every time with one line; it takes
    a few seconds, and a mistake is irreversible.
@@ -1017,7 +1027,7 @@ on 2026-12-03. **Blocking the MVP start:** 8, 10, 13 (questions 1 and 5 were dec
 | Block | Stage | Current tasks | What to do |
 |---|---|---|---|
 | Packaging, config, storage | MVP | 6072, 6073, 6074 | fix: the `ai-tools` marketplace, dependency on `vc-init`/`vc-secrets`, not `vc-fix`; the §2.4 layout |
-| Harness: thresholds, summary, workflow inputs | MVP | 6058, 6059 | 6058: fix the AC per §10, question 1; 6059: extend to the §6 changes (`profile`, `runId`, artifact, `!cancelled()`, `concurrency`, the `phase` tag) |
+| Harness: thresholds, summary, workflow inputs | MVP | 6058, 6059 | 6058: fix the AC per §10, question 1; 6059: extend to the §6 changes (`profile`, `runId`, artifact, `!cancelled()`, `concurrency`, the `phase` tag); plus the test password into a secret, a read-only CI account and the branch rules (§10, question 8) |
 | `/loadtest-script` — checking the existing one | MVP | 6070 (partly) | reword 6070 per §4.1 |
 | `/loadtest-stand check` + stock + orders | MVP | 6065 | extend: the §5.1 rules |
 | `/loadtest-run` | MVP | 6063 | waiting and resuming (§6) |
