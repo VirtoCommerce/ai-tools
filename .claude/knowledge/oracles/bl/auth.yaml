@@ -74,7 +74,7 @@ rules:
     verified:
       date: 2026-10-15
       by: REG-2026-10-15-1115
-    suspect_reason: "[case] BSM-068 failed in REG-2026-10-27-SR-SWEEP"
+    suspect_reason: "[bug] VCST-6527 (MFA-010 in REG-2026-12-02-1615). Earlier, separate and unfiled: BSM-068 failed in REG-2026-10-27-SR-SWEEP"
   - id: BL-AUTH-004
     title: Returning vs new customer defaults
     rule: Shipping-address pre-fill at checkout is **config-gated and off by default.** The store's shipping-address policy setting has exactly two values — a disabled value (the **default**) and a previous-order value. Only under the previous-order value does checkout pre-fill the shipping address, and it then copies the **shipping (or billing-and-shipping) address of the customer's most recent order** — not the customer's saved address book — and only when the cart's shipment has **no** delivery address yet. Under the disabled value a returning customer sees **no** pre-filled shipping address, exactly like a first-time customer, and must select one; that is by design, not a defect. A new customer (first order) always sees empty address forms and no saved payment methods. Saved payment methods are a separate per-customer store of tokenized cards, offered only by card processors that support saving, and are **not** governed by the shipping-address policy. In every configuration the system must not show addresses or payment methods belonging to another account, even if the email was reused across organizations.

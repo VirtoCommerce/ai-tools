@@ -1,31 +1,22 @@
 {
-  "runId": "REG-2026-11-30-1804-R3",
+  "runId": "REG-2026-12-02-1615",
   "status": "completed",
-  "startedAt": "2026-11-30T17:04:39.000Z",
-  "selection": "121,122 --ids NXT-020,NXR-045 (VCST-7055 lifecycle fix round 2)",
+  "startedAt": "2026-12-02T15:15:49.363Z",
+  "selection": "110 --ids MFA-006,MFA-010 (VCST-6506 lifecycle, edited cases)",
   "env": "vcst",
-  "windowStart": "2026-11-30T17:04:39.000Z",
+  "windowStart": "2026-12-02T15:15:49.363Z",
   "suites": {
-    "121": {
+    "110": {
       "status": "done",
       "lane": "browser",
-      "cases": 1,
-      "description": "Next P0 Smoke (vc-frontend-next)",
+      "cases": 2,
+      "description": "MFA Sign-In API and Backoffice",
       "browser": "playwright-chrome",
-      "pass": 1,
-      "fail": 0,
-      "blocked": 0
-    },
-    "122": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 1,
-      "description": "Next Release-Merge Regression (vc-frontend-next)",
-      "browser": "playwright-chrome",
-      "pass": 1,
+      "startedAt": "2026-12-02T15:17:10.932Z",
+      "pass": 2,
       "fail": 0,
       "blocked": 0
     }
   },
-  "finishedAt": "2026-11-30T17:14:13.847Z"
+  "finishedAt": "2026-12-02T15:21:21.373Z"
 }
