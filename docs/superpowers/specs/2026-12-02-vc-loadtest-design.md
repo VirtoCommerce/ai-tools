@@ -594,7 +594,7 @@ Each run leaves four files; the plugin reads only them:
 - `summary.json` — the machine-readable k6 summary (`handleSummary`) with p50/90/95/99/max/count per
   operation and group;
 - `report.html` — the k6 web dashboard export (`K6_WEB_DASHBOARD_EXPORT`);
-- `server.json` — KQL and Azure Monitor metric results for the run window.
+- `server.json` — the App Insights run check for the window and, for DEGRADED/FAIL operations, the "why" breakdown (§7.3).
 
 Comparing N runs = "read N folders". Neither ES nor Grafana is needed for it.
 
@@ -656,47 +656,69 @@ How it works in the MVP:
   publishing; no PR is needed for it, and `main` is not touched.
 **Post-MVP:** at the client — their tracker through the `vc-init` abstraction (Jira / Azure Boards).
 
-### 7.3 App Insights in the report (Post-MVP)
+### 7.3 App Insights: only what k6 cannot see (Post-MVP) **[decided 2026-12-03]**
 
-- k6 sends `traceparent` (W3C), `User-Agent: vc-loadtest/<runId>` and `X-Load-Test-Id`. On the
-  OpenTelemetry build `traceparent` becomes `operation_Id`; on the old SDK build the platform replaces it
-  with a new id (§10, question 2). Neither build records request headers by default, so until the
-  environment is set up to record them, server-side telemetry is filtered by the run's time window. On a
-  dedicated load-test environment that is enough; on a shared one it is not, and the report says so.
-- Parameterised KQL over the run window: `requests` p50/p95/p99 and errors per operation;
-  `dependencies` by type and target (SQL, Elasticsearch, Redis, HTTP); `exceptions` by `problemId`;
-  Hangfire; Azure Monitor metrics (App Service or AKS CPU/memory, SQL DTU/CPU/log/workers).
-- **What `vcptcore-loadtest` showed (2026-12-03, the 26-19 window):**
-  - adaptive sampling keeps about one request row in 30 (15,983 rows for 471,546 requests);
-  - plain `percentile(duration, 95)` over the kept rows is badly biased toward slow requests: `SearchProducts`
-    3,357 ms, while `percentilew(duration, itemCount, 95)` gives 526 ms and k6 measured 636 ms on the client. Every
-    server-side percentile in the report is weighted by `itemCount`;
-  - rare operations leave almost nothing: `CreateOrderFromCart` (114 orders in the run) has 2 rows. Server-side
-    numbers for them are not shown, only the k6 ones;
-  - no exceptions were kept in the window while k6 counted 142 errors: the error counts and signatures stay
-    with k6 (§7.4a), and App Insights only adds the server-side breakdown;
-  - `GetMenu` takes 1–17 ms on the server against a 42 ms median at the client: the run-wide offset of §7.6 sits
-    outside the platform (network, storefront proxy, generator location).
-- **Sampling:** the classic SDK's adaptive sampling defaults to ~5 events/s per host — under
-  load it will drop most requests. All requests are counted through `sum(itemCount)`, and the report shows
-  the share of retained telemetry as a quality flag. For a load-test environment we recommend turning sampling off.
-- The task is to find what the client side cannot see: slow SQL behind a fast operation, exceptions
-  with 200 OK, DB saturation, background jobs that coincided with the run. The join method
-  `requests ⋈ dependencies` by `operation_Id` already exists in the repository (`qa-perf-measure`, repo-only
-  for now) — move it into the plugin.
+k6 is the source of truth for latency, throughput, error counts and signatures. On the load-test environment
+App Insights sees the same requests k6 sent, sampled, so its copy of those numbers adds nothing and is
+distorted (below). App Insights is used for two different jobs, against two different resources.
+
+**1. The client's production App Insights — for the load model.** Which operations production calls, in
+what shares, when the peaks are, and which frequent operations the script lacks (§4.1, step 5; the
+questionnaire, §4.2). Shares come out right through `sum(itemCount)`, so sampling hardly matters here. Done at
+onboarding and from time to time, not on every run.
+
+**2. The load-test environment's App Insights — for the report's "why".**
+
+| What | What k6 cannot see | Sampling |
+|---|---|---|
+| Where an operation's time went: SQL and Elasticsearch calls per request and their time, against the baseline run (`requests` ⋈ `dependencies` by `operation_Id`) | whether a regression is more calls or slower calls | harmless when weighted by `itemCount` |
+| Platform pods over the run, restarts, CPU and memory (`performanceCounters`) | that the run had a different number of pods (2 to 6 in 26-19) or hit the CPU ceiling | none: counters are not sampled |
+| Background jobs: execution time and queue latency (`customMetrics` `VirtoCommerce.BackgroundJobs.*`) | heavy jobs that coincided with the run | none: pre-aggregated |
+| Server exceptions, including those behind 200 OK (`exceptions` by `problemId`) | an error the server swallowed | **heavy**: none were kept in the 26-19 window (§10, question 15) |
+| Profiler traces for the operation in question | the code path that costs the time; this is what the hand-off to `/perf-loop` (§2.1) carries | partly: the Profiler samples on its own |
+| Requests in the window that are not the script's | someone else used the environment during the run | none for the question asked |
+
+**When it is queried.**
+- **Every run, a cheap run check:** platform pod count over the run (and restarts), the CPU maximum, foreign
+  traffic in the window. It goes into the report's conditions (§7.4, item 2) and `server.json`; a change in the
+  pod count or a CPU ceiling is a caveat, and a run with foreign traffic is not clean (§7.4a).
+- **Only for operations with DEGRADED or FAIL:** the dependency breakdown, exceptions and Profiler, each in the window
+  of this run and of the baseline run, and the report shows the difference. The "why" section is a few lines
+  per such operation, not a retelling of App Insights.
+- **Never in the report:** server-side latency percentiles or request counts as results; they duplicate k6.
+
+**Reading it right** (checked on `vcptcore-loadtest`, 2026-12-03, the 26-19 window 2026-10-09 10:58–13:35 UTC):
+- adaptive sampling keeps about one row in 30 (15,983 request rows for 471,546 requests; ~5 items/s per host by
+  default, so the share drops as the load grows, and runs at different loads are distorted differently).
+  Counts and sums always go through `itemCount`; any duration statistic is weighted
+  (`percentilew(duration, itemCount, …)`): the plain p95 of `SearchProducts` is 3,357 ms, the weighted one 526 ms,
+  k6 measured 636 ms. Rare operations barely survive (`CreateOrderFromCart`: 114 orders, 2 rows);
+- the run is found by its time window: the classic SDK on this environment (`aspnet5c:2.23.0`) replaces the
+  incoming `traceparent`, and neither SDK records request headers by default. k6 still sends `traceparent`,
+  `User-Agent: vc-loadtest/<runId>` and `X-Load-Test-Id` for the OpenTelemetry builds (§10, question 2);
+- data seen there: `dependencies` SQL (2.55 M calls, ~5 per request, ~6 h of server time) and HTTP to
+  Elasticsearch (331 K calls, 68 failed) and SendGrid; Redis is not tracked. `GetMenu` takes 1–17 ms on the server
+  against a 42 ms median at the client: the run-wide offset of §7.6 sits outside the platform. No browser
+  telemetry; the storefront has its own resource (`vcptcore-loadtest-storefront`), not yet looked at;
+- the portal's Investigate blades (Application map, Search, Failures, Performance) read the same sampled tables.
+  Two things do not: Live metrics (an unsampled stream, not stored, useful only to watch a run) and the
+  standard metrics in Metrics (pre-aggregated before sampling: exact counts and averages, no percentiles).
+
+The `requests` ⋈ `dependencies` join by `operation_Id` already exists in the repository (`qa-perf-measure`,
+repo-only for now) — move it into the plugin.
 
 ### 7.4 Report structure
 
 1. The verdict in one line: PASS / DEGRADED / FAIL / INCONCLUSIVE and why (§7.4a). Next to it, in large type — the profile and what we
    compare with ("Profile: sprint-open · compared with 4 runs of this profile").
-2. Conditions: build, reset id, profile and its version, settings file version, generator, telemetry share.
+2. Conditions: build, reset id, profile and its version, settings file version, generator; from App Insights (Post-MVP) the platform pod count over the run, restarts and the CPU maximum (§7.3).
 3. Thresholds (SLO): a met/not met table.
 4. Per operation: p50/p95/p99, RPS, % errors; Δ to the pinned baseline and to the median of the last K
    runs; a "within noise" marker.
-5. Server side (§7.3).
+5. Why, for DEGRADED and FAIL operations only: the dependency breakdown, exceptions and Profiler against the baseline run (§7.3, Post-MVP).
 6. Errors by signature with a class: product / environment data / infrastructure / network (formerly VCST-6062).
 7. Trend of the last N runs (chart).
-8. Caveats (sampling, closed model, a change in the generator's location).
+8. Caveats (closed model, a change in the generator's location or in the pod count, the reset residue of §5).
 
 **Statistics:** percentiles are never averaged (Gil Tene). The environment's noise band is measured once
 — 3–5 runs of one build, kept next to the registry. A regression only if the change is larger than
@@ -728,7 +750,7 @@ The noise band is Post-MVP, so in the MVP the "within noise" marker is replaced 
   "Minimal" counts environment-data, infrastructure, network (status 0, 502) and script errors; the known
   product errors from the signature table (today the `GetMe` resolve error, §7.6) are not counted here,
   because the per-operation error threshold judges them. A run with any environment-data or script error,
-  an interrupted run, or a run below `minOrdersPct` is never clean. The limit for the rest (`cleanErrorLimit`)
+  an interrupted run, a run below `minOrdersPct`, or (once App Insights is in, §7.3) a run with foreign traffic in its window is never clean. The limit for the rest (`cleanErrorLimit`)
   is derived from the legacy runs in VCST-6058: clean runs there have up to about 12 such errors per 420,000
   requests. The report still compares every run with the base; only the base is built from clean runs.
 - How the two sources are combined. The error rate per operation comes from `summary.json`, the classes from the log
@@ -927,6 +949,11 @@ on 2026-12-03. **Blocking the MVP start:** 5, 8, 10, 13 (question 1 was decided 
 13. **MVP done criteria** (§11a) — to be approved. And do we publish `vc-loadtest` in the `ai-tools` catalog
    right away (version 0.x, a tag) or keep it internal until Post-MVP?
 14. Do we also need Confluence for report pages, if the history lives in git and the report in Jira?
+15. **Server exceptions survive sampling only if they are excluded from it.** On `vcptcore-loadtest` no exception
+    was kept during 26-19 (§7.3). The classic SDK can leave chosen telemetry types out of adaptive sampling;
+    whether the `VirtoCommerce.ApplicationInsights` module exposes that setting is not checked yet. *Recommendation:*
+    exclude exceptions from sampling on the load-test environment if the module allows it (cheap, every server error
+    kept); otherwise turn sampling off there, or leave server errors to k6 and say so in the report.
 
 ## 11. How this maps onto the epic's tasks
 
