@@ -197,26 +197,26 @@ On naming: instead of `/loadtest-update` I propose **`/loadtest-script`** — on
 "bring up to date" and "build from scratch" (the mode picks itself: a script exists — update, none —
 generation from `model.json`). The verb `update` is easy to confuse with updating the environment.
 
-A PR from the script check does not stop the chain **[proposal]**: the run is launched on the PR branch
-(`workflow_dispatch` with `ref`), and its sha is written into the run metadata; the PR is merged after a human
-review. If the change is not mechanical (a new operation, shares), `/loadtest-script` asks a
-person, and the chain waits for the answer. Checked: `actions/checkout` in `main.yml` takes
-`ref: ${{ github.base_ref }}`, which is empty on `workflow_dispatch`, so checkout goes to the launch branch.
+**A PR from the script check stops the chain until it is merged [decided 2026-12-03].** The sprint's official
+run is always launched from `main`, after the script's PR has been reviewed and merged, so everything that goes
+into the history was checked by a person. When the check finds no change, there is no PR and the chain goes on at
+once. When it opens a PR, `/loadtest` stops after `/loadtest-script` with the state "waiting for PR #N" in
+`.vc-loadtest/state.json` and says so; `/loadtest --resume` (or a new `/loadtest sprint`) checks the PR through
+`gh`: merged — the chain goes on with `/loadtest-stand`, so the environment is prepared right before the run, not
+before the wait; closed without merge — the person decides whether to run on the old script. The plugin compares the
+run's `head_sha` with `main` at launch and refuses a run whose `graphql/` and `requests/` differ from what was merged.
+If the change is not mechanical (a new operation, shares), `/loadtest-script` asks a person before opening the PR.
+Checked: `actions/checkout` in `main.yml` takes `ref: ${{ github.base_ref }}`, which is empty on `workflow_dispatch`,
+so checkout goes to the launch branch.
 
-On the PR branch the job receives the repository secrets before the review. So `/loadtest-script` changes only
-`load-tests/graphql/` and `load-tests/requests/`, and `loadtest-dispatch` refuses to launch a branch whose diff
-against `main` touches `.github/`, `pipeline/`, `Dockerfile*`, `docker-compose.yml` or
-`model.json` (a model change is always a question for a person). This protects the workflow, but `requests/*.js` is also
-code. Hence two more measures: k6 runs with `--include-system-env-vars=false`, and the ES password is visible
-only to the output extension, not to scenario code through `__ENV`; the branch is checked and launched at one
-sha — after the launch the plugin compares the run's `head_sha` with the checked one and on a mismatch marks the run
-invalid.
-
-If the PR is rejected or reworked after the run, the run does not go into the baseline. This is determined
-automatically: on the next `/loadtest-script` or `/loadtest-report` the plugin compares `graphql/` and
-`requests/` at the run's sha with what was merged into `main`. If they differ, the run is marked `scriptRejected`,
-and the Jira comment is amended. Whether a run on a PR branch counts as the sprint's official run — §10,
-question 7.
+The `smoke` run that validates the change still runs on the PR branch (§4.1, step 6), and there the job receives the
+repository secrets before the review. So `/loadtest-script` changes only `load-tests/graphql/` and
+`load-tests/requests/`, and `loadtest-dispatch` refuses to launch a branch whose diff against `main` touches `.github/`,
+`pipeline/`, `Dockerfile*`, `docker-compose.yml` or `model.json` (a model change is always a question for a person).
+This protects the workflow, but `requests/*.js` is also code. Hence two more measures: k6 runs with
+`--include-system-env-vars=false`, and the ES password is visible only to the output extension, not to scenario code
+through `__ENV`; the branch is checked and launched at one sha, and a `smoke` whose `head_sha` differs from the checked
+one is discarded.
 
 **A failure mid-chain.** Each step writes its state to `.vc-loadtest/state.json` (the working
 folder). A repeated `/loadtest` continues from the first unfinished step. A run already going in CI
@@ -224,12 +224,15 @@ is not restarted: the chain waits for it again by run id.
 
 ### 3.1 Example: `/loadtest sprint` in the MVP
 
-This is what a launch looks like to a person (an illustration from the video; the figures come from a real past run):
+This is what a launch looks like to a person (an illustration from the video; the figures come from a real past run; the wait for the PR was decided after the video and is not in it):
 
 ```
 > /loadtest sprint
 Launching skill /loadtest-script
   ✓ script checked against the site: 1 change, PR opened
+  … waiting for the PR to be merged; run /loadtest --resume after the review
+> /loadtest --resume
+  ✓ the PR is merged, continuing from main
 Launching skill /loadtest-stand
   ✓ platform 3.1071.0, 51 test accounts ready
   ✗ stock: 53 products the scenarios buy are out of stock
@@ -958,9 +961,9 @@ on 2026-12-03. **Blocking the MVP start:** 8, 10, 13 (questions 1 and 5 were dec
 6. **The k6 version — [decided 2026-12-03]:** freeze today's image in the MVP, record the engine in every run,
    make one test build on k6 v1.8, upgrade on a schedule with an overlap run, and move to k6 v2 only together
    with dropping the Elasticsearch extension. Details and evidence: §6.2.
-7. Is a run on the branch of an unmerged PR the sprint's official run? *Recommendation:* yes, if the changes
-   are mechanical and passed `smoke`; if the PR is rejected — `scriptRejected`, and the run leaves the baseline
-   (§3). Otherwise the chain waits for the PR to merge, and the run is pushed back by the review time.
+7. **A run on an unmerged PR branch is not official — [decided 2026-12-03].** The chain waits for the script's PR
+   to be merged and runs from `main` (§3); only the validating `smoke` runs on the PR branch. The sprint run is
+   pushed back by the review time, which makes the reviewer's turnaround part of question 8.
 8. **Harness.** Who is the owner and reviewer of `VirtoCommerce/vc-loadtests`, how long is the wait for a review, and do they agree
    to the changes in §6 (the `profile`/`runId` inputs, reading `model.json`, the artifact, `!cancelled()`,
    `concurrency`, `timeout-minutes`, `conf.debug: false`, the one-off ES export workflow)? They go beyond
