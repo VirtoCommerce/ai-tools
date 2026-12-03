@@ -64,13 +64,14 @@ materials.
 |---|---|---|
 | Plugin skeleton, settings file, link to `vc-init` | 8 | by analogy with `vc-frontend`: manifest, profile, documentation |
 | Thresholds and the run summary in k6 (VCST-6058, VCST-6059) | 12 | two harness changes and a smoke check |
+| k6 image: a versioned copy of today's tar, version recording, one test build on k6 v1.8 (§6.2) | 4 | no behaviour change; the test build is not used for runs yet |
 | Script check: walking the scenarios, comparison, PR | 24 | the largest part: browser, parsing requests and variables |
 | Environment preparation: readiness check, order and cart cleanup, Inventory restore from the golden ZIP, reindex | 26 | platform API; waiting for the stock-release jobs after order cleanup and for the restore and the reindex |
 | CI launch and run registration | 8 | including the `vc-init` bridge change for launching the workflow |
 | Report: verdict, delta, errors, publication | 24 | model — the manual Sprint 26-18 analysis (VCST-5896) |
 | History and migrating past runs from ES | 8 | the statistics already sit in the `<index>__statistic` indices |
 | Debugging on real runs | 12 | two full 2.5 h runs and smoke runs |
-| **Total** | **122** | **+30 % ≈ 159 h (≈20 person-days)** |
+| **Total** | **126** | **+30 % ≈ 164 h (≈21 person-days)** |
 
 The 2026-12-03 review added work that is not in the table's rows (three bridge tools, harness changes
 beyond 6058/6059, the environment's env, the ES export, signatures from the log). Reserve or re-estimate — §10,
@@ -584,6 +585,45 @@ How the labels are filled in the MVP **[proposal]**:
   "conditions do not match"; it does not affect the verdict. So the §3.1 card with "p95 −39 %" is possible even in
   the first MVP run.
 
+### 6.2 The k6 engine: version policy **[decided 2026-12-03]**
+
+**What runs today.** CI does not build the image: it downloads a ready `k6-elasticsearch.tar` from Azure Blob
+(uploaded 2025-11-10 10:35 UTC) and runs `k6 run -o output-elasticsearch`. The tar was built from `Dockerfile.k6`
+with `xk6@latest` and `xk6-output-elasticsearch@latest` on `golang:1.24-alpine`, so its versions are recorded
+nowhere. By the release dates it most likely holds **k6 v1.3.0** (v1.4.0 was tagged 18 minutes after the upload)
+and the extension's **v0.3.0** (2024-02-08; `@latest` takes the newest tag, not `main`). Inference, the tar was not opened.
+`Dockerfile.k6` no longer builds as written (today's `xk6@latest` needs Go 1.26), so this tar cannot be reproduced.
+
+**The Elasticsearch extension is the constraint, not our scripts.** k6 cannot write to Elasticsearch by itself;
+`xk6-output-elasticsearch` (by Elastic) is compiled into a custom k6 binary and sends every sample to ES, which the
+Grafana dashboards and the `__statistic` indices read. k6 v2 (2026-05-11) moved its Go module to `go.k6.io/k6/v2`;
+the extension imports the old path, so no released version of it builds against k6 v2. It is effectively unmaintained:
+last release 2024-02, later commits only touch CI, and PR #97 "Update extension for k6 v2 and Elasticsearch 9"
+(external author) has been open without review since 2026-08-06. The harness's own JS (`k6/http`, `check`, `sleep`,
+`Trend` with tags, `open()`, `ramping-vus` scenarios) is not broken by any release from v1.4 to v2.4. The v1 line is
+still maintained (v1.8.3, 2026-11-13, security fixes). **The plugin itself does not depend on the extension:** it reads
+`summary.json` (§7.1); the extension matters only for the Grafana dashboards.
+
+**What can move the numbers.** No release from v1.4 to v2.4 changes how `http_req_*` is measured for direct HTTPS. The
+risk is the Go toolchain the binary is built with: k6 built with Go 1.27 before v2.2.0 / v1.8.1 could silently stop
+negotiating HTTP/2 (k6 #6234), and the storefront serves HTTP/2. v2.3.0 also makes `ramping-vus` fail a run that cannot
+start a VU instead of silently running with fewer. v2.2.0–v2.3.x leak memory on long runs (fixed in v2.4.0).
+
+**The policy.**
+1. **MVP: freeze today's image.** Keep a copy of the tar under a versioned name (`k6-elasticsearch-v1.3.0-es0.3.0.tar`)
+   next to the original and never overwrite either. Never build with `@latest`.
+2. **Record the engine in every run** (`run.json`): `k6 version` output (it lists the extensions), the tar name and its
+   sha256, the runner image, the `--summary-mode` and `--new-machine-readable-summary` values, `K6_FEATURES`, and the
+   HTTP protocol actually used (the `proto` tag of `http_req_*`). A change in any of them is a caveat in the report.
+3. **One test build in the MVP:** k6 v1.8.x with the extension pinned to a `main` commit, Go 1.26, every version
+   pinned in `Dockerfile.k6`. It is not used for runs; it proves the image can be rebuilt. If it does not compile, the
+   frozen tar stays the only engine and the report on that goes to the harness owner (question 8).
+4. **Upgrade on a schedule, not on release:** once or twice a year, or for a needed fix or a security issue. Same build,
+   same environment, the old and the new image back to back, at least two runs each. Within the line's noise — switch;
+   otherwise the new image starts a new history line.
+5. **k6 v2 only together with dropping the extension:** the official `grafana/k6` image, and ES fed from `summary.json`
+   or through k6's OpenTelemetry output; the dashboards are reworked then. Not before, and never v2.2.0–v2.3.x.
+
 ## 7. `/loadtest-report`: storage, App Insights, report
 
 ### 7.1 The portable run folder is the main carrier
@@ -604,8 +644,8 @@ Comparing N runs = "read N folders". Neither ES nor Grafana is needed for it.
 §5.1); `server.json` appears with App Insights (Post-MVP). Details:
 - `run.json` is written by a workflow step on `if: always()`: so a run launched without
   Claude also has metadata. The platform and module versions are taken from `systeminfo` by the same step that today builds the
-  ES index name; the same step records the k6 exit code, `k6 version`, `github.sha`, ref. The environment-preparation label
-  (`api-clean-v<N>` and the `check` summary) is appended by the plugin when it puts the folder into the history; a run without
+  ES index name; the same step records the k6 exit code, `github.sha`, ref and the engine fields of §6.2. The environment-preparation label
+  (the reset id of §6.1 and the `check` summary) is appended by the plugin when it puts the folder into the history; a run without
   `/loadtest-stand` gets the label `unknown` and goes into a separate line. The plugin picks such runs up itself:
   on every `/loadtest-run` and `/loadtest-report` it reconciles the harness's run list with the history and
   appends the missing ones.
@@ -615,9 +655,8 @@ Comparing N runs = "read N folders". Neither ES nor Grafana is needed for it.
   `phase` tag (`ramp` or `plateau`) by the time since the scenario's start (`k6/execution`), and the ramp-up does not enter the
   verdict's aggregates. Errors per operation are a separate `Rate` metric tagged with the operation's full name
   (today's `check()` calls carry no operation tag).
-- `report.html` is optional in the MVP: the dashboard export needs k6 ≥ 0.49, and the k6 version in the image
-  is unknown (`Dockerfile.k6` builds `xk6@latest`, the image sits as a ready tar in Blob; §10, question 6).
-  If there is no export, the report links to Grafana, as today.
+- `report.html` is optional in the MVP: the dashboard export needs k6 ≥ 0.49; the image most likely has k6 v1.3.0
+  (§6.2), so it should work, and the first `smoke` confirms it. If there is no export, the report links to Grafana, as today.
 
 **Migrating the history from ES without new access.** The ES credentials exist only in the harness's GitHub
 secrets. So the migration is a one-off workflow in the harness that exports the
@@ -782,8 +821,8 @@ It stays as it is for us **[proposal]**: we do not break the dashboards. But:
   client have one schema;
 - the client **optionally** sends us aggregates (not raw points, the client under a pseudonym) as a separate
   publish step. We do not propose streaming from the client's CI into our ES through `xk6-output-elasticsearch`:
-  that would put our credentials into every client's CI, and the extension has not been released since February 2024 and may
-  not build with k6 v2.
+  that would put our credentials into every client's CI, and the extension has not been released since February 2024 and does
+  not build with k6 v2 (§6.2).
 
 ### 7.6 What the legacy runs show (ES, read 2026-12-03)
 
@@ -916,10 +955,9 @@ on 2026-12-03. **Blocking the MVP start:** 8, 10, 13 (questions 1 and 5 were dec
    run folder's JSON files are committed; `report.html` stays a Jira attachment (the repository is already about
    1.4 GB). The readable report stays the comment on the sprint task. The harness owner still has to agree to the
    branch and its rule (question 8).
-6. The k6 version in the image is unknown (`Dockerfile.k6` builds `xk6@latest`), and the compatibility of
-   `xk6-output-elasticsearch` with k6 v2 has not been checked. In the MVP only `report.html` depends on it
-   (§7.1). *Recommendation:* in the MVP write `k6 version` into `run.json`; pinning the image versions —
-   together with the CI templates (Post-MVP).
+6. **The k6 version — [decided 2026-12-03]:** freeze today's image in the MVP, record the engine in every run,
+   make one test build on k6 v1.8, upgrade on a schedule with an overlap run, and move to k6 v2 only together
+   with dropping the Elasticsearch extension. Details and evidence: §6.2.
 7. Is a run on the branch of an unmerged PR the sprint's official run? *Recommendation:* yes, if the changes
    are mechanical and passed `smoke`; if the PR is rejected — `scriptRejected`, and the run leaves the baseline
    (§3). Otherwise the chain waits for the PR to merge, and the run is pushed back by the review time.
@@ -942,7 +980,7 @@ on 2026-12-03. **Blocking the MVP start:** 8, 10, 13 (questions 1 and 5 were dec
 11. **Environment.** Is `vcptcore-loadtest` dedicated to load testing or shared? Who books it, can full
    runs be done outside the sprint window? MVP debugging needs two full 2.5 h runs; if a full
    run is possible once per sprint, the MVP will take at least two calendar sprints.
-12. **Assignees and task links.** The 122 h estimate was made for one person with Claude, while in Jira 6058/6059
+12. **Assignees and task links.** The 126 h estimate was made for one person with Claude, while in Jira 6058/6059
    are assigned to Danil and the rest to Elena, with no links and no estimates. We need an assignee per block and "blocks"
    links: harness (6058/6059) → report (6060–6062); the `vc-init` change → `/loadtest-run` (6063).
    The review added work that was not in the estimate's rows: the bridge tool, harness changes beyond
