@@ -746,7 +746,7 @@ onboarding and from time to time, not on every run.
 | Where an operation's time went: SQL and Elasticsearch calls per request and their time, against the baseline run (`requests` ⋈ `dependencies` by `operation_Id`) | whether a regression is more calls or slower calls | harmless when weighted by `itemCount` |
 | Platform pods over the run, restarts, CPU and memory (`performanceCounters`) | that the run had a different number of pods (2 to 6 in 26-19) or hit the CPU ceiling | none: counters are not sampled |
 | Background jobs: execution time and queue latency (`customMetrics` `VirtoCommerce.BackgroundJobs.*`) | heavy jobs that coincided with the run | none: pre-aggregated |
-| Server exceptions, including those behind 200 OK (`exceptions` by `problemId`) | an error the server swallowed | **heavy**: none were kept in the 26-19 window (§10, question 15) |
+| Server exceptions, including those behind 200 OK (`exceptions` by `problemId`) | an error the server swallowed | **heavy**: none were kept in the 26-19 window; sampling stays as it is for now, so server errors come from k6 (§10, question 15) |
 | Profiler traces for the operation in question | the code path that costs the time; this is what the hand-off to `/perf-loop` (§2.1) carries | partly: the Profiler samples on its own |
 | Requests in the window that are not the script's | someone else used the environment during the run | none for the question asked |
 
@@ -1032,11 +1032,17 @@ on 2026-12-03. **Blocking the MVP start:** none (questions 1, 5, 8, 10 and 13 we
 14. **Confluence — [decided 2026-12-03]: not needed.** Each run's report is the Jira comment with the trend chart and
     `report.html` attached, the history is the `loadtest-history` branch, the dashboards stay in Grafana. Revisit only if
     someone asks for a standing page.
-15. **Server exceptions survive sampling only if they are excluded from it.** On `vcptcore-loadtest` no exception
-    was kept during 26-19 (§7.3). The classic SDK can leave chosen telemetry types out of adaptive sampling;
-    whether the `VirtoCommerce.ApplicationInsights` module exposes that setting is not checked yet. *Recommendation:*
-    exclude exceptions from sampling on the load-test environment if the module allows it (cheap, every server error
-    kept); otherwise turn sampling off there, or leave server errors to k6 and say so in the report.
+15. **Server exceptions and sampling — [decided 2026-12-03]: no change for now.** On `vcptcore-loadtest` no exception
+    was kept during 26-19 (§7.3). Sampling stays as it is; server errors are counted by k6 only, and the report says
+    that server exceptions are not visible. We come back to it when the reports show the gap matters. What the
+    module allows then (checked in `vc-module-app-insights`):
+    - the classic module (up to 3.1005, what the environment runs today) honours
+      `VirtoCommerce:ApplicationInsights:SamplingOptions:ExcludedTypes`; `Exception` there keeps every exception at
+      almost no cost;
+    - from 3.1007 (OpenTelemetry) the module still declares `ExcludedTypes` but no longer reads it: only the
+      per-second limit or a fixed share applies, so the only way to keep every exception is a fixed 100 % share
+      (sampling off, about 30× the telemetry). The silently ignored option is worth reporting to the module's team;
+    - either change is the environment owner's setting, not the plugin's; the plugin would only check that it holds.
 
 ## 11. How this maps onto the epic's tasks
 
