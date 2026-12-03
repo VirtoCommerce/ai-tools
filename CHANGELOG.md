@@ -8,6 +8,44 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
+
+**Removed:** `.claude/skills/project-init/` (`SKILL.md` + 11 scripts). It was the onboarding skill
+from before the vc-init plugin (VCST-6402): it wrote tokens in plaintext to `.env.local` and
+`.mcp.json`, and in this repo a typed `/project-init` could resolve to it instead of
+`vc-init:project-init`. Onboarding is now only `/project-init` from vc-init, which stores every
+token in vc-secrets.
+
+### Changed
+
+- **`.claude/skills/vc-self-check/deliver.mjs` imports its GitHub probes from `.claude/scripts/lib/probe-lib.mjs`**,
+  a byte copy of `plugins/vc-fix/scripts/lib/probe-lib.mjs`; before, it found the older probes beside the
+  removed skill. Nothing runs that copy any more — the in-repo `/vc-self-check` goes through `$VC_RUN`
+  (below) and the unit tests import the plugin's — but it stays loadable. **The two `probe-lib.mjs`
+  copies must change together** — nothing checks it since `mirror:check` went.
+- **`vc-self-check/deliver.mjs` (both copies, still byte-identical):** the first-match import chain for
+  probe-lib is a plain static import — the same relative path now resolves in both homes. No change to
+  what the plugin loads.
+- `scripts/unit/discover-repos.test.mjs` tests the vc-init copy of the helpers (it tested the removed
+  one; vc-init's were reached only by the two-copy parity case, which is gone).
+- **The in-repo `/vc-self-check` runs `deliver` as `node "$VC_RUN" deliver`**, like the plugin's. Run
+  directly, it never saw a GitHub token stored in vc-secrets, so its "store a token in vc-secrets"
+  advice could not work. `$VC_RUN` runs vc-fix's installed `deliver.mjs` with the plugin's own
+  probe-lib — the same code as the in-repo copies only while the installed vc-fix matches this checkout.
+- `docs/teams-monitor-qa-fix-routine.md` runs the token probe as `node "$VC_RUN" onboard derive-context`;
+  it pointed at a vc-fix path that has not existed since VCST-6402.
+
+### Removed
+
+- `scripts/unit/gen-mcp-vcqa.test.mjs` — it tested the removed `gen-mcp.mjs`; vc-init's
+  `ensureNodeOptions` is covered by `gen-mcp-evidence.test.mjs`. The removed skill's
+  `scaffold-secrets.mjs` is dropped from `deliver-route.test.mjs`, and its entry from the prompt-size baseline.
+  Its "no `@latest` in the template" check goes with it: `playwright-lane-configs.test.mjs` still
+  requires one exact `@playwright/mcp` version there, but the template's other servers are no longer checked.
+
+**Kept:** `templates/.mcp.json.example`. No script reads it any more, but `README.md` and
+`docs/test-accounts-migration.md` point people at it and `playwright-lane-configs.test.mjs` checks its lanes.
+
 ## vc-secrets lanes sign in, say why they did not start, and hold every env — `vc-init` `0.11.0` — 2026-12-02
 
 ### Added
