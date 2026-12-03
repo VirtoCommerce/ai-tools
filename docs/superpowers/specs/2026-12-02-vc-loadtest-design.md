@@ -436,8 +436,16 @@ Checked in the harness (`lib/utils.js`, `reorder.js`, `browse-and-buy.js`) and i
   the reservation came from, which may be an additional warehouse. It waits no longer than
   15 min. If it does not add up (for example, old orders have no reservation transactions), stock is still
   set, and the `check` summary notes it: a late return can only increase stock.
-- **Deletion is irreversible, so a person confirms it in chat** with one line: how many orders,
-  for which accounts, on which environment. A standing permission — §10, question 9. Orders are deleted one
+- **Deletion is irreversible, so it runs only under a standing permission a person wrote [decided 2026-12-03].**
+  The runs go outside working hours (§6.1) and the environment is prepared right before the run (§3), so asking in
+  chat every time would stop the run. The permission lives in `model.json` (`cleanup.allow`), is added by a person,
+  and its change shows in the settings file's review. It covers only: the environment named there
+  (`vcptcore-loadtest`), orders of group 3's accounts (`JmeterAccount1001–5000`) in the harness's store, and at most
+  `cleanup.maxOrders` per cleanup (by default twice the orders of the last clean run). Anything outside it — another
+  environment, another account, more orders than the limit (the first cleanup of thousands of orders), or no
+  permission at all — is asked in chat with one line (how many orders, for which accounts, on which environment), and
+  an unattended run stops with NO-GO and that reason. Every deletion (count, accounts, environment, time) goes into
+  `stand.json` and the report's conditions. Orders are deleted one
   id at a time: a batch request continues past a refusal on one id and returns 403 at the end. Deleting
   an id that is already gone again is safe.
 - **Carts: clear, do not delete.** A cart is reused: `CreateOrderFromCart` empties it and the next iteration fills it
@@ -996,9 +1004,9 @@ on 2026-12-03. **Blocking the MVP start:** 10, 13 (questions 1, 5 and 8 were dec
      GitHub secret, passed to k6 explicitly with `-e` (k6 runs with `--include-system-env-vars=false`) and read through
      `__ENV`; the password is changed once afterwards, because the old one stays in the git history. Part of VCST-6059.
    - **Two environment accounts**, a read-only one for CI and the admin one in vc-secrets only (§2.4).
-9. Confirm order cleanup in chat every time, or grant a standing permission for group 3's accounts
-   on the load-test environment (§5.1)? *Recommendation:* in the MVP ask every time with one line; it takes
-   a few seconds, and a mistake is irreversible.
+9. **Order cleanup runs under a standing, bounded permission — [decided 2026-12-03].** One environment, group 3's
+   accounts only, at most `cleanup.maxOrders` per cleanup; everything else is asked in chat, and an unattended run
+   stops with NO-GO (§5.1).
 10. **The `vc-init` bridge.** Does the `vc-init` owner agree to three `loadtest-*` tools (§2.4) instead of
    widening the shared allowlist, and who reviews it as credential-handling code? It requires a tagged
    `vc-init` release before the first `/loadtest-run`. *Recommendation:* a separate tool: the shared allowlist
@@ -1045,7 +1053,7 @@ on 2026-12-03. **Blocking the MVP start:** 10, 13 (questions 1, 5 and 8 were dec
 ### 11a. MVP done criteria **[proposal]**
 
 1. Two consecutive sprint runs went through `/loadtest sprint` with a published comment in
-   Jira; a person only reviews the PR and confirms the order cleanup by hand. The person's time on these
+   Jira; a person only reviews and merges the script PR; the order cleanup runs under the standing permission (§5.1). The person's time on these
    runs is measured and compared with the "≈1.2 h" from §1a. These may be the same two full runs as in
    the "Debugging" row of §1a, if the plugin code did not change between them; otherwise two more are needed.
 2. Reference cases that show the plugin judges correctly:
