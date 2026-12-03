@@ -929,7 +929,7 @@ SQL role is not enough: switching the connection string, the restart and the Red
 ## 10. Open questions
 
 Questions 1–6 are from the first version; 7–14 came up in the review by the CTO, DevOps, DEV, Delivery and QA roles
-on 2026-12-03. **Blocking the MVP start:** 13 (questions 1, 5, 8 and 10 were decided on 2026-12-03).
+on 2026-12-03. **Blocking the MVP start:** none (questions 1, 5, 8, 10 and 13 were decided on 2026-12-03).
 
 1. **Thresholds and the reference verdict — [decided 2026-12-03].**
    - Thresholds count from the pinned baseline of the line, never from the previous sprint.
@@ -1026,8 +1026,9 @@ on 2026-12-03. **Blocking the MVP start:** 13 (questions 1, 5, 8 and 10 were dec
    The added work is re-estimated into the rows: MVP 162 h, ≈211 h with the reserve (§1a). The Jira tasks get one
    assignee and "blocks" links: harness (6058/6059) → report (6060–6062); the `vc-init` bridge → `/loadtest-run`
    (6063). The Jira changes are made by a person; this spec writes nothing to Jira.
-13. **MVP done criteria** (§11a) — to be approved. And do we publish `vc-loadtest` in the `ai-tools` catalog
-   right away (version 0.x, a tag) or keep it internal until Post-MVP?
+13. **MVP done criteria and publishing — [decided 2026-12-03].** The §11a criteria are approved, with four more
+   checks for today's decisions (the debug run before the PR, the cleanup limit, the 26-19 case, the engine and
+   reset fields). Publishing: 0.1.0 in the `ai-tools` catalog after acceptance, off by default; 1.0 after Post-MVP.
 14. Do we also need Confluence for report pages, if the history lives in git and the report in Jira?
 15. **Server exceptions survive sampling only if they are excluded from it.** On `vcptcore-loadtest` no exception
     was kept during 26-19 (§7.3). The classic SDK can leave chosen telemetry types out of adaptive sampling;
@@ -1055,7 +1056,7 @@ on 2026-12-03. **Blocking the MVP start:** 13 (questions 1, 5, 8 and 10 were dec
 | Questionnaire in `/loadtest-init`, script from scratch | Post-MVP | — | new tasks |
 | SLO, scope, access | Post-MVP / now | 6068, 6067, 6071 | file 6071 now: the DB reset and App Insights depend on it |
 
-### 11a. MVP done criteria **[proposal]**
+### 11a. MVP done criteria **[decided 2026-12-03]**
 
 1. Two consecutive sprint runs went through `/loadtest sprint` with a published comment in
    Jira; a person only reviews and merges the script PR; the order cleanup runs under the standing permission (§5.1). The person's time on these
@@ -1072,3 +1073,17 @@ on 2026-12-03. **Blocking the MVP start:** 13 (questions 1, 5, 8 and 10 were dec
 3. A run that failed on a threshold (k6 exit code 99) is present both in the history and in ES. Checked with a `smoke` with
    a deliberately lowered threshold on a check branch, without debug mode — without waiting for a real FAIL.
 4. A session drop during a run: `/loadtest-run --resume` finds the run and takes the chain through to the report.
+5. The debug run gates the PR (§4.1, step 6): a deliberately broken fix on the branch makes the debug run fail, no PR
+   is opened, and after three attempts the agent stops and hands a person the branch and the last debug run; a
+   working fix opens a PR with the debug run attached, the chain waits for the merge, and `--resume` after the merge
+   continues from `main`.
+6. The cleanup permission holds (§5.1): an unattended run with more orders than `cleanup.maxOrders`, or with orders of
+   accounts outside group 3, ends in NO-GO with the reason, and no order is deleted.
+7. The migrated 26-19 run (114 orders, no order errors) gets INCONCLUSIVE by the completed-orders rule and is not a
+   clean run (§7.4a).
+8. Every `run.json` carries the k6 version, the image's sha256, the HTTP protocol used and the reset id of the golden
+   ZIP (§6.2, §6.1); after the Inventory restore, sampled stock equals the golden values (§5.1).
+
+**Publishing [decided 2026-12-03].** When all criteria pass, `vc-loadtest` goes into the `ai-tools` catalog as 0.1.0
+with its tag (`docs/release-process.md`), off by default like `vc-test`; the team installs it with `/plugin install`.
+1.0, for clients, comes after the Post-MVP client blocks.
