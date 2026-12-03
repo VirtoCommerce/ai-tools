@@ -1,441 +1,868 @@
-# `vc-loadtest`: нагрузочное тестирование как плагин ai-tools
+# `vc-loadtest`: load testing as an ai-tools plugin
 
-> **Статус: черновик для обсуждения (2026-12-02).** Владелец — Данил Баюшев, соавтор идеи — Елена
-> Кутасина. Эпик [VCST-6057](https://virtocommerce.atlassian.net/browse/VCST-6057). Решения, помеченные
-> **[решено]**, приняты владельцем в разговоре 2026-12-02; всё остальное — предложение.
-> Источники: исследование 2026-12-02 (k6/Grafana, Microsoft WAF и p&p, AWS, Google SRE, Shopify,
-> commercetools, Salesforce, код `vc-module-backup-restore` и модулей VC, харнесс `vc-loadtests`).
+> **Status: draft for discussion (2026-12-02, updated 2026-12-03).** Owner — Danil Bayushev,
+> idea co-author — Elena Kutasina. Epic [VCST-6057](https://virtocommerce.atlassian.net/browse/VCST-6057).
+> Decisions marked **[decided]** were made by the owner in conversations on 2026-12-02 and 2026-12-03;
+> everything else is a proposal. The overview video for the team
+> ([Motion](https://claude.ai/artifact/151cg53LYbkvSAMAcVTbob)) is the agreed version of the MVP /
+> Post-MVP scope, the time estimates and the sample run; the spec was aligned with it on 2026-12-03. The same
+> day the spec was reviewed by five roles (CTO, DevOps, DEV, Delivery, QA): the answers are written into the sections (§2.4, §4.1, §5.1,
+> §6, §7.1, §7.4a, §11a), the questions for the owner are in §10.
+> Sources: research of 2026-12-02 (k6/Grafana, Microsoft WAF and p&p, AWS, Google SRE, Shopify,
+> commercetools, Salesforce, the code of `vc-module-backup-restore` and the VC modules, the `vc-loadtests` harness).
 
-## 1. Зачем
+## 1. Why
 
-Сегодня нагрузочный прогон — ручная рутина:
+Today a load run is a manual routine:
 
-| Шаг | Как сейчас | Что не так |
+| Step | How it is done today | What is wrong |
 |---|---|---|
-| Актуализация скрипта | человек записывает HAR в браузере, `tools/update/Update.js` сравнивает его с `.graphql` | HAR покрывает только то, что человек прокликал; результат не взвешен по реальному трафику; `analyzeUsage.js` сломан (неверные пути) |
-| Данные стенда | стенд копит заказы и расходует сток от прогона к прогону | прогоны несравнимы; в 26-18 12 % заказов упали на `PRODUCT_FFC_QTY` |
-| Запуск | `workflow_dispatch` руками | нет реестра: какой индекс ES какому спринту |
-| Отчёт | пишется вручную: ссылки на Grafana (прогон + дашборд сравнения выбранных прогонов по запросам) и скриншоты (VCST-5700); в 26-18 — подробный разбор с вердиктом, собранный вручную из журнала запуска (VCST-5896) | сам тест вердикт не выносит (в харнессе нет `thresholds` — проверено в коде); сравнение есть в Grafana, но выбрать прогоны и перенести вывод — ручная работа; App Insights не смотрим |
-| Новый проект/клиент | — | инструментов для создания скрипта и модели нагрузки с нуля нет; есть только старые JMeter-шаблоны с хардкодом |
+| Keeping the script current | a person records a HAR in the browser, `tools/update/Update.js` compares it with the `.graphql` files | the HAR covers only what the person clicked through; the result is not weighted by real traffic; `analyzeUsage.js` is broken (wrong paths) |
+| Environment data | the environment accumulates orders and consumes stock from run to run | runs are not comparable; in 26-18, 12 % of orders failed on `PRODUCT_FFC_QTY` |
+| Launch | `workflow_dispatch` by hand, monitoring and restarting failed runs by hand | no registry: which ES index belongs to which sprint |
+| Report | written by hand: Grafana links (the run + the dashboard comparing selected runs per request) and screenshots (VCST-5700); in 26-18 — a detailed analysis with a verdict, assembled by hand from the launch log (VCST-5896) | the test itself gives no verdict (the harness has no `thresholds` — checked in the code); the comparison exists in Grafana, but picking the runs and carrying over the conclusion is manual work; we do not look at App Insights |
+| New project/client | — | no tools to build a script and a load model from scratch; only old JMeter templates with hardcoded values |
 
-Цель — цикл, который ведёт Claude: **модель → скрипт → стенд → прогон → отчёт → история**, у нас и у
-клиента, с человеком только в точках, где нужно бизнес-решение.
+The goal is a cycle that Claude drives: **model → script → environment → run → report → history**, for us and for
+the client, with a person involved only at the points that need a business decision.
 
-## 1a. Объём: MVP и Post-MVP **[решено: разделение на MVP и Post-MVP]**
+## 1a. Scope: MVP and Post-MVP **[decided: split into MVP and Post-MVP]**
 
-**Принцип.** MVP работает на нашем стенде (`vcptcore-loadtest`) и не требует новых доступов. Всё, что
-требует доступа к базе данных стенда или к App Insights (VCST-6071), или нужно только клиентам, —
-Post-MVP. Блоки Post-MVP независимы и берутся по приоритету.
+**Principle.** The MVP works on our environment (`vcptcore-loadtest`) and needs no new access. Everything that
+needs access to the environment's database or to App Insights (VCST-6071), or is needed only by clients, is
+Post-MVP. The Post-MVP blocks are independent and are taken by priority.
 
-| Этап | MVP | Post-MVP |
+| Stage | MVP | Post-MVP |
 |---|---|---|
-| Файл настроек | заполняется вручную: группы VU, доли, пороги, стенд | анкета для клиента; подсказки цифр из статистики, если дадут доступ |
-| Обновление скрипта | агент проходит сценарии групп VU в браузере, сравнивает запросы со скриптом, открывает PR | новая группа VU по текстовому описанию; скрипт с нуля для клиента |
-| Подготовка стенда | одна команда: предпроверка (версия, аккаунты, индекс, остатки, заказы), пополнение остатков, удаление заказов прошлого прогона, итог GO / NO-GO | откат к эталону через копию БД; подготовка стенда на клиентских проектах |
-| Запуск | запуск workflow в GitHub Actions, контроль, запись в историю; профили `smoke` и `sprint-closed` | профили `sprint-open`, `stress`, `soak`, `spike`; шаблоны CI для клиентов (GitHub Actions, Azure DevOps) |
-| Отчёт | вердикт по порогам, дельта к прошлым прогонам того же профиля, ошибки по сигнатурам, комментарий в задаче спринта | данные App Insights; учёт разброса между прогонами; история у клиента |
+| Settings file | filled in by hand: VU groups, shares, thresholds, environment | a questionnaire for the client; suggested figures from statistics, if access is granted |
+| Script update | the agent walks the VU groups' scenarios in the browser, compares the requests with the script, opens a PR | a new VU group from a text description; a script from scratch for a client |
+| Environment preparation | one command: readiness check (version, accounts, index, stock, orders), restock, cleanup of the previous run's orders, GO / NO-GO summary | rollback to the golden snapshot via a DB copy; environment preparation on client projects |
+| Launch | launching the workflow in GitHub Actions, monitoring, recording in the history; profiles `smoke` and `sprint-closed` | profiles `sprint-open`, `stress`, `soak`, `spike`; CI templates for clients (GitHub Actions, Azure DevOps) |
+| Report | verdict by thresholds, delta to past runs of the same profile, errors by signature, a comment on the sprint task | App Insights data; accounting for run-to-run variance; history at the client |
 
-### Трудозатраты на спринт (оценка)
+### Effort per sprint (estimate)
 
-| Операция | Сейчас | С MVP | На что уходит время с MVP |
+| Operation | Today | With the MVP | What the time goes to with the MVP |
 |---|---|---|---|
-| Обновление скрипта | 1–4 ч | ≈0,5 ч | ревью PR агента |
-| Подготовка стенда | 0,5–1 ч | ≈5 мин | запуск команды и просмотр итога |
-| Запуск прогона | ≈0,5 ч, до 2,5 ч при сбоях | ≈5 мин | запуск и итог |
-| Оценка и отчёт | 1–1,5 ч | ≈0,5 ч | проверка выводов |
-| **Итого** | **3–9 ч** | **≈1,2 ч** | |
+| Script update | 1–8 h | ≈0.5 h | review of the agent's PR |
+| Environment preparation | 0.5–1 h | ≈5 min | running the command and reading the summary |
+| Launching the run | ≈0.5 h, up to 2.5 h on failures | ≈5 min | launch and summary |
+| Evaluation and report | 1–1.5 h | ≈0.5 h | reading the report |
+| **Total** | **3–13 h** | **≈1.2 h** | review of the agent's result |
 
-«Сейчас» — оценка команды на 2026-12-02, не замер; время самого прогона на стенде (~2,5 ч) не
-входит. Новая группа VU (Post-MVP): сейчас от 8 ч на разработку и отладку, с плагином ≈2–3 ч на
-описание и проверку.
+"Today" is the team's estimate as of 2026-12-03, not a measurement. The run time on the environment itself (~2.5 h) is not
+included.
 
-### Оценка реализации (предварительная)
+### Implementation estimate (preliminary)
 
-Работа одного человека с Claude, без учёта времени стенда во время прогонов; ориентир по объёму —
-плагин `vc-perf`. Резерв +30 % на риски: нестабильный проход сложных шагов checkout, различия в
-переменных запросов, задержки с доступами. Оценка уточняется при декомпозиции задач и во внешних
-материалах не показывается.
+The work of one person with Claude, not counting environment time during runs; the size benchmark is the
+`vc-perf` plugin. A +30 % reserve for risks: unstable passes through the complex checkout steps, differences in
+request variables, delays with access. The estimate is refined when the tasks are broken down and is not shown in external
+materials.
 
-| MVP | Часы | Обоснование |
+| MVP | Hours | Rationale |
 |---|---|---|
-| Каркас плагина, файл настроек, связь с `vc-init` | 8 | по аналогии с `vc-frontend`: манифест, профиль, документация |
-| Пороги и сводка прогона в k6 (VCST-6058, VCST-6059) | 12 | две правки харнесса и smoke-проверка |
-| Сверка скрипта: проход сценариев, сравнение, PR | 24 | наибольший объём: браузер, разбор запросов и переменных |
-| Подготовка стенда: предпроверка, остатки, удаление заказов | 18 | API платформы; ожидание фоновых задач после удаления заказов |
-| Запуск CI и регистрация прогона | 8 | включая доработку моста `vc-init` под запуск workflow |
-| Отчёт: вердикт, дельта, ошибки, публикация | 24 | образец — ручной разбор Sprint 26-18 (VCST-5896) |
-| История и перенос прошлых прогонов из ES | 8 | статистика уже лежит в индексах `<index>__statistic` |
-| Отладка на реальных прогонах | 12 | два полных прогона по 2,5 ч и smoke-прогоны |
-| **Итого** | **114** | **+30 % ≈ 150 ч (≈19 чел.-дней)** |
+| Plugin skeleton, settings file, link to `vc-init` | 8 | by analogy with `vc-frontend`: manifest, profile, documentation |
+| Thresholds and the run summary in k6 (VCST-6058, VCST-6059) | 12 | two harness changes and a smoke check |
+| Script check: walking the scenarios, comparison, PR | 24 | the largest part: browser, parsing requests and variables |
+| Environment preparation: readiness check, stock, order cleanup | 18 | platform API; waiting for background jobs after order cleanup |
+| CI launch and run registration | 8 | including the `vc-init` bridge change for launching the workflow |
+| Report: verdict, delta, errors, publication | 24 | model — the manual Sprint 26-18 analysis (VCST-5896) |
+| History and migrating past runs from ES | 8 | the statistics already sit in the `<index>__statistic` indices |
+| Debugging on real runs | 12 | two full 2.5 h runs and smoke runs |
+| **Total** | **114** | **+30 % ≈ 150 h (≈19 person-days)** |
 
-| Post-MVP | Часы | Обоснование |
+The 2026-12-03 review added work that is not in the table's rows (three bridge tools, harness changes
+beyond 6058/6059, the environment's env, the ES export, signatures from the log). Reserve or re-estimate — §10,
+question 12.
+
+| Post-MVP | Hours | Rationale |
 |---|---|---|
-| Откат к эталону через копию БД | 24 | копия Azure SQL, переиндексация, проверки; нужен доступ |
-| Подготовка стенда на клиентских проектах | 8 | перенос команды MVP на другие стенды и данные |
-| App Insights в отчёте и метка прогона в запросах | 20 | KQL-запросы и доработка харнесса |
-| Профили `sprint-open`, `stress`, `soak`, `spike` | 16 | настройки k6 и пороги для каждого профиля |
-| Новая группа VU по описанию | 24 | генерация кода группы на основе сверки скрипта |
-| Скрипт с нуля и анкета для клиента | 32 | черновик агента и проверка человеком |
-| Шаблоны CI (GitHub Actions, Azure DevOps) и образ k6 | 16 | два шаблона и инструкция |
-| История у клиента и учёт разброса | 12 | 3–5 повторных прогонов для замера разброса |
-| Проверка на клиентском стенде | 16 | полный цикл на клиентском проекте |
-| **Итого** | **168** | **+30 % ≈ 220 ч (≈27 чел.-дней)** |
+| Rollback to the golden snapshot via a DB copy | 24 | Azure SQL copy, reindexing, checks; needs access |
+| Environment preparation on client projects | 8 | carrying the MVP command over to other environments and data |
+| App Insights in the report and the run tag in requests | 20 | KQL queries and harness changes |
+| Profiles `sprint-open`, `stress`, `soak`, `spike` | 16 | k6 settings and thresholds for each profile |
+| New VU group from a description | 24 | generating the group's code on top of the script check |
+| Script from scratch and a questionnaire for the client | 32 | an agent draft and a human check |
+| CI templates (GitHub Actions, Azure DevOps) and a k6 image | 16 | two templates and instructions |
+| History at the client and accounting for variance | 12 | 3–5 repeat runs to measure variance |
+| Validation on a client environment | 16 | the full cycle on a client project |
+| **Total** | **168** | **+30 % ≈ 220 h (≈27 person-days)** |
 
-Клиентские блоки — около 100 ч из 168 — делаем под первый реальный клиентский проект.
+The client blocks — about 100 h of the 168 — we build for the first real client project.
 
-## 2. Решения о форме
+## 2. Decisions on form
 
-### 2.1 Отдельный плагин, не развитие `vc-perf` **[решено: отдельный плагин в ai-tools]**
+### 2.1 A separate plugin, not an extension of `vc-perf` **[decided: a separate plugin in ai-tools]**
 
-`vc-perf` разобран полностью. Он решает другую задачу:
+`vc-perf` has been taken apart in full. It solves a different problem:
 
 | | `vc-perf` | `vc-loadtest` |
 |---|---|---|
-| Пользователь | разработчик, оптимизирующий код | QA / перф-инженер, спринтовый или клиентский прогон |
-| Цель | локальный бэкенд (Aspire), k6 и бэк на одной машине → только относительные цифры | удалённый стенд, близкий к проду |
-| Модель нагрузки | 2 микро-сценария корзины, arrival-rate | смесь пользовательских путей, группы, think time |
-| Результат | PR с оптимизацией (через агентов `vc-fix`) | вердикт + отчёт + история прогонов |
-| Чего нет из нужного | обновление скрипта, сброс стенда, CI, реестр, отчёт, App Insights, модель нагрузки | — |
+| User | a developer optimising code | QA / performance engineer, a sprint or client run |
+| Target | a local backend (Aspire), k6 and the backend on one machine → relative figures only | a remote environment close to production |
+| Load model | 2 cart micro-scenarios, arrival-rate | a mix of user journeys, groups, think time |
+| Result | a PR with an optimisation (through the `vc-fix` agents) | verdict + report + run history |
+| What it lacks of what we need | script update, environment reset, CI, registry, report, App Insights, load model | — |
 
-Общего у них — только «k6». Поэтому новый плагин, **зависимость — `vc-init` (+ `vc-secrets`), не `vc-fix`**.
-Связь с `vc-perf` — передача: если отчёт находит регресс операции, он предлагает `/perf-loop`
-по этой операции для L3-диагностики. Из `vc-perf` берём приёмы (`--env-file` вместо переменных в
-командной строке, `PAYLOAD_DIR` — сценарии проекта отдельно от библиотеки плагина, проверка «HTTP 200
-с `errors` = ошибка», `parse_rep.mjs`), а не код.
+All they have in common is "k6". Hence a new plugin, **dependency — `vc-init` (+ `vc-secrets`), not `vc-fix`**.
+The link to `vc-perf` is a hand-off: if the report finds a regression in an operation, it suggests `/perf-loop`
+on that operation for L3 diagnostics. In the MVP this is one line in the report (the operation name, the path to its
+`.graphql` in the harness, sample variables from the smoke log), and only if `vc-perf` is installed;
+`vc-perf` works against a local backend and pulls in `vc-fix`, so the call itself is a human decision.
+The names do not clash: `vc-perf` already has the `perf-loadtest` skill and the `perf.loadtest` profile key,
+we have a top-level `loadtest` block. From `vc-perf` we take techniques (`--env-file` instead of variables on
+the command line, `PAYLOAD_DIR` — the project's scenarios kept apart from the plugin's library, the "HTTP 200
+with `errors` = error" check, `parse_rep.mjs`), not code.
 
-### 2.2 Граница плагин / харнесс
+### 2.2 The plugin / harness boundary
 
-- **Харнесс** (у нас `vc-loadtests`, у клиента — его репозиторий): k6-сценарии, GraphQL-документы,
-  модель нагрузки как данные, Dockerfile, CI-workflow. Это инструмент измерения; он живёт у владельца
-  стенда и запускается без Claude.
-- **Плагин**: всё, что генерирует, судит, сравнивает и пишет наружу.
+- **The harness** (ours is `vc-loadtests`, a client's is their repository): k6 scenarios, GraphQL documents,
+  the load model as data, Dockerfile, CI workflow. It is the measuring instrument; it lives with the owner of the
+  environment and runs without Claude.
+- **The plugin**: everything that generates, judges, compares and writes outward.
 
-### 2.3 Три артефакта — источник истины, скрипт — производная
+### 2.3 Three artifacts are the source of truth, the script is derived
 
-Главный сдвиг относительно текущего подхода. Скрипт перестаёт быть тем, что правят руками по HAR; он
-собирается из трёх артефактов:
+The main shift from the current approach. The script stops being something edited by hand from a HAR; it
+is assembled from three artifacts:
 
-1. **Модель нагрузки** `loadtest/model.json` — пути (journeys), их доли, think time, интенсивность,
-   требования к данным, пороги. Каждое число с происхождением: `telemetry` / `client` / `estimate`.
-   Проходит ревью человека.
-2. **Инвентарь операций** — GraphQL-документы, которые реально шлёт фронт, с переменными и порядком.
-3. **Телеметрия прода** — частоты операций и базовые p95/ошибки из App Insights (и GA, если есть).
+1. **The load model** `model.json` (§2.4) — journeys, their shares, think time, intensity,
+   data requirements, thresholds. Every number carries its provenance: `telemetry` / `client` / `estimate`.
+   Reviewed by a person.
+2. **The operation inventory** — the GraphQL documents the frontend actually sends, with variables and order.
+3. **Production telemetry** — operation frequencies and baseline p95/errors from App Insights (and GA, if available).
 
-## 3. Команды
+In the MVP there is no telemetry, and `model.json` is filled in by hand. There is no generator of the script from the model in the MVP:
+the harness itself reads `model.json` (groups, shares, profiles, thresholds) instead of the `LOAD` constants in
+`k6.config.js`, so there is one source. The script (documents and request classes) is changed by a PR after
+the script check (§4.1).
 
-| Команда | Что делает | Этап | Человек решает |
-|---|---|---|---|
-| `/loadtest <профиль>` | весь workflow одной командой: `/loadtest-script` → `/loadtest-stand` (с исправлениями и повторной проверкой; при NO-GO останавливается) → `/loadtest-run` → `/loadtest-report`. Каждый шаг можно запустить и отдельно | MVP | только то, что решается на отдельных шагах |
-| `/loadtest-init` | заполняет файл настроек. Техническая часть: блок `loadtest` в `project-profile.json` через `vc-init`'s `profile-set.mjs`, проверка доступов (§8). Модель нагрузки (`model.json`): если группы, доли и пороги известны — вносятся вручную (MVP, наш стенд); если нет — анкета клиента + телеметрия, 3 варианта модели: ожидаемый / лучший / худший (Post-MVP, §4.2) | MVP + Post-MVP (анкета) | какой стенд, CI, где хранить отчёты; целевая нагрузка, коэффициент роста, SLO |
-| `/loadtest-script` | актуализировать существующий скрипт (MVP) или собрать с нуля / добавить группу по описанию (Post-MVP) (§4) | MVP + Post-MVP | к какому пути отнести новую операцию |
-| `/loadtest-stand` | `check` — предпроверка и go/no-go, пополнение остатков, удаление заказов прошлого прогона (MVP); `golden`/`reset` — эталон и откат (Post-MVP) (§5) | MVP + Post-MVP | — |
-| `/loadtest-run` | запустить CI, дождаться, зарегистрировать прогон (§6) | MVP | — |
-| `/loadtest-report` | вердикт, дельта к истории, ошибки, публикация (MVP); App Insights и учёт разброса (Post-MVP) (§7) | MVP + Post-MVP | считать ли изменение регрессом |
+### 2.4 Where things live and how the plugin gets access **[proposal]**
 
-Аргументы Post-MVP: `/loadtest-stand reset` (откат к эталону), `/loadtest-run stress|spike|soak`
-(профили, §6.1), `/loadtest-script new` (новая группа по описанию); анкета клиента — режим `/loadtest-init`, который
-включается сам, когда модели нагрузки ещё нет (отдельной команды `/loadtest-model` нет **[решено]**);
-данные App Insights добавляются в отчёт той же командой `/loadtest-report`.
-
-Про название: вместо `/loadtest-update` предлагаю **`/loadtest-script`** — одна команда и для
-«актуализировать», и для «создать с нуля» (режим выбирается сам: есть скрипт — актуализация, нет —
-генерация по `model.json`). Глагол `update` легко спутать с обновлением стенда.
-
-## 4. `/loadtest-script`: актуализация и создание с нуля
-
-### 4.1 Актуализация существующего скрипта (каждый спринт, до прогона)
-
-1. **Статический инвентарь из исходников фронта** на задеплоенной версии (`vc-frontend` у нас, форк
-   клиента у него): `.graphql`-файлы и `gql`-теги. Детерминированно, без браузера. Это тот же приём,
-   которым GraphQL-экосистема строит persisted/trusted documents (Apollo, graphql-codegen, Hot Chocolate).
-2. **Проход в браузере** по путям из `model.json` на реальном стенде, через Playwright-лейны проекта
-   (`.claude/rules/vc-browser.md`; лейны уже пишут HAR, `har-scrub.mjs` маскирует пароли). Даёт то,
-   чего нет в исходниках: **порядок** вызовов, условные запросы, корреляцию (cart id, token), реальные
-   переменные.
-3. **Проверка документов скрипта против живой схемы** (introspection; `graphql-inspector validate`) —
-   ловит удалённые поля и deprecated до прогона.
-4. **Diff** скрипта с инвентарём: добавлена / удалена / переименована / изменились переменные /
-   изменился selection set. Последнее важно: имя то же, а стоимость запроса другая.
-5. **Покрытие, взвешенное трафиком**: доля прод-вызовов GraphQL, которые скрипт воспроизводит;
-   частые в проде, но отсутствующие в скрипте; присутствующие в скрипте, но исчезнувшие в проде.
-   *Условие:* App Insights должен видеть имя операции, а не только `POST /graphql` — проверить на
-   нашем стенде (§10, вопрос 1).
-6. **Автоправка** только механических изменений (текст документа, переменные, удаление) →
-   валидация → smoke 1 VU × 1 итерация → PR в харнесс. Новые операции и изменение долей — вопрос
-   человеку.
-
-Старые `Update.js`/`CheckHeaders.js` за основу не берём **[решено]**: их ценная часть (diff документа,
-сравнение переменных, проверка заголовков) переписывается как шаги 4 и 2.
-
-**В MVP** входят шаги 2, 3, 4 и 6: проход в браузере, проверка против схемы, diff и PR. Шаги 1
-(инвентарь из исходников) и 5 (покрытие по трафику) — Post-MVP: им нужен доступ к исходникам клиента
-и к App Insights.
-
-### 4.2 Создание с нуля для проекта клиента
-
-1. **Анкета** (сводка требований Appian, LoadView, commercetools, Microsoft p&p, Salesforce):
-   - объёмы в пиковый час: сессии, поиски, просмотры товаров, корзины, заказы; календарь пиков и
-     акций; прогноз роста;
-   - роли: покупатель, B2B-согласующий, менеджер организации, админ; фоновые задачи и интеграции
-     (ERP, импорт, Hangfire);
-   - SLO по ключевым шагам (p95 и доля ошибок);
-   - стенд: насколько похож на прод (SKU, автоскейл, кэши), какие интеграции заглушить (оплата,
-     доставка, почта);
-   - данные: каталог, склады, цены, пул аккаунтов, правила очистки; **разрешение на нагрузку**
-     (политики Azure и SaaS-поставщиков).
-2. **Телеметрия**: App Insights за ≥ 30 дней → пиковый день → час → минута; смесь операций; базовые
-   p95/p99/ошибки. GA или `pageViews` — сессии, длительность, воронка.
-3. **Черновик модели** по формулам k6 (concurrent users = сессии/час × длительность/3600) и закону
-   Литтла (N = X·(R+Z)); три варианта (ожидаемый, лучший, худший), каждое допущение с источником.
-4. **Ворота 1**: клиент утверждает модель, цели и коэффициент роста.
-5. **Пути**: операции из исходников (4.1, шаг 1), порядок и корреляция — из прохода в браузере.
-6. **Данные**: пул аккаунтов ≥ пиковых VU, по аккаунту на VU, разделённый по ролям; выборка товаров
-   по популярности + длинный хвост (иначе тестируем кэш); отдельные SKU для нагрузки с пополнением
-   стока; заказы помечены, чтобы их можно было найти и удалить.
-7. **Калибровка**: smoke → короткий average-load → сравнить смесь операций, которую дал тест, со смесью
-   прода; повторять, пока не совпадёт в допуске. Это и есть доказательство, что модель верна.
-8. **Ворота 2**: утвердить критерии pass/fail.
-9. Опционально 1–2 браузерных VU на критичном пути для Web Vitals (гибридный тест по рекомендации k6).
-
-### 4.3 Что пересмотреть в нашей текущей модели
-
-- **Закрытая модель (50 VU)** скрывает замедление: медленная система получает меньше нагрузки
-  (coordinated omission, документация k6). Открытая модель (`ramping-arrival-rate`) задаёт поток
-  сессий и честно показывает деградацию. Переход ломает сравнимость с историей, поэтому не
-  заменяем одну модель другой, а гоняем обе как разные профили с раздельной историей (§6.1).
-- **Ramp 30 мин из 150** = 20 %; рекомендация k6 — 5–15 %, плато ≥ 5× ramp.
-- Сумма групп 13+10+25+3 = 51, а не 50 (`Math.ceil`).
-
-## 5. `/loadtest-stand`: одинаковые данные перед каждым прогоном
-
-**Проверено в коде модулей:** Backup & Restore (`vc-module-backup-restore`) при восстановлении только
-**добавляет и обновляет** записи, ничего не удаляет. Заказы, корзины и пользователи, созданные
-прогоном, после restore остаются; сток возвращается (строки остатков перезаписываются). Корзины в
-бэкап не входят вообще (`vc-module-cart` не реализует `IImportSupport`). После успешного restore
-модуль **удаляет ZIP**, из которого восстанавливал. Индекс поиска надо перестраивать: импорт идёт с
-подавленными событиями.
-
-Поэтому два механизма:
-
-| | Сброс на уровне БД | Сброс через API |
+| What | Where | Why |
 |---|---|---|
-| Как | эталонная БД `golden` → копия в рабочую (Azure SQL `db copy`), переключить строку подключения, рестарт, полная переиндексация, сброс Redis | удалить созданное прогоном (заказы по метке/времени, корзины, пользователи) → дождаться Hangfire (освобождение резервов) → restore Inventory/Pricing из эталонного ZIP → переиндексация |
-| Точность | полная: те же заказы, резервы, счётчики | приблизительная: номера заказов, история, журналы не вернутся |
-| Нужно | Azure RBAC: SQL Server Contributor или аналог | права платформы `order:delete`, `platform:backuprestore:*`, `search:index:rebuild` |
-| Для кого | наш стенд; клиент с собственной подпиской Azure | клиент на Virto Cloud (БД с Entra-only, доступа к Azure SQL у клиента, скорее всего, нет) |
+| "Settings file" = `K6_Platform/load-tests/model.json` | the harness repository, branch `main`; it sits in the `load-tests` folder mounted into the container (`docker-compose.yml` mounts only that one) | versioned and reviewed through PRs; both k6 and the plugin read it |
+| Settings file version, profile version | a hash (8 characters of sha256) of the canonical form of the groups section and the profile section (JSON with sorted keys, no whitespace), computed by k6 in `handleSummary`; thresholds are not part of the hash | changes by itself when the meaning changes, not the formatting; nothing to bump by hand |
+| Run file format | a `schemaVersion` field in `run.json` and `summary.json`; the report does not judge an unknown version and names it | the harness and the plugin are versioned separately |
+| Local binding (path to the harness, Jira project) | the `loadtest` block in `project-profile.json` | the profile is local and in `.gitignore`; it is not part of the comparison key; no security pins live here (below) |
+| Claude's working folder | the harness clone (`outputRoot()` = it); `project-profile.json`, `.env.*`, `.mcp.json`, `test-accounts.local.json`, `config/` (lane configs from `/project-init`), `test-results/`, `.vc-loadtest/` — in the harness's `.gitignore` | the script, `model.json` and the run folders are at hand without a separate clone |
+| Run folders (history) | the harness's `loadtest-history` branch, one folder per run | pending the decision in §10, question 5; the plugin reads the history through one module, so the location can change without rework |
 
-`golden` — эталон создаётся один раз: сид через API (наши сидеры) или sample data → Backup ZIP с
-паролем в `vc-secrets` → копия ZIP хранится вне стенда. `reset` записывает **reset id** в метаданные
-прогона: сравнивать можно только прогоны с одним эталоном.
+**The `vc-init` change (one, as a separate PR and a tagged `vc-init` release, `docs/release-process.md`).**
+The bridge's shared allowlist is not widened: `gh workflow run` in it would allow launching any workflow in any
+repository the token reaches. Instead the bridge gets three tools — modelled on
+`jira`/`ado`, which launch `vc-fix` scripts. Each launches one script of `vc-loadtest` itself
+and receives only the secrets of its own vc-secrets group (the bridge hands out secrets by the tool's group):
 
-`check` (go/no-go, бывшая VCST-6065): версии модулей; число заказов (`take=0`); сток по каждому
-SKU, который покупают сценарии, с запасом под профиль; пул аккаунтов; ошибки restore = 0; индекс
-готов, счётчики поиска совпадают; выборка App Insights (§7.3). На выходе решение, а не дамп.
+| Tool | What it does | Secrets |
+|---|---|---|
+| `loadtest-dispatch` | `workflow_dispatch` only to the pinned repository and only the pinned workflows: the run and the one-off ES export (§7.1); the profile only from `model.json`, an unknown one is rejected | GitHub token |
+| `loadtest-stand` | platform API: `check`, order cleanup, stock; only the pinned environment host | the environment's admin password; the password of the `JmeterAccount` accounts for the sample sign-in (§5.1) |
+| `loadtest-publish` | a comment and an attachment in Jira; the needed part of `jira.mjs` is copied into the plugin, as in `vc-fix`: no dependency on `vc-fix` appears | Jira token |
 
-**MVP и Post-MVP.** В MVP входит `check` без пунктов про restore и App Insights, плюс два исправления,
-которые агент делает сам, если `check` их нашёл: пополнение остатков SKU, которые покупают
-сценарии, и удаление заказов, созданных прошлым прогоном (`order:delete`, затем ожидание фоновых
-задач освобождения резервов). После исправлений — повторный `check`, и только при GO запуск.
-Это приблизительный сброс: номера заказов и журналы не возвращаются, но два источника несравнимости,
-найденные в 26-18 (пустой склад и накопленные заказы), закрыты. Точный откат к эталону через копию
-БД (`golden`/`reset`) — Post-MVP: нужен доступ к Azure SQL (VCST-6071).
+**The pins (repository, workflow, environment host) live not in the profile but in the vc-secrets declaration**,
+in the arguments of these three tasks. `/loadtest-init` writes it through `vc-init`, and the operator confirms it
+(trust) the same way as the other tasks; the agent cannot change it with a standard script. The `loadtest` block
+of the profile (which `vc-init` adds to `MERGEABLE` in `profile-set.mjs` in the same release) holds only
+what protects nothing. The bridge is credential-handling code with committed tests
+(`plugins/vc-init/bridge/*.test.mjs`); the change goes in with them.
 
-## 6. `/loadtest-run` и CI у клиента
+Reading runs (`gh run list/view/download`) and committing to `loadtest-history` (`git-gh push`) go
+through the bridge's shared allowlist — that is reading plus writing to one branch, and needs no new rights. The
+`loadtest-history` branch needs a "no force-push and no deletion" rule, but with ordinary push;
+`/loadtest-init` checks that a push goes through (§8).
 
-**Движок — k6.** Azure Load Testing (теперь Azure App Testing) k6 не поддерживает — только JMeter
-и Locust (документация Microsoft, 2026-06); переписывать скрипты ради него не стоит. Grafana Cloud k6 —
-опция для тех, кому нужен управляемый масштаб, но не обязательная зависимость.
+The environment's admin password is stored in two places: in vc-secrets and in the harness's GitHub secrets. It
+must be rotated in both (who does it — §10, question 8).
 
-**Что поставляем клиенту:** версионированный образ k6 (зафиксированная версия k6 + библиотека
-плагина) и **два тонких шаблона**: GitHub Actions (`workflow_dispatch`) и Azure DevOps pipeline.
-Оба делают `docker run` образа с env-файлом — одинаково в любом CI, без задач маркетплейсов.
+## 3. Commands
 
-**Где стоит генератор нагрузки:** в регионе/сети стенда — self-hosted runner/agent, larger runner
-GitHub с VNET injection, или job в ACI/AKS. Обычные GitHub-hosted Linux-раннеры могут оказаться и в
-AWS, и в Azure (документация GitHub) — это шум между прогонами. Место генератора пишется в
-метаданные прогона.
+| Command | What it does | Stage | The person decides |
+|---|---|---|---|
+| `/loadtest <profile>` | the whole workflow in one command: `/loadtest-script` → `/loadtest-stand` → `/loadtest-run` → `/loadtest-report`. Before each step it prints which skill it is launching. Environment fixes and the repeat check happen inside `/loadtest-stand`; the chain stops only if the repeat check also gave NO-GO. Each step can also be run on its own. The usual call is `/loadtest sprint` (§6.1) | MVP | only what is decided in the individual steps |
+| `/loadtest-init` | fills in the settings file. The technical part: the `loadtest` block in `project-profile.json` through `vc-init`'s `profile-set.mjs` (after the `MERGEABLE` change, §2.4), the environment's env and the account for the browser walk through `/project-init`, an access check (§8). The load model (`model.json`): if groups, shares and thresholds are known, they are entered by hand (MVP, our environment); if not — client questionnaire + telemetry, 3 model variants: expected / best / worst (Post-MVP, §4.2) | MVP + Post-MVP (questionnaire) | which environment, CI, where to keep reports; target load, growth factor, SLO |
+| `/loadtest-script` | bring the existing script up to date (MVP) or build one from scratch / add a group from a description (Post-MVP) (§4) | MVP + Post-MVP | which journey a new operation belongs to |
+| `/loadtest-stand` | `check` — readiness check and go/no-go, restock, cleanup of the previous run's orders (MVP); `golden`/`reset` — golden snapshot and rollback (Post-MVP) (§5) | MVP + Post-MVP | — |
+| `/loadtest-run` | launch CI, wait, register the run (§6) | MVP | — |
+| `/loadtest-report` | verdict, delta to history, errors, publication (MVP); App Insights and accounting for variance (Post-MVP) (§7) | MVP + Post-MVP | whether a change counts as a regression |
 
-**У нас:** существующий workflow остаётся; добавляется `handleSummary` и артефакт (VCST-6059).
+Post-MVP arguments: `/loadtest-stand reset` (rollback to the golden snapshot), `/loadtest-run stress|spike|soak`
+(profiles, §6.1), `/loadtest-script new` (a new group from a description); the client questionnaire is a mode of `/loadtest-init` that
+turns on by itself when there is no load model yet (there is no separate `/loadtest-model` command **[decided]**);
+App Insights data is added to the report by the same `/loadtest-report` command.
 
-**Пробел в `vc-init`:** мост `$VC_RUN` разрешает `gh run view/watch/download`, но не
-`gh workflow run` — запустить `workflow_dispatch` через него сейчас нельзя. Нужна правка allowlist
-в `vc-init` (и аналог для `az pipelines run`).
+On naming: instead of `/loadtest-update` I propose **`/loadtest-script`** — one command both for
+"bring up to date" and "build from scratch" (the mode picks itself: a script exists — update, none —
+generation from `model.json`). The verb `update` is easy to confuse with updating the environment.
 
-### 6.1 Профили прогонов
+A PR from the script check does not stop the chain **[proposal]**: the run is launched on the PR branch
+(`workflow_dispatch` with `ref`), and its sha is written into the run metadata; the PR is merged after a human
+review. If the change is not mechanical (a new operation, shares), `/loadtest-script` asks a
+person, and the chain waits for the answer. Checked: `actions/checkout` in `main.yml` takes
+`ref: ${{ github.base_ref }}`, which is empty on `workflow_dispatch`, so checkout goes to the launch branch.
 
-Профиль — это **способ подать нагрузку** на те же группы и сценарии. Группы, их доли и паузы
-описаны в файле настроек один раз; профиль меняет только то, сколько пользователей, как они
-приходят и сколько это длится. В k6 это настройка сценариев (executor и его параметры), второй
-скрипт не нужен. `/loadtest-run <профиль>` выбирает профиль; без аргумента — профиль спринта.
+On the PR branch the job receives the repository secrets before the review. So `/loadtest-script` changes only
+`load-tests/graphql/` and `load-tests/requests/`, and `loadtest-dispatch` refuses to launch a branch whose diff
+against `main` touches `.github/`, `pipeline/`, `Dockerfile*`, `docker-compose.yml` or
+`model.json` (a model change is always a question for a person). This protects the workflow, but `requests/*.js` is also
+code. Hence two more measures: k6 runs with `--include-system-env-vars=false`, and the ES password is visible
+only to the output extension, not to scenario code through `__ENV`; the branch is checked and launched at one
+sha — after the launch the plugin compares the run's `head_sha` with the checked one and on a mismatch marks the run
+invalid.
 
-| Профиль | Модель нагрузки | Длительность | Когда | Вердикт |
+If the PR is rejected or reworked after the run, the run does not go into the baseline. This is determined
+automatically: on the next `/loadtest-script` or `/loadtest-report` the plugin compares `graphql/` and
+`requests/` at the run's sha with what was merged into `main`. If they differ, the run is marked `scriptRejected`,
+and the Jira comment is amended. Whether a run on a PR branch counts as the sprint's official run — §10,
+question 7.
+
+**A failure mid-chain.** Each step writes its state to `.vc-loadtest/state.json` (the working
+folder). A repeated `/loadtest` continues from the first unfinished step. A run already going in CI
+is not restarted: the chain waits for it again by run id.
+
+### 3.1 Example: `/loadtest sprint` in the MVP
+
+This is what a launch looks like to a person (an illustration from the video; the figures come from a real past run):
+
+```
+> /loadtest sprint
+Launching skill /loadtest-script
+  ✓ script checked against the site: 1 change, PR opened
+Launching skill /loadtest-stand
+  ✓ platform 3.1071.0, 51 test accounts ready
+  ✗ stock: 53 products the scenarios buy are out of stock
+  ✗ orders: 157 left over from the previous run
+  ✗ NO-GO: 2 problems found
+  ✓ restocking 53 products … done
+  ✓ deleting 157 orders … done
+  ✓ repeat check: GO
+Launching skill /loadtest-run
+  … run launched in GitHub Actions (~2.5 h)
+  ✓ run finished in 2 h 31 min
+Launching skill /loadtest-report
+  ✓ report published to Jira: verdict PASS
+```
+
+The report card: p95 −39 %, throughput +14.5 %, error rate 0.006 %, 467,578 requests
+processed. Successful steps are green, problems found are red, the environment status changes from
+NO-GO to GO after the fixes.
+
+## 4. `/loadtest-script`: updating and building from scratch
+
+### 4.1 Updating the existing script (every sprint, before the run)
+
+1. **A static inventory from the frontend sources** at the deployed version (`vc-frontend` for us, the client's
+   fork for them): `.graphql` files and `gql` tags. Deterministic, no browser. It is the same technique
+   the GraphQL ecosystem uses to build persisted/trusted documents (Apollo, graphql-codegen, Hot Chocolate).
+2. **A browser walk** through the journeys in `model.json` on the real environment, through the project's Playwright lanes
+   (`.claude/rules/vc-browser.md`; the lanes already write a HAR, `har-scrub.mjs` masks passwords). It gives what
+   the sources do not: the **order** of calls, conditional requests, correlation (cart id, token), real
+   variables.
+3. **Checking the script's documents against the live schema** (introspection; `graphql-inspector validate`) —
+   catches removed fields and deprecations before the run.
+4. **A diff** of the script against the inventory: added / removed / renamed / variables changed /
+   selection set changed. The last matters: the name is the same, but the cost of the request is different.
+5. **Traffic-weighted coverage**: the share of production GraphQL calls the script reproduces;
+   frequent in production but missing from the script; present in the script but gone from production.
+   *Condition:* App Insights must see the operation name, not just `POST /graphql` — to be checked on
+   our environment (§10, question 2).
+6. **Auto-fix** of mechanical changes only (document text, variables, removal) →
+   validation → a `smoke` profile run (§6.1) on the PR branch → a PR to the harness. New operations and share
+   changes are a question for a person.
+
+We do not build on the old `Update.js`/`CheckHeaders.js` **[decided]**: their valuable part (document diff,
+variable comparison, header check) is rewritten as steps 4 and 2.
+
+**The MVP includes** steps 2, 3, 4 and 6: the browser walk, the schema check, the diff and the PR. Steps 1
+(inventory from the sources) and 5 (traffic coverage) are Post-MVP: they need access to the client's sources
+and to App Insights.
+
+**How it works in the MVP.**
+- What to walk. In `model.json` each group has a list of steps in the language of the site's pages (sign-in →
+  keyword search → product page → add to cart → checkout → order) and a step → k6 request class mapping table
+  (`requests/*.js`, with sub-names such as `AddOrUpdateCartPayment_Init`). A person fills in the table
+  once from `main.js` and `scenarios/`; the agent only checks it.
+- Sign-in. The environment is set up as a project env through `/project-init` in the harness clone
+  (`.env.vcptcore-loadtest`), the account for the walk is one from group 3's pool (`JmeterAccount1001–5000`),
+  in `test-accounts.local.json`. The lane types the password by name (`.claude/rules/vc-browser.md`).
+- HAR per group. The lane writes one `session.har` when the context closes (`har-scrub.mjs`), so
+  after each group the agent closes the browser and saves the HAR under the group's name.
+- What is compared is observed against observed. The script's variables are built by JS code (`getVars`);
+  parsing it with regexes, as `Update.js` does, is unreliable. So first comes a `smoke` run of the current script
+  with the `DUMP_REQUESTS` flag (§6; no passwords or tokens), and the real request bodies are taken from its log. Compared are: the operation name,
+  the document text (selection set), the names and shape of the variables (not the values — cart and product ids
+  differ every time), the headers (for example `x-graphql-operation-type`: the frontend sets it by the operation's
+  type, the script sets `query` for all), the order within the journey.
+- Matching. The key is `operationName`. Variants of one document in the script
+  (`AddOrUpdateCartShipment_Init/_UpdateAddress/_UpdateMethod`) are compared with calls to the same
+  operation by their order in the journey. If the frontend sends different documents under one name, that is not a mechanical
+  change: a question for a person. WebSocket subscriptions and the frontend's `queued-mutations` do not reach the HAR;
+  the harness does not reproduce them, and the check's summary lists them as "outside the script".
+- Schema. The script's documents are validated against the environment's introspection (`graphql-inspector validate`,
+  a plugin dependency). If introspection is closed on the environment, the step is skipped with a note in the summary,
+  and the rest works.
+- Side effect. The walk creates an order on the environment; `/loadtest-stand` deletes it together with the orders
+  of the previous run (§5.1).
+
+### 4.2 Building from scratch for a client project
+
+1. **Questionnaire** (a digest of the requirements of Appian, LoadView, commercetools, Microsoft p&p, Salesforce):
+   - peak-hour volumes: sessions, searches, product views, carts, orders; the calendar of peaks and
+     promotions; growth forecast;
+   - roles: buyer, B2B approver, organisation manager, admin; background jobs and integrations
+     (ERP, import, Hangfire);
+   - SLOs for the key steps (p95 and error rate);
+   - environment: how close it is to production (SKUs, autoscale, caches), which integrations to stub (payment,
+     shipping, mail);
+   - data: catalog, warehouses, prices, account pool, cleanup rules; **permission to load-test**
+     (Azure and SaaS vendor policies).
+2. **Telemetry**: App Insights over ≥ 30 days → peak day → hour → minute; operation mix; baseline
+   p95/p99/errors. GA or `pageViews` — sessions, duration, funnel.
+3. **A draft model** from the k6 formulas (concurrent users = sessions/hour × duration/3600) and Little's
+   law (N = X·(R+Z)); three variants (expected, best, worst), each assumption with its source.
+4. **Gate 1**: the client approves the model, the targets and the growth factor.
+5. **Journeys**: operations from the sources (4.1, step 1), order and correlation from the browser walk.
+6. **Data**: an account pool ≥ peak VUs, one account per VU, split by role; a product sample
+   by popularity + a long tail (otherwise we are testing the cache); dedicated SKUs for load with stock
+   replenishment; orders tagged so they can be found and deleted.
+7. **Calibration**: smoke → a short average-load → compare the operation mix the test produced with the production
+   mix; repeat until it matches within tolerance. This is the proof that the model is right.
+8. **Gate 2**: approve the pass/fail criteria.
+9. Optionally 1–2 browser VUs on the critical journey for Web Vitals (a hybrid test, as k6 recommends).
+
+### 4.3 What to revisit in our current model
+
+- **The closed model (50 VU)** hides slowdown: a slow system receives less load
+  (coordinated omission, k6 documentation). The open model (`ramping-arrival-rate`) sets a flow of
+  sessions and shows degradation honestly. Switching breaks comparability with the history, so we do not
+  replace one model with the other but run both as different profiles with separate histories (§6.1).
+- **A 30 min ramp out of 150** = 20 %; k6 recommends 5–15 %, plateau ≥ 5× ramp.
+- The groups sum to 13+10+25+3 = 51, not 50 (`Math.ceil`).
+
+## 5. `/loadtest-stand`: the same data before every run
+
+**Checked in the module code:** Backup & Restore (`vc-module-backup-restore`) on restore only
+**adds and updates** records, and deletes nothing. Orders, carts and users created by the
+run remain after a restore; stock is restored (the inventory rows are overwritten). Carts are not in the
+backup at all (`vc-module-cart` does not implement `IImportSupport`). After a successful restore
+the module **deletes the ZIP** it restored from. The search index has to be rebuilt: the import runs with
+events suppressed.
+
+Hence two mechanisms:
+
+| | Reset at the DB level | Reset through the API |
+|---|---|---|
+| How | the `golden` reference DB → a copy into the working one (Azure SQL `db copy`), switch the connection string, restart, full reindex, Redis flush | delete what the run created (orders by tag/time, carts, users) → wait for Hangfire (reservation release) → restore Inventory/Pricing from the golden ZIP → reindex |
+| Precision | full: the same orders, reservations, counters | approximate: order numbers, history and logs do not come back |
+| Needs | Azure RBAC: SQL Server Contributor or equivalent | platform permissions `order:delete`, `platform:backuprestore:*`, `search:index:rebuild` |
+| For whom | our environment; a client with their own Azure subscription | a client on Virto Cloud (Entra-only DB; the client most likely has no access to Azure SQL) |
+
+`golden` — the golden snapshot is created once: seeding through the API (our seeders) or sample data → a Backup ZIP with
+its password in `vc-secrets` → a copy of the ZIP is kept outside the environment. `reset` writes a **reset id** into the run
+metadata: only runs with the same golden snapshot can be compared.
+
+`check` (go/no-go, formerly VCST-6065): module versions; the order count (`take=0`); stock for each
+SKU the scenarios buy, with headroom for the profile; the account pool; restore errors = 0; the index is
+ready, search counters match; an App Insights sample (§7.3). The output is a decision, not a dump.
+
+**MVP and Post-MVP.** The MVP includes `check` without the restore and App Insights items, plus two fixes
+the agent makes itself if `check` found the problems: restocking the SKUs the scenarios
+buy, and deleting the orders created by the previous run (`order:delete`, then waiting for the background
+reservation-release jobs). After the fixes — a repeat `check`, and the launch only on GO.
+This is an approximate reset: order numbers and logs do not come back, but the two sources of non-comparability
+found in 26-18 (an empty warehouse and accumulated orders) are closed. An exact rollback to the golden snapshot via a DB
+copy (`golden`/`reset`) is Post-MVP: it needs access to Azure SQL (VCST-6071).
+
+### 5.1 `check` and the fixes in the MVP: rules
+
+Checked in the harness (`lib/utils.js`, `reorder.js`, `browse-and-buy.js`) and in `vc-module-order`
+(`AdjustInventoryOrderChangedEventHandler`):
+
+- **Accounts.** The harness picks an account at random from the group's range: 1–250, 251–500, 1001–5000,
+  951–1000 (`JmeterAccount<N>@yopmail.com`). That is ≈4,300 accounts, not 51; the example in §3.1 is illustrative.
+  `check` verifies that the edge numbers of each range exist and signs in on a sample: 5 accounts
+  per range (the accounts' password is a secret of the `loadtest-stand` tool, §2.4). One account is sometimes given to two VUs at once; this is a property of the harness, listed in
+  the report's caveats.
+- **Which orders to delete.** Group 3 (1001–5000) creates orders, group 4 (951–1000) only reads
+  its old orders and repeats one of them. If it has no orders, the group silently does nothing
+  (`if (ctx.orders.length > 0)`), and the load mix changes without errors. So all orders of
+  group 3's accounts are deleted (this includes the order from the browser walk, §4.1); group 4's orders are not touched.
+  GO: group 3 has zero orders, every group 4 account has at least one order. The plugin does not create group 4's orders:
+  if they are missing, that is a NO-GO with an explanation. The order search filters by `CustomerId`,
+  which is the user's id (security user), not the contact's: the order inherits it from the cart
+  (`cart.CustomerId = request.UserId` in `vc-module-x-cart`). Searching by contact ids would return zero orders
+  and a false GO. So the plugin finds group 3's user ids once by a user search on the
+  `JmeterAccount…` login and keeps them in `.vc-loadtest/`; orders are searched by store and by these ids in batches. The first
+  cleanup after many sprints is thousands of orders one id at a time; it is launched as a separate `/loadtest-stand`
+  ahead of time, and the 15 min wait is counted from the last deletion.
+- **Order: delete → wait → set stock.** Deletion is hard
+  (`DELETE /api/order/customerOrders?ids=`, permission `order:delete`). It enqueues a Hangfire job
+  that, after the API has already responded, adds to stock the quantity from the reservation transactions
+  (`AdjustInventoryOrderChangedEventHandler` in `vc-module-order`; the `Order.AdjustInventory` setting,
+  on by default, its value is written into the run metadata). If stock is set before
+  the deletion, a late return adds on top, possibly already during the run. There is no REST for the job queue or
+  reservation transactions, so before deleting, the plugin sums the quantity per `productId` across the line items of the
+  orders being deleted (only stock-tracked products) and polls stock until it reaches
+  "before + released". Stock is counted as the sum over all of the product's warehouses: the return goes to the warehouse
+  the reservation came from, which may be an additional warehouse. It waits no longer than
+  15 min. If it does not add up (for example, old orders have no reservation transactions), stock is still
+  set, and the `check` summary notes it: a late return can only increase stock.
+- **Deletion is irreversible, so a person confirms it in chat** with one line: how many orders,
+  for which accounts, on which environment. A standing permission — §10, question 9. Orders are deleted one
+  id at a time: a batch request continues past a refusal on one id and returns 403 at the end. Deleting
+  an id that is already gone again is safe.
+- **Which SKUs and how many.** The scenarios have no fixed SKU set: a product is picked at random from the
+  first page (16 items) of a search by category or by a word from `Utils.getKeywords()`, with an "in
+  stock" filter, 1 item per line, 40 lines per order. A product that runs out is replaced by the next one, so the
+  set grows during the run. So all stock-tracked products of the environment's catalog (`CatalogId` from the
+  harness) are restocked, at the store's main warehouse (reservation draws from it first). Written
+  are only the products whose stock is below the target; the rest are not touched. Stock is set as an absolute
+  value (a repeat breaks nothing). The target is `stockTarget` from `model.json`, by default
+  `max(stockFloor, sold × stockSafety)`, where "sold" is how many units of the SKU went in the largest of the
+  last three runs, `stockSafety` defaults to 3, `stockFloor` is the minimum stock of any
+  product (the owner approves the value together with the thresholds, §10, question 1). The plugin counts sales per SKU
+  from group 3's orders before deleting them and writes them to `stand.json` in the previous run's folder: after
+  the deletion they exist nowhere else. A run that had out-of-stock errors is not taken into account:
+  its sales are understated. While there is no history (the first run), the target = `stockFloor`. The harness silently
+  skips an unavailable product (`add-items.js`), so an empty warehouse is visible only here.
+- **Index.** No indexing job is running, and a search for each word from `getKeywords()` returns
+  products. The scenarios search with an "in stock" filter, and the in-stock flag in the index is updated after stock is
+  written only if event-based indexing is running on the environment. So after the restock `check`
+  compares, on a sample of SKUs, availability from xAPI with stock from REST. If they differ — a reindex of the
+  changed products through the search API (the environment's admin has the rights); if that does not help — NO-GO.
+- **Versions.** Not compared with expected ones: updating the environment to the sprint build stays, as it is
+  today, outside the plugin (6064 is Post-MVP). `check` records the platform and module versions
+  (`/api/platform/diagnostics/systeminfo`) for `run.json` and the report.
+- **The environment is free.** No harness run in the statuses `in_progress`, `queued`, `pending`, `waiting`
+  (`gh run list`), otherwise NO-GO. With `concurrency` a second launch is queued, and a third one displaces
+  the waiting one.
+
+The `check` summary is GO / NO-GO and a list of reasons, not a dump. All steps are idempotent: a repeat `check` after
+a partial failure starts with the check and does only what is left undone.
+
+## 6. `/loadtest-run` and CI at the client
+
+**The engine is k6.** Azure Load Testing (now Azure App Testing) does not support k6 — only JMeter
+and Locust (Microsoft documentation, 2026-06); rewriting the scripts for it is not worth it. Grafana Cloud k6 is
+an option for those who need managed scale, but not a required dependency.
+
+**What we ship to the client (Post-MVP):** a versioned k6 image (a pinned k6 version + the JS module for
+`handleSummary`/`run.json`, which the plugin copies into the harness as its own code; the plugin is not needed in
+the harness runtime, §2.2) and **two thin templates**: GitHub Actions (`workflow_dispatch`) and an Azure DevOps pipeline.
+Both do a `docker run` of the image with an env file — the same in any CI, with no marketplace tasks.
+
+**Where the load generator sits:** in the environment's region/network — a self-hosted runner/agent, a GitHub larger runner
+with VNET injection, or a job in ACI/AKS. Ordinary GitHub-hosted Linux runners may end up both in
+AWS and in Azure (GitHub documentation) — that is noise between runs. The generator's location is written into
+the run metadata.
+
+**For us:** the existing workflow stays on `ubuntu-latest`; in the MVP the generator's location is written as
+`github-hosted` plus the runner name, and the noise from that is a caveat in the report. Harness changes for the MVP (VCST-6058,
+VCST-6059; checked against `main.yml`, `k6.config.js`, `Dockerfile.k6`):
+
+- the workflow inputs `profile` and `runId` and `run-name: loadtest ${{ inputs.runId }}` — the plugin finds the launch
+  by it: `gh workflow run` does not return a run id. The plugin generates `runId` itself; on a launch
+  without Claude the input is empty (`workflow_dispatch` defaults allow no expressions), and the `run.json` step
+  substitutes `gh-${{ github.run_id }}`;
+- `k6.config.js` reads the profile and the groups from `model.json` (§2.3) instead of the `LOAD` constant;
+- `handleSummary` writes `summary.json` to a separate writable volume (the image runs as uid 1000, and
+  the runner's working folder belongs to another user); an `upload-artifact` step with `if: always()`;
+- a k6 exit with code 99 (thresholds breached) does not fail the job early: the `Run test` step catches the code
+  (`set +e`) and writes it to `$GITHUB_OUTPUT` and `run.json`; `Generate statistics index` runs on
+  `!cancelled()` if `K6_INDEX_NAME` is not empty and `summary.json` exists, `compose down` — on `always()`.
+  This way a run that failed on a threshold does not vanish from ES and Grafana;
+- k6 runs with `--include-system-env-vars=false` (§3). The flag hides the environment only from the scenarios'
+  `__ENV`: output extensions receive the process environment (`Environment: gs.Env` in the k6 code), so
+  `xk6-output-elasticsearch` does see the ES credentials. The first `smoke` writing to a `debug__…` index
+  confirms this;
+- `Utils.errorLog` on a non-200 response today prints `JSON.stringify(r)`, and the k6 response object
+  also contains the request with its headers and body. Print only the status, the response body and a short payload without
+  `request`, and for `Token` — without the payload: otherwise a failed sign-in puts the password and `authorization` into the log
+  that the plugin parses;
+- `concurrency: { group: vcptcore-loadtest, cancel-in-progress: false }` — two runs on the environment do not
+  go at the same time; `timeout-minutes` per profile (≈200 for `sprint-closed`, 20 for `smoke`, for
+  any other value also 200, not the default 360);
+- for the `/loadtest-script` check — the `-e DUMP_REQUESTS=1` flag: `_ParentRequest` prints the operation name,
+  the variables and the headers without `authorization`, and the `Token` request (a body with the password) is not printed at all.
+  `--http-debug=full` is not used: it writes the password and bearer tokens to the Actions log;
+- `conf.debug: false` for full runs: only errors stay in the log (`Utils.errorLog`), and from them
+  the report builds the signatures (§7.4a).
+
+**How the plugin waits for the run.** `loadtest-dispatch` launches the workflow, the plugin finds the launch by `run-name` and writes
+the run id to `.vc-loadtest/state.json`. Then — polling `gh run view <id> --json status,conclusion` every
+5 min in the background (not `gh run watch`: 2.5 h of screen redraws bloats the output). If the session closed,
+`/loadtest-run --resume` or `/loadtest-report <runId>` take the run id from the state and continue.
+An infrastructure failure (no `summary.json`, k6 exit code neither 0 nor 99) makes the run `aborted`; a retry only
+through a new `/loadtest-stand` (the environment has already changed), not through `gh run rerun`, and no more than once
+per chain without asking a person. A running run cannot be cancelled through the bridge (`gh run cancel` is not in the
+allowlist) — a person does that in GitHub.
+
+**A gap in `vc-init`:** the `$VC_RUN` bridge allows `gh run view/watch/download`, but not
+`gh workflow run`. The solution is the `loadtest-dispatch` bridge tool (§2.4), not widening the shared allowlist.
+For clients on Azure DevOps (Post-MVP) it is not an allowlist matter: the bridge has no `az`, a command of its own is needed.
+
+### 6.1 Run profiles
+
+A profile is a **way of applying load** to the same groups and scenarios. The groups, their shares and pauses
+are described in the settings file once; a profile changes only how many users there are, how they
+arrive and how long it lasts. In k6 this is the scenarios' configuration (the executor and its parameters); a second
+script is not needed. `/loadtest-run <profile>` picks the profile. `sprint` (and a call without an argument) is
+the sprint profile named in the settings file: in the MVP it is `sprint-closed`; when
+`sprint-open` appears, the `/loadtest sprint` command does not change, only the setting does.
+
+| Profile | Load model | Duration | When | Verdict |
 |---|---|---|---|---|
-| `smoke` | 1 пользователь на группу, по 1–2 прохода | 5–10 мин | после каждой правки скрипта и перед любым полным прогоном | только ошибки: каждый запрос отвечает без ошибок; производительность не судится, в тренд не идёт |
-| `sprint-closed` | закрытая: 50 постоянных пользователей, разгон 30 мин, плато 120 мин — **как сейчас** | ~2,5 ч | каждый спринт | пороги p95 и доли ошибок; сравнение с прошлыми спринтами этого профиля |
-| `sprint-open` | открытая: поток новых сессий в минуту по каждой группе | ~2 ч | каждый спринт в переходный период, затем по решению | те же пороги; сравнение только с `sprint-open` |
-| `stress` | открытая, ступенями: 100 → 150 → 200 → 300 % потока `sprint-open`, каждая ступень 15–20 мин | ~1,5 ч | перед мажорным релизом, по запросу | без pass/fail по времени: отчёт называет ступень, на которой p95 или ошибки вышли за пороги |
-| `soak` | открытая, уровень `sprint-open` | 6–8 ч | перед мажорным релизом, по подозрению на утечки | дрейф: p95, ошибки, память и время фоновых задач в последний час против первого |
-| `spike` | открытая: базовый поток, скачок в 3–5 раз на 5–10 мин, возврат | ~1 ч | у клиентов с акциями и распродажами, по запросу | время восстановления после пика и ошибки во время него |
+| `smoke` | 1 user per group, 1 pass (`per-vu-iterations`), `debugMode` — index `debug__…` | 5–10 min | in `/loadtest-script`: before the check (request log) and on the PR branch after the change; always before `/loadtest-stand`, because it creates an order | only errors of the "product" or "script" class block the chain; environment data errors do not, the environment is fixed afterwards; performance is not judged and does not go into the trend |
+| `sprint-closed` | closed: 50 constant users, 30 min ramp-up, 120 min plateau — **as today** | ~2.5 h | every sprint | p95 and error-rate thresholds; comparison with past sprints of this profile |
+| `sprint-open` | open: a flow of new sessions per minute for each group | ~2 h | every sprint during the transition period, then by decision | the same thresholds; comparison only with `sprint-open` |
+| `stress` | open, in steps: 100 → 150 → 200 → 300 % of the `sprint-open` flow, each step 15–20 min | ~1.5 h | before a major release, on request | no pass/fail on time: the report names the step at which p95 or errors went past the thresholds |
+| `soak` | open, at the `sprint-open` level | 6–8 h | before a major release, on suspicion of leaks | drift: p95, errors, memory and background job time in the last hour against the first |
+| `spike` | open: a baseline flow, a 3–5× jump for 5–10 min, return | ~1 h | for clients with promotions and sales, on request | recovery time after the peak and errors during it |
 
-**Как получить поток для `sprint-open`, не выдумывая цифр.** Первый прогон `sprint-open` берёт
-поток из последнего `sprint-closed`: сколько сессий в минуту каждая группа фактически начинала на
-плато. Нагрузка двух профилей тогда сопоставима по объёму, и разница в результатах показывает
-именно разницу моделей. Дальше поток меняется только правкой файла настроек (с новой версией).
+**How to get the flow for `sprint-open` without inventing figures.** The first `sprint-open` run takes
+the flow from the last `sprint-closed`: how many sessions per minute each group actually started on the
+plateau. The load of the two profiles is then comparable in volume, and the difference in the results shows
+exactly the difference between the models. After that the flow changes only by editing the settings file (with a new version).
 
-**В MVP** — только `smoke` и `sprint-closed`; остальные профили — Post-MVP.
+**In the MVP** — only `smoke` and `sprint-closed`; the other profiles are Post-MVP.
 
-**Предлагаемый порядок.** 3–5 спринтов гоняем оба: `sprint-closed` (история не прерывается) и
-`sprint-open` (копится новая). Чтобы уложиться во время стенда, можно чередовать их по спринтам —
-но тогда каждый сравнивается с позапрошлым спринтом, а не с прошлым. После этого решаем, оставить
-оба или один. `stress`, `soak`, `spike` — по необходимости; у клиента набор профилей выбирается
-при `/loadtest-init`.
+**Proposed order.** For 3–5 sprints we run both: `sprint-closed` (the history is not interrupted) and
+`sprint-open` (a new one accumulates). To fit into the environment's time, they can alternate by sprint —
+but then each is compared with the sprint before last, not the last one. After that we decide whether to keep
+both or one. `stress`, `soak`, `spike` — as needed; for a client the set of profiles is chosen
+during `/loadtest-init`.
 
-**Ограничения.**
-- Между двумя полными прогонами — сброс стенда (`/loadtest-stand reset`): второй прогон не должен
-  стартовать на данных, которые изменил первый.
-- `soak` дольше 6 часов не помещается в обычный GitHub-hosted runner (лимит задания 6 ч) —
-  нужен self-hosted runner или агент Azure DevOps.
-- Пороги задаются по профилю: допустимые p95 в закрытой и открытой модели разные, а у `stress`
-  порог служит только для поиска точки отказа.
+**Constraints.**
+- Between two full runs — environment preparation: in the MVP `/loadtest-stand` (check and
+  fixes, §5.1), in the Post-MVP — `reset`. The second run must not start on data that
+  the first one changed.
+- A `soak` longer than 6 hours does not fit into an ordinary GitHub-hosted runner (6 h job limit) —
+  a self-hosted runner or an Azure DevOps agent is needed.
+- Thresholds are set per profile: the acceptable p95 differs between the closed and the open model, and for `stress`
+  the threshold serves only to find the breaking point.
 
-**Правило сравнения.** Прогоны сравниваются, только если у них совпадают четыре метки:
-**профиль**, **версия профиля**, **версия файла настроек** (группы и доли) и **эталон данных**
-(reset id). Различаться может только то, что мы и хотим сравнить: версия платформы и модулей.
-Прогон, у которого совпадающих предшественников нет, становится первым в новой линии истории, и
-отчёт так и пишет: «сравнивать не с чем, это новый baseline».
+**The comparison rule.** Runs are compared only if four labels match:
+**profile**, **profile version**, **settings file version** (groups and shares) and **data golden snapshot**
+(reset id). The only thing that may differ is what we want to compare: the platform and module versions.
+A run with no matching predecessors becomes the first in a new history line, and
+the report says so: "nothing to compare with, this is a new baseline".
 
-## 7. `/loadtest-report`: хранение, App Insights, отчёт
+How the labels are filled in the MVP **[proposal]**:
+- the profile and settings file versions are hashes (§2.4), not manual numbers;
+- there is no golden snapshot in the MVP, so instead of a reset id `api-clean-v<N>` is written, where N is the version of the §5.1 rules.
+  The rules changed — a new line;
+- the harness sha and the generator's location are not part of the key, but are written into `run.json` and shown in the report. Changing
+  the script's documents every sprint is exactly the product change we are measuring; if the sha
+  were part of the key, every sprint would start a new line;
+- runs migrated from ES get the `legacy-sprint-closed` line. It has no versions, no errors per
+  operation sub-name (`AddOrUpdateCartPayment_*` is collapsed into one name in ES), and the percentiles are computed by ES, not
+  by k6. The first MVP runs show the delta to the last legacy run **for reference**, marked
+  "conditions do not match"; it does not affect the verdict. So the §3.1 card with "p95 −39 %" is possible even in
+  the first MVP run.
 
-### 7.1 Портативная папка прогона — главный носитель
+## 7. `/loadtest-report`: storage, App Insights, report
 
-Каждый прогон оставляет четыре файла; плагин читает только их:
+### 7.1 The portable run folder is the main carrier
 
-- `run.json` — run id, git sha харнесса, версия платформы и модулей, профиль и версия профиля,
-  версия файла настроек, reset id, место генератора, начало/конец UTC, версия k6. Первые четыре
-  метки после версий — ключ сравнения (§6.1);
-- `summary.json` — машиночитаемая сводка k6 (`handleSummary`) с p50/90/95/99/max/count по
-  операциям и группам;
-- `report.html` — экспорт веб-дашборда k6 (`K6_WEB_DASHBOARD_EXPORT`);
-- `server.json` — результаты KQL и метрик Azure Monitor за окно прогона.
+Each run leaves four files; the plugin reads only them:
 
-Сравнение N прогонов = «прочитать N папок». Ни ES, ни Grafana для этого не нужны.
+- `run.json` — run id, the harness git sha, the platform and module versions, the profile and profile version,
+  the settings file version, reset id, the generator's location, start/end UTC, the k6 version. The first four
+  labels after the versions are the comparison key (§6.1);
+- `summary.json` — the machine-readable k6 summary (`handleSummary`) with p50/90/95/99/max/count per
+  operation and group;
+- `report.html` — the k6 web dashboard export (`K6_WEB_DASHBOARD_EXPORT`);
+- `server.json` — KQL and Azure Monitor metric results for the run window.
 
-### 7.2 Где хранить у клиента
+Comparing N runs = "read N folders". Neither ES nor Grafana is needed for it.
 
-| Вариант | Плюсы | Минусы |
+**In the MVP** there are three files from the harness plus `stand.json` from the plugin (the `check` summary and sales per SKU,
+§5.1); `server.json` appears with App Insights (Post-MVP). Details:
+- `run.json` is written by a workflow step on `if: always()`: so a run launched without
+  Claude also has metadata. The platform and module versions are taken from `systeminfo` by the same step that today builds the
+  ES index name; the same step records the k6 exit code, `k6 version`, `github.sha`, ref. The environment-preparation label
+  (`api-clean-v<N>` and the `check` summary) is appended by the plugin when it puts the folder into the history; a run without
+  `/loadtest-stand` gets the label `unknown` and goes into a separate line. The plugin picks such runs up itself:
+  on every `/loadtest-run` and `/loadtest-report` it reconciles the harness's run list with the history and
+  appends the missing ones.
+- `summary.json`. `handleSummary` gives a per-tag breakdown only for sub-metrics with thresholds, so
+  the harness declares a threshold that is empty in meaning (`max>=0`) on each operation from `InitRequests()` and on each group,
+  and `summaryTrendStats` includes `p(99)` and `count`. The plateau is what is judged: a request gets the
+  `phase` tag (`ramp` or `plateau`) by the time since the scenario's start (`k6/execution`), and the ramp-up does not enter the
+  verdict's aggregates. Errors per operation are a separate `Rate` metric tagged with the operation's full name
+  (today's `check()` calls carry no operation tag).
+- `report.html` is optional in the MVP: the dashboard export needs k6 ≥ 0.49, and the k6 version in the image
+  is unknown (`Dockerfile.k6` builds `xk6@latest`, the image sits as a ready tar in Blob; §10, question 6).
+  If there is no export, the report links to Grafana, as today.
+
+**Migrating the history from ES without new access.** The ES credentials exist only in the harness's GitHub
+secrets. So the migration is a one-off workflow in the harness that exports the
+`<index>__statistic` indices (except `debug__…`) into an artifact. It is merged into `main` through an ordinary PR reviewed by
+the harness owner and launched through `loadtest-dispatch` as the second pinned workflow (§2.4);
+the plugin downloads the artifact through `gh run download` and lays it out into the folders of the `legacy-sprint-closed` line.
+ES holds no error texts, so for legacy runs whose job log is still retained, the plugin
+downloads the log and saves the computed signatures (not the log itself) into the run folder. **Urgent:** the log
+of the 26-18 run (run 35785152302, 2026-09-22), with a 90-day retention, will disappear around 2026-12-21, and
+it is the reference case of §11a. If we miss it, the 26-18 signatures are taken from the manual analysis in VCST-5896
+(18 of 157 orders on `PRODUCT_FFC_QTY`). The ES statistics hold only
+Name/Samples/Errors/Avg/Min/Max/Median/90p/95p/99p (`create-statistics-index.ps1`). Runs
+that failed before the statistics step are missing from ES.
+
+### 7.2 Where to store it at the client
+
+| Option | Pros | Cons |
 |---|---|---|
-| **Папка/ветка в git-репозитории харнесса** (по умолчанию) | файлы маленькие, история бесплатно, агент читает тем же `gh`/`git`, ревью через PR | репозиторий растёт (HTML можно не коммитить, а держать в Blob) |
-| Azure Blob в подписке клиента | без ограничений по размеру, рядом с остальным | нужен ещё один доступ (OIDC/роль Storage Blob Data Reader) |
-| Артефакты CI | уже есть | живут 90–400 дней — только транспорт, не история |
+| **A folder/branch in the harness's git repository** (default) | the files are small, history for free, the agent reads with the same `gh`/`git`, review through PRs | the repository grows (the HTML can stay uncommitted and be kept in Blob) |
+| Azure Blob in the client's subscription | no size limits, next to everything else | one more access is needed (OIDC/the Storage Blob Data Reader role) |
+| CI artifacts | already there | live 90–400 days — transport only, not history |
 
-Человекочитаемый отчёт — туда, где команда его увидит. **MVP:** у нас — комментарий в задаче
-спринта в Jira (так отчёты публикуются и сейчас, VCST-5700, VCST-5896) с `report.html` во вложении.
-Отдельное место для страниц отчётов и тренда (Confluence или другое) — открытый вопрос (§10).
-**Post-MVP:** у клиента — его трекер через абстракцию `vc-init` (Jira / Azure Boards).
+The human-readable report goes where the team will see it. **MVP:** for us — a comment on the sprint
+task in Jira (this is how reports are published today, VCST-5700, VCST-5896); `report.html` — as an attachment,
+if k6 exported it (optional in the MVP, §7.1). A separate place for report pages and the trend (Confluence or something else) is an open question (§10, questions 5 and 14).
 
-### 7.3 App Insights в отчёте (Post-MVP)
+How it works in the MVP:
+- The task. The `[QA testing] Load test Sprint XX-YY` tasks are created by Jira Automation. The plugin searches for the task
+  with JQL by that title in the open sprint; if it finds anything other than exactly one, it asks a person. The key
+  can be given explicitly: `/loadtest-report --issue VCST-NNNN`.
+- One comment per run (`.claude/rules/reports.md` §0): republishing the same run id and
+  a retry after an infrastructure failure amend the same comment, where the interrupted attempt is noted in one
+  line. An environment NO-GO is not published separately; it is visible in the report's "Conditions".
+- Publishing goes through the `loadtest-publish` bridge tool (§2.4), not through `jira` from `vc-fix`.
+- The run folder is put into the history (§2.4) with one commit to the `loadtest-history` branch after
+  publishing; no PR is needed for it, and `main` is not touched.
+**Post-MVP:** at the client — their tracker through the `vc-init` abstraction (Jira / Azure Boards).
 
-- k6 шлёт `traceparent` (W3C; App Insights превращает его в `operation_Id`), `User-Agent:
-  vc-loadtest/<runId>` и `X-Load-Test-Id` — серверная телеметрия фильтруется по прогону.
-- Параметризованный KQL за окно прогона: `requests` p50/p95/p99 и ошибки по операциям;
-  `dependencies` по типу и цели (SQL, Elasticsearch, Redis, HTTP); `exceptions` по `problemId`;
-  Hangfire; метрики Azure Monitor (CPU/память App Service или AKS, SQL DTU/CPU/log/workers).
-- **Сэмплинг:** адаптивный сэмплинг классического SDK по умолчанию ~5 событий/с на хост — под
-  нагрузкой выкинет большинство запросов. Все запросы считают через `sum(itemCount)`, отчёт показывает
-  долю сохранённой телеметрии как флаг качества. Для стенда нагрузки сэмплинг рекомендуем отключить.
-- Задача — найти то, чего не видит клиентская сторона: медленный SQL за быстрой операцией, исключения
-  при 200 OK, насыщение БД, фоновые задачи, совпавшие с прогоном. Метод соединения
-  `requests ⋈ dependencies` по `operation_Id` уже есть в репозитории (`qa-perf-measure`, только
-  repo-only) — вынести в плагин.
+### 7.3 App Insights in the report (Post-MVP)
 
-### 7.4 Структура отчёта
+- k6 sends `traceparent` (W3C; App Insights turns it into `operation_Id`), `User-Agent:
+  vc-loadtest/<runId>` and `X-Load-Test-Id` — the server-side telemetry is filtered by run.
+- Parameterised KQL over the run window: `requests` p50/p95/p99 and errors per operation;
+  `dependencies` by type and target (SQL, Elasticsearch, Redis, HTTP); `exceptions` by `problemId`;
+  Hangfire; Azure Monitor metrics (App Service or AKS CPU/memory, SQL DTU/CPU/log/workers).
+- **Sampling:** the classic SDK's adaptive sampling defaults to ~5 events/s per host — under
+  load it will drop most requests. All requests are counted through `sum(itemCount)`, and the report shows
+  the share of retained telemetry as a quality flag. For a load-test environment we recommend turning sampling off.
+- The task is to find what the client side cannot see: slow SQL behind a fast operation, exceptions
+  with 200 OK, DB saturation, background jobs that coincided with the run. The join method
+  `requests ⋈ dependencies` by `operation_Id` already exists in the repository (`qa-perf-measure`, repo-only
+  for now) — move it into the plugin.
 
-1. Вердикт одной строкой: PASS / DEGRADED / FAIL и почему. Рядом крупно — профиль и с чем
-   сравниваем («Профиль: sprint-open · сравнение с 4 прогонами этого профиля»).
-2. Условия: сборка, reset id, профиль и его версия, версия файла настроек, генератор, доля телеметрии.
-3. Пороги (SLO): таблица выполнено/нет.
-4. По операциям: p50/p95/p99, RPS, % ошибок; Δ к закреплённому baseline и к медиане последних K
-   прогонов; маркер «в пределах шума».
-5. Серверная сторона (§7.3).
-6. Ошибки по сигнатурам с классом: продукт / данные стенда / окружение / сеть (бывшая VCST-6062).
-7. Тренд последних N прогонов (график).
-8. Оговорки (сэмплинг, closed model, смена места генератора).
+### 7.4 Report structure
 
-**Статистика:** перцентили никогда не усредняются (Gil Tene). Шумовая полоса стенда меряется один
-раз — 3–5 прогонов одной сборки, хранится рядом с реестром. Регресс — только если изменение больше
-полосы и минимального эффекта; при длинной истории — change-point detection (подход MongoDB /
-Apache Otava) вместо фиксированных порогов.
+1. The verdict in one line: PASS / DEGRADED / FAIL / INCONCLUSIVE and why (§7.4a). Next to it, in large type — the profile and what we
+   compare with ("Profile: sprint-open · compared with 4 runs of this profile").
+2. Conditions: build, reset id, profile and its version, settings file version, generator, telemetry share.
+3. Thresholds (SLO): a met/not met table.
+4. Per operation: p50/p95/p99, RPS, % errors; Δ to the pinned baseline and to the median of the last K
+   runs; a "within noise" marker.
+5. Server side (§7.3).
+6. Errors by signature with a class: product / environment data / infrastructure / network (formerly VCST-6062).
+7. Trend of the last N runs (chart).
+8. Caveats (sampling, closed model, a change in the generator's location).
 
-### 7.5 Наша инфраструктура ES + Grafana
+**Statistics:** percentiles are never averaged (Gil Tene). The environment's noise band is measured once
+— 3–5 runs of one build, kept next to the registry. A regression only if the change is larger than
+the band and the minimum effect; with a long history — change-point detection (the MongoDB /
+Apache Otava approach) instead of fixed thresholds.
 
-Остаётся для нас как есть **[предложение]**: дашборды не ломаем. Но:
-- источником для отчёта становится `summary.json`, а не индекс ES — у клиента ES нет;
-- `create-statistics-index.ps1` переписываем на чтение того же `summary.json`, чтобы у нас и у
-  клиента была одна схема;
-- клиент **по желанию** отправляет нам агрегаты (не сырые точки, клиент — под псевдонимом) отдельным
-  шагом publish. Стримить из CI клиента в наш ES через `xk6-output-elasticsearch` не предлагаем:
-  это наши учётные данные в каждом CI клиента, а расширение не выпускалось с февраля 2024 и может
-  не собраться с k6 v2.
+### 7.4a Verdict and errors in the MVP **[proposal]**
 
-## 8. Доступы
+The noise band is Post-MVP, so in the MVP the "within noise" marker is replaced by the minimum effect from
+`model.json`. Verdicts:
 
-| Доступ | Зачем | Наш стенд | Клиент |
+| Verdict | When |
+|---|---|
+| **PASS** | all of the profile's thresholds on the plateau are met, no DEGRADED signals |
+| **DEGRADED** | thresholds are met, but an operation's p95 on the plateau is worse than the base by more than the minimum effect (`minEffectPct` and `minEffectMs`, both conditions). The base is the line's pinned baseline and the median of the line's last 3 runs, and it must be worse than both; while the line has fewer than 3 runs — only the baseline. This is a signal, not a sentence: whether it counts as a regression is decided by a person (§3) |
+| **FAIL** | a threshold is breached, and the breach remains when errors of the "environment data" and "infrastructure" classes are not counted |
+| **INCONCLUSIVE** | the run was interrupted (`aborted`), or the `check` before it did not give GO, or a threshold is breached only because of environment data and infrastructure errors, or the share of "environment data" errors is above `standErrorLimit` from `model.json`, even if no threshold is breached: the warehouse ran out, the scenarios silently skip products, and the load mix is no longer the same. So 12 % order errors on `PRODUCT_FFC_QTY` (26-18) are not a product FAIL, but not a PASS either |
+
+- Operations with fewer than `minSamples` measurements on the plateau (the checkout steps — about 157 per run,
+  VCST-5896) are not judged on p95: their p95 is decided by a few of the slowest requests. They
+  are shown marked "few measurements", but their error rate is judged.
+- Thresholds live in `model.json` per profile and are measured from the line's pinned baseline. They are not
+  recalculated from the previous run, otherwise degradation accumulates a little every sprint. Thresholds are not
+  part of the settings file version hash: changing them does not start a new history line.
+- A person pins the line's baseline with `/loadtest-report --pin <runId>`; without a pin the base is
+  the line's first run.
+- How the two sources are combined. The error rate per operation comes from `summary.json`, the classes from the log
+  (below). For each operation, errors of the "environment data" and
+  "infrastructure" classes from the log are subtracted from its error count, and the threshold is checked again on the remainder.
+- The starting threshold values, `minEffect*`, `minSamples`, `standErrorLimit`, `stockFloor` and the expected
+  26-18 verdict are approved by the owner (§10, question 1).
+
+**Error signatures.** `summary.json` holds no error texts: the texts are tags of the `httpErrors` and
+`graphqlErrors` metrics (`_ParentRequest.js`), and tags are aggregated in the summary. So the source in the MVP is
+the job log (`gh run view --log`), where `Utils.errorLog` prints the request and the response on every error;
+with `conf.debug: false` there is almost nothing there but errors. A signature = operation + error code
+(the cart validation's `errorCode` or `extensions.code`), and if there is no code — the first line of the message without
+GUIDs, numbers and emails. The class comes from a table in the plugin: availability and stock codes (`PRODUCT_FFC_QTY` etc.)
+and an account sign-in failure are "environment data"; 5xx and server GraphQL errors are "product"; timeouts and
+dropped connections on the k6 side are "network"; runner and image failures are "infrastructure". An unknown
+signature counts as "product" marked "class not determined"; the table is extended through PRs.
+
+### 7.5 Our ES + Grafana infrastructure
+
+It stays as it is for us **[proposal]**: we do not break the dashboards. But:
+- the source for the report becomes `summary.json`, not the ES index — the client has no ES;
+- `create-statistics-index.ps1` is rewritten to read the same `summary.json`, so that we and the
+  client have one schema;
+- the client **optionally** sends us aggregates (not raw points, the client under a pseudonym) as a separate
+  publish step. We do not propose streaming from the client's CI into our ES through `xk6-output-elasticsearch`:
+  that would put our credentials into every client's CI, and the extension has not been released since February 2024 and may
+  not build with k6 v2.
+
+## 8. Access
+
+| Access | Why | Our environment | Client |
 |---|---|---|---|
-| Репозиторий харнесса (чтение/PR) | скрипт, шаблоны CI | `VirtoCommerce/vc-loadtests` | его репозиторий |
-| Репозиторий фронта (чтение) | инвентарь операций | `vc-frontend` | его форк |
-| CI: запуск и чтение прогонов | `/loadtest-run` | GitHub Actions | GitHub Actions или Azure DevOps |
-| Платформа: админ-аккаунт стенда | `check`, API-сброс, версии | есть | `order:delete`, `platform:backuprestore:*`, `search:index:rebuild` |
-| Azure SQL (опционально) | сброс на уровне БД | нужно (VCST-6071) | SQL Server Contributor или через команду Virto Cloud |
-| App Insights + Azure Monitor (чтение) | модель, покрытие, отчёт | нужно (VCST-6071) | Monitoring Reader + доступ к App Insights |
-| Трекер / Confluence | публикация | есть | его трекер |
-| Пул тестовых аккаунтов | прогон | есть (`JmeterAccount<N>`) | создаём в `golden` |
+| Harness repository (read/PR) | script, CI templates | `VirtoCommerce/vc-loadtests` | their repository |
+| Frontend repository (read) | operation inventory | `vc-frontend` | their fork |
+| CI: launching and reading runs | `/loadtest-run` | GitHub Actions | GitHub Actions or Azure DevOps |
+| Platform: the environment's admin account | `check`, API reset, versions | available | `order:delete`, `platform:backuprestore:*`, `search:index:rebuild` |
+| Azure SQL (optional) | DB-level reset | needed (VCST-6071) | SQL Server Contributor or through the Virto Cloud team |
+| App Insights + Azure Monitor (read) | model, coverage, report | needed (VCST-6071) | Monitoring Reader + access to App Insights |
+| Tracker | publication | Jira available; Confluence not confirmed (§10, question 14) | their tracker |
+| Test account pool | run, browser walk | available (`JmeterAccount<N>`, ≈4,300 across the group ranges, §5.1); for the walk — one account in `test-accounts.local.json` | we create it in `golden` |
+| Elasticsearch (read) | history migration | not needed separately: a one-off harness workflow with its secret (§7.1) | — |
+| Write to the `loadtest-history` branch | run history | a GitHub token with write rights; `/loadtest-init` checks that a push goes through (branch rules) | their repository |
 
-Все токены — через `vc-secrets` и `$VC_RUN`, как в остальных плагинах.
+All tokens go through `vc-secrets` and `$VC_RUN`, as in the other plugins; the plugin reaches GitHub, the environment and Jira
+through the `loadtest-dispatch/-stand/-publish` bridge tools (§2.4). Azure (App Insights, DB copy) is Post-MVP: the
+bridge has no Azure identity, which is a separate decision together with VCST-6071. For a reset via a DB copy a
+SQL role is not enough: switching the connection string, the restart and the Redis flush need rights on App Service/AKS.
 
-## 9. Что получим по сравнению с текущим
+## 9. What we get compared with today
 
-| | Сейчас | С плагином |
+| | Today | With the plugin |
 |---|---|---|
-| Актуальность скрипта | HAR руками; покрыто то, что прокликали | исходники + проход + схема + вес по трафику; PR до прогона |
-| Скрипт с нуля | нет инструмента | анкета → модель → скрипт → калибровка |
-| Данные стенда | дрейфуют, прогоны несравнимы | эталон + сброс + go/no-go; reset id в каждом прогоне |
-| Вердикт | нет | пороги в k6 + вердикт в отчёте |
-| Анализ | вручную по Grafana, в том числе дашборд сравнения прогонов по запросам | то же сравнение собирается автоматически и попадает в отчёт; плюс тренд, шумовая полоса, сигнатуры ошибок, App Insights |
-| История | индексы ES без связи со спринтами | реестр прогонов в git |
-| Клиенты | нечего отдать | плагин + шаблоны CI + анкета |
+| Script freshness | HAR by hand; covers what was clicked through | sources + walk + schema + traffic weighting; a PR before the run |
+| Script from scratch | no tool | questionnaire → model → script → calibration |
+| Environment data | drifts, runs are not comparable | MVP: go/no-go, restock, order cleanup, the `api-clean-v<N>` label; Post-MVP: golden snapshot and reset id |
+| Verdict | none | thresholds in k6 + a verdict in the report |
+| Analysis | by hand in Grafana, including the dashboard comparing runs per request | the same comparison is assembled automatically and lands in the report; plus trend, noise band, error signatures, App Insights |
+| History | ES indices with no link to sprints | a run registry in git |
+| Clients | nothing to give them | plugin + CI templates + questionnaire |
 
-**Минусы и риски:**
-- Больше движущихся частей: плагин, образ, шаблоны CI, реестр — всё надо сопровождать.
-- Работа агента стоит токенов; проход в браузере требует рабочих Playwright-лейнов.
-- Переход на открытую модель обнулит сравнимость с историей — нужен новый baseline.
-- Сброс через API у клиента на Virto Cloud неточный; точный сброс зависит от доступа к БД.
-- Покрытие по трафику невозможно, если App Insights не видит имён GraphQL-операций.
-- Качество модели «с нуля» без телеметрии клиента — оценка; калибровка его не исправит.
+### 9.1 What the client gets
 
-## 10. Открытые вопросы
+| Result | MVP (we validate on our environment) | Post-MVP |
+|---|---|---|
+| An up-to-date test script | a check against the live site and a PR with the changes | new scenarios from a plain-language description |
+| An environment ready for a run | restock and order cleanup | a full rollback to a DB snapshot |
+| Runs in the client's CI | — | GitHub Actions or Azure DevOps; profiles `stress`, `spike`, `soak` |
+| A report with a verdict | comparison with past runs | server metrics from App Insights |
 
-1. Видит ли App Insights на нашем стенде имя GraphQL-операции, или только `POST /graphql`?
-   От этого зависит покрытие по трафику (§4.1, шаг 5).
-2. Есть ли у Virto Cloud снапшот/клонирование БД как услуга для клиентов? Если нет — это
-   продуктовая возможность.
-3. Гоняем `sprint-closed` и `sprint-open` в одном спринте (≈5 ч стенда + сброс) или чередуем?
-   Через сколько спринтов решаем, оставлять ли оба (§6.1)?
-4. Где хранить отчёты и историю прогонов у нас сверх комментария в задаче спринта (Confluence, репозиторий
-   харнесса или другое)?
-5. Правка allowlist моста `$VC_RUN` в `vc-init` под `gh workflow run` / `az pipelines run`.
-6. Совместимость нашего образа (`xk6-output-elasticsearch`) с k6 v2.
+### 9.2 Downsides and risks
 
-## 11. Как это ложится на задачи эпика
+- More moving parts: plugin, image, CI templates, registry — all of it needs maintaining.
+- The agent's work costs tokens; the browser walk needs working Playwright lanes.
+- The MVP depends on two outside reviews: the harness changes (§10, question 8) and the bridge tool in `vc-init`
+  (§10, question 10). Both sit on the critical path ahead of the report and the launch.
+- Switching to the open model resets comparability with the history — a new baseline is needed.
+- An API reset for a client on Virto Cloud is imprecise; an exact reset depends on DB access.
+- Traffic coverage is impossible if App Insights does not see GraphQL operation names.
+- The quality of a "from scratch" model without the client's telemetry is an estimate; calibration will not fix it.
 
-| Блок | Этап | Задачи сейчас | Что сделать |
+## 10. Open questions
+
+Questions 1–6 are from the first version; 7–14 came up in the review by the CTO, DevOps, DEV, Delivery and QA roles
+on 2026-12-03. **Blocking the MVP start:** 1, 5, 8, 10, 13.
+
+1. **Thresholds and the reference verdict.** What are the starting values of the p95 and error-rate thresholds for the
+   `sprint-closed` profile, `minEffectPct`/`minEffectMs`, `minSamples` (§7.4a), and what verdict should
+   the 26-18 run get? The sources currently disagree: the AC of VCST-6058 — "26-18 passes on the initial
+   values", the earlier text of §11 of this spec — "26-18 fails on the order error threshold", the manual analysis
+   in VCST-5896 — PASS. This also covers `standErrorLimit` and `stockFloor` (§5.1, §7.4a) and what to base the thresholds
+   of the first MVP line on: the legacy percentiles were computed by ES over the whole run including the ramp-up, while the MVP judges
+   the plateau on k6 percentiles, so a direct comparison is biased.
+   *Recommendation:* thresholds from the pinned baseline (the median of the last three legacy runs plus
+   headroom), not "last sprint + 15 %": between 26-17 and 26-18 p95 changed by 39 %, and a threshold based on the previous
+   run would accumulate degradation. For 26-18 expect INCONCLUSIVE (environment data): the order error threshold
+   is breached, but the cause is an empty warehouse. Fix the AC of 6058 accordingly. For the first MVP line — starting
+   thresholds from legacy with headroom, and after three MVP runs pin the baseline on them (`--pin`) and recalculate the thresholds
+   once.
+2. Does App Insights on our environment see the GraphQL operation name, or only `POST /graphql`?
+   Traffic coverage depends on it (§4.1, step 5).
+3. Does Virto Cloud offer DB snapshots/cloning as a service for clients? If not, that is
+   a product opportunity.
+4. Do we run `sprint-closed` and `sprint-open` in the same sprint (≈5 h of environment time + reset) or alternate them?
+   After how many sprints do we decide whether to keep both (§6.1)?
+5. Where do we keep the run history and reports beyond the comment on the sprint task (Confluence,
+   the harness repository or something else)? The MVP delta does not work without history.
+   *Recommendation:* the `loadtest-history` branch in the harness (§2.4): no new access, history in git,
+   the location can be changed later without reworking the report.
+6. The k6 version in the image is unknown (`Dockerfile.k6` builds `xk6@latest`), and the compatibility of
+   `xk6-output-elasticsearch` with k6 v2 has not been checked. In the MVP only `report.html` depends on it
+   (§7.1). *Recommendation:* in the MVP write `k6 version` into `run.json`; pinning the image versions —
+   together with the CI templates (Post-MVP).
+7. Is a run on the branch of an unmerged PR the sprint's official run? *Recommendation:* yes, if the changes
+   are mechanical and passed `smoke`; if the PR is rejected — `scriptRejected`, and the run leaves the baseline
+   (§3). Otherwise the chain waits for the PR to merge, and the run is pushed back by the review time.
+8. **Harness.** Who is the owner and reviewer of `VirtoCommerce/vc-loadtests`, how long is the wait for a review, and do they agree
+   to the changes in §6 (the `profile`/`runId` inputs, reading `model.json`, the artifact, `!cancelled()`,
+   `concurrency`, `timeout-minutes`, `conf.debug: false`, the one-off ES export workflow)? They go beyond
+   the text of 6058/6059 and come first on the critical path. Who reviews the agent's PR, and against what checklist?
+   This also covers the `loadtest-history` branch the plugin commits to without a PR (branch rule: no force-push and no deletion, ordinary push allowed, §2.4; the token in
+   vc-secrets needs write rights on the harness repository), and who rotates the environment's admin password, which
+   now lives in two places — vc-secrets and the harness's GitHub secrets (§2.4).
+   *Recommendation:* review checklist — a diff only in `graphql/` and `requests/`, `smoke` green, the check table in the PR
+   description; while at it, move the password of the `JmeterAccount1` accounts out of `lib/utils.js` into a secret.
+9. Confirm order cleanup in chat every time, or grant a standing permission for group 3's accounts
+   on the load-test environment (§5.1)? *Recommendation:* in the MVP ask every time with one line; it takes
+   a few seconds, and a mistake is irreversible.
+10. **The `vc-init` bridge.** Does the `vc-init` owner agree to three `loadtest-*` tools (§2.4) instead of
+   widening the shared allowlist, and who reviews it as credential-handling code? It requires a tagged
+   `vc-init` release before the first `/loadtest-run`. *Recommendation:* a separate tool: the shared allowlist
+   does not get wider.
+11. **Environment.** Is `vcptcore-loadtest` dedicated to load testing or shared? Who books it, can full
+   runs be done outside the sprint window? MVP debugging needs two full 2.5 h runs; if a full
+   run is possible once per sprint, the MVP will take at least two calendar sprints.
+12. **Assignees and task links.** The 114 h estimate was made for one person with Claude, while in Jira 6058/6059
+   are assigned to Danil and the rest to Elena, with no links and no estimates. We need an assignee per block and "blocks"
+   links: harness (6058/6059) → report (6060–6062); the `vc-init` change → `/loadtest-run` (6063).
+   The review added work that was not in the estimate's rows: the bridge tool, harness changes beyond
+   6058/6059, the environment's env, the ES export, parsing the log for signatures. Fitting it into the 30 % reserve or
+   re-estimating is the owner's decision. The owner also names who answers the blocking
+   questions 1, 5, 8, 10, 13 and by when: the critical path starts from that date.
+13. **MVP done criteria** (§11a) — to be approved. And do we publish `vc-loadtest` in the `ai-tools` catalog
+   right away (version 0.x, a tag) or keep it internal until Post-MVP?
+14. Do we also need Confluence for report pages, if the history lives in git and the report in Jira?
+
+## 11. How this maps onto the epic's tasks
+
+| Block | Stage | Current tasks | What to do |
 |---|---|---|---|
-| Упаковка, конфиг, хранение | MVP | 6072, 6073, 6074 | исправить: маркетплейс `ai-tools`, зависимость `vc-init`/`vc-secrets`, не `vc-fix` |
-| Харнесс: пороги и сводка | MVP | 6058, 6059 | 6058: исправить AC (26-18 должен падать на пороге ошибок заказа) |
-| `/loadtest-script` — сверка существующего | MVP | 6070 (частично) | переформулировать 6070 под §4.1 |
-| `/loadtest-stand check` + остатки + заказы | MVP | 6065 | расширить: пополнение остатков и удаление заказов (§5) |
-| `/loadtest-run` | MVP | 6063 | + правка моста `vc-init` |
-| `/loadtest-report` без App Insights | MVP | 6060, 6061, 6062 | вердикт, дельта, ошибки, публикация в задачу спринта |
-| `/loadtest-stand golden/reset`, env-update | Post-MVP | 6066, 6064 | откат через копию БД; клиентские стенды |
-| App Insights, тренд и разброс | Post-MVP | 6069 | §7.3, §7.4 |
-| Анкета в `/loadtest-init`, скрипт с нуля | Post-MVP | — | новые задачи |
-| SLO, scope, доступы | Post-MVP / сейчас | 6068, 6067, 6071 | 6071 подать сейчас: от него зависят БД-сброс и App Insights |
+| Packaging, config, storage | MVP | 6072, 6073, 6074 | fix: the `ai-tools` marketplace, dependency on `vc-init`/`vc-secrets`, not `vc-fix`; the §2.4 layout |
+| Harness: thresholds, summary, workflow inputs | MVP | 6058, 6059 | 6058: fix the AC per §10, question 1; 6059: extend to the §6 changes (`profile`, `runId`, artifact, `!cancelled()`, `concurrency`, the `phase` tag) |
+| `/loadtest-script` — checking the existing one | MVP | 6070 (partly) | reword 6070 per §4.1 |
+| `/loadtest-stand check` + stock + orders | MVP | 6065 | extend: the §5.1 rules |
+| `/loadtest-run` | MVP | 6063 | waiting and resuming (§6) |
+| The `loadtest-*` bridge tools, pins in the declaration and `MERGEABLE` in `vc-init` | MVP | — | a new task; a tagged `vc-init` release (§2.4) |
+| `/loadtest-report` without App Insights | MVP | 6060, 6061, 6062 | the §7.4a verdict, delta, signatures, publishing to the sprint task; in 6060 fix `vc-tools` → `ai-tools` and the dependency on `vc-fix` |
+| History: migration from ES and the history branch | MVP | — | a new task (§7.1, §7.2) |
+| `/loadtest` — the chain and its state | MVP | — | a new task (§3) |
+| Debugging on real runs and acceptance | MVP | — | a new task; the §11a criteria |
+| `/loadtest-stand golden/reset`, env-update | Post-MVP | 6066, 6064 | rollback via a DB copy; client environments |
+| App Insights, trend and variance | Post-MVP | 6069 | §7.3, §7.4 |
+| Questionnaire in `/loadtest-init`, script from scratch | Post-MVP | — | new tasks |
+| SLO, scope, access | Post-MVP / now | 6068, 6067, 6071 | file 6071 now: the DB reset and App Insights depend on it |
+
+### 11a. MVP done criteria **[proposal]**
+
+1. Two consecutive sprint runs went through `/loadtest sprint` with a published comment in
+   Jira; a person only reviews the PR and confirms the order cleanup by hand. The person's time on these
+   runs is measured and compared with the "≈1.2 h" from §1a. These may be the same two full runs as in
+   the "Debugging" row of §1a, if the plugin code did not change between them; otherwise two more are needed.
+2. Reference cases that show the plugin judges correctly:
+   - the migrated 26-18 run gets the verdict approved in §10, question 1; its error classes come
+     from the signatures saved during the migration (the job log, §7.1) or from VCST-5896;
+   - a substituted `summary.json` with one operation's p95 worse by more than `minEffect` gives DEGRADED, and with a
+     breached threshold — FAIL (checked without an environment);
+   - an environment with the stock of several products zeroed and with group 3 orders gives NO-GO with both
+     reasons, and GO after the fixes; a group 4 account with no orders gives a NO-GO that
+     the fixes do not clear (§5.1).
+3. A run that failed on a threshold (k6 exit code 99) is present both in the history and in ES. Checked with a `smoke` with
+   a deliberately lowered threshold on a check branch, without debug mode — without waiting for a real FAIL.
+4. A session drop during a run: `/loadtest-run --resume` finds the run and takes the chain through to the report.
