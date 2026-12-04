@@ -188,6 +188,11 @@ checkAlias(TASK_READONLY_ROLE, TASK_READONLY_ACCOUNT, TASK_READONLY_EXCLUDED_PER
 {
   try { assertImpOperatorRolePermissions(); ok(`role "${IMP_OPERATOR_ROLE.role_name}" holds exactly ${IMP_OPERATOR_REQUIRED_PERMISSIONS.join(', ')} (IMP-038)`); }
   catch (e) { fail(e.message); }
+  // VCST-6608: an unscoped loginOnBehalf is refused 403, so IMP-038's first half (impersonation works)
+  // could not pass; the scope must name the run store token and nothing else.
+  const wantScopes = JSON.stringify({ 'platform:security:loginOnBehalf': ['{{STORE_ID}}'] });
+  if (JSON.stringify(IMP_OPERATOR_ROLE.storeScopes || {}) !== wantScopes) fail(`IMP_OPERATOR_ROLE.storeScopes must be ${wantScopes} (VCST-6608), got ${JSON.stringify(IMP_OPERATOR_ROLE.storeScopes)}`);
+  else ok('IMP_OPERATOR_ROLE scopes loginOnBehalf to {{STORE_ID}} (VCST-6608)');
   const roleAlias = aliases.AGENT_TEST_IMP_ROLE; const acct = aliases[IMP_OPERATOR_ACCOUNT.aliasName];
   if (!roleAlias || !acct) fail('AGENT_TEST_IMP_ROLE / AGENT_TEST_IMP_CUSTOMER must both be registered in test-data/aliases.json');
   else {
