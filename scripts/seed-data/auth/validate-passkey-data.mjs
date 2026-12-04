@@ -13,7 +13,10 @@
  *   - the back-office accounts are Managers — never Customer (Admin entry is refused to a Customer by
  *     design, so that would test the refusal) and never Administrator (permission checks bypassed);
  *     the two of them are distinct accounts (independent key sets);
- *   - the operator's role carries loginOnBehalf and nothing else, and the operator is not a Customer;
+ *   - the operator's role carries loginOnBehalf and nothing else, scoped StoreSelectedScope to the run
+ *     store token ONLY (VCST-6608: unscoped is refused 403; a scope on every store would let the
+ *     out-of-scope half — impersonating PK_FOREIGN_STORE — pass vacuously), its impersonation target
+ *     PK_BUYER is on that store, and the operator is not a Customer;
  *   - a Customer carries no global role (org roles belong on the membership — VCST-5028);
  *   - every account is DISTINCT and OURS (agent-test-pk-*), and no destructive account doubles as a
  *     persona in a committed .env layer or another alias.
@@ -82,6 +85,17 @@ for (const a of ACCOUNTS) if (a.kind !== 'foreign-store' && a.storeId === FOREIG
 const op = by('PK_OPERATOR');
 if (!op || op.kind !== 'operator' || op.roles[0] !== OPERATOR_ROLE.name) fail('[1] PK_OPERATOR must hold OPERATOR_ROLE');
 if (JSON.stringify(OPERATOR_ROLE.permissions) !== JSON.stringify(['platform:security:loginOnBehalf'])) fail('[1] OPERATOR_ROLE must carry platform:security:loginOnBehalf and nothing else');
+// VCST-6608 (vc-platform#3191 + vc-module-store#201): the grant must be store-scoped, to the run store only.
+if (JSON.stringify(OPERATOR_ROLE.storeScopes || {}) !== JSON.stringify({ 'platform:security:loginOnBehalf': [STORE_TOKEN] })) {
+  fail(`[1] OPERATOR_ROLE.storeScopes must be exactly { platform:security:loginOnBehalf: [${STORE_TOKEN}] } — unscoped is refused 403, and any other store would blur the in-scope/out-of-scope pair (got ${JSON.stringify(OPERATOR_ROLE.storeScopes)})`);
+}
+for (const r of OWN_ROLES) {
+  for (const perm of Object.keys(r.storeScopes || {})) if (!r.permissions.includes(perm)) fail(`[1] ${r.name}.storeScopes scopes ${perm}, which the role does not carry`);
+}
+// The in-scope target must live on the scoped store, the out-of-scope one must not.
+if (by('PK_BUYER')?.storeId !== STORE_TOKEN) fail(`[1] PK_BUYER (the in-scope impersonation target) must be on ${STORE_TOKEN}`);
+if (by('PK_FOREIGN_STORE')?.storeId !== FOREIGN_STORE_MARKER) fail(`[1] PK_FOREIGN_STORE (the out-of-scope impersonation target) must be on ${FOREIGN_STORE_MARKER}`);
+if (BO_ROLE.storeScopes) fail('[1] BO_ROLE carries no scope — it is least-privilege back office, not an operator');
 for (const r of OWN_ROLES) {
   if (!r.id.startsWith('AGENT-TEST-') || !r.name.startsWith('AGENT-TEST-')) fail(`[1] own role ${r.name} must carry the AGENT-TEST- prefix (teardown deletes it)`);
   if (!r.permissions.length) fail(`[1] own role ${r.name} has no permission — a Manager holding only it would land on the Admin SPA no-access screen`);

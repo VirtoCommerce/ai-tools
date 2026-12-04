@@ -67,7 +67,9 @@ import {
   SHELL_SEARCH_READ_REQUIRED_PERMISSIONS, SHELL_SEARCH_READ_EXCLUDED_PERMISSIONS, assertShellSearchReadRolePermissions,
   SETTINGS_SCHEMA_ENDPOINT, USERS_SEARCH_ENDPOINT, ROLES_SEARCH_ENDPOINT, SHELL_SEARCH_EXPECTED_STATUS,
   IMP_OPERATOR_ROLE, IMP_OPERATOR_ACCOUNT, IMP_OPERATOR_REQUIRED_PERMISSIONS, assertImpOperatorRolePermissions, contactBodyFor,
+  resolveRoleScopes,
 } from './backoffice-rbac-specs.mjs';
+import { putScopedRole, scopedStoresOf, missingScopes, assertScopeAvailable } from '../../lib/role-scopes.mjs';
 import { STORE as BARCODE_STORE } from '../catalog/barcode-specs.mjs';
 import { passwordFor, accountSet, accountUnset } from '../../lib/user-provision.mjs';
 
@@ -77,6 +79,11 @@ const VERIFY = process.argv.includes('--verify');
 async function findRole(role) {
   const r = await api('POST', '/api/platform/security/roles/search', { keyword: role.role_name, take: 50 }, { expectStatus: [200] });
   return (r?.results || []).find((x) => x.id === role.role_id || x.name === role.role_name) || null;
+}
+/** GET roles/{name} — the only role read that carries permissions + assignedScopes. */
+async function getRoleByName(name) {
+  const r = await api('GET', `/api/platform/security/roles/${encodeURIComponent(name)}`, null, { expectStatus: [200, 204, 404] });
+  return r?.id ? r : null;
 }
 async function findUser(email) {
   const s = await api('POST', '/api/platform/security/users/search', { keyword: email, take: 10 }, { expectStatus: [200, 201] });
@@ -97,9 +104,21 @@ const resolvePassword = (account) => passwordFor(account.passwordVar);
 async function ensureRole(role, assertPerms, excluded) {
   assertPerms(); // guard: never PUT a role that violates its boundary (leaks the excluded perm)
   const exists = await findRole(role);
+  const body = roleBody(role, { envStoreId: STORE_ID });
+  if (role.storeScopes) {
+    // VCST-6608: a store-scoped role. PUT drops scopes on create (VCST-7161) — putScopedRole re-PUTs by id
+    // and reads the role back by name (the only read carrying permissions), throwing if the scope is missing.
+    if (!DRY_RUN) {
+      const list = await api('GET', '/api/platform/security/permissions');
+      for (const p of Object.keys(role.storeScopes)) assertScopeAvailable(list, p);
+    }
+    const { role: got, puts } = await putScopedRole(api, body, getRoleByName, { dryRun: DRY_RUN });
+    log(`${exists ? '↻ update' : '✓ create'} role ${role.role_id} (${role.permissions.join(', ')}) scoped ${JSON.stringify(resolveRoleScopes(role, STORE_ID))}${puts > 1 ? ' (scopes saved by the 2nd PUT — VCST-7161)' : ''} — EXCLUDES ${excluded}`);
+    return got.id;
+  }
   // PUT is idempotent on the fixed role_id, so it can never create a duplicate and keeps the
   // permission set in sync with the spec on every run.
-  await api('PUT', '/api/platform/security/roles', roleBody(role), { expectStatus: [200, 201, 204] });
+  await api('PUT', '/api/platform/security/roles', body, { expectStatus: [200, 201, 204] });
   log(`${exists ? '↻ update' : '✓ create'} role ${role.role_id} (${role.permissions.join(', ')}) — EXCLUDES ${excluded}`);
   return role.role_id;
 }
@@ -467,6 +486,11 @@ async function verifyImpOperator() {
   const roles = ((await findUser(email))?.roles || []).map((r) => r.name || r.id);
   const missing = IMP_OPERATOR_REQUIRED_PERMISSIONS.filter((p) => !perms.has(p));
   const onlyRole = roles.length === 1 && roles[0] === IMP_OPERATOR_ROLE.role_name;
+  // VCST-6608: the role's loginOnBehalf must read back scoped to STORE_ID — an unscoped grant is refused 403.
+  const roleRead = await getRoleByName(IMP_OPERATOR_ROLE.role_name);
+  const scopeGaps = roleRead ? missingScopes(roleRead, resolveRoleScopes(IMP_OPERATOR_ROLE, STORE_ID)) : ['role not found'];
+  log(`  ${scopeGaps.length ? '✗' : '✓'} role ${IMP_OPERATOR_ROLE.role_name}: loginOnBehalf scoped to [${roleRead ? scopedStoresOf(roleRead, 'platform:security:loginOnBehalf').join(', ') : ''}]${scopeGaps.length ? ` — ${scopeGaps.join('; ')}` : ''}`);
+  if (scopeGaps.length) return false;
   if (!missing.length && me?.isAdministrator === false && onlyRole) {
     log(`  ✓ currentuser: ${IMP_OPERATOR_REQUIRED_PERMISSIONS.join(', ')} present, roles [${roles.join(', ')}], isAdministrator=false`);
     return true;
