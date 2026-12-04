@@ -1368,8 +1368,7 @@
         "daily"
       ],
       "envRiskGate": "staging",
-      "customerApplicability": "universal",
-      "clickDriven": true
+      "customerApplicability": "universal"
     },
     {
       "id": "050a",
