@@ -236,6 +236,18 @@ hosts/tokens in signatures, D-002 wording, item 7 control, infrastructure before
   entry, every gate with an exact action). Item 8 was formally open only because this audit section followed the summary —
   fixed: the summary is now the last section.
 
+- **Item 4 — the temporary-script log.** Every temporary check script the build wrote is outside both repositories, in the
+  session scratchpad `/tmp/claude-1000/-home-danil--VIRTO-ai-tools/83bfd4c7-…/scratchpad/` (listed at the end of the build):
+  `k6stub/{hooks,register,stub,run,main}.mjs` (k6 config/main loaded in Node), `hist/t.mjs` (History against a bare
+  remote), `fakegh/bin/gh` (dispatch.mjs and the bridge end to end), `es/mock.mjs` (es-export against a mock ES),
+  `scrubtest.mjs` (the ES scrub), `rj/` (write-run-json inputs), `gp/` (gen-profile in an isolated `VC_FIX_HOME`), and
+  `c7.mjs`, `probe.mjs` written there by review subagents. Inside the repositories the subagents reported deleting their
+  temporary tests; the clean-tree and find checks above confirm none survived. The reference cases that stay
+  (`scripts/reference/*.mjs`) are the D-002 operator feature, not tests (no `node:test`, no `*.test.*` name).
+- **Re-checked after `77b1fdad`:** `git status --porcelain --ignored` (outside `node_modules`) → empty in both repositories;
+  `npm run loadtest:reference` → `77 of 77`; bridge tests `142 pass / 0 fail`; `context:check` exit 0; the summary below is
+  the last section of this file.
+
 ## Summary for the owner, CTO, delivery manager, developers and QA head
 
 **Built (local, unpushed).** In `ai-tools` (`feat/vc-loadtest-mvp`): vc-init 0.12.0 with three pinned bridge tools
