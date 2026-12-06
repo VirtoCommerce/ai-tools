@@ -1,0 +1,170 @@
+{
+ "schemaVersion": 1,
+ "kind": "vc-loadtest-summary",
+ "profile": "sprint-closed",
+ "profileVersion": "a1b2c3d4",
+ "modelVersion": "e5f6a7b8",
+ "environment": "vcptcore-loadtest",
+ "thresholdFactor": 1,
+ "generatedAt": "2026-12-01T00:00:00Z",
+ "_fixture": "synthetic, not VCST-6058 values",
+ "state": {
+  "testRunDurationMs": 9060000
+ },
+ "metrics": {
+  "http_req_duration{name:GetMenu,phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 27,
+    "min": 1.2,
+    "med": 24,
+    "max": 180,
+    "p(90)": 51,
+    "p(95)": 60,
+    "p(99)": 96,
+    "count": 50000
+   }
+  },
+  "op_errors{name:GetMenu,phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 50000
+   }
+  },
+  "http_req_duration{name:SearchProducts,phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 414,
+    "min": 18.400000000000002,
+    "med": 368,
+    "max": 2760,
+    "p(90)": 782,
+    "p(95)": 920,
+    "p(99)": 1472,
+    "count": 80000
+   }
+  },
+  "op_errors{name:SearchProducts,phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 80000
+   }
+  },
+  "http_req_duration{name:GetProduct,phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 180,
+    "min": 8,
+    "med": 160,
+    "max": 1200,
+    "p(90)": 340,
+    "p(95)": 400,
+    "p(99)": 640,
+    "count": 35000
+   }
+  },
+  "op_errors{name:GetProduct,phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 35000
+   }
+  },
+  "http_req_duration{name:GetMe,phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 112.5,
+    "min": 5,
+    "med": 100,
+    "max": 750,
+    "p(90)": 212.5,
+    "p(95)": 250,
+    "p(99)": 400,
+    "count": 50000
+   }
+  },
+  "op_errors{name:GetMe,phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0.00004,
+    "passes": 2,
+    "fails": 49998
+   }
+  },
+  "http_req_duration{name:CreateOrderFromCart,phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 1710,
+    "min": 76,
+    "med": 1520,
+    "max": 11400,
+    "p(90)": 3230,
+    "p(95)": 3800,
+    "p(99)": 6080,
+    "count": 157
+   }
+  },
+  "op_errors{name:CreateOrderFromCart,phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 157
+   }
+  },
+  "http_req_duration{phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 500,
+    "min": 5,
+    "med": 300,
+    "max": 9000,
+    "p(90)": 1000,
+    "p(95)": 1200,
+    "p(99)": 3000,
+    "count": 215157
+   }
+  },
+  "op_errors{phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0.00000929553767713809,
+    "passes": 2,
+    "fails": 215155
+   }
+  },
+  "orders_completed{phase:plateau}": {
+   "type": "counter",
+   "contains": "default",
+   "values": {
+    "count": 157,
+    "rate": 0.021805555555555557
+   }
+  },
+  "http_reqs{proto:HTTP/2.0}": {
+   "type": "counter",
+   "contains": "default",
+   "values": {
+    "count": 215157,
+    "rate": 29.882916666666667
+   }
+  }
+ }
+}

@@ -1,0 +1,263 @@
+#!/usr/bin/env node
+// scripts/report.mjs — /loadtest-report (spec §7.1, §7.2, §7.4, §7.4a).
+//
+//   node "$pluginRoot/scripts/report.mjs" [--run-id] <id> [--issue KEY] [--sprint NN-NN] [--pin <runId>] [--dry-run]
+//   node "$pluginRoot/scripts/report.mjs" --pin <runId>
+//
+// Run from the harness clone. Reads test-results/<runId>/ (run.json, summary.json, stand.json, log.txt), computes the
+// error signatures (lib/signatures.mjs) and the verdict against the run's history line (lib/history.mjs,
+// lib/verdict.mjs), writes signatures.json, verdict.json and comment.md next to them. Without --dry-run it then
+// publishes through the bridge (`node "$VC_RUN" loadtest-publish …`): finds the sprint task by its title unless
+// --issue (project: the profile's loadtest.jiraProject; sprint: --sprint), amends the run's ONE comment (its id kept in .vc-loadtest/state.json runs[runId].commentId), attaches
+// report.html once, and finally writes the run folder into the history with one commit + push. --pin pins a run as
+// its line's baseline (a person's decision, §7.4a). Prints one JSON report; a DEGRADED / FAIL verdict with vc-perf
+// installed adds one hand-off line for /perf-loop — suggested, never run.
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { Stop, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readLoadtestProfile, readState, updateState, vcRunJson, writeJson } from "./lib/core.mjs";
+import { History, LEGACY_LINE, lineKey } from "./lib/history.mjs";
+import { runMarker } from "./lib/jira.mjs";
+import { loadClassTable, signaturesFromLog } from "./lib/signatures.mjs";
+import { extractAny } from "./lib/summary.mjs";
+import { judge } from "./lib/verdict.mjs";
+
+const TREND_RUNS = 5;
+
+/** The files of one run folder, as they are. */
+export function readRunFolder(dir) {
+  const run = readJson(join(dir, "run.json"));
+  if (!run) throw new Stop(`${dir}/run.json is missing — download the run first (/loadtest-run --resume)`, 2);
+  return {
+    run,
+    rawSummary: readJson(join(dir, "summary.json")),
+    stand: readJson(join(dir, "stand.json")),
+    log: existsSync(join(dir, "log.txt")) ? readFileSync(join(dir, "log.txt"), "utf8") : null,
+    hasReport: existsSync(join(dir, "report.html")),
+  };
+}
+
+function judgedSummary(raw, opts) {
+  if (!raw) return { summary: null, error: null };
+  try {
+    return { summary: extractAny(raw, opts), error: null };
+  } catch (e) {
+    return { summary: null, error: e };
+  }
+}
+
+/** A history folder → the entry shape verdict.mjs takes. */
+const toEntry = (f) => ({ run: f.run, summary: judgedSummary(f.summary).summary, signatures: f.signatures, stand: f.stand, verdict: f.verdict });
+
+/**
+ * Everything a report is, computed, nothing published or committed. `history` must already be synced.
+ * `model` — model.json; `durationMs` — the harness's duration parser (lib/model.js), for RPS; optional.
+ */
+export function buildReport({ root = outputRoot(), runId, model, history, durationMs = null, table = loadClassTable(), state = { runs: {} } }) {
+  const dir = join(harness.runs(root), runId);
+  const f = readRunFolder(dir);
+  const run = { ...f.run, resetId: f.run.resetId ?? f.stand?.resetId ?? "unknown" };
+  if (f.stand && !run.stand) run.stand = { decision: f.stand.decision, checkedAt: f.stand.checkedAt };
+  const profile = model?.profiles?.[run.profile];
+  const plateauMs = profile?.plateau && durationMs ? durationMs(profile.plateau) : null;
+  const { summary, error } = judgedSummary(f.rawSummary, { plateauMs });
+  const signatures = f.log === null ? null : signaturesFromLog(f.log, table);
+  const line = lineKey(run);
+  const entries = history.runs(line).filter((e) => e.run.runId !== runId).map(toEntry);
+  const legacy = run.profile === (model?.sprint ?? "sprint-closed") ? history.runs(LEGACY_LINE).map(toEntry).at(-1) || null : null;
+  const verdict = judge({
+    run: { ...run, line },
+    summary,
+    summaryError: error,
+    signatures,
+    stand: f.stand,
+    thresholds: model?.thresholds?.[run.profile],
+    params: model?.verdict,
+    history: entries,
+    pinnedRunId: history.pinned(line),
+    legacyReference: legacy,
+  });
+  const prev = state.runs?.[runId] || {};
+  const comment = renderComment({ run, line, summary, signatures, verdict, entries, stand: f.stand, retryOf: prev.retryOf || null, hasReport: f.hasReport });
+  return { dir, run, line, rawSummary: f.rawSummary, summary, signatures, stand: f.stand, verdict, comment, hasReport: f.hasReport };
+}
+
+/** Write the report's own files into the run folder. */
+export function writeRunFiles(r) {
+  if (r.signatures) writeJson(join(r.dir, "signatures.json"), r.signatures);
+  writeJson(join(r.dir, "verdict.json"), r.verdict);
+  writeFileSync(join(r.dir, "comment.md"), r.comment);
+}
+
+/** Put the run folder into the history (JSON only) and push it — one commit (§7.2). */
+export function recordRun(history, r) {
+  history.write(r.run, { "run.json": r.run, "summary.json": r.rawSummary, "stand.json": r.stand, "signatures.json": r.signatures, "verdict.json": r.verdict });
+  return history.commitAndPush(`loadtest: ${r.run.runId} ${r.verdict.verdict} (${r.line})`);
+}
+
+// ── the comment (§7.4) ──
+
+const ms = (v) => (typeof v === "number" && Number.isFinite(v) ? `${Math.round(v).toLocaleString("en-US")}` : "—");
+const pctTxt = (v) => (typeof v === "number" && Number.isFinite(v) ? `${v > 0 ? "+" : ""}${v} %` : "—");
+const rate = (v) => (typeof v === "number" && Number.isFinite(v) ? `${(v * 100).toFixed(2)} %` : "—");
+const cell = (s) => String(s ?? "—").replace(/\|/g, "/").replace(/\n/g, " ");
+
+export function renderComment({ run, line, summary, signatures, verdict, entries, stand, retryOf, hasReport }) {
+  const v = verdict;
+  const L = [];
+  const phase = summary?.wholeRun ? "whole run, legacy ES percentiles" : "plateau";
+  const compared = v.comparedWith.baseline
+    ? `compared with ${v.comparedWith.historyRuns} run(s) of this line — baseline ${v.comparedWith.baseline}${v.comparedWith.pinned ? " (pinned)" : ""}${v.comparedWith.recentClean.length ? `, median of the last 3 clean runs` : ", fewer than 3 clean runs: the baseline only"}`
+    : "nothing to compare with, this is a new baseline";
+  L.push(`## Load test: ${cell(run.profile)} · ${cell(run.platform?.version ?? "build unknown")}`);
+  L.push("");
+  L.push(`**${v.verdict}** — ${v.reasons.filter((r) => r.code !== "NEW_BASELINE").map((r) => r.message).join("; ") || "see below"}`);
+  L.push("");
+  L.push(`**Profile: ${cell(run.profile)} · ${compared}**${v.official ? "" : " · not an official run"}${v.clean ? " · clean run" : ""}`);
+  if (retryOf) L.push("", `Attempt ${retryOf} was interrupted (infrastructure); this run replaces it — ${runMarker(retryOf)}`);
+  L.push("", "### 1. Conditions", "");
+  L.push("| Build | Reset id | Profile (version) | Settings version | Generator | k6 | Window (UTC) |", "|---|---|---|---|---|---|---|");
+  L.push(`| ${cell(run.platform?.version)} | ${cell(run.resetId)} | ${cell(run.profile)} (${cell(run.profileVersion)}) | ${cell(run.modelVersion)} | ${cell(run.generator?.location)}${run.generator?.runner ? ` / ${cell(run.generator.runner)}` : ""} | ${cell(run.k6?.version)} exit ${cell(run.k6?.exitCode)} | ${cell(run.startedAt)} – ${cell(run.endedAt)} |`);
+  L.push("", `Stand check: ${stand ? `${stand.decision}${stand.reasons?.length ? ` (${stand.reasons.map((r) => r.code).join(", ")})` : ""}` : "none"} · Harness ${cell(run.github?.sha?.slice(0, 8))} on ${cell(run.github?.ref)} · Pods, restarts, CPU (App Insights): not in the MVP.`);
+  L.push("", `### 2. Thresholds (SLO), ${phase}`, "");
+  if (v.thresholds.length) {
+    L.push("| Threshold | Limit | Observed | Met |", "|---|---|---|---|");
+    for (const t of v.thresholds) {
+      const isRate = t.key.startsWith("error rate");
+      const obs = isRate ? rate(t.observed) : t.observed === null ? "—" : `${ms(t.observed)} ms`;
+      const adj = t.adjustedObserved !== undefined ? ` (${rate(t.adjustedObserved)} without environment-data/infrastructure)` : "";
+      L.push(`| ${cell(t.key)} | ${isRate ? rate(t.limit) : `${ms(t.limit)} ms`} | ${obs}${adj} | ${t.met === null ? cell(t.note || "not judged") : t.met ? "yes" : t.adjustedMet ? "no — environment only" : "**no**"} |`);
+    }
+  } else L.push(v.judged ? "Thresholds not derived (model.json) — nothing judged." : "This profile has no thresholds: performance is not judged.");
+  L.push("", `### 3. Operations (${phase})`, "");
+  L.push("| Operation | Samples | p50 | p95 | p99 | RPS | Errors | Δ baseline | Δ median 3 clean | Note |", "|---|---|---|---|---|---|---|---|---|---|");
+  for (const o of v.operations) {
+    const note = [o.degraded ? "**DEGRADED**" : "", o.fewSamples ? "few measurements" : ""].filter(Boolean).join(", ") || (o.deltaBaselinePct !== null ? "within the minimum effect" : "");
+    L.push(`| \`${cell(o.op)}\` | ${ms(o.samples)} | ${ms(o.p50)} | ${ms(o.p95)} | ${ms(o.p99)} | ${o.rps ?? "—"} | ${rate(o.errorRate)} | ${pctTxt(o.deltaBaselinePct)} | ${pctTxt(o.deltaMedianPct)} | ${note} |`);
+  }
+  L.push("", `Orders completed (${phase}): ${ms(v.orders.completed)}${v.orders.baseline !== null ? ` (baseline ${ms(v.orders.baseline)}, ${v.orders.pct} %)` : ""}.`);
+  if (v.reference?.operations?.length) {
+    L.push("", `Reference — the last legacy run ${cell(v.reference.runId)} (**${v.reference.note}**: whole-run ES percentiles, no versions; never affects the verdict):`);
+    L.push("", v.reference.operations.slice(0, 8).map((r) => `\`${cell(r.op)}\` ${ms(r.p95)} vs ${ms(r.legacyP95)} ms (${pctTxt(r.deltaPct)})`).join(" · "));
+  }
+  L.push("", "### 4. Why (DEGRADED / FAIL operations)", "", "Dependency breakdown, exceptions and Profiler against the baseline run come from App Insights — not in the MVP (§7.3).");
+  L.push("", "### 5. Errors by signature", "");
+  if (!signatures) L.push("No job log: error texts and classes are unknown for this run.");
+  else if (!signatures.signatures.length) L.push("No errors.");
+  else {
+    L.push("| Signature | Class | Count | Statuses |", "|---|---|---|---|");
+    for (const s of signatures.signatures.slice(0, 25)) {
+      const cls = `${s.class}${s.known ? " (known)" : ""}${s.classDetermined ? "" : " (class not determined)"}`;
+      L.push(`| ${cell(s.signature)} | ${cls} | ${s.count} | ${Object.entries(s.statuses).map(([k, n]) => `${k}: ${n}`).join(", ")} |`);
+    }
+    if (signatures.signatures.length > 25) L.push("", `…and ${signatures.signatures.length - 25} more in signatures.json.`);
+    L.push("", `By class: ${Object.entries(signatures.byClass).map(([k, n]) => `${k} ${n}`).join(" · ")}`);
+  }
+  L.push("", `### 6. Trend — the last ${TREND_RUNS} runs of this line`, "");
+  const trend = [...entries.slice(-TREND_RUNS), { run, summary, verdict: v }];
+  L.push("| Run | Build | Verdict | Orders | GetMenu p50 | p95 overall |", "|---|---|---|---|---|---|");
+  for (const e of trend) {
+    L.push(`| ${cell(e.run.runId)} | ${cell(e.run.platform?.version)} | ${cell(e.verdict?.verdict)} | ${ms(e.summary?.orders?.completed)} | ${ms(e.summary?.operations?.GetMenu?.p50)} | ${ms(e.summary?.overall?.p95)} |`);
+  }
+  L.push("", "The chart and the noise band are Post-MVP (VCST-6069); the dashboards stay in Grafana.");
+  L.push("", "### 7. Caveats", "");
+  for (const c of v.caveats) L.push(`- ${c}`);
+  if (!v.caveats.length) L.push("- none");
+  if (!v.clean) L.push(`- not a clean run: ${v.cleanReasons.join("; ")}`);
+  if (hasReport) L.push("- the k6 dashboard is attached as report.html");
+  L.push("", `${runMarker(run.runId)} · line ${line}`);
+  return `${L.join("\n")}\n`;
+}
+
+// ── publishing (through the bridge) ──
+
+function findIssue({ profile, loadtest, flags, state }) {
+  const project = loadtest.jiraProject || loadtest.project || profile.tracker?.projectKey || profile.tracker?.project;
+  const sprint = flags.sprint || state.chain?.sprint;
+  if (!project) throw new Stop("no Jira project in the profile's loadtest block — give --issue KEY or re-run /loadtest-init", 2);
+  if (!sprint) throw new Stop("no sprint known — give --issue KEY or --sprint NN-NN", 3);
+  const found = vcRunJson(["loadtest-publish", "find-issue", "--project", project, "--sprint", sprint]);
+  if (found?.count !== 1) {
+    throw new Stop(`expected exactly one "${found?.title}" task in the open sprint, found ${found?.count ?? 0}${found?.issues?.length ? ` (${found.issues.map((i) => i.key).join(", ")})` : ""} — ask a person, then give --issue KEY`, 3);
+  }
+  return found.issues[0].key;
+}
+
+/** One comment per run: amend it on every republish and on a retry after an infrastructure failure. */
+export function publish(r, { key, state, root = outputRoot() }) {
+  const runId = r.run.runId;
+  const prev = state.runs?.[runId] || {};
+  const owner = prev.retryOf && state.runs?.[prev.retryOf]?.commentId ? prev.retryOf : runId;
+  const commentId = owner === runId ? prev.commentId : state.runs[owner].commentId;
+  const rel = `test-results/${runId}/comment.md`;
+  const args = ["loadtest-publish", "comment", "--key", key, "--body-file", rel, "--run-id", owner];
+  if (commentId) args.push("--comment-id", String(commentId));
+  const c = vcRunJson(args, { cwd: root });
+  let attached = prev.reportAttached === true;
+  if (r.hasReport && !attached) {
+    vcRunJson(["loadtest-publish", "attach", "--key", key, "--file", `test-results/${runId}/report.html`], { cwd: root });
+    attached = true;
+  }
+  return { key, commentId: c?.id ?? commentId ?? null, action: c?.action ?? null, reportAttached: attached };
+}
+
+/** vc-perf installed? `claude plugin list --json` (the hand-off is one suggested line, never a call). */
+function vcPerfInstalled() {
+  const r = spawnSync("claude", ["plugin", "list", "--json"], { encoding: "utf8", timeout: 30000, shell: process.platform === "win32" });
+  try {
+    return (JSON.parse(r.stdout || "[]") || []).some((p) => String(p.id || "").startsWith("vc-perf@"));
+  } catch {
+    return false;
+  }
+}
+
+async function main() {
+  const flags = parseFlags(process.argv.slice(2), { bool: ["dry-run"] });
+  flags.runId ||= flags._[0]; // /loadtest-report <runId>, as the chain calls it
+  if (flags.runId && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(flags.runId)) throw new Stop(`run id ${JSON.stringify(flags.runId)} is not a run id`, 3);
+  if (!flags.runId && !flags.pin) throw new Stop("usage: report.mjs --run-id <id> [--issue KEY] [--sprint NN-NN] [--pin <runId>] [--dry-run]", 3);
+  const root = outputRoot();
+  const history = new History({ root });
+  const out = { status: "ok" };
+  try {
+    history.sync();
+  } catch (e) {
+    // A dry run may judge against the local copy of the history; anything that writes needs the fresh branch.
+    if (!flags.dryRun || flags.pin) throw e;
+    out.historySync = `skipped (${e.message}) — judged against the local history copy`;
+  }
+  if (flags.pin) {
+    const found = history.find(flags.pin);
+    if (!found) throw new Stop(`run ${flags.pin} is not in the history — report it first`, 3);
+    history.pin(found.line, flags.pin);
+    out.pinned = { runId: flags.pin, line: found.line, ...history.commitAndPush(`loadtest: pin ${flags.pin} as the baseline of ${found.line}`) };
+    if (!flags.runId) emit(out);
+  }
+  const { model, lib } = await loadModel(root);
+  const state = readState(root);
+  const r = buildReport({ root, runId: flags.runId, model, history, durationMs: lib.durationMs, state });
+  writeRunFiles(r);
+  Object.assign(out, { runId: r.run.runId, line: r.line, verdict: r.verdict.verdict, reasons: r.verdict.reasons, clean: r.verdict.clean, official: r.verdict.official, files: ["signatures.json", "verdict.json", "comment.md"].map((n) => join("test-results", r.run.runId, n)) });
+  if (flags.dryRun) {
+    out.published = false;
+    out.history = "not written (--dry-run)";
+  } else {
+    const { profile, loadtest } = readLoadtestProfile(root);
+    const key = flags.issue || state.runs?.[r.run.runId]?.issue || findIssue({ profile, loadtest, flags, state });
+    const p = publish(r, { key, state, root });
+    updateState((s) => {
+      s.runs ||= {};
+      s.runs[r.run.runId] = { ...(s.runs[r.run.runId] || {}), issue: p.key, commentId: p.commentId, reportAttached: p.reportAttached, verdict: r.verdict.verdict, publishedAt: new Date().toISOString() };
+    }, root);
+    out.published = p;
+    out.history = recordRun(history, r);
+  }
+  if (["DEGRADED", "FAIL"].includes(r.verdict.verdict) && vcPerfInstalled()) {
+    const ops = r.verdict.operations.filter((o) => o.degraded).map((o) => o.op);
+    out.handoff = `Regression hand-off (suggested, not run): /perf-loop — ${ops.length ? ops.join(", ") : "the operations breaching a threshold"} in run ${r.run.runId}, baseline ${r.verdict.comparedWith.baseline ?? "none"}`;
+  }
+  emit(out);
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) cli(main);

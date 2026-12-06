@@ -1,0 +1,48 @@
+{
+ "_fixture": "synthetic, not VCST-6058 values",
+ "schemaVersion": 1,
+ "sprint": "sprint-closed",
+ "profiles": {
+  "sprint-closed": {
+   "executor": "ramping-vus",
+   "totalVus": 50,
+   "rampUp": "30m",
+   "plateau": "120m",
+   "rampDown": "1m"
+  }
+ },
+ "thresholds": {
+  "sprint-closed": {
+   "_fixture": "synthetic, not VCST-6058 values",
+   "overall": {
+    "p95Ms": 3000,
+    "errorRate": 0.001
+   },
+   "operations": {
+    "SearchProducts": {
+     "p95Ms": 2000,
+     "errorRate": 0.01
+    },
+    "GetProduct": {
+     "p95Ms": 1200
+    },
+    "CreateOrderFromCart": {
+     "p95Ms": 8000,
+     "errorRate": 0.05
+    },
+    "GetMe": {
+     "errorRate": 0.01
+    }
+   }
+  }
+ },
+ "verdict": {
+  "_fixture": "synthetic, not VCST-6058 values",
+  "minEffectPct": 20,
+  "minEffectMs": 150,
+  "minSamples": 1000,
+  "standErrorLimit": 0.02,
+  "cleanErrorLimit": 0.00003,
+  "minOrdersPct": 80
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "_fixture": "synthetic, not VCST-6058 values",
+ "_note": "SearchProducts plateau p95 substituted into run/summary.json; history p95 900 / 950 / 920 (b1 pinned) — base 900, median of 3 clean 920; minEffect 20 % and 150 ms; threshold 2000 ms",
+ "op": "SearchProducts",
+ "degraded": 1300,
+ "fail": 2500,
+ "control": 1000
+}

@@ -1,0 +1,23 @@
+{
+ "_fixture": "synthetic, not VCST-6058 values",
+ "schemaVersion": 1,
+ "sprint": "sprint-closed",
+ "profiles": {
+  "smoke": {
+   "executor": "per-vu-iterations",
+   "vusPerGroup": 1,
+   "iterations": 1,
+   "debug": true,
+   "maxDuration": "12m"
+  }
+ },
+ "thresholds": {},
+ "verdict": {
+  "minEffectPct": null,
+  "minEffectMs": null,
+  "minSamples": null,
+  "standErrorLimit": null,
+  "cleanErrorLimit": null,
+  "minOrdersPct": null
+ }
+}

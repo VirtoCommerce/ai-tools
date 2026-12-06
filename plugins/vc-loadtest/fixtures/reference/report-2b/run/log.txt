@@ -1,0 +1,3 @@
+Run test	2026-11-22T22:00:00Z ##[error]     LOADTEST_ERROR {"kind":"graphql","op":"GetMe","group":"Group1","status":200,"transportError":null,"phase":"plateau","payload":"{}","body":"","codes":[],"messages":["Error trying to resolve field 'organizationId'."]}
+Run test	2026-11-22T22:10:00Z time="2026-11-22T22:10:00Z" level=info msg="##[error]     LOADTEST_ERROR {\"kind\":\"graphql\",\"op\":\"GetMe\",\"group\":\"Group3\",\"status\":200,\"transportError\":null,\"phase\":\"plateau\",\"payload\":\"{}\",\"body\":\"\",\"codes\":[],\"messages\":[\"Error trying to resolve field 'selectedAddressId'.\"]}" source=console
+Run test	2026-11-22T22:11:00Z some other k6 line

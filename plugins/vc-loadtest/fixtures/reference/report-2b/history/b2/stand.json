@@ -1,0 +1,11 @@
+{
+ "schemaVersion": 1,
+ "kind": "vc-loadtest-stand",
+ "environment": "vcptcore-loadtest",
+ "checkedAt": "2026-11-30T20:00:00Z",
+ "decision": "GO",
+ "reasons": [],
+ "resetId": "api-clean-v1",
+ "rulesVersion": 1,
+ "_fixture": "synthetic"
+}

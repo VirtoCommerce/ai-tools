@@ -1,0 +1,80 @@
+{
+  "_note": "The error signature → class table of /loadtest-report (spec §7.4a, §7.6; docs/superpowers/specs/2026-12-02-vc-loadtest-design.md in the ai-tools repository). scripts/lib/signatures.mjs reads it; nothing else holds a class rule. Rules are tried IN ORDER and the first whose every condition holds wins. Conditions: op (regex on the operation's full name), codes (any of the error's codes), message (case-insensitive regex on the first message line as logged, before normalisation), status (exact statuses, or \"5xx\"/\"4xx\"), transport (true = the request never got an HTTP answer: status 0 or a k6 transport error). A signature no rule matches is class product with classDetermined:false (§7.4a) — extend this table through a PR, never by guessing in code. Keys starting with _ are notes.",
+  "schemaVersion": 1,
+  "classes": ["product", "environment-data", "infrastructure", "network", "script"],
+  "genericCodes": {
+    "_note": "Codes that do not identify an error. A signature prefers any other code of the same error (createOrderFromCart rejects every invalid cart with extensions.code ValidationError and puts the real rule into the cart's validationErrors[].errorCode — kb KB-1007F9F2), and falls back to the message when an error has only generic codes.",
+    "codes": ["ValidationError"]
+  },
+  "rules": [
+    {
+      "id": "script-schema-validation",
+      "class": "script",
+      "codes": ["FIELDS_ON_CORRECT_TYPE", "KNOWN_TYPE_NAMES", "KNOWN_ARGUMENT_NAMES"],
+      "_why": "§7.4a: a GraphQL validation error on a field or type the deployed schema lacks is the script's fault (§7.6: 3.1007.0 and 3.1039.3, ~170,000 errors each on searchHistory / InputSaveSearchQueryType / InputPushHistoricalEventType). FIELDS_ON_CORRECT_TYPE observed on xAPI with HTTP 400 (kb KB-C83711B3); the other two follow the same GraphQL.NET rule-name convention and are not yet observed."
+    },
+    {
+      "id": "script-schema-validation-message",
+      "class": "script",
+      "message": "^(cannot query field|unknown type|unknown argument|variable .* of type .* used in position expecting)",
+      "_why": "The same validation errors when only the message survives (a legacy ES error document carries the text, not the code). 'Cannot query field … on type …' is the text observed with FIELDS_ON_CORRECT_TYPE (kb KB-C83711B3)."
+    },
+    {
+      "id": "env-stock-code",
+      "class": "environment-data",
+      "codes": ["PRODUCT_FFC_QTY"],
+      "_why": "§7.4a names PRODUCT_FFC_QTY as an availability/stock code: the warehouse ran out, the stand's data is at fault, not the product (26-18, §10 q1). Add the other availability codes here when a run shows them."
+    },
+    {
+      "id": "env-stock-message",
+      "class": "environment-data",
+      "message": "changed quantity is unavailable",
+      "_why": "§10 q1: 18 of 26-18's 19 order errors are 'Changed quantity is unavailable' — stock ran out in the last hour of the plateau. The spec calls them the environment-data errors ('Without the environment-data errors the order step has 1 error in 157')."
+    },
+    {
+      "id": "env-sign-in-failed",
+      "class": "environment-data",
+      "op": "^Token$",
+      "status": [400, 401, 403],
+      "_why": "§7.4a: an account sign-in failure is environment data (a load account missing, locked or with a changed password). Token is the harness's /connect/token request; a 5xx there stays product."
+    },
+    {
+      "id": "product-getme-resolve",
+      "class": "product",
+      "known": true,
+      "op": "^GetMe$",
+      "message": "error trying to resolve field .?(organizationId|selectedAddressId)",
+      "_why": "§7.6, §10 q1: GetMe 'Error trying to resolve field organizationId / selectedAddressId' in every run checked (1–42 per run, growing). A known recurring product error: the per-operation error threshold judges it, and the clean-run rule does not count it. No bug filed yet."
+    },
+    {
+      "id": "network-no-response",
+      "class": "network",
+      "transport": true,
+      "_why": "§7.4a: timeouts and dropped connections on the k6 side are network; the request got no HTTP answer (status 0)."
+    },
+    {
+      "id": "network-bad-gateway",
+      "class": "network",
+      "status": [502],
+      "_why": "§7.4a groups 'network (status 0, 502)' for the clean-run count, and §7.6 reports status 0 and 502 together (up to 127 per run). Followed as written, although 502 is a 5xx: the gateway, not the platform, answered."
+    },
+    {
+      "id": "infra-generator-resources",
+      "class": "infrastructure",
+      "message": "(too many open files|no space left on device|cannot assign requested address|out of memory)",
+      "_why": "§7.4a: runner and image failures are infrastructure. These are the load generator running out of its own resources (file handles, disk, ephemeral ports, memory) — the stand never saw the request. A run that died outright (no summary.json, k6 exit neither 0 nor 99) is aborted, which the verdict handles without a signature."
+    },
+    {
+      "id": "product-5xx",
+      "class": "product",
+      "status": ["5xx"],
+      "_why": "§7.4a: 5xx answers are product (502 matched above as network)."
+    },
+    {
+      "id": "product-server-graphql-error",
+      "class": "product",
+      "message": "^error trying to resolve field",
+      "_why": "§7.4a: server GraphQL errors are product. 'Error trying to resolve field …' is GraphQL.NET's text for an exception thrown inside a resolver (the GetMe case above is the known one)."
+    }
+  ]
+}

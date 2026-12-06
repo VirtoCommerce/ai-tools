@@ -1,0 +1,8 @@
+{
+ "index": "platform__3.1061.0__2026-08-25__21-10-00",
+ "docs": 1000000,
+ "timeFrom": "2026-08-25T21:10:00Z",
+ "timeTo": "2026-08-25T23:41:00.000Z",
+ "_provenance": "synthetic ES export shaped like K6_Platform/pipeline/es-export.mjs output; the §10 q1 numbers are exact, everything else is synthetic",
+ "_sprint": "synthetic predecessor"
+}
