@@ -256,6 +256,12 @@ hosts/tokens in signatures, D-002 wording, item 7 control, infrastructure before
 
 ## Summary for the owner, CTO, delivery manager, developers and QA head
 
+**Where the build stops (brief §6 "Stop early").** Everything the build may do is done and evidenced; the only remaining work
+is the live proof of §11a criteria 1, 3 and 4 (and the live halves of 2, 5, 6, 8), which needs a workflow dispatch, k6 on
+the stand, ES and Jira — HUMAN_GATEs (brief §2 "Never"; owner-proxy D-008). Items 2–4 and 7–8 hold (independent re-audit
+above). The gates that block the rest, in order: **G-01 → G-04 → G-05/G-06/G-07 → G-08 → G-09 → G-02 → G-03 → G-10 →
+G-11/G-12/G-13 → O-01/O-02/O-03**, then `acceptance-runbook.md` sittings A and B.
+
 **Built (local, unpushed).** In `ai-tools` (`feat/vc-loadtest-mvp`): vc-init 0.12.0 with three pinned bridge tools
 (`loadtest-dispatch`, `loadtest-stand`, `loadtest-publish`) — pins only in the trusted vc-secrets task args, no session route,
 committed bridge tests; and the `vc-loadtest` plugin 0.1.0 (off by default, not in the catalog): `/loadtest` chain,
