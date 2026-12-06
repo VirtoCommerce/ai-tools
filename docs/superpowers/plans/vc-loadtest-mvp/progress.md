@@ -8,29 +8,36 @@ harness → `/home/danil/_VIRTO/vc-loadtests` (branch `feat/vcst-6059-harness`).
 
 ## §11a criteria
 
+Offline evidence: `npm run loadtest:reference` → **74 of 74 reference cases pass** (full output:
+[`reference-check-output.txt`](reference-check-output.txt); also from a clean `git archive HEAD`). Live evidence:
+[`acceptance-runbook.md`](acceptance-runbook.md).
+
 | # | Criterion | State | Evidence |
 |---|---|---|---|
-| 1 | Two consecutive sprint runs through `/loadtest sprint` | not done | |
-| 2a | Migrated 26-18 → INCONCLUSIVE | not done | |
-| 2b | Substituted `summary.json` → DEGRADED / FAIL | not done | |
-| 2c | Stand NO-GO (stock + group 3 orders) → GO after fixes; group 4 without orders → NO-GO that stays | not done | |
-| 3 | Threshold-failed run (exit 99) in history and ES | not done | |
-| 4 | Session drop → `/loadtest-run --resume` to the report | not done | |
-| 5 | Debug run gates the PR | not done | |
-| 6 | Cleanup permission → NO-GO, nothing deleted | not done | |
-| 7 | Migrated 26-19 → INCONCLUSIVE by completed orders, not clean | not done | |
-| 8 | `run.json` engine + reset fields; sampled stock = golden | not done | |
+| 1 | Two consecutive sprint runs through `/loadtest sprint`, person's time measured | ready for acceptance | runbook B1 (needs the stand, CI, Jira; gates G-01…G-13, O-01, O-03) |
+| 2a | Migrated 26-18 → INCONCLUSIVE, classes from the ES error documents | proven offline (synthetic); real-export re-proof ready for acceptance | `report-2a` + `report-2a-control` (D-002: synthetic documents with the §10 q1 numbers through the real migration code); runbook A2 step 3 |
+| 2b | Substituted `summary.json` → DEGRADED; breached threshold → FAIL | proven offline | `report-2b-degraded`, `report-2b-fail`, controls `report-2b-control` (PASS) and `report-2b-baseline-only` (worse than baseline only ⇒ PASS) |
+| 2c | Stand: zeroed stock + group 3 orders → NO-GO both reasons → GO after fixes, stock = golden; group 4 without orders → NO-GO the fixes do not clear | proven offline (mock stand); live ready for acceptance | `stand-2c-dirty`, `stand-2c-clean-control`, `stand-2c-group4-missing`, `stand-golden-encrypted` (+2 controls); runbook A3 (incl. the UNCONFIRMED API checklist) |
+| 3 | A threshold-failed run (exit 99) is in the history and in ES | offline half proven; live ready for acceptance | `report-3-offline` (exit-99 smoke judged, written to a bare-remote history), `8e`; harness keeps run.json/artifact on `always()` and statistics for a factor smoke; runbook A6 |
+| 4 | Session drop → `/loadtest-run --resume` to the report | ready for acceptance | `run.mjs resume` (+ `--run-id` lookup by run-name), state written at dispatch; runbook B1 step 2 |
+| 5 | The debug run gates the PR | proven offline (fakes); live ready for acceptance | `script-a` (3 failures ⇒ no PR, hand-off), `script-b` (PR with the run), `script-c` (resume merged/closed/main≠merge), `script-f/j/k`, `script-e` + control; runbook A5 |
+| 6 | Cleanup permission → NO-GO, nothing deleted | proven offline (mock stand, zero mutating calls); live ready for acceptance | `stand-6-over-limit`, `stand-6-outside-group3`, `-outside-group3-approved`, `-no-allow`, `-wrong-environment`, `-wrong-store`, `-approval-stale`, controls `stand-6-control`, `-over-limit-approved`, `-approval-control`; runbook A4 |
+| 7 | Migrated 26-19 → INCONCLUSIVE by completed orders, not clean | proven offline (synthetic); real-export re-proof ready for acceptance | `report-7`, `report-7-control`, `report-7-clean-orders` (+ control: only the orders clause decides); `derive-thresholds` prints whether the real line's rule catches it (D-005 item 7); runbook A2 |
+| 8 | `run.json`: k6 version, image sha256, HTTP protocol, golden reset id; stock = golden after restore | proven offline; live ready for acceptance | `8a`–`8f` (8f runs the harness's real `write-run-json.mjs`), `stand-2c-dirty` (sample = golden); runbook A3, B1 |
+
+None is `not done`.
 
 ## Tasks
 
-| Task | Status | Estimate h | Spent h |
+| Task | Status | Estimate h | Spent h (agent wall-clock, with parallel subagents) |
 |---|---|---|---|
-| VCST-6073 vc-init bridge | done | 10 | ≈1.2 (agent wall-clock) |
-| VCST-6059 harness | done | 22 | ≈1.5 (agent wall-clock) |
-| VCST-6072 plugin core | in progress | 29 | |
-| VCST-6065 /loadtest-stand | in progress (subagent) | 26 | |
-| VCST-6070 /loadtest-script | in progress (subagent) | 31 | |
-| VCST-6061 /loadtest-report | in progress (subagent) | 44 | |
+| VCST-6073 vc-init bridge | done | 10 | ≈0.3 |
+| VCST-6059 harness | done | 22 | ≈0.3 |
+| VCST-6072 plugin core | done | 29 | ≈0.3 |
+| VCST-6065 /loadtest-stand | done | 26 | ≈0.3 (subagent, in parallel) |
+| VCST-6070 /loadtest-script | done | 31 | ≈0.3 (subagent, in parallel) |
+| VCST-6061 /loadtest-report | done | 44 | ≈0.3 (subagent, in parallel) |
+| **Total** | | **162** | **≈1.3 h of session wall-clock** (07:38–08:55 UTC), not comparable with person-hours: the 162 h include the debugging on real runs and the acceptance (§1a), which are the human session |
 
 ## VCST-6073 — vc-init bridge tools — done
 
@@ -90,7 +97,7 @@ real ES/k6/Docker runs are acceptance steps (human-gates G-04…G-10).
 **Not provable offline (→ acceptance-runbook):** a real smoke run (artifact, run.json engine fields, report.html), the exit-99
 run kept in ES statistics, the `Dockerfile.k6` build, the ES export on the real cluster.
 
-## VCST-6072 — plugin core — in progress
+## VCST-6072 — plugin core — done
 
 **Plan.** Spec §2.4, §3, §6. Files: `plugins/vc-loadtest/{.claude-plugin/plugin.json, package.json, LICENSE, README.md}`,
 `knowledge/{run-folder.md, plugin-root.md}`, `scripts/lib/{core,history,branch-rules}.mjs` + the env-loader copies
@@ -113,3 +120,98 @@ reviews and commits. No marketplace entry: publishing is after acceptance (spec 
 - `preflight()`: a stand checked before the last run ended → refused with the reason.
 - `npm run loadtest:reference -- run` → `6 of 6 reference cases pass` (item 8, incl. the harness's real
   `write-run-json.mjs` on fixture inputs).
+
+**Done since.** Commits `dfee5de5` (core), `48c80cb0`, `d826379e`, `88f41cdd` (review fixes). `/code-review high`: 10
+findings (reconcile overwrote dispatched runs and took debug smokes; history push not retried; a failed fetch read as "no
+history"; the script PR read from the wrong state key; aborted runs missing from "last run"; transient download failures
+filed as aborted; retry counter never incremented; discarded runs looping; the sprint key) — all fixed. Five-reader review:
+1 blocker (two reference fixtures were gitignored — fixed: the HAR fixture is now `.har.json`, the fixture run folder is
+un-ignored; verified from a clean `git archive`), 6 should-fix (thresholds preflight, state at dispatch, resume by run-name,
+300-file compare cap, resetId "unknown" as a caveat, README tag/git notes) — all fixed.
+
+## VCST-6065 — /loadtest-stand — done
+
+**Plan.** Spec §5, §5.1, §2.4, §6.1. Files: `scripts/tools/stand.mjs` (bridge tool), `scripts/lib/{stand-decision,platform-api}.mjs`,
+`scripts/stand-step.mjs`, `commands/loadtest-stand.md`, `scripts/reference/stand.mjs`, `fixtures/reference/stand-*`. Built by a
+subagent on disjoint paths, integrated and reviewed by the lead. Proxy: D-004 (golden ZIP encrypted, password in vc-secrets),
+D-005 items 8–9.
+
+**Commits.** `76cd7082`, `d822a338` (D-004/D-005), `4cfeee92`, `b2eaf4eb` (review fixes).
+
+**Gates.** `node scripts/reference-check.mjs stand` → `37 of 37`; command 14,266 chars (< 19,000); tool refuses without the
+bridge (exit 2).
+
+**Review.** `/code-review high`: 10 findings (blockers did not stop fixes; deletions recorded only at the end; no token renewal;
+orders without line items passed silently; ZIP absence trusted blindly; reindex clock skew; approval bound to the count only;
+`golden --out` anywhere; AdjustInventory off; reindex round) — all fixed with reference cases. Five-reader: 0 blockers, 4
+should-fix (stuck RESTORE_ERRORS, overlapping ranges, busy gate on every changing verb, `restore --golden` path) + nits — all
+fixed. **UNCONFIRMED platform API shapes** (10) are listed for acceptance in the runbook A3 step 0.
+
+## VCST-6070 — /loadtest-script — done
+
+**Plan.** Spec §4.1 (MVP: steps 2, 3, 4, 6), §3, §6.1. Files: `scripts/script-check.mjs`, `scripts/script-check/{har,dump,diff,schema,fix,debug-gate}.mjs`,
+`commands/loadtest-script.md`, `scripts/reference/script.mjs`, `fixtures/reference/script-check/`; harness `LOADTEST_RESP` line
+(`570abbf`). Built by a subagent; D-007 (`graphql` package for the schema check).
+
+**Commits.** `a87c8ad5`, `daf8d15f`, `67b380a0` (review fixes).
+
+**Gates.** `node scripts/reference-check.mjs script` → `12 of 12`; command 13,207 chars.
+
+**Review.** `/code-review high`: 10 findings (PR retry after a passed run, state across branches, two-dot diff, group-finished
+check, header values in the PR body, 1×1 smoke, discard counting, 503 as env-data, breached threshold ignored, Go escapes) — all
+fixed. Five-reader: 0 blockers, 7 should-fix (person approval enforced in code, no commit onto an open PR, changedOps at the new
+head, HARs masked after compare, k6 exception parsing, response sizes, runbook A5) — all fixed.
+
+## VCST-6061 — /loadtest-report — done
+
+**Plan.** Spec §7.1, §7.2, §7.4, §7.4a, §7.6, §10 q1. Files: `knowledge/error-classes.json`, `scripts/lib/{signatures,summary,verdict,legacy,jira}.mjs`,
+`scripts/{report,migrate-legacy,derive-thresholds}.mjs`, `scripts/tools/publish.mjs`, `commands/loadtest-report.md`,
+`scripts/reference/report.mjs`, `fixtures/reference/report-*`. Built by a subagent; proxy: D-002, D-005, D-006.
+
+**Commits.** `599c07b7`, `ba8d38cb`, `d5f21116` (review fixes).
+
+**Gates.** `node scripts/reference-check.mjs report` → `19 of 19`; command 8,297 chars; `publish.mjs` refuses without the bridge.
+
+**Review.** `/code-review high`: 10 findings (signatures merging 500/502, judged-by-thresholds, retryOf never written — fixed in
+run.mjs/chain.mjs, minEffect 0, re-publish using later runs, GUID regex, zero-sample legacy, comment paging, `--pin --dry-run`,
+unmeasured thresholds) — all fixed. Five-reader: 0 blockers, 7 should-fix (unjudged "within minimum effect", 0-error default,
+hosts/tokens in signatures, D-002 wording, item 7 control, infrastructure before network) + nits — all fixed.
+
+## Definition of done — evidence
+
+| # | Item | Holds | Evidence |
+|---|---|---|---|
+| 1 | All six tasks done; nothing Post-MVP built | yes | Tasks table above. Not built: App Insights (§7.3), DB-copy reset, `sprint-open`/stress/soak/spike, client questionnaire/script from scratch, CI templates, noise band; `/loadtest-script` steps 1 and 5 explicitly skipped. |
+| 2 | Committed on local branches, trees clean, PR texts, nothing pushed | yes | ai-tools `feat/vc-loadtest-mvp` (no upstream): 19+ commits ahead of `origin/main`, `git status` clean; harness `feat/vcst-6059-harness`: `7058e8c`, `f92e16e`, `570abbf`, clean; [`pr-ai-tools.md`](pr-ai-tools.md), [`pr-vc-loadtests.md`](pr-vc-loadtests.md). No `git push`, no PR, no tag, no workflow dispatch, no stand call, no Jira write was made. |
+| 3 | `context:check` passes; bridge tests pass; type-owned gates pass | yes | `npm run context:check` → exit 0, `0 breach(es)`, DOC-002…DOC-008 at baseline; `node --test plugins/vc-init/bridge/*.test.mjs` → `ℹ pass 142` / `ℹ fail 0`; `npm run env:sync:check` → `every env-loader copy matches its source (41 copies)`; `scripts/unit/{gen-profile,reconcile-profile}` → `ℹ pass 23`; `npm run loadtest:reference` → `74 of 74`. |
+| 4 | No new `scripts/unit/` file; no temporary test left; no secret / client name | yes | `git diff --name-only --diff-filter=A origin/main...HEAD -- scripts/unit` → 0 files; the only new `*.test.*` is `plugins/vc-init/bridge/loadtest.test.mjs` (the allowed exception); secret-pattern grep on the added lines of both branches → 0 hits; client-name grep on `plugins/` → 0. Temporary checks lived only in the session scratchpad. |
+| 5 | Each task through `/code-review high` and the five-reader review, findings fixed or recorded | yes | Each task section above; decisions D-001…D-007. |
+| 6 | Every §11a criterion proven offline or ready for acceptance with a runbook entry | yes | §11a table above; runbook A1–A6, B1. |
+| 7 | Gates and runbook enough for a newcomer | yes | [`human-gates.md`](human-gates.md) (G-01…G-13, O-01…O-07, each with the exact action), [`acceptance-runbook.md`](acceptance-runbook.md). |
+| 8 | One-screen summary | yes | Below. |
+
+## Summary for the owner, CTO, delivery manager, developers and QA head
+
+**Built (local, unpushed).** In `ai-tools` (`feat/vc-loadtest-mvp`): vc-init 0.12.0 with three pinned bridge tools
+(`loadtest-dispatch`, `loadtest-stand`, `loadtest-publish`) — pins only in the trusted vc-secrets task args, no session route,
+committed bridge tests; and the `vc-loadtest` plugin 0.1.0 (off by default, not in the catalog): `/loadtest` chain,
+`/loadtest-init`, `/loadtest-script`, `/loadtest-stand`, `/loadtest-run`, `/loadtest-report`, the history on
+`loadtest-history`, the ES migration and the threshold derivation. In `vc-loadtests` (`feat/vcst-6059-harness`): `model.json` as
+the one source, `summary.json`/`run.json` with engine fields, the reworked workflow (inputs, concurrency, exit 99 kept, secrets
+per step), the ES export workflow, the pinned `Dockerfile.k6`, and the error log without passwords or tokens (the old one leaked
+both into the Actions log and ES).
+
+**Time.** ≈1.3 h of session wall-clock against the 162 h estimate — the estimate's "debugging on real runs" (12 h) and the
+acceptance are still ahead, and person review time is not in this number.
+
+**Open gates, in order.** G-01 push + PRs → G-04 copy the k6 tar to its versioned name → G-05/G-06/G-07 harness secrets, the
+read-only CI account, rotate the JmeterAccount password (it is in git history) → G-08 merge the harness PR → G-09 branch rules →
+G-02 merge ai-tools → G-03 tag `vc-init--v0.12.0` → G-10 the Docker test build → G-11/G-12 stand passwords, trust, golden ZIP →
+O-01/O-02 approve the derived thresholds and `standErrorLimit` → O-03 write `cleanup.allow` → then the acceptance runbook.
+
+**Risks.** (1) Ten platform API shapes in `/loadtest-stand` are unconfirmed and the encrypted-golden reader is untested against a
+real platform ZIP (runbook A3 step 0) — `/loadtest-stand` deletes orders, so run its first live check attended. (2) The legacy
+reference cases are synthetic; the real ES export may differ in shape (D-002 flip signal). (3) Thresholds and verdict parameters
+do not exist yet: no sprint run starts and no verdict is judged until O-01. (4) `actions/upload-artifact`, `run-name` matching
+and the `gh run view --log` format are inferred, not observed. (5) A 502 storm that breaches an error threshold is a FAIL, not
+INCONCLUSIVE, as the spec reads (D-005 item 5) — the owner may want that changed.

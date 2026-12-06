@@ -1,0 +1,76 @@
+PASS     run    8a    11a-8    registered run.json carries k6 version, image sha256, HTTP protocol, golden reset id
+PASS     run    8b    11a-8    control: a run.json without the image sha256 is flagged
+PASS     run    8c    11a-8    control: a run without /loadtest-stand gets resetId unknown (its own line, §7.1)
+PASS     run    8d    11a-8    control: an unknown run.json schemaVersion is refused and named (§2.4)
+PASS     run    8e    11a-8    a smoke made to fail on purpose (thresholdFactor) is never official
+PASS     run    8f    11a-8    the harness's real write-run-json.mjs on fixture inputs, then labelled
+PASS     report report-2a 2a       migrated 26-18 ⇒ INCONCLUSIVE because of environment-data errors (classes from the ES error documents) (synthetic; real export pending acceptance)
+PASS     report report-2a-control 2a       control: the same 26-18 run without the 18 environment-data errors is not INCONCLUSIVE (synthetic; real export pending acceptance)
+PASS     report report-2b-degraded 2b       substituted summary.json: SearchProducts p95 1300 ms, worse than minEffect vs the baseline and the median of 3 clean runs ⇒ DEGRADED
+PASS     report report-2b-fail 2b       substituted summary.json: SearchProducts p95 2500 ms breaches its threshold ⇒ FAIL
+PASS     report report-2b-baseline-only 2b       SearchProducts p95 1090 ms: worse than the baseline by the minimum effect but not than the median of 3 clean runs ⇒ not DEGRADED (worse than BOTH is required)
+PASS     report report-2b-control 2b       control: SearchProducts p95 1000 ms, worse but under minEffect ⇒ PASS (2 known GetMe errors from the log, raw and logfmt lines)
+PASS     report report-3-offline 3        a k6 exit-99 run (smoke, threshold factor 0.0001) is complete, gets a verdict, and is written into the history
+PASS     report report-7-clean-orders 7        26-19 variant with only 3 network errors: the completed-orders clause alone makes it unclean (synthetic; real export pending acceptance)
+PASS     report report-7-clean-orders-control 7        control: the same variant with 160 orders is clean, no orders reason (synthetic; real export pending acceptance)
+PASS     report report-7 7        migrated 26-19 (114 orders, no order errors) ⇒ INCONCLUSIVE by the completed-orders rule, not clean (synthetic; real export pending acceptance)
+PASS     report report-7-control 7        control: 26-19 with an order count above minOrdersPct is not INCONCLUSIVE for that reason (synthetic; real export pending acceptance)
+PASS     report report-sig-mixed review-1 GetMenu 500 + 502 and Token 401 + 500 with the same empty-body text stay separate signatures, each with its own class
+PASS     report report-sig-control review-1 control: without the 500s the same lines are network and environment-data only
+PASS     report report-sig-infra review-6 status 0 with "too many open files" on the generator ⇒ infrastructure (the rule precedes the transport rule)
+PASS     report report-sig-infra-control review-6 control: status 0 with "connection reset by peer" ⇒ network
+PASS     report report-judged-no-thresholds review-2 sprint-closed with no thresholds entry ⇒ INCONCLUSIVE "verdict parameters not derived"
+PASS     report report-judged-no-thresholds-control review-2 control: the same run with its thresholds ⇒ PASS
+PASS     report report-mineffect-null review-4 a fourth clean run faster everywhere ⇒ minEffectPct / minEffectMs null (not derived)
+PASS     report report-mineffect-null-control review-4 control: a fourth clean run slower everywhere ⇒ both derived, above 0
+PASS     stand  stand-2c-dirty 11a.2c   stock of several products zeroed and Group3 orders left over
+PASS     stand  stand-2c-clean-control 11a.2c   paired control: a clean stand
+PASS     stand  stand-2c-group4-missing 11a.2c   a Group4 account with no order
+PASS     stand  stand-6-over-limit 11a.6    unattended: more orders than cleanup.maxOrders
+PASS     stand  stand-6-outside-group3 11a.6    unattended: orders of accounts outside Group3
+PASS     stand  stand-6-outside-group3-approved 11a.6    attended, a person approved all 7: orders outside Group3 are still never deleted
+PASS     stand  stand-6-no-allow 11a.6    unattended: no standing permission at all (cleanup.allow null)
+PASS     stand  stand-6-wrong-environment 11a.6    unattended: cleanup.allow names another environment
+PASS     stand  stand-6-wrong-store 11a.6    unattended: cleanup.allow names another store
+PASS     stand  stand-6-over-limit-attended 11a.6    attended: more orders than cleanup.maxOrders is a one-line question, nothing deleted
+PASS     stand  stand-6-over-limit-approved 11a.6    paired control: attended, over the limit, a person approved exactly 4 — deleted under the chat yes
+PASS     stand  stand-6-control 11a.6    paired control: unattended, within the permission
+PASS     stand  stand-golden-encrypted 11a.2c   an encrypted golden ZIP (as exported) is read and restored with its password from vc-secrets
+PASS     stand  stand-golden-no-password 11a.2c   control: an encrypted golden without its password is a NO-GO, never an unprotected or restock fallback
+PASS     stand  stand-golden-wrong-password 11a.2c   control: a wrong golden password fails loud before any stand call, and is not echoed
+PASS     stand  stand-busy-plan 5.1      a busy stand gets no fix; the same NO-GO on a free stand does (control)
+PASS     stand  stand-busy-cleanup 5.1      cleanup refuses while stand.json records STAND_BUSY
+PASS     stand  stand-busy-cleanup-control 5.1      control: the same cleanup on a free stand deletes
+PASS     stand  stand-busy-unknown-unattended 5.1      an unattended run whose busy check fails is NO-GO (never fail-open)
+PASS     stand  stand-busy-unknown-attended 5.1      control: attended, the same failure is a note and the GO stands
+PASS     stand  stand-cleanup-interrupted 5.1      a cleanup cut off after 2 deletions: the round has them, the repeat waits for all 27 units and keeps every sale
+PASS     stand  stand-cleanup-interrupted-control 5.1      control: the same cleanup uninterrupted
+PASS     stand  stand-order-items-missing 5.1      the order search returns no line items: NO-GO, nothing deleted
+PASS     stand  stand-order-items-control 5.1      control: with line items the cleanup deletes and the stock comes back
+PASS     stand  stand-restore-unconfirmed 5        the listing never shows the uploaded ZIP and no notification is seen: not confirmed
+PASS     stand  stand-restore-notification-control 5        control: same blind listing, the finished notification confirms it
+PASS     stand  stand-approval-stale 11a.6    a yes to 4 orders, then one order is replaced (still 4): asked again, nothing deleted
+PASS     stand  stand-approval-control 11a.6    control: the yes to the same order set deletes under chat
+PASS     stand  stand-restore-stuck-recovers 5        an unconfirmed restore is a fixable NO-GO: the fresh restore confirms it and the stand reaches GO
+PASS     stand  stand-restore-stuck-control 5        control: when the fresh restore is not confirmed either, the NO-GO stays
+PASS     stand  stand-model-overlap 5.1      Group3's range typed as 11–26 overlaps Group4 (11–13): MODEL_INVALID, nothing deleted
+PASS     stand  stand-model-overlap-control 5.1      control: the model as written — no MODEL_INVALID, the cleanup deletes Group3's orders only
+PASS     stand  stand-busy-gate-none 5.1      no usable busy check (none): every stand-changing verb refuses
+PASS     stand  stand-busy-gate-stale 5.1      no usable busy check (stale): every stand-changing verb refuses
+PASS     stand  stand-busy-gate-could-not-run 5.1      no usable busy check (could-not-run): every stand-changing verb refuses
+PASS     stand  stand-busy-gate-control 5.1      control: a busy check that ran after the check — every verb runs
+PASS     stand  stand-bridge-refusal 2.4      loadtest-stand refuses to run without the bridge
+PASS     script script-a §11a-5   broken fix: 3 failing debug runs ⇒ no PR, hand-off
+PASS     script script-b §11a-5   working fix: debug run passes ⇒ PR with the run attached, waiting for the merge
+PASS     script script-c §11a-5   --resume: merged ⇒ continue; closed ⇒ ask a person; main ≠ merge ⇒ refused
+PASS     script script-d §11a-5   diff: selection-set change is mechanical, a new operation needs a person
+PASS     script script-e §11a-5   a fix branch touching model.json is refused before commit and push
+PASS     script script-e-control §11a-5   control: a fix branch touching only graphql/ is committed and pushed
+PASS     script script-j §11a-5   a discarded run does not count; the new head is dispatched with recomputed changedOps
+PASS     script script-k §11a-5   a schema failure of a changed document fails attempt 1 before any dispatch
+PASS     script script-f §11a-5   a failed PR step after a passed run is retried, never counted as a failed attempt
+PASS     script script-g §11a-5   another sprint: the old gate is dropped and the main smoke is fresh
+PASS     script script-h §11a-5   a group finishes at its own last dumpable class, without a k6 exception
+PASS     script script-i §11a-5   header notes carry the name and same/different, never a value
+
+74 of 74 reference cases pass
