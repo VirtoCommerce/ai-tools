@@ -75,10 +75,16 @@ export function createJira({ origin, email, token, fetchImpl = timedFetch }) {
       const out = await call("POST", "/rest/api/3/search/jql", { body: { jql, fields, maxResults: max } });
       return (out.issues || []).map((i) => ({ key: i.key, summary: i.fields?.summary ?? null, status: i.fields?.status?.name ?? null }));
     },
-    /** v2 comments of an issue (wiki bodies), newest first, up to `max`. */
-    comments: async (key, { max = 100 } = {}) => {
-      const out = await call("GET", `/rest/api/2/issue/${encodeURIComponent(key)}/comment?maxResults=${max}&orderBy=-created`);
-      return (out.comments || []).map((c) => ({ id: String(c.id), body: String(c.body ?? "") }));
+    /** v2 comments of an issue (wiki bodies), newest first, every page up to `max` (an id seen twice is kept once). */
+    comments: async (key, { max = 2000, pageSize = 100 } = {}) => {
+      const seen = new Map();
+      for (let startAt = 0; startAt < max; startAt += pageSize) {
+        const out = await call("GET", `/rest/api/2/issue/${encodeURIComponent(key)}/comment?startAt=${startAt}&maxResults=${pageSize}&orderBy=-created`);
+        const page = out.comments || [];
+        for (const c of page) if (!seen.has(String(c.id))) seen.set(String(c.id), { id: String(c.id), body: String(c.body ?? "") });
+        if (!page.length || (Number.isFinite(out.total) && startAt + page.length >= out.total)) break;
+      }
+      return [...seen.values()];
     },
     getComment: (key, id) => call("GET", `/rest/api/2/issue/${encodeURIComponent(key)}/comment/${id}`).then((c) => ({ id: String(c.id), body: String(c.body ?? "") })),
     addComment: (key, wiki) => call("POST", `/rest/api/2/issue/${encodeURIComponent(key)}/comment`, { body: { body: wiki } }).then((c) => ({ id: String(c.id) })),

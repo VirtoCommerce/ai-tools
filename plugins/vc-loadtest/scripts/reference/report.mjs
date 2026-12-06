@@ -19,6 +19,7 @@ import { loadClassTable, signaturesFromLog } from "../lib/signatures.mjs";
 import { extractSummary } from "../lib/summary.mjs";
 import { judge } from "../lib/verdict.mjs";
 import { buildReport, recordRun, writeRunFiles } from "../report.mjs";
+import { derive } from "../derive-thresholds.mjs";
 
 const FIX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference");
 const json = (p) => JSON.parse(readFileSync(p, "utf8"));
@@ -153,10 +154,59 @@ function case3(table) {
   }
 }
 
+// Review item 1: one text, several statuses — every record is classified and a 500 never merges into a 502 / 401.
+function caseSignatureClasses(table) {
+  const dir = join(FIX, "report-signatures");
+  const exp = json(join(dir, "expected.json"));
+  const pick = (sig) => ({ product: sig.byClass.product, network: sig.byClass.network, "environment-data": sig.byClass["environment-data"], signatures: sig.signatures.length });
+  const m = pick(signaturesFromLog(readFileSync(join(dir, "mixed.log"), "utf8"), table));
+  const c = pick(signaturesFromLog(readFileSync(join(dir, "control.log"), "utf8"), table));
+  return [
+    { id: "report-sig-mixed", item: "review-1", title: "GetMenu 500 + 502 and Token 401 + 500 with the same empty-body text stay separate signatures, each with its own class", expected: JSON.stringify(exp.mixed), actual: JSON.stringify(m), pass: JSON.stringify(m) === JSON.stringify(exp.mixed) },
+    { id: "report-sig-control", item: "review-1", title: "control: without the 500s the same lines are network and environment-data only", expected: JSON.stringify(exp.control), actual: JSON.stringify(c), pass: JSON.stringify(c) === JSON.stringify(exp.control) },
+  ];
+}
+
+// Review item 2: a judged (sprint) profile whose thresholds entry is missing is INCONCLUSIVE, never PASS.
+function caseJudgedWithoutThresholds(table) {
+  const base = join(FIX, "report-2b");
+  const model = json(join(base, "model.json"));
+  const plateauMs = 120 * 60 * 1000;
+  const history = ["b1", "b2", "b3"].map((id) => ({ run: json(join(base, "history", id, "run.json")), summary: extractSummary(json(join(base, "history", id, "summary.json")), { plateauMs }), signatures: signaturesFromLog("", table), stand: json(join(base, "history", id, "stand.json")) }));
+  const input = { run: json(join(base, "run", "run.json")), summary: extractSummary(json(join(base, "run", "summary.json")), { plateauMs }), signatures: signaturesFromLog("", table), stand: json(join(base, "run", "stand.json")), params: model.verdict, history };
+  const missing = judge({ ...input, thresholds: undefined });
+  const present = judge({ ...input, thresholds: model.thresholds["sprint-closed"] });
+  return [
+    { id: "report-judged-no-thresholds", item: "review-2", title: "sprint-closed with no thresholds entry ⇒ INCONCLUSIVE \"verdict parameters not derived\"", expected: "INCONCLUSIVE with PARAMS_NOT_DERIVED, judged true", actual: `${missing.verdict} [${codes(missing).join(", ")}]; judged ${missing.judged}`, pass: missing.verdict === "INCONCLUSIVE" && codes(missing).includes("PARAMS_NOT_DERIVED") && missing.judged === true },
+    { id: "report-judged-no-thresholds-control", item: "review-2", title: "control: the same run with its thresholds ⇒ PASS", expected: "PASS", actual: `${present.verdict} [${codes(present).join(", ")}]`, pass: present.verdict === "PASS" },
+  ];
+}
+
+// Review item 4: no positive deviation ⇒ minEffect* null (not derived), never 0.
+function caseMinEffectNotDerived(table) {
+  const model = json(join(FIX, "report-legacy", "model-requestmap.json"));
+  const runs = readExport(join(FIX, "report-legacy", "export"), { table }).runs.map((r) => ({ run: r.run, summary: r.judged, signatures: r.signatures }));
+  const clean3 = runs.filter((e) => /3\.10(61|64|67)\.0/.test(e.run.runId));
+  // A fourth clean run built from the third: every p95 scaled (0.5 = all lower ⇒ no rise; 1.5 = all higher).
+  const fourth = (factor) => {
+    const e = structuredClone(clean3[2]);
+    e.run.runId = `fourth-${factor}`;
+    e.run.startedAt = "2026-09-16T21:10:00Z";
+    for (const o of Object.values(e.summary.operations)) o.p95 = Math.round(o.p95 * factor);
+    return e;
+  };
+  const low = derive([...clean3, fourth(0.5)], model).patch.verdict;
+  const high = derive([...clean3, fourth(1.5)], model).patch.verdict;
+  return [
+    { id: "report-mineffect-null", item: "review-4", title: "a fourth clean run faster everywhere ⇒ minEffectPct / minEffectMs null (not derived)", expected: "null / null", actual: `${low.minEffectPct} / ${low.minEffectMs}`, pass: low.minEffectPct === null && low.minEffectMs === null },
+    { id: "report-mineffect-null-control", item: "review-4", title: "control: a fourth clean run slower everywhere ⇒ both derived, above 0", expected: "> 0 / > 0", actual: `${high.minEffectPct} / ${high.minEffectMs}`, pass: high.minEffectPct > 0 && high.minEffectMs > 0 },
+  ];
+}
+
 export async function cases() {
   const table = loadClassTable();
   const out = [];
-  for (const fn of [case2a, case2b, case3, case7]) {
+  for (const fn of [case2a, case2b, case3, case7, caseSignatureClasses, caseJudgedWithoutThresholds, caseMinEffectNotDerived]) {
     try {
       out.push(...fn(table));
     } catch (e) {

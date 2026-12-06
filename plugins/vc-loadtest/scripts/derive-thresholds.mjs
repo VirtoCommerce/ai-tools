@@ -27,7 +27,7 @@
 //      median of the predecessors' p95 (the DEGRADED base). minEffectPct = ceil of the largest positive percentage
 //      among the slower half of the operations (by median p95), minEffectMs = ceil of the largest positive
 //      millisecond deviation among the faster half — together no clean run of the band would have been DEGRADED.
-//      Fewer than 4 clean runs ⇒ null (not derivable).
+//      Fewer than 4 clean runs, a half with no operation, or no positive deviation ⇒ null (not derived).
 //   8. standErrorLimit = the largest per-operation environment-data share among C0 — 0 by construction; the shares
 //      of the runs that do have environment-data errors are printed beside it for the owner's decision.
 //   9. Thresholds (from the base, never from a single previous run): base_op = the median p95 of the last 3 clean
@@ -147,19 +147,20 @@ export function derive(entries, model, { bandMin = 2 } = {}) {
   if (clean.length >= 4 && judgedOps.length) {
     const opMedian = Object.fromEntries(judgedOps.map((op) => [op, med(clean.map((e) => e.summary.operations[op]?.p95))]));
     const split = med(Object.values(opMedian));
-    let pctMax = 0;
-    let msMax = 0;
+    let pctMax = null;
+    let msMax = null;
     for (let i = 3; i < clean.length; i++) {
       for (const op of judgedOps) {
         const now = clean[i].summary.operations[op]?.p95;
         const base = middle(clean.slice(i - 3, i).map((e) => e.summary.operations[op]?.p95));
         if (!isNum(now) || !isNum(base) || now <= base) continue;
-        if (opMedian[op] >= split) pctMax = Math.max(pctMax, ((now - base) / base) * 100);
-        else msMax = Math.max(msMax, now - base);
+        if (opMedian[op] >= split) pctMax = Math.max(pctMax ?? 0, ((now - base) / base) * 100);
+        else msMax = Math.max(msMax ?? 0, now - base);
       }
     }
-    minEffectPct = Math.ceil(pctMax);
-    minEffectMs = Math.ceil(msMax);
+    // No operation in a half, or no rise at all, is "not derived" — never a 0 that would flag every wobble.
+    minEffectPct = pctMax === null ? null : Math.ceil(pctMax);
+    minEffectMs = msMax === null ? null : Math.ceil(msMax);
   }
   // 8. environment-data share
   const shares = band.map((e) => {

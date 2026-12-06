@@ -86,7 +86,7 @@ restarts and CPU from App Insights are not in the MVP either.
 ## `--pin <runId>` — the line's baseline
 
 ```bash
-node "$pluginRoot/scripts/report.mjs" --pin <runId>
+node "$pluginRoot/scripts/report.mjs" --pin <runId>   # never with --dry-run: a pin commits and pushes
 ```
 
 Only on a person's explicit decision ("pin this run as the baseline"). It writes `pin.json` into the run's line on the

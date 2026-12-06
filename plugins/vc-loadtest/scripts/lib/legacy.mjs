@@ -11,7 +11,7 @@
 //
 // Lines (§7.6): sprint runs → `legacy-sprint-closed` (§6.1); PR builds (`…-pr-<n>-…` in a version) →
 // `legacy-pr-builds`, never compared with sprint runs; `debug__` indices → `legacy-debug` (the exporter skips
-// them already). A run with no statistics (interrupted before the statistics step) stays out of every line and
+// them already). A run with no statistics, or statistics with 0 samples (interrupted) stays out of every line and
 // is reported as skipped. A run that changed the run length (136 → 141 → 151 min in January 2026) is in the same
 // line; its `durationMin` is recorded so derive-thresholds.mjs and a person can tell the bands apart.
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -57,7 +57,8 @@ export function migrateIndexDir(dir, { table = loadClassTable(), index = dir.spl
   const parsed = parseIndexName(name);
   if (!parsed) return { skipped: { index: name, reason: "not a run index name" } };
   const statistic = readJsonFile(join(dir, "statistic.json"), []);
-  if (!Array.isArray(statistic) || statistic.length === 0) {
+  const totalSamples = Array.isArray(statistic) ? statistic.reduce((n, r) => n + (Number(r?.Samples) || 0), 0) : 0;
+  if (!Array.isArray(statistic) || statistic.length === 0 || totalSamples === 0) {
     return { skipped: { index: name, reason: "no statistics — an interrupted run stays out of the history line (§7.6)" } };
   }
   const startedAt = meta.timeFrom || parsed.startedAtFromName;

@@ -1,0 +1,10 @@
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"GetMenu","group":"Group1","status":500,"transportError":null,"phase":"plateau","payload":"{}","body":""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"GetMenu","group":"Group1","status":500,"transportError":null,"phase":"plateau","payload":"{}","body":""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"GetMenu","group":"Group1","status":500,"transportError":null,"phase":"plateau","payload":"{}","body":""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"GetMenu","group":"Group1","status":502,"transportError":null,"phase":"plateau","payload":"{}","body":""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"GetMenu","group":"Group1","status":502,"transportError":null,"phase":"plateau","payload":"{}","body":""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"Token","group":"Group1","status":401,"transportError":null,"phase":"plateau","payload":"{}","body":""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"Token","group":"Group1","status":500,"transportError":null,"phase":"plateau","payload":"{}","body":""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"Token","group":"Group1","status":500,"transportError":null,"phase":"plateau","payload":"{}","body":""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"Token","group":"Group1","status":500,"transportError":null,"phase":"plateau","payload":"{}","body":""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind":"http","op":"Token","group":"Group1","status":500,"transportError":null,"phase":"plateau","payload":"{}","body":""}

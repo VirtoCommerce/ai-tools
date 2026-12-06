@@ -1,0 +1,5 @@
+{
+ "_fixture": "synthetic job-log lines in the harness's LOADTEST_ERROR shape (requests/_ParentRequest.js logError), empty bodies so every message falls back to the same text",
+ "mixed": { "product": 7, "network": 2, "environment-data": 1, "signatures": 4 },
+ "control": { "product": 0, "network": 2, "environment-data": 1, "signatures": 2 }
+}

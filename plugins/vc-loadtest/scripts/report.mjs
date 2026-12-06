@@ -64,8 +64,10 @@ export function buildReport({ root = outputRoot(), runId, model, history, durati
   const { summary, error } = judgedSummary(f.rawSummary, { plateauMs });
   const signatures = f.log === null ? null : signaturesFromLog(f.log, table);
   const line = lineKey(run);
-  const entries = history.runs(line).filter((e) => e.run.runId !== runId).map(toEntry);
-  const legacy = run.profile === (model?.sprint ?? "sprint-closed") ? history.runs(LEGACY_LINE).map(toEntry).at(-1) || null : null;
+  // Only runs that started before this one: re-publishing an older run must not compare it with its successors.
+  const before = (e) => !run.startedAt || !e.run.startedAt || String(e.run.startedAt) < String(run.startedAt);
+  const entries = history.runs(line).filter((e) => e.run.runId !== runId && before(e)).map(toEntry);
+  const legacy = run.profile === (model?.sprint ?? "sprint-closed") ? history.runs(LEGACY_LINE).filter(before).map(toEntry).at(-1) || null : null;
   const verdict = judge({
     run: { ...run, line },
     summary,
@@ -216,6 +218,7 @@ async function main() {
   const flags = parseFlags(process.argv.slice(2), { bool: ["dry-run"] });
   flags.runId ||= flags._[0]; // /loadtest-report <runId>, as the chain calls it
   if (flags.runId && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(flags.runId)) throw new Stop(`run id ${JSON.stringify(flags.runId)} is not a run id`, 3);
+  if (flags.pin && flags.dryRun) throw new Stop("--pin commits and pushes the history — it cannot be combined with --dry-run", 3);
   if (!flags.runId && !flags.pin) throw new Stop("usage: report.mjs --run-id <id> [--issue KEY] [--sprint NN-NN] [--pin <runId>] [--dry-run]", 3);
   const root = outputRoot();
   const history = new History({ root });

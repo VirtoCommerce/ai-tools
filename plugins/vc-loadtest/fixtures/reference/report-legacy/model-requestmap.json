@@ -1,0 +1,237 @@
+{
+ "_fixture": "copy of the harness model.json groups (request maps only) for derive-thresholds' checkout-step rule; synthetic context, not VCST-6058 values",
+ "sprint": "sprint-closed",
+ "groups": {
+  "Group1": {
+   "orders": "none",
+   "requestMap": {
+    "home": [
+     "GetStore",
+     "GetMe",
+     "WhiteLabelingSettings",
+     "GetMenu",
+     "GetShortCart",
+     "Categories",
+     "GetSlugInfo",
+     "GetPage",
+     "SearchProducts"
+    ],
+    "sign-in": [
+     "Token",
+     "GetMe",
+     "GetOrganizationAddresses",
+     "Categories",
+     "GetMenu",
+     "GetPushMessages"
+    ],
+    "clear cart": [
+     "ClearCart"
+    ],
+    "keyword search": [
+     "GetSearchResults",
+     "SaveSearchQuery"
+    ],
+    "search results page": [
+     "SearchProducts",
+     "GetSearchHistory",
+     "GetPushMessages",
+     "GetOrganizationAddresses"
+    ],
+    "product page": [
+     "GetSlugInfo",
+     "GetProduct",
+     "SearchProducts_Variation",
+     "GetProductConfigurations",
+     "PushHistoricalEvent",
+     "GetProductRecommendations",
+     "GetCustomerReviews",
+     "CanLeaveFeedback"
+    ],
+    "add to cart": [
+     "CreateConfiguredLineItem",
+     "AddItem",
+     "GetFullCart",
+     "PushHistoricalEvent"
+    ],
+    "sign-out": [
+     "Logout"
+    ]
+   }
+  },
+  "Group2": {
+   "orders": "none",
+   "requestMap": {
+    "home": [
+     "GetStore",
+     "GetMe",
+     "WhiteLabelingSettings",
+     "GetMenu",
+     "GetShortCart",
+     "Categories",
+     "GetSlugInfo",
+     "GetPage",
+     "SearchProducts"
+    ],
+    "sign-in": [
+     "Token",
+     "GetMe",
+     "GetOrganizationAddresses",
+     "Categories",
+     "GetMenu",
+     "GetPushMessages"
+    ],
+    "clear cart": [
+     "ClearCart"
+    ],
+    "category page": [
+     "GetSlugInfo",
+     "GetPage",
+     "GetCategory",
+     "SearchProducts",
+     "GetSearchHistory",
+     "GetPushMessages",
+     "GetOrganizationAddresses"
+    ],
+    "product page": [
+     "GetSlugInfo",
+     "GetProduct",
+     "SearchProducts_Variation",
+     "GetProductConfigurations",
+     "PushHistoricalEvent",
+     "GetProductRecommendations",
+     "GetCustomerReviews",
+     "CanLeaveFeedback"
+    ],
+    "add to cart": [
+     "CreateConfiguredLineItem",
+     "AddItem",
+     "GetFullCart",
+     "PushHistoricalEvent"
+    ],
+    "sign-out": [
+     "Logout"
+    ]
+   }
+  },
+  "Group3": {
+   "orders": "creates",
+   "requestMap": {
+    "home": [
+     "GetStore",
+     "GetMe",
+     "WhiteLabelingSettings",
+     "GetMenu",
+     "GetShortCart",
+     "Categories",
+     "GetSlugInfo",
+     "GetPage",
+     "SearchProducts"
+    ],
+    "sign-in": [
+     "Token",
+     "GetMe",
+     "GetOrganizationAddresses",
+     "Categories",
+     "GetMenu",
+     "GetPushMessages"
+    ],
+    "clear cart": [
+     "ClearCart"
+    ],
+    "keyword search or category page": [
+     "GetSearchResults",
+     "SaveSearchQuery",
+     "GetSlugInfo",
+     "GetPage",
+     "GetCategory",
+     "SearchProducts",
+     "GetSearchHistory",
+     "GetPushMessages",
+     "GetOrganizationAddresses"
+    ],
+    "product page": [
+     "GetSlugInfo",
+     "GetProduct",
+     "SearchProducts_Variation",
+     "GetProductConfigurations",
+     "PushHistoricalEvent",
+     "GetProductRecommendations",
+     "GetCustomerReviews",
+     "CanLeaveFeedback"
+    ],
+    "add to cart": [
+     "CreateConfiguredLineItem",
+     "AddItem",
+     "GetFullCart",
+     "PushHistoricalEvent"
+    ],
+    "checkout": [
+     "GetFullCart",
+     "GetOrganizationAddresses",
+     "GetRecentlyBrowsed",
+     "GetSavedForLater",
+     "GetPushMessages",
+     "AddOrUpdateCartShipment_Init",
+     "AddOrUpdateCartPayment_Init",
+     "AddOrUpdateCartShipment_UpdateAddress",
+     "AddOrUpdateCartShipment_UpdateMethod",
+     "AddOrUpdateCartPayment_UpdateMethod"
+    ],
+    "place order": [
+     "AddOrUpdateCartPayment_UpdateAddress",
+     "GetFullCart",
+     "CreateOrderFromCart",
+     "PushHistoricalEvent"
+    ],
+    "sign-out": [
+     "Logout"
+    ]
+   }
+  },
+  "Group4": {
+   "orders": "reads",
+   "requestMap": {
+    "home": [
+     "GetStore",
+     "GetMe",
+     "WhiteLabelingSettings",
+     "GetMenu",
+     "GetShortCart",
+     "Categories",
+     "GetSlugInfo",
+     "GetPage",
+     "SearchProducts"
+    ],
+    "sign-in": [
+     "Token",
+     "GetMe",
+     "GetOrganizationAddresses",
+     "Categories",
+     "GetMenu",
+     "GetPushMessages"
+    ],
+    "clear cart": [
+     "ClearCart"
+    ],
+    "orders page": [
+     "GetOrders"
+    ],
+    "order page": [
+     "GetStore",
+     "GetMe",
+     "WhiteLabelingSettings",
+     "GetMenu",
+     "GetShortCart",
+     "Categories",
+     "GetSlugInfo",
+     "GetPage",
+     "SearchProducts",
+     "GetFullOrder"
+    ],
+    "sign-out": [
+     "Logout"
+    ]
+   }
+  }
+ }
+}

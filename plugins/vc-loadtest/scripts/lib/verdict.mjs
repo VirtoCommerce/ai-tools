@@ -6,7 +6,8 @@
 //   summaryError the error extractAny threw, if any (code UNKNOWN_SCHEMA ⇒ INCONCLUSIVE, never judged)
 //   signatures  signatures.mjs's signatures.json, or null (no log: error classes unknown)
 //   stand       stand.json or null
-//   thresholds  model.json thresholds[<profile>] — undefined/null ⇒ an unjudged profile (smoke)
+//   thresholds  model.json thresholds[<profile>] — missing on a judged profile ⇒ INCONCLUSIVE "not derived"; whether
+//               a profile is judged comes from its name (UNJUDGED_PROFILES: smoke), never from this entry
 //   params      model.json verdict { minEffectPct, minEffectMs, minSamples, standErrorLimit, cleanErrorLimit, minOrdersPct }
 //   history     the SAME line's other runs, oldest first: [{ run, summary (judged shape), signatures, stand }]
 //   pinnedRunId the line's pinned baseline (History.pinned), or null
@@ -127,13 +128,19 @@ function legacyOp(ops, op) {
   return base !== op ? ops[base] || null : null;
 }
 
+export const UNJUDGED_PROFILES = Object.freeze(["smoke"]);
+export const isJudgedProfile = (profile) => !UNJUDGED_PROFILES.includes(String(profile ?? ""));
+
 export function judge({ run, summary, summaryError = null, signatures, stand = null, thresholds, params, history = [], pinnedRunId = null, legacyReference = null }) {
   const inconclusive = [];
   const fail = [];
   const info = [];
   const caveats = [];
   const legacy = run?.legacy === true;
-  const judged = thresholds !== undefined && thresholds !== null;
+  // Judged is a property of the PROFILE, never of whether model.json happens to carry thresholds for it: smoke is
+  // the one unjudged profile (§6.1); a judged profile without thresholds is INCONCLUSIVE "not derived", never PASS.
+  const judged = isJudgedProfile(run?.profile ?? summary?.profile);
+  thresholds = thresholds ?? null;
   const factor = factorOf(run, summary);
   const by = signatures?.byClass || {};
 
@@ -161,6 +168,7 @@ export function judge({ run, summary, summaryError = null, signatures, stand = n
   // Per operation.
   const operations = [];
   const opThresholds = (judged && thresholds?.operations) || {};
+  for (const op of Object.keys(opThresholds)) if (summary && !summary.operations?.[op]) caveats.push(`${op}: a threshold is set but the run never called it — not measured`);
   const worse = (now, ref) => isNum(now) && isNum(ref) && now - ref > p.minEffectMs && pct(now, ref) > p.minEffectPct;
   for (const [op, o] of Object.entries(summary?.operations || {}).sort(([a], [b]) => a.localeCompare(b))) {
     const fewSamples = isNum(p.minSamples) && isNum(o.samples) ? o.samples < p.minSamples : false;
@@ -177,7 +185,7 @@ export function judge({ run, summary, summaryError = null, signatures, stand = n
 
   // Thresholds.
   const rows = [];
-  if (judged && summary) {
+  if (judged && summary && thresholds) {
     const envInfra = ["environment-data", "infrastructure"];
     const check = (key, limit, observed, { errors = null, samples = null, sub = 0, kind }) => {
       if (!isNum(limit)) return;
@@ -198,11 +206,15 @@ export function judge({ run, summary, summaryError = null, signatures, stand = n
     for (const [op, lim] of Object.entries(opThresholds).sort(([a], [b]) => a.localeCompare(b))) {
       const o = summary.operations?.[op];
       const row = operations.find((r) => r.op === op);
+      if (!o) {
+        rows.push({ key: `threshold ${op}`, limit: null, observed: null, met: null, note: "not measured — the run never called it" });
+        continue;
+      }
       if (isNum(lim.p95Ms)) {
         if (row?.fewSamples) rows.push({ key: `p95 ${op}`, limit: lim.p95Ms * factor, observed: o?.p95 ?? null, met: null, note: "few measurements — p95 not judged" });
         else check(`p95 ${op}`, lim.p95Ms, o?.p95, { kind: "p95" });
       }
-      if (isNum(lim.errorRate)) check(`error rate ${op}`, lim.errorRate, o?.errorRate ?? (o ? 0 : null), { errors: o?.errors, samples: o?.errorSamples ?? o?.samples, sub: classErrors(signatures, op, envInfra), kind: "rate" });
+      if (isNum(lim.errorRate)) check(`error rate ${op}`, lim.errorRate, o.errorRate ?? 0, { errors: o?.errors, samples: o?.errorSamples ?? o?.samples, sub: classErrors(signatures, op, envInfra), kind: "rate" });
     }
     for (const r of rows.filter((x) => x.met === false)) {
       if (r.adjustedMet === true) inconclusive.push({ code: "BREACH_ONLY_ENV", message: `${r.key} breached only because of environment-data/infrastructure errors (${fmtRate(r.observed)} → ${fmtRate(r.adjustedObserved)} without them, limit ${fmtRate(r.limit)})` });

@@ -30,7 +30,8 @@ export function loadClassTable(file = join(pluginRoot(), "knowledge", "error-cla
 
 // ── normalisation ──
 
-const GUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b[0-9a-f]{32}\b/gi;
+// No \b: a GUID glued to `_` or letters (cart_3f2a…) must still go; only hex neighbours keep it.
+const GUID = /(?<![0-9a-f])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})(?![0-9a-f])/gi;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const NUMBER = /\d+(?:[.,]\d+)*/g;
 
@@ -195,11 +196,14 @@ export function computeSignatures(records, table, { source, unparsed = 0 } = {})
     const code = pickCode(rec.codes, table);
     const message = normalizeMessage(pickMessage(rec, table));
     const signature = `${rec.op} · ${code || message || `HTTP ${rec.status}`}`;
-    let s = bySig.get(signature);
+    // Every record is classified, and a signature is one (text, class) pair: a 500 and a 502 that both read
+    // "HTTP #" (or a Token 401 and 500) stay apart, so a product storm is never subtracted as network or stand data.
+    const c = classify(rec, table);
+    const key = `${signature}\u0000${c.class}\u0000${c.rule ?? ""}`;
+    let s = bySig.get(key);
     if (!s) {
-      const c = classify(rec, table);
       s = { op: rec.op, code, message, signature, class: c.class, known: c.known, classDetermined: c.classDetermined, rule: c.rule, count: 0, plateauCount: 0, statuses: {} };
-      bySig.set(signature, s);
+      bySig.set(key, s);
     }
     s.count++;
     if (rec.phase === "plateau") s.plateauCount++;
@@ -209,6 +213,9 @@ export function computeSignatures(records, table, { source, unparsed = 0 } = {})
     (perOp[rec.op] ||= {})[s.class] = (perOp[rec.op][s.class] || 0) + 1;
     if (perOpPlateau && rec.phase === "plateau") (perOpPlateau[rec.op] ||= {})[s.class] = (perOpPlateau[rec.op][s.class] || 0) + 1;
   }
+  const texts = {};
+  for (const s of bySig.values()) texts[s.signature] = (texts[s.signature] || 0) + 1;
+  for (const s of bySig.values()) if (texts[s.signature] > 1) s.signature = `${s.signature} [${s.class}${s.rule ? `: ${s.rule}` : ""}]`;
   const signatures = [...bySig.values()].sort((a, b) => b.count - a.count || a.signature.localeCompare(b.signature));
   if (source !== "log") for (const s of signatures) s.plateauCount = null;
   return { schemaVersion: SIGNATURES_SCHEMA_VERSION, source, total: records.length, unparsed, signatures, byClass, knownProduct, perOp, perOpPlateau };
