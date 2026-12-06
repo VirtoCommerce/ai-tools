@@ -128,11 +128,15 @@ export const GROUP_SECRETS = Object.freeze({
   // Test-user passwords only, never a token (B10): buildInnerEnv takes them by name.
   runner: [],
   // vc-loadtest (VCST-6073): dispatch and publish re-bind the stored github-pat / jira-token; the stand task
-  // holds the stand's admin password and the load accounts' password, and nothing else.
+  // holds the stand's admin password, the load accounts' password and the golden Inventory ZIP's password
+  // (optional: only a restore of an encrypted golden needs it), and nothing else.
   "loadtest-dispatch": ["GITHUB_FIX_BUGS_TOKEN", "GITHUB_TOKEN"],
-  loadtest: ["LOADTEST_ADMIN_PASSWORD", "LOADTEST_ACCOUNT_PASSWORD"],
+  loadtest: ["LOADTEST_ADMIN_PASSWORD", "LOADTEST_ACCOUNT_PASSWORD", "LOADTEST_GOLDEN_PASSWORD"],
   "loadtest-publish": ["JIRA_API_TOKEN"],
 });
+
+/** The stand task's secrets it cannot start without; the golden password is needed only by a restore. */
+export const LOADTEST_REQUIRED = Object.freeze(["LOADTEST_ADMIN_PASSWORD", "LOADTEST_ACCOUNT_PASSWORD"]);
 
 /** The env var through which the inner side hands a loadtest script the pins of its trusted task. */
 export const PINS_ENV = "VC_LOADTEST_PINS";
@@ -679,7 +683,7 @@ async function inner(group, taskArgs = []) {
   }
   const { env, secrets } = innerEnv(process.env, group, pinned.pins, { projectRoot: decls.root });
   // The stand task needs both of its passwords: one missing would surface only mid-cleanup as a failed sign-in.
-  const missing = group === "loadtest" ? GROUP_SECRETS.loadtest.filter((n) => !secrets[n]) : [];
+  const missing = group === "loadtest" ? LOADTEST_REQUIRED.filter((n) => !secrets[n]) : [];
   if (missing.length) {
     say(`vc-secrets started the loadtest task without ${missing.join(", ")} — store it in a terminal with vc-secrets set (${missing.map((n) => n.toLowerCase().replace(/_/g, "-")).join(", ")})`);
     return EX_UNAVAILABLE;

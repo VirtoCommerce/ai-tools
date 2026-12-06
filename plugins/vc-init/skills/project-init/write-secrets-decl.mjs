@@ -30,9 +30,9 @@
  * operator-confirmed PINS (bridge/allowlist.mjs parsePins) — the caller can never change them, and `vc-secrets
  * trust` shows them:
  *
- *   secrets   loadtest-admin-password / loadtest-account-password   { backend: "local" } — the stand's
+ *   secrets   loadtest-admin-password / loadtest-account-password / loadtest-golden-password   { backend: "local" } — the stand's
  *   tasks     vc-init-loadtest-dispatch   github-pat again + --pin repo=… --pin workflow=… (github PAT axis only)
- *             vc-init-loadtest            the two stand passwords + --pin host=…
+ *             vc-init-loadtest            the stand passwords (admin, accounts, golden ZIP) + --pin host=…
  *             vc-init-loadtest-publish    jira-token again (jira PAT axis only; Jira's host is the profile's)
  *
  * Kept as they are on every re-run that does not pass --loadtest; `--loadtest none` removes them.
@@ -63,6 +63,8 @@
  *                                  GITHUB_MCP_DECL, written only when github is a PAT axis); "none" removes it
  *   [--loadtest <json>|none]       vc-loadtest's three tasks with their pins: '{"repo":"owner/name","workflows":{"run":"a.yml","export-es":"b.yml"},
  *                                  "host":"stand.example.com"}'; "none" removes them; absent keeps them
+ *   [--loadtest-golden on|off]     bind (or unbind) the golden ZIP's password to vc-init-loadtest — only once the ZIP
+ *                                  exists (/loadtest-stand golden); absent keeps what the file declares
  *   [--out <path>]                 default <project>/.claude/vc-secrets.local.json
  *
  * Prints one JSON report: { status: "written"|"unchanged", path, projectId, secrets, tasks, servers,
@@ -97,6 +99,11 @@ export const AXIS_SECRETS = Object.freeze({
 
 /** vc-loadtest's stand secrets: env name → vc-secrets name (only the `loadtest` task binds them). */
 export const LOADTEST_SECRETS = Object.freeze({ LOADTEST_ADMIN_PASSWORD: "loadtest-admin-password", LOADTEST_ACCOUNT_PASSWORD: "loadtest-account-password" });
+/**
+ * The golden Inventory ZIP's one-time password (spec §5). Bound only after the ZIP exists (`--loadtest-golden on`):
+ * vc-secrets refuses a task whose secret is not stored, and the stand task itself makes the golden ZIP.
+ */
+export const LOADTEST_GOLDEN_SECRET = Object.freeze({ env: "LOADTEST_GOLDEN_PASSWORD", secret: "loadtest-golden-password" });
 /** vc-loadtest's tasks, in their canonical order. */
 export const LOADTEST_TASKS = Object.freeze(["vc-init-loadtest-dispatch", "vc-init-loadtest", "vc-init-loadtest-publish"]);
 
@@ -154,7 +161,7 @@ export function nextPasswords(declaredMap, { addEnvs = [], addNames = [], roles 
  *   uses: the project's own launchables bound to an axis secret (lib/secret-uses.mjs); declared while the
  *   axis is a PAT, removed when it is not (only as this writer declared them)
  */
-export function buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses = [], loadtest }) {
+export function buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses = [], loadtest, loadtestGolden }) {
   const base = existing && typeof existing === "object" ? existing : {};
   const secrets = { ...(base.secrets || {}) };
   const tasks = { ...(base.tasks || {}) };
@@ -221,7 +228,21 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
     loadtestTasks["vc-init-loadtest"] = { command: "node", args: pinArgs("loadtest", [`host=${pins.host}`]), env: Object.fromEntries(Object.entries(LOADTEST_SECRETS).map(([e, n]) => [e, `secret:${n}`])) };
     if (pat.jira) loadtestTasks["vc-init-loadtest-publish"] = { command: "node", args: pinArgs("loadtest-publish", []), env: env(["jira"]) };
   }
-  for (const n of Object.values(LOADTEST_SECRETS)) delete secrets[n];
+  // The golden password: undefined keeps whether the stand task binds it, true binds it, false unbinds it.
+  const stand = loadtestTasks["vc-init-loadtest"];
+  const goldenWas = existing?.tasks?.["vc-init-loadtest"]?.env?.[LOADTEST_GOLDEN_SECRET.env] !== undefined;
+  const golden = loadtest === null ? false : loadtestGolden === undefined ? goldenWas : loadtestGolden;
+  if (golden && !stand) throw new Error("--loadtest-golden on needs the vc-loadtest tasks — run /loadtest-init first");
+  if (stand) {
+    const env = { ...stand.env };
+    delete env[LOADTEST_GOLDEN_SECRET.env];
+    if (golden) {
+      env[LOADTEST_GOLDEN_SECRET.env] = `secret:${LOADTEST_GOLDEN_SECRET.secret}`;
+      loadtestSecrets[LOADTEST_GOLDEN_SECRET.secret] = secrets[LOADTEST_GOLDEN_SECRET.secret] && typeof secrets[LOADTEST_GOLDEN_SECRET.secret] === "object" ? secrets[LOADTEST_GOLDEN_SECRET.secret] : { backend: "local" };
+    }
+    loadtestTasks["vc-init-loadtest"] = { ...stand, env };
+  }
+  for (const n of [...Object.values(LOADTEST_SECRETS), LOADTEST_GOLDEN_SECRET.secret]) delete secrets[n];
   for (const t of LOADTEST_TASKS) delete tasks[t];
   Object.assign(secrets, loadtestSecrets);
 
@@ -332,6 +353,14 @@ function main() {
       addNames: list(args["password-names"]),
       ...(args["password-roles"] !== undefined ? { roles: list(args["password-roles"]) } : {}),
     };
+  let loadtestGolden;
+  if (args["loadtest-golden"] !== undefined) {
+    if (!["on", "off"].includes(args["loadtest-golden"])) {
+      console.error("[write-secrets-decl] --loadtest-golden must be on or off");
+      process.exit(1);
+    }
+    loadtestGolden = args["loadtest-golden"] === "on";
+  }
   let loadtest;
   if (args.loadtest === "none") loadtest = null;
   else if (args.loadtest !== undefined) {
@@ -343,7 +372,7 @@ function main() {
     }
   }
   try {
-    const report = writeSecretsDecl({ root, pat, shim: args.shim || defaultShimPath(), githubServer, out: args.out, passwordChange, loadtest });
+    const report = writeSecretsDecl({ root, pat, shim: args.shim || defaultShimPath(), githubServer, out: args.out, passwordChange, loadtest, loadtestGolden });
     console.log(JSON.stringify(report, null, 2));
   } catch (e) {
     console.error(`[write-secrets-decl] ${e.message}`);
@@ -367,7 +396,7 @@ export function patAxesFromProfile(raw) {
  *   passwordChange?: { addEnvs: string[]|"none", addNames: string[] }, templateServers?: object }} opts
  * @returns {{ status: "written"|"unchanged", path: string, projectId: string, secrets: string[], tasks: string[], servers: string[], uses: string[], passwords: Record<string,string[]>, trustNeeded: boolean, shim: string, shimInstalled: boolean }}
  */
-export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DECL, out: outFlag, passwordChange, templateServers, loadtest }) {
+export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DECL, out: outFlag, passwordChange, templateServers, loadtest, loadtestGolden }) {
   const out = resolve(root, outFlag || join(".claude", "vc-secrets.local.json"));
   let existing = null;
   if (existsSync(out)) {
@@ -394,7 +423,7 @@ export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DE
   const lanes = Object.keys(passwords).length ? laneCommands({ servers: templateServers || readTemplateServers(), root, shim }) : {};
   const { uses, skipped } = readSecretUses(root, AXIS_SECRETS);
   for (const { file, why } of skipped) console.error(`[write-secrets-decl] skipped ${join("config", "vc-secrets-uses", file)}: ${why}`);
-  const next = buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses, loadtest });
+  const next = buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses, loadtest, loadtestGolden });
   if (loadtest && !pat.github) console.error("[write-secrets-decl] vc-loadtest: no vc-init-loadtest-dispatch task — the github axis is not a PAT, and loadtest-dispatch has no session route (its pins go with it: re-run /loadtest-init after switching back to a PAT)");
   if (loadtest && !pat.jira) console.error("[write-secrets-decl] vc-loadtest: no vc-init-loadtest-publish task — the jira axis is not a PAT, and loadtest-publish has no session route");
   const usedNames = (kind) => new Set(uses.filter((u) => pat[u.axis]).flatMap((u) => Object.keys(u[kind])));
@@ -413,7 +442,7 @@ export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DE
     status: changed ? "written" : "unchanged",
     path: out,
     projectId,
-    secrets: [...Object.keys(AXIS_SECRETS).filter((a) => pat[a]).map((a) => AXIS_SECRETS[a].secret), ...passwordSecretNames(passwords), ...Object.values(LOADTEST_SECRETS).filter((n) => n in (next.secrets || {}))],
+    secrets: [...Object.keys(AXIS_SECRETS).filter((a) => pat[a]).map((a) => AXIS_SECRETS[a].secret), ...passwordSecretNames(passwords), ...[...Object.values(LOADTEST_SECRETS), LOADTEST_GOLDEN_SECRET.secret].filter((n) => n in (next.secrets || {}))],
     tasks: Object.keys(next.tasks || {}).filter((t) => OWNED_TASKS.includes(t) || LOADTEST_TASKS.includes(t) || Object.keys(passwords).some((e) => t === onboardTask(e) || t === runnerTask(e)) || usedNames("tasks").has(t)),
     servers: Object.keys(next.servers || {}).filter((n) => n === "github" || /^playwright-[a-z0-9]+\./.test(n) || usedNames("servers").has(n)),
     uses: uses.map((u) => u.file),

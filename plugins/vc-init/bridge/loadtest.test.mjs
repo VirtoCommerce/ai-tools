@@ -207,6 +207,37 @@ test("declarations: three tasks carry the pins as args; stand secrets are new, t
   assert.throws(() => checkLoadtestPins({ ...PINS, token: "x" }), /unknown key/);
 });
 
+test("golden ZIP password: optional for the stand task, bound only on request, kept across re-runs", () => {
+  // Optional at launch: the stand task starts with its two required passwords (the golden one only restores).
+  const dir = project({ tasks: { [taskName("loadtest")]: { command: "node" } } });
+  const argv = JSON.stringify(["loadtest-stand", "whoami"]);
+  const twoOnly = bridge(["--inner", "loadtest", "--pin", "host=stand.example.com"], { cwd: dir, env: { VC_RUN_ARGV: argv, LOADTEST_ADMIN_PASSWORD: "a", LOADTEST_ACCOUNT_PASSWORD: "b" } });
+  assert.doesNotMatch(twoOnly.stderr, /without LOADTEST/, "two passwords are enough to start");
+  // When bound, it reaches the stand script and is redacted like the others.
+  const withGolden = innerEnv({ LOADTEST_ADMIN_PASSWORD: "a", LOADTEST_ACCOUNT_PASSWORD: "b", LOADTEST_GOLDEN_PASSWORD: "g-SECRET" }, "loadtest", { repo: null, workflows: {}, host: "stand.example.com" });
+  assert.equal(withGolden.secrets.LOADTEST_GOLDEN_PASSWORD, "g-SECRET");
+  assert.equal(innerEnv({ LOADTEST_GOLDEN_PASSWORD: "g", GITHUB_TOKEN: "t" }, "loadtest-dispatch", { repo: "a/b", workflows: { run: "r.yml", "export-es": "e.yml" }, host: null }).env.LOADTEST_GOLDEN_PASSWORD, undefined, "dispatch never sees it");
+  // The declaration binds it only on --loadtest-golden on (vc-secrets refuses a task whose secret is not stored,
+  // and the stand task itself makes the golden ZIP).
+  const plain = buildDeclarations(null, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p", loadtest: PINS });
+  assert.equal(plain.tasks["vc-init-loadtest"].env.LOADTEST_GOLDEN_PASSWORD, undefined);
+  assert.equal("loadtest-golden-password" in plain.secrets, false);
+  const on = buildDeclarations(plain, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p", loadtestGolden: true });
+  assert.equal(on.tasks["vc-init-loadtest"].env.LOADTEST_GOLDEN_PASSWORD, "secret:loadtest-golden-password");
+  assert.deepEqual(on.secrets["loadtest-golden-password"], { backend: "local" });
+  assert.deepEqual(on.tasks["vc-init-loadtest"].args, plain.tasks["vc-init-loadtest"].args, "the pins do not change");
+  const rerun = buildDeclarations(on, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p" });
+  assert.equal(JSON.stringify(rerun), JSON.stringify(on), "a re-run keeps the binding byte for byte");
+  const rebuilt = buildDeclarations(on, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p", loadtest: PINS });
+  assert.equal(rebuilt.tasks["vc-init-loadtest"].env.LOADTEST_GOLDEN_PASSWORD, "secret:loadtest-golden-password", "re-applying the pins keeps it");
+  const off = buildDeclarations(on, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p", loadtestGolden: false });
+  assert.equal(off.tasks["vc-init-loadtest"].env.LOADTEST_GOLDEN_PASSWORD, undefined);
+  assert.equal("loadtest-golden-password" in off.secrets, false);
+  assert.throws(() => buildDeclarations(null, { pat: { github: true }, shim: SHIM, projectId: "p", loadtestGolden: true }), /\/loadtest-init first/);
+  const gone = buildDeclarations(on, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p", loadtest: null });
+  assert.equal("loadtest-golden-password" in (gone.secrets || {}), false);
+});
+
 test("declarations: a re-run without --loadtest keeps them byte for byte; none removes them", () => {
   const dir = mkdtempSync(join(tmpdir(), "vc-decl-lt-"));
   const write = (args) => {

@@ -33,7 +33,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFi
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { harness, outputRoot, readJson, writeJson } from "../lib/core.mjs";
-import { createPlatformApi, fetchTransport, goldenStock } from "../lib/platform-api.mjs";
+import { createPlatformApi, fetchTransport, goldenStock, zipEncrypted } from "../lib/platform-api.mjs";
 import {
   INVENTORY_MODULE, RULES_VERSION, STOCK_WAIT_MS, accountLogin, accountNumber, cleanupPermission, decide, planFixes,
   poolGroups, rangeLabel, releasedPerProduct, resetId, salesPerSku, sampleNumbers, stockByProduct, stockReturn, stockTargets,
@@ -130,9 +130,10 @@ export function salesHistory(root, profile) {
     const run = readJson(join(f, "run.json")) || {};
     if (!stand?.salesPerSku || (profile && run.profile && run.profile !== profile)) continue;
     const sig = readJson(join(f, "signatures.json"));
-    // A run with out-of-stock errors is not counted (spec §5.1). The report marks it outOfStockErrors; until it
-    // does, a signature whose operation, code or message names stock counts as one.
-    const outOfStock = stand.outOfStockErrors === true || !!sig?.signatures?.some((s) => /stock/i.test(`${s.op} ${s.code} ${s.message}`));
+    // A run with out-of-stock errors is not counted (spec §5.1): marked so by the stand, or carrying a signature the
+    // class table's stock rules matched (rule ids `env-stock-*`, knowledge/error-classes.json — the only place that
+    // knows what a stock error looks like; decision D-005 item 9).
+    const outOfStock = stand.outOfStockErrors === true || !!sig?.signatures?.some((s) => /^env-stock-/.test(String(s.rule || "")));
     rows.push({ runId: run.runId || f.split(sep).pop(), at: run.startedAt || stand.checkedAt || "", salesPerSku: stand.salesPerSku, outOfStock });
   }
   return rows.sort((a, b) => String(b.at).localeCompare(String(a.at)));
@@ -210,8 +211,14 @@ export async function check(ctx) {
 
   // stock
   let stock;
-  if (goldenBytes) {
-    const g = goldenStock(goldenBytes).stock;
+  // An encrypted golden without its password cannot be compared or restored: NO-GO, never a restock instead (D-004).
+  const goldenBlocked = goldenBytes && zipEncrypted(goldenBytes) && !ctx.goldenPassword
+    ? [{ code: "GOLDEN_PASSWORD_MISSING", message: "the golden ZIP is encrypted and the loadtest task gave no LOADTEST_GOLDEN_PASSWORD — store it in a terminal: vc-secrets set loadtest-golden-password", fixable: false }]
+    : [];
+  if (goldenBlocked.length) {
+    stock = { golden: true, empty: [], drift: [] };
+  } else if (goldenBytes) {
+    const g = goldenStock(goldenBytes, { password: ctx.goldenPassword }).stock;
     const productIds = [...new Set([...g.keys()].map((k) => k.split("|")[0]))];
     const records = await ctx.api.inventories(productIds);
     const current = new Map(records.map((r) => [`${r.productId}|${r.fulfillmentCenterId}`, r.inStockQuantity]));
@@ -258,7 +265,7 @@ export async function check(ctx) {
     signIn: { admin: true, failedAccounts }, accounts: { missing },
     orders: { creators, creatorGroup: pool.creates.name, readersMissing, readerGroup: pool.readers.map((r) => r.name).join("/") || "reading group" },
     // A refused cleanup of this round still stands while its orders are on the stand.
-    stock, index, restore, extra: creators > 0 ? round.cleanupRefused || [] : [],
+    stock, index, restore, extra: [...goldenBlocked, ...(creators > 0 ? round.cleanupRefused || [] : [])],
   });
   const stand = {
     ...base, ...decision,
@@ -387,13 +394,20 @@ export async function restore(ctx) {
   if (!existsSync(file)) throw Object.assign(new Error(`${ctx.flags.golden} does not exist — make it once with /loadtest-stand golden`), { exit: 2 });
   const bytes = readFileSync(file);
   const sum = sha256(bytes);
-  const golden = goldenStock(bytes).stock; // fails loud on a ZIP without an Inventory entry, before the stand is touched
+  // An encrypted golden needs its password (vc-secrets loadtest-golden-password): without it — or with a wrong one —
+  // NO-GO, never an unprotected fallback and never a restock instead (decision D-004).
+  if (zipEncrypted(bytes) && !ctx.goldenPassword) {
+    const r = { status: "ok", decision: "NO-GO", restored: false, reasons: [{ code: "GOLDEN_PASSWORD_MISSING", message: "the golden ZIP is encrypted and the loadtest task gave no LOADTEST_GOLDEN_PASSWORD — store it in a terminal: vc-secrets set loadtest-golden-password", fixable: false }] };
+    writeJson(ctx.out, { ...r, at: nowIso(ctx) });
+    return r;
+  }
+  const golden = goldenStock(bytes, { password: ctx.goldenPassword }).stock; // fails loud on a wrong password or a ZIP without Inventory, before the stand is touched
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const name = `loadtest-golden-${sum.slice(0, 8)}.zip`;
   const fileUrl = `backups/${name}`;
   await ctx.api.uploadAsset("backups", name, bytes);
   const manifest = await ctx.api.loadManifest(fileUrl);
-  const id = await ctx.api.startImport(fileUrl, manifest, [INVENTORY_MODULE]);
+  const id = await ctx.api.startImport(fileUrl, manifest, [INVENTORY_MODULE], zipEncrypted(bytes) ? ctx.goldenPassword : null);
   const started = ctx.clock.now();
   let errors = 0;
   let zipLeft = true;
@@ -468,7 +482,10 @@ export async function reindex(ctx) {
 export async function golden(ctx) {
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const manifest = await ctx.api.newExportManifest();
-  const { notificationId, encrypted } = await ctx.api.startExport(manifest, [INVENTORY_MODULE]);
+  const { notificationId, password } = await ctx.api.startExport(manifest, [INVENTORY_MODULE]);
+  // The one-time password the platform generated (KB-0B4DAD09) goes to a 0600 file beside the ZIP for the operator
+  // to move into vc-secrets — never to stdout, stand.json or any log (decision D-004).
+  if (!password) throw new Error("the platform returned no backup password for a protected export — nothing written");
   const started = ctx.clock.now();
   let n = null;
   while (ctx.clock.now() - started < RESTORE_WAIT_MS) {
@@ -478,15 +495,24 @@ export async function golden(ctx) {
   }
   if (!n?.finished) throw new Error("the export's notification was not seen finishing (push notifications live per instance) — download the newest backup from Admin → Backup storage and save it as the --out file");
   if (n.errorCount) throw new Error(`the Inventory export finished with ${n.errorCount} errors: ${n.errors.slice(0, 2).join("; ")}`);
-  if (encrypted) throw new Error("the platform returned an encrypted backup although passwordProtect was false — nothing written");
   const fileName = String(n.downloadUrl || "").split("/").pop();
   const bytes = await ctx.api.downloadExport(fileName);
-  const parsed = goldenStock(bytes); // a ZIP without readable Inventory is refused now, not at the first restore
+  const parsed = goldenStock(bytes, { password }); // a ZIP without readable Inventory is refused now, not at the first restore
   mkdirSync(dirname(ctx.out), { recursive: true });
   writeFileSync(ctx.out, bytes);
+  writeFileSync(`${ctx.out}.password`, password, { mode: 0o600 });
   const sum = sha256(bytes);
   writeJson(`${ctx.out}.json`, { schemaVersion: 1, kind: "vc-loadtest-golden", environment: ctx.environment, createdAt: nowIso(ctx), source: fileName, sha256: sum, entry: parsed.entry, records: parsed.stock.size, resetId: resetId(sum) });
-  return { status: "ok", golden: ctx.outRel, sha256: sum, records: parsed.stock.size, resetId: resetId(sum), note: "keep a copy outside the stand: a restore deletes the ZIP it used" };
+  return {
+    status: "ok", golden: ctx.outRel, sha256: sum, records: parsed.stock.size, resetId: resetId(sum),
+    operatorSteps: [
+      "bind the password secret to the stand task: node \"$pluginRoot/scripts/init.mjs\" golden-secret",
+      `in a terminal: vc-secrets set loadtest-golden-password — paste the one-time password from ${ctx.outRel}.password (never in chat), then vc-secrets trust`,
+      `then delete ${ctx.outRel}.password`,
+      "keep a copy of the ZIP outside the stand: a restore deletes the ZIP it used",
+      "a new golden ZIP (or a new password) is a new reset id and starts a new history line (§6.1) — do not rotate it casually",
+    ],
+  };
 }
 
 export const VERBS = { whoami, check, sales, cleanup, "clear-carts": clearCarts, restore, restock, reindex, golden };
@@ -500,8 +526,11 @@ async function main() {
   // below can print them by dumping process.env.
   const adminPassword = process.env.LOADTEST_ADMIN_PASSWORD || "";
   const accountPassword = process.env.LOADTEST_ACCOUNT_PASSWORD || "";
+  // Optional: needed only to restore (and to read) an encrypted golden ZIP.
+  const goldenPassword = process.env.LOADTEST_GOLDEN_PASSWORD || "";
   delete process.env.LOADTEST_ADMIN_PASSWORD;
   delete process.env.LOADTEST_ACCOUNT_PASSWORD;
+  delete process.env.LOADTEST_GOLDEN_PASSWORD;
   if (!adminPassword || !accountPassword) fail("the loadtest task gave no LOADTEST_ADMIN_PASSWORD / LOADTEST_ACCOUNT_PASSWORD — store them with vc-secrets set", EX.SETUP);
   if (!pins.host) fail("the trusted task pins no host — re-run /loadtest-init", EX.SETUP);
 
@@ -534,7 +563,7 @@ async function main() {
       api: createPlatformApi({ transport: fetchTransport(back.origin) }),
       model, environment: model.environment.name || testEnv, host: back.hostname, root,
       stateDir: runPath(root, flags["--state-dir"] || DEFAULT_STATE), out: runPath(root, outRel), outRel,
-      adminLogin: process.env.LOADTEST_ADMIN_LOGIN || process.env.ADMIN || "", adminPassword, accountPassword,
+      adminLogin: process.env.LOADTEST_ADMIN_LOGIN || process.env.ADMIN || "", adminPassword, accountPassword, goldenPassword: goldenPassword || null,
       clock: realClock,
       flags: {
         profile: flags["--profile"], golden: flags["--golden"], unattended: !!flags["--unattended"], dryRun: !!flags["--dry-run"],
@@ -545,7 +574,8 @@ async function main() {
     const report = await run(ctx);
     out(report, EX.OK);
   } catch (e) {
-    const msg = String(e?.message || e).split(adminPassword).join("***").split(accountPassword).join("***");
+    let msg = String(e?.message || e);
+    for (const secret of [adminPassword, accountPassword, goldenPassword]) if (secret) msg = msg.split(secret).join("***");
     fail(msg, e?.exit ?? EX.FAILED);
   }
 }

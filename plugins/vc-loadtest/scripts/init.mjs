@@ -6,6 +6,8 @@
 //                       --jira-project <KEY> [--env <name>]
 //                       writes the profile block through vc-init's profile-set.mjs and the three vc-secrets tasks
 //                       through vc-init's write-secrets-decl.mjs --loadtest (the operator confirmed the values first)
+//   node init.mjs golden-secret                 after /loadtest-stand golden: bind the golden ZIP's password secret to the
+//                                               stand task (vc-init write-secrets-decl --loadtest-golden on)
 //   node init.mjs check                         model.json, declarations, the history branch, what is still missing
 //
 // The pins never go into project-profile.json (§2.4): only the harness path, the env name and the Jira project do.
@@ -102,6 +104,23 @@ async function apply(f) {
   });
 }
 
+/** Bind loadtest-golden-password to vc-init-loadtest once the golden ZIP exists (decision D-004). */
+async function goldenSecret() {
+  const root = outputRoot();
+  const vcInit = vcInitRoot(root);
+  const decl = spawnSync(process.execPath, [join(vcInit, "skills", "project-init", "write-secrets-decl.mjs"), "--from-profile", "--loadtest-golden", "on"], { cwd: root, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: root } });
+  if (decl.status !== 0) throw new Stop(`write-secrets-decl refused: ${decl.stderr || decl.stdout}`);
+  const report = JSON.parse(decl.stdout);
+  emit({
+    status: report.status,
+    operatorSteps: [
+      "in a terminal: node \"$VC_SECRETS\" set loadtest-golden-password — paste the one-time password from the golden ZIP's .password file (never in chat)",
+      report.trustNeeded ? "in a terminal: node \"$VC_SECRETS\" trust — the stand task now also reads loadtest-golden-password" : null,
+      "then delete the .password file next to the golden ZIP",
+    ].filter(Boolean),
+  });
+}
+
 async function check() {
   const root = outputRoot();
   const problems = [];
@@ -143,5 +162,6 @@ cli(async () => {
   if (cmd === "propose") return propose();
   if (cmd === "apply") return apply(flags);
   if (cmd === "check") return check();
-  throw new Stop("usage: init.mjs <propose|apply|check> …", 3);
+  if (cmd === "golden-secret") return goldenSecret();
+  throw new Stop("usage: init.mjs <propose|apply|golden-secret|check> …", 3);
 });

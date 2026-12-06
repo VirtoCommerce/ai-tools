@@ -188,7 +188,8 @@ never HOME / USERPROFILE.
 vc-loadtest script (`scripts/tools/*.mjs`) and have **no session route**: they run only through their own
 tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-loadtest` (the stand's
 `loadtest-admin-password` and `loadtest-account-password`, the only new secrets) and
-`vc-init-loadtest-publish` (the stored `jira-token` again). **The pins** — the harness repository, the
+`vc-init-loadtest-publish` (the stored `jira-token` again); once the golden Inventory ZIP exists,
+`--loadtest-golden on` also binds its one-time password, `loadtest-golden-password`, to the stand task. **The pins** — the harness repository, the
 workflows it may dispatch, the stand host — are `--pin` arguments of those task declarations, written by
 `/loadtest-init` through `write-secrets-decl.mjs --loadtest '{"repo":…,"workflows":{"run":…,"export-es":…},"host":…}'` and shown
 by `vc-secrets trust`; the inner side hands them to the script as `VC_LOADTEST_PINS`, and a caller's command

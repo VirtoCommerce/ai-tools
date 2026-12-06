@@ -168,11 +168,16 @@ spec §6.1): a new ZIP starts a new line. So:
    node "$VC_RUN" loadtest-stand golden --out .vc-loadtest/golden/inventory-golden.zip
    ```
 
-   It exports only the Inventory module, unencrypted (stock numbers only; spec §5 — the ZIP needs no password),
-   downloads it, refuses a ZIP without a readable Inventory entry, and writes the ZIP plus
-   `inventory-golden.zip.json` (sha256, records, reset id).
-4. Tell the person: keep a copy **outside the stand** (a restore deletes the copy it uploads) and outside git; the
-   next `/loadtest-stand` restores from it.
+   It exports only the Inventory module **password-protected** (spec §5; the platform generates a one-time password
+   and returns it only in that response — kb KB-0B4DAD09), downloads it, refuses a ZIP without a readable Inventory
+   entry, and writes the ZIP, `inventory-golden.zip.json` (sha256, records, reset id) and
+   `inventory-golden.zip.password` (mode 0600). **Never read, print or quote the `.password` file** — it is for the
+   person's terminal only.
+4. Relay its `operatorSteps` exactly: `node "$pluginRoot/scripts/init.mjs" golden-secret` (binds
+   `loadtest-golden-password` to the stand task), then in a terminal `vc-secrets set loadtest-golden-password` (paste
+   from the file) and `vc-secrets trust`, then delete the `.password` file. Keep a copy of the ZIP **outside the
+   stand** (a restore deletes the copy it uploads) and outside git. Without the stored password the next check and
+   restore say NO-GO `GOLDEN_PASSWORD_MISSING` — never an unprotected or restock fallback (decision D-004).
 
 ## What the summary looks like
 

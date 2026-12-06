@@ -56,3 +56,18 @@ Every file carries `schemaVersion`; a reader refuses a version it does not know 
 "cleanReasons": [...], "line": "<lineKey>", "comparedWith": { "baseline": runId|null, "recentClean": [runId…] },
 "operations": [{ "op", "samples", "p50", "p95", "p99", "rps", "errorRate", "fewSamples", "deltaBaselinePct", "deltaMedianPct", "degraded" }],
 "thresholds": [{ "key", "limit", "observed", "met" }], "orders": { "completed", "baseline", "pct" }, "caveats": [...] }`
+
+## Other files (added during the build)
+
+| File | `kind` | Written by |
+|---|---|---|
+| `.vc-loadtest/golden/inventory-golden.zip` (+ `.json`, + `.password` 0600 until the operator stores it in vc-secrets and deletes it) | `vc-loadtest-golden` (the `.json`) | `/loadtest-stand golden` (decision D-004: the ZIP is encrypted; its one-time password never reaches stdout or a log) |
+| `.vc-loadtest/stand/round.json` | `vc-loadtest-stand-round` | `/loadtest-stand` — what this round of fixes did (cleanup, restore, restock, reindex) |
+| `.vc-loadtest/stand/users.json` | `vc-loadtest-stand-users` | `/loadtest-stand` — the pool's security user ids |
+| `test-results/<checkId>/schema.json`, `compare.json` | `vc-loadtest-script-schema`, `vc-loadtest-script-compare` | `/loadtest-script` |
+| legacy run folders in `legacy-sprint-closed` | `summary.json` of kind `vc-loadtest-legacy-summary` (whole-run percentiles computed by ES, ramp-up included) | `scripts/migrate-legacy.mjs` |
+
+`verdict.json` reason codes: `UNKNOWN_SCHEMA`, `ABORTED`, `STAND_NOT_GO`, `SCRIPT_ERRORS`, `PARAMS_NOT_DERIVED`,
+`BREACH_ONLY_ENV`, `ENV_DATA_SHARE`, `ORDERS_LOW` (→ INCONCLUSIVE); `THRESHOLD`, and for a smoke `PRODUCT_ERRORS`,
+`K6_THRESHOLD` (→ FAIL); `DEGRADED`; `NEW_BASELINE` (information). `stand.json` adds `GOLDEN_PASSWORD_MISSING`,
+`STOCK_DRIFT`, `STOCK_LOW`, `STOCK_FLOOR_NOT_SET`, `MODEL_INVALID` to the reason codes above.

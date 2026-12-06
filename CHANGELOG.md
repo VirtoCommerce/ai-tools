@@ -24,6 +24,10 @@ is not widened: there is still no `gh workflow run`.
   line cannot name a repository, workflow, host or URL; `--ref` is `main` or `loadtest/script-<sprint>`; the
   workflows are pinned per verb (`workflow.run`, `workflow.export-es`); file arguments stay under
   `test-results/` or `.vc-loadtest/`; `--threshold-factor` only tightens (0–1) and only on a `smoke`.
+- **The golden ZIP's password** (spec §5): `loadtest-golden-password` is a third, optional secret of the
+  `loadtest` group — bound to `vc-init-loadtest` only on `write-secrets-decl --loadtest-golden on` (vc-secrets
+  refuses a task whose secret is not stored, and the stand task itself makes the golden ZIP); the bridge requires
+  only the two stand passwords to start.
 - **`write-secrets-decl.mjs --loadtest <json>|none`** writes or removes the three tasks; a re-run without it
   keeps them byte for byte, so `/project-init` never drops the pins or asks for trust again.
 - **`profile-set.mjs`:** `loadtest` joins `MERGEABLE`; `PROFILE_DEFAULTS.loadtest` is an open map (vc-init

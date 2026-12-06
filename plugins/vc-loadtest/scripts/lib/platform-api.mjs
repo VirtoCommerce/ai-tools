@@ -14,6 +14,7 @@
 // is marked `UNCONFIRMED:` next to it — each is an acceptance-runbook check.
 //
 // Nothing here holds or prints a password: sign-in takes it as an argument and keeps only the bearer token.
+import { createCipheriv, createHmac, pbkdf2Sync } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 
 /** A failed platform call: status + a short body excerpt (never a request body). */
@@ -288,13 +289,13 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
     },
     /**
      * Start the golden export (spec §5): POST /api/platform/export { modules: ["VirtoCommerce.Inventory"],
-     * exportManifest, passwordProtect: false, handle*: false } → { notification, password }.
-     * passwordProtect:false: the ZIP holds stock numbers only, and a password would need a third secret in the stand
-     * task (KB-0B4DAD09: a protected backup restores only with the one-time password from this response).
+     * exportManifest, passwordProtect: true, handle*: false } → { notification, password }. The platform generates a
+     * ONE-TIME password and returns it only in this response; every entry but Manifest.json is AES-encrypted
+     * (KB-0B4DAD09). The caller hands the password to the operator for vc-secrets and never prints it (decision D-004).
      */
     async startExport(exportManifest, modules) {
-      const { json } = await call({ method: "POST", path: "/api/platform/export", mutating: true, json: { modules, exportManifest, passwordProtect: false, handleSecurity: false, handleSettings: false, handleDynamicProperties: false, handleBinaryData: false } });
-      return { notificationId: json?.notification?.id ?? null, encrypted: !!json?.password };
+      const { json } = await call({ method: "POST", path: "/api/platform/export", mutating: true, json: { modules, exportManifest, passwordProtect: true, handleSecurity: false, handleSettings: false, handleDynamicProperties: false, handleBinaryData: false } });
+      return { notificationId: json?.notification?.id ?? null, password: typeof json?.password === "string" && json.password ? json.password : null };
     },
     /** GET /api/platform/export/download/{fileName} → the ZIP bytes. */
     async downloadExport(fileName) {
@@ -305,9 +306,15 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
     async loadManifest(fileUrl) {
       return (await call({ method: "GET", path: "/api/platform/export/manifest/load", query: { fileUrl } })).json;
     },
-    /** POST /api/platform/import { fileUrl, exportManifest, modules, every other section off } → notification id. */
-    async startImport(fileUrl, exportManifest, modules) {
-      const { json } = await call({ method: "POST", path: "/api/platform/import", mutating: true, json: { fileUrl, exportManifest, modules, handleSecurity: false, handleSettings: false, handleDynamicProperties: false, handleBinaryData: false } });
+    /**
+     * POST /api/platform/import { fileUrl, exportManifest, modules, password?, every other section off } → notification
+     * id. `password` restores an encrypted backup (KB-0B4DAD09: the body field is "password"; without it an encrypted
+     * backup finishes with "Invalid backup password" and imports nothing).
+     */
+    async startImport(fileUrl, exportManifest, modules, password = null) {
+      const body = { fileUrl, exportManifest, modules, handleSecurity: false, handleSettings: false, handleDynamicProperties: false, handleBinaryData: false };
+      if (password) body.password = password;
+      const { json } = await call({ method: "POST", path: "/api/platform/import", mutating: true, json: body });
       return json?.id ?? null;
     },
     /**
@@ -354,11 +361,72 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
 
 // ── the golden ZIP's inventory, read locally (no stand call) ──
 
+/** Is any entry of this ZIP encrypted (the general-purpose flag's bit 0)? */
+export function zipEncrypted(buf) {
+  return [...zipDirectory(buf)].some((e) => e.flags & 1);
+}
+
+function zipDirectory(buf) {
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("not a ZIP (no end of central directory)");
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  const out = [];
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("corrupt ZIP central directory");
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    out.push({ flags: buf.readUInt16LE(p + 8), method: buf.readUInt16LE(p + 10), csize: buf.readUInt32LE(p + 20), local: buf.readUInt32LE(p + 42), name: buf.subarray(p + 46, p + 46 + nameLen).toString("utf8"), extra: buf.subarray(p + 46 + nameLen, p + 46 + nameLen + extraLen) });
+    p += 46 + nameLen + extraLen + buf.readUInt16LE(p + 32);
+  }
+  return out;
+}
+
+/** The WinZip AES extra field (0x9901): key strength and the real compression method. */
+function aesExtra(extra) {
+  for (let i = 0; i + 4 <= extra.length;) {
+    const id = extra.readUInt16LE(i);
+    const len = extra.readUInt16LE(i + 2);
+    if (id === 0x9901 && len >= 7) return { strength: extra.readUInt8(i + 8), method: extra.readUInt16LE(i + 9) };
+    i += 4 + len;
+  }
+  return null;
+}
+
 /**
- * The entries of a ZIP (stored or deflated; sizes from the central directory, so data descriptors are fine).
- * Node built-ins only. Throws on an encrypted entry: the golden is exported unencrypted (startExport).
+ * Decrypt one WinZip-AES entry (AE-1/AE-2, the scheme the platform's encrypted backup uses, zip method 99):
+ * salt | 2-byte verifier | AES-CTR data (little-endian counter from 1) | 10-byte HMAC-SHA1. Keys: PBKDF2-HMAC-SHA1,
+ * 1000 rounds. The verifier and the HMAC are both checked, so a wrong password fails loud, never as garbage.
  */
-export function readZip(buf) {
+export function decryptWinZipAes(raw, password, strength) {
+  const keyLen = { 1: 16, 2: 24, 3: 32 }[strength];
+  if (!keyLen) throw new Error(`unsupported AES strength ${strength}`);
+  const saltLen = keyLen / 2;
+  const salt = raw.subarray(0, saltLen);
+  const verifier = raw.subarray(saltLen, saltLen + 2);
+  const data = raw.subarray(saltLen + 2, raw.length - 10);
+  const mac = raw.subarray(raw.length - 10);
+  const keys = pbkdf2Sync(Buffer.from(password, "utf8"), salt, 1000, keyLen * 2 + 2, "sha1");
+  if (!keys.subarray(keyLen * 2).equals(verifier)) throw new Error("the golden ZIP password is wrong (AES verifier mismatch)");
+  const hmac = createHmac("sha1", keys.subarray(keyLen, keyLen * 2)).update(data).digest().subarray(0, 10);
+  if (!hmac.equals(mac)) throw new Error("the golden ZIP entry fails its AES authentication code (corrupt, or a wrong password)");
+  const blocks = Math.ceil(data.length / 16);
+  const counters = Buffer.alloc(blocks * 16);
+  for (let b = 0; b < blocks; b++) counters.writeUInt32LE((b + 1) >>> 0, b * 16), counters.writeUInt32LE(Math.floor((b + 1) / 2 ** 32), b * 16 + 4);
+  const ecb = createCipheriv(`aes-${keyLen * 8}-ecb`, keys.subarray(0, keyLen), null);
+  ecb.setAutoPadding(false);
+  const stream = Buffer.concat([ecb.update(counters), ecb.final()]);
+  const out = Buffer.alloc(data.length);
+  for (let i = 0; i < data.length; i++) out[i] = data[i] ^ stream[i];
+  return out;
+}
+
+/**
+ * The entries of a ZIP (stored or deflated; sizes from the central directory, so data descriptors are fine), WinZip
+ * AES entries decrypted with `password`. Node built-ins only. An encrypted entry without a password fails loud.
+ */
+export function readZip(buf, { password = null } = {}) {
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   if (eocd < 0) throw new Error("not a ZIP (no end of central directory)");
@@ -376,11 +444,18 @@ export function readZip(buf) {
     const local = buf.readUInt32LE(p + 42);
     const name = buf.subarray(p + 46, p + 46 + nameLen).toString("utf8");
     p += 46 + nameLen + extraLen + commentLen;
-    if (flags & 1) throw new Error(`ZIP entry ${name} is encrypted — export the golden ZIP with passwordProtect:false`);
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
-    const raw = buf.subarray(start, start + csize);
-    if (method !== 0 && method !== 8) throw new Error(`ZIP entry ${name}: compression method ${method} is not supported`);
-    entries.set(name, method === 0 ? Buffer.from(raw) : inflateRawSync(raw));
+    let raw = buf.subarray(start, start + csize);
+    let real = method;
+    if (flags & 1) {
+      const aes = method === 99 ? aesExtra(buf.subarray(p - extraLen - commentLen, p - commentLen)) : null;
+      if (!aes) throw new Error(`ZIP entry ${name} uses an encryption this reader does not know (only WinZip AES)`);
+      if (!password) throw Object.assign(new Error(`the golden ZIP is encrypted and no password was given — store it with vc-secrets set loadtest-golden-password`), { code: "GOLDEN_PASSWORD_MISSING" });
+      raw = decryptWinZipAes(raw, password, aes.strength);
+      real = aes.method;
+    }
+    if (real !== 0 && real !== 8) throw new Error(`ZIP entry ${name}: compression method ${real} is not supported`);
+    entries.set(name, real === 0 ? Buffer.from(raw) : inflateRawSync(raw));
   }
   return entries;
 }
@@ -391,8 +466,8 @@ export function readZip(buf) {
  * UNCONFIRMED: the entry is named "<module id>.json" ("VirtoCommerce.Inventory.json", as KB-8AD383A4 shows for
  * PageBuilder) and its property casing; both casings are read and any entry whose name holds "Inventory" is taken.
  */
-export function goldenStock(zipBytes) {
-  const entries = readZip(zipBytes);
+export function goldenStock(zipBytes, { password = null } = {}) {
+  const entries = readZip(zipBytes, { password });
   const name = [...entries.keys()].find((n) => /virtocommerce\.inventory\.json$/i.test(n)) || [...entries.keys()].find((n) => /inventory/i.test(n) && /\.json$/i.test(n));
   if (!name) throw new Error(`the golden ZIP has no Inventory entry (entries: ${[...entries.keys()].join(", ")})`);
   const doc = JSON.parse(entries.get(name).toString("utf8").replace(/^﻿/, ""));

@@ -196,7 +196,36 @@ export function derive(entries, model, { bandMin = 2 } = {}) {
   // Every operation, few-sample ones included: the mixture's p95 is bounded by its slowest component's.
   const p95s = clean.flatMap((e) => Object.values(e.summary.operations).map((x) => x.p95)).filter(isNum);
   const profile = model?.sprint || "sprint-closed";
+  // The two owner checks of decision D-005 item 7. (a) standErrorLimit is an OWNER CHOICE, not a measurement: a clean
+  // run has no environment-data error, so the data cannot pick a value — any value below the smallest share of a run
+  // that had env-data errors keeps that run INCONCLUSIVE. (b) Whether the completed-orders rule, with the derived
+  // minOrdersPct and the line's baseline (its first clean run, §7.4a, no pin in a migrated line), catches every run
+  // whose orders fell below the normal range (26-19: §11a item 7) — a run not caught is a conflict to report to the
+  // owner, never a reason to tune the formula.
+  const envRuns = shares.filter((s) => s.share > 0).sort((a, b) => a.share - b.share);
+  const baselineRun = clean[0] || null;
+  const baselineOrders = baselineRun ? ordersOf(baselineRun) : null;
+  const orderFloor = isNum(baselineOrders) && isNum(minOrdersPct) ? (baselineOrders * minOrdersPct) / 100 : null;
+  const normalMin = o.length ? Math.min(...o) : null;
+  const ordersRuleCheck = band.filter((e) => isNum(ordersOf(e)) && isNum(normalMin) && ordersOf(e) < normalMin).map((e) => ({
+    runId: e.run.runId, orders: ordersOf(e), baselineRun: baselineRun?.run.runId ?? null, baselineOrders, minOrdersPct, floor: orderFloor,
+    caught: isNum(orderFloor) ? ordersOf(e) < orderFloor : null,
+    // A run with environment-data errors is INCONCLUSIVE by that rule already; only the others depend on this one.
+    otherRule: envRuns.some((r) => r.runId === e.run.runId) ? "environment-data errors" : null,
+  }));
+  const ownerChecks = {
+    standErrorLimit: {
+      proposed: standErrorLimit,
+      kind: "owner choice, not derived",
+      note: envRuns.length
+        ? `any value below ${(envRuns[0].share * 100).toFixed(2)} % (${envRuns[0].runId}) keeps every run with environment-data errors INCONCLUSIVE; at 0 a single sign-in failure or out-of-stock error makes a run INCONCLUSIVE`
+        : "no run of the band had environment-data errors: 0 is the strictest choice",
+    },
+    ordersRuleCheck,
+    ordersRuleConflicts: ordersRuleCheck.filter((c) => c.caught === false && !c.otherRule).map((c) => `${c.runId}: ${c.orders} orders is not below ${c.floor} (${c.minOrdersPct} % of ${c.baselineOrders}) — the completed-orders rule does not catch it; report to the owner (spec §11a item 7)`),
+  };
   return {
+    ownerChecks,
     band: { latestDurationMin: latest, bandMin, runs: band.length, of: sprint.length },
     candidates: c0.map((e) => e.run.runId),
     clean: clean.map((e) => e.run.runId),

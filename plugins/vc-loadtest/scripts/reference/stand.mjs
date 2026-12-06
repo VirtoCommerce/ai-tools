@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { crc32 } from "node:zlib";
+import { createCipheriv, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import { createPlatformApi } from "../lib/platform-api.mjs";
 import { planFixes } from "../lib/stand-decision.mjs";
 import { GOLDEN_PATH, VERBS } from "../tools/stand.mjs";
@@ -51,8 +52,56 @@ function zipStored(files) {
   return Buffer.concat([...locals, cd, end]);
 }
 
+/**
+ * A WinZip-AES-256 (AE-2) ZIP, the scheme of the platform's protected backup (KB-0B4DAD09) — Manifest.json in the
+ * clear, every other entry encrypted (zip method 99, the stored data inside). Written here from the APPNOTE layout
+ * so the reference case exercises platform-api.mjs's reader on an encrypted golden; that the platform's real ZIP
+ * reads the same way is an acceptance check (runbook A3).
+ */
+function zipAes(files, password) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const plain = Buffer.from(text, "utf8");
+    const nameBuf = Buffer.from(name, "utf8");
+    const enc = name !== "Manifest.json";
+    let data = plain;
+    let extra = Buffer.alloc(0);
+    if (enc) {
+      const salt = randomBytes(16);
+      const keys = pbkdf2Sync(Buffer.from(password, "utf8"), salt, 1000, 66, "sha1");
+      const blocks = Math.ceil(plain.length / 16);
+      const counters = Buffer.alloc(blocks * 16);
+      for (let i = 0; i < blocks; i++) counters.writeUInt32LE(i + 1, i * 16);
+      const ecb = createCipheriv("aes-256-ecb", keys.subarray(0, 32), null);
+      ecb.setAutoPadding(false);
+      const ks = Buffer.concat([ecb.update(counters), ecb.final()]);
+      const ct = Buffer.from(plain.map((b, i) => b ^ ks[i]));
+      const mac = createHmac("sha1", keys.subarray(32, 64)).update(ct).digest().subarray(0, 10);
+      data = Buffer.concat([salt, keys.subarray(64, 66), ct, mac]);
+      extra = Buffer.alloc(11);
+      extra.writeUInt16LE(0x9901, 0); extra.writeUInt16LE(7, 2); extra.writeUInt16LE(2, 4); extra.write("AE", 6, "latin1"); extra.writeUInt8(3, 8); extra.writeUInt16LE(0, 9);
+    }
+    const crc = enc ? 0 : crc32(plain); // AE-2 leaves the CRC at 0
+    const flags = enc ? 1 : 0;
+    const method = enc ? 99 : 0;
+    const lh = Buffer.alloc(30);
+    lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(51, 4); lh.writeUInt16LE(flags, 6); lh.writeUInt16LE(method, 8); lh.writeUInt32LE(crc, 14); lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(plain.length, 22); lh.writeUInt16LE(nameBuf.length, 26); lh.writeUInt16LE(extra.length, 28);
+    const ch = Buffer.alloc(46);
+    ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(51, 4); ch.writeUInt16LE(51, 6); ch.writeUInt16LE(flags, 8); ch.writeUInt16LE(method, 10); ch.writeUInt32LE(crc, 16); ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(plain.length, 24); ch.writeUInt16LE(nameBuf.length, 28); ch.writeUInt16LE(extra.length, 30); ch.writeUInt32LE(offset, 42);
+    locals.push(lh, nameBuf, extra, data);
+    centrals.push(ch, nameBuf, extra);
+    offset += 30 + nameBuf.length + extra.length + data.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(Object.keys(files).length, 8); end.writeUInt16LE(Object.keys(files).length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+
 /** The mock stand: state + a transport that serves the endpoints platform-api.mjs calls, and a transcript. */
-function mockStand({ base, golden, variant, clock }) {
+function mockStand({ base, golden, variant, clock, backupPassword = null }) {
   const s = clone(base);
   const userId = (n) => `u-${n}`;
   const stock = new Map(golden.inventories.map((r) => [`${r.productId}|${r.fulfillmentCenterId}`, r.inStockQuantity]));
@@ -137,7 +186,9 @@ function mockStand({ base, golden, variant, clock }) {
       case route === "GET /api/platform/export/manifest/load": return ok({ fileUrl: q.fileUrl, modules: [{ id: "VirtoCommerce.Inventory" }] });
       case route === "POST /api/platform/import": {
         const name = String(b.fileUrl).split("/").pop();
-        const errors = assets.has(name) && b.modules?.length === 1 && b.modules[0] === "VirtoCommerce.Inventory" && !b.handleSecurity && !b.handleSettings ? [] : ["fixture: unexpected import request"];
+        let errors = assets.has(name) && b.modules?.length === 1 && b.modules[0] === "VirtoCommerce.Inventory" && !b.handleSecurity && !b.handleSettings ? [] : ["fixture: unexpected import request"];
+        // An encrypted backup restores only with its password in the body (KB-0B4DAD09).
+        if (!errors.length && backupPassword && b.password !== backupPassword) errors = ["Invalid backup password\nNo password available for AES encrypted stream"];
         if (!errors.length) {
           for (const r of golden.inventories) stock.set(`${r.productId}|${r.fulfillmentCenterId}`, r.inStockQuantity); // absolute, no index event
           assets.delete(name);
@@ -173,23 +224,24 @@ const fakeClock = () => {
 };
 
 /** A stand context for the real verbs over a fresh mock (its own temp harness root, removed by the caller). */
-function setup(variant, { modelPatch, attended = true } = {}) {
+function setup(variant, { modelPatch, attended = true, encryptWith = null, goldenPassword = null } = {}) {
   const base = load("stand-base/stand.json");
   const golden = load("stand-base/golden.json");
   const model = merge(load("stand-base/model.json"), modelPatch || {});
   const clock = fakeClock();
-  const mock = mockStand({ base, golden, variant, clock });
+  const mock = mockStand({ base, golden, variant, clock, backupPassword: encryptWith });
   const root = mkdtempSync(join(tmpdir(), "vc-loadtest-stand-ref-"));
-  const zip = zipStored({
-    "Manifest.json": JSON.stringify({ _fixture: "synthetic", isEncrypted: false, modules: [{ id: "VirtoCommerce.Inventory" }] }),
+  const entries = {
+    "Manifest.json": JSON.stringify({ _fixture: "synthetic", isEncrypted: !!encryptWith, modules: [{ id: "VirtoCommerce.Inventory" }] }),
     "VirtoCommerce.Inventory.json": JSON.stringify({ FulfillmentCenters: golden.fulfillmentCenters, Inventories: golden.inventories }),
-  });
+  };
+  const zip = encryptWith ? zipAes(entries, encryptWith) : zipStored(entries);
   mkdirSync(dirname(join(root, GOLDEN_PATH)), { recursive: true });
   writeFileSync(join(root, GOLDEN_PATH), zip);
   const ctxFor = (verb, flags = {}) => ({
     api: createPlatformApi({ transport: mock.transport }), model, environment: model.environment.name, host: "fixture.invalid", root,
     stateDir: join(root, ".vc-loadtest", "stand"), out: join(root, verb === "check" ? ".vc-loadtest/stand.json" : `.vc-loadtest/stand/${verb}.json`), outRel: verb,
-    adminLogin: base.adminLogin, adminPassword: base.adminPassword, accountPassword: base.accountPassword, clock,
+    adminLogin: base.adminLogin, adminPassword: base.adminPassword, accountPassword: base.accountPassword, goldenPassword, clock,
     flags: { profile: undefined, golden: GOLDEN_PATH, unattended: !attended, dryRun: false, approvedOrders: null, ...flags },
   });
   const run = (verb, flags) => VERBS[verb](ctxFor(verb, flags));
@@ -300,6 +352,41 @@ function caseBridge() {
   return [{ id: "stand-bridge-refusal", item: "2.4", title: "loadtest-stand refuses to run without the bridge", expected: "exit 2, one JSON line naming the bridge", actual: `exit ${r.status}: ${r.stdout.trim()}`, pass: r.status === 2 && /bridge/.test(line?.error || "") && !r.stdout.includes("fixture\"") }];
 }
 
+/** The golden ZIP encrypted as the platform exports it (decision D-004): restored with its password, NO-GO without. */
+async function caseEncryptedGolden() {
+  const v = load("stand-2c/variants.json").variants;
+  const PW = "fixture-golden-password";
+  const out = [];
+  { // with the password: the same dirty stand reaches GO, the import carried the password, stock = golden
+    const env = setup(v.dirty, { encryptWith: PW, goldenPassword: PW });
+    try {
+      const { first, steps, after, restore } = await checkFixCheck(env);
+      const pass = first.decision === "NO-GO" && after.decision === "GO" && restore?.restored === true && goldenMatches(env.mock, env.golden);
+      out.push({ id: "stand-golden-encrypted", item: "11a.2c", title: "an encrypted golden ZIP (as exported) is read and restored with its password from vc-secrets", expected: "NO-GO → fixes → GO; restore clean; stock = golden", actual: `${first.decision} → ${steps.join(" → ")} → ${after.decision}; restored ${restore?.restored}; stock = golden ${goldenMatches(env.mock, env.golden)}`, pass });
+    } finally { env.done(); }
+  }
+  { // control: no password → NO-GO GOLDEN_PASSWORD_MISSING, the restore touches nothing, and no restock fallback
+    const env = setup(v.dirty, { encryptWith: PW, goldenPassword: null });
+    try {
+      const first = await env.run("check");
+      const before = mutating(env.mock.transcript);
+      const r = await env.run("restore");
+      const pass = first.decision === "NO-GO" && codes(first).includes("GOLDEN_PASSWORD_MISSING") && !first.fixes.steps.includes("restock") && r.decision === "NO-GO" && codes(r).includes("GOLDEN_PASSWORD_MISSING") && mutating(env.mock.transcript) === before;
+      out.push({ id: "stand-golden-no-password", item: "11a.2c", title: "control: an encrypted golden without its password is a NO-GO, never an unprotected or restock fallback", expected: "check and restore NO-GO GOLDEN_PASSWORD_MISSING; restore makes zero mutating calls; no restock planned", actual: `check ${first.decision} [${codes(first).join(",")}] fixes [${first.fixes.steps.join(",")}]; restore ${r.decision} [${codes(r).join(",")}]; mutating by restore ${mutating(env.mock.transcript) - before}`, pass });
+    } finally { env.done(); }
+  }
+  { // control: a wrong password fails loud before the stand is touched
+    const env = setup(v.dirty, { encryptWith: PW, goldenPassword: "not-the-password" });
+    try {
+      let msg = "";
+      try { await env.run("restore"); } catch (e) { msg = e.message; }
+      const pass = /password is wrong/.test(msg) && mutating(env.mock.transcript) === 0 && !msg.includes(PW);
+      out.push({ id: "stand-golden-wrong-password", item: "11a.2c", title: "control: a wrong golden password fails loud before any stand call, and is not echoed", expected: "error 'password is wrong', zero mutating calls", actual: `${msg || "no error"}; mutating ${mutating(env.mock.transcript)}`, pass });
+    } finally { env.done(); }
+  }
+  return out;
+}
+
 export async function cases() {
-  return [...(await case2c()), ...(await case6()), ...caseBridge()];
+  return [...(await case2c()), ...(await case6()), ...(await caseEncryptedGolden()), ...caseBridge()];
 }
