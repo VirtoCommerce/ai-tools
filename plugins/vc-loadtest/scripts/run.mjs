@@ -74,7 +74,8 @@ export function checkRunJson(run) {
   if (!run.k6?.version) missing.push("k6.version");
   if (!run.k6?.imageSha256) missing.push("k6.imageSha256");
   if (!run.k6?.httpProtocols || !Object.keys(run.k6.httpProtocols).length) missing.push("k6.httpProtocols");
-  if (!run.resetId) missing.push("resetId");
+  // Item 8 needs the golden snapshot's reset id: "unknown" (no /loadtest-stand before the run) is a caveat too.
+  if (!run.resetId || run.resetId === "unknown") missing.push("resetId");
   if (!run.profile || !run.profileVersion || !run.modelVersion) missing.push("comparison key (profile / profileVersion / modelVersion)");
   return { ok: missing.length === 0, missing };
 }
@@ -96,8 +97,14 @@ export function labelRun(run, stand) {
  * run must not start on data the first one changed (§6.1 constraints) — and main's script still equals what the
  * script PR merged (§3). Pure over its inputs.
  */
-export function preflight({ profile, stand, lastRunEndedAt, scriptPr, mainChanges, busyRuns }) {
+export function preflight({ profile, stand, lastRunEndedAt, scriptPr, mainChanges, busyRuns, model }) {
   const reasons = [];
+  // k6 would refuse a judged profile with null thresholds only after the dispatch — an aborted run that costs the
+  // chain its one retry and a stand preparation. Refuse here first (the GOLDEN RULE: never a guessed number).
+  const t = model?.thresholds?.[profile];
+  if (profile !== "smoke" && model && (!t || JSON.stringify(t, (k, v) => (k.startsWith("_") ? undefined : v)).includes("null") || t.overall?.p95Ms == null)) {
+    reasons.push(`model.json thresholds.${profile} are not derived yet — derive-thresholds.mjs, then the owner approves them in a harness PR`);
+  }
   if (busyRuns.length) reasons.push(`the stand is busy: harness run ${busyRuns.map((r) => `${r.databaseId} (${r.status})`).join(", ")} — one run at a time (§5.1)`);
   if (profile !== "smoke") {
     if (!stand) reasons.push("no /loadtest-stand result — prepare the stand first (/loadtest-stand)");
@@ -112,7 +119,7 @@ export function preflight({ profile, stand, lastRunEndedAt, scriptPr, mainChange
 async function start(flags) {
   const root = outputRoot();
   const repo = harnessRepo(root);
-  const { resolveProfile } = await loadModel(root);
+  const { resolveProfile, model } = await loadModel(root);
   const profile = resolveProfile(flags.profile || "sprint");
   const state = readState(root);
   const runs = listRuns(repo, root, 50);
@@ -129,34 +136,49 @@ async function start(flags) {
     const cmp = ghJson(["api", `repos/${repo}/compare/${pr.mergeCommit}...${mainSha}`], root);
     mainChanges = (cmp.files || []).map((f) => f.filename).filter((n) => ALLOWED_PREFIXES.some((p) => n.startsWith(p)));
   }
-  const check = preflight({ profile, stand, lastRunEndedAt, scriptPr: pr, mainChanges, busyRuns });
+  const check = preflight({ profile, stand, lastRunEndedAt, scriptPr: pr, mainChanges, busyRuns, model });
   if (!check.go) emit({ status: "refused", profile, reasons: check.reasons }, 3);
   if (flags.thresholdFactor && profile !== "smoke") emit({ status: "refused", profile, reasons: ["--threshold-factor is for a smoke only (§11a item 3)"] }, 3);
   const runId = newRunId(profile);
   const extra = flags.thresholdFactor ? ["--threshold-factor", String(flags.thresholdFactor)] : [];
   const dispatched = vcRun(["loadtest-dispatch", "run", "--profile", profile, "--run-id", runId, "--ref", "main", "--sha", mainSha, ...extra, "--json"], { cwd: root });
   if (dispatched.code !== 0) throw new Stop(`loadtest-dispatch refused or failed: ${(dispatched.stdout || dispatched.stderr).trim().split("\n").pop()}`, dispatched.code === 3 || dispatched.code === 64 ? 3 : 1);
-  // The launch appears in the list a few seconds after the dispatch.
-  let launch = null;
-  for (let i = 0; i < 12 && !launch; i++) {
-    if (i) await new Promise((r) => setTimeout(r, 5000));
-    launch = findLaunch(listRuns(repo, root, 30), runId);
-  }
+  // Recorded at once: the run is in CI now, whatever happens to the listing below (resume finds it by run-name).
   updateState((s) => {
-    s.runs[runId] = { runId, profile, repo, sha: mainSha, dispatchedAt: new Date().toISOString(), githubRunId: launch?.databaseId ?? null, url: launch?.url ?? null, status: "dispatched", stand };
+    s.runs[runId] = { runId, profile, repo, sha: mainSha, dispatchedAt: new Date().toISOString(), githubRunId: null, url: null, status: "dispatched", stand };
     // The retry of an aborted run of this chain: the report amends the aborted attempt's comment (§7.2), noting it in one line.
     if (s.chain?.retryOf && s.chain.retryOf !== runId) { s.runs[runId].retryOf = s.chain.retryOf; delete s.chain.retryOf; }
     if (s.chain) s.chain.run = { runId, status: "running", at: new Date().toISOString() };
     s.lastRunId = runId;
   }, root);
+  // The launch appears in the list a few seconds after the dispatch.
+  let launch = null;
+  for (let i = 0; i < 12 && !launch; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 5000));
+    try {
+      launch = findLaunch(listRuns(repo, root, 30), runId);
+    } catch {
+      launch = null; // a listing failure is retried; the run is already recorded
+    }
+  }
+  if (launch) updateState((s) => Object.assign(s.runs[runId], { githubRunId: launch.databaseId, url: launch.url }), root);
   emit({ status: "dispatched", runId, profile, githubRunId: launch?.databaseId ?? null, url: launch?.url ?? null, note: launch ? "waiting: node run.mjs wait (polls every 5 min)" : "the launch is not listed yet — node run.mjs resume finds it by run-name" });
 }
 
 function current(flags, root) {
   const state = readState(root);
   const runId = flags.runId || state.chain?.run?.runId || state.lastRunId;
-  const entry = runId && state.runs[runId];
-  if (!entry) throw new Stop("no run to continue — start one with /loadtest-run", 2);
+  let entry = runId && state.runs[runId];
+  if (!entry && flags.runId) {
+    // Not in this folder's state (another machine, a lost state file): find the launch by its run-name (§6).
+    const repo = harnessRepo(root);
+    const launch = findLaunch(listRuns(repo, root, 100), flags.runId);
+    if (launch) {
+      entry = { runId: flags.runId, repo, githubRunId: launch.databaseId, url: launch.url, sha: launch.headSha, status: launch.status === "completed" ? "completed" : "dispatched", stand: null, foundByName: true };
+      updateState((s) => { s.runs[flags.runId] = entry; }, root);
+    }
+  }
+  if (!entry) throw new Stop(runId ? `run ${runId} is neither in .vc-loadtest/state.json nor in the harness's recent runs` : "no run to continue — start one with /loadtest-run", 2);
   return { state, runId, entry };
 }
 
@@ -260,7 +282,7 @@ async function reconcile() {
     updateState((s) => { s.runs[runId] = { runId, repo, githubRunId: r.databaseId, sha: r.headSha, stand: null, ...(s.runs[runId] || {}), status: "completed", reconciled: true }; }, root);
     const reg = await registerRun(runId, readState(root).runs[runId], root);
     const folder = readJson(join(reg.dir, "run.json"));
-    if (folder) history.write(folder, { "run.json": folder, "summary.json": readJson(join(reg.dir, "summary.json")) });
+    if (folder) history.write(folder, { "run.json": folder, "summary.json": readJson(join(reg.dir, "summary.json")), "stand.json": readJson(join(reg.dir, "stand.json")) });
     added.push(runId);
   }
   // Also pushes a commit an earlier push left behind.

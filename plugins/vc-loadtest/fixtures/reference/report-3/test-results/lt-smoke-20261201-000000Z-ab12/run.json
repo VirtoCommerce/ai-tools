@@ -1,0 +1,32 @@
+{
+ "schemaVersion": 1,
+ "kind": "vc-loadtest-run",
+ "runId": "lt-smoke-20261201-000000Z-ab12",
+ "status": "complete",
+ "profile": "smoke",
+ "profileVersion": "a1b2c3d4",
+ "modelVersion": "e5f6a7b8",
+ "resetId": "api-clean-v1",
+ "environment": "vcptcore-loadtest",
+ "platform": {
+  "version": "3.1080.0",
+  "modules": []
+ },
+ "generator": {
+  "location": "github-hosted",
+  "runner": "GitHub Actions 1"
+ },
+ "github": {
+  "ref": "main",
+  "sha": "0000000000000000000000000000000000000000"
+ },
+ "startedAt": "2026-12-01T00:00:00Z",
+ "endedAt": "2026-12-01T00:09:00Z",
+ "k6": {
+  "version": "k6 v1.3.0",
+  "exitCode": 99,
+  "thresholdsBreached": true,
+  "thresholdFactor": 0.0001
+ },
+ "_fixture": "synthetic, not VCST-6058 values"
+}

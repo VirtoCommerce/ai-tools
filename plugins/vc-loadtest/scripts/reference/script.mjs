@@ -163,7 +163,7 @@ export async function cases() {
 
   // (d) the diff
   await withRoot(async (root) => {
-    const walk = readHarFile(join(FX, "walk", "Group1.har"));
+    const walk = readHarFile(join(FX, "walk", "Group1.har.json"));
     const dump = parseDumpLog(readFileSync(join(FX, "dump-main.log"), "utf8"));
     const cmp = compareScriptToWalk({ walk: { Group1: walk.requests }, script: dump.groups, scriptDocs: readScriptDocuments(join(root, "K6_Platform", "load-tests")), outside: walk.outside });
     const kindOf = (op) => { const d = cmp.differences.find((x) => x.op === op && x.fixability !== "note"); return d ? [d.kind, d.fixability] : null; };
@@ -248,7 +248,7 @@ export async function cases() {
 
   // (i) header notes without values
   await withRoot(async (root) => {
-    const walk = readHarFile(join(FX, "walk", "Group1.har"));
+    const walk = readHarFile(join(FX, "walk", "Group1.har.json"));
     const dump = parseDumpLog(readFileSync(join(FX, "dump-main.log"), "utf8"));
     const cmp = compareScriptToWalk({ walk: { Group1: walk.requests }, script: dump.groups, scriptDocs: readScriptDocuments(join(root, "K6_Platform", "load-tests")), outside: walk.outside });
     const note = cmp.differences.find((d) => d.kind === "header") || {};

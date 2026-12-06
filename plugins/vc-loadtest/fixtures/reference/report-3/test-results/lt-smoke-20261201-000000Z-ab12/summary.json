@@ -1,0 +1,124 @@
+{
+ "schemaVersion": 1,
+ "kind": "vc-loadtest-summary",
+ "profile": "smoke",
+ "profileVersion": "a1b2c3d4",
+ "modelVersion": "e5f6a7b8",
+ "environment": "vcptcore-loadtest",
+ "thresholdFactor": 0.0001,
+ "generatedAt": "2026-12-01T00:00:00Z",
+ "_fixture": "synthetic, not VCST-6058 values",
+ "state": {
+  "testRunDurationMs": 9060000
+ },
+ "metrics": {
+  "http_req_duration{name:GetMenu,phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 27,
+    "min": 1.2,
+    "med": 24,
+    "max": 180,
+    "p(90)": 51,
+    "p(95)": 60,
+    "p(99)": 96,
+    "count": 4
+   }
+  },
+  "op_errors{name:GetMenu,phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 4
+   }
+  },
+  "http_req_duration{name:SearchProducts,phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 360,
+    "min": 16,
+    "med": 320,
+    "max": 2400,
+    "p(90)": 680,
+    "p(95)": 800,
+    "p(99)": 1280,
+    "count": 6
+   }
+  },
+  "op_errors{name:SearchProducts,phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 6
+   }
+  },
+  "http_req_duration{name:CreateOrderFromCart,phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 1350,
+    "min": 60,
+    "med": 1200,
+    "max": 9000,
+    "p(90)": 2550,
+    "p(95)": 3000,
+    "p(99)": 4800,
+    "count": 1
+   }
+  },
+  "op_errors{name:CreateOrderFromCart,phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 1
+   }
+  },
+  "http_req_duration{phase:plateau}": {
+   "type": "trend",
+   "contains": "time",
+   "values": {
+    "avg": 500,
+    "min": 5,
+    "med": 300,
+    "max": 9000,
+    "p(90)": 1000,
+    "p(95)": 900,
+    "p(99)": 3000,
+    "count": 11
+   }
+  },
+  "op_errors{phase:plateau}": {
+   "type": "rate",
+   "contains": "default",
+   "values": {
+    "rate": 0,
+    "passes": 0,
+    "fails": 11
+   }
+  },
+  "orders_completed{phase:plateau}": {
+   "type": "counter",
+   "contains": "default",
+   "values": {
+    "count": 1,
+    "rate": 0.0001388888888888889
+   }
+  },
+  "http_reqs{proto:HTTP/2.0}": {
+   "type": "counter",
+   "contains": "default",
+   "values": {
+    "count": 11,
+    "rate": 0.0015277777777777779
+   }
+  }
+ }
+}

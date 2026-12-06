@@ -12,7 +12,7 @@
 //   - the profile exists in model.json AT THAT SHA ("sprint" = model.sprint); an unknown one is refused.
 // The GitHub token arrives as GH_TOKEN from the bridge; this script runs `gh` with it and prints one JSON line.
 import { spawnSync } from "node:child_process";
-import { checkBranchDiff } from "../lib/branch-rules.mjs";
+import { SCRIPT_BRANCH_RE, checkBranchDiff } from "../lib/branch-rules.mjs";
 import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
 
 const pins = requirePins("loadtest-dispatch");
@@ -37,10 +37,15 @@ if (verb === "run") {
   if (!workflow) fail("the trusted task pins no run workflow (workflow.run) — re-run /loadtest-init", EX.SETUP);
   const ref = flags["--ref"];
   const sha = flags["--sha"];
+  // The bridge checked the shape already; checked again here, the tool being the boundary (spec §2.4).
+  if (ref !== "main" && !SCRIPT_BRANCH_RE.test(String(ref))) fail(`--ref must be main or loadtest/script-NN-NN, got ${JSON.stringify(ref)}`, EX.REFUSED);
+  if (!/^[0-9a-f]{40}$/.test(String(sha))) fail("--sha must be a full commit sha", EX.REFUSED);
   const head = ghJson(`repos/${repo}/commits/${ref}`).sha;
   if (head !== sha) fail(`${ref} is at ${head}, not at the checked ${sha} — check the branch again and dispatch that sha`, EX.REFUSED, { head });
   if (ref !== "main") {
     const cmp = ghJson(`repos/${repo}/compare/main...${sha}`);
+    // The compare API lists at most 300 files: a diff that large cannot be fully checked, so it is refused.
+    if ((cmp.files || []).length >= 300) fail("the branch changes 300 files or more — too large to check; a script fix touches only graphql/ and requests/", EX.REFUSED);
     const refusal = checkBranchDiff(cmp.files || []);
     if (refusal) fail(refusal, EX.REFUSED);
   }

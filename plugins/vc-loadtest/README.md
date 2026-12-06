@@ -14,7 +14,8 @@ judges, compares and writes outward. MVP scope: our stand `vcptcore-loadtest`, t
 ## Install
 
 Depends on **vc-init ≥ 0.12.0** (the profile, the `$VC_RUN` bridge and its three `loadtest-*` tools) and
-**vc-secrets**. It is not in the ai-tools catalog until its acceptance (spec §11a, §10 q13: 0.1.0, off by default);
+**vc-secrets** — the `vc-init--v0.12.0` tag must exist first, or the dependency does not resolve. Needs git ≥ 2.42
+(the history worktree is created with `--orphan` on first use). It is not in the ai-tools catalog until its acceptance (spec §11a, §10 q13: 0.1.0, off by default);
 until then load it from a checkout: `claude --plugin-dir <ai-tools>/plugins/vc-loadtest`. Node ≥ 22. Runtime
 dependencies (`dotenv`, `graphql`) are installed by vc-init's `install-deps` like every plugin's.
 

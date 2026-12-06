@@ -64,6 +64,7 @@ cli(async () => {
   if (cmd === "retry") {
     const s = updateState((st) => {
       if (!st.chain) throw new Stop("no chain — /loadtest <profile> starts one", 2);
+      if (st.chain.run?.status !== "failed") throw new Stop(`the run step is ${st.chain.run?.status ?? "not started"}, not an aborted run — retry is only for an aborted run (§6)`, 3);
       if ((st.chain.retries || 0) >= 1) throw new Stop("this chain already retried once after an aborted run — ask the person before another (spec §6)", 3);
       st.chain.retries = (st.chain.retries || 0) + 1;
       st.chain.stand = { status: "pending", note: "retry after an aborted run: prepare the stand again" };

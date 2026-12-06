@@ -211,3 +211,7 @@ reports/tickets/**/ac-checks/
 
 # superpowers brainstorm mock-ups and plan workspaces (local scratch)
 .superpowers/
+
+# vc-loadtest reference fixtures: synthetic JSON shaped like a run folder (test-results/<runId>/) — data, not evidence
+!plugins/vc-loadtest/fixtures/**/test-results/
+!plugins/vc-loadtest/fixtures/**/test-results/**

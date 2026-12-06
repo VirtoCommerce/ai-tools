@@ -146,5 +146,5 @@ export function readHarFile(path) {
   } catch (e) {
     throw new Error(`${path} is not a complete HAR (${e.message}) — close the browser so the lane writes it, then save it again`);
   }
-  return harRequests(har, { group: basename(path).replace(/\.har$/i, "") });
+  return harRequests(har, { group: basename(path).replace(/\.har(\.json)?$/i, "") });
 }

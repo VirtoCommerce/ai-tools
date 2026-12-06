@@ -16,7 +16,8 @@ Spec `docs/superpowers/specs/2026-12-02-vc-loadtest-design.md` (ai-tools) §3, �
 node "$pluginRoot/scripts/run.mjs" resume [--run-id <id>] --once
 ```
 
-It finds the run by its id in the state (or by run-name `loadtest <id>` in GitHub), and continues where it
+It finds the run by its id in the state — or, given `--run-id` for a run this folder never recorded, by run-name
+`loadtest <id>` among the harness's recent runs — and continues where it
 stopped: still running ⇒ wait; completed ⇒ register; registered ⇒ the next step is `/loadtest-report <id>`. A run
 already going in CI is never restarted.
 
