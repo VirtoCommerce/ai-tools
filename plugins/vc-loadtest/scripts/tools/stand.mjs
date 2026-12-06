@@ -35,18 +35,27 @@ import { fileURLToPath } from "node:url";
 import { harness, outputRoot, readJson, writeJson } from "../lib/core.mjs";
 import { createPlatformApi, fetchTransport, goldenStock, zipEncrypted } from "../lib/platform-api.mjs";
 import {
-  INVENTORY_MODULE, RULES_VERSION, STOCK_WAIT_MS, accountLogin, accountNumber, cleanupPermission, decide, idsHash, planFixes,
+  INVENTORY_MODULE, RULES_VERSION, STOCK_WAIT_MS, accountLogin, busyGateReasons, accountNumber, cleanupPermission, decide, idsHash, planFixes,
   poolGroups, rangeLabel, releasedPerProduct, resetId, salesPerSku, sampleNumbers, stockByProduct, stockReturn, stockTargets,
 } from "../lib/stand-decision.mjs";
 
 export const GOLDEN_PATH = ".vc-loadtest/golden/inventory-golden.zip";
 const DEFAULT_STATE = ".vc-loadtest/stand";
 const DEFAULT_STAND = ".vc-loadtest/stand.json";
+// Tool constants — chosen for this tool, NOT numbers from the spec (the spec's own is STOCK_WAIT_MS, 15 min, in
+// stand-decision.mjs). They bound how long a verb waits and how much it samples; each run writes them into
+// stand.json and the round (`waits`), so a reader sees what a check or a fix used:
+//   RESTORE_WAIT_MS     30 min — how long restore waits for its ZIP to go / its notification to finish (also golden's export)
+//   INDEX_WAIT_MS       60 min — how long reindex waits for the product index rebuild
+//   POLL_MS             15 s   — the poll interval of every wait
+//   RESTORE_SAMPLE      25     — golden stock records compared after a restore
+//   AVAILABILITY_SAMPLE 10     — products whose xAPI availability is compared with REST stock in check
 const RESTORE_WAIT_MS = 30 * 60 * 1000;
 const INDEX_WAIT_MS = 60 * 60 * 1000;
 const POLL_MS = 15 * 1000;
 const RESTORE_SAMPLE = 25;
 const AVAILABILITY_SAMPLE = 10;
+export const WAITS = Object.freeze({ stockWaitMs: STOCK_WAIT_MS, restoreWaitMs: RESTORE_WAIT_MS, indexWaitMs: INDEX_WAIT_MS, pollMs: POLL_MS, restoreSample: RESTORE_SAMPLE, availabilitySample: AVAILABILITY_SAMPLE, source: "tool constants (scripts/tools/stand.mjs), stockWaitMs from spec §5.1" });
 
 export const realClock = { now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
 
@@ -171,6 +180,27 @@ function resolveProfile(model, name) {
   return p;
 }
 
+// ── gates every stand-changing verb passes ──
+
+/**
+ * The busy gate (cleanup, clear-carts, restore, restock, reindex): the latest stand.json must carry a busy check that
+ * ran after the stand check and found no harness run. The tool holds no GitHub token, so stand-step.mjs records it;
+ * the gate is here, so it holds whatever the agent remembers to do. A dry run changes nothing and is not gated.
+ */
+function busyRefusal(ctx) {
+  if (ctx.flags.dryRun) return null;
+  const reasons = busyGateReasons(readJson(join(ctx.root, DEFAULT_STAND)));
+  if (!reasons.length) return null;
+  const r = { status: "ok", decision: "NO-GO", refused: true, reasons, message: reasons[0].message };
+  writeJson(ctx.out, { ...r, at: nowIso(ctx) });
+  return r;
+}
+/** A model whose groups contradict each other (stand-decision.mjs poolGroups) is a NO-GO before any stand call. */
+function modelRefusal(ctx) {
+  const { errors } = poolGroups(ctx.model);
+  return errors.length ? { status: "ok", decision: "NO-GO", reasons: [{ code: "MODEL_INVALID", message: `model.json: ${errors.join("; ")}`, fixable: false }] } : null;
+}
+
 // ── verbs ──
 
 export async function whoami(ctx) {
@@ -188,7 +218,13 @@ export async function check(ctx) {
   const goldenBytes = existsSync(goldenFile) ? readFileSync(goldenFile) : null;
   const golden = goldenBytes ? { name: "inventory-golden.zip", sha256: sha256(goldenBytes) } : null;
   const round = readRound(ctx);
-  const base = { schemaVersion: 1, kind: "vc-loadtest-stand", environment: ctx.environment, checkedAt: nowIso(ctx), profile, rulesVersion: RULES_VERSION, resetId: resetId(golden?.sha256), golden };
+  const base = { schemaVersion: 1, kind: "vc-loadtest-stand", environment: ctx.environment, checkedAt: nowIso(ctx), profile, rulesVersion: RULES_VERSION, resetId: resetId(golden?.sha256), golden, waits: WAITS };
+  const invalid = modelRefusal(ctx);
+  if (invalid) {
+    const stand = { ...base, decision: "NO-GO", reasons: invalid.reasons };
+    writeJson(ctx.out, stand);
+    return summary(stand, ctx, golden);
+  }
 
   if (!(await signInAdmin(ctx))) {
     const stand = { ...base, ...decide({ signIn: { admin: false } }) };
@@ -306,6 +342,8 @@ function summary(stand, ctx, golden) {
 }
 
 export async function sales(ctx) {
+  const invalid = modelRefusal(ctx);
+  if (invalid) return invalid;
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const pool = await poolUsers(ctx);
   const orders = await ctx.api.listOrders(ctx.model.environment.storeId, [...pool.group(pool.creates).values()]);
@@ -325,10 +363,10 @@ export async function sales(ctx) {
 export async function cleanup(ctx) {
   const env = ctx.model.environment;
   const done = (r) => { writeJson(ctx.out, { ...r, at: nowIso(ctx) }); return r; };
-  // A busy stand is never cleaned: the tool holds no GitHub token, so it reads what stand-step.mjs recorded.
-  const last = readJson(join(ctx.root, DEFAULT_STAND));
-  const busy = (last?.reasons || []).filter((r) => r.code === "STAND_BUSY" || r.code === "STAND_BUSY_UNKNOWN");
-  if (busy.length) return done({ status: "ok", decision: "NO-GO", deleted: 0, reasons: busy.map((r) => ({ ...r, fixable: false })) });
+  const invalid = modelRefusal(ctx);
+  if (invalid) return done({ ...invalid, deleted: 0 });
+  const busy = busyRefusal(ctx);
+  if (busy) return { ...busy, deleted: 0 };
 
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const pool = await poolUsers(ctx);
@@ -427,6 +465,8 @@ export async function cleanup(ctx) {
 }
 
 export async function clearCarts(ctx) {
+  const blocked = modelRefusal(ctx) || busyRefusal(ctx);
+  if (blocked) return blocked;
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const pool = await poolUsers(ctx);
   const ids = pool.all.flatMap((g) => [...pool.group(g).values()]);
@@ -444,6 +484,10 @@ export async function clearCarts(ctx) {
 export async function restore(ctx) {
   if (!ctx.flags.golden) throw Object.assign(new Error("--golden is required"), { exit: 3 });
   const file = runPath(ctx.root, ctx.flags.golden);
+  // One golden ZIP, one place: the file check compares and golden writes (its reset id names the history line).
+  if (file !== resolve(ctx.root, GOLDEN_PATH)) throw Object.assign(new Error(`restore reads only ${GOLDEN_PATH} (got ${ctx.flags.golden})`), { exit: 3 });
+  const busy = busyRefusal(ctx);
+  if (busy) return busy;
   if (!existsSync(file)) throw Object.assign(new Error(`${ctx.flags.golden} does not exist — make it once with /loadtest-stand golden`), { exit: 2 });
   const bytes = readFileSync(file);
   const sum = sha256(bytes);
@@ -483,7 +527,7 @@ export async function restore(ctx) {
   const mismatched = sample.filter((k) => (current.get(k) ?? 0) !== golden.get(k));
   // Confirmed clean: the seen ZIP is gone, or the notification finished with zero errors (and the ZIP is not left).
   const confirmed = errors === 0 && ((zipSeen && !zipLeft) || (finishedSeen && !(zipSeen && zipLeft)));
-  const result = { name, sha256: sum, at: nowIso(ctx), errors, zipLeft: zipSeen ? zipLeft : null, zipSeen, finishedSeen, confirmed, sample: { checked: sample.length, mismatched: mismatched.length, keys: mismatched.slice(0, 10) } };
+  const result = { waits: { restoreWaitMs: RESTORE_WAIT_MS, pollMs: POLL_MS, restoreSample: RESTORE_SAMPLE }, name, sha256: sum, at: nowIso(ctx), errors, zipLeft: zipSeen ? zipLeft : null, zipSeen, finishedSeen, confirmed, sample: { checked: sample.length, mismatched: mismatched.length, keys: mismatched.slice(0, 10) } };
   updateRound(ctx, (r) => { r.restore = result; });
   const clean = confirmed && mismatched.length === 0;
   const reasons = confirmed ? [] : [{ code: "RESTORE_NOT_CONFIRMED", message: zipSeen ? "the restore did not finish cleanly within 30 min (the ZIP is still in backups/ or errors were reported)" : "the backups/ listing never showed the uploaded ZIP and no finished notification was seen — a clean restore is not confirmed", fixable: false }];
@@ -495,6 +539,8 @@ export async function restore(ctx) {
 export async function restock(ctx) {
   const m = ctx.model;
   const profile = resolveProfile(m, ctx.flags.profile);
+  const busy = busyRefusal(ctx);
+  if (busy) return busy;
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const tracked = await ctx.api.trackedProductIds(m.environment.catalogId);
   const t = stockTargets(m, tracked, salesHistory(ctx.root, profile));
@@ -519,6 +565,8 @@ export async function restock(ctx) {
 }
 
 export async function reindex(ctx) {
+  const busy = busyRefusal(ctx);
+  if (busy) return busy;
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const productState = async () => (await ctx.api.indexStates()).find((s) => String(s.documentType).toLowerCase() === "product")?.lastIndexationDate ?? null;
   // The server's own value before the start: the fallback signal is that IT changes — never a comparison with this
@@ -537,7 +585,7 @@ export async function reindex(ctx) {
     if (now && now !== before && (!before || Date.parse(now) > Date.parse(before))) { done = true; break; }
   }
   // reindex takes no --state-dir (the bridge allows --out only): it records into the default round, which check reads.
-  updateRound(ctx, (r) => { r.reindex = { done, errors, at: nowIso(ctx) }; }, defaultStateDir(ctx));
+  updateRound(ctx, (r) => { r.reindex = { done, errors, at: nowIso(ctx), waits: { indexWaitMs: INDEX_WAIT_MS, pollMs: POLL_MS } }; }, defaultStateDir(ctx));
   const r = { status: "ok", decision: done && !errors ? "GO" : "NO-GO", reindexed: done, errors };
   writeJson(ctx.out, { ...r, at: nowIso(ctx) });
   return r;
@@ -623,8 +671,10 @@ async function main() {
   } catch {
     fail(`BACK_URL is not set for env ${testEnv} — /loadtest-init writes .env.${testEnv}`, EX.SETUP);
   }
-  if (back.protocol !== "https:" || back.hostname.toLowerCase() !== String(pins.host).toLowerCase()) {
-    fail(`BACK_URL of env ${testEnv} is ${back.protocol}//${back.hostname}, not https on the pinned host ${pins.host} — refused`, EX.REFUSED);
+  // The pin is a host: an explicit port (even 443) is another endpoint than the one the operator trusted.
+  const explicitPort = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?(?:\[[^\]]*\]|[^/:?#]*):\d*(?:[/?#]|$)/i.test(String(process.env.BACK_URL).trim());
+  if (back.protocol !== "https:" || explicitPort || back.port !== "" || back.hostname.toLowerCase() !== String(pins.host).toLowerCase()) {
+    fail(`BACK_URL of env ${testEnv} is ${String(process.env.BACK_URL).trim()}, not https on the pinned host ${pins.host} without a port — refused`, EX.REFUSED);
   }
   const defaultOut = verb === "check" ? DEFAULT_STAND : `${DEFAULT_STATE}/${verb}.json`;
   const outRel = flags["--out"] || defaultOut;

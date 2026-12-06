@@ -24,6 +24,27 @@
       "approvedOrders": 7,
       "expected": { "decision": "NO-GO", "reason": "CLEANUP_NOT_ALLOWED", "mutatingCalls": 0, "ordersLeft": 7 }
     },
+    "no-allow": {
+      "_fixture": "synthetic",
+      "title": "unattended: no standing permission at all (cleanup.allow null)",
+      "model": { "cleanup": { "allow": null } },
+      "attended": false,
+      "expected": { "decision": "NO-GO", "reason": "CLEANUP_NOT_ALLOWED", "mutatingCalls": 0, "ordersLeft": 7 }
+    },
+    "wrong-environment": {
+      "_fixture": "synthetic",
+      "title": "unattended: cleanup.allow names another environment",
+      "model": { "cleanup": { "allow": { "environment": "other-stand" } } },
+      "attended": false,
+      "expected": { "decision": "NO-GO", "reason": "CLEANUP_NOT_ALLOWED", "mutatingCalls": 0, "ordersLeft": 7 }
+    },
+    "wrong-store": {
+      "_fixture": "synthetic",
+      "title": "unattended: cleanup.allow names another store",
+      "model": { "cleanup": { "allow": { "store": "other-store" } } },
+      "attended": false,
+      "expected": { "decision": "NO-GO", "reason": "CLEANUP_NOT_ALLOWED", "mutatingCalls": 0, "ordersLeft": 7 }
+    },
     "over-limit-attended": {
       "_fixture": "synthetic",
       "title": "attended: more orders than cleanup.maxOrders is a one-line question, nothing deleted",

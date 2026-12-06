@@ -64,9 +64,11 @@ person to update the vc-secrets entry it names **in a terminal** (`vc-secrets se
   agrees with REST stock;
 - a restore in this preparation round finished with zero errors and its ZIP is gone from `backups/`.
 
-`stand-step.mjs record` adds whether the stand is free (no harness run in progress, queued or waiting —
-`STAND_BUSY`; when that check itself fails, unattended ⇒ NO-GO `STAND_BUSY_UNKNOWN`, attended ⇒ a note: make
-sure yourself that no harness run is going before any fix), records the decision in `.vc-loadtest/state.json` and prints `lines` (the decision, one line per
+`stand-step.mjs record` checks whether the stand is free (no harness run in progress, queued or waiting) and writes
+the result into `stand.json` (`busyCheck`): a busy stand is NO-GO `STAND_BUSY`; when the check cannot run,
+unattended ⇒ NO-GO `STAND_BUSY_UNKNOWN`, attended ⇒ a note. **Every stand-changing verb** (`cleanup`,
+`clear-carts`, `restore`, `restock`, `reindex`) refuses with `STAND_BUSY_UNKNOWN` unless that busy check RAN after
+the latest `check` and found nothing — so run `record` after every `check`. It also records the decision in `.vc-loadtest/state.json` and prints `lines` (the decision, one line per
 reason) and `fixes` (`steps` in spec order, `blockedBy` = reasons no fix clears). Print the `lines`, nothing more.
 
 ### 2. GO, or a NO-GO nothing fixes
@@ -79,13 +81,14 @@ reason) and `fixes` (`steps` in spec order, `blockedBy` = reasons no fix clears)
     person places one order for each listed account (once; the cleanup never touches them);
   - `ACCOUNTS_MISSING` — the listed edge accounts must be created on the stand;
   - `SIGN_IN_FAILED` — the vc-secrets entry above;
-  - `RESTORE_ERRORS` — the last restore failed; a person looks at Admin → Backup/Restore and the ZIP kept in
-    `backups/`; then run `/loadtest-stand` again;
+  - `MODEL_INVALID` — `model.json`'s groups contradict each other (e.g. the creating range overlaps the reading
+    range, which would delete Group4's orders); a person fixes `model.json` in a harness PR;
   - `STAND_BUSY` / `STAND_BUSY_UNKNOWN` — wait for the running harness run (never cancel it from here), or make the
-    busy check work (`gh` through `$VC_RUN`); `cleanup` itself refuses while `stand.json` records either;
+    busy check work (`gh` through `$VC_RUN`), then `check` + `record` again;
   - `ORDER_ITEMS_MISSING` — the order search returned orders without line items, so their stock return cannot be
     counted; nothing was deleted — an acceptance-runbook finding, not something to work around;
-  - `RESTORE_NOT_CONFIRMED` — see step 3c;
+  - `RESTORE_NOT_CONFIRMED` — see step 3c. (`RESTORE_ERRORS` in a later check is fixable: the planned fresh `restore`
+    replaces the unconfirmed record, and only its own confirmation clears it.)
   - `STOCK_FLOOR_NOT_SET` — the owner sets `stand.stockFloor` in `model.json` (a harness PR), or `/loadtest-stand
     golden` makes the golden ZIP;
   - `CLEANUP_NOT_ALLOWED` / `CLEANUP_OVER_LIMIT` from an unattended cleanup — see step 3.
@@ -138,7 +141,7 @@ node "$VC_RUN" loadtest-stand clear-carts
 ```
 
 **c. `restore`** (a golden ZIP exists) — uploads `.vc-loadtest/golden/inventory-golden.zip` to `backups/`, restores
-**only** Inventory, waits until the ZIP is gone from `backups/` (deleted only after a clean restore — trusted only
+**only** Inventory (`--golden` must be exactly that path), waits until the ZIP is gone from `backups/` (deleted only after a clean restore — trusted only
 if the listing showed the ZIP after the upload; otherwise only a finished notification confirms it) and checks a
 sample of stock records against the ZIP:
 

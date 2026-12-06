@@ -28,6 +28,41 @@ export const INVENTORY_MODULE = "VirtoCommerce.Inventory";
  * ZIP cannot be read, or one whose model is inconsistent would change data a run is using or restore the wrong data. */
 export const BLOCKERS = new Set(["STAND_BUSY", "STAND_BUSY_UNKNOWN", "GOLDEN_PASSWORD_MISSING", "MODEL_INVALID"]);
 
+/** Busy codes: a stand in use, or one whose state nobody could check. */
+export const BUSY_CODES = new Set(["STAND_BUSY", "STAND_BUSY_UNKNOWN"]);
+
+/**
+ * Record the busy check on a stand.json (stand-step.mjs record): `busyCheck` { at, ran, busy[] } and STAND_BUSY when
+ * a run is going. A check that could not run is folded as STAND_BUSY_UNKNOWN (NO-GO) when unattended; attended, the
+ * decision stays but `ran: false` makes every stand-changing verb refuse with its one-line reason (busyGateReasons).
+ * Mutates and returns `stand`.
+ */
+export function markBusyCheck(stand, { at, ran, busy = [], error = null, unattended = false }) {
+  stand.busyCheck = { at, ran, busy, ...(error ? { error } : {}) };
+  const add = (code, message) => {
+    if (stand.reasons.some((r) => r.code === code)) return;
+    stand.reasons.push(reason(code, message, false));
+    stand.decision = "NO-GO";
+  };
+  if (!ran && unattended) add("STAND_BUSY_UNKNOWN", `could not check whether the stand is free (${error || "no answer"}) — unattended run: NO-GO, nothing is fixed`);
+  if (busy.length) add("STAND_BUSY", `a harness run is in progress, queued or waiting: ${busy.join(", ")}`);
+  return stand;
+}
+
+/**
+ * The gate every stand-changing verb passes (cleanup, clear-carts, restore, restock, reindex): the latest stand.json
+ * carries a busy check that RAN, at or after its own check, and no busy code. Returns the refusal reasons ([] = pass).
+ */
+export function busyGateReasons(stand) {
+  if (!stand || stand.kind !== "vc-loadtest-stand") return [reason("STAND_BUSY_UNKNOWN", "no stand check on record — run check and stand-step.mjs record first", false)];
+  const busy = (stand.reasons || []).filter((r) => BUSY_CODES.has(r.code)).map((r) => ({ ...r, fixable: false }));
+  if (busy.length) return busy;
+  const bc = stand.busyCheck;
+  if (!bc || !bc.at || String(bc.at) < String(stand.checkedAt)) return [reason("STAND_BUSY_UNKNOWN", "the stand check has no busy check after it — run stand-step.mjs record after check", false)];
+  if (bc.ran !== true) return [reason("STAND_BUSY_UNKNOWN", "the busy check could not run — nothing is changed on a stand nobody could see is free", false)];
+  return [];
+}
+
 /** A short, stable hash of an order set (sorted ids) — names the set in the one-line cleanup question. */
 export function idsHash(orders) {
   return createHash("sha256").update([...orders.map((o) => o.id)].sort().join("\n"), "utf8").digest("hex").slice(0, 8);
@@ -57,6 +92,14 @@ export function poolGroups(model) {
   if (creates && del && del !== creates.name) errors.push(`stand.deleteOrdersOf is ${del}, but the group that creates orders is ${creates.name}`);
   const keep = model?.stand?.keepOrdersOf;
   if (keep && !readers.some((g) => g.name === keep)) errors.push(`stand.keepOrdersOf is ${keep}, which is not a group whose orders are "reads"`);
+  // A creating range that overlaps a reading range of the same accounts would put the reading group's orders in the
+  // delete set (a typo in a range is enough) — refused, never resolved by guessing which range was meant.
+  const same = (a, b) => String(a?.prefix).toLowerCase() === String(b?.prefix).toLowerCase() && String(a?.domain).toLowerCase() === String(b?.domain).toLowerCase();
+  if (creates) for (const r of readers) {
+    const a = creates.accounts || {};
+    const b = r.accounts || {};
+    if (same(a, b) && a.from <= b.to && b.from <= a.to) errors.push(`${creates.name} (orders "creates", ${a.from}–${a.to}) overlaps ${r.name} (orders "reads", ${b.from}–${b.to}) — the cleanup would delete ${r.name}'s orders`);
+  }
   return { all, creates, readers, errors };
 }
 
@@ -238,7 +281,8 @@ export function decide(o) {
     if (o.index.emptyKeywords?.length) reasons.push(reason("INDEX_NOT_READY", `the search returns no in-stock product for: ${o.index.emptyKeywords.join(", ")}`, true));
     if (o.index.availabilityMismatch?.length) reasons.push(reason("INDEX_NOT_READY", `xAPI availability disagrees with REST stock for ${o.index.availabilityMismatch.length} sampled products`, true));
   }
-  if (o.restore && (o.restore.errors > 0 || o.restore.zipLeft)) reasons.push(reason("RESTORE_ERRORS", o.restore.errors > 0 ? `the last Inventory restore finished with ${o.restore.errors} errors` : "the uploaded golden ZIP is still in backups/ — the last restore did not finish cleanly", false));
+  if (o.restore && (o.restore.errors > 0 || o.restore.zipLeft)) reasons.push(reason("RESTORE_ERRORS", o.restore.errors > 0 ? `the last Inventory restore finished with ${o.restore.errors} errors` : "the last Inventory restore was not confirmed clean (its ZIP is still in backups/, or nothing could confirm it)", true));
+  // fixable: a fresh `restore` replaces this round's restore record — only its own confirmation clears the reason.
   if (o.busy) reasons.push(reason("STAND_BUSY", "a harness run is in progress, queued or waiting", false));
   for (const r of o.extra || []) reasons.push(r);
   return { decision: reasons.length ? "NO-GO" : "GO", reasons };

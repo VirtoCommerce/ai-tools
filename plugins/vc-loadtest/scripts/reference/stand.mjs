@@ -15,7 +15,7 @@ import { fileURLToPath } from "node:url";
 import { crc32 } from "node:zlib";
 import { createCipheriv, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import { createPlatformApi } from "../lib/platform-api.mjs";
-import { planFixes } from "../lib/stand-decision.mjs";
+import { markBusyCheck, planFixes } from "../lib/stand-decision.mjs";
 import { GOLDEN_PATH, VERBS } from "../tools/stand.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -229,7 +229,7 @@ const fakeClock = () => {
 };
 
 /** A stand context for the real verbs over a fresh mock (its own temp harness root, removed by the caller). */
-function setup(variant, { modelPatch, attended = true, encryptWith = null, goldenPassword = null } = {}) {
+function setup(variant, { modelPatch, attended = true, encryptWith = null, goldenPassword = null, autoFree = true } = {}) {
   const base = load("stand-base/stand.json");
   const golden = load("stand-base/golden.json");
   const model = merge(load("stand-base/model.json"), modelPatch || {});
@@ -249,8 +249,26 @@ function setup(variant, { modelPatch, attended = true, encryptWith = null, golde
     adminLogin: base.adminLogin, adminPassword: base.adminPassword, accountPassword: base.accountPassword, goldenPassword, clock,
     flags: { profile: undefined, golden: GOLDEN_PATH, unattended: !attended, dryRun: false, approvedOrders: null, ...flags },
   });
-  const run = (verb, flags) => VERBS[verb](ctxFor(verb, flags));
-  return { mock, golden, root, run, done: () => rmSync(root, { recursive: true, force: true }) };
+  // What stand-step.mjs record does after a check when gh answers "no harness run": the busy gate then passes.
+  // autoFree:false leaves it out, so a case can show the gate refusing.
+  const standFile = join(root, ".vc-loadtest", "stand.json");
+  const markFree = (opts = { ran: true }) => {
+    const st = JSON.parse(readFileSync(standFile, "utf8"));
+    markBusyCheck(st, { at: st.checkedAt, ...opts });
+    writeFileSync(standFile, JSON.stringify(st));
+  };
+  /** A recorded free stand without running check (for cases that start at a fix verb). */
+  const free = () => {
+    mkdirSync(dirname(standFile), { recursive: true });
+    writeFileSync(standFile, JSON.stringify({ schemaVersion: 1, kind: "vc-loadtest-stand", checkedAt: new Date(clock.now()).toISOString(), decision: "GO", reasons: [], _fixture: "synthetic" }));
+    markFree();
+  };
+  const run = async (verb, flags) => {
+    const r = await VERBS[verb](ctxFor(verb, flags));
+    if (verb === "check" && autoFree) markFree();
+    return r;
+  };
+  return { mock, golden, root, run, markFree, free, standFile, done: () => rmSync(root, { recursive: true, force: true }) };
 }
 
 const codes = (r) => (r.reasons || []).map((x) => x.code);
@@ -386,6 +404,7 @@ async function caseEncryptedGolden() {
     const env = setup(v.dirty, { encryptWith: PW, goldenPassword: "not-the-password" });
     try {
       let msg = "";
+      env.free();
       try { await env.run("restore"); } catch (e) { msg = e.message; }
       const pass = /password is wrong/.test(msg) && mutating(env.mock.transcript) === 0 && !msg.includes(PW);
       out.push({ id: "stand-golden-wrong-password", item: "11a.2c", title: "control: a wrong golden password fails loud before any stand call, and is not echoed", expected: "error 'password is wrong', zero mutating calls", actual: `${msg || "no error"}; mutating ${mutating(env.mock.transcript)}`, pass });
@@ -453,6 +472,7 @@ async function caseReview() {
     for (const [name, extra] of [["interrupted", { failDeleteAfter: 2 }], ["control", {}]]) {
       const env = setup({ ...v.dirty, ...extra }, { attended: false });
       try {
+        env.free();
         let firstError = null;
         let progress = null;
         if (extra.failDeleteAfter !== undefined) {
@@ -476,6 +496,7 @@ async function caseReview() {
   for (const strip of [true, false]) {
     const env = setup({ ...v.dirty, stripOrderItems: strip }, { attended: false });
     try {
+      env.free();
       const r = await env.run("cleanup");
       const m = mutating(env.mock.transcript);
       row(strip ? "stand-order-items-missing" : "stand-order-items-control", "5.1", strip ? "the order search returns no line items: NO-GO, nothing deleted" : "control: with line items the cleanup deletes and the stock comes back",
@@ -488,6 +509,7 @@ async function caseReview() {
   for (const hide of [true, false]) {
     const env = setup({ ...v.dirty, assetsListingBlind: true, hideNotifications: hide });
     try {
+      env.free();
       const r = await env.run("restore");
       row(hide ? "stand-restore-unconfirmed" : "stand-restore-notification-control", "5", hide ? "the listing never shows the uploaded ZIP and no notification is seen: not confirmed" : "control: same blind listing, the finished notification confirms it",
         hide ? "NO-GO RESTORE_NOT_CONFIRMED" : "GO, restored",
@@ -499,6 +521,7 @@ async function caseReview() {
   for (const swap of [true, false]) {
     const env = setup(v.dirty, { modelPatch: r6["over-limit-attended"].model, attended: true });
     try {
+      env.free();
       const ask = await env.run("cleanup");
       if (swap) env.mock.state.swapOrder("o-g3-24", { _fixture: "synthetic", id: "o-g3-27", number: "FX-0027", storeId: "fixture-store", customer: 25, items: [{ productId: "P4", quantity: 1 }] });
       const r = await env.run("cleanup", { approvedOrders: ask.orders });
@@ -513,6 +536,70 @@ async function caseReview() {
   return out;
 }
 
+
+/** The five-reader review fixes: a stuck restore record, overlapping ranges, the busy gate on every changing verb. */
+async function caseReview2() {
+  const v = load("stand-2c/variants.json").variants;
+  const out = [];
+  const row = (id, item, title, expected, actual, pass) => out.push({ id, item, title, expected, actual, pass });
+
+  // 1 — an unconfirmed restore is cleared by a fresh, confirmed restore — and only by one
+  for (const recovers of [true, false]) {
+    const variant = { ...v.dirty, assetsListingBlind: true, hideNotifications: true };
+    const env = setup(variant);
+    try {
+      env.free();
+      const r0 = await env.run("restore");
+      if (recovers) variant.hideNotifications = false; // the notification is visible again: a fresh restore can confirm
+      const { first, steps, after } = await checkFixCheck(env);
+      const re = first.reasons.find((r) => r.code === "RESTORE_ERRORS");
+      row(recovers ? "stand-restore-stuck-recovers" : "stand-restore-stuck-control", "5", recovers ? "an unconfirmed restore is a fixable NO-GO: the fresh restore confirms it and the stand reaches GO" : "control: when the fresh restore is not confirmed either, the NO-GO stays",
+        recovers ? "RESTORE_ERRORS fixable, restore planned → GO" : "RESTORE_ERRORS fixable → still NO-GO RESTORE_ERRORS",
+        `first restore ${r0.decision}; check ${first.decision} RESTORE_ERRORS fixable=${re?.fixable} plan [${first.fixes.steps.join(",")}] → ${steps.join(" → ")} → ${after.decision} [${codes(after).join(",")}]`,
+        re?.fixable === true && first.fixes.steps.includes("restore") && (recovers ? after.decision === "GO" : after.decision === "NO-GO" && codes(after).includes("RESTORE_ERRORS")));
+    } finally { env.done(); }
+  }
+  // 2 — a "creates" range overlapping a "reads" range is MODEL_INVALID, before any stand call
+  for (const overlap of [true, false]) {
+    const env = setup(v.dirty, { attended: false, modelPatch: overlap ? { groups: { Group3: { accounts: { from: 11 } } } } : {} });
+    try {
+      const first = await env.run("check");
+      const r = await env.run("cleanup");
+      const m = mutating(env.mock.transcript);
+      row(overlap ? "stand-model-overlap" : "stand-model-overlap-control", "5.1", overlap ? "Group3's range typed as 11–26 overlaps Group4 (11–13): MODEL_INVALID, nothing deleted" : "control: the model as written — no MODEL_INVALID, the cleanup deletes Group3's orders only",
+        overlap ? "check and cleanup NO-GO MODEL_INVALID, no fix planned, 0 mutating, 7 orders left" : "GO, 4 deleted, Group4's 3 orders left",
+        `check ${first.decision} [${codes(first).join(",")}] plan [${first.fixes.steps.join(",")}]; cleanup ${r.decision} [${codes(r).join(",")}] deleted ${r.deleted}; mutating ${m}; orders left ${env.mock.state.orders.length}`,
+        overlap ? codes(first).includes("MODEL_INVALID") && first.fixes.steps.length === 0 && codes(r).includes("MODEL_INVALID") && m === 0 && env.mock.state.orders.length === 7
+          : !codes(first).includes("MODEL_INVALID") && r.decision === "GO" && r.deleted === 4 && env.mock.state.orders.length === 3);
+    } finally { env.done(); }
+  }
+  // 3 — every stand-changing verb refuses without a fresh busy check that ran; with one, they run
+  const verbs = ["cleanup", "clear-carts", "restore", "restock", "reindex"];
+  for (const [name, prep] of [
+    ["none", () => {}],
+    ["stale", (env) => { const st = JSON.parse(readFileSync(env.standFile, "utf8")); markBusyCheck(st, { at: "2000-01-01T00:00:00.000Z", ran: true }); writeFileSync(env.standFile, JSON.stringify(st)); }],
+    ["could-not-run", (env) => env.markFree({ ran: false, error: "fixture: gh unreachable" })],
+    ["control", (env) => env.markFree()],
+  ]) {
+    const env = setup(v.dirty, { attended: true, autoFree: false });
+    try {
+      await env.run("check");
+      prep(env);
+      const res = [];
+      for (const verb of verbs) res.push([verb, await env.run(verb)]);
+      const m = mutating(env.mock.transcript);
+      const refusedAll = res.every(([, r]) => r.decision === "NO-GO" && codes(r).includes("STAND_BUSY_UNKNOWN"));
+      const ranAll = res.every(([, r]) => !codes(r).some((c) => c.startsWith("STAND_BUSY")));
+      row(name === "control" ? "stand-busy-gate-control" : `stand-busy-gate-${name}`, "5.1",
+        name === "control" ? "control: a busy check that ran after the check — every verb runs" : `no usable busy check (${name}): every stand-changing verb refuses`,
+        name === "control" ? "no busy refusal, mutating calls > 0" : "all five NO-GO STAND_BUSY_UNKNOWN, 0 mutating calls",
+        `${res.map(([vb, r]) => `${vb}:${r.decision ?? r.status}[${codes(r).join(",")}]`).join(" ")}; mutating ${m}`,
+        name === "control" ? ranAll && m > 0 : refusedAll && m === 0);
+    } finally { env.done(); }
+  }
+  return out;
+}
+
 export async function cases() {
-  return [...(await case2c()), ...(await case6()), ...(await caseEncryptedGolden()), ...(await caseReview()), ...caseBridge()];
+  return [...(await case2c()), ...(await case6()), ...(await caseEncryptedGolden()), ...(await caseReview()), ...(await caseReview2()), ...caseBridge()];
 }
