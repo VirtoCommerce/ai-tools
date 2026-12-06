@@ -1,0 +1,8 @@
+{
+  "_provenance": "Synthetic, hand-written for the offline half of spec §11a item 5 (/loadtest-script). The fake CI answers and the fake PR number live in scripts/reference/script.mjs; the live half (a real broken and a real working fix on the harness) is proven in acceptance.",
+  "a": { "status": "handoff", "dispatches": 3, "prCreates": 0, "afterFirstFailureWithoutFix": "needs-fix", "dispatchesWithoutFix": 1, "handoffMentions": ["loadtest/script-26-20", "https://github.com/RefOrg/harness/actions/runs/"] },
+  "b": { "status": "waiting-for-pr", "waitingFor": "PR #42", "prBodyHas": ["https://github.com/RefOrg/harness/actions/runs/", "| **GetProduct** | yes |", "environment-data 1"] },
+  "c": { "merged": "merged", "mergedNext": "/loadtest-stand", "closed": "ask-a-person", "mainDiffers": "K6_Platform/load-tests/graphql/GetProduct.graphql" },
+  "d": { "change": "needs-a-person", "GetProduct": ["selection-set-changed", "mechanical"], "GetRecommendations": ["added", "needs-a-person"], "fixEdits": ["K6_Platform/load-tests/graphql/GetProduct.graphql"], "outside": "WebSocket wss://storefront.invalid/graphql-ws" },
+  "e": { "refused": true, "mentions": "model.json", "commits": 0, "pushes": 0 }
+}

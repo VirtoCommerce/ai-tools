@@ -1,0 +1,172 @@
+#!/usr/bin/env node
+// scripts/script-check.mjs — the /loadtest-script CLI (spec §4.1, MVP steps 2, 3, 4, 6). Run from the harness clone.
+//
+//   smoke-main [--once] [--fresh]          a smoke of main with --dump-requests: the script side (opens a check)
+//   walk-plan [--group <G>]                per group: the steps and request classes to walk, the lane, the account
+//   compare [--har-dir <d>] [--dump-log <f>]  script vs walk → test-results/<checkId>/compare.json
+//   schema                                 the script's documents vs the stand's introspection → schema.json
+//   fix [--sprint NN-NN] [--commit-only] [--message <m>]   mechanical changes → loadtest/script-<sprint>, pushed
+//   gate [--resume] [--once]               the debug run → PR → "waiting for PR #N"; --resume checks the merge
+//   verify-main                            refuse when main's graphql/ + requests/ differ from what was merged
+//
+// Every verb prints one JSON report (core.emit); a Stop becomes { status: "stopped" } and its exit code.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readLoadtestProfile, readState, Stop, updateState, writeJson } from "./lib/core.mjs";
+import { checkMainMatchesMerge, defaultGateDeps, lsTreeArgs, runGate, runMainSmoke } from "./script-check/debug-gate.mjs";
+import { compareScriptToWalk } from "./script-check/diff.mjs";
+import { parseDumpLog, readScriptDocuments } from "./script-check/dump.mjs";
+import { runFix } from "./script-check/fix.mjs";
+import { readHarFile } from "./script-check/har.mjs";
+import { fetchIntrospection, validateDocuments } from "./script-check/schema.mjs";
+
+const LANE = "playwright-chrome";
+
+function check(root) {
+  const s = readState(root).script;
+  if (!s || !s.checkId) throw new Stop("no script check is open — run `script-check.mjs smoke-main` first", 2);
+  return s;
+}
+const checkDir = (root, s) => join(harness.runs(root), s.checkId);
+
+async function walkPlan(root, flags) {
+  const { model } = await loadModel(root);
+  const s = readState(root).script || {};
+  let lt = {};
+  try { lt = readLoadtestProfile(root).loadtest; } catch { lt = {}; }
+  const g3 = Object.entries(model.groups).find(([, g]) => g.orders === "creates") || [];
+  // The walk account: one of the order-creating group's pool in test-accounts.local.json (spec §4.1). Its login is
+  // not secret (vc-browser.md); the password is typed by NAME. Found by the profile's `walkAccount` key, else by a
+  // loaded <KEY>_EMAIL / <KEY>_LOGIN whose value is in the pool's range.
+  const envName = String(lt.env || (model.environment && model.environment.name) || "").replace(/-/g, "_");
+  let key = lt.walkAccount || null;
+  let login = null;
+  try {
+    const { loadLayeredEnv } = await import("./lib/load-layered-env.mjs");
+    const prev = process.cwd();
+    process.chdir(root);
+    try { loadLayeredEnv(envName || undefined); } finally { process.chdir(prev); }
+    const a = g3[1] && g3[1].accounts;
+    const inPool = (v) => {
+      const m = a && new RegExp(`^${a.prefix}(\\d+)@${a.domain.replace(/\./g, "\\.")}$`, "i").exec(String(v || ""));
+      return !!m && Number(m[1]) >= a.from && Number(m[1]) <= a.to;
+    };
+    if (key) login = process.env[`${key}_EMAIL`] || process.env[`${key}_LOGIN`] || null;
+    else {
+      const hit = Object.entries(process.env).find(([k, v]) => /_(EMAIL|LOGIN)$/.test(k) && inPool(v));
+      if (hit) { key = hit[0].replace(/_(EMAIL|LOGIN)$/, ""); login = hit[1]; }
+    }
+  } catch { /* no env yet: the plan still prints, the account line says what is missing */ }
+  const env = (envName || "<env>").toUpperCase();
+  const groups = Object.entries(model.groups)
+    .filter(([name]) => !flags.group || name === flags.group)
+    .map(([name, g]) => ({
+      group: name,
+      title: g.title,
+      steps: (g.steps || []).map((step) => ({ step, requests: (g.requestMap || {})[step] || [] })),
+      lane: LANE,
+      har: s.checkId ? `test-results/${s.checkId}/har/${name}.har` : `test-results/<checkId>/har/${name}.har`,
+    }));
+  if (!groups.length) throw new Stop(`no group ${flags.group} in model.json`, 3);
+  return {
+    status: "ok",
+    checkId: s.checkId || null,
+    storefrontUrl: model.environment && model.environment.storefrontUrl,
+    account: {
+      pool: g3[1] ? `${g3[0]}: ${g3[1].accounts.prefix}${g3[1].accounts.from}–${g3[1].accounts.to}@${g3[1].accounts.domain}` : "the order-creating group's pool",
+      key,
+      login,
+      passwordName: key ? `${key}_PASSWORD_${env}` : null,
+      ...(key && login ? {} : { missing: `no ${g3[0] || "order-creating group"} pool account in test-accounts.local.json for env ${envName || "?"} — add one with /project-init --add-env ${envName || "<env>"} (or set loadtest.walkAccount), then re-run walk-plan` }),
+      rule: "type the login as plain text; type the password NAME into the password field (.claude/rules/vc-browser.md) — never the value",
+    },
+    lane: LANE,
+    afterEachGroup: `browser_close, so the lane writes session.har; save it as the group's .har`,
+    sideEffect: "the walk of the order-creating group places an order; /loadtest-stand deletes it with the previous run's orders",
+    groups,
+  };
+}
+
+function compare(root, flags) {
+  const s = check(root);
+  const harDir = resolve(root, flags.harDir || join("test-results", s.checkId, "har"));
+  const dumpLog = resolve(root, flags.dumpLog || (s.mainSmoke && s.mainSmoke.log) || "");
+  if (!existsSync(harDir)) throw new Stop(`${harDir} does not exist — walk the groups first (walk-plan)`, 2);
+  if (!flags.dumpLog && !(s.mainSmoke && s.mainSmoke.log)) throw new Stop("no smoke log — run smoke-main first, or pass --dump-log", 2);
+  if (!existsSync(dumpLog)) throw new Stop(`${dumpLog} does not exist`, 2);
+  const walk = {};
+  const outside = [];
+  const skipped = [];
+  for (const f of readdirSync(harDir).filter((x) => x.toLowerCase().endsWith(".har")).sort()) {
+    const r = readHarFile(join(harDir, f));
+    walk[r.group] = r.requests;
+    outside.push(...r.outside);
+    skipped.push(...r.skipped.map((x) => `${r.group}: ${x}`));
+  }
+  if (!Object.keys(walk).length) throw new Stop(`no .har file in ${harDir}`, 2);
+  const dump = parseDumpLog(readFileSync(dumpLog, "utf8"));
+  const result = compareScriptToWalk({ walk, script: dump.groups, scriptDocs: readScriptDocuments(harness.loadTests(root)), outside });
+  if (skipped.length) result.notes.push(...skipped);
+  if (dump.unparsable) result.notes.push(`${dump.unparsable} LOADTEST_DUMP line(s) in the log did not parse`);
+  const out = join(checkDir(root, s), "compare.json");
+  writeJson(out, result);
+  updateState((st) => {
+    st.script.phase = result.summary.change === "none" ? "no-change" : "compared";
+    st.script.change = result.summary;
+    st.script.compareNotes = result.differences.filter((d) => d.fixability === "note").map((d) => `${d.group}: ${d.message}`);
+  }, root);
+  return { status: "ok", out, summary: result.summary, groups: result.groups, differences: result.differences.map(({ fix, ...d }) => d), notes: result.notes, outside: result.outside };
+}
+
+async function schema(root) {
+  const s = check(root);
+  const { model } = await loadModel(root);
+  const intro = await fetchIntrospection(model.environment && model.environment.storefrontUrl);
+  const result = validateDocuments(intro, readScriptDocuments(harness.loadTests(root)));
+  const out = join(checkDir(root, s), "schema.json");
+  writeJson(out, { schemaVersion: 1, kind: "vc-loadtest-script-schema", ...result });
+  return { status: result.skipped ? "skipped" : result.valid ? "valid" : "invalid", out, note: result.note || null, invalid: (result.documents || []).filter((d) => !d.valid), deprecated: (result.documents || []).filter((d) => d.deprecated.length).map((d) => ({ op: d.op, deprecated: d.deprecated })) };
+}
+
+function fix(root, flags) {
+  const s = check(root);
+  const sprint = flags.sprint || s.sprint;
+  if (!sprint) throw new Stop("fix needs --sprint NN-NN (the branch is loadtest/script-<sprint>)", 3);
+  const compareFile = join(checkDir(root, s), "compare.json");
+  const cmp = flags.commitOnly ? null : readJson(compareFile);
+  return { ...runFix({ sprint, compare: cmp, commitOnly: !!flags.commitOnly, message: flags.message || null, root }) };
+}
+
+function verifyMain(root) {
+  const s = readState(root).script || {};
+  if (!s.mergeCommit) throw new Stop("no merged script PR is recorded — nothing to verify (no change, or gate --resume not run)", 2);
+  const deps = defaultGateDeps(root);
+  const f = deps.vcRun(["git-gh", "fetch", "origin", "main"]);
+  if (f.code !== 0) throw new Stop("git-gh fetch origin main failed");
+  const a = deps.git(lsTreeArgs(s.mergeCommit));
+  const b = deps.git(lsTreeArgs("origin/main"));
+  if (a.code !== 0 || b.code !== 0) throw new Stop(`git ls-tree failed: ${(a.stderr || b.stderr).trim()}`);
+  const refusal = checkMainMatchesMerge(a.stdout, b.stdout);
+  if (refusal) throw new Stop(refusal, 3);
+  return { status: "ok", message: `main's graphql/ and requests/ are what PR #${s.pr && s.pr.number} merged (${s.mergeCommit.slice(0, 8)})` };
+}
+
+cli(async () => {
+  const [verb, ...rest] = process.argv.slice(2);
+  const flags = parseFlags(rest, { bool: ["once", "fresh", "resume", "commit-only"] });
+  const root = outputRoot();
+  switch (verb) {
+    case "walk-plan": return emit(await walkPlan(root, flags));
+    case "smoke-main": return emit(await runMainSmoke({ once: !!flags.once, fresh: !!flags.fresh, deps: defaultGateDeps(root) }));
+    case "compare": return emit(compare(root, flags));
+    case "schema": return emit(await schema(root));
+    case "fix": return emit(fix(root, flags));
+    case "gate": {
+      const r = await runGate({ resume: !!flags.resume, once: !!flags.once, deps: defaultGateDeps(root) });
+      return emit(r, r.status === "handoff" || r.status === "ask-a-person" ? 1 : 0);
+    }
+    case "verify-main": return emit(verifyMain(root));
+    default:
+      throw new Stop(`unknown verb ${JSON.stringify(verb)} — smoke-main | walk-plan | compare | schema | fix | gate | verify-main`, 3);
+  }
+});

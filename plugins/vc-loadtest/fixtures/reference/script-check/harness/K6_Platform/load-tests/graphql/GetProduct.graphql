@@ -1,0 +1,8 @@
+query GetProduct($id: String!, $storeId: String!) {
+  product(id: $id, storeId: $storeId) {
+    id
+    name
+    code
+    __typename
+  }
+}
