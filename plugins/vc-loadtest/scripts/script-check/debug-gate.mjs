@@ -46,7 +46,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { harness, newRunId, outputRoot, pluginRoot, readJson, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
+import { checkBranchDiff } from "../lib/branch-rules.mjs";
 import { parseDumpLog, parseErrorLines } from "./dump.mjs";
+import { opsOfFiles } from "./fix.mjs";
 import { fetchIntrospection, validateDocuments } from "./schema.mjs";
 
 export const MAX_ATTEMPTS = 3;
@@ -156,19 +158,26 @@ export function lastDumpable(def) {
   return [...order].reverse().find((op) => !NON_DUMPING.includes(op)) || null;
 }
 
-/** Groups whose iteration threw in k6 (a stack trace line names the scenario), and the interrupted-iteration count. */
+/**
+ * Groups whose iteration threw in k6, the exceptions no scenario claims, and the interrupted-iteration count. Only a
+ * real k6 exception line counts — level=error with source=stacktrace, a GoError or an Uncaught error — never a
+ * LOADTEST_* line (an error line about a request carries words like "exception" in its body).
+ */
 export function k6Failures(log) {
   const groups = new Set();
+  let unattributed = 0;
   let interrupted = 0;
   for (const line of String(log || "").split(/\r?\n/)) {
-    if (/level=error/.test(line) && /source=stacktrace|GoError|TypeError|ReferenceError|SyntaxError|Uncaught|exception/i.test(line)) {
-      const m = /scenario=([\w-]+)/.exec(line) || /\bat (Group\w*)\b/.exec(line);
-      groups.add(m ? m[1] : "*");
+    if (line.includes("LOADTEST_")) continue;
+    if (/level=error/.test(line) && /source=stacktrace|GoError|Uncaught/.test(line)) {
+      const m = /scenario=([\w-]+)/.exec(line) || /\bat (Group\w*) \(/.exec(line);
+      if (m) groups.add(m[1]);
+      else unattributed++;
     }
     const i = /(\d+) interrupted iterations?/.exec(line);
     if (i) interrupted = Math.max(interrupted, Number(i[1]));
   }
-  return { groups, interrupted };
+  return { groups, unattributed, interrupted };
 }
 
 /** Calls are paired by their per-VU seq, which is exact only at 1 VU × 1 iteration per group (spec §6.1 smoke). */
@@ -200,12 +209,13 @@ export function judgeDebugRun({ log, summary, run, model, changedOps = [], class
   const dumped = new Set(Object.values(dump.groups).flat().map((c) => c.op));
   const fails = k6Failures(log);
   if (fails.interrupted) reasons.push(`k6 reports ${fails.interrupted} interrupted iteration(s)`);
+  if (fails.unattributed) reasons.push(`k6 logged ${fails.unattributed} exception(s) outside a known scenario`);
   const groups = {};
   for (const [g, def] of Object.entries((model && model.groups) || {})) {
     const expected = lastDumpable(def);
     const calls = dump.groups[g] || [];
     const last = calls.length ? calls[calls.length - 1].op : null;
-    const threw = fails.groups.has(g) || fails.groups.has("*");
+    const threw = fails.groups.has(g);
     const finished = calls.length > 0 && (!expected || last === expected) && !threw;
     groups[g] = { calls: calls.length, last, expected, threw, finished };
     if (!finished) reasons.push(`${g} did not finish its pass (last call ${last || "none"}${expected ? `, expected ${expected}` : ""}${threw ? "; k6 logged an exception in its iteration" : ""})`);
@@ -235,15 +245,22 @@ export function judgeDebugRun({ log, summary, run, model, changedOps = [], class
     const m = summary && summary.metrics && Object.entries(summary.metrics).find(([k]) => k.startsWith(`http_req_duration{`) && k.includes(`name:${op},`));
     return m ? m[1].values : null;
   };
+  // LOADTEST_RESP present ⇒ each call's answer is known (status, bytes, errors, data); an older harness has none and
+  // the error lines alone decide.
+  const withResp = dump.respLines > 0;
   const operations = allOps.map((op) => {
-    const calls = Object.values(dump.groups).flat().filter((c) => c.op === op || (changedOps.includes(op) && c.operationName === op)).length;
+    const callList = Object.values(dump.groups).flat().filter((c) => c.op === op || (changedOps.includes(op) && c.operationName === op));
+    const calls = callList.length;
     const errs = errors.filter((e) => e.op === op || (changedOps.includes(op) && baseOp(e.op) === op));
+    const resps = callList.map((c) => c.resp).filter(Boolean);
+    const bad = resps.filter((r) => r.status !== 200 || r.hasErrors || !r.hasData);
     const d = durOf(op);
     return {
       op, changed: changedOps.includes(op), calls, errors: errs.length,
       errorClasses: [...new Set(errs.map((e) => e.class))],
-      status: !calls ? "not called" : errs.length ? `error (${[...new Set(errs.map((e) => `${e.status} ${e.class}`))].join(", ")})` : "200, data",
-      responseSize: null,
+      answered: resps.length, badAnswers: bad.length,
+      status: !calls ? "not called" : errs.length ? `error (${[...new Set(errs.map((e) => `${e.status} ${e.class}`))].join(", ")})` : bad.length ? `no data (${bad.map((r) => `${r.status}${r.hasErrors ? " errors" : ""}`).join(", ")})` : "200, data",
+      responseSize: resps.length ? Math.max(...resps.map((r) => r.bytes)) : null,
       p95ms: d && d["p(95)"] !== undefined ? Math.round(d["p(95)"]) : null,
       schema: schemaOf(op),
     };
@@ -251,15 +268,19 @@ export function judgeDebugRun({ log, summary, run, model, changedOps = [], class
   for (const o of operations.filter((x) => x.changed)) {
     if (!o.calls) reasons.push(`changed operation ${o.op} was never called`);
     else if (o.errors) reasons.push(`changed operation ${o.op} returned ${o.errors} error(s) (${o.errorClasses.join(", ")})`);
+    else if (withResp && o.answered < o.calls) reasons.push(`changed operation ${o.op}: ${o.calls - o.answered} call(s) without a LOADTEST_RESP answer`);
+    else if (o.badAnswers) reasons.push(`changed operation ${o.op}: ${o.badAnswers} answer(s) without data or with GraphQL errors`);
   }
   return { pass: reasons.length === 0, reasons, groups, errors: { total: errors.length, byClass }, operations, classesSource: classes.source, classesNote: classes.note || null };
 }
 
 // ── texts ──
 
+const fmtBytes = (b) => (b === null || b === undefined ? "n/a¹" : b < 1024 ? `${b} B` : `${(b / 1024).toFixed(1)} kB`);
+
 export function buildPrBody({ sprint, branch, sha, attempt, judge, schema, notApplied = [], notes = [] }) {
   const changed = judge.operations.filter((o) => o.changed);
-  const rows = judge.operations.map((o) => `| ${o.changed ? `**${o.op}**` : o.op} | ${o.changed ? "yes" : ""} | ${o.calls} | ${o.status} | ${o.errors} | n/a¹ | ${o.schema} |`);
+  const rows = judge.operations.map((o) => `| ${o.changed ? `**${o.op}**` : o.op} | ${o.changed ? "yes" : ""} | ${o.calls} | ${o.status} | ${o.errors} | ${fmtBytes(o.responseSize)} | ${o.schema} |`);
   const schemaLine = !schema ? "not run" : schema.skipped ? `skipped — ${schema.note}` : schema.valid ? `all ${schema.documents.length} changed document(s) valid against the stand's introspection${schema.documents.some((d) => d.deprecated.length) ? " (deprecations: " + schema.documents.flatMap((d) => d.deprecated).join("; ") + ")" : ""}` : `INVALID: ${schema.documents.filter((d) => !d.valid).map((d) => `${d.op}: ${d.errors.join("; ")}`).join(" | ")}`;
   return [
     `## loadtest-script ${sprint}: the script brought up to date with the storefront`,
@@ -279,7 +300,7 @@ export function buildPrBody({ sprint, branch, sha, attempt, judge, schema, notAp
     "|---|---|---|---|---|---|---|",
     ...rows,
     "",
-    "¹ The smoke's request log does not carry response sizes; the CI run's report.html has the transfer totals.",
+    ...(judge.operations.some((o) => o.responseSize === null) ? ["¹ No LOADTEST_RESP answer in the smoke log for this operation (an older harness, or not called)."] : []),
     ...(notApplied.length ? ["", "### Not changed here — needs a person", "", ...notApplied.map((n) => `- \`${n.op}\` (${n.kind}): ${n.reason}`)] : []),
     ...(notes.length ? ["", "### Notes from the comparison (not changed)", "", ...notes.map((n) => `- ${n}`)] : []),
     "",
@@ -407,14 +428,32 @@ export function followRun(deps, rec) {
 const scriptOf = (deps) => (readState(deps.root).script || null);
 const saveScript = (deps, mutate) => updateState((s) => { s.script = s.script || {}; mutate(s.script); }, deps.root).script;
 
-/** The changed documents on the branch, by base operation. */
-function changedDocs(deps, changedOps) {
+/** The changed documents AT the checked sha (git show), else from the working tree; by base operation. */
+function changedDocs(deps, changedOps, sha) {
   const docs = {};
   for (const op of changedOps || []) {
-    const t = deps.readFile(join(harness.loadTests(deps.root), "graphql", `${baseOp(op)}.graphql`));
+    const rel = `K6_Platform/load-tests/graphql/${baseOp(op)}.graphql`;
+    const shown = sha ? deps.git(["show", `${sha}:${rel}`]) : { code: 1 };
+    const t = shown.code === 0 ? shown.stdout : deps.readFile(join(harness.loadTests(deps.root), "graphql", `${baseOp(op)}.graphql`));
     if (t !== null && t !== undefined) docs[baseOp(op)] = t;
   }
   return docs;
+}
+
+/**
+ * After a discard the branch moved: fetch it, and recompute what it changes since its merge-base with origin/main at
+ * the new head — changedOps for the judge and the schema check, the branch rules for safety. A failure is a stop.
+ */
+export function recomputeAt(deps, branch, head) {
+  const f = deps.vcRun(["git-gh", "fetch", "origin", branch]);
+  if (f.code !== 0) throw new Stop(`the branch moved to ${head}, and git-gh fetch origin ${branch} failed — fetch it and run gate again`);
+  const base = deps.git(["merge-base", "origin/main", head]);
+  const diff = base.code === 0 ? deps.git(["diff", "--name-only", base.stdout.trim(), head]) : base;
+  if (diff.code !== 0) throw new Stop(`the branch moved to ${head} and its diff could not be read (${(diff.stderr || "").trim()}) — ask a person whether to go on`, 3);
+  const names = diff.stdout.split("\n").filter(Boolean);
+  const refusal = checkBranchDiff(names);
+  if (refusal) throw new Stop(`the branch moved to ${head}: ${refusal}`, 3);
+  return opsOfFiles(names);
 }
 
 const counted = (attempts) => (attempts || []).filter((a) => a.result !== "discarded");
@@ -429,7 +468,7 @@ function remoteHead(deps, branch) {
 async function startAttempt(deps, s) {
   assertSmokeProfile(deps.model());
   const n = counted(s.attempts).length + 1;
-  const schema = validateDocuments(await deps.introspection(), changedDocs(deps, s.changedOps));
+  const schema = validateDocuments(await deps.introspection(), changedDocs(deps, s.changedOps, s.sha));
   if (!schema.skipped && !schema.valid) {
     return { n, sha: s.sha, result: "fail", reasons: schema.documents.filter((d) => !d.valid).map((d) => `schema: ${d.op}: ${d.errors.join("; ")}`), schema, at: deps.now().toISOString() };
   }
@@ -493,6 +532,10 @@ export function resumePr(deps) {
 
 /** A passed attempt → its PR (created, or the open one reused) → waiting-for-pr. Retried when the PR step failed. */
 function finishPass(deps, s, att) {
+  // A non-mechanical change opens a PR only after a person said yes (fix --person-approved / gate --person-approved).
+  if (s.change && s.change.change === "needs-a-person" && !s.personApproved) {
+    throw new Stop("the comparison has needs-a-person differences and no person approved opening the PR — ask them, then run gate --person-approved", 3);
+  }
   const pr = openPr(deps, s, att);
   const x = saveScript(deps, (y) => { y.phase = "waiting-for-pr"; y.pr = { ...pr, repo: att.repo }; y.waitingFor = `PR #${pr.number}`; });
   return { status: "waiting-for-pr", message: `debug run passed; PR #${pr.number} opened (${pr.url}) — the chain waits for its merge`, ...summaryOf(x) };
@@ -503,8 +546,9 @@ function finishPass(deps, s, att) {
  * A discarded attempt (head_sha ≠ the checked sha) does not count toward the three: the next one dispatches at the
  * branch's current head (at most MAX_DISCARDS times per check). A passed attempt whose PR step failed retries the PR.
  */
-export async function runGate({ resume = false, once = false, deps = defaultGateDeps() } = {}) {
+export async function runGate({ resume = false, once = false, personApproved = false, deps = defaultGateDeps() } = {}) {
   if (resume) return resumePr(deps);
+  if (personApproved) saveScript(deps, (x) => { x.personApproved = true; x.personApprovedAt = deps.now().toISOString(); });
   for (;;) {
     let s = scriptOf(deps);
     if (!s || !s.branch || !s.sha) throw new Stop("no fix branch is recorded — run `script-check.mjs fix` first", 2);
@@ -518,7 +562,10 @@ export async function runGate({ resume = false, once = false, deps = defaultGate
       if (att && att.result === "discarded") {
         if (attempts.filter((a) => a.result === "discarded").length > MAX_DISCARDS) throw new Stop(`${MAX_DISCARDS + 1} debug runs were discarded (the branch moved under them) — find out who pushes to ${s.branch}, then run gate again`, 3);
         const head = remoteHead(deps, s.branch);
-        if (head && head !== s.sha) s = saveScript(deps, (x) => { x.sha = head; });
+        if (head && head !== s.sha) {
+          const ops = recomputeAt(deps, s.branch, head);
+          s = saveScript(deps, (x) => { x.sha = head; x.changedOps = ops; });
+        }
       } else if (att && att.sha === s.sha) {
         return { status: "needs-fix", message: `attempt ${att.n} failed; fix the branch (edit graphql/ or requests/, then script-check.mjs fix --commit-only) and run gate again — ${MAX_ATTEMPTS - counted(attempts).length} attempt(s) left`, ...summaryOf(s) };
       }

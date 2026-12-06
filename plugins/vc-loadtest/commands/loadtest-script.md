@@ -97,7 +97,9 @@ name and shape only, the GraphQL headers, and the order. Each difference carries
 | `needs-a-person` | `added` (a new operation in the journey), `renamed`, `different-documents` (two documents under one name), a variable the page sends that the script lacks, a retyped variable | a person |
 | `note` | `header` (by name and same/different only — a header value is never written; e.g. `x-graphql-operation-type`: the frontend sets it by type, the script sends `query`), `order`, `call-count` | reported, never fixed, never blocks |
 
-`outside` lists what the comparison could not see and the harness does not reproduce (WebSocket subscriptions, the
+After reading them, `compare` **rewrites each saved HAR with the session's secrets masked** (authorization, cookie and
+set-cookie values, the `/connect/token` and `/revoke/token` bodies, token fields in answers; `harValuesMasked` counts
+them) — the HARs stay as evidence of the walk, without the walk account's bearer token. `outside` lists what the comparison could not see and the harness does not reproduce (WebSocket subscriptions, the
 frontend's queued mutations) — carry it into the summary as "outside the script".
 
 ## 4. Schema
@@ -121,13 +123,14 @@ Read `summary.change` from `compare` and the schema result:
 - **`mechanical`** — go to §6.
 - **`needs-a-person`** — show each such difference in one line and ask the person **before** any PR: fix the
   mechanical part now and open the PR with the rest listed as "needs a person", or stop here and decide first. Their
-  answer, never yours. With no mechanical part there is nothing to fix: ask whether the sprint runs on the current
+  answer, never yours. `fix` refuses this case without `--person-approved`, and the gate refuses to open the PR unless
+  that yes is recorded — pass the flag only after the person said yes in chat. With no mechanical part there is nothing to fix: ask whether the sprint runs on the current
   script, and stop.
 
 ## 6. Fix the branch
 
 ```bash
-node "$pluginRoot/scripts/script-check.mjs" fix --sprint <NN-NN>
+node "$pluginRoot/scripts/script-check.mjs" fix --sprint <NN-NN> [--person-approved]
 ```
 
 It applies only the mechanical changes — `K6_Platform/load-tests/graphql/*.graphql` replaced by the page's document,
@@ -136,7 +139,9 @@ a top-level getVars key removed from `requests/*.js` when it is one complete lin
 (only `graphql/` and `requests/` may change: `.github/`, `pipeline/`, `Dockerfile*`, `docker-compose.yml`,
 `model.json` are refused before commit and push), commits with plain local git and pushes through `node "$VC_RUN"
 git-gh push origin loadtest/script-<sprint>`. **No PR yet.** `notApplied` lists what it left for a person — carry it
-into the summary. `nothing-to-fix` ⇒ every mechanical item was left for a person: handle as `needs-a-person` (§5).
+into the summary; an operation that also has a needs-a-person difference keeps its old document and is listed there.
+While the branch's PR is open or handed off, `fix` (with or without `--commit-only`) refuses: a new commit would reach
+the review unproven — `--fresh` starts a new debug gate on the branch. `nothing-to-fix` ⇒ every mechanical item was left for a person: handle as `needs-a-person` (§5).
 
 ## 7. The debug gate (at most three attempts)
 
@@ -146,7 +151,8 @@ node "$pluginRoot/scripts/script-check.mjs" gate            # run_in_background:
 
 Each attempt: schema-validates the changed documents → dispatches a `smoke` on the branch at the pushed sha
 (`--dump-requests`) → finds the run by its run-name, **discards** a run whose head_sha is not the checked sha (not
-counted; the next attempt dispatches at the branch's current head) → polls
+counted; the next attempt dispatches at the branch's current head, with the changed operations recomputed from its
+merge-base diff) → polls
 every 5 minutes → downloads the artifact and the log → judges. **PASS** = every group finished its pass, no
 product- or script-class error, no k6 exception, interrupted iteration or breached threshold, every changed
 operation called and answered without GraphQL errors;
@@ -154,11 +160,12 @@ environment-data errors do not fail it (the stand is prepared later, right befor
 `knowledge/error-classes.json` when present, else the gate's minimal fallback (its file header lists the rules).
 
 - `waiting-for-pr` — the debug run passed and the PR is open, with the CI run link, the per-operation table
-  (changed operations first: status, errors, response size, schema) and the schema result. Say **"waiting for PR #N;
+  (changed operations first: status, errors, response size from the smoke's `LOADTEST_RESP` lines, schema) and the schema result. Say **"waiting for PR #N;
   run /loadtest --resume after the review"** and stop the chain (`/loadtest`: `set script waiting-pr --pr N
   --pr-state OPEN`). Never merge it — `gh pr merge` is not in the bridge and must never be attempted; a person
   reviews and merges.
-- A stop while opening the PR (after a passed run) — run `gate` again: it retries the PR, never the debug run.
+- A stop while opening the PR (after a passed run) — run `gate` again: it retries the PR, never the debug run. A stop
+  for a missing approval (needs-a-person) — ask the person; after their yes, `gate --person-approved`.
 - `needs-fix` — no PR. Read the failed run's log (`attempts[-1].reasons`, `test-results/<runId>/log.txt` — its
   `LOADTEST_ERROR` lines name the operation and the error), fix the branch by editing only `graphql/` or
   `requests/`, then `fix --sprint <NN-NN> --commit-only --message "<what you changed>"` and `gate` again. A gate

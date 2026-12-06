@@ -13,6 +13,10 @@
 //   (g) another sprint: the old gate's attempts / PR are dropped and a fresh main smoke is dispatched (control: same sprint)
 //   (h) "group finished" = its own last dumpable class and no k6 exception (control: the passing log)
 //   (i) header notes name the header and same/different only — no value in compare.json (control: the note exists)
+//   (j) a discarded run (head_sha moved) does not count; the next attempt dispatches the new head with changedOps
+//       recomputed from its merge-base diff (control: b — one dispatch, no discard)
+//   (k) a schema failure of a changed document fails attempt 1 before any dispatch (control: b — a valid document dispatches)
+//   e also has a positive control: a branch touching only graphql/ is committed and pushed
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -37,7 +41,7 @@ function tempHarness() {
 }
 
 /** The bridge as CI would answer it, for one fixture log; every call is recorded. */
-function fakeBridge(root, { debugLog, prState = "OPEN", prCreateFailures = 0, git = null }) {
+function fakeBridge(root, { debugLog, prState = "OPEN", prCreateFailures = 0, git = null, movedHead = null }) {
   const calls = [];
   const runs = new Map();
   let nextId = 9000;
@@ -48,7 +52,8 @@ function fakeBridge(root, { debugLog, prState = "OPEN", prCreateFailures = 0, gi
     const key = args.slice(0, 3).join(" ");
     if (args[0] === "loadtest-dispatch") {
       const runId = at("--run-id");
-      runs.set(runId, { id: ++nextId, sha: at("--sha"), ref: at("--ref") });
+      // movedHead: the branch moved before CI checked it out, so the FIRST run reports another head_sha.
+      runs.set(runId, { id: ++nextId, sha: movedHead && runs.size === 0 ? movedHead : at("--sha"), ref: at("--ref") });
       return ok({ status: "dispatched", repo: REPO, ref: at("--ref"), sha: at("--sha"), profile: "smoke", runId, runName: `loadtest ${runId}` });
     }
     if (key === "gh run list") {
@@ -71,6 +76,7 @@ function fakeBridge(root, { debugLog, prState = "OPEN", prCreateFailures = 0, gi
       if (prCreateFailures-- > 0) return { code: 1, stdout: "", stderr: "HTTP 502: Bad Gateway (fake)" };
       return ok(`https://github.com/${REPO}/pull/42\n`);
     }
+    if (args[0] === "git-gh" && args[1] === "ls-remote") return ok(`${movedHead || sha("a")}\t${args[3]}\n`);
     if (args[0] === "git-gh") return ok("");
     if (key === "gh pr view") return ok({ state: prState, mergedAt: prState === "MERGED" ? "2026-12-05T10:00:00Z" : null, mergeCommit: prState === "MERGED" ? { oid: sha("d") } : null });
     return { code: 64, stdout: "", stderr: `the reference fake does not answer ${args.join(" ")}` };
@@ -191,7 +197,51 @@ export async function cases() {
     add("script-e", "a fix branch touching model.json is refused before commit and push",
       { refused: exp.e.refused, code: 3, mentions: true, commits: exp.e.commits, pushes: exp.e.pushes, mergeBase: exp.e.mergeBase },
       { refused: !!refusal, code: refusal ? refusal.code : null, mentions: !!refusal && refusal.message.includes(exp.e.mentions), commits: calls.filter((c) => c[0] === "git" && c[1] === "commit").length, pushes: calls.filter((c) => c[0] === "git-gh" && c[1] === "push").length, mergeBase: calls.some((c) => c[0] === "git" && c[1] === "merge-base") });
+
+    // Positive control: the same path with only graphql/ in the branch diff is committed and pushed.
+    const okCalls = [];
+    const okGit = (args) => {
+      okCalls.push(["git", ...args]);
+      if (args[0] === "diff" && args.includes("--name-only")) return { code: 0, stdout: "K6_Platform/load-tests/graphql/GetProduct.graphql\n", stderr: "" };
+      if (args[0] === "diff" && args.includes("--quiet")) return { code: 1, stdout: "", stderr: "" };
+      if (args.join(" ") === "rev-parse HEAD") return { code: 0, stdout: `${sha("e")}\n`, stderr: "" };
+      return { code: 0, stdout: `${sha("0")}\n`, stderr: "" };
+    };
+    let pushed = null;
+    try { pushed = commitAndPush(SPRINT, "reference", { git: okGit, vcRun: (args) => { okCalls.push(args); return { code: 0, stdout: "", stderr: "" }; } }); } catch { pushed = null; }
+    add("script-e-control", "control: a fix branch touching only graphql/ is committed and pushed",
+      { pushed: true, commits: 1, pushes: 1, sha: sha("e"), changedOps: ["GetProduct"] },
+      { pushed: !!pushed, commits: okCalls.filter((c) => c[0] === "git" && c[1] === "commit").length, pushes: okCalls.filter((c) => c[0] === "git-gh" && c[1] === "push").length, sha: pushed && pushed.sha, changedOps: pushed && pushed.changedOps });
   }
+
+  // (j) a discarded run does not count; the moved head is dispatched with recomputed changedOps
+  await withRoot(async (root) => {
+    seedFixedState(root);
+    const git = (args) => {
+      const a = args.join(" ");
+      if (a.startsWith("merge-base origin/main")) return { code: 0, stdout: `${sha("0")}\n`, stderr: "" };
+      if (a.startsWith("diff --name-only")) return { code: 0, stdout: "K6_Platform/load-tests/graphql/GetMe.graphql\nK6_Platform/load-tests/graphql/GetProduct.graphql\n", stderr: "" };
+      return { code: 1, stdout: "", stderr: "not in the fake" }; // git show → the working tree's document
+    };
+    const f = fakeBridge(root, { debugLog: "debug-pass.log", movedHead: sha("b"), git });
+    const r = await runGate({ deps: f.deps });
+    const s = readState(root).script;
+    add("script-j", "a discarded run does not count; the new head is dispatched with recomputed changedOps",
+      { status: exp.j.status, attempts: exp.j.attempts, dispatchedShas: exp.j.dispatchedShas.map((c) => sha(c)), changedOps: exp.j.changedOps },
+      { status: r.status, attempts: s.attempts.map((a) => [a.n, a.result]), dispatchedShas: f.calls.filter(isDispatch).map((a) => a[a.indexOf("--sha") + 1]), changedOps: s.changedOps });
+  });
+
+  // (k) a schema failure before dispatch is attempt 1
+  await withRoot(async (root) => {
+    seedFixedState(root);
+    writeFileSync(join(root, "K6_Platform", "load-tests", "graphql", "GetProduct.graphql"), "query GetProduct($id: String!, $storeId: String!) {\n  product(id: $id, storeId: $storeId) {\n    id\n    noSuchField\n  }\n}\n");
+    const f = fakeBridge(root, { debugLog: "debug-pass.log" });
+    const r = await runGate({ deps: f.deps });
+    const s = readState(root).script;
+    add("script-k", "a schema failure of a changed document fails attempt 1 before any dispatch",
+      { status: exp.k.status, dispatches: exp.k.dispatches, attempts: exp.k.attempts, schemaReason: true },
+      { status: r.status, dispatches: f.count(isDispatch), attempts: s.attempts.map((a) => [a.n, a.result]), schemaReason: /^schema: GetProduct: /.test((s.attempts[0].reasons || [])[0] || "") });
+  });
 
   // (f) the PR step failed once after a passed debug run
   await withRoot(async (root) => {

@@ -1,7 +1,11 @@
 smoke	Run test	2026-12-04T12:00:00.0000000Z LOADTEST_DUMP {"seq":1,"group":"Group1","op":"GetMe","operationName":"GetMe","variables":{},"headers":{"x-graphql-operation-type":"query"}}
+smoke	Run test	2026-12-04T12:00:00.0000000Z LOADTEST_RESP {"seq":1,"group":"Group1","op":"GetMe","status":200,"bytes":412,"hasErrors":false,"hasData":true}
 smoke	Run test	2026-12-04T12:00:01.0000000Z LOADTEST_DUMP {"seq":2,"group":"Group1","op":"GetMe","operationName":"GetMe","variables":{},"headers":{"x-graphql-operation-type":"query"}}
+smoke	Run test	2026-12-04T12:00:01.0000000Z LOADTEST_RESP {"seq":2,"group":"Group1","op":"GetMe","status":200,"bytes":412,"hasErrors":false,"hasData":true}
 smoke	Run test	2026-12-04T12:00:02.0000000Z LOADTEST_DUMP {"seq":3,"group":"Group1","op":"GetProduct","operationName":"GetProduct","variables":{"id":"p-777","storeId":"s1"},"headers":{"x-graphql-operation-type":"query"}}
+smoke	Run test	2026-12-04T12:00:02.0000000Z LOADTEST_RESP {"seq":3,"group":"Group1","op":"GetProduct","status":200,"bytes":1873,"hasErrors":false,"hasData":true}
 smoke	Run test	2026-12-04T12:00:03.0000000Z LOADTEST_DUMP {"seq":4,"group":"Group1","op":"AddItem","operationName":"AddItem","variables":{"command":{"productId":"p-777","quantity":1}},"headers":{"x-graphql-operation-type":"query"}}
+smoke	Run test	2026-12-04T12:00:03.0000000Z LOADTEST_RESP {"seq":4,"group":"Group1","op":"AddItem","status":200,"bytes":356,"hasErrors":true,"hasData":false}
 smoke	Run test	2026-12-04T12:00:03.5000000Z LOADTEST_ERROR {"kind":"graphql","op":"AddItem","group":"Group1","status":200,"transportError":null,"phase":"plateau","payload":"{}","body":"{}","codes":["PRODUCT_FFC_QTY"],"messages":["Product quantity is not available in the fulfillment center"]}
 smoke	Run test	2026-12-04T12:00:03.8000000Z time="2026-12-04T12:00:03Z" level=error msg="TypeError: Cannot read property 'id' of undefined\n\tat extractVariables (file:///load-tests/requests/AddItem.js:20:40(12))\n\tat Group1 (file:///load-tests/main.js:50:9(30))\n" executor=per-vu-iterations scenario=Group1 source=stacktrace
 smoke	Run test	2026-12-04T12:00:04.0000000Z k6 exit code: 0

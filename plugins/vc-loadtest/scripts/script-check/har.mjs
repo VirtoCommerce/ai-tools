@@ -10,7 +10,7 @@
 // subscriptions seen in the HAR, plus the two channels that never reach a HAR at all (the frontend's GraphQL
 // subscriptions over WebSocket frames and its queued mutations, which are batched in memory) — named always, so
 // the summary says what the comparison could not see. Pure except readHarFile.
-import { readFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parse } from "graphql";
 
@@ -147,4 +147,55 @@ export function readHarFile(path) {
     throw new Error(`${path} is not a complete HAR (${e.message}) — close the browser so the lane writes it, then save it again`);
   }
   return harRequests(har, { group: basename(path).replace(/\.har(\.json)?$/i, "") });
+}
+
+// ── after the comparison: the saved HAR keeps no session secret ──
+
+export const MASK = "********";
+const SECRET_HEADERS = ["authorization", "proxy-authorization", "cookie", "set-cookie"];
+const TOKEN_URL = /\/(connect|revoke)\/token\b/i;
+const TOKEN_FIELD = /("(?:access_token|refresh_token|id_token|token)"\s*:\s*")[^"]*(")/g;
+
+/**
+ * Mask, in place, what the walk account's session leaves in a HAR: authorization / cookie / set-cookie header values,
+ * the cookie lists, the /connect/token and /revoke/token request and response bodies, and any access / refresh / id
+ * token field in a response body. The GraphQL requests the comparison reads stay as they were. Returns the count.
+ */
+export function maskHar(har) {
+  let n = 0;
+  const maskHeaders = (list) => { for (const h of list || []) if (SECRET_HEADERS.includes(String(h.name || "").toLowerCase()) && h.value !== MASK) { h.value = MASK; n++; } };
+  const maskCookies = (list) => { for (const c of list || []) if (c.value !== MASK) { c.value = MASK; n++; } };
+  for (const e of (har && har.log && har.log.entries) || []) {
+    const req = e.request || {};
+    const res = e.response || {};
+    maskHeaders(req.headers);
+    maskHeaders(res.headers);
+    maskCookies(req.cookies);
+    maskCookies(res.cookies);
+    const content = res.content || {};
+    if (TOKEN_URL.test(String(req.url || ""))) {
+      if (req.postData) {
+        if (req.postData.text && req.postData.text !== MASK) { req.postData.text = MASK; n++; }
+        for (const p of req.postData.params || []) if (p.value !== MASK) { p.value = MASK; n++; }
+      }
+      if (content.text && content.text !== MASK) { content.text = MASK; n++; }
+    } else if (typeof content.text === "string" && TOKEN_FIELD.test(content.text)) {
+      content.text = content.text.replace(TOKEN_FIELD, `$1${MASK}$2`);
+      n++;
+    }
+    TOKEN_FIELD.lastIndex = 0;
+  }
+  return n;
+}
+
+/** Rewrite a saved walk HAR with maskHar applied (temp + rename). Returns the number of values masked. */
+export function maskHarFile(path) {
+  const har = JSON.parse(readFileSync(path, "utf8"));
+  const n = maskHar(har);
+  if (n) {
+    const tmp = `${path}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify(har));
+    renameSync(tmp, path);
+  }
+  return n;
 }

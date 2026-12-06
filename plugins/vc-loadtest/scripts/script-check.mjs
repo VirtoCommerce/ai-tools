@@ -5,8 +5,9 @@
 //   walk-plan [--group <G>]                per group: the steps and request classes to walk, the lane, the account
 //   compare [--har-dir <d>] [--dump-log <f>]  script vs walk → test-results/<checkId>/compare.json
 //   schema                                 the script's documents vs the stand's introspection → schema.json
-//   fix [--sprint NN-NN] [--commit-only] [--message <m>]   mechanical changes → loadtest/script-<sprint>, pushed
-//   gate [--resume] [--once]               the debug run → PR → "waiting for PR #N"; --resume checks the merge
+//   fix [--sprint NN-NN] [--commit-only] [--message <m>] [--person-approved] [--fresh]
+//                                          mechanical changes → loadtest/script-<sprint>, pushed
+//   gate [--resume] [--once] [--person-approved]               the debug run → PR → "waiting for PR #N"; --resume checks the merge
 //   verify-main                            refuse when main's graphql/ + requests/ differ from what was merged
 //
 // Every verb prints one JSON report (core.emit); a Stop becomes { status: "stopped" } and its exit code.
@@ -17,7 +18,7 @@ import { assertSmokeProfile, checkMainMatchesMerge, defaultGateDeps, lsTreeArgs,
 import { compareScriptToWalk } from "./script-check/diff.mjs";
 import { parseDumpLog, readScriptDocuments } from "./script-check/dump.mjs";
 import { runFix } from "./script-check/fix.mjs";
-import { readHarFile } from "./script-check/har.mjs";
+import { maskHarFile, readHarFile } from "./script-check/har.mjs";
 import { fetchIntrospection, validateDocuments } from "./script-check/schema.mjs";
 
 const LANE = "playwright-chrome";
@@ -98,8 +99,11 @@ function compare(root, flags) {
   const walk = {};
   const outside = [];
   const skipped = [];
-  for (const f of readdirSync(harDir).filter((x) => x.toLowerCase().endsWith(".har")).sort()) {
+  let masked = 0;
+  for (const f of readdirSync(harDir).filter((x) => /\.har(\.json)?$/i.test(x)).sort()) {
     const r = readHarFile(join(harDir, f));
+    // Read once, then no session secret stays on disk: the walk account's bearer token, cookies and token answers.
+    masked += maskHarFile(join(harDir, f));
     walk[r.group] = r.requests;
     outside.push(...r.outside);
     skipped.push(...r.skipped.map((x) => `${r.group}: ${x}`));
@@ -116,7 +120,7 @@ function compare(root, flags) {
     st.script.change = result.summary;
     st.script.compareNotes = result.differences.filter((d) => d.fixability === "note").map((d) => `${d.group}: ${d.message}`);
   }, root);
-  return { status: "ok", out, summary: result.summary, groups: result.groups, differences: result.differences.map(({ fix, ...d }) => d), notes: result.notes, outside: result.outside };
+  return { status: "ok", out, harValuesMasked: masked, summary: result.summary, groups: result.groups, differences: result.differences.map(({ fix, ...d }) => d), notes: result.notes, outside: result.outside };
 }
 
 async function schema(root) {
@@ -135,7 +139,7 @@ function fix(root, flags) {
   if (!sprint) throw new Stop("fix needs --sprint NN-NN (the branch is loadtest/script-<sprint>)", 3);
   const compareFile = join(checkDir(root, s), "compare.json");
   const cmp = flags.commitOnly ? null : readJson(compareFile);
-  return { ...runFix({ sprint, compare: cmp, commitOnly: !!flags.commitOnly, message: flags.message || null, root }) };
+  return { ...runFix({ sprint, compare: cmp, commitOnly: !!flags.commitOnly, message: flags.message || null, personApproved: !!flags.personApproved, fresh: !!flags.fresh, root }) };
 }
 
 function verifyMain(root) {
@@ -154,7 +158,7 @@ function verifyMain(root) {
 
 cli(async () => {
   const [verb, ...rest] = process.argv.slice(2);
-  const flags = parseFlags(rest, { bool: ["once", "fresh", "resume", "commit-only"] });
+  const flags = parseFlags(rest, { bool: ["once", "fresh", "resume", "commit-only", "person-approved"] });
   const root = outputRoot();
   switch (verb) {
     case "walk-plan": return emit(await walkPlan(root, flags));
@@ -163,7 +167,7 @@ cli(async () => {
     case "schema": return emit(await schema(root));
     case "fix": return emit(fix(root, flags));
     case "gate": {
-      const r = await runGate({ resume: !!flags.resume, once: !!flags.once, deps: defaultGateDeps(root) });
+      const r = await runGate({ resume: !!flags.resume, once: !!flags.once, personApproved: !!flags.personApproved, deps: defaultGateDeps(root) });
       return emit(r, r.status === "handoff" || r.status === "ask-a-person" ? 1 : 0);
     }
     case "verify-main": return emit(verifyMain(root));

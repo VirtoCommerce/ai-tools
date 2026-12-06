@@ -17,7 +17,8 @@
   "prBodyHas": [
    "https://github.com/RefOrg/harness/actions/runs/",
    "| **GetProduct** | yes |",
-   "environment-data 1"
+   "environment-data 1",
+   "| 1.8 kB |"
   ]
  },
  "c": {
@@ -76,5 +77,38 @@
   "state": "sent by the page only",
   "valueAnywhere": false,
   "secretValue": "walk-value-7f3a"
+ },
+ "j": {
+  "_item": "review 4+8: discard does not count; the moved head is dispatched with changedOps from its merge-base diff",
+  "status": "waiting-for-pr",
+  "attempts": [
+   [
+    1,
+    "discarded"
+   ],
+   [
+    1,
+    "pass"
+   ]
+  ],
+  "dispatchedShas": [
+   "a",
+   "b"
+  ],
+  "changedOps": [
+   "GetMe",
+   "GetProduct"
+  ]
+ },
+ "k": {
+  "_item": "review 8: a schema failure before dispatch counts as an attempt",
+  "status": "needs-fix",
+  "dispatches": 0,
+  "attempts": [
+   [
+    1,
+    "fail"
+   ]
+  ]
  }
 }

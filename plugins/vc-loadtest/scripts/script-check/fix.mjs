@@ -19,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { ALLOWED_PREFIXES, checkBranchDiff, SCRIPT_BRANCH_RE } from "../lib/branch-rules.mjs";
-import { harness, outputRoot, Stop, updateState, vcRun } from "../lib/core.mjs";
+import { harness, outputRoot, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { requestClassFile } from "./dump.mjs";
 
 export const branchFor = (sprint) => `loadtest/script-${sprint}`;
@@ -86,7 +86,19 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
   const notApplied = [];
   const docTexts = new Map();
   const mech = (compare.differences || []).filter((d) => d.fixability === "mechanical" && d.fix);
+  // An operation that also has a needs-a-person difference (a new or retyped variable) keeps its old document: a new
+  // document whose variables the request class cannot fill would only fail on the stand.
+  const personOps = new Map();
+  for (const d of compare.differences || []) if (d.fixability === "needs-a-person" && d.op && !personOps.has(d.op)) personOps.set(d.op, d.kind);
+  const droppedDoc = new Set();
   for (const d of mech) {
+    if (d.fix.type === "document" && personOps.has(d.fix.operationName)) {
+      if (!droppedDoc.has(d.fix.operationName)) {
+        droppedDoc.add(d.fix.operationName);
+        notApplied.push({ op: d.fix.operationName, kind: d.kind, reason: `the operation also has a needs-a-person difference (${personOps.get(d.fix.operationName)}) — its document changes together with that, by a person` });
+      }
+      continue;
+    }
     if (d.fix.type === "document") {
       const prev = docTexts.get(d.fix.operationName);
       if (prev !== undefined && prev !== d.fix.text) {
@@ -171,10 +183,18 @@ export function commitAndPush(sprint, message, deps) {
  * `fix`: plan → (nothing ⇒ stop, git untouched) → branch → apply → commit → push → state.script.
  * `commitOnly`: the agent edited the branch itself (a later debug attempt) — commit, push, record the new sha.
  */
-export function runFix({ sprint, compare = null, commitOnly = false, message = null, root = outputRoot(), deps = defaultFixDeps(root) }) {
+export function runFix({ sprint, compare = null, commitOnly = false, message = null, personApproved = false, fresh: restart = false, root = outputRoot(), deps = defaultFixDeps(root) }) {
   let plan = { edits: [], notApplied: [], changedOps: [] };
+  const before = readState(root).script || {};
+  // A push onto a branch whose PR is open (or handed off) would put an unproven commit into the review.
+  if (before.branch === branchFor(sprint) && ["waiting-for-pr", "handoff"].includes(before.phase) && !restart) {
+    throw new Stop(`${before.branch} is ${before.phase === "handoff" ? "handed to a person" : `under review (PR #${before.pr && before.pr.number})`} — a new commit there would skip the debug run; pass --fresh to start a new debug gate on it`, 3);
+  }
   if (!commitOnly) {
     if (!compare) throw new Stop("fix needs the comparison (compare.json) — run `script-check.mjs compare` first", 2);
+    if (compare.summary && compare.summary.change === "needs-a-person" && !personApproved && !before.personApproved) {
+      throw new Stop("the comparison has needs-a-person differences — show them to the person and ask; only after their yes re-run fix with --person-approved", 3);
+    }
     plan = planFix(compare, { root, deps });
     if (!plan.edits.length) return { status: "nothing-to-fix", notApplied: plan.notApplied };
   }
@@ -190,7 +210,9 @@ export function runFix({ sprint, compare = null, commitOnly = false, message = n
     // Another branch (a new sprint) is a new debug gate: its attempts, PR, hand-off and merge are not this one's.
     const fresh = prev.branch !== branch;
     const carried = { ...prev };
-    if (fresh) for (const k of ["attempts", "pr", "handoff", "mergeCommit", "mergedAt", "waitingFor", "returnTo"]) delete carried[k];
+    if (fresh) for (const k of ["attempts", "pr", "handoff", "mergeCommit", "mergedAt", "waitingFor", "returnTo", "personApproved", "personApprovedAt"]) delete carried[k];
+    else if (restart) for (const k of ["attempts", "pr", "handoff", "waitingFor"]) delete carried[k];
+    if (personApproved) { carried.personApproved = true; carried.personApprovedAt = new Date().toISOString(); }
     s.script = {
       ...carried,
       sprint,
@@ -199,7 +221,7 @@ export function runFix({ sprint, compare = null, commitOnly = false, message = n
       returnTo: carried.returnTo ?? returnTo,
       changedOps: [...new Set([...(fresh ? [] : prev.changedOps || []), ...plan.changedOps, ...pushed.changedOps])].sort(),
       notApplied: commitOnly && !fresh ? prev.notApplied || [] : plan.notApplied,
-      phase: !fresh && prev.phase === "debugging" ? "debugging" : "fixed",
+      phase: !fresh && !restart && prev.phase === "debugging" ? "debugging" : "fixed",
       fixedAt: new Date().toISOString(),
     };
   }, root);

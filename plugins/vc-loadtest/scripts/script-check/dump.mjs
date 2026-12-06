@@ -9,7 +9,8 @@
 // walk, per group in seq order, with the variables reduced to their SHAPE. The script's document per operation
 // comes from the harness's graphql/<operationName>.graphql (one file per operation; variants such as
 // AddOrUpdateCartShipment_Init share their base operation's file). `LOADTEST_ERROR {json}` lines are read the same
-// way (parseMarkedLines) for the debug gate.
+// way (parseMarkedLines) for the debug gate, and `LOADTEST_RESP {seq, group, op, status, bytes, hasErrors, hasData}`
+// (the answer to the dumped request with the same seq) is attached to its call as `resp`.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanHeaders, shapeOf } from "./har.mjs";
@@ -112,7 +113,14 @@ export function parseDumpLog(text) {
     });
   }
   for (const list of Object.values(groups)) list.sort((a, b) => a.seq - b.seq);
-  return { groups, unparsable, lines: items.length };
+  // LOADTEST_RESP (harness ≥ 570abbf): the answer to the dumped request with the same group + seq — status, body
+  // size, whether it carried GraphQL errors and data. No body. Attached to its call as `resp`.
+  const resp = parseMarkedLines(text, "LOADTEST_RESP");
+  for (const r of resp.items) {
+    const call = (groups[r.group || "unknown"] || []).find((c) => c.seq === Number(r.seq));
+    if (call) call.resp = { status: Number(r.status), bytes: Number(r.bytes), hasErrors: !!r.hasErrors, hasData: !!r.hasData };
+  }
+  return { groups, unparsable: unparsable + resp.unparsable, lines: items.length, respLines: resp.items.length };
 }
 
 /** The `LOADTEST_ERROR` lines of a log (spec §6: status, codes, messages, a short payload — no credentials). */
