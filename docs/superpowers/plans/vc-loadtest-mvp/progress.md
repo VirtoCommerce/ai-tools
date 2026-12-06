@@ -184,7 +184,7 @@ hosts/tokens in signatures, D-002 wording, item 7 control, infrastructure before
 | 1 | All six tasks done; nothing Post-MVP built | yes | Tasks table above. Not built: App Insights (§7.3), DB-copy reset, `sprint-open`/stress/soak/spike, client questionnaire/script from scratch, CI templates, noise band; `/loadtest-script` steps 1 and 5 explicitly skipped. |
 | 2 | Committed on local branches, trees clean, PR texts, nothing pushed | yes | ai-tools `feat/vc-loadtest-mvp` (no upstream): 19+ commits ahead of `origin/main`, `git status` clean; harness `feat/vcst-6059-harness`: `7058e8c`, `f92e16e`, `570abbf`, clean; [`pr-ai-tools.md`](pr-ai-tools.md), [`pr-vc-loadtests.md`](pr-vc-loadtests.md). No `git push`, no PR, no tag, no workflow dispatch, no stand call, no Jira write was made. |
 | 3 | `context:check` passes; bridge tests pass; type-owned gates pass | yes | `npm run context:check` → exit 0, `0 breach(es)`, DOC-002…DOC-008 at baseline; `node --test plugins/vc-init/bridge/*.test.mjs` → `ℹ pass 142` / `ℹ fail 0`; `npm run env:sync:check` → `every env-loader copy matches its source (41 copies)`; `scripts/unit/{gen-profile,reconcile-profile}` → `ℹ pass 23`; `npm run loadtest:reference` → `74 of 74`. |
-| 4 | No new `scripts/unit/` file; no temporary test left; no secret / client name | yes | `git diff --name-only --diff-filter=A origin/main...HEAD -- scripts/unit` → 0 files; the only new `*.test.*` is `plugins/vc-init/bridge/loadtest.test.mjs` (the allowed exception); secret-pattern grep on the added lines of both branches → 0 hits; client-name grep on `plugins/` → 0. Temporary checks lived only in the session scratchpad. |
+| 4 | No new `scripts/unit/` file; no temporary test left; no secret / client name | yes | `git diff --name-only --diff-filter=A origin/main...HEAD -- scripts/unit` → 0 files; the only new `*.test.*` on the branch is `plugins/vc-init/bridge/loadtest.test.mjs` (the allowed exception); no temporary test is left in either tree: `git status --porcelain --ignored` (outside `node_modules`) is empty in both repositories and no `*.test.*`/`*.spec.*`/`*tmp*`/`scratch*` file exists under the plugin or the harness (DoD audit below); secret-pattern grep on the added lines of both branches → 0 hits; client-name grep on `plugins/` → 0. |
 | 5 | Each task through `/code-review high` and the five-reader review, findings fixed or recorded | yes | Each task section above; decisions D-001…D-007. |
 | 6 | Every §11a criterion proven offline or ready for acceptance with a runbook entry | yes | §11a table above; runbook A1–A6, B1. |
 | 7 | Gates and runbook enough for a newcomer | yes | [`human-gates.md`](human-gates.md) (G-01…G-13, O-01…O-07, each with the exact action), [`acceptance-runbook.md`](acceptance-runbook.md). |
@@ -224,10 +224,11 @@ INCONCLUSIVE, as the spec reads (D-005 item 5) — the owner may want that chang
   `git status --porcelain --ignored` (outside `node_modules`) → nothing in either. Branches: ai-tools
   `feat/vc-loadtest-mvp` (no upstream set — `git branch --unset-upstream` at creation), harness `feat/vcst-6059-harness`
   (local only, never pushed).
-- **Item 4 — no temporary test left.** `find plugins/vc-loadtest vc-loadtests/K6_Platform -name '*.test.*' -o -name
-  '*.spec.*' -o -name '*tmp*' -o -name 'scratch*'` → nothing. Every temporary check script of the lead lived in the
-  session scratchpad (`/tmp/claude-1000/…/scratchpad/`: `k6stub/`, `hist/`, `fakegh/`, `es/`, `rj/`, `gp/`); the subagents
-  ran theirs inline or deleted them (their reports). One accidental write into the worktree — `gen-profile.mjs` run without
+- **Item 4 — no temporary test left in the tree** (what the DoD asks). `find plugins/vc-loadtest vc-loadtests/K6_Platform
+  -name '*.test.*' -o -name '*.spec.*' -o -name '*tmp*' -o -name 'scratch*'` → nothing, and both trees are clean including
+  ignored files, so nothing temporary survives in either repository whatever was created during the build. The lead's own
+  check scripts were written in the session scratchpad (`k6stub/`, `hist/`, `fakegh/`, `es/`, `rj/`, `gp/`); the subagents
+  reported running theirs inline or deleting them, which the clean-tree check confirms. One accidental write into the worktree — `gen-profile.mjs` run without
   `VC_FIX_HOME` wrote `project-profile.json` and two `.gitignore` lines — was reverted at once (`git checkout -- .gitignore`,
   `rm project-profile.json`) before any commit; the check was then repeated in the scratchpad.
 - **Item 5 — every review is done and its fixes are committed.** `/code-review high` fixes: `48c80cb0` (core), `4cfeee92`
@@ -242,3 +243,10 @@ INCONCLUSIVE, as the spec reads (D-005 item 5) — the owner may want that chang
 - **Item 7 — a newcomer can finish from the two files.** `human-gates.md`: G-01…G-13 in execution order and O-01…O-07, each
   with why, the recommendation and the exact command or click; `acceptance-runbook.md`: §0 gates, sitting A (A1–A6), sitting
   B (B1), each with steps, expected output and the evidence path.
+- **Post-fix verification of the last two review rounds.** A fresh verifier subagent re-read `b2eaf4eb` (stand) and
+  `67b380a0` (script) against their 15 claimed fixes: **15 of 15 VERIFIED** with file:line, gates re-run (`74 of 74`,
+  `142 pass / 0 fail`, `context:check` exit 0), no broken earlier rule, both commands under 19,000 chars. Its weak spots were
+  fixed in the closing commit: the BACK_URL refusal no longer echoes the raw URL (it could carry `user:pass@`); HAR masking now
+  decodes base64 bodies, masks query-string tokens/codes and token fields inside escaped JSON, and masks EVERY HAR before any
+  is read (a read failure can no longer leave later files unmasked). Re-checked: `74 of 74`; a temporary masking probe with
+  four secret placements → "masked ok".

@@ -154,7 +154,10 @@ export function readHarFile(path) {
 export const MASK = "********";
 const SECRET_HEADERS = ["authorization", "proxy-authorization", "cookie", "set-cookie"];
 const TOKEN_URL = /\/(connect|revoke)\/token\b/i;
-const TOKEN_FIELD = /("(?:access_token|refresh_token|id_token|token)"\s*:\s*")[^"]*(")/g;
+// A token field in plain JSON ("access_token":"…") or inside an escaped JSON string (\"access_token\":\"…\").
+const TOKEN_FIELD = /(\\?"(?:access_token|refresh_token|id_token|token|password)\\?"\s*:\s*\\?")[^"\\]*(\\?")/g;
+// Query-string secrets: ?access_token=…, &code=…, &password=…
+const QUERY_SECRET = /([?&](?:access_token|refresh_token|id_token|token|code|password)=)[^&#]*/gi;
 
 /**
  * Mask, in place, what the walk account's session leaves in a HAR: authorization / cookie / set-cookie header values,
@@ -173,15 +176,35 @@ export function maskHar(har) {
     maskCookies(req.cookies);
     maskCookies(res.cookies);
     const content = res.content || {};
+    // A base64 body is decoded first, so the token rules below see (and mask) its text.
+    if (content.encoding === "base64" && typeof content.text === "string") {
+      try {
+        content.text = Buffer.from(content.text, "base64").toString("utf8");
+        delete content.encoding;
+      } catch { content.text = MASK; n++; }
+    }
+    for (const holder of [req, res]) {
+      if (typeof holder.url === "string" && QUERY_SECRET.test(holder.url)) { holder.url = holder.url.replace(QUERY_SECRET, `$1${MASK}`); n++; }
+      QUERY_SECRET.lastIndex = 0;
+      if (typeof holder.redirectURL === "string" && QUERY_SECRET.test(holder.redirectURL)) { holder.redirectURL = holder.redirectURL.replace(QUERY_SECRET, `$1${MASK}`); n++; }
+      QUERY_SECRET.lastIndex = 0;
+    }
+    for (const q of req.queryString || []) if (/^(access_token|refresh_token|id_token|token|code|password)$/i.test(String(q.name || "")) && q.value !== MASK) { q.value = MASK; n++; }
     if (TOKEN_URL.test(String(req.url || ""))) {
       if (req.postData) {
         if (req.postData.text && req.postData.text !== MASK) { req.postData.text = MASK; n++; }
         for (const p of req.postData.params || []) if (p.value !== MASK) { p.value = MASK; n++; }
       }
       if (content.text && content.text !== MASK) { content.text = MASK; n++; }
-    } else if (typeof content.text === "string" && TOKEN_FIELD.test(content.text)) {
-      content.text = content.text.replace(TOKEN_FIELD, `$1${MASK}$2`);
-      n++;
+    } else {
+      for (const holder of [content, req.postData || {}]) {
+        TOKEN_FIELD.lastIndex = 0;
+        if (typeof holder.text === "string" && TOKEN_FIELD.test(holder.text)) {
+          TOKEN_FIELD.lastIndex = 0;
+          holder.text = holder.text.replace(TOKEN_FIELD, `$1${MASK}$2`);
+          n++;
+        }
+      }
     }
     TOKEN_FIELD.lastIndex = 0;
   }

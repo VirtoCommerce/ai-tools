@@ -674,7 +674,8 @@ async function main() {
   // The pin is a host: an explicit port (even 443) is another endpoint than the one the operator trusted.
   const explicitPort = /^[a-z][a-z0-9+.-]*:\/\/(?:[^/@]*@)?(?:\[[^\]]*\]|[^/:?#]*):\d*(?:[/?#]|$)/i.test(String(process.env.BACK_URL).trim());
   if (back.protocol !== "https:" || explicitPort || back.port !== "" || back.hostname.toLowerCase() !== String(pins.host).toLowerCase()) {
-    fail(`BACK_URL of env ${testEnv} is ${String(process.env.BACK_URL).trim()}, not https on the pinned host ${pins.host} without a port — refused`, EX.REFUSED);
+    // Only scheme, host and whether a port was given — never the raw URL (it could carry user:pass@).
+    fail(`BACK_URL of env ${testEnv} is ${back.protocol}//${back.hostname}${explicitPort ? " with an explicit port" : ""}, not https on the pinned host ${pins.host} without a port — refused`, EX.REFUSED);
   }
   const defaultOut = verb === "check" ? DEFAULT_STAND : `${DEFAULT_STATE}/${verb}.json`;
   const outRel = flags["--out"] || defaultOut;

@@ -100,10 +100,16 @@ function compare(root, flags) {
   const outside = [];
   const skipped = [];
   let masked = 0;
-  for (const f of readdirSync(harDir).filter((x) => /\.har(\.json)?$/i.test(x)).sort()) {
+  const harFiles = readdirSync(harDir).filter((x) => /\.har(\.json)?$/i.test(x)).sort();
+  // Mask EVERY file first, so a HAR that fails to read below never leaves the others holding the walk account's
+  // bearer token, cookies or token answers; the comparison then reads the masked files (it uses no secret).
+  const maskErrors = [];
+  for (const f of harFiles) {
+    try { masked += maskHarFile(join(harDir, f)); } catch (e) { maskErrors.push(`${f}: ${e.message}`); }
+  }
+  if (maskErrors.length) throw new Stop(`could not mask ${maskErrors.join("; ")} — delete those HAR files by hand (they may hold session secrets)`, 1);
+  for (const f of harFiles) {
     const r = readHarFile(join(harDir, f));
-    // Read once, then no session secret stays on disk: the walk account's bearer token, cookies and token answers.
-    masked += maskHarFile(join(harDir, f));
     walk[r.group] = r.requests;
     outside.push(...r.outside);
     skipped.push(...r.skipped.map((x) => `${r.group}: ${x}`));
