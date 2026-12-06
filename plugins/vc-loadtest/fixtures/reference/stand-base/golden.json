@@ -1,0 +1,13 @@
+{
+  "_fixture": "synthetic — the golden Inventory snapshot of the fixture stand. The reference builds the golden ZIP from it (entry VirtoCommerce.Inventory.json, { FulfillmentCenters, Inventories }); the mock stand starts with this stock and applies it on an Inventory import.",
+  "fulfillmentCenters": [{ "id": "ffc-main", "name": "Fixture main" }, { "id": "ffc-extra", "name": "Fixture extra" }],
+  "inventories": [
+    { "_fixture": "synthetic", "productId": "P1", "fulfillmentCenterId": "ffc-main", "inStockQuantity": 10 },
+    { "_fixture": "synthetic", "productId": "P1", "fulfillmentCenterId": "ffc-extra", "inStockQuantity": 5 },
+    { "_fixture": "synthetic", "productId": "P2", "fulfillmentCenterId": "ffc-main", "inStockQuantity": 8 },
+    { "_fixture": "synthetic", "productId": "P3", "fulfillmentCenterId": "ffc-main", "inStockQuantity": 20 },
+    { "_fixture": "synthetic", "productId": "P4", "fulfillmentCenterId": "ffc-main", "inStockQuantity": 30 },
+    { "_fixture": "synthetic", "productId": "P5", "fulfillmentCenterId": "ffc-main", "inStockQuantity": 12 },
+    { "_fixture": "synthetic", "productId": "P5", "fulfillmentCenterId": "ffc-extra", "inStockQuantity": 4 }
+  ]
+}

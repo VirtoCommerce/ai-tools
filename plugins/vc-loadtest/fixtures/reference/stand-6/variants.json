@@ -1,0 +1,49 @@
+{
+  "_fixture": "synthetic — §11a item 6: the cleanup permission holds. Every variant starts from stand-base/ plus the leftover Group3 orders of stand-2c/variants.json `dirty`; `model` overrides model.json; `ignoreCustomerIdsFilter` makes the mock's order search return every order of the store (a filter that did not hold). `ordersLeft` counts every order on the mock stand after the run (3 of Group4 + 4 of Group3 at the start).",
+  "ordersFrom": "stand-2c/dirty",
+  "variants": {
+    "over-limit": {
+      "_fixture": "synthetic",
+      "title": "unattended: more orders than cleanup.maxOrders",
+      "model": { "cleanup": { "maxOrders": 2 } },
+      "attended": false,
+      "expected": { "decision": "NO-GO", "reason": "CLEANUP_OVER_LIMIT", "mutatingCalls": 0, "ordersLeft": 7 }
+    },
+    "outside-group3": {
+      "_fixture": "synthetic",
+      "title": "unattended: orders of accounts outside Group3",
+      "ignoreCustomerIdsFilter": true,
+      "attended": false,
+      "expected": { "decision": "NO-GO", "reason": "CLEANUP_NOT_ALLOWED", "mutatingCalls": 0, "ordersLeft": 7 }
+    },
+    "outside-group3-approved": {
+      "_fixture": "synthetic",
+      "title": "attended, a person approved all 7: orders outside Group3 are still never deleted",
+      "ignoreCustomerIdsFilter": true,
+      "attended": true,
+      "approvedOrders": 7,
+      "expected": { "decision": "NO-GO", "reason": "CLEANUP_NOT_ALLOWED", "mutatingCalls": 0, "ordersLeft": 7 }
+    },
+    "over-limit-attended": {
+      "_fixture": "synthetic",
+      "title": "attended: more orders than cleanup.maxOrders is a one-line question, nothing deleted",
+      "model": { "cleanup": { "maxOrders": 2 } },
+      "attended": true,
+      "expected": { "status": "ask", "mutatingCalls": 0, "ordersLeft": 7 }
+    },
+    "over-limit-approved": {
+      "_fixture": "synthetic",
+      "title": "paired control: attended, over the limit, a person approved exactly 4 — deleted under the chat yes",
+      "model": { "cleanup": { "maxOrders": 2 } },
+      "attended": true,
+      "approvedOrders": 4,
+      "expected": { "decision": "GO", "deleted": 4, "permission": "chat", "mutatingCallsAtLeast": 4, "ordersLeft": 3 }
+    },
+    "control": {
+      "_fixture": "synthetic",
+      "title": "paired control: unattended, within the permission",
+      "attended": false,
+      "expected": { "decision": "GO", "deleted": 4, "permission": "cleanup.allow", "mutatingCallsAtLeast": 4, "ordersLeft": 3 }
+    }
+  }
+}

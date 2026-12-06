@@ -1,0 +1,46 @@
+{
+  "_fixture": "synthetic — the CLEAN mock stand the reference cases start from (no Group3 order, every Group4 account has one, stock equal to golden.json). Ids, names, quantities and passwords are invented; the passwords are fixture strings, not secrets.",
+  "adminLogin": "fixture-admin",
+  "adminPassword": "fixture-admin-password",
+  "accountPassword": "fixture-account-password",
+  "systemInfo": { "_fixture": "synthetic", "platformVersion": "3.0.0-fixture", "installedModules": [{ "id": "VirtoCommerce.Orders", "version": "3.0.0-fixture" }, { "id": "VirtoCommerce.Inventory", "version": "3.0.0-fixture" }] },
+  "settings": { "Order.AdjustInventory": true, "Cart.EnableDeleteObsoleteCarts": false },
+  "store": { "id": "fixture-store", "mainFulfillmentCenterId": "ffc-main" },
+  "users": [
+    { "id": "u-1", "userName": "FixtureAccount1@example.test" },
+    { "id": "u-2", "userName": "FixtureAccount2@example.test" },
+    { "id": "u-3", "userName": "FixtureAccount3@example.test" },
+    { "id": "u-4", "userName": "FixtureAccount4@example.test" },
+    { "id": "u-5", "userName": "FixtureAccount5@example.test" },
+    { "id": "u-6", "userName": "FixtureAccount6@example.test" },
+    { "id": "u-7", "userName": "FixtureAccount7@example.test" },
+    { "id": "u-8", "userName": "FixtureAccount8@example.test" },
+    { "id": "u-11", "userName": "FixtureAccount11@example.test" },
+    { "id": "u-12", "userName": "FixtureAccount12@example.test" },
+    { "id": "u-13", "userName": "FixtureAccount13@example.test" },
+    { "id": "u-21", "userName": "FixtureAccount21@example.test" },
+    { "id": "u-22", "userName": "FixtureAccount22@example.test" },
+    { "id": "u-23", "userName": "FixtureAccount23@example.test" },
+    { "id": "u-24", "userName": "FixtureAccount24@example.test" },
+    { "id": "u-25", "userName": "FixtureAccount25@example.test" },
+    { "id": "u-26", "userName": "FixtureAccount26@example.test" },
+    { "id": "u-admin", "userName": "fixture-admin" }
+  ],
+  "products": [
+    { "_fixture": "synthetic", "id": "P1", "name": "hex bolt M6", "trackInventory": true },
+    { "_fixture": "synthetic", "id": "P2", "name": "steel flange", "trackInventory": true },
+    { "_fixture": "synthetic", "id": "P3", "name": "laser printer", "trackInventory": true },
+    { "_fixture": "synthetic", "id": "P4", "name": "paper box", "trackInventory": true },
+    { "_fixture": "synthetic", "id": "P5", "name": "beer crate", "trackInventory": true },
+    { "_fixture": "synthetic", "id": "P6", "name": "gift card", "trackInventory": false }
+  ],
+  "orders": [
+    { "_fixture": "synthetic", "id": "o-g4-11", "number": "FX-0011", "storeId": "fixture-store", "customer": 11, "items": [{ "productId": "P4", "quantity": 1 }] },
+    { "_fixture": "synthetic", "id": "o-g4-12", "number": "FX-0012", "storeId": "fixture-store", "customer": 12, "items": [{ "productId": "P4", "quantity": 1 }] },
+    { "_fixture": "synthetic", "id": "o-g4-13", "number": "FX-0013", "storeId": "fixture-store", "customer": 13, "items": [{ "productId": "P5", "quantity": 1 }] }
+  ],
+  "carts": [
+    { "_fixture": "synthetic", "id": "c-1", "customer": 1, "storeId": "fixture-store", "type": null, "items": ["li-1", "li-2"] },
+    { "_fixture": "synthetic", "id": "c-2w", "customer": 2, "storeId": "fixture-store", "type": "Wishlist", "items": ["li-3"] }
+  ]
+}

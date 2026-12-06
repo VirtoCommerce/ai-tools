@@ -1,0 +1,37 @@
+{
+  "_fixture": "synthetic — a test load model for the /loadtest-stand reference cases (§11a items 2c, 6). Every name and number here is invented; never copy any of it into the harness's model.json.",
+  "schemaVersion": 1,
+  "sprint": "sprint-closed",
+  "environment": {
+    "_fixture": "synthetic",
+    "name": "fixture-stand",
+    "storeId": "fixture-store",
+    "cultureName": "en-US",
+    "currencyCode": "USD",
+    "catalogId": "fixture-catalog"
+  },
+  "data": { "_fixture": "synthetic", "keywords": ["bolt", "flange", "printer", "paper", "beer"] },
+  "groups": {
+    "Group1": { "_fixture": "synthetic", "title": "Search products", "share": 25, "accounts": { "prefix": "FixtureAccount", "domain": "example.test", "from": 1, "to": 4 }, "orders": "none" },
+    "Group2": { "_fixture": "synthetic", "title": "Catalog browsing", "share": 20, "accounts": { "prefix": "FixtureAccount", "domain": "example.test", "from": 5, "to": 8 }, "orders": "none" },
+    "Group3": { "_fixture": "synthetic", "title": "Create order", "share": 50, "accounts": { "prefix": "FixtureAccount", "domain": "example.test", "from": 21, "to": 26 }, "orders": "creates" },
+    "Group4": { "_fixture": "synthetic", "title": "Reorder", "share": 5, "accounts": { "prefix": "FixtureAccount", "domain": "example.test", "from": 11, "to": 13 }, "orders": "reads" }
+  },
+  "profiles": {
+    "smoke": { "executor": "per-vu-iterations", "vusPerGroup": 1, "iterations": 1, "debug": true },
+    "sprint-closed": { "_fixture": "synthetic", "executor": "ramping-vus", "totalVus": 4, "rampUp": "1m", "plateau": "2m", "rampDown": "1m", "debug": false }
+  },
+  "stand": {
+    "_fixture": "synthetic — stockFloor stays null as in the harness: the golden ZIP is the stock source in these cases",
+    "stockFloor": null,
+    "stockSafety": 3,
+    "stockTarget": null,
+    "keepOrdersOf": "Group4",
+    "deleteOrdersOf": "Group3"
+  },
+  "cleanup": {
+    "_fixture": "synthetic — a standing permission written for the fixture stand; a variant overrides it",
+    "allow": { "environment": "fixture-stand", "store": "fixture-store", "accounts": { "prefix": "FixtureAccount", "domain": "example.test", "from": 21, "to": 26 } },
+    "maxOrders": 10
+  }
+}

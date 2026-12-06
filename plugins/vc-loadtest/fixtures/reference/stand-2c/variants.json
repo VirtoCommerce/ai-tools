@@ -1,0 +1,34 @@
+{
+  "_fixture": "synthetic — §11a item 2 (third bullet): mock-stand variants applied on stand-base/. `setStock` is the stand's stock after the leftover orders took it (absolute, per warehouse); `addOrders` items carry the warehouse the reservation came from, where a deletion returns the stock.",
+  "variants": {
+    "dirty": {
+      "_fixture": "synthetic",
+      "title": "stock of several products zeroed and Group3 orders left over",
+      "addOrders": [
+        { "id": "o-g3-21", "number": "FX-0021", "storeId": "fixture-store", "customer": 21, "items": [{ "productId": "P1", "quantity": 10, "fulfillmentCenterId": "ffc-main" }] },
+        { "id": "o-g3-22", "number": "FX-0022", "storeId": "fixture-store", "customer": 22, "items": [{ "productId": "P1", "quantity": 5, "fulfillmentCenterId": "ffc-extra" }, { "productId": "P2", "quantity": 8, "fulfillmentCenterId": "ffc-main" }] },
+        { "id": "o-g3-23", "number": "FX-0023", "storeId": "fixture-store", "customer": 23, "items": [{ "productId": "P3", "quantity": 4, "fulfillmentCenterId": "ffc-main" }] },
+        { "id": "o-g3-24", "number": "FX-0024", "storeId": "fixture-store", "customer": 24, "items": [{ "productId": "P6", "quantity": 1 }] }
+      ],
+      "setStock": [
+        { "productId": "P1", "fulfillmentCenterId": "ffc-main", "inStockQuantity": 0 },
+        { "productId": "P1", "fulfillmentCenterId": "ffc-extra", "inStockQuantity": 0 },
+        { "productId": "P2", "fulfillmentCenterId": "ffc-main", "inStockQuantity": 0 },
+        { "productId": "P3", "fulfillmentCenterId": "ffc-main", "inStockQuantity": 16 }
+      ],
+      "addCarts": [{ "id": "c-21", "customer": 21, "storeId": "fixture-store", "type": null, "items": ["li-21"] }],
+      "expected": { "first": "NO-GO", "mustInclude": ["ORDERS_LEFT", "STOCK_EMPTY"], "afterFixes": "GO", "sampledStockEqualsGolden": true }
+    },
+    "clean": {
+      "_fixture": "synthetic",
+      "title": "paired control: a clean stand",
+      "expected": { "first": "GO", "fixes": [] }
+    },
+    "group4-missing": {
+      "_fixture": "synthetic",
+      "title": "a Group4 account with no order",
+      "removeOrders": ["o-g4-13"],
+      "expected": { "first": "NO-GO", "mustInclude": ["GROUP4_NO_ORDERS"], "afterFixes": "NO-GO", "stillInclude": ["GROUP4_NO_ORDERS"] }
+    }
+  }
+}
