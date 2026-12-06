@@ -1,0 +1,1 @@
+{ "_fixture": "synthetic", "schemaVersion": 1, "kind": "vc-loadtest-stand", "environment": "vcptcore-loadtest", "checkedAt": "2026-12-05T23:50:00Z", "decision": "GO", "reasons": [], "resetId": "api-inv-1a2b3c4d-v1", "rulesVersion": 1, "golden": { "name": "inventory-golden.zip", "sha256": "1a2b3c4d" } }

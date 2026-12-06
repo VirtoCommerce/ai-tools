@@ -171,6 +171,7 @@
     "docs:index:check": "node scripts/maintenance/gen-doc-indexes.mjs --check",
     "vc-test:design": "node scripts/maintenance/build-vc-test-design.mjs",
     "vc-test:design:check": "node scripts/maintenance/build-vc-test-design.mjs --check",
+    "loadtest:reference": "node plugins/vc-loadtest/scripts/reference-check.mjs",
     "checklists:count": "node scripts/maintenance/count-checklists.mjs",
     "sitemap:refresh": "node scripts/maintenance/refresh-sitemap.mjs",
     "sitemap:check": "node scripts/maintenance/refresh-sitemap.mjs --check",

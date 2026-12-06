@@ -1,0 +1,16 @@
+{
+  "_fixture": "synthetic — the step environment and results folder write-run-json.mjs reads, not a real run",
+  "env": {
+    "RUN_ID": "lt-smoke-fixture-0001",
+    "K6_EXIT": "99",
+    "K6_IMAGE_NAME": "k6-elasticsearch-v1.3.0-es0.3.0.tar",
+    "IMAGE_SHA256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "K6_VERSION_TEXT": "k6 v1.3.0 (go1.24, linux/amd64)\nExtensions:\n  github.com/elastic/xk6-output-elasticsearch v0.3.0, output-elasticsearch [output]",
+    "PROFILE_INPUT": "smoke",
+    "GITHUB_RUN_ID": "1",
+    "GITHUB_SHA": "0123456789abcdef0123456789abcdef01234567",
+    "STARTED_AT": "2026-12-06T00:00:00Z"
+  },
+  "summary": { "schemaVersion": 1, "kind": "vc-loadtest-summary", "profile": "smoke", "profileVersion": "5955c5cf", "modelVersion": "447ef39c", "thresholdFactor": 0.0001, "metrics": { "http_reqs{proto:HTTP/2.0}": { "values": { "count": 120 } }, "http_reqs{proto:HTTP/1.1}": { "values": { "count": 0 } } } },
+  "systeminfo": { "platformVersion": "3.1071.0", "modules": [{ "id": "VirtoCommerce.Orders", "version": "3.1024.0" }] }
+}

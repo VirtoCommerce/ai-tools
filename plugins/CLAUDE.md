@@ -50,3 +50,12 @@ Depends on nothing; installs disabled. [`vc-frontend/README.md`](vc-frontend/REA
 - **Its skills write into the customer's repo, never this one.** `fork-map.json`, the `upstream-merges/<date>-<slug>.md` log and `*.upstream.test.ts` land in the fork; `mf-new-plugin` edits the module repo and never commits. A change here is a prompt or script change — no fixture, test or output for it is committed in this repo.
 - **No footprint in the fork's manifest.** `visual/setup.mjs` installs Playwright, pixelmatch and pngjs into the fork's `node_modules/.cache/`, never its `package.json`, and the plugin has no `package.json` of its own — keep both true.
 - **The "can make mistakes" warning** is in the README, `plugin.json` and the `marketplace.json` entry; keep all three.
+
+## `vc-loadtest` — load testing (MVP, not in the catalog until accepted)
+
+Depends on vc-init ≥ 0.12.0 and vc-secrets; [`vc-loadtest/README.md`](vc-loadtest/README.md) is normative. What bites:
+
+- **Its writes go through vc-init's three `loadtest-*` bridge tools** (`plugins/vc-init/bridge/allowlist.mjs` `LOADTEST_TOOLS`): a new verb or flag in `scripts/tools/*.mjs` needs the same change in vc-init's table and a vc-init release, or the bridge refuses it.
+- **The working folder is the harness clone**, not this repo; the harness's `model.json` is the one source of groups, profiles and thresholds — never a copy of it here.
+- **The env loader copy** is in `env:sync`'s list (`scripts/maintenance/sync-env-loader.mjs`) like the other plugins'.
+- **No committed tests**: `npm run loadtest:reference` re-proves the judge on fixtures (decision D-002); temporary tests otherwise.

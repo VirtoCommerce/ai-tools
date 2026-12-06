@@ -1,0 +1,74 @@
+#!/usr/bin/env node
+// scripts/tools/dispatch.mjs — the `loadtest-dispatch` bridge tool (spec §2.4, §3, §6).
+//
+//   node "$VC_RUN" loadtest-dispatch run --profile <p> --run-id <id> --ref <main|loadtest/script-NN-NN> --sha <40 hex>
+//        [--threshold-factor <0..1>] [--dump-requests]
+//   node "$VC_RUN" loadtest-dispatch export-es --run-id <id>
+//
+// workflow_dispatch to the PINNED repository and the PINNED workflow of the verb only (VC_LOADTEST_PINS: repo,
+// workflows.run, workflows["export-es"]). Before a run it checks, at one sha:
+//   - the ref's head IS the sha the caller checked (the plugin discards a smoke whose head_sha differs, §3);
+//   - a ref other than main changes only load-tests/graphql/ and load-tests/requests/ (lib/branch-rules.mjs);
+//   - the profile exists in model.json AT THAT SHA ("sprint" = model.sprint); an unknown one is refused.
+// The GitHub token arrives as GH_TOKEN from the bridge; this script runs `gh` with it and prints one JSON line.
+import { spawnSync } from "node:child_process";
+import { checkBranchDiff } from "../lib/branch-rules.mjs";
+import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
+
+const pins = requirePins("loadtest-dispatch");
+const { verb, flags } = parseArgs(process.argv.slice(2), ["--dump-requests", "--json"]);
+const repo = pins.repo;
+
+function gh(args) {
+  const r = spawnSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) fail(`gh ${args.slice(0, 2).join(" ")} failed: ${(r.stderr || "").trim().split("\n").pop()}`);
+  return r.stdout;
+}
+const ghJson = (path) => JSON.parse(gh(["api", path]));
+
+function dispatch(workflow, ref, inputs) {
+  const args = ["workflow", "run", workflow, "-R", repo, "--ref", ref];
+  for (const [k, v] of Object.entries(inputs)) if (v !== undefined && v !== null && v !== "") args.push("-f", `${k}=${v}`);
+  gh(args);
+}
+
+if (verb === "run") {
+  const workflow = pins.workflows?.run;
+  if (!workflow) fail("the trusted task pins no run workflow (workflow.run) — re-run /loadtest-init", EX.SETUP);
+  const ref = flags["--ref"];
+  const sha = flags["--sha"];
+  const head = ghJson(`repos/${repo}/commits/${ref}`).sha;
+  if (head !== sha) fail(`${ref} is at ${head}, not at the checked ${sha} — check the branch again and dispatch that sha`, EX.REFUSED, { head });
+  if (ref !== "main") {
+    const cmp = ghJson(`repos/${repo}/compare/main...${sha}`);
+    const refusal = checkBranchDiff(cmp.files || []);
+    if (refusal) fail(refusal, EX.REFUSED);
+  }
+  let model;
+  try {
+    const file = ghJson(`repos/${repo}/contents/K6_Platform/load-tests/model.json?ref=${sha}`);
+    model = JSON.parse(Buffer.from(file.content, "base64").toString("utf8"));
+  } catch (e) {
+    fail(`cannot read model.json at ${sha}: ${e.message}`, EX.REFUSED);
+  }
+  const wanted = flags["--profile"] === "sprint" ? model.sprint : flags["--profile"];
+  if (!wanted || !Object.prototype.hasOwnProperty.call(model.profiles || {}, wanted)) {
+    fail(`profile ${JSON.stringify(flags["--profile"])} is not in model.json at ${sha} (known: ${Object.keys(model.profiles || {}).join(", ")})`, EX.REFUSED);
+  }
+  if (flags["--threshold-factor"] && wanted !== "smoke") fail("--threshold-factor is allowed only for the smoke profile", EX.REFUSED);
+  if (flags["--dump-requests"] && wanted !== "smoke") fail("--dump-requests is allowed only for the smoke profile (a full run logs only errors, spec §6)", EX.REFUSED);
+  dispatch(workflow, ref, {
+    profile: wanted,
+    runId: flags["--run-id"],
+    thresholdFactor: flags["--threshold-factor"],
+    dumpRequests: flags["--dump-requests"] ? "true" : undefined,
+  });
+  out({ status: "dispatched", repo, workflow, ref, sha, profile: wanted, runId: flags["--run-id"], runName: `loadtest ${flags["--run-id"]}` });
+} else if (verb === "export-es") {
+  const workflow = pins.workflows?.["export-es"];
+  if (!workflow) fail("the trusted task pins no export workflow (workflow.export-es) — re-run /loadtest-init", EX.SETUP);
+  dispatch(workflow, "main", { runId: flags["--run-id"], indexPrefix: flags["--index-prefix"] });
+  out({ status: "dispatched", repo, workflow, ref: "main", runId: flags["--run-id"], runName: `es-export ${flags["--run-id"]}` });
+} else {
+  fail(`unknown verb ${JSON.stringify(verb)}`, EX.REFUSED);
+}

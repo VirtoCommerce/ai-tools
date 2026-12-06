@@ -1,0 +1,16 @@
+{
+  "name": "vc-loadtest",
+  "private": true,
+  "type": "module",
+  "description": "vc-loadtest plugin scripts (Node >= 22). Runtime dependencies: dotenv (the env loader copy) and graphql (the schema check).",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "reference": "node scripts/reference-check.mjs"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2",
+    "graphql": "^16.14.2"
+  }
+}

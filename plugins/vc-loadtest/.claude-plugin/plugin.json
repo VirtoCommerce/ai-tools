@@ -1,0 +1,19 @@
+{
+  "name": "vc-loadtest",
+  "description": "Load testing for Virto Commerce as a Claude-driven cycle — check the k6 script against the live site and fix it on a branch behind a debug run (/loadtest-script), prepare the stand with a GO/NO-GO and a bounded order cleanup (/loadtest-stand), run the harness in CI (/loadtest-run), judge the run against its history and publish one Jira comment (/loadtest-report), or all of it with /loadtest. The harness (k6 scenarios, model.json, workflow) lives in its own repository; this plugin generates, judges, compares and writes outward. Depends on vc-init (profile, the $VC_RUN bridge tools) and vc-secrets. Advisory: never a CI gate. Can make mistakes: review every PR it opens and every verdict before acting on it.",
+  "version": "0.1.0",
+  "displayName": "Virto Commerce Load Testing",
+  "author": {
+    "name": "Virto Commerce",
+    "email": "support@virtocommerce.com"
+  },
+  "homepage": "https://github.com/VirtoCommerce/ai-tools",
+  "repository": "https://github.com/VirtoCommerce/ai-tools",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": ["load-test", "k6", "performance", "virtocommerce"],
+  "defaultEnabled": false,
+  "dependencies": [
+    { "name": "vc-init", "version": ">=0.12.0" },
+    { "name": "vc-secrets", "version": ">=0.1.0" }
+  ]
+}

@@ -15,7 +15,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PLUGINS = ['vc-fix', 'vc-test', 'vc-init'];
+const PLUGINS = ['vc-fix', 'vc-test', 'vc-init', 'vc-loadtest'];
 const plugin = (p, f) => `plugins/${p}/scripts/lib/${f}`;
 
 /** source → copies. The layers live in the repo's scripts/lib/; the plugins' load wrapper lives in vc-fix. */
