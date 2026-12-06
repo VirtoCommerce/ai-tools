@@ -34,14 +34,15 @@ node "$pluginRoot/scripts/script-check.mjs" <verb> …
 ## 1. The script side: a smoke of main with the request dump
 
 ```bash
-node "$pluginRoot/scripts/script-check.mjs" smoke-main
+node "$pluginRoot/scripts/script-check.mjs" smoke-main --sprint <NN-NN>
 ```
 
 It fetches `origin/main` (through the bridge), dispatches `loadtest-dispatch run --profile smoke --ref main --sha
 <sha> --dump-requests`, finds the run by its run-name `loadtest <runId>`, polls it every 5 minutes, then downloads
 the artifact and the job log to `test-results/<runId>/`. A smoke takes up to ~20 minutes: run the command with
 `run_in_background: true` and wait for its exit, or call it with `--once` (one poll) until `status` is `done`. A run
-already going is waited for again from the state, never re-dispatched; `--fresh` starts a new check.
+already going is waited for again from the state, never re-dispatched; another sprint or `--fresh` starts a new
+check. The smoke profile must be 1 user × 1 pass per group (calls are paired by their order) — otherwise it refuses.
 
 The report gives the `checkId` (the check's folder `test-results/<checkId>/`), the dump log, the calls per group
 and the errors by class. No `LOADTEST_DUMP` line ⇒ stop (the harness lacks the dump — VCST-6059). Script-class
@@ -94,7 +95,7 @@ name and shape only, the GraphQL headers, and the order. Each difference carries
 |---|---|---|
 | `mechanical` | `selection-set-changed`, `variables-changed` (the document's definitions, or a top-level variable the page no longer sends), `removed` | the agent fixes (a removal is reported by `fix`: the call sits in `scenarios/`, outside what a fix branch may change) |
 | `needs-a-person` | `added` (a new operation in the journey), `renamed`, `different-documents` (two documents under one name), a variable the page sends that the script lacks, a retyped variable | a person |
-| `note` | `header` (e.g. `x-graphql-operation-type`: the frontend sets it by type, the script sends `query`), `order`, `call-count` | reported, never fixed, never blocks |
+| `note` | `header` (by name and same/different only — a header value is never written; e.g. `x-graphql-operation-type`: the frontend sets it by type, the script sends `query`), `order`, `call-count` | reported, never fixed, never blocks |
 
 `outside` lists what the comparison could not see and the harness does not reproduce (WebSocket subscriptions, the
 frontend's queued mutations) — carry it into the summary as "outside the script".
@@ -144,9 +145,11 @@ node "$pluginRoot/scripts/script-check.mjs" gate            # run_in_background:
 ```
 
 Each attempt: schema-validates the changed documents → dispatches a `smoke` on the branch at the pushed sha
-(`--dump-requests`) → finds the run by its run-name, **discards** a run whose head_sha is not the checked sha → polls
+(`--dump-requests`) → finds the run by its run-name, **discards** a run whose head_sha is not the checked sha (not
+counted; the next attempt dispatches at the branch's current head) → polls
 every 5 minutes → downloads the artifact and the log → judges. **PASS** = every group finished its pass, no
-product- or script-class error, every changed operation called and answered without GraphQL errors;
+product- or script-class error, no k6 exception, interrupted iteration or breached threshold, every changed
+operation called and answered without GraphQL errors;
 environment-data errors do not fail it (the stand is prepared later, right before the sprint run). Classes come from
 `knowledge/error-classes.json` when present, else the gate's minimal fallback (its file header lists the rules).
 
@@ -155,6 +158,7 @@ environment-data errors do not fail it (the stand is prepared later, right befor
   run /loadtest --resume after the review"** and stop the chain (`/loadtest`: `set script waiting-pr --pr N
   --pr-state OPEN`). Never merge it — `gh pr merge` is not in the bridge and must never be attempted; a person
   reviews and merges.
+- A stop while opening the PR (after a passed run) — run `gate` again: it retries the PR, never the debug run.
 - `needs-fix` — no PR. Read the failed run's log (`attempts[-1].reasons`, `test-results/<runId>/log.txt` — its
   `LOADTEST_ERROR` lines name the operation and the error), fix the branch by editing only `graphql/` or
   `requests/`, then `fix --sprint <NN-NN> --commit-only --message "<what you changed>"` and `gate` again. A gate

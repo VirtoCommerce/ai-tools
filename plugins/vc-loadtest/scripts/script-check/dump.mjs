@@ -42,6 +42,25 @@ export function firstJsonObject(text) {
   return null;
 }
 
+const SIMPLE_ESC = { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", a: "\x07", v: "\x0b", '"': '"', "'": "'", "\\": "\\", "/": "/" };
+
+/**
+ * Unescape a Go %q / JSON string body: \n \t …, \xHH, \uHHHH (JSON surrogate pairs included), \UHHHHHHHH (Go's
+ * escape for a rune outside the BMP — an emoji in a variable value) and \NNN octal. An unknown escape keeps its
+ * character, so one odd value never drops the whole line.
+ */
+export function unescapeGoString(inner) {
+  return String(inner).replace(/\\(U[0-9a-fA-F]{8}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[0-7]{3}|.)/g, (_, e) => {
+    if (e[0] === "U") {
+      const cp = parseInt(e.slice(1), 16);
+      return cp <= 0x10ffff ? String.fromCodePoint(cp) : "\ufffd";
+    }
+    if (e[0] === "u" || (e[0] === "x" && e.length === 3)) return String.fromCharCode(parseInt(e.slice(1), 16));
+    if (/^[0-7]{3}$/.test(e)) return String.fromCharCode(parseInt(e, 8));
+    return SIMPLE_ESC[e] ?? e;
+  });
+}
+
 /** The quoted string that starts at `from` (the char after the opening quote), unescaped (Go / JSON quoting). */
 function unquoteFrom(line, from) {
   let end = from;
@@ -49,12 +68,7 @@ function unquoteFrom(line, from) {
     if (line[end] === "\\") end++;
     else if (line[end] === '"') break;
   }
-  const inner = line.slice(from, end).replace(/\\x([0-9a-fA-F]{2})/g, "\\u00$1");
-  try {
-    return JSON.parse(`"${inner}"`);
-  } catch {
-    return inner;
-  }
+  return unescapeGoString(line.slice(from, end));
 }
 
 /** Every `<marker> {json}` in a log text → the parsed objects, in log order. Lines that do not parse are counted. */

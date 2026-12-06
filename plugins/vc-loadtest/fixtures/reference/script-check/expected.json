@@ -1,8 +1,80 @@
 {
-  "_provenance": "Synthetic, hand-written for the offline half of spec §11a item 5 (/loadtest-script). The fake CI answers and the fake PR number live in scripts/reference/script.mjs; the live half (a real broken and a real working fix on the harness) is proven in acceptance.",
-  "a": { "status": "handoff", "dispatches": 3, "prCreates": 0, "afterFirstFailureWithoutFix": "needs-fix", "dispatchesWithoutFix": 1, "handoffMentions": ["loadtest/script-26-20", "https://github.com/RefOrg/harness/actions/runs/"] },
-  "b": { "status": "waiting-for-pr", "waitingFor": "PR #42", "prBodyHas": ["https://github.com/RefOrg/harness/actions/runs/", "| **GetProduct** | yes |", "environment-data 1"] },
-  "c": { "merged": "merged", "mergedNext": "/loadtest-stand", "closed": "ask-a-person", "mainDiffers": "K6_Platform/load-tests/graphql/GetProduct.graphql" },
-  "d": { "change": "needs-a-person", "GetProduct": ["selection-set-changed", "mechanical"], "GetRecommendations": ["added", "needs-a-person"], "fixEdits": ["K6_Platform/load-tests/graphql/GetProduct.graphql"], "outside": "WebSocket wss://storefront.invalid/graphql-ws" },
-  "e": { "refused": true, "mentions": "model.json", "commits": 0, "pushes": 0 }
+ "_provenance": "Synthetic, hand-written for the offline half of spec §11a item 5 (/loadtest-script). The fake CI answers and the fake PR number live in scripts/reference/script.mjs; the live half (a real broken and a real working fix on the harness) is proven in acceptance.",
+ "a": {
+  "status": "handoff",
+  "dispatches": 3,
+  "prCreates": 0,
+  "afterFirstFailureWithoutFix": "needs-fix",
+  "dispatchesWithoutFix": 1,
+  "handoffMentions": [
+   "loadtest/script-26-20",
+   "https://github.com/RefOrg/harness/actions/runs/"
+  ]
+ },
+ "b": {
+  "status": "waiting-for-pr",
+  "waitingFor": "PR #42",
+  "prBodyHas": [
+   "https://github.com/RefOrg/harness/actions/runs/",
+   "| **GetProduct** | yes |",
+   "environment-data 1"
+  ]
+ },
+ "c": {
+  "merged": "merged",
+  "mergedNext": "/loadtest-stand",
+  "closed": "ask-a-person",
+  "mainDiffers": "K6_Platform/load-tests/graphql/GetProduct.graphql"
+ },
+ "d": {
+  "change": "needs-a-person",
+  "GetProduct": [
+   "selection-set-changed",
+   "mechanical"
+  ],
+  "GetRecommendations": [
+   "added",
+   "needs-a-person"
+  ],
+  "fixEdits": [
+   "K6_Platform/load-tests/graphql/GetProduct.graphql"
+  ],
+  "outside": "WebSocket wss://storefront.invalid/graphql-ws"
+ },
+ "e": {
+  "refused": true,
+  "mentions": "model.json",
+  "commits": 0,
+  "pushes": 0,
+  "mergeBase": true
+ },
+ "f": {
+  "_item": "review 1: a passed attempt whose PR step failed retries the PR, not the debug run",
+  "firstCall": "stopped",
+  "secondCall": "waiting-for-pr",
+  "dispatches": 1,
+  "prCreates": 2
+ },
+ "g": {
+  "_item": "review 2: another sprint drops the old gate's attempts/PR/hand-off/merge and gets its own main smoke",
+  "newSprintAttempts": 0,
+  "newSprintPr": null,
+  "sameSprintAttempts": 3,
+  "newSprintMainSmokeDispatches": 1,
+  "sameSprintMainSmokeDispatches": 0
+ },
+ "h": {
+  "_item": "review 4: a group is finished only at its OWN last dumpable class and without a k6 exception",
+  "passFinished": true,
+  "unfinishedFinished": false,
+  "unfinishedExpected": "AddItem",
+  "exceptionFinished": false
+ },
+ "i": {
+  "_item": "review 5: header notes carry names and same/different only",
+  "header": "x-client-trace",
+  "state": "sent by the page only",
+  "valueAnywhere": false,
+  "secretValue": "walk-value-7f3a"
+ }
 }

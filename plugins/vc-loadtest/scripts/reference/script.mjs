@@ -8,16 +8,20 @@
 //   (b) a working fix: the debug run passes ⇒ the PR body carries the run, state "waiting for PR #N"
 //   (c) --resume: merged ⇒ the chain continues; closed ⇒ ask a person; main ≠ the merge ⇒ refused
 //   (d) the diff: a selection-set change is mechanical, a new operation needs a person
-//   (e) a fix branch whose diff touches model.json is refused by branch-rules — no commit, no push
+//   (e) a fix branch whose diff touches model.json is refused by branch-rules — no commit, no push (merge-base diff)
+//   (f) a passed attempt whose PR step failed: the next gate retries the PR, not the debug run (control: b)
+//   (g) another sprint: the old gate's attempts / PR are dropped and a fresh main smoke is dispatched (control: same sprint)
+//   (h) "group finished" = its own last dumpable class and no k6 exception (control: the passing log)
+//   (i) header notes name the header and same/different only — no value in compare.json (control: the note exists)
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJson, readState, Stop, updateState } from "../lib/core.mjs";
-import { checkMainMatchesMerge, FALLBACK_CLASSES, runGate } from "../script-check/debug-gate.mjs";
+import { checkMainMatchesMerge, FALLBACK_CLASSES, judgeDebugRun, runGate, runMainSmoke } from "../script-check/debug-gate.mjs";
 import { compareScriptToWalk } from "../script-check/diff.mjs";
 import { parseDumpLog, readScriptDocuments } from "../script-check/dump.mjs";
-import { commitAndPush, planFix } from "../script-check/fix.mjs";
+import { commitAndPush, planFix, runFix } from "../script-check/fix.mjs";
 import { readHarFile } from "../script-check/har.mjs";
 
 const FX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference", "script-check");
@@ -33,7 +37,7 @@ function tempHarness() {
 }
 
 /** The bridge as CI would answer it, for one fixture log; every call is recorded. */
-function fakeBridge(root, { debugLog, prState = "OPEN" }) {
+function fakeBridge(root, { debugLog, prState = "OPEN", prCreateFailures = 0, git = null }) {
   const calls = [];
   const runs = new Map();
   let nextId = 9000;
@@ -63,7 +67,11 @@ function fakeBridge(root, { debugLog, prState = "OPEN" }) {
       return ok("");
     }
     if (key === "gh pr list") return ok([]);
-    if (key === "gh pr create") return ok(`https://github.com/${REPO}/pull/42\n`);
+    if (key === "gh pr create") {
+      if (prCreateFailures-- > 0) return { code: 1, stdout: "", stderr: "HTTP 502: Bad Gateway (fake)" };
+      return ok(`https://github.com/${REPO}/pull/42\n`);
+    }
+    if (args[0] === "git-gh") return ok("");
     if (key === "gh pr view") return ok({ state: prState, mergedAt: prState === "MERGED" ? "2026-12-05T10:00:00Z" : null, mergeCommit: prState === "MERGED" ? { oid: sha("d") } : null });
     return { code: 64, stdout: "", stderr: `the reference fake does not answer ${args.join(" ")}` };
   };
@@ -71,7 +79,7 @@ function fakeBridge(root, { debugLog, prState = "OPEN" }) {
   const deps = {
     root,
     vcRun,
-    git: () => ({ code: 1, stdout: "", stderr: "git is not used by the gate" }),
+    git: git || (() => ({ code: 1, stdout: "", stderr: "git is not used by the gate" })),
     model: () => readJson(join(root, "K6_Platform", "load-tests", "model.json")),
     introspection: async () => ({ skipped: false, introspection: readJson(join(FX, "introspection.json")) }),
     // The gate's own fallback rules: these cases prove the gate, whatever knowledge/error-classes.json holds.
@@ -158,7 +166,7 @@ export async function cases() {
     const walk = readHarFile(join(FX, "walk", "Group1.har"));
     const dump = parseDumpLog(readFileSync(join(FX, "dump-main.log"), "utf8"));
     const cmp = compareScriptToWalk({ walk: { Group1: walk.requests }, script: dump.groups, scriptDocs: readScriptDocuments(join(root, "K6_Platform", "load-tests")), outside: walk.outside });
-    const kindOf = (op) => { const d = cmp.differences.find((x) => x.op === op); return d ? [d.kind, d.fixability] : null; };
+    const kindOf = (op) => { const d = cmp.differences.find((x) => x.op === op && x.fixability !== "note"); return d ? [d.kind, d.fixability] : null; };
     const plan = planFix(cmp, { root, deps: { readFile: (p) => readFileSync(p, "utf8"), exists: existsSync } });
     add("script-d", "diff: selection-set change is mechanical, a new operation needs a person",
       { change: exp.d.change, GetProduct: exp.d.GetProduct, GetRecommendations: exp.d.GetRecommendations, GetMe: null, fixEdits: exp.d.fixEdits, outside: true, noCredentialHeaders: true },
@@ -181,8 +189,72 @@ export async function cases() {
       refusal = e instanceof Stop ? e : null;
     }
     add("script-e", "a fix branch touching model.json is refused before commit and push",
-      { refused: exp.e.refused, code: 3, mentions: true, commits: exp.e.commits, pushes: exp.e.pushes },
-      { refused: !!refusal, code: refusal ? refusal.code : null, mentions: !!refusal && refusal.message.includes(exp.e.mentions), commits: calls.filter((c) => c[0] === "git" && c[1] === "commit").length, pushes: calls.filter((c) => c[0] === "git-gh" && c[1] === "push").length });
+      { refused: exp.e.refused, code: 3, mentions: true, commits: exp.e.commits, pushes: exp.e.pushes, mergeBase: exp.e.mergeBase },
+      { refused: !!refusal, code: refusal ? refusal.code : null, mentions: !!refusal && refusal.message.includes(exp.e.mentions), commits: calls.filter((c) => c[0] === "git" && c[1] === "commit").length, pushes: calls.filter((c) => c[0] === "git-gh" && c[1] === "push").length, mergeBase: calls.some((c) => c[0] === "git" && c[1] === "merge-base") });
   }
+
+  // (f) the PR step failed once after a passed debug run
+  await withRoot(async (root) => {
+    seedFixedState(root);
+    const f = fakeBridge(root, { debugLog: "debug-pass.log", prCreateFailures: 1 });
+    let first = "returned";
+    try { await runGate({ deps: f.deps }); } catch (e) { first = e instanceof Stop ? "stopped" : "threw"; }
+    const second = await runGate({ deps: f.deps });
+    add("script-f", "a failed PR step after a passed run is retried, never counted as a failed attempt",
+      { firstCall: exp.f.firstCall, secondCall: exp.f.secondCall, dispatches: exp.f.dispatches, prCreates: exp.f.prCreates },
+      { firstCall: first, secondCall: second.status, dispatches: f.count(isDispatch), prCreates: f.count(isPrCreate) });
+  });
+
+  // (g) another sprint starts a fresh gate and a fresh main smoke
+  const fixGit = (branch) => (args) => {
+    const a = args.join(" ");
+    if (a === "rev-parse --abbrev-ref HEAD") return { code: 0, stdout: `${branch}\n`, stderr: "" };
+    if (a.startsWith("merge-base")) return { code: 0, stdout: `${sha("0")}\n`, stderr: "" };
+    if (a.startsWith("diff --cached --name-only")) return { code: 0, stdout: "K6_Platform/load-tests/graphql/GetProduct.graphql\n", stderr: "" };
+    if (a === "diff --cached --quiet") return { code: 1, stdout: "", stderr: "" };
+    if (a === "rev-parse HEAD") return { code: 0, stdout: `${sha("e")}\n`, stderr: "" };
+    if (a === "rev-parse origin/main") return { code: 0, stdout: `${sha("f")}\n`, stderr: "" };
+    return { code: 0, stdout: "", stderr: "" };
+  };
+  const oldGate = { attempts: [1, 2, 3].map((n) => ({ n, sha: sha("a"), runId: `lt-old-${n}`, result: "fail", reasons: ["x"] })), pr: { number: 7, url: "u", repo: REPO }, handoff: "h.md", mergeCommit: sha("9") };
+  const afterFix = (prevBranch) => withRoot(async (root) => {
+    seedFixedState(root, { branch: prevBranch, ...oldGate });
+    runFix({ sprint: SPRINT, commitOnly: true, root, deps: { git: fixGit(BRANCH), vcRun: () => ({ code: 0, stdout: "", stderr: "" }) } });
+    return readState(root).script;
+  });
+  const newSprint = await afterFix("loadtest/script-26-19");
+  const sameSprint = await afterFix(BRANCH);
+  const smokeFor = (sprint) => withRoot(async (root) => {
+    updateState((st) => { st.script = { checkId: "lt-script-old", sprint: "26-19", phase: "walk", mainSmoke: { runId: "lt-smoke-old", sha: sha("a"), repo: REPO, done: true, log: "test-results/lt-smoke-old/log.txt" } }; }, root);
+    const f = fakeBridge(root, { debugLog: "dump-main.log", git: fixGit("main") });
+    await runMainSmoke({ sprint, deps: f.deps });
+    return f.count(isDispatch);
+  });
+  add("script-g", "another sprint: the old gate is dropped and the main smoke is fresh",
+    { newSprintAttempts: exp.g.newSprintAttempts, newSprintPr: exp.g.newSprintPr, sameSprintAttempts: exp.g.sameSprintAttempts, newSprintMainSmokeDispatches: exp.g.newSprintMainSmokeDispatches, sameSprintMainSmokeDispatches: exp.g.sameSprintMainSmokeDispatches },
+    { newSprintAttempts: (newSprint.attempts || []).length, newSprintPr: newSprint.pr ?? null, sameSprintAttempts: (sameSprint.attempts || []).length, newSprintMainSmokeDispatches: await smokeFor(SPRINT), sameSprintMainSmokeDispatches: await smokeFor("26-19") });
+
+  // (h) group finished
+  {
+    const model = readJson(join(FX, "harness", "K6_Platform", "load-tests", "model.json"));
+    const judge = (log) => judgeDebugRun({ log: readFileSync(join(FX, log), "utf8"), summary: readJson(join(FX, "summary.json")), run: readJson(join(FX, "run.json")), model, changedOps: ["GetProduct"], classes: FALLBACK_CLASSES }).groups.Group1;
+    const pass = judge("debug-pass.log");
+    const unfinished = judge("debug-unfinished.log");
+    const exc = judge("debug-exception.log");
+    add("script-h", "a group finishes at its own last dumpable class, without a k6 exception",
+      { passFinished: exp.h.passFinished, unfinishedFinished: exp.h.unfinishedFinished, unfinishedExpected: exp.h.unfinishedExpected, exceptionFinished: exp.h.exceptionFinished },
+      { passFinished: pass.finished, unfinishedFinished: unfinished.finished, unfinishedExpected: unfinished.expected, exceptionFinished: exc.finished });
+  }
+
+  // (i) header notes without values
+  await withRoot(async (root) => {
+    const walk = readHarFile(join(FX, "walk", "Group1.har"));
+    const dump = parseDumpLog(readFileSync(join(FX, "dump-main.log"), "utf8"));
+    const cmp = compareScriptToWalk({ walk: { Group1: walk.requests }, script: dump.groups, scriptDocs: readScriptDocuments(join(root, "K6_Platform", "load-tests")), outside: walk.outside });
+    const note = cmp.differences.find((d) => d.kind === "header") || {};
+    add("script-i", "header notes carry the name and same/different, never a value",
+      { header: exp.i.header, state: exp.i.state, valueAnywhere: exp.i.valueAnywhere },
+      { header: note.header || null, state: note.state || null, valueAnywhere: JSON.stringify(cmp).includes(exp.i.secretValue) });
+  });
   return out;
 }

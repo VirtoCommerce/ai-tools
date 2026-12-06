@@ -1,1 +1,1 @@
-{"schemaVersion":1,"kind":"vc-loadtest-run","runId":"reference","profile":"smoke","status":"complete"}
+{"schemaVersion":1,"kind":"vc-loadtest-run","runId":"reference","profile":"smoke","status":"complete","k6":{"exitCode":0,"thresholdsBreached":false}}

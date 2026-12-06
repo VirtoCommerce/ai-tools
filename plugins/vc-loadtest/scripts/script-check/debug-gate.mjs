@@ -7,11 +7,13 @@
 //                                 → dispatch a smoke on the fix branch AT the pushed sha:
 //                                   loadtest-dispatch run --profile smoke --ref <branch> --sha <sha> --dump-requests --run-id <id>
 //                                 → find the run by its run-name `loadtest <id>` (gh run list); a run whose
-//                                   head_sha ≠ the checked sha is DISCARDED (spec §3) and the attempt fails
+//                                   head_sha ≠ the checked sha is DISCARDED (spec §3): it does not count toward
+//                                   the three, and the next attempt dispatches at the branch's current head
 //                                 → poll `gh run view <id> --json status,conclusion,headSha,url` every 5 min
 //                                   (`--once`: one poll, then return)
 //                                 → download the artifact (run.json, summary.json) and the job log
 //                                 → judge (judgeDebugRun) ─► PASS ─► PR body ─► gh pr create ─► waiting-for-pr
+//                                                                    (a failed PR step is retried, never a failed attempt)
 //                                                         └► FAIL ─► debugging (the agent fixes the branch:
 //                                                                     fix --commit-only, then gate again)
 //                                                                     after the 3rd failure ─► handoff
@@ -27,13 +29,16 @@
 // it exists at run time and its shape is recognised, it is used. Otherwise this module's MINIMAL fallback, in
 // this order: "script" — GRAPHQL_VALIDATION_FAILED / GRAPHQL_PARSE_FAILED or a validation message (Cannot query
 // field, Unknown type/argument, a variable of the wrong type, a syntax error); "environment-data" — stock and
-// availability codes (…QTY…, …STOCK…, …INVENTORY…, …UNAVAILABLE…, PRODUCT_FFC_QTY) or such messages, and a failed
+// availability codes (…QTY…, …STOCK…, …INVENTORY…, …UNAVAILABLE…, PRODUCT_FFC_QTY) or such GraphQL / validation
+// messages (never the raw response body: a 503 "Service Unavailable" page is not environment data), and a failed
 // sign-in (Token 400/401); "network" — status 0, a transport error, 502, 504; "product" — any other 5xx or GraphQL
 // error; an unknown signature counts as "product" with classDetermined: false (spec §7.4a).
 //
-// "Every group finished its pass": the group's last dumped call is the last request class of its requestMap
-// (model.json) that the log shows dumping at all (Token and Logout override request() and never dump), and the
-// summary's iteration count reaches groups × vusPerGroup × iterations of the smoke profile.
+// "Every group finished its pass": the group's last dumped call is its OWN last dumpable request class in its
+// requestMap (model.json; Token and Logout never dump — NON_DUMPING), k6 logged no exception for its scenario and
+// no interrupted iteration, and the summary's iteration count reaches groups × 1 × 1. run.json's
+// k6.thresholdsBreached / a non-zero k6.exitCode fail it too. The smoke profile must be 1 VU × 1 iteration per
+// group (calls are paired by per-VU order) — otherwise nothing is dispatched (assertSmokeProfile).
 //
 // Everything that touches the world is injected (deps: vcRun, git, introspection, now, sleep, files), so the
 // reference cases run the real machine on fixtures with fakes. The bridge's `gh pr merge` is never attempted.
@@ -50,6 +55,8 @@ export const POLL_MS = 5 * 60 * 1000;
 export const RUN_WAIT_MS = 90 * 60 * 1000;
 /** A dispatched run that never shows up in `gh run list` within this long fails the attempt. */
 export const FIND_WAIT_MS = 15 * 60 * 1000;
+/** Discarded runs (the branch moved under them) tolerated per check before a person looks. */
+export const MAX_DISCARDS = 2;
 export const SCRIPT_TREE_PATHS = Object.freeze(["K6_Platform/load-tests/graphql", "K6_Platform/load-tests/requests"]);
 
 // ── error classes ──
@@ -94,9 +101,13 @@ export function loadErrorClasses(path = join(pluginRoot(), "knowledge", "error-c
 
 /** One LOADTEST_ERROR line → { class, classDetermined, signature }. */
 export function classifyError(line, classes = FALLBACK_CLASSES) {
-  const codes = (line.codes || []).map(String);
-  const messages = (line.messages || []).map(String);
-  const text = [...messages, typeof line.body === "string" ? line.body : ""].join("\n");
+  // Message rules test only the GraphQL / validation messages — never the raw response body (a 503 page saying
+  // "Service Unavailable" is not environment data). A non-200 line carries none of its own; its body's GraphQL
+  // `errors[]` (message, extensions.code) are read when the body is JSON, and nothing else of it.
+  const fromBody = graphqlErrorsOf(line.body);
+  const codes = [...(line.codes || []), ...(line.codes && line.codes.length ? [] : fromBody.codes)].map(String);
+  const messages = [...(line.messages || []), ...(line.messages && line.messages.length ? [] : fromBody.messages)].map(String);
+  const text = messages.join("\n");
   const status = Number(line.status ?? -1);
   for (const r of classes.rules) {
     const conds = [];
@@ -107,6 +118,16 @@ export function classifyError(line, classes = FALLBACK_CLASSES) {
     if (conds.length && conds.every(Boolean)) return { class: r.class, classDetermined: true, signature: signatureOf(line) };
   }
   return { class: "product", classDetermined: false, signature: signatureOf(line) };
+}
+
+function graphqlErrorsOf(body) {
+  try {
+    const b = typeof body === "string" ? JSON.parse(body) : null;
+    const errs = b && Array.isArray(b.errors) ? b.errors : [];
+    return { codes: errs.map((e) => e && e.extensions && e.extensions.code).filter(Boolean), messages: errs.map((e) => e && e.message).filter(Boolean) };
+  } catch {
+    return { codes: [], messages: [] };
+  }
 }
 
 /** Operation + code, or the first message line without GUIDs, numbers and emails (spec §7.4a). */
@@ -124,6 +145,45 @@ export function signatureOf(line) {
 const baseOp = (op) => String(op || "").replace(/_.*$/, "");
 
 /**
+ * Request classes that never print a LOADTEST_DUMP line: Token overrides request() (its body is the password) and
+ * Logout posts to /revoke/token without _ParentRequest.request(). A group's pass ends at its last OTHER class.
+ */
+export const NON_DUMPING = Object.freeze(["Token", "Logout"]);
+
+/** The group's own last dumpable request class, from model.json requestMap in step order. */
+export function lastDumpable(def) {
+  const order = (def.steps || []).flatMap((s) => (def.requestMap || {})[s] || []);
+  return [...order].reverse().find((op) => !NON_DUMPING.includes(op)) || null;
+}
+
+/** Groups whose iteration threw in k6 (a stack trace line names the scenario), and the interrupted-iteration count. */
+export function k6Failures(log) {
+  const groups = new Set();
+  let interrupted = 0;
+  for (const line of String(log || "").split(/\r?\n/)) {
+    if (/level=error/.test(line) && /source=stacktrace|GoError|TypeError|ReferenceError|SyntaxError|Uncaught|exception/i.test(line)) {
+      const m = /scenario=([\w-]+)/.exec(line) || /\bat (Group\w*)\b/.exec(line);
+      groups.add(m ? m[1] : "*");
+    }
+    const i = /(\d+) interrupted iterations?/.exec(line);
+    if (i) interrupted = Math.max(interrupted, Number(i[1]));
+  }
+  return { groups, interrupted };
+}
+
+/** Calls are paired by their per-VU seq, which is exact only at 1 VU × 1 iteration per group (spec §6.1 smoke). */
+export function smokeProfileProblem(model) {
+  const p = model && model.profiles && model.profiles.smoke;
+  if (!p) return "model.json has no smoke profile";
+  if (p.vusPerGroup !== 1 || p.iterations !== 1) return `model.json profiles.smoke is vusPerGroup ${p.vusPerGroup} × iterations ${p.iterations}; the script check pairs calls by their per-VU order and needs 1 × 1 (spec §6.1) — fix the profile through a reviewed PR first`;
+  return null;
+}
+export function assertSmokeProfile(model) {
+  const problem = smokeProfileProblem(model);
+  if (problem) throw new Stop(problem, 3);
+}
+
+/**
  * Did the debug run pass? Pure.
  * @param {{ log: string, summary: object|null, run: object|null, model: object, changedOps: string[], classes?: object, schema?: object }} input
  */
@@ -131,17 +191,24 @@ export function judgeDebugRun({ log, summary, run, model, changedOps = [], class
   const reasons = [];
   if (!summary) reasons.push("no summary.json — the run was interrupted (aborted)");
   if (run && run.status === "aborted") reasons.push("run.json says aborted");
+  const k6 = (run && run.k6) || {};
+  if (k6.thresholdsBreached === true) reasons.push("k6 reported breached thresholds (run.json k6.thresholdsBreached)");
+  if (k6.exitCode !== undefined && k6.exitCode !== null && k6.exitCode !== 0) reasons.push(`k6 exited with ${k6.exitCode} (run.json k6.exitCode)`);
+  const profileProblem = smokeProfileProblem(model);
+  if (profileProblem) reasons.push(profileProblem);
   const dump = parseDumpLog(log);
   const dumped = new Set(Object.values(dump.groups).flat().map((c) => c.op));
+  const fails = k6Failures(log);
+  if (fails.interrupted) reasons.push(`k6 reports ${fails.interrupted} interrupted iteration(s)`);
   const groups = {};
   for (const [g, def] of Object.entries((model && model.groups) || {})) {
-    const order = (def.steps || []).flatMap((s) => (def.requestMap || {})[s] || []);
-    const expected = [...order].reverse().find((op) => dumped.has(op)) || null;
+    const expected = lastDumpable(def);
     const calls = dump.groups[g] || [];
     const last = calls.length ? calls[calls.length - 1].op : null;
-    const finished = calls.length > 0 && (!expected || last === expected);
-    groups[g] = { calls: calls.length, last, expected, finished };
-    if (!finished) reasons.push(`${g} did not finish its pass (last call ${last || "none"}${expected ? `, expected ${expected}` : ""})`);
+    const threw = fails.groups.has(g) || fails.groups.has("*");
+    const finished = calls.length > 0 && (!expected || last === expected) && !threw;
+    groups[g] = { calls: calls.length, last, expected, threw, finished };
+    if (!finished) reasons.push(`${g} did not finish its pass (last call ${last || "none"}${expected ? `, expected ${expected}` : ""}${threw ? "; k6 logged an exception in its iteration" : ""})`);
   }
   const prof = model && model.profiles && model.profiles.smoke;
   const iters = summary && summary.metrics && summary.metrics.iterations && summary.metrics.iterations.values;
@@ -350,8 +417,18 @@ function changedDocs(deps, changedOps) {
   return docs;
 }
 
+const counted = (attempts) => (attempts || []).filter((a) => a.result !== "discarded");
+
+/** The branch's current head on origin (git-gh ls-remote), or null. */
+function remoteHead(deps, branch) {
+  const r = deps.vcRun(["git-gh", "ls-remote", "origin", `refs/heads/${branch}`]);
+  const m = r.code === 0 && /^([0-9a-f]{40})\s/m.exec(r.stdout || "");
+  return m ? m[1] : null;
+}
+
 async function startAttempt(deps, s) {
-  const n = (s.attempts || []).length + 1;
+  assertSmokeProfile(deps.model());
+  const n = counted(s.attempts).length + 1;
   const schema = validateDocuments(await deps.introspection(), changedDocs(deps, s.changedOps));
   if (!schema.skipped && !schema.valid) {
     return { n, sha: s.sha, result: "fail", reasons: schema.documents.filter((d) => !d.valid).map((d) => `schema: ${d.op}: ${d.errors.join("; ")}`), schema, at: deps.now().toISOString() };
@@ -414,8 +491,17 @@ export function resumePr(deps) {
   return { status: "waiting-for-pr", message: `waiting for PR #${s.pr.number} (${s.pr.url}) to be merged`, ...summaryOf(s) };
 }
 
+/** A passed attempt → its PR (created, or the open one reused) → waiting-for-pr. Retried when the PR step failed. */
+function finishPass(deps, s, att) {
+  const pr = openPr(deps, s, att);
+  const x = saveScript(deps, (y) => { y.phase = "waiting-for-pr"; y.pr = { ...pr, repo: att.repo }; y.waitingFor = `PR #${pr.number}`; });
+  return { status: "waiting-for-pr", message: `debug run passed; PR #${pr.number} opened (${pr.url}) — the chain waits for its merge`, ...summaryOf(x) };
+}
+
 /**
  * `gate`: advance the debug-gate machine as far as it can go. `once` = at most one poll of a running run.
+ * A discarded attempt (head_sha ≠ the checked sha) does not count toward the three: the next one dispatches at the
+ * branch's current head (at most MAX_DISCARDS times per check). A passed attempt whose PR step failed retries the PR.
  */
 export async function runGate({ resume = false, once = false, deps = defaultGateDeps() } = {}) {
   if (resume) return resumePr(deps);
@@ -426,10 +512,15 @@ export async function runGate({ resume = false, once = false, deps = defaultGate
     if (["handoff", "merged", "pr-closed"].includes(s.phase)) return { status: s.phase, ...summaryOf(s) };
     const attempts = s.attempts || [];
     let att = attempts[attempts.length - 1];
+    if (att && att.result === "pass" && !s.pr) return finishPass(deps, s, att);
     if (!att || att.result) {
-      if (attempts.length >= MAX_ATTEMPTS) return { status: "handoff", ...summaryOf(handoff(deps, s)) };
-      if (att && att.sha === s.sha) {
-        return { status: "needs-fix", message: `attempt ${att.n} failed; fix the branch (edit graphql/ or requests/, then script-check.mjs fix --commit-only) and run gate again — ${MAX_ATTEMPTS - attempts.length} attempt(s) left`, ...summaryOf(s) };
+      if (counted(attempts).length >= MAX_ATTEMPTS) return { status: "handoff", ...summaryOf(handoff(deps, s)) };
+      if (att && att.result === "discarded") {
+        if (attempts.filter((a) => a.result === "discarded").length > MAX_DISCARDS) throw new Stop(`${MAX_DISCARDS + 1} debug runs were discarded (the branch moved under them) — find out who pushes to ${s.branch}, then run gate again`, 3);
+        const head = remoteHead(deps, s.branch);
+        if (head && head !== s.sha) s = saveScript(deps, (x) => { x.sha = head; });
+      } else if (att && att.sha === s.sha) {
+        return { status: "needs-fix", message: `attempt ${att.n} failed; fix the branch (edit graphql/ or requests/, then script-check.mjs fix --commit-only) and run gate again — ${MAX_ATTEMPTS - counted(attempts).length} attempt(s) left`, ...summaryOf(s) };
       }
       att = await startAttempt(deps, s);
       s = saveScript(deps, (x) => { x.attempts = [...(x.attempts || []), att]; x.phase = "debugging"; });
@@ -446,30 +537,30 @@ export async function runGate({ resume = false, once = false, deps = defaultGate
     const verdict = judgeAttempt(deps, s, next);
     const done = { ...next, ...verdict, at: deps.now().toISOString() };
     s = saveScript(deps, (x) => { x.attempts[x.attempts.length - 1] = done; });
-    if (done.result === "pass") {
-      const pr = openPr(deps, s, done);
-      s = saveScript(deps, (x) => { x.phase = "waiting-for-pr"; x.pr = { ...pr, repo: done.repo }; x.waitingFor = `PR #${pr.number}`; });
-      return { status: "waiting-for-pr", message: `debug run passed; PR #${pr.number} opened (${pr.url}) — the chain waits for its merge`, ...summaryOf(s) };
-    }
+    if (done.result === "pass") return finishPass(deps, s, done);
     deps.log(`attempt ${done.n} ${done.result}: ${done.reasons.join("; ")}`);
-    if ((s.attempts || []).length >= MAX_ATTEMPTS) return { status: "handoff", ...summaryOf(handoff(deps, s)) };
+    if (done.result === "discarded") continue;
+    if (counted(s.attempts).length >= MAX_ATTEMPTS) return { status: "handoff", ...summaryOf(handoff(deps, s)) };
     return { status: "needs-fix", message: `attempt ${done.n} failed — read ${done.log || "the run's log"}, fix the branch (fix --commit-only) and run gate again`, ...summaryOf(s) };
   }
 }
 
 /** `smoke-main`: the script side of the comparison — a smoke of main with --dump-requests (spec §4.1). */
-export async function runMainSmoke({ once = false, fresh = false, deps = defaultGateDeps() } = {}) {
+export async function runMainSmoke({ once = false, fresh = false, sprint = null, deps = defaultGateDeps() } = {}) {
   let s = scriptOf(deps);
-  const finished = !s || ["merged", "pr-closed", "handoff", "no-change"].includes(s.phase) || fresh;
-  if (s && s.phase === "waiting-for-pr" && !fresh) throw new Stop(`a script PR (#${s.pr.number}) is waiting for its merge — run gate --resume first`, 3);
+  // A new sprint is a new check: its own main smoke, never the previous sprint's.
+  const otherSprint = !!(s && sprint && s.sprint && s.sprint !== sprint);
+  const finished = !s || ["merged", "pr-closed", "handoff", "no-change"].includes(s.phase) || fresh || otherSprint;
+  if (s && s.phase === "waiting-for-pr" && !fresh && !otherSprint) throw new Stop(`a script PR (#${s.pr.number}) is waiting for its merge — run gate --resume first`, 3);
   if (finished || !s.mainSmoke) {
+    assertSmokeProfile(deps.model());
     const f = deps.vcRun(["git-gh", "fetch", "origin", "main"]);
     if (f.code !== 0) throw new Stop(`git-gh fetch origin main failed: ${(f.stderr || "").trim().split("\n").pop()}`);
     const sha = deps.git(["rev-parse", "origin/main"]).stdout.trim();
     if (!/^[0-9a-f]{40}$/.test(sha)) throw new Stop("cannot read origin/main's sha in the harness clone");
     const rec = dispatchSmoke(deps, { ref: "main", sha });
     const checkId = newRunId("script", deps.now());
-    s = updateState((st) => { st.script = { checkId, phase: "main-smoke", mainSmoke: rec, startedAt: deps.now().toISOString() }; }, deps.root).script;
+    s = updateState((st) => { st.script = { checkId, ...(sprint ? { sprint } : {}), phase: "main-smoke", mainSmoke: rec, startedAt: deps.now().toISOString() }; }, deps.root).script;
   }
   for (;;) {
     if (s.mainSmoke.done) break;

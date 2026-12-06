@@ -26,7 +26,8 @@
 //   different-documents    the page sends two different documents under one name              needs-a-person
 //   header                 a GraphQL-relevant header differs (x-*, apollographql-*,
 //                          content-type; e.g. x-graphql-operation-type: the frontend sets it
-//                          by operation type, the script sends `query` for all)              note
+//                          by operation type, the script sends `query` for all) — reported
+//                          by NAME and same/different only, never a value                     note
 //   order / call-count     relative order or number of calls differs                          note
 // A note is reported in the summary and never blocks: the headers live in k6.config.js / _ParentRequest.js (shared
 // by every request) and the order in scenarios/ — both outside what a fix branch may change (lib/branch-rules.mjs),
@@ -195,7 +196,10 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
     const hw = wcalls[0].headers || {};
     const hs = scalls[0].headers || {};
     for (const h of new Set([...Object.keys(hw), ...Object.keys(hs)].filter(isComparedHeader))) {
-      if ((hw[h] ?? null) !== (hs[h] ?? null)) push({ kind: "header", op: name, header: h, script: hs[h] ?? null, walk: hw[h] ?? null, fixability: FIX.NOTE, message: `${name}: ${h} script=${JSON.stringify(hs[h] ?? null)} page=${JSON.stringify(hw[h] ?? null)}` });
+      // Names and same/different only — a header value never reaches compare.json, a summary or a PR body.
+      if ((hw[h] ?? null) === (hs[h] ?? null)) continue;
+      const state = !(h in hs) ? "sent by the page only" : !(h in hw) ? "sent by the script only" : "different values";
+      push({ kind: "header", op: name, header: h, state, fixability: FIX.NOTE, message: `${name}: header ${h} — ${state}` });
     }
   }
 

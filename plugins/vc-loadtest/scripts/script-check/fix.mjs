@@ -11,7 +11,8 @@
 //
 // Git: plain local git for branch, add and commit (no token); the push goes through the bridge —
 // `node "$VC_RUN" git-gh push origin loadtest/script-<sprint>`, as does the fetch of origin/main. Before the
-// commit the WHOLE branch diff against origin/main (staged included) is checked with checkBranchDiff: a refusal
+// commit the WHOLE branch diff since its merge-base with origin/main (three-dot semantics, as loadtest-dispatch's
+// compare main...sha; staged included) is checked with checkBranchDiff: a refusal
 // stops before commit and push. Never force-pushes. The git and bridge runners are injected (deps), so the
 // reference cases run this module with fakes and never the real bridge.
 import { spawnSync } from "node:child_process";
@@ -153,7 +154,9 @@ export function prepareBranch(sprint, deps) {
 export function commitAndPush(sprint, message, deps) {
   const branch = branchFor(sprint);
   must(deps.git(["add", "--", ...ALLOWED_PREFIXES]), "git add");
-  const names = must(deps.git(["diff", "--cached", "--name-only", "origin/main"]), "git diff").split("\n").filter(Boolean);
+  // Since the merge-base, not two-dot against origin/main: what main gained after the branch is not the branch's.
+  const base = must(deps.git(["merge-base", "origin/main", "HEAD"]), "git merge-base origin/main HEAD");
+  const names = must(deps.git(["diff", "--cached", "--name-only", base]), "git diff").split("\n").filter(Boolean);
   const refusal = checkBranchDiff(names);
   if (refusal) throw new Stop(`not pushed: ${refusal}`, 3);
   if (!names.length) throw new Stop(`${branch} has no change against origin/main — nothing to push`, 3);
@@ -184,15 +187,19 @@ export function runFix({ sprint, compare = null, commitOnly = false, message = n
   const pushed = commitAndPush(sprint, msg, deps);
   updateState((s) => {
     const prev = s.script || {};
+    // Another branch (a new sprint) is a new debug gate: its attempts, PR, hand-off and merge are not this one's.
+    const fresh = prev.branch !== branch;
+    const carried = { ...prev };
+    if (fresh) for (const k of ["attempts", "pr", "handoff", "mergeCommit", "mergedAt", "waitingFor", "returnTo"]) delete carried[k];
     s.script = {
-      ...prev,
+      ...carried,
       sprint,
       branch,
       sha: pushed.sha,
-      returnTo: prev.returnTo ?? returnTo,
-      changedOps: [...new Set([...(prev.branch === branch ? prev.changedOps || [] : []), ...plan.changedOps, ...pushed.changedOps])].sort(),
-      notApplied: commitOnly ? prev.notApplied || [] : plan.notApplied,
-      phase: prev.phase === "debugging" ? "debugging" : "fixed",
+      returnTo: carried.returnTo ?? returnTo,
+      changedOps: [...new Set([...(fresh ? [] : prev.changedOps || []), ...plan.changedOps, ...pushed.changedOps])].sort(),
+      notApplied: commitOnly && !fresh ? prev.notApplied || [] : plan.notApplied,
+      phase: !fresh && prev.phase === "debugging" ? "debugging" : "fixed",
       fixedAt: new Date().toISOString(),
     };
   }, root);

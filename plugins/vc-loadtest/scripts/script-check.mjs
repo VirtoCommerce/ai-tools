@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // scripts/script-check.mjs — the /loadtest-script CLI (spec §4.1, MVP steps 2, 3, 4, 6). Run from the harness clone.
 //
-//   smoke-main [--once] [--fresh]          a smoke of main with --dump-requests: the script side (opens a check)
+//   smoke-main [--sprint NN-NN] [--once] [--fresh]  a smoke of main with --dump-requests: the script side (opens a check)
 //   walk-plan [--group <G>]                per group: the steps and request classes to walk, the lane, the account
 //   compare [--har-dir <d>] [--dump-log <f>]  script vs walk → test-results/<checkId>/compare.json
 //   schema                                 the script's documents vs the stand's introspection → schema.json
@@ -13,7 +13,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readLoadtestProfile, readState, Stop, updateState, writeJson } from "./lib/core.mjs";
-import { checkMainMatchesMerge, defaultGateDeps, lsTreeArgs, runGate, runMainSmoke } from "./script-check/debug-gate.mjs";
+import { assertSmokeProfile, checkMainMatchesMerge, defaultGateDeps, lsTreeArgs, runGate, runMainSmoke } from "./script-check/debug-gate.mjs";
 import { compareScriptToWalk } from "./script-check/diff.mjs";
 import { parseDumpLog, readScriptDocuments } from "./script-check/dump.mjs";
 import { runFix } from "./script-check/fix.mjs";
@@ -94,6 +94,7 @@ function compare(root, flags) {
   if (!existsSync(harDir)) throw new Stop(`${harDir} does not exist — walk the groups first (walk-plan)`, 2);
   if (!flags.dumpLog && !(s.mainSmoke && s.mainSmoke.log)) throw new Stop("no smoke log — run smoke-main first, or pass --dump-log", 2);
   if (!existsSync(dumpLog)) throw new Stop(`${dumpLog} does not exist`, 2);
+  assertSmokeProfile(readJson(harness.model(root))); // calls are paired by per-VU order: exact only at 1 VU × 1 iteration
   const walk = {};
   const outside = [];
   const skipped = [];
@@ -157,7 +158,7 @@ cli(async () => {
   const root = outputRoot();
   switch (verb) {
     case "walk-plan": return emit(await walkPlan(root, flags));
-    case "smoke-main": return emit(await runMainSmoke({ once: !!flags.once, fresh: !!flags.fresh, deps: defaultGateDeps(root) }));
+    case "smoke-main": return emit(await runMainSmoke({ once: !!flags.once, fresh: !!flags.fresh, sprint: flags.sprint || null, deps: defaultGateDeps(root) }));
     case "compare": return emit(compare(root, flags));
     case "schema": return emit(await schema(root));
     case "fix": return emit(fix(root, flags));
