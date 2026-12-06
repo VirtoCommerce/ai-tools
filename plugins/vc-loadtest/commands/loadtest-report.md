@@ -1,6 +1,6 @@
 ---
 description: Judge a finished load-test run (PASS / DEGRADED / FAIL / INCONCLUSIVE) against its history line, publish the ONE Jira comment on the sprint task, and commit the run folder to the loadtest-history branch. Also pins a line's baseline, migrates the legacy ES runs and proposes the starting thresholds.
-argument-hint: "<runId> [--issue KEY] [--sprint NN-NN] [--dry-run] | --pin <runId> | migrate-legacy [--from <dir>] | derive-thresholds"
+argument-hint: "<runId> [--issue KEY] [--sprint NN-NN] [--dry-run | --no-publish] | --pin <runId> | migrate-legacy [--from <dir>] | derive-thresholds"
 disable-model-invocation: true
 ---
 
@@ -87,6 +87,7 @@ restarts and CPU from App Insights are not in the MVP either.
 
 ```bash
 node "$pluginRoot/scripts/report.mjs" --pin <runId>   # never with --dry-run: a pin commits and pushes
+node "$pluginRoot/scripts/report.mjs" <runId> --no-publish   # judge + write the history, post nothing (a smoke)
 ```
 
 Only on a person's explicit decision ("pin this run as the baseline"). It writes `pin.json` into the run's line on the

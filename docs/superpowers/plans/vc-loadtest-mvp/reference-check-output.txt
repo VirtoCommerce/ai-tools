@@ -1,3 +1,6 @@
+PASS     run    run-4-resume 11a-4    a dropped session after the dispatch: resume finds the run by run-name, registers it with the stand label and hands over to /loadtest-report — nothing dispatched again
+PASS     run    run-4-resume-by-name 11a-4    resume --run-id for a run this folder never recorded: found by run-name, registered (resetId unknown: no stand known)
+PASS     run    run-4-resume-control 11a-4    control: a run id nobody knows — resume stops with the reason, dispatches nothing, registers nothing
 PASS     run    8a    11a-8    registered run.json carries k6 version, image sha256, HTTP protocol, golden reset id
 PASS     run    8b    11a-8    control: a run.json without the image sha256 is flagged
 PASS     run    8c    11a-8    control: a run without /loadtest-stand gets resetId unknown (its own line, §7.1)
@@ -73,4 +76,4 @@ PASS     script script-g §11a-5   another sprint: the old gate is dropped and t
 PASS     script script-h §11a-5   a group finishes at its own last dumpable class, without a k6 exception
 PASS     script script-i §11a-5   header notes carry the name and same/different, never a value
 
-74 of 74 reference cases pass
+77 of 77 reference cases pass

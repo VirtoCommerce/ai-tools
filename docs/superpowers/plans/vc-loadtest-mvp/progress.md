@@ -8,7 +8,7 @@ harness → `/home/danil/_VIRTO/vc-loadtests` (branch `feat/vcst-6059-harness`).
 
 ## §11a criteria
 
-Offline evidence: `npm run loadtest:reference` → **74 of 74 reference cases pass** (full output:
+Offline evidence: `npm run loadtest:reference` → **77 of 77 reference cases pass** (full output:
 [`reference-check-output.txt`](reference-check-output.txt); also from a clean `git archive HEAD`). Live evidence:
 [`acceptance-runbook.md`](acceptance-runbook.md).
 
@@ -19,7 +19,7 @@ Offline evidence: `npm run loadtest:reference` → **74 of 74 reference cases pa
 | 2b | Substituted `summary.json` → DEGRADED; breached threshold → FAIL | proven offline | `report-2b-degraded`, `report-2b-fail`, controls `report-2b-control` (PASS) and `report-2b-baseline-only` (worse than baseline only ⇒ PASS) |
 | 2c | Stand: zeroed stock + group 3 orders → NO-GO both reasons → GO after fixes, stock = golden; group 4 without orders → NO-GO the fixes do not clear | proven offline (mock stand); live ready for acceptance | `stand-2c-dirty`, `stand-2c-clean-control`, `stand-2c-group4-missing`, `stand-golden-encrypted` (+2 controls); runbook A3 (incl. the UNCONFIRMED API checklist) |
 | 3 | A threshold-failed run (exit 99) is in the history and in ES | offline half proven; live ready for acceptance | `report-3-offline` (exit-99 smoke judged, written to a bare-remote history), `8e`; harness keeps run.json/artifact on `always()` and statistics for a factor smoke; runbook A6 |
-| 4 | Session drop → `/loadtest-run --resume` to the report | ready for acceptance | `run.mjs resume` (+ `--run-id` lookup by run-name), state written at dispatch; runbook B1 step 2 |
+| 4 | Session drop → `/loadtest-run --resume` to the report | offline half proven (fake GitHub API); live ready for acceptance | `run-4-resume` (state as written at dispatch → resume finds the run by run-name, registers it with the stand's reset id, hands over to `/loadtest-report`, no second dispatch), `run-4-resume-by-name` (`--run-id` for a run the folder never recorded), control `run-4-resume-control` (unknown id ⇒ exit 2, nothing dispatched or registered) — the case found and fixed a real bug (`register` reported the run's status instead of `registered`); runbook B1 step 2 |
 | 5 | The debug run gates the PR | proven offline (fakes); live ready for acceptance | `script-a` (3 failures ⇒ no PR, hand-off), `script-b` (PR with the run), `script-c` (resume merged/closed/main≠merge), `script-f/j/k`, `script-e` + control; runbook A5 |
 | 6 | Cleanup permission → NO-GO, nothing deleted | proven offline (mock stand, zero mutating calls); live ready for acceptance | `stand-6-over-limit`, `stand-6-outside-group3`, `-outside-group3-approved`, `-no-allow`, `-wrong-environment`, `-wrong-store`, `-approval-stale`, controls `stand-6-control`, `-over-limit-approved`, `-approval-control`; runbook A4 |
 | 7 | Migrated 26-19 → INCONCLUSIVE by completed orders, not clean | proven offline (synthetic); real-export re-proof ready for acceptance | `report-7`, `report-7-control`, `report-7-clean-orders` (+ control: only the orders clause decides); `derive-thresholds` prints whether the real line's rule catches it (D-005 item 7); runbook A2 |
@@ -183,7 +183,7 @@ hosts/tokens in signatures, D-002 wording, item 7 control, infrastructure before
 |---|---|---|---|
 | 1 | All six tasks done; nothing Post-MVP built | yes | Tasks table above. Not built: App Insights (§7.3), DB-copy reset, `sprint-open`/stress/soak/spike, client questionnaire/script from scratch, CI templates, noise band; `/loadtest-script` steps 1 and 5 explicitly skipped. |
 | 2 | Committed on local branches, trees clean, PR texts, nothing pushed | yes | ai-tools `feat/vc-loadtest-mvp` (no upstream): 19+ commits ahead of `origin/main`, `git status` clean; harness `feat/vcst-6059-harness`: `7058e8c`, `f92e16e`, `570abbf`, clean; [`pr-ai-tools.md`](pr-ai-tools.md), [`pr-vc-loadtests.md`](pr-vc-loadtests.md). No `git push`, no PR, no tag, no workflow dispatch, no stand call, no Jira write was made. |
-| 3 | `context:check` passes; bridge tests pass; type-owned gates pass | yes | `npm run context:check` → exit 0, `0 breach(es)`, DOC-002…DOC-008 at baseline; `node --test plugins/vc-init/bridge/*.test.mjs` → `ℹ pass 142` / `ℹ fail 0`; `npm run env:sync:check` → `every env-loader copy matches its source (41 copies)`; `scripts/unit/{gen-profile,reconcile-profile}` → `ℹ pass 23`; `npm run loadtest:reference` → `74 of 74`. |
+| 3 | `context:check` passes; bridge tests pass; type-owned gates pass | yes | `npm run context:check` → exit 0, `0 breach(es)`, DOC-002…DOC-008 at baseline; `node --test plugins/vc-init/bridge/*.test.mjs` → `ℹ pass 142` / `ℹ fail 0`; `npm run env:sync:check` → `every env-loader copy matches its source (41 copies)`; `scripts/unit/{gen-profile,reconcile-profile}` → `ℹ pass 23`; `npm run loadtest:reference` → `77 of 77`. |
 | 4 | No new `scripts/unit/` file; no temporary test left; no secret / client name | yes | `git diff --name-only --diff-filter=A origin/main...HEAD -- scripts/unit` → 0 files; the only new `*.test.*` on the branch is `plugins/vc-init/bridge/loadtest.test.mjs` (the allowed exception); no temporary test is left in either tree: `git status --porcelain --ignored` (outside `node_modules`) is empty in both repositories and no `*.test.*`/`*.spec.*`/`*tmp*`/`scratch*` file exists under the plugin or the harness (DoD audit below); secret-pattern grep on the added lines of both branches → 0 hits; client-name grep on `plugins/` → 0. |
 | 5 | Each task through `/code-review high` and the five-reader review, findings fixed or recorded | yes | Each task section above; decisions D-001…D-007. |
 | 6 | Every §11a criterion proven offline or ready for acceptance with a runbook entry | yes | §11a table above; runbook A1–A6, B1. |
@@ -250,3 +250,8 @@ INCONCLUSIVE, as the spec reads (D-005 item 5) — the owner may want that chang
   decodes base64 bodies, masks query-string tokens/codes and token fields inside escaped JSON, and masks EVERY HAR before any
   is read (a read failure can no longer leave later files unmasked). Re-checked: `74 of 74`; a temporary masking probe with
   four secret placements → "masked ok".
+- **DoD item 6 ruling (owner-proxy, D-008).** Criteria 1, 3 and 4 in "ready for acceptance" with runbook entries satisfy
+  item 6 as written; running them is a HUMAN_GATE (brief §2) already covered by G-01…G-13, O-01, O-03. On the proxy's
+  advice criterion 4 got its offline half (`run-4-resume` + by-name + control, above) and the runbook its exact A6 history
+  command (`report.mjs <runId> --no-publish`, added) and B1's "no code change between the two runs" condition. Re-checked:
+  `npm run loadtest:reference` → `77 of 77`.

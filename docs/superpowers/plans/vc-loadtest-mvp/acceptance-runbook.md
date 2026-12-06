@@ -84,8 +84,10 @@ CreateOrderFromCart); 26-19 → INCONCLUSIVE by the completed-orders rule (114 o
 
 ### A6. Threshold-failed run kept (§11a item 3)
 `node $P/scripts/run.mjs start --profile smoke --threshold-factor 0.0001`, then `node $P/scripts/run.mjs wait`,
-`node $P/scripts/run.mjs register` and `/loadtest-report <runId> --dry-run` followed by the history write (the report
-step files every run, a smoke too).
+`node $P/scripts/run.mjs register`, then `node $P/scripts/report.mjs <runId> --no-publish` (judges the run and commits
+it to `loadtest-history`, posts nothing to Jira). The factor reaches k6 only as this run's workflow input
+`thresholdFactor` → `-e THRESHOLD_FACTOR=…` from `main` (spec §11a item 3: "an `-e` override, never committed"); no file
+changes.
 **Expected:** k6 exit 99, the job red at its last step, `run.json` `thresholdsBreached: true`, the run registered and
 in the history (`official: false`), and the ES debug index plus its `__statistic` index present (Grafana / ES query).
 **Evidence:** `A6-run.json`, the history path, the ES index names.
@@ -98,7 +100,8 @@ in the history (`official: false`), and the ES debug index plus its `__statistic
 2. **Session drop (item 4):** during the first run's wait, close Claude Code; reopen and `/loadtest-run --resume`
    (or `/loadtest --resume`) → expected: finds the run by id and goes on to the report.
 3. Second run: the next day or after the next build — the same `/loadtest sprint`.
-**Expected:** two published comments on the sprint tasks; `run.json` of both carries the k6 version, the image
+**Expected:** two published comments on the sprint tasks — two runs **with no vc-loadtest code change between them**
+(spec §11a item 1: they may be the "Debugging" runs of §1a only then; otherwise two more runs are needed); `run.json` of both carries the k6 version, the image
 sha256, `HTTP/2.0` and the golden reset id (item 8); the person's time is measured and compared with ≈1.2 h (§1a).
 **Evidence:** the two comment links, the two history paths, the stopwatch numbers → progress.md.
 

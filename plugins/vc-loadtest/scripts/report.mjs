@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // scripts/report.mjs — /loadtest-report (spec §7.1, §7.2, §7.4, §7.4a).
 //
-//   node "$pluginRoot/scripts/report.mjs" [--run-id] <id> [--issue KEY] [--sprint NN-NN] [--pin <runId>] [--dry-run]
+//   node "$pluginRoot/scripts/report.mjs" [--run-id] <id> [--issue KEY] [--sprint NN-NN] [--pin <runId>] [--dry-run | --no-publish]
+//   --no-publish: judge and write the run into the history, but post nothing to Jira (a smoke, e.g. the §11a item 3 proof)
 //   node "$pluginRoot/scripts/report.mjs" --pin <runId>
 //
 // Run from the harness clone. Reads test-results/<runId>/ (run.json, summary.json, stand.json, log.txt), computes the
@@ -218,7 +219,7 @@ function vcPerfInstalled() {
 }
 
 async function main() {
-  const flags = parseFlags(process.argv.slice(2), { bool: ["dry-run"] });
+  const flags = parseFlags(process.argv.slice(2), { bool: ["dry-run", "no-publish"] });
   flags.runId ||= flags._[0]; // /loadtest-report <runId>, as the chain calls it
   if (flags.runId && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(flags.runId)) throw new Stop(`run id ${JSON.stringify(flags.runId)} is not a run id`, 3);
   if (flags.pin && flags.dryRun) throw new Stop("--pin commits and pushes the history — it cannot be combined with --dry-run", 3);
@@ -248,6 +249,9 @@ async function main() {
   if (flags.dryRun) {
     out.published = false;
     out.history = "not written (--dry-run)";
+  } else if (flags.noPublish) {
+    out.published = "not published (--no-publish)";
+    out.history = recordRun(history, r);
   } else {
     const { profile, loadtest } = readLoadtestProfile(root);
     const key = flags.issue || state.runs?.[r.run.runId]?.issue || findIssue({ profile, loadtest, flags, state });

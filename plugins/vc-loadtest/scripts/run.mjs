@@ -252,7 +252,8 @@ async function register(flags) {
   const { runId, entry } = current(flags, root);
   if (!entry.githubRunId) throw new Stop(`run ${runId} has no GitHub run id yet — node run.mjs wait`, 2);
   const r = await registerRun(runId, entry, root);
-  emit({ status: "registered", ...r, next: r.status === "aborted" ? "the run was aborted: retry only through a new /loadtest-stand, at most once per chain without asking (§6)" : `/loadtest-report ${runId}` });
+  // The run's own status (complete / aborted) is runStatus; status is this step's outcome.
+  emit({ ...r, status: "registered", runStatus: r.status, next: r.status === "aborted" ? "the run was aborted: retry only through a new /loadtest-stand, at most once per chain without asking (§6)" : `/loadtest-report ${runId}` });
 }
 
 async function resume(flags) {
