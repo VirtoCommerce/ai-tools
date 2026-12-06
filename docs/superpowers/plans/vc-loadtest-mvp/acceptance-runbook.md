@@ -43,8 +43,18 @@ CreateOrderFromCart); 26-19 → INCONCLUSIVE by the completed-orders rule (114 o
 **Evidence:** the reference-check output → `A2-reference.txt`; the history commit sha.
 
 ### A3. Stand reference case (§11a item 2, third bullet; item 8 second half)
-1. `/loadtest-stand golden` once on a known-good stock state → the golden Inventory ZIP (copy kept in
-   `.vc-loadtest/golden/`, password to vc-secrets as the command says).
+0. **Confirm the platform API shapes the build could not observe** (each an `UNCONFIRMED:` line in
+   `$P/scripts/lib/platform-api.mjs`): `users/search` max `take`; order search `responseGroup: "WithItems"` returns
+   line items with `productId` + `quantity`; `catalog/listentries` → `listEntries` with `type:"product"` and the
+   tracking filter; `products/plenty?respGroup=ItemInfo` carries `trackInventory`; `PUT inventory/plenty` creates a
+   missing warehouse record; `GET api/assets` lists `results[].name`; the golden ZIP entry name and casing
+   (`VirtoCommerce.Inventory.json`); push-notification search returns `notifyEvents`; the wishlist cart type
+   `"Wishlist"`; the platform's encrypted backup reads with the plugin's WinZip-AES reader (D-004 flip signal).
+   `/loadtest-stand check` on the real stand exercises all of them; a shape that differs is a fix in that file, then
+   `npm run loadtest:reference` again. Capture each confirmed shape in the kb (`kb_capture`, deployment
+   `vcptcore_loadtest`, anchor = the endpoint).
+1. `/loadtest-stand golden` once on a known-good stock state → the golden Inventory ZIP (encrypted; then gate
+   G-12: `init.mjs golden-secret`, `vc-secrets set loadtest-golden-password`, `trust`, delete the `.password` file).
 2. Zero the stock of 3 products the scenarios buy (admin UI) and leave group 3 orders from the previous run.
 3. `/loadtest-stand check` → expected **NO-GO** with both reasons (stock, orders).
 4. `/loadtest-stand` (fixes) → deletion under `cleanup.allow`, stock return wait, carts cleared, restore, reindex,
@@ -60,9 +70,14 @@ CreateOrderFromCart); 26-19 → INCONCLUSIVE by the completed-orders rule (114 o
 **Evidence:** `A4-stand.json` + the order count before/after.
 
 ### A5. Debug run gates the PR (§11a item 5, live half)
-1. On a scratch sprint id, break one `.graphql` document mechanically (e.g. a removed field) so `/loadtest-script`
-   finds a diff, but make its fix wrong (edit the fix branch by hand to reference a field the schema lacks).
+1. On a scratch sprint id, make `/loadtest-script` find a mechanical diff, then make its fix wrong in a way the
+   schema check PASSES but the run fails — e.g. edit the fix branch's request class (or the document's variable
+   name) so the changed operation returns a GraphQL error at run time. (A field the schema lacks is caught by the
+   schema check before any smoke: that also counts as an attempt, but dispatches nothing.)
    `/loadtest-script` → expected: three debug smokes fail, **no PR**, a hand-off with the branch and the last run.
+   Only this live run proves: the `LOADTEST_DUMP` / `LOADTEST_RESP` / `LOADTEST_ERROR` parsing of a real Actions
+   log, a real lane HAR with the password masked (and the HARs masked or removed after compare), the head_sha
+   discard rule, and `script-check.mjs verify-main` before the official run.
 2. Let it fix correctly → expected: debug smoke green, the PR opened with the run link and the per-operation table,
    `/loadtest` stops "waiting for PR #N". Merge it (a person), `/loadtest --resume` → continues from main.
 **Evidence:** the three run links, the PR URL, the state.json excerpt → `A5-*.md`.
