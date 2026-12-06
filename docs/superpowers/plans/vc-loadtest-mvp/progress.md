@@ -248,6 +248,12 @@ hosts/tokens in signatures, D-002 wording, item 7 control, infrastructure before
   `npm run loadtest:reference` → `77 of 77`; bridge tests `142 pass / 0 fail`; `context:check` exit 0; the summary below is
   the last section of this file.
 
+- **Independent re-audit at HEAD `3e78a16c` (ai-tools) / `570abbf` (harness).** The same auditor re-ran every check with its
+  own commands: **ALL 8 HOLD** — clean trees incl. ignored files, no upstream, no tags; `context:check` exit 0, bridge
+  `142 pass / 0 fail`, `env:sync:check` 41 copies, `loadtest:reference` `77 of 77`; only the allowed bridge test added; every
+  file of the temporary-script log exists in the scratchpad and none inside either repository; every §11a row with an
+  existing runbook entry; every gate with an exact action; the summary is the last section.
+
 ## Summary for the owner, CTO, delivery manager, developers and QA head
 
 **Built (local, unpushed).** In `ai-tools` (`feat/vc-loadtest-mvp`): vc-init 0.12.0 with three pinned bridge tools
