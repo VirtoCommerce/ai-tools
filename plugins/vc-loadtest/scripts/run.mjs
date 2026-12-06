@@ -144,6 +144,8 @@ async function start(flags) {
   }
   updateState((s) => {
     s.runs[runId] = { runId, profile, repo, sha: mainSha, dispatchedAt: new Date().toISOString(), githubRunId: launch?.databaseId ?? null, url: launch?.url ?? null, status: "dispatched", stand };
+    // The retry of an aborted run of this chain: the report amends the aborted attempt's comment (§7.2), noting it in one line.
+    if (s.chain?.retryOf && s.chain.retryOf !== runId) { s.runs[runId].retryOf = s.chain.retryOf; delete s.chain.retryOf; }
     if (s.chain) s.chain.run = { runId, status: "running", at: new Date().toISOString() };
     s.lastRunId = runId;
   }, root);

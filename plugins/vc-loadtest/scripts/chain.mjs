@@ -67,7 +67,9 @@ cli(async () => {
       if ((st.chain.retries || 0) >= 1) throw new Stop("this chain already retried once after an aborted run — ask the person before another (spec §6)", 3);
       st.chain.retries = (st.chain.retries || 0) + 1;
       st.chain.stand = { status: "pending", note: "retry after an aborted run: prepare the stand again" };
-      st.chain.run = { status: "pending", note: `retry ${st.chain.retries}` }; // no runId: the aborted run is not resumed
+      // No runId: the aborted run is not resumed. Its id goes to the retry, so the report amends the same comment (§7.2).
+      st.chain.retryOf = st.chain.run?.runId || st.lastRunId || null;
+      st.chain.run = { status: "pending", note: `retry ${st.chain.retries}` };
     });
     emit({ status: "ok", chain: s.chain, next: nextStep(s.chain) });
   }
