@@ -38,8 +38,8 @@ says (`$pluginRoot/commands/loadtest-<step>.md` — read it when you reach the s
    check, or a cleanup outside `cleanup.allow` / over `cleanup.maxOrders` in an unattended run ⇒ `set stand stopped
    --note "<reason>"` and stop. Attended, a cleanup outside the permission is the one-line question of §5.1.
 3. **run** — `/loadtest-run <profile>`. `run.mjs` records the run id in the chain; a run already going in CI is waited
-   for again by id, never relaunched. Aborted ⇒ one retry through a new **stand** step (`set stand pending`, then
-   `set run pending`), at most once per chain without asking a person (`retries` in the chain).
+   for again by id, never relaunched. Aborted ⇒ `node "$pluginRoot/scripts/chain.mjs" retry` (stand and run back to pending, at most
+   once per chain — a second retry is refused and goes to the person), then the stand step again.
 4. **report** — `/loadtest-report <runId>`: verdict, delta, errors, the Jira comment, the history commit. Then
    `set report done` and `node "$pluginRoot/scripts/chain.mjs" end`.
 

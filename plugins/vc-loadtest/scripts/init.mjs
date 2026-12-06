@@ -137,7 +137,7 @@ async function check() {
   if (!profile?.loadtest?.jiraProject) problems.push("no loadtest block in project-profile.json — node init.mjs apply …");
   const decl = readJson(join(root, ".claude", "vc-secrets.local.json"));
   for (const t of ["vc-init-loadtest-dispatch", "vc-init-loadtest", "vc-init-loadtest-publish"]) {
-    if (decl?.tasks?.[t]) ok.push(`${t} declared (${decl.tasks[t].args.slice(3).join(" ") || "no pins"})`);
+    if (decl?.tasks?.[t]) ok.push(`${t} declared (${(Array.isArray(decl.tasks[t].args) ? decl.tasks[t].args.slice(3) : []).join(" ") || "no pins"})`);
     else problems.push(`${t} is not declared — node init.mjs apply … (the github and jira axes must be PATs in /project-init)`);
   }
   let repo = null;

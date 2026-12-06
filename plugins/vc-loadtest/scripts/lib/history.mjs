@@ -41,7 +41,13 @@ const git = (cwd, args) => {
 
 /** The default remote side: fetch and push through the $VC_RUN bridge (git-gh, host-pinned credential). */
 export const bridgeRemote = {
-  fetch: (root) => vcRun(["git-gh", "-C", root, "fetch", "origin", BRANCH]),
+  // Does the branch exist on origin? `ls-remote` exits 0 either way; the answer is whether it printed the ref.
+  exists: (root) => {
+    const r = vcRun(["git-gh", "-C", root, "ls-remote", "--heads", "origin", BRANCH]);
+    return { code: r.code, exists: r.code === 0 && r.stdout.includes(`refs/heads/${BRANCH}`), stderr: r.stderr };
+  },
+  // An explicit refspec: a single-branch clone would otherwise never create refs/remotes/origin/<branch>.
+  fetch: (root) => vcRun(["git-gh", "-C", root, "fetch", "origin", `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`]),
   push: (dir) => vcRun(["git-gh", "-C", dir, "push", "origin", `HEAD:${BRANCH}`]),
 };
 
@@ -55,8 +61,15 @@ export class History {
 
   /** Bring the local worktree up to the remote branch (or create the branch's first commit locally). */
   sync() {
-    const fetched = this.remote.fetch(this.root);
-    const remoteExists = fetched.code === 0 && git(this.root, ["rev-parse", "--verify", "-q", `refs/remotes/origin/${BRANCH}`]).code === 0;
+    // A failed lookup is never read as "no history": that would start an orphan branch whose push is then
+    // rejected, and judge a run against an empty line.
+    const probe = this.remote.exists(this.root);
+    if (probe.code !== 0) throw new Stop(`cannot reach origin to look for ${BRANCH}: ${(probe.stderr || "").trim().split("\n").pop()}`);
+    const remoteExists = probe.exists;
+    if (remoteExists) {
+      const fetched = this.remote.fetch(this.root);
+      if (fetched.code !== 0) throw new Stop(`fetching ${BRANCH} failed: ${(fetched.stderr || "").trim().split("\n").pop()}`);
+    }
     if (!existsSync(join(this.dir, ".git"))) {
       mkdirSync(join(this.root, ".vc-loadtest"), { recursive: true });
       const add = remoteExists
@@ -130,11 +143,18 @@ export class History {
   /** One local commit of everything changed, then a push to the branch. Nothing to commit ⇒ nothing pushed. */
   commitAndPush(message) {
     git(this.dir, ["add", "-A"]);
-    if (git(this.dir, ["diff", "--cached", "--quiet"]).code === 0) return { committed: false, pushed: false };
-    const c = git(this.dir, ["-c", "user.name=vc-loadtest", "-c", "user.email=vc-loadtest@users.noreply.github.com", "commit", "-q", "-m", message]);
-    if (c.code !== 0) throw new Stop(`history commit failed: ${c.err}`);
+    let committed = false;
+    if (git(this.dir, ["diff", "--cached", "--quiet"]).code !== 0) {
+      const c = git(this.dir, ["-c", "user.name=vc-loadtest", "-c", "user.email=vc-loadtest@users.noreply.github.com", "commit", "-q", "-m", message]);
+      if (c.code !== 0) throw new Stop(`history commit failed: ${c.err}`);
+      committed = true;
+    }
+    // Push whenever the local branch is ahead — a commit whose earlier push failed goes out with the next call.
+    const hasRemote = git(this.dir, ["rev-parse", "--verify", "-q", `refs/remotes/origin/${BRANCH}`]).code === 0;
+    const ahead = hasRemote ? Number(git(this.dir, ["rev-list", "--count", `origin/${BRANCH}..HEAD`]).out || 0) : git(this.dir, ["rev-parse", "--verify", "-q", "HEAD"]).code === 0 ? 1 : 0;
+    if (!ahead) return { committed, pushed: false };
     const p = this.remote.push(this.dir);
     if (p.code !== 0) throw new Stop(`history push to ${BRANCH} failed (the local commit is kept; the next run retries): ${(p.stderr || "").trim().split("\n").pop()}`);
-    return { committed: true, pushed: true, sha: git(this.dir, ["rev-parse", "HEAD"]).out };
+    return { committed, pushed: true, sha: git(this.dir, ["rev-parse", "HEAD"]).out };
   }
 }

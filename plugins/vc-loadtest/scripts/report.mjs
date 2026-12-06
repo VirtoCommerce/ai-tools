@@ -174,7 +174,7 @@ export function renderComment({ run, line, summary, signatures, verdict, entries
 
 function findIssue({ profile, loadtest, flags, state }) {
   const project = loadtest.jiraProject || loadtest.project || profile.tracker?.projectKey || profile.tracker?.project;
-  const sprint = flags.sprint || state.chain?.sprint;
+  const sprint = flags.sprint || state.script?.sprint || state.chain?.sprint;
   if (!project) throw new Stop("no Jira project in the profile's loadtest block — give --issue KEY or re-run /loadtest-init", 2);
   if (!sprint) throw new Stop("no sprint known — give --issue KEY or --sprint NN-NN", 3);
   const found = vcRunJson(["loadtest-publish", "find-issue", "--project", project, "--sprint", sprint]);

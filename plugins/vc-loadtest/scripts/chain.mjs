@@ -4,6 +4,7 @@
 //   node chain.mjs begin --profile <p>     start a chain (or say which one is unfinished)
 //   node chain.mjs next                    the first unfinished step and what to run for it
 //   node chain.mjs set <step> <status> [--note …] [--pr <n>] [--pr-state OPEN|MERGED|CLOSED] [--merge-commit <sha>]
+//   node chain.mjs retry                   after an aborted run: stand and run back to pending — once per chain (§6)
 //   node chain.mjs end                     close the chain
 //
 // Every step writes its state to .vc-loadtest/state.json, so a repeated /loadtest continues from the first unfinished
@@ -60,6 +61,16 @@ cli(async () => {
     });
     emit({ status: "ok", chain: s.chain, next: nextStep(s.chain) });
   }
+  if (cmd === "retry") {
+    const s = updateState((st) => {
+      if (!st.chain) throw new Stop("no chain — /loadtest <profile> starts one", 2);
+      if ((st.chain.retries || 0) >= 1) throw new Stop("this chain already retried once after an aborted run — ask the person before another (spec §6)", 3);
+      st.chain.retries = (st.chain.retries || 0) + 1;
+      st.chain.stand = { status: "pending", note: "retry after an aborted run: prepare the stand again" };
+      st.chain.run = { status: "pending", note: `retry ${st.chain.retries}` }; // no runId: the aborted run is not resumed
+    });
+    emit({ status: "ok", chain: s.chain, next: nextStep(s.chain) });
+  }
   if (cmd === "end") {
     const s = updateState((st) => {
       if (st.chain) st.history = [...(st.history || []).slice(-19), { ...st.chain, endedAt: new Date().toISOString() }];
@@ -67,5 +78,5 @@ cli(async () => {
     });
     emit({ status: "ended", previous: s.history?.slice(-1)[0] ?? null });
   }
-  throw new Stop("usage: chain.mjs <begin|next|set|end> …", 3);
+  throw new Stop("usage: chain.mjs <begin|next|set|retry|end> …", 3);
 });

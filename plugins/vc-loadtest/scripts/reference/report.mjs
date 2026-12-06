@@ -127,7 +127,8 @@ function case3(table) {
     git(root, ["remote", "add", "origin", remote]);
     cpSync(join(FIX, "report-3", "test-results"), join(root, "test-results"), { recursive: true });
     const local = {
-      fetch: (r) => { const x = spawnSync("git", ["-C", r, "fetch", "-q", "origin", "loadtest-history"], { encoding: "utf8" }); return { code: x.status ?? 1, stderr: x.stderr || "" }; },
+      exists: (r) => { const x = spawnSync("git", ["-C", r, "ls-remote", "--heads", "origin", "loadtest-history"], { encoding: "utf8" }); return { code: x.status ?? 1, exists: (x.stdout || "").includes("refs/heads/loadtest-history"), stderr: x.stderr || "" }; },
+      fetch: (r) => { const x = spawnSync("git", ["-C", r, "fetch", "-q", "origin", "+refs/heads/loadtest-history:refs/remotes/origin/loadtest-history"], { encoding: "utf8" }); return { code: x.status ?? 1, stderr: x.stderr || "" }; },
       push: (d) => { const x = spawnSync("git", ["-C", d, "push", "-q", "origin", "HEAD:loadtest-history"], { encoding: "utf8" }); return { code: x.status ?? 1, stderr: x.stderr || "" }; },
     };
     const history = new History({ root, remote: local });

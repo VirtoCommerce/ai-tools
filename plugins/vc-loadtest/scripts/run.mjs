@@ -23,6 +23,22 @@ export const POLL_MS = 5 * 60 * 1000; // §6: every 5 minutes, never `gh run wat
 const RUN_SCHEMA = 1;
 const BUSY = new Set(["in_progress", "queued", "pending", "waiting", "requested"]);
 
+/** The script PR the official run waits for: state.script (debug-gate) first, then the chain's record. Pure. */
+export function scriptPr(state) {
+  const sc = state.script;
+  if (sc?.pr?.number) {
+    const st = sc.phase === "merged" ? "MERGED" : sc.phase === "pr-closed" ? "CLOSED" : (sc.pr.state || "OPEN");
+    return { number: sc.pr.number, state: st, mergeCommit: sc.mergeCommit || sc.pr.mergeCommit || null };
+  }
+  return state.chain?.script?.pr || null;
+}
+
+/** When the last run touched the stand: registered or reported runs, aborted ones included (§6.1 constraints). Pure. */
+export function lastRunEnd(state, historyEnds = []) {
+  const fromState = Object.values(state.runs || {}).filter((r) => r.profile !== "smoke").flatMap((r) => [r.completedAt, r.registeredAt]).filter(Boolean);
+  return [...historyEnds, ...fromState].sort().pop() || null;
+}
+
 /** The harness repository (owner/name) from the clone's origin — for reading runs; the launch is pinned in the tool. */
 export function harnessRepo(root = outputRoot()) {
   const r = spawnSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" });
@@ -104,8 +120,9 @@ async function start(flags) {
   const stand = readJson(join(harness.stateDir(root), "stand.json"));
   const history = new History({ root });
   if (profile !== "smoke") history.sync();
-  const lastRunEndedAt = profile === "smoke" ? null : history.lines().flatMap((l) => history.runs(l)).map((r) => r.run.endedAt).filter(Boolean).sort().pop() || null;
-  const pr = state.chain?.script?.pr || null;
+  const lastRunEndedAt = profile === "smoke" ? null : lastRunEnd(state, history.lines().flatMap((l) => history.runs(l)).filter((r) => r.run.profile !== "smoke").map((r) => r.run.endedAt).filter(Boolean));
+  // The script check keeps the PR in state.script (debug-gate.mjs); the chain's copy is a fallback.
+  const pr = scriptPr(state);
   let mainChanges = [];
   const mainSha = ghJson(["api", `repos/${repo}/commits/main`], root).sha;
   if (pr?.mergeCommit) {
@@ -146,7 +163,7 @@ async function wait(flags) {
   const { runId, entry } = current(flags, root);
   const repo = entry.repo || harnessRepo(root);
   for (;;) {
-    let id = entry.githubRunId;
+    let id = readState(root).runs[runId]?.githubRunId || entry.githubRunId; // found on an earlier poll ⇒ not listed again
     if (!id) {
       const launch = findLaunch(listRuns(repo, root, 100), runId);
       if (launch) {
@@ -157,7 +174,10 @@ async function wait(flags) {
     if (id) {
       const v = ghJson(["run", "view", String(id), "-R", repo, "--json", "status,conclusion,headSha,url"], root);
       if (entry.sha && v.headSha && v.headSha !== entry.sha) {
-        updateState((s) => Object.assign(s.runs[runId], { status: "discarded" }), root);
+        updateState((s) => {
+          Object.assign(s.runs[runId], { status: "discarded" });
+          if (s.chain?.run?.runId === runId) Object.assign(s.chain.run, { status: "failed", note: "discarded: head_sha differs from the dispatched sha" });
+        }, root);
         emit({ status: "discarded", runId, reason: `the run's head_sha ${v.headSha} is not the checked ${entry.sha} (§3)` }, 3);
       }
       if (v.status === "completed") {
@@ -179,6 +199,12 @@ export async function registerRun(runId, entry, root = outputRoot()) {
   const dir = join(harness.runs(root), runId);
   mkdirSync(dir, { recursive: true });
   const dl = vcRun(["gh", "run", "download", String(entry.githubRunId), "-R", repo, "-n", `loadtest-${runId}`, "-D", dir], { cwd: root });
+  if (dl.code !== 0) {
+    // Only a run that really has no artifact is aborted; a transient failure is retried, never filed as a lost run.
+    const v = vcRun(["gh", "api", `repos/${repo}/actions/runs/${entry.githubRunId}/artifacts`], { cwd: root });
+    const names = v.code === 0 ? (JSON.parse(v.stdout || "{}").artifacts || []).filter((a) => !a.expired).map((a) => a.name) : null;
+    if (names === null || names.includes(`loadtest-${runId}`)) throw new Stop(`downloading the artifact of ${runId} failed and may be transient — run node run.mjs register again (${dl.stderr.trim().split("\n").pop()})`);
+  }
   const log = vcRun(["gh", "run", "view", String(entry.githubRunId), "-R", repo, "--log"], { cwd: root });
   if (log.code === 0) writeFileSync(join(dir, "log.txt"), log.stdout);
   let run = readJson(join(dir, "run.json"));
@@ -208,7 +234,7 @@ async function register(flags) {
 async function resume(flags) {
   const root = outputRoot();
   const { runId, entry } = current(flags, root);
-  if (["registered", "aborted", "reported"].includes(entry.status)) emit({ status: entry.status, runId, next: entry.status === "registered" ? `/loadtest-report ${runId}` : "nothing to resume" });
+  if (["registered", "aborted", "reported", "discarded"].includes(entry.status)) emit({ status: entry.status, runId, next: entry.status === "registered" ? `/loadtest-report ${runId}` : "nothing to resume" });
   if (entry.status === "completed") return register({ runId });
   return wait({ runId, once: flags.once });
 }
@@ -220,18 +246,23 @@ async function reconcile() {
   const state = readState(root);
   const history = new History({ root });
   history.sync();
-  const done = listRuns(repo, root, 100).filter((r) => r.status === "completed" && /^loadtest /.test(r.displayTitle));
+  // Only runs from main: debug smokes on a fix branch share the run-name prefix and never enter the history; nor does
+  // the script check's own smoke of main (state.script.mainSmoke).
+  const scriptSmokes = new Set([state.script?.mainSmoke?.runId, ...(state.script?.attempts || []).map((a) => a.runId)].filter(Boolean));
+  const done = listRuns(repo, root, 100).filter((r) => r.status === "completed" && /^loadtest /.test(r.displayTitle) && r.headBranch === "main" && !scriptSmokes.has(r.displayTitle.slice("loadtest ".length)));
   const added = [];
   for (const r of done) {
     const runId = r.displayTitle.slice("loadtest ".length);
     if (state.runs[runId]?.registeredAt || history.find(runId)) continue;
-    updateState((s) => { s.runs[runId] = { runId, repo, githubRunId: r.databaseId, sha: r.headSha, status: "completed", reconciled: true, stand: null }; }, root);
+    // A run Claude dispatched keeps what it knew (the stand at the launch, the dispatched sha); only the gaps are filled.
+    updateState((s) => { s.runs[runId] = { runId, repo, githubRunId: r.databaseId, sha: r.headSha, stand: null, ...(s.runs[runId] || {}), status: "completed", reconciled: true }; }, root);
     const reg = await registerRun(runId, readState(root).runs[runId], root);
     const folder = readJson(join(reg.dir, "run.json"));
     if (folder) history.write(folder, { "run.json": folder, "summary.json": readJson(join(reg.dir, "summary.json")) });
     added.push(runId);
   }
-  const pushed = added.length ? history.commitAndPush(`reconcile: ${added.length} run(s) launched without the plugin`) : { committed: false };
+  // Also pushes a commit an earlier push left behind.
+  const pushed = history.commitAndPush(`reconcile: ${added.length} run(s) launched without the plugin`);
   emit({ status: "reconciled", added, pushed });
 }
 
