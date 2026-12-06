@@ -34,11 +34,17 @@ export function loadClassTable(file = join(pluginRoot(), "knowledge", "error-cla
 const GUID = /(?<![0-9a-f])(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})(?![0-9a-f])/gi;
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const NUMBER = /\d+(?:[.,]\d+)*/g;
+// A dropped connection's message carries the request line and hosts; none of it may reach comment.md or the history.
+const URL_RE = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi;
+const BEARER = /\bbearer\s+[A-Za-z0-9._~+/=-]+/gi;
+const JWT = /\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g;
+const IP = /\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g;
+const HOST = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?\b/gi;
 
 /** First line of a message without GUIDs, emails and numbers — the signature's text part. Pure. */
 export function normalizeMessage(text) {
   const first = String(text ?? "").replace(/\r/g, "").split("\n").map((l) => l.trim()).find(Boolean) || "";
-  return first.replace(GUID, "<id>").replace(EMAIL, "<email>").replace(NUMBER, "#").replace(/\s+/g, " ").trim().slice(0, 200);
+  return first.replace(URL_RE, "<url>").replace(JWT, "<token>").replace(BEARER, "Bearer <token>").replace(EMAIL, "<email>").replace(IP, "<ip>").replace(HOST, "<host>").replace(GUID, "<id>").replace(NUMBER, "#").replace(/\s+/g, " ").trim().slice(0, 200);
 }
 
 /** Codes and messages of a GraphQL response body (`{"errors":[{message, extensions:{code}}]}`), if it is one. */

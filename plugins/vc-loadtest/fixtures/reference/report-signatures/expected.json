@@ -1,5 +1,23 @@
 {
- "_fixture": "synthetic job-log lines in the harness's LOADTEST_ERROR shape (requests/_ParentRequest.js logError), empty bodies so every message falls back to the same text",
- "mixed": { "product": 7, "network": 2, "environment-data": 1, "signatures": 4 },
- "control": { "product": 0, "network": 2, "environment-data": 1, "signatures": 2 }
+ "_fixture": "synthetic job-log lines in the harness's LOADTEST_ERROR shape (requests/_ParentRequest.js logError), empty bodies so every message falls back to the same text; infra.log / infra-control.log: status-0 lines with a generator resource error vs a dropped connection",
+ "mixed": {
+  "product": 7,
+  "network": 2,
+  "environment-data": 1,
+  "signatures": 4
+ },
+ "control": {
+  "product": 0,
+  "network": 2,
+  "environment-data": 1,
+  "signatures": 2
+ },
+ "infra": {
+  "infrastructure": 4,
+  "network": 0
+ },
+ "infraControl": {
+  "infrastructure": 0,
+  "network": 4
+ }
 }

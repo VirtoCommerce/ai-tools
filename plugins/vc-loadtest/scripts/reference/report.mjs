@@ -46,14 +46,14 @@ function case2a(table) {
   const env = m.signatures.byClass["environment-data"];
   const ok = v.verdict === "INCONCLUSIVE" && codes(v).includes("ENV_DATA_SHARE") && env === 18 && m.signatures.total === 30 && m.judged.requests === 467578;
   rows.push({
-    id: "report-2a", item: "2a", title: "migrated 26-18 ⇒ INCONCLUSIVE because of environment-data errors (classes from the ES error documents)",
+    id: "report-2a", item: "2a", title: "migrated 26-18 ⇒ INCONCLUSIVE because of environment-data errors (classes from the ES error documents) (synthetic; real export pending acceptance)",
     expected: "INCONCLUSIVE with ENV_DATA_SHARE; 18 environment-data of 30 errors in 467,578 requests; the interrupted run skipped",
     actual: `${v.verdict} [${codes(v).join(", ")}]; byClass ${JSON.stringify(m.signatures.byClass)}; ${m.signatures.total} errors in ${m.judged.requests} requests; skipped ${skipped.length}`,
     pass: ok && skipped.length === 1,
   });
   const c = judgeLegacy(join(FIX, "report-legacy", "control-26-18", "platform__3.1071.0__2026-09-22__21-14-52"), table);
   rows.push({
-    id: "report-2a-control", item: "2a", title: "control: the same 26-18 run without the 18 environment-data errors is not INCONCLUSIVE",
+    id: "report-2a-control", item: "2a", title: "control: the same 26-18 run without the 18 environment-data errors is not INCONCLUSIVE (synthetic; real export pending acceptance)",
     expected: "not INCONCLUSIVE, 0 environment-data errors",
     actual: `${c.v.verdict} [${codes(c.v).join(", ")}]; environment-data ${c.m.signatures.byClass["environment-data"]}`,
     pass: c.v.verdict !== "INCONCLUSIVE" && c.m.signatures.byClass["environment-data"] === 0,
@@ -65,15 +65,31 @@ function case7(table) {
   const { m, v } = judgeLegacy(join(FIX, "report-legacy", "export", "platform__3.1076.0__2026-10-09__10-58-30"), table);
   const orderErrors = m.judged.operations.CreateOrderFromCart.errors;
   const c = judgeLegacy(join(FIX, "report-legacy", "control-26-19", "platform__3.1076.0__2026-10-09__10-58-30"), table);
+  const idx = "platform__3.1076.0__2026-10-09__10-58-30";
+  const fv = judgeLegacy(join(FIX, "report-legacy", "variant-26-19-few-network", idx), table);
+  const fc = judgeLegacy(join(FIX, "report-legacy", "variant-26-19-few-network-control", idx), table);
+  const ordersReason = (v) => v.cleanReasons.some((x) => /completed orders/.test(x));
   return [
     {
-      id: "report-7", item: "7", title: "migrated 26-19 (114 orders, no order errors) ⇒ INCONCLUSIVE by the completed-orders rule, not clean",
+      id: "report-7-clean-orders", item: "7", title: "26-19 variant with only 3 network errors: the completed-orders clause alone makes it unclean (synthetic; real export pending acceptance)",
+      expected: "clean false, the only clean reason is the orders clause; the actual 26-19 also lists it",
+      actual: `clean ${fv.v.clean} [${fv.v.cleanReasons.join("; ")}]; 26-19 orders reason ${ordersReason(v)}`,
+      pass: fv.v.clean === false && fv.v.cleanReasons.length === 1 && ordersReason(fv.v) && ordersReason(v),
+    },
+    {
+      id: "report-7-clean-orders-control", item: "7", title: "control: the same variant with 160 orders is clean, no orders reason (synthetic; real export pending acceptance)",
+      expected: "clean true; no orders reason (also absent from the 160-order control with 127 network errors)",
+      actual: `clean ${fc.v.clean} [${fc.v.cleanReasons.join("; ")}]; 127-network control orders reason ${ordersReason(c.v)}`,
+      pass: fc.v.clean === true && !ordersReason(fc.v) && !ordersReason(c.v),
+    },
+    {
+      id: "report-7", item: "7", title: "migrated 26-19 (114 orders, no order errors) ⇒ INCONCLUSIVE by the completed-orders rule, not clean (synthetic; real export pending acceptance)",
       expected: "INCONCLUSIVE with ORDERS_LOW; clean false; 114 orders, 0 order errors, 127 network errors",
       actual: `${v.verdict} [${codes(v).join(", ")}]; clean ${v.clean}; ${m.judged.orders.completed} orders (baseline ${v.orders.baseline}), ${orderErrors} order errors, network ${m.signatures.byClass.network}`,
       pass: v.verdict === "INCONCLUSIVE" && codes(v).includes("ORDERS_LOW") && v.clean === false && m.judged.orders.completed === 114 && orderErrors === 0 && m.signatures.byClass.network === 127,
     },
     {
-      id: "report-7-control", item: "7", title: "control: 26-19 with an order count above minOrdersPct is not INCONCLUSIVE for that reason",
+      id: "report-7-control", item: "7", title: "control: 26-19 with an order count above minOrdersPct is not INCONCLUSIVE for that reason (synthetic; real export pending acceptance)",
       expected: "no ORDERS_LOW reason",
       actual: `${c.v.verdict} [${codes(c.v).join(", ")}]; ${c.m.judged.orders.completed} orders`,
       pass: !codes(c.v).includes("ORDERS_LOW"),
@@ -103,10 +119,12 @@ function case2b(table) {
   const d = verdictWith(variants.degraded);
   const f = verdictWith(variants.fail);
   const c = verdictWith(variants.control);
+  const bo = verdictWith(variants.baselineOnly);
   const known = signatures.signatures.every((s) => s.known) && signatures.total === 2;
   return [
     { id: "report-2b-degraded", item: "2b", title: `substituted summary.json: ${variants.op} p95 ${variants.degraded} ms, worse than minEffect vs the baseline and the median of 3 clean runs ⇒ DEGRADED`, expected: "DEGRADED", actual: `${d.verdict} [${codes(d).join(", ")}]; baseline ${d.comparedWith.baseline}, median of ${d.comparedWith.recentClean.length}`, pass: d.verdict === "DEGRADED" && d.comparedWith.recentClean.length === 3 },
     { id: "report-2b-fail", item: "2b", title: `substituted summary.json: ${variants.op} p95 ${variants.fail} ms breaches its threshold ⇒ FAIL`, expected: "FAIL", actual: `${f.verdict} [${codes(f).join(", ")}]`, pass: f.verdict === "FAIL" },
+    { id: "report-2b-baseline-only", item: "2b", title: `${variants.op} p95 ${variants.baselineOnly} ms: worse than the baseline by the minimum effect but not than the median of 3 clean runs ⇒ not DEGRADED (worse than BOTH is required)`, expected: "PASS, delta vs baseline > 20 %", actual: `${bo.verdict} [${codes(bo).join(", ")}]; Δ baseline ${bo.operations.find((o) => o.op === variants.op).deltaBaselinePct} %, Δ median ${bo.operations.find((o) => o.op === variants.op).deltaMedianPct} %`, pass: bo.verdict === "PASS" && bo.operations.find((o) => o.op === variants.op).deltaBaselinePct > model.verdict.minEffectPct },
     { id: "report-2b-control", item: "2b", title: `control: ${variants.op} p95 ${variants.control} ms, worse but under minEffect ⇒ PASS (2 known GetMe errors from the log, raw and logfmt lines)`, expected: "PASS; 2 known product signatures parsed", actual: `${c.verdict} [${codes(c).join(", ")}]; log errors ${signatures.total}, all known ${known}`, pass: c.verdict === "PASS" && known },
   ];
 }
@@ -167,6 +185,19 @@ function caseSignatureClasses(table) {
   ];
 }
 
+// Review item 6: a status-0 line caused by the generator's own resources is infrastructure, not network.
+function caseInfrastructure(table) {
+  const dir = join(FIX, "report-signatures");
+  const exp = json(join(dir, "expected.json"));
+  const pick = (sig) => ({ infrastructure: sig.byClass.infrastructure, network: sig.byClass.network });
+  const i = pick(signaturesFromLog(readFileSync(join(dir, "infra.log"), "utf8"), table));
+  const c = pick(signaturesFromLog(readFileSync(join(dir, "infra-control.log"), "utf8"), table));
+  return [
+    { id: "report-sig-infra", item: "review-6", title: "status 0 with \"too many open files\" on the generator ⇒ infrastructure (the rule precedes the transport rule)", expected: JSON.stringify(exp.infra), actual: JSON.stringify(i), pass: JSON.stringify(i) === JSON.stringify(exp.infra) },
+    { id: "report-sig-infra-control", item: "review-6", title: "control: status 0 with \"connection reset by peer\" ⇒ network", expected: JSON.stringify(exp.infraControl), actual: JSON.stringify(c), pass: JSON.stringify(c) === JSON.stringify(exp.infraControl) },
+  ];
+}
+
 // Review item 2: a judged (sprint) profile whose thresholds entry is missing is INCONCLUSIVE, never PASS.
 function caseJudgedWithoutThresholds(table) {
   const base = join(FIX, "report-2b");
@@ -206,7 +237,7 @@ function caseMinEffectNotDerived(table) {
 export async function cases() {
   const table = loadClassTable();
   const out = [];
-  for (const fn of [case2a, case2b, case3, case7, caseSignatureClasses, caseJudgedWithoutThresholds, caseMinEffectNotDerived]) {
+  for (const fn of [case2a, case2b, case3, case7, caseSignatureClasses, caseInfrastructure, caseJudgedWithoutThresholds, caseMinEffectNotDerived]) {
     try {
       out.push(...fn(table));
     } catch (e) {

@@ -106,6 +106,8 @@ Dispatches the harness's pinned es-export workflow (`loadtest-dispatch export-es
 `legacy-sprint-closed`, PR builds into `legacy-pr-builds`, debug indices into `legacy-debug`; a run without
 statistics (interrupted) is skipped and listed. The signatures are computed from the ES error documents; the raw
 error texts never reach the history. Show the person the counts and the skipped runs before the real write.
+The legacy reference cases (`scripts/reference-check.mjs report`, items 2a and 7) run on synthetic ES documents
+until the acceptance re-run on the real ES export.
 
 ## `derive-thresholds` — the starting numbers (a proposal)
 

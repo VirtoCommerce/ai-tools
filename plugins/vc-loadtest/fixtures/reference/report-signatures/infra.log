@@ -1,0 +1,4 @@
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind": "http", "op": "SearchProducts", "group": "Group1", "status": 0, "transportError": "dial tcp 10.1.0.4:443: socket: too many open files", "phase": "plateau", "payload": "{}", "body": ""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind": "http", "op": "SearchProducts", "group": "Group1", "status": 0, "transportError": "dial tcp 10.1.0.4:443: socket: too many open files", "phase": "plateau", "payload": "{}", "body": ""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind": "http", "op": "SearchProducts", "group": "Group1", "status": 0, "transportError": "dial tcp 10.1.0.4:443: socket: too many open files", "phase": "plateau", "payload": "{}", "body": ""}
+Run test	2026-11-22T22:00:00Z LOADTEST_ERROR {"kind": "http", "op": "SearchProducts", "group": "Group1", "status": 0, "transportError": "dial tcp 10.1.0.4:443: socket: too many open files", "phase": "plateau", "payload": "{}", "body": ""}

@@ -1,0 +1,8 @@
+{
+  "index": "platform__3.1076.0__2026-10-09__10-58-30",
+  "docs": 1000000,
+  "timeFrom": "2026-10-09T10:58:30Z",
+  "timeTo": "2026-10-09T13:29:30.000Z",
+  "_provenance": "synthetic ES export shaped like K6_Platform/pipeline/es-export.mjs output; the \u00a710 q1 numbers are exact, everything else is synthetic",
+  "_sprint": "26-19 variant: 114 orders but only 3 network errors \u2014 only the orders clause makes it unclean"
+}

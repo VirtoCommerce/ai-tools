@@ -24,6 +24,9 @@ import { extractAny } from "./lib/summary.mjs";
 import { judge } from "./lib/verdict.mjs";
 
 const TREND_RUNS = 5;
+// The trend's sanity column (spec §7.6): GetMenu, the lightest operation, sits at ~20 or ~100 ms from run to run and
+// every operation shifts with it — a run-wide offset (most likely the generator's location), not a product change.
+const SANITY_OP = "GetMenu";
 
 /** The files of one run folder, as they are. */
 export function readRunFolder(dir) {
@@ -135,7 +138,7 @@ export function renderComment({ run, line, summary, signatures, verdict, entries
   L.push("", `### 3. Operations (${phase})`, "");
   L.push("| Operation | Samples | p50 | p95 | p99 | RPS | Errors | Δ baseline | Δ median 3 clean | Note |", "|---|---|---|---|---|---|---|---|---|---|");
   for (const o of v.operations) {
-    const note = [o.degraded ? "**DEGRADED**" : "", o.fewSamples ? "few measurements" : ""].filter(Boolean).join(", ") || (o.deltaBaselinePct !== null ? "within the minimum effect" : "");
+    const note = [o.degraded ? "**DEGRADED**" : "", o.fewSamples ? "few measurements" : ""].filter(Boolean).join(", ") || (o.degradedJudged ? "within the minimum effect" : "not judged");
     L.push(`| \`${cell(o.op)}\` | ${ms(o.samples)} | ${ms(o.p50)} | ${ms(o.p95)} | ${ms(o.p99)} | ${o.rps ?? "—"} | ${rate(o.errorRate)} | ${pctTxt(o.deltaBaselinePct)} | ${pctTxt(o.deltaMedianPct)} | ${note} |`);
   }
   L.push("", `Orders completed (${phase}): ${ms(v.orders.completed)}${v.orders.baseline !== null ? ` (baseline ${ms(v.orders.baseline)}, ${v.orders.pct} %)` : ""}.`);
@@ -158,9 +161,9 @@ export function renderComment({ run, line, summary, signatures, verdict, entries
   }
   L.push("", `### 6. Trend — the last ${TREND_RUNS} runs of this line`, "");
   const trend = [...entries.slice(-TREND_RUNS), { run, summary, verdict: v }];
-  L.push("| Run | Build | Verdict | Orders | GetMenu p50 | p95 overall |", "|---|---|---|---|---|---|");
+  L.push(`| Run | Build | Verdict | Orders | ${SANITY_OP} p50 | p95 overall |`, "|---|---|---|---|---|---|");
   for (const e of trend) {
-    L.push(`| ${cell(e.run.runId)} | ${cell(e.run.platform?.version)} | ${cell(e.verdict?.verdict)} | ${ms(e.summary?.orders?.completed)} | ${ms(e.summary?.operations?.GetMenu?.p50)} | ${ms(e.summary?.overall?.p95)} |`);
+    L.push(`| ${cell(e.run.runId)} | ${cell(e.run.platform?.version)} | ${cell(e.verdict?.verdict)} | ${ms(e.summary?.orders?.completed)} | ${ms(e.summary?.operations?.[SANITY_OP]?.p50)} | ${ms(e.summary?.overall?.p95)} |`);
   }
   L.push("", "The chart and the noise band are Post-MVP (VCST-6069); the dashboards stay in Grafana.");
   L.push("", "### 7. Caveats", "");

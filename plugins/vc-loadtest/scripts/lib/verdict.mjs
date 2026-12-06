@@ -107,7 +107,7 @@ export function resolveBase(history, pinnedRunId, params) {
   let baseline = pinnedRunId ? history.find((e) => e.run?.runId === pinnedRunId) || null : null;
   const clean = [];
   for (const e of history) {
-    const c = cleanCheck(e, params, baseline?.summary?.orders?.completed ?? null);
+    const c = cleanCheck(e, params, baseline?.summary?.orders?.completed ?? null, { judged: isJudgedProfile(e.run?.profile ?? e.summary?.profile) });
     if (!c.clean) continue;
     clean.push(e);
     if (!baseline) baseline = e;
@@ -116,7 +116,7 @@ export function resolveBase(history, pinnedRunId, params) {
 }
 
 /** Median of exactly three values = the middle one; of two = the lower (never an average of percentiles). */
-const middle = (values) => {
+export const middle = (values) => {
   const v = values.filter(isNum).sort((a, b) => a - b);
   return v.length ? v[Math.floor(v.length / 2) - (v.length % 2 === 0 ? 1 : 0)] : null;
 };
@@ -175,11 +175,12 @@ export function judge({ run, summary, summaryError = null, signatures, stand = n
     const b = base.baseline?.summary?.operations?.[op]?.p95 ?? null;
     const m = medianSet.length ? middle(medianSet.map((e) => e.summary?.operations?.[op]?.p95)) : null;
     let degraded = false;
-    if (judged && derived && !fewSamples && base.baseline && worse(o.p95, b)) degraded = medianSet.length ? worse(o.p95, m) : true;
+    const degradedJudged = Boolean(judged && derived && !fewSamples && base.baseline && isNum(o.p95));
+    if (degradedJudged && worse(o.p95, b)) degraded = medianSet.length ? worse(o.p95, m) : true;
     operations.push({
       op, samples: o.samples ?? null, p50: o.p50 ?? null, p95: o.p95 ?? null, p99: o.p99 ?? null, rps: round(o.rps, 2),
       errors: o.errors ?? null, errorRate: o.errorRate ?? null, fewSamples,
-      baselineP95: b, medianP95: m, deltaBaselinePct: round(pct(o.p95, b)), deltaMedianPct: round(pct(o.p95, m)), degraded,
+      baselineP95: b, medianP95: m, deltaBaselinePct: round(pct(o.p95, b)), deltaMedianPct: round(pct(o.p95, m)), degraded, degradedJudged,
     });
   }
 
@@ -214,7 +215,10 @@ export function judge({ run, summary, summaryError = null, signatures, stand = n
         if (row?.fewSamples) rows.push({ key: `p95 ${op}`, limit: lim.p95Ms * factor, observed: o?.p95 ?? null, met: null, note: "few measurements — p95 not judged" });
         else check(`p95 ${op}`, lim.p95Ms, o?.p95, { kind: "p95" });
       }
-      if (isNum(lim.errorRate)) check(`error rate ${op}`, lim.errorRate, o.errorRate ?? 0, { errors: o?.errors, samples: o?.errorSamples ?? o?.samples, sub: classErrors(signatures, op, envInfra), kind: "rate" });
+      if (isNum(lim.errorRate) && !isNum(o.errorRate)) {
+        rows.push({ key: `error rate ${op}`, limit: lim.errorRate * factor, observed: null, met: null, note: "not measured — no op_errors for this operation" });
+        caveats.push(`${op}: error rate not measured (no op_errors metric) — its threshold is not judged`);
+      } else if (isNum(lim.errorRate)) check(`error rate ${op}`, lim.errorRate, o.errorRate, { errors: o?.errors, samples: o?.errorSamples ?? o?.samples, sub: classErrors(signatures, op, envInfra), kind: "rate" });
     }
     for (const r of rows.filter((x) => x.met === false)) {
       if (r.adjustedMet === true) inconclusive.push({ code: "BREACH_ONLY_ENV", message: `${r.key} breached only because of environment-data/infrastructure errors (${fmtRate(r.observed)} → ${fmtRate(r.adjustedObserved)} without them, limit ${fmtRate(r.limit)})` });

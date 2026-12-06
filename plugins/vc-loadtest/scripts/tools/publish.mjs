@@ -20,13 +20,6 @@ requirePins("loadtest-publish");
 const { verb, flags } = parseArgs(process.argv.slice(2), ["--json"]);
 const root = resolve(process.env.VC_FIX_HOME || process.cwd());
 
-try {
-  const { loadLayeredEnv } = await import("../lib/load-layered-env.mjs");
-  loadLayeredEnv("vcst");
-} catch {
-  /* non-fatal: JIRA_EMAIL may come from the environment */
-}
-
 let profile = null;
 try {
   const p = process.env.PROJECT_PROFILE_PATH || join(root, "project-profile.json");
@@ -35,6 +28,16 @@ try {
   fail(`project-profile.json is not valid JSON (${e.message})`, EX.SETUP);
 }
 if (!profile) fail("no project-profile.json — run /project-init (vc-init)", EX.SETUP);
+// JIRA_EMAIL may sit in the env files: load the project's own env (TEST_ENV, else the profile's loadtest.env), never a fixed name.
+const envName = process.env.TEST_ENV || profile.loadtest?.env || null;
+if (envName) {
+  try {
+    const { loadLayeredEnv } = await import("../lib/load-layered-env.mjs");
+    loadLayeredEnv(envName);
+  } catch {
+    /* non-fatal: JIRA_EMAIL may come from the environment */
+  }
+}
 const pin = pinnedOrigin(profile);
 if (pin.error) fail(pin.error, EX.SETUP);
 const token = process.env.JIRA_API_TOKEN || "";

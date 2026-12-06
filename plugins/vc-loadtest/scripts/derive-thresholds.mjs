@@ -46,13 +46,9 @@ import { Stop, cli, emit, harness, outputRoot, parseFlags, readJson } from "./li
 import { History, LEGACY_LINE } from "./lib/history.mjs";
 import { readExport } from "./lib/legacy.mjs";
 import { extractAny } from "./lib/summary.mjs";
-import { classErrors } from "./lib/verdict.mjs";
+import { classErrors, middle } from "./lib/verdict.mjs";
 
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
-const middle = (vals) => {
-  const v = vals.filter(isNum).sort((a, b) => a - b);
-  return v.length ? v[Math.floor(v.length / 2) - (v.length % 2 === 0 ? 1 : 0)] : null;
-};
 const med = (vals) => {
   const v = vals.filter(isNum).sort((a, b) => a - b);
   if (!v.length) return null;
