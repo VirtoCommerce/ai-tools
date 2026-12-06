@@ -215,3 +215,30 @@ reference cases are synthetic; the real ES export may differ in shape (D-002 fli
 do not exist yet: no sprint run starts and no verdict is judged until O-01. (4) `actions/upload-artifact`, `run-name` matching
 and the `gh run view --log` format are inferred, not observed. (5) A 502 storm that breaches an error threshold is a FAIL, not
 INCONCLUSIVE, as the spec reads (D-005 item 5) — the owner may want that changed.
+
+## DoD audit — re-checked at the end of the build (commands and their output)
+
+- **Item 2 — PR texts are committed in the ai-tools branch.** `git ls-files docs/superpowers/plans/vc-loadtest-mvp/` lists
+  `pr-ai-tools.md` and `pr-vc-loadtests.md` (the brief puts every repo's PR text in this ledger folder; the harness PR is
+  opened from it with `--body-file`). Trees: `git status --porcelain | wc -l` → `0` in both repositories, and
+  `git status --porcelain --ignored` (outside `node_modules`) → nothing in either. Branches: ai-tools
+  `feat/vc-loadtest-mvp` (no upstream set — `git branch --unset-upstream` at creation), harness `feat/vcst-6059-harness`
+  (local only, never pushed).
+- **Item 4 — no temporary test left.** `find plugins/vc-loadtest vc-loadtests/K6_Platform -name '*.test.*' -o -name
+  '*.spec.*' -o -name '*tmp*' -o -name 'scratch*'` → nothing. Every temporary check script of the lead lived in the
+  session scratchpad (`/tmp/claude-1000/…/scratchpad/`: `k6stub/`, `hist/`, `fakegh/`, `es/`, `rj/`, `gp/`); the subagents
+  ran theirs inline or deleted them (their reports). One accidental write into the worktree — `gen-profile.mjs` run without
+  `VC_FIX_HOME` wrote `project-profile.json` and two `.gitignore` lines — was reverted at once (`git checkout -- .gitignore`,
+  `rm project-profile.json`) before any commit; the check was then repeated in the scratchpad.
+- **Item 5 — every review is done and its fixes are committed.** `/code-review high` fixes: `48c80cb0` (core), `4cfeee92`
+  (stand), `daf8d15f` (script), `ba8d38cb` (report), plus `b55c14ef`/`f92e16e` for vc-init and the harness. Five-reader fixes:
+  `88f41cdd` (core), `b2eaf4eb` (stand), `67b380a0` (script), `d5f21116` (report), plus D-003 (vc-init) and `f92e16e`
+  (harness). The last two reviews' fixes (stand, script) were re-verified after commit: `npm run loadtest:reference` →
+  `74 of 74`, bridge tests `142 pass / 0 fail`, `context:check` exit 0.
+- **Item 6 — "ready for acceptance" items have runbook entries.** §11a 1 → runbook B1; 3 → A6; 4 → B1 step 2; the live halves
+  of 2 → A2 (2a, 7), A3 (2c), and 5 → A5; 6 → A4; 8 → A3 + B1. They need the stand, CI and Jira, which the brief reserves for
+  the human acceptance session (brief §2 "Never": dispatch, k6 against a stand, Jira writes); the DoD accepts exactly this
+  state ("proven offline or ready for acceptance with a runbook entry").
+- **Item 7 — a newcomer can finish from the two files.** `human-gates.md`: G-01…G-13 in execution order and O-01…O-07, each
+  with why, the recommendation and the exact command or click; `acceptance-runbook.md`: §0 gates, sitting A (A1–A6), sitting
+  B (B1), each with steps, expected output and the evidence path.
