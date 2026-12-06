@@ -106,6 +106,8 @@ function mockStand({ base, golden, variant, clock, backupPassword = null }) {
   const userId = (n) => `u-${n}`;
   const stock = new Map(golden.inventories.map((r) => [`${r.productId}|${r.fulfillmentCenterId}`, r.inStockQuantity]));
   for (const r of variant.setStock || []) stock.set(`${r.productId}|${r.fulfillmentCenterId}`, r.inStockQuantity);
+  let deletes = 0;
+  let failedOnce = false;
   let orders = [...s.orders, ...(variant.addOrders || [])].filter((o) => !(variant.removeOrders || []).includes(o.id)).map((o) => ({ ...o, customerId: userId(o.customer) }));
   const carts = [...s.carts, ...(variant.addCarts || [])].map((c) => ({ ...c, customerId: userId(c.customer) }));
   const assets = new Map();
@@ -151,9 +153,11 @@ function mockStand({ base, golden, variant, clock, backupPassword = null }) {
       }
       case route === "POST /api/order/customerOrders/search": {
         const hit = orders.filter((o) => (!b.storeIds || b.storeIds.includes(o.storeId)) && (variant.ignoreCustomerIdsFilter || !b.customerIds || b.customerIds.includes(o.customerId)));
-        return ok({ totalCount: hit.length, results: b.take ? hit.slice(b.skip, b.skip + b.take) : [] });
+        const page = b.take ? hit.slice(b.skip, b.skip + b.take) : [];
+        return ok({ totalCount: hit.length, results: variant.stripOrderItems ? page.map((o) => ({ ...o, items: [] })) : page });
       }
       case route === "DELETE /api/order/customerOrders": {
+        if (variant.failDeleteAfter !== undefined && deletes++ >= variant.failDeleteAfter && !failedOnce) { failedOnce = true; throw new Error("fixture: connection reset"); }
         const o = orders.find((x) => x.id === q.ids);
         if (o) {
           orders = orders.filter((x) => x !== o);
@@ -181,7 +185,7 @@ function mockStand({ base, golden, variant, clock, backupPassword = null }) {
         return ok({ totalCount: hit.length, results: hit.slice(b.skip, b.skip + b.take).map((c) => ({ id: c.id, customerId: c.customerId, type: c.type, itemsCount: c.items.length })) });
       }
       case /^DELETE \/api\/carts\/[^/]+\/items$/.test(route): { const c = carts.find((x) => x.id === decodeURIComponent(req.path.split("/")[3])); if (c) c.items = []; return ok(undefined, 204); }
-      case route === "GET /api/assets": return ok({ results: [...assets.keys()].filter((n) => q.folderUrl === "backups" && (!q.keyword || n.includes(q.keyword))).map((name) => ({ name, url: `backups/${name}` })) });
+      case route === "GET /api/assets": return ok({ results: variant.assetsListingBlind ? [] : [...assets.keys()].filter((n) => q.folderUrl === "backups" && (!q.keyword || n.includes(q.keyword))).map((name) => ({ name, url: `backups/${name}` })) });
       case route === "POST /api/assets": assets.set(req.multipart.name, req.multipart.bytes); return ok([{ name: req.multipart.name, url: `backups/${req.multipart.name}` }]);
       case route === "GET /api/platform/export/manifest/load": return ok({ fileUrl: q.fileUrl, modules: [{ id: "VirtoCommerce.Inventory" }] });
       case route === "POST /api/platform/import": {
@@ -196,7 +200,7 @@ function mockStand({ base, golden, variant, clock, backupPassword = null }) {
         notifications.set("n-import", { id: "n-import", finished: new Date(clock.now()).toISOString(), errorCount: errors.length, errors });
         return ok({ id: "n-import" });
       }
-      case route === "POST /api/platform/pushnotifications": return ok({ notifyEvents: b.ids.map((id) => notifications.get(id)).filter(Boolean) });
+      case route === "POST /api/platform/pushnotifications": return ok({ notifyEvents: variant.hideNotifications ? [] : b.ids.map((id) => notifications.get(id)).filter(Boolean) });
       case route === "POST /api/search/indexes/index": {
         applyDue();
         indexSnapshot = new Map(stock);
@@ -215,7 +219,8 @@ function mockStand({ base, golden, variant, clock, backupPassword = null }) {
         return ok({ error: `mock: no route ${route}` }, 404);
     }
   }
-  return { transport, transcript, state: { get orders() { return orders; }, stock, carts, assets } };
+  const swapOrder = (oldId, order) => { orders = [...orders.filter((o) => o.id !== oldId), { ...order, customerId: userId(order.customer) }]; };
+  return { transport, transcript, state: { get orders() { return orders; }, stock, carts, assets, swapOrder } };
 }
 
 const fakeClock = () => {
@@ -321,6 +326,8 @@ async function case6() {
     const env = setup(variant, { modelPatch: v.model, attended: v.attended });
     try {
       const first = await env.run("check");
+      // A yes answers a question: an attended approval is given after the cleanup asked (the order set is bound then).
+      if (v.approvedOrders !== undefined && v.attended) await env.run("cleanup");
       const r = await env.run("cleanup", v.approvedOrders !== undefined ? { approvedOrders: v.approvedOrders } : {});
       const e = v.expected;
       const m = mutating(env.mock.transcript);
@@ -387,6 +394,125 @@ async function caseEncryptedGolden() {
   return out;
 }
 
+
+/** The review fixes (VCST-6065 /code-review): each case has a paired control that the opposite behaviour fails. */
+async function caseReview() {
+  const v = load("stand-2c/variants.json").variants;
+  const r6 = load("stand-6/variants.json").variants;
+  const out = [];
+  const row = (id, item, title, expected, actual, pass) => out.push({ id, item, title, expected, actual, pass });
+  const unhandled = (env) => env.mock.transcript.filter((c) => c.unhandled).length;
+
+  // 1a — a blocker stops every fix
+  {
+    const busy = planFixes({ reasons: [{ code: "ORDERS_LEFT", message: "", fixable: true }, { code: "STAND_BUSY", message: "", fixable: false }], golden: true });
+    const free = planFixes({ reasons: [{ code: "ORDERS_LEFT", message: "", fixable: true }], golden: true });
+    row("stand-busy-plan", "5.1", "a busy stand gets no fix; the same NO-GO on a free stand does (control)", "busy: no steps, blockedBy STAND_BUSY; free: cleanup…check",
+      `busy [${busy.steps.join(",")}] blockedBy [${busy.blockedBy.join(",")}]; free [${free.steps.join(",")}]`,
+      busy.steps.length === 0 && busy.blockedBy.includes("STAND_BUSY") && free.steps[0] === "cleanup");
+  }
+  // 1b — cleanup refuses while the recorded check says the stand is busy
+  for (const busyFlag of [true, false]) {
+    const env = setup(v.dirty, { attended: false });
+    try {
+      await env.run("check");
+      if (busyFlag) {
+        const f = join(env.root, ".vc-loadtest", "stand.json");
+        const st = JSON.parse(readFileSync(f, "utf8"));
+        st.reasons.push({ code: "STAND_BUSY", message: "fixture: a harness run is in progress", fixable: false });
+        writeFileSync(f, JSON.stringify(st));
+      }
+      const r = await env.run("cleanup");
+      const m = mutating(env.mock.transcript);
+      row(busyFlag ? "stand-busy-cleanup" : "stand-busy-cleanup-control", "5.1", busyFlag ? "cleanup refuses while stand.json records STAND_BUSY" : "control: the same cleanup on a free stand deletes",
+        busyFlag ? "NO-GO STAND_BUSY, 0 mutating calls" : "GO, 4 deleted",
+        `${r.decision} [${codes(r).join(",")}] deleted ${r.deleted}; mutating ${m}`,
+        busyFlag ? r.decision === "NO-GO" && codes(r).includes("STAND_BUSY") && m === 0 : r.decision === "GO" && r.deleted === 4);
+    } finally { env.done(); }
+  }
+  // 1c — the busy check failing (no GitHub reachable here) is a NO-GO unattended, a note attended
+  for (const unattended of [true, false]) {
+    const env = setup(v.clean);
+    try {
+      await env.run("check");
+      const childEnv = { ...process.env, VC_FIX_HOME: env.root };
+      delete childEnv.VC_RUN;
+      const r = spawnSync(process.execPath, [resolve(here, "..", "stand-step.mjs"), "record", ...(unattended ? ["--unattended"] : [])], { env: childEnv, cwd: env.root, encoding: "utf8" });
+      let rep = null;
+      try { rep = JSON.parse(r.stdout); } catch { rep = null; }
+      const lines = (rep?.lines || []).join(" | ");
+      row(unattended ? "stand-busy-unknown-unattended" : "stand-busy-unknown-attended", "5.1", unattended ? "an unattended run whose busy check fails is NO-GO (never fail-open)" : "control: attended, the same failure is a note and the GO stands",
+        unattended ? "NO-GO STAND_BUSY_UNKNOWN, no fix steps" : "GO with a note",
+        `exit ${r.status}: ${rep?.decision} ${lines}; fixes [${(rep?.fixes?.steps || []).join(",")}]; notes ${(rep?.notes || []).length}`,
+        unattended ? rep?.decision === "NO-GO" && /STAND_BUSY_UNKNOWN/.test(lines) && rep.fixes.steps.length === 0 : rep?.decision === "GO" && rep.notes.length > 0);
+    } finally { env.done(); }
+  }
+  // 2 — an interrupted cleanup is recorded as it goes, and the repeat carries its units and sales
+  {
+    const results = {};
+    for (const [name, extra] of [["interrupted", { failDeleteAfter: 2 }], ["control", {}]]) {
+      const env = setup({ ...v.dirty, ...extra }, { attended: false });
+      try {
+        let firstError = null;
+        let progress = null;
+        if (extra.failDeleteAfter !== undefined) {
+          try { await env.run("cleanup"); } catch (e) { firstError = e.message; }
+          progress = JSON.parse(readFileSync(join(env.root, ".vc-loadtest", "stand", "round.json"), "utf8")).cleanupProgress;
+        }
+        const r = await env.run("cleanup");
+        const round = JSON.parse(readFileSync(join(env.root, ".vc-loadtest", "stand", "round.json"), "utf8"));
+        results[name] = { firstError, progressIds: progress?.ids?.length ?? null, r, sales: round.salesPerSku, count: round.deletions.reduce((a, d) => a + d.count, 0) };
+      } finally { env.done(); }
+    }
+    const a = results.interrupted;
+    const c = results.control;
+    const sameSales = JSON.stringify(a.sales) === JSON.stringify(c.sales);
+    row("stand-cleanup-interrupted", "5.1", "a cleanup cut off after 2 deletions: the round has them, the repeat waits for all 27 units and keeps every sale", "progress 2 ids; repeat GO, 4 recorded, expected 27 = control's, sales = control's",
+      `cut: ${a.firstError}; progress ${a.progressIds} ids; repeat ${a.r.decision} deleted-in-round ${a.count}, stockReturned ${a.r.stockReturned.observed}/${a.r.stockReturned.expected} complete ${a.r.stockReturned.complete}; sales = control ${sameSales} ${JSON.stringify(a.sales)}`,
+      !!a.firstError && a.progressIds === 2 && a.r.decision === "GO" && a.count === 4 && a.r.stockReturned.expected === c.r.stockReturned.expected && c.r.stockReturned.expected === 27 && a.r.stockReturned.complete && sameSales);
+    row("stand-cleanup-interrupted-control", "5.1", "control: the same cleanup uninterrupted", "GO, 4 deleted, 27 units back", `${c.r.decision} deleted ${c.r.deleted}, ${c.r.stockReturned.observed}/${c.r.stockReturned.expected}`, c.r.decision === "GO" && c.r.deleted === 4 && c.r.stockReturned.expected === 27);
+  }
+  // 4 — orders without line items: nothing deleted, never a silent "stock returned"
+  for (const strip of [true, false]) {
+    const env = setup({ ...v.dirty, stripOrderItems: strip }, { attended: false });
+    try {
+      const r = await env.run("cleanup");
+      const m = mutating(env.mock.transcript);
+      row(strip ? "stand-order-items-missing" : "stand-order-items-control", "5.1", strip ? "the order search returns no line items: NO-GO, nothing deleted" : "control: with line items the cleanup deletes and the stock comes back",
+        strip ? "NO-GO ORDER_ITEMS_MISSING, 0 mutating calls" : "GO, stockReturned complete with expected > 0",
+        `${r.decision} [${codes(r).join(",")}] deleted ${r.deleted}; mutating ${m}; stockReturned ${JSON.stringify(r.stockReturned ?? null)}`,
+        strip ? r.decision === "NO-GO" && codes(r).includes("ORDER_ITEMS_MISSING") && m === 0 : r.decision === "GO" && r.stockReturned.complete && r.stockReturned.expected > 0);
+    } finally { env.done(); }
+  }
+  // 5 — a backups/ listing that never shows the ZIP proves nothing
+  for (const hide of [true, false]) {
+    const env = setup({ ...v.dirty, assetsListingBlind: true, hideNotifications: hide });
+    try {
+      const r = await env.run("restore");
+      row(hide ? "stand-restore-unconfirmed" : "stand-restore-notification-control", "5", hide ? "the listing never shows the uploaded ZIP and no notification is seen: not confirmed" : "control: same blind listing, the finished notification confirms it",
+        hide ? "NO-GO RESTORE_NOT_CONFIRMED" : "GO, restored",
+        `${r.decision} [${codes(r).join(",")}] zipSeen ${r.zipSeen} confirmed ${r.confirmed}; unhandled ${unhandled(env)}`,
+        hide ? r.decision === "NO-GO" && codes(r).includes("RESTORE_NOT_CONFIRMED") : r.decision === "GO" && r.restored === true);
+    } finally { env.done(); }
+  }
+  // 7 — a yes is bound to the order set it answered, not only to its count
+  for (const swap of [true, false]) {
+    const env = setup(v.dirty, { modelPatch: r6["over-limit-attended"].model, attended: true });
+    try {
+      const ask = await env.run("cleanup");
+      if (swap) env.mock.state.swapOrder("o-g3-24", { _fixture: "synthetic", id: "o-g3-27", number: "FX-0027", storeId: "fixture-store", customer: 25, items: [{ productId: "P4", quantity: 1 }] });
+      const r = await env.run("cleanup", { approvedOrders: ask.orders });
+      const m = mutating(env.mock.transcript);
+      row(swap ? "stand-approval-stale" : "stand-approval-control", "11a.6", swap ? "a yes to 4 orders, then one order is replaced (still 4): asked again, nothing deleted" : "control: the yes to the same order set deletes under chat",
+        swap ? "ask again with CLEANUP_APPROVAL_STALE, a new order set in the question, 0 mutating" : "GO, 4 deleted, permission chat",
+        `asked set ${ask.orderSet} "${ask.question}"; then ${r.status}/${r.decision} [${codes(r).join(",")}] set ${r.orderSet ?? "-"} deleted ${r.deleted}; mutating ${m}`,
+        swap ? ask.status === "ask" && ask.question.includes(ask.orderSet) && r.status === "ask" && codes(r).includes("CLEANUP_APPROVAL_STALE") && r.orderSet !== ask.orderSet && m === 0
+          : r.decision === "GO" && r.deleted === 4 && r.permission === "chat");
+    } finally { env.done(); }
+  }
+  return out;
+}
+
 export async function cases() {
-  return [...(await case2c()), ...(await case6()), ...(await caseEncryptedGolden()), ...caseBridge()];
+  return [...(await case2c()), ...(await case6()), ...(await caseEncryptedGolden()), ...(await caseReview()), ...caseBridge()];
 }

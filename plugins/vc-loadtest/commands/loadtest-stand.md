@@ -30,7 +30,11 @@ Inventory ZIP once. `reset --db` is Post-MVP: say so and stop.
   `--unattended` (the bridge refuses it anyway).
 - Long verbs (`cleanup` with many orders, `restore`, `reindex`, `golden`) can take longer than 10 minutes: run them
   with Bash `run_in_background: true` and wait for the completion notice; never poll their files.
-- Every step is idempotent. After any interruption, start again with `check`: it does only what is left.
+- Every step is idempotent. After any interruption, start again with `check`: it does only what is left. An
+  interrupted `cleanup` recorded each deletion as it went (`.vc-loadtest/stand/round.json`); the next `cleanup`
+  continues it, waits for the units of the orders already deleted too, and keeps their sales.
+- Keep the default state dir (`.vc-loadtest/stand`) for the whole sequence: `reindex` takes no `--state-dir` and
+  always records into the default round, which `check` reads.
 
 Profile: `--profile` defaults to `sprint` (= `model.json` → `sprint`). It matters only for the restock target
 without a golden ZIP (sales history of that profile).
@@ -41,7 +45,7 @@ without a golden ZIP (sales history of that profile).
 
 ```bash
 node "$VC_RUN" loadtest-stand check --profile <p> [--unattended]
-node "$pluginRoot/scripts/stand-step.mjs" record
+node "$pluginRoot/scripts/stand-step.mjs" record [--unattended]
 ```
 
 `check` signs in as the admin first; if it cannot, the decision is NO-GO `SIGN_IN_FAILED` — stop and tell the
@@ -61,20 +65,27 @@ person to update the vc-secrets entry it names **in a terminal** (`vc-secrets se
 - a restore in this preparation round finished with zero errors and its ZIP is gone from `backups/`.
 
 `stand-step.mjs record` adds whether the stand is free (no harness run in progress, queued or waiting —
-`STAND_BUSY`), records the decision in `.vc-loadtest/state.json` and prints `lines` (the decision, one line per
+`STAND_BUSY`; when that check itself fails, unattended ⇒ NO-GO `STAND_BUSY_UNKNOWN`, attended ⇒ a note: make
+sure yourself that no harness run is going before any fix), records the decision in `.vc-loadtest/state.json` and prints `lines` (the decision, one line per
 reason) and `fixes` (`steps` in spec order, `blockedBy` = reasons no fix clears). Print the `lines`, nothing more.
 
 ### 2. GO, or a NO-GO nothing fixes
 
 - **GO** ⇒ done; go to the summary.
-- **NO-GO with `fixes.steps` empty** ⇒ stop and say what a person must do for each `blockedBy` code:
+- **NO-GO with `fixes.steps` empty** ⇒ stop and say what a person must do for each `blockedBy` code. A blocker
+  (`STAND_BUSY`, `STAND_BUSY_UNKNOWN`, `GOLDEN_PASSWORD_MISSING`, `MODEL_INVALID`) empties the steps even when other
+  reasons are fixable — never run a fix around it:
   - `GROUP4_NO_ORDERS` — the reorder group would silently do nothing; the plugin does not create those orders: a
     person places one order for each listed account (once; the cleanup never touches them);
   - `ACCOUNTS_MISSING` — the listed edge accounts must be created on the stand;
   - `SIGN_IN_FAILED` — the vc-secrets entry above;
   - `RESTORE_ERRORS` — the last restore failed; a person looks at Admin → Backup/Restore and the ZIP kept in
     `backups/`; then run `/loadtest-stand` again;
-  - `STAND_BUSY` — wait for the running harness run; never cancel it from here;
+  - `STAND_BUSY` / `STAND_BUSY_UNKNOWN` — wait for the running harness run (never cancel it from here), or make the
+    busy check work (`gh` through `$VC_RUN`); `cleanup` itself refuses while `stand.json` records either;
+  - `ORDER_ITEMS_MISSING` — the order search returned orders without line items, so their stock return cannot be
+    counted; nothing was deleted — an acceptance-runbook finding, not something to work around;
+  - `RESTORE_NOT_CONFIRMED` — see step 3c;
   - `STOCK_FLOOR_NOT_SET` — the owner sets `stand.stockFloor` in `model.json` (a harness PR), or `/loadtest-stand
     golden` makes the golden ZIP;
   - `CLEANUP_NOT_ALLOWED` / `CLEANUP_OVER_LIMIT` from an unattended cleanup — see step 3.
@@ -100,17 +111,21 @@ node "$VC_RUN" loadtest-stand cleanup --profile <p> [--unattended]
 ```
 
 The tool finds Group3's orders by their users' ids, checks the permission, counts the stock each order will give
-back, deletes the orders **one id at a time**, and waits (up to 15 min from the last deletion) until the stock of
-every product, summed over all warehouses, is back at before + released. Read the reply:
+back, deletes the orders **one id at a time** (each recorded at once), and waits (up to 15 min from the last
+deletion) until the stock of every product, summed over all warehouses, is back at before + released. With
+`Order.AdjustInventory` off a deletion gives nothing back: there is no wait, and a note says so. Read the reply:
 
 - `decision: "GO"` — `deleted` orders, under `permission` (`cleanup.allow` or `chat`); `stockReturned.complete:
   false` is a note, not a stop (stock is restored right after; a late return can only add). Go on.
 - `status: "ask"` (attended only) — ask the person **exactly** the `question` (one line: how many orders, which
-  accounts, which environment, why it is outside the permission). Yes ⇒ run `cleanup` again with
-  `--approved-orders <orders>` (the number from the reply). No ⇒ stop: NO-GO, nothing deleted.
+  accounts, which environment, the order set's short hash, why it is outside the permission). Yes ⇒ run `cleanup`
+  again with `--approved-orders <orders>` (the number from the reply). The yes is bound to that order set: the tool
+  stored its hash, and if the orders changed since (even at the same count) it asks again with
+  `CLEANUP_APPROVAL_STALE` and deletes nothing — put the new question to the person. No ⇒ stop: NO-GO, nothing deleted.
 - `decision: "NO-GO"` with `reasons` — stop. Unattended, nothing was deleted; name the reason (more orders than
   `cleanup.maxOrders` — the first cleanup after many sprints is launched as its own attended `/loadtest-stand` ahead
   of time; orders outside Group3 — the order search did not keep to Group3's accounts, never deleted by anyone's yes;
+  `ORDER_ITEMS_MISSING` or a busy stand — step 2;
   no `cleanup.allow` — a person writes it in `model.json`). Inside `/loadtest`, the chain records `set stand stopped
   --note "<reason>"`.
 - `refused` > 0 — some orders answered 403 (the admin lacks `order:delete` for them); NO-GO, name them.
@@ -123,15 +138,16 @@ node "$VC_RUN" loadtest-stand clear-carts
 ```
 
 **c. `restore`** (a golden ZIP exists) — uploads `.vc-loadtest/golden/inventory-golden.zip` to `backups/`, restores
-**only** Inventory, waits until the ZIP is gone from `backups/` (deleted only after a clean restore) and checks a
+**only** Inventory, waits until the ZIP is gone from `backups/` (deleted only after a clean restore — trusted only
+if the listing showed the ZIP after the upload; otherwise only a finished notification confirms it) and checks a
 sample of stock records against the ZIP:
 
 ```bash
 node "$VC_RUN" loadtest-stand restore --golden .vc-loadtest/golden/inventory-golden.zip
 ```
 
-`decision: "NO-GO"` (`errors` > 0, `zipLeft`, or `sample.mismatched` > 0) ⇒ stop with `RESTORE_ERRORS`; nothing
-after it runs. It is never run before the cleanup's stock has come back — that order is the point of step a.
+`decision: "NO-GO"` (`errors` > 0, `zipLeft`, `sample.mismatched` > 0, or `RESTORE_NOT_CONFIRMED` — neither the
+listing nor a notification could confirm a clean restore) ⇒ stop; nothing after it runs. It is never run before the cleanup's stock has come back — that order is the point of step a.
 
 **c'. `restock`** (no golden ZIP) — writes absolute stock at the store's main warehouse for every stock-tracked
 product below the target (`stand.stockTarget`, else max(`stockFloor`, sold × `stockSafety`) over the last three runs
@@ -159,6 +175,9 @@ and the remaining lines — never loop the fixes a second time without the perso
 
 The ZIP is the stock every later restore returns to, and its sha256 names the history line (`api-inv-<sha8>-v<rules>`,
 spec §6.1): a new ZIP starts a new line. So:
+
+`golden` writes only `.vc-loadtest/golden/inventory-golden.zip` (any other `--out` is refused) and replaces an old
+`.password` file rather than reuse it.
 
 1. If `.vc-loadtest/golden/inventory-golden.zip` exists, stop and ask whether to replace it (a new history line).
 2. Ask the person once: "Is the stand's stock known-good right now (after a reset, before any run)?" — no ⇒ stop.

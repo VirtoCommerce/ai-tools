@@ -80,12 +80,18 @@ const pick = (o, name) => (o == null ? undefined : o[name] ?? o[name[0].toUpperC
  */
 export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
   let token = null;
+  // The admin token's source: a function the CALLER owns (scripts/tools/stand.mjs keeps the credentials in its own
+  // closure), so nothing printable here holds a password. Called again once when the platform answers 401.
+  let renew = null;
 
-  async function call(req, { ok = [200, 201, 204], as = token } = {}) {
-    const headers = { ...(req.headers || {}) };
-    if (as) headers.Authorization = `Bearer ${as}`;
+  async function call(req, { ok = [200, 201, 204], as } = {}) {
+    const admin = as === undefined;
     let attempt = 0;
+    let renewed = false;
     for (;;) {
+      const bearer = admin ? token : as;
+      const headers = { ...(req.headers || {}) };
+      if (bearer) headers.Authorization = `Bearer ${bearer}`;
       let res;
       try {
         res = await transport({ ...req, headers, mutating: !!req.mutating });
@@ -94,6 +100,13 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
         throw new ApiError(`${req.method} ${req.path}: ${e.message}`, 0);
       }
       if (ok.includes(res.status)) return res;
+      // An expired admin token (a long cleanup or wait outlives it): sign in once more and repeat the call. A 401 on
+      // a mutating call means the call was not authorised, so it did not happen and is safe to repeat.
+      if (res.status === 401 && admin && renew && !renewed) {
+        renewed = true;
+        token = await renew();
+        if (token) continue;
+      }
       if (!req.mutating && res.status >= 500 && attempt++ < 2) continue;
       const excerpt = (res.text || "").replace(/\s+/g, " ").slice(0, 160);
       throw new ApiError(`${req.method} ${req.path} → ${res.status}${excerpt ? `: ${excerpt}` : ""}`, res.status);
@@ -103,7 +116,12 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
   const api = {
     /** Admin sign-in: POST /connect/token grant_type=password (as K6_Platform/pipeline/get-installed-version.ps1). */
     async signIn(username, password) {
-      token = await api.tokenFor(username, password);
+      return api.useAdmin(() => api.tokenFor(username, password));
+    },
+    /** Sign in as the admin through `getToken` (async () => token | null), kept for one renewal on a 401. */
+    async useAdmin(getToken) {
+      renew = getToken;
+      token = await getToken();
       return token !== null;
     },
     /** A token for any account, or null when the platform refuses it (400/401). Not stored. */
@@ -148,7 +166,8 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
      * Orders in `storeId` of the given security-user ids (CustomerId = the user id, spec §5.1), in batches.
      * take 0 counts only. POST /api/order/customerOrders/search { storeIds, customerIds, take, skip, responseGroup }.
      * UNCONFIRMED: responseGroup "WithItems" returns line items with productId + quantity (the order module's
-     * CustomerOrderResponseGroup); without it the release sum would be empty and the stock wait would time out.
+     * CustomerOrderResponseGroup); without it the orders would come back with no items — cleanup refuses that (ORDER_ITEMS_MISSING)
+     * rather than skip the stock wait and call an empty release complete.
      */
     async countOrders(storeId, customerIds) {
       let total = 0;

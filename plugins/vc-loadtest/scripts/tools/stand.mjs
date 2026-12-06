@@ -29,13 +29,13 @@
 // The verbs are exported so the reference cases (scripts/reference/stand.mjs) run this very code against a mock
 // transport; importing the module does not start the CLI.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { harness, outputRoot, readJson, writeJson } from "../lib/core.mjs";
 import { createPlatformApi, fetchTransport, goldenStock, zipEncrypted } from "../lib/platform-api.mjs";
 import {
-  INVENTORY_MODULE, RULES_VERSION, STOCK_WAIT_MS, accountLogin, accountNumber, cleanupPermission, decide, planFixes,
+  INVENTORY_MODULE, RULES_VERSION, STOCK_WAIT_MS, accountLogin, accountNumber, cleanupPermission, decide, idsHash, planFixes,
   poolGroups, rangeLabel, releasedPerProduct, resetId, salesPerSku, sampleNumbers, stockByProduct, stockReturn, stockTargets,
 } from "../lib/stand-decision.mjs";
 
@@ -63,16 +63,30 @@ const nowIso = (ctx) => new Date(ctx.clock.now()).toISOString();
 
 // ── the preparation round: what the fixes did since the last GO (stand.json gets it at the next check) ──
 
-const roundFile = (ctx) => join(ctx.stateDir, "round.json");
-function readRound(ctx) {
-  const r = readJson(roundFile(ctx));
-  return r && !r.closedAt ? r : { schemaVersion: 1, kind: "vc-loadtest-stand-round", startedAt: nowIso(ctx), deletions: [], notes: [], salesPerSku: {} };
+// The round lives in --state-dir (default .vc-loadtest/stand). `reindex` takes no --state-dir (the bridge allows only
+// --out), so it always records into the DEFAULT round, and check reads `reindex` from there when its own round has
+// none — run the fix sequence with the default state dir and both agree.
+const roundFile = (dir) => join(dir, "round.json");
+function readRound(ctx, dir = ctx.stateDir) {
+  const r = readJson(roundFile(dir));
+  return r && !r.closedAt ? r : { schemaVersion: 1, kind: "vc-loadtest-stand-round", startedAt: nowIso(ctx), deletions: [], notes: [], salesPerSku: {}, salesByOrder: {} };
 }
-function updateRound(ctx, mutate) {
-  const r = readRound(ctx);
+function updateRound(ctx, mutate, dir = ctx.stateDir) {
+  const r = readRound(ctx, dir);
   mutate(r);
-  writeJson(roundFile(ctx), r);
+  writeJson(roundFile(dir), r);
   return r;
+}
+const defaultStateDir = (ctx) => ctx.defaultStateDir || join(ctx.root, DEFAULT_STATE);
+
+/** Sales per SKU of a set of orders, merged by order id (a repeat or an interrupted batch never double counts). */
+function mergeSales(round, orders) {
+  round.salesByOrder ||= {};
+  for (const o of orders) round.salesByOrder[o.id] = salesPerSku([o]);
+  const total = {};
+  for (const per of Object.values(round.salesByOrder)) for (const [p, q] of Object.entries(per)) total[p] = (total[p] || 0) + q;
+  round.salesPerSku = total;
+  return total;
 }
 
 // ── the account pool: security user ids by account number, per group (spec §5.1: CustomerId = the user id) ──
@@ -108,8 +122,10 @@ async function poolUsers(ctx, { refresh = false } = {}) {
 
 async function signInAdmin(ctx) {
   if (!ctx.adminLogin) throw Object.assign(new Error("no admin login — set LOADTEST_ADMIN_LOGIN (or ADMIN) in the harness env files"), { exit: 2 });
-  const ok = await ctx.api.signIn(ctx.adminLogin, ctx.adminPassword);
-  return ok;
+  // The credentials stay in this closure; the api keeps only the function, for one renewal on a 401.
+  const login = ctx.adminLogin;
+  const password = ctx.adminPassword;
+  return ctx.api.useAdmin(() => ctx.api.tokenFor(login, password));
 }
 
 /** The fixed reply when the admin cannot sign in: stop, and name the vc-secrets entry (spec §2.4). */
@@ -258,7 +274,7 @@ export async function check(ctx) {
   let restore = null;
   if (round.restore) {
     const left = await ctx.api.listAssets("backups", round.restore.name);
-    restore = { errors: round.restore.errors || 0, zipLeft: left.some((b) => b.name === round.restore.name) };
+    restore = { errors: round.restore.errors || 0, zipLeft: left.some((b) => b.name === round.restore.name) || round.restore.confirmed === false };
   }
 
   const decision = decide({
@@ -270,8 +286,9 @@ export async function check(ctx) {
   const stand = {
     ...base, ...decision,
     platform: { version: sys.platformVersion, modules: sys.modules }, settings,
-    deletions: round.deletions, salesPerSku: round.salesPerSku, stockReturned: round.stockReturned || null, notes: round.notes,
-    round: { startedAt: round.startedAt, cartsCleared: round.cartsCleared ?? null, restore: round.restore ?? null, restock: round.restock ?? null, reindex: round.reindex ?? null },
+    deletions: [...round.deletions, ...(round.cleanupProgress ? [{ ...round.cleanupProgress.deletion, count: round.cleanupProgress.ids.length, interrupted: true }] : [])],
+    salesPerSku: round.salesPerSku, stockReturned: round.stockReturned || null, notes: round.notes,
+    round: { startedAt: round.startedAt, cartsCleared: round.cartsCleared ?? null, restore: round.restore ?? null, restock: round.restock ?? null, reindex: round.reindex ?? (ctx.stateDir === defaultStateDir(ctx) ? null : readRound(ctx, defaultStateDir(ctx)).reindex ?? null) },
     counts: { ordersLeft: creators, readersMissing: readersMissing.length, stockEmpty: stock.empty.length, stockDrift: stock.drift?.length ?? null, stockLow: stock.low?.length ?? null, accountsSampleFailed: failedAccounts.length },
   };
   writeJson(ctx.out, stand);
@@ -292,83 +309,119 @@ export async function sales(ctx) {
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const pool = await poolUsers(ctx);
   const orders = await ctx.api.listOrders(ctx.model.environment.storeId, [...pool.group(pool.creates).values()]);
-  const perSku = salesPerSku(orders);
+  // Merged by order id, in the round and in the run folder's file: a repeat after a partial cleanup keeps the sales of
+  // the orders already deleted.
+  const perSku = updateRound(ctx, (r) => { mergeSales(r, orders); }).salesPerSku;
   const doc = readJson(ctx.out) || { schemaVersion: 1, kind: "vc-loadtest-stand", environment: ctx.environment };
-  doc.salesPerSku = perSku;
+  doc.salesByOrder = { ...(doc.salesByOrder || {}), ...Object.fromEntries(orders.map((o) => [o.id, salesPerSku([o])])) };
+  const merged = {};
+  for (const per of Object.values(doc.salesByOrder)) for (const [p, q] of Object.entries(per)) merged[p] = (merged[p] || 0) + q;
+  doc.salesPerSku = merged;
   doc.salesCountedAt = nowIso(ctx);
   writeJson(ctx.out, doc);
-  updateRound(ctx, (r) => { r.salesPerSku = perSku; });
   return { status: "ok", orders: orders.length, skus: Object.keys(perSku).length, units: Object.values(perSku).reduce((a, b) => a + b, 0), out: ctx.outRel };
 }
 
 export async function cleanup(ctx) {
-  if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const env = ctx.model.environment;
+  const done = (r) => { writeJson(ctx.out, { ...r, at: nowIso(ctx) }); return r; };
+  // A busy stand is never cleaned: the tool holds no GitHub token, so it reads what stand-step.mjs recorded.
+  const last = readJson(join(ctx.root, DEFAULT_STAND));
+  const busy = (last?.reasons || []).filter((r) => r.code === "STAND_BUSY" || r.code === "STAND_BUSY_UNKNOWN");
+  if (busy.length) return done({ status: "ok", decision: "NO-GO", deleted: 0, reasons: busy.map((r) => ({ ...r, fixable: false })) });
+
+  if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const pool = await poolUsers(ctx);
   const creatorMap = pool.group(pool.creates);
   const creatorIds = new Map([...creatorMap].map(([n, id]) => [id, n]));
   const orders = await ctx.api.listOrders(env.storeId, [...creatorMap.values()]);
+  const round0 = readRound(ctx);
   const perm = cleanupPermission({
     model: ctx.model, environment: ctx.environment, orders, creatorIds,
-    attended: !ctx.flags.unattended, approvedOrders: ctx.flags.approvedOrders ?? null, lastCleanRunOrders: lastCleanRunOrders(ctx.root),
+    attended: !ctx.flags.unattended, approvedOrders: ctx.flags.approvedOrders ?? null, askedHash: round0.cleanupAsk?.hash ?? null, lastCleanRunOrders: lastCleanRunOrders(ctx.root),
   });
   const label = rangeLabel(pool.creates.accounts);
-  if (perm.verdict === "nothing") {
-    const r = { status: "ok", decision: "GO", deleted: 0, message: `no orders of ${label} to delete` };
-    writeJson(ctx.out, { ...r, at: nowIso(ctx) });
-    return r;
-  }
+  if (perm.verdict === "nothing" && !round0.cleanupProgress) return done({ status: "ok", decision: "GO", deleted: 0, message: `no orders of ${label} to delete` });
   if (perm.verdict === "refused") {
     updateRound(ctx, (r) => { r.cleanupRefused = perm.reasons; });
-    const r = { status: "ok", decision: "NO-GO", deleted: 0, orders: perm.count, limit: perm.limit, reasons: perm.reasons };
-    writeJson(ctx.out, { ...r, at: nowIso(ctx) });
-    return r;
+    return done({ status: "ok", decision: "NO-GO", deleted: 0, orders: perm.count, limit: perm.limit, reasons: perm.reasons });
   }
   if (perm.verdict === "ask") {
-    const r = { status: "ask", decision: "NO-GO", deleted: 0, orders: perm.count, limit: perm.limit, question: perm.question, reasons: perm.reasons };
-    writeJson(ctx.out, { ...r, at: nowIso(ctx) });
-    return r;
+    // The yes the bridge can carry is a count; the order set it answers is bound here (hash in the question and the round).
+    updateRound(ctx, (r) => { r.cleanupAsk = { hash: perm.hash, count: perm.count, at: nowIso(ctx) }; });
+    return done({ status: "ask", decision: "NO-GO", deleted: 0, orders: perm.count, limit: perm.limit, orderSet: perm.hash, question: perm.question, reasons: perm.reasons });
+  }
+
+  // An order with no line items: the release cannot be counted (responseGroup WithItems is UNCONFIRMED). Deleting is
+  // irreversible, so nothing is deleted rather than calling an empty release complete.
+  const noItems = orders.filter((o) => !(o.items || []).length);
+  if (noItems.length) {
+    const reasons = [{ code: "ORDER_ITEMS_MISSING", message: `${noItems.length} of ${orders.length} orders came back with no line items — the stock they give back cannot be counted; nothing deleted (check the order search's responseGroup)`, fixable: false }];
+    updateRound(ctx, (r) => { r.cleanupRefused = reasons; });
+    return done({ status: "ok", decision: "NO-GO", deleted: 0, orders: orders.length, reasons });
   }
 
   // allowed: count the sales and the stock to come back BEFORE deleting (after the deletion they exist nowhere)
-  const perSku = salesPerSku(orders);
-  const tracked = await ctx.api.trackedAmong(Object.keys(perSku));
-  const released = releasedPerProduct(orders, tracked);
-  const before = stockByProduct(await ctx.api.inventories(Object.keys(released)));
+  const tracked = await ctx.api.trackedAmong(Object.keys(salesPerSku(orders)));
+  const adjust = await ctx.api.setting("Order.AdjustInventory");
+  const releasedNow = releasedPerProduct(orders, tracked);
   if (ctx.flags.dryRun) {
-    const r = { status: "ok", decision: "NO-GO", dryRun: true, wouldDelete: perm.count, permission: perm.permission, products: Object.keys(released).length, units: Object.values(released).reduce((a, b) => a + b, 0) };
-    writeJson(ctx.out, { ...r, at: nowIso(ctx) });
-    return r;
+    return done({ status: "ok", decision: "NO-GO", dryRun: true, wouldDelete: perm.count, permission: perm.permission, products: Object.keys(releasedNow).length, units: Object.values(releasedNow).reduce((a, b) => a + b, 0) });
   }
-  updateRound(ctx, (r) => { r.salesPerSku = { ...perSku }; delete r.cleanupRefused; });
+  const measured = stockByProduct(await ctx.api.inventories(Object.keys(releasedNow)));
+  // An earlier batch interrupted mid-way: its pre-deletion stock is the baseline, and its deleted orders' units are
+  // still to come back — they join this wait.
+  const prog = updateRound(ctx, (r) => {
+    mergeSales(r, orders);
+    delete r.cleanupRefused;
+    delete r.cleanupAsk;
+    r.cleanupProgress ||= { before: {}, releasedDone: {}, ids: [], deletion: { accounts: label, environment: ctx.environment, store: env.storeId, startedAt: nowIso(ctx), permission: perm.permission } };
+    r.cleanupProgress.before = { ...measured, ...r.cleanupProgress.before };
+  }).cleanupProgress;
 
-  let deleted = 0;
   const refused = [];
   for (const o of orders) {
     const res = await ctx.api.deleteOrder(o.id);
-    if (res === "refused") refused.push(o.number || o.id);
-    else deleted++;
+    if (res === "refused") { refused.push(o.number || o.id); continue; }
+    // Recorded at once: an interruption leaves the count, the ids done and their units to come back.
+    updateRound(ctx, (r) => {
+      const p = r.cleanupProgress;
+      p.ids.push(o.id);
+      for (const [pid, q] of Object.entries(releasedPerProduct([o], tracked))) p.releasedDone[pid] = (p.releasedDone[pid] || 0) + q;
+    });
   }
+  const final = readRound(ctx).cleanupProgress;
   const lastDeletion = ctx.clock.now();
   const at = new Date(lastDeletion).toISOString();
-
-  // wait for the release job: stock (all warehouses) back to before + released, ≤ 15 min from the last deletion
-  let ret = stockReturn(before, released, before);
-  while (Object.keys(released).length) {
-    ret = stockReturn(before, released, stockByProduct(await ctx.api.inventories(Object.keys(released))));
-    if (ret.complete || ctx.clock.now() - lastDeletion >= STOCK_WAIT_MS) break;
-    await ctx.clock.sleep(POLL_MS);
-  }
+  const released = final.releasedDone;
+  const before = final.before;
   const notes = [];
-  if (!ret.complete) notes.push(`stock of ${ret.short.length} products did not come back in full within 15 min of the last deletion (${ret.observed} of ${ret.expected} units) — stock is set anyway; a late return can only add`);
+
+  let ret;
+  if (adjust === false) {
+    // Order.AdjustInventory off: a deletion gives no stock back, so there is nothing to wait for.
+    ret = { complete: true, expected: 0, observed: 0, short: [], skipped: "Order.AdjustInventory is off" };
+    notes.push("Order.AdjustInventory is off: the deleted orders give no stock back — no wait; the restore sets stock");
+  } else {
+    // wait for the release job: stock (all warehouses) back to before + released, ≤ 15 min from the last deletion
+    ret = stockReturn(before, released, before);
+    while (Object.keys(released).length) {
+      ret = stockReturn(before, released, stockByProduct(await ctx.api.inventories(Object.keys(released))));
+      if (ret.complete || ctx.clock.now() - lastDeletion >= STOCK_WAIT_MS) break;
+      await ctx.clock.sleep(POLL_MS);
+    }
+    if (!ret.complete) notes.push(`stock of ${ret.short.length} products did not come back in full within 15 min of the last deletion (${ret.observed} of ${ret.expected} units) — stock is set anyway; a late return can only add`);
+  }
   if (refused.length) notes.push(`${refused.length} orders were refused (403) and not deleted: ${refused.slice(0, 5).join(", ")}`);
-  const deletion = { count: deleted, accounts: label, environment: ctx.environment, store: env.storeId, at, permission: perm.permission, refused: refused.length };
+  const stockReturned = { expected: ret.expected, observed: ret.observed, complete: ret.complete, ...(ret.skipped ? { skipped: ret.skipped } : {}) };
+  const deletion = { ...final.deletion, count: final.ids.length, at, refused: refused.length };
   updateRound(ctx, (r) => {
     r.deletions.push(deletion);
-    r.stockReturned = { expected: ret.expected, observed: ret.observed, complete: ret.complete };
+    delete r.cleanupProgress;
+    r.stockReturned = stockReturned;
     r.notes.push(...notes);
   });
-  const r = { status: "ok", decision: refused.length ? "NO-GO" : "GO", deleted, refused: refused.length, permission: perm.permission, stockReturned: { expected: ret.expected, observed: ret.observed, complete: ret.complete }, notes };
+  const r = { status: "ok", decision: refused.length ? "NO-GO" : "GO", deleted: final.ids.length, refused: refused.length, permission: perm.permission ?? final.deletion.permission, stockReturned, notes };
   writeJson(ctx.out, { ...r, deletion });
   return r;
 }
@@ -406,6 +459,8 @@ export async function restore(ctx) {
   const name = `loadtest-golden-${sum.slice(0, 8)}.zip`;
   const fileUrl = `backups/${name}`;
   await ctx.api.uploadAsset("backups", name, bytes);
+  // Absence proves a clean restore only if the listing could see the ZIP at all (spec §5): look once before the import.
+  const zipSeen = (await ctx.api.listAssets("backups", name)).some((b) => b.name === name);
   const manifest = await ctx.api.loadManifest(fileUrl);
   const id = await ctx.api.startImport(fileUrl, manifest, [INVENTORY_MODULE], zipEncrypted(bytes) ? ctx.goldenPassword : null);
   const started = ctx.clock.now();
@@ -416,8 +471,9 @@ export async function restore(ctx) {
     const n = id ? (await ctx.api.notifications([id])).find((x) => x.id === id) : null;
     if (n?.finished) { finishedSeen = true; errors = n.errorCount || 0; }
     zipLeft = (await ctx.api.listAssets("backups", name)).some((b) => b.name === name);
-    // The ZIP is deleted only after a clean restore (spec §5): its absence is the instance-independent signal.
-    if (!zipLeft || (finishedSeen && errors > 0) || ctx.clock.now() - started >= RESTORE_WAIT_MS) break;
+    // The ZIP is deleted only after a clean restore (spec §5): its absence is the instance-independent signal — when
+    // the listing saw it after the upload. Otherwise only the notification can say the restore finished.
+    if ((zipSeen && !zipLeft) || finishedSeen || ctx.clock.now() - started >= RESTORE_WAIT_MS) break;
     await ctx.clock.sleep(POLL_MS);
   }
   // Sampled stock must equal the golden values (spec §11a items 2, 8).
@@ -425,10 +481,13 @@ export async function restore(ctx) {
   const sample = keys.filter((_, i) => keys.length <= RESTORE_SAMPLE || i % Math.ceil(keys.length / RESTORE_SAMPLE) === 0).slice(0, RESTORE_SAMPLE);
   const current = new Map((await ctx.api.inventories([...new Set(sample.map((k) => k.split("|")[0]))])).map((r) => [`${r.productId}|${r.fulfillmentCenterId}`, r.inStockQuantity]));
   const mismatched = sample.filter((k) => (current.get(k) ?? 0) !== golden.get(k));
-  const result = { name, sha256: sum, at: nowIso(ctx), errors, zipLeft, finishedSeen, sample: { checked: sample.length, mismatched: mismatched.length, keys: mismatched.slice(0, 10) } };
+  // Confirmed clean: the seen ZIP is gone, or the notification finished with zero errors (and the ZIP is not left).
+  const confirmed = errors === 0 && ((zipSeen && !zipLeft) || (finishedSeen && !(zipSeen && zipLeft)));
+  const result = { name, sha256: sum, at: nowIso(ctx), errors, zipLeft: zipSeen ? zipLeft : null, zipSeen, finishedSeen, confirmed, sample: { checked: sample.length, mismatched: mismatched.length, keys: mismatched.slice(0, 10) } };
   updateRound(ctx, (r) => { r.restore = result; });
-  const clean = !zipLeft && errors === 0 && mismatched.length === 0;
-  const r = { status: "ok", decision: clean ? "GO" : "NO-GO", restored: clean, errors, zipLeft, sample: result.sample, resetId: resetId(sum) };
+  const clean = confirmed && mismatched.length === 0;
+  const reasons = confirmed ? [] : [{ code: "RESTORE_NOT_CONFIRMED", message: zipSeen ? "the restore did not finish cleanly within 30 min (the ZIP is still in backups/ or errors were reported)" : "the backups/ listing never showed the uploaded ZIP and no finished notification was seen — a clean restore is not confirmed", fixable: false }];
+  const r = { status: "ok", decision: clean ? "GO" : "NO-GO", restored: clean, errors, zipLeft: result.zipLeft, zipSeen, confirmed, sample: result.sample, reasons, resetId: resetId(sum) };
   writeJson(ctx.out, { ...r, at: result.at });
   return r;
 }
@@ -461,6 +520,10 @@ export async function restock(ctx) {
 
 export async function reindex(ctx) {
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
+  const productState = async () => (await ctx.api.indexStates()).find((s) => String(s.documentType).toLowerCase() === "product")?.lastIndexationDate ?? null;
+  // The server's own value before the start: the fallback signal is that IT changes — never a comparison with this
+  // machine's clock.
+  const before = await productState();
   const started = ctx.clock.now();
   const id = await ctx.api.startIndex("Product");
   let done = false;
@@ -469,17 +532,20 @@ export async function reindex(ctx) {
     await ctx.clock.sleep(POLL_MS);
     const n = id ? (await ctx.api.notifications([id])).find((x) => x.id === id) : null;
     if (n?.finished) { done = true; errors = n.errorCount || 0; break; }
-    // The notification may live on another instance: the index's own last-indexation time is the fallback signal.
-    const st = (await ctx.api.indexStates()).find((s) => String(s.documentType).toLowerCase() === "product");
-    if (st?.lastIndexationDate && Date.parse(st.lastIndexationDate) >= started) { done = true; break; }
+    // The notification may live on another instance: the index's last-indexation time moving is the fallback.
+    const now = await productState();
+    if (now && now !== before && (!before || Date.parse(now) > Date.parse(before))) { done = true; break; }
   }
-  updateRound(ctx, (r) => { r.reindex = { done, errors, at: nowIso(ctx) }; }); // reindex takes no --state-dir: the default round
+  // reindex takes no --state-dir (the bridge allows --out only): it records into the default round, which check reads.
+  updateRound(ctx, (r) => { r.reindex = { done, errors, at: nowIso(ctx) }; }, defaultStateDir(ctx));
   const r = { status: "ok", decision: done && !errors ? "GO" : "NO-GO", reindexed: done, errors };
   writeJson(ctx.out, { ...r, at: nowIso(ctx) });
   return r;
 }
 
 export async function golden(ctx) {
+  // One place for the golden ZIP: check and restore read exactly GOLDEN_PATH, and its .password file lives beside it.
+  if (resolve(ctx.out) !== resolve(ctx.root, GOLDEN_PATH)) throw Object.assign(new Error(`golden writes only ${GOLDEN_PATH} (got ${ctx.outRel})`), { exit: 3 });
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const manifest = await ctx.api.newExportManifest();
   const { notificationId, password } = await ctx.api.startExport(manifest, [INVENTORY_MODULE]);
@@ -500,7 +566,11 @@ export async function golden(ctx) {
   const parsed = goldenStock(bytes, { password }); // a ZIP without readable Inventory is refused now, not at the first restore
   mkdirSync(dirname(ctx.out), { recursive: true });
   writeFileSync(ctx.out, bytes);
-  writeFileSync(`${ctx.out}.password`, password, { mode: 0o600 });
+  // An existing file keeps its old mode under writeFileSync: remove it first, and set 0600 after in any case.
+  const pwFile = `${ctx.out}.password`;
+  if (existsSync(pwFile)) unlinkSync(pwFile);
+  writeFileSync(pwFile, password, { mode: 0o600 });
+  chmodSync(pwFile, 0o600);
   const sum = sha256(bytes);
   writeJson(`${ctx.out}.json`, { schemaVersion: 1, kind: "vc-loadtest-golden", environment: ctx.environment, createdAt: nowIso(ctx), source: fileName, sha256: sum, entry: parsed.entry, records: parsed.stock.size, resetId: resetId(sum) });
   return {
@@ -562,7 +632,7 @@ async function main() {
     const ctx = {
       api: createPlatformApi({ transport: fetchTransport(back.origin) }),
       model, environment: model.environment.name || testEnv, host: back.hostname, root,
-      stateDir: runPath(root, flags["--state-dir"] || DEFAULT_STATE), out: runPath(root, outRel), outRel,
+      stateDir: runPath(root, flags["--state-dir"] || DEFAULT_STATE), defaultStateDir: runPath(root, DEFAULT_STATE), out: runPath(root, outRel), outRel,
       adminLogin: process.env.LOADTEST_ADMIN_LOGIN || process.env.ADMIN || "", adminPassword, accountPassword, goldenPassword: goldenPassword || null,
       clock: realClock,
       flags: {

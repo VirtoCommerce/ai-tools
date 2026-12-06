@@ -13,6 +13,8 @@
 //   - the reset id and the stock target. A number the spec says is derived (stockFloor, maxOrders) is never made up
 //     here: null stays null and becomes a NO-GO reason (.claude/rules/test-data.md GOLDEN RULE, in this repository).
 
+import { createHash } from "node:crypto";
+
 /** The version of these rules — part of the reset id (spec §6.1). Bump it when a rule below changes meaning. */
 export const RULES_VERSION = 1;
 /** How long the stock of deleted orders may take to come back, counted from the last deletion (spec §5.1). */
@@ -21,6 +23,15 @@ export const STOCK_WAIT_MS = 15 * 60 * 1000;
 export const SAMPLE_PER_GROUP = 5;
 /** The Inventory module's id in a backup (spec §5). */
 export const INVENTORY_MODULE = "VirtoCommerce.Inventory";
+
+/** Reasons that stop every fix (planFixes): fixing a busy stand, one whose busy state is unknown, one whose golden
+ * ZIP cannot be read, or one whose model is inconsistent would change data a run is using or restore the wrong data. */
+export const BLOCKERS = new Set(["STAND_BUSY", "STAND_BUSY_UNKNOWN", "GOLDEN_PASSWORD_MISSING", "MODEL_INVALID"]);
+
+/** A short, stable hash of an order set (sorted ids) — names the set in the one-line cleanup question. */
+export function idsHash(orders) {
+  return createHash("sha256").update([...orders.map((o) => o.id)].sort().join("\n"), "utf8").digest("hex").slice(0, 8);
+}
 
 /** `api-inv-<zip sha256[0:8]>-v<RULES_VERSION>`, or `api-clean-v<RULES_VERSION>` until a golden ZIP exists. */
 export function resetId(goldenSha256) {
@@ -79,10 +90,12 @@ export function sampleNumbers(a, k = SAMPLE_PER_GROUP) {
  * @param {Map<string, number>} p.creatorIds  security user id → account number, of the group that creates orders
  * @param {boolean} p.attended       a person is in the chat
  * @param {number|null} p.approvedOrders  the count a person approved in chat (attended only)
+ * @param {string|null} p.askedHash  idsHash of the order set the person was ASKED about (stored by cleanup); a yes
+ *   counts only when the count AND the current set's hash match it — the bridge lets a yes through as a count only
  * @param {number|null} p.lastCleanRunOrders  orders of the last clean run (the maxOrders default: twice that)
  * @returns {{ verdict: "allowed"|"ask"|"refused"|"nothing", permission: string|null, reasons: object[], question: string|null, count: number, limit: number|null }}
  */
-export function cleanupPermission({ model, environment, orders, creatorIds, attended, approvedOrders = null, lastCleanRunOrders = null }) {
+export function cleanupPermission({ model, environment, orders, creatorIds, attended, approvedOrders = null, askedHash = null, lastCleanRunOrders = null }) {
   const { creates, errors } = poolGroups(model);
   const count = orders.length;
   if (errors.length || !creates) {
@@ -117,12 +130,15 @@ export function cleanupPermission({ model, environment, orders, creatorIds, atte
   else if (count > limit) gaps.push(reason("CLEANUP_OVER_LIMIT", `${count} orders to delete, more than the limit of ${limit} (cleanup.maxOrders)`, true));
 
   if (!gaps.length) return { verdict: "allowed", permission: "cleanup.allow", count, limit, question: null, reasons: [] };
-  const question = `Delete ${count} orders of ${rangeLabel(creates.accounts)} in ${storeId} on ${environment}? (${gaps.map((g) => g.message).join("; ")})`;
+  const hash = idsHash(orders);
+  const question = `Delete ${count} orders of ${rangeLabel(creates.accounts)} in ${storeId} on ${environment} (order set ${hash})? (${gaps.map((g) => g.message).join("; ")})`;
   if (!attended) {
     return { verdict: "refused", permission: null, count, limit, question: null, reasons: gaps.map((g) => ({ ...g, message: `${g.message} — unattended run: nothing deleted`, fixable: false })) };
   }
-  if (approvedOrders !== null && approvedOrders === count) return { verdict: "allowed", permission: "chat", count, limit, question: null, reasons: [] };
-  return { verdict: "ask", permission: null, count, limit, question, reasons: gaps };
+  if (approvedOrders !== null && approvedOrders === count && askedHash === hash) return { verdict: "allowed", permission: "chat", count, limit, hash, question: null, reasons: [] };
+  // A yes to another question (other orders, even of the same count) is no yes: ask again about this set.
+  const stale = approvedOrders !== null ? [reason("CLEANUP_APPROVAL_STALE", `the approved question was about ${askedHash ? `order set ${askedHash}` : "no recorded order set"}, the orders now are set ${hash} (${count}) — asked again, nothing deleted`, true)] : [];
+  return { verdict: "ask", permission: null, count, limit, hash, question, reasons: [...stale, ...gaps] };
 }
 
 /** Units per product the deleted orders will give back (only stock-tracked products, spec §5.1). */
@@ -235,7 +251,8 @@ export function decide(o) {
 export function planFixes({ reasons, golden }) {
   const fixable = reasons.filter((r) => r.fixable);
   const blockedBy = reasons.filter((r) => !r.fixable).map((r) => r.code);
-  if (!fixable.length) return { steps: [], blockedBy };
+  // A blocker stops every fix: the stand is in use, its state is unknown, or a fix could not do its job.
+  if (!fixable.length || reasons.some((r) => BLOCKERS.has(r.code))) return { steps: [], blockedBy };
   const codes = new Set(fixable.map((r) => r.code));
   const steps = [];
   if (codes.has("ORDERS_LEFT")) steps.push("cleanup");
