@@ -8,6 +8,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## vc-init 0.12.0 — the three vc-loadtest bridge tools (VCST-6073) — unreleased
+
+**Added:** `loadtest-dispatch`, `loadtest-stand` and `loadtest-publish` in the `$VC_RUN` bridge, for the
+vc-loadtest plugin (spec `docs/superpowers/specs/2026-12-02-vc-loadtest-design.md` §2.4). The shared allowlist
+is not widened: there is still no `gh workflow run`.
+
+- **Three groups, three tasks.** `vc-init-loadtest-dispatch` binds the stored `github-pat` again,
+  `vc-init-loadtest-publish` the stored `jira-token`; `vc-init-loadtest` holds the only new secrets, the
+  stand's `loadtest-admin-password` and `loadtest-account-password`. A loadtest tool never runs in a token
+  axis's task, and none has a session route: an undeclared task stops with "run /loadtest-init".
+- **Pins in the trusted declaration.** The harness repository, the workflows it may dispatch and the stand
+  host are `--pin` arguments after `--inner <group>` (`allowlist.mjs` `parsePins`); the inner side passes
+  them to the script as `VC_LOADTEST_PINS` after dropping whatever the caller exported. The caller's command
+  line cannot name a repository, workflow, host or URL; `--ref` is `main` or `loadtest/script-<sprint>`; the
+  workflows are pinned per verb (`workflow.run`, `workflow.export-es`); file arguments stay under
+  `test-results/` or `.vc-loadtest/`; `--threshold-factor` only tightens (0–1) and only on a `smoke`.
+- **`write-secrets-decl.mjs --loadtest <json>|none`** writes or removes the three tasks; a re-run without it
+  keeps them byte for byte, so `/project-init` never drops the pins or asks for trust again.
+- **`profile-set.mjs`:** `loadtest` joins `MERGEABLE`; `PROFILE_DEFAULTS.loadtest` is an open map (vc-init
+  and vc-fix's copy — vc-fix's ships with vc-fix's next release; nothing in vc-fix reads it). A fresh
+  `/project-init` re-run keeps it like `perf` (`gen-profile.mjs`). It holds the harness path and the Jira
+  project, never a pin.
+- Committed tests: `plugins/vc-init/bridge/loadtest.test.mjs`.
+
+**Release:** the per-plugin tag `vc-init--v0.12.0` is pushed by a person after the PR is merged
+(`docs/release-process.md` Step 5a), before the first `/loadtest-run`.
+
 ## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
 
 **Removed:** `.claude/skills/project-init/` (`SKILL.md` + 11 scripts). It was the onboarding skill

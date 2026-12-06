@@ -12,6 +12,7 @@
  *   - repos:       the discovered client/platform repo map
  *   - perf:        vc-perf's block (written through profile-set.mjs by /perf-init)
  *   - test:        vc-test's block (written through profile-set.mjs by /vc-test:init)
+ *   - loadtest:    vc-loadtest's block (written through profile-set.mjs by /loadtest-init)
  *
  * vc-init is the ONLY writer (VCST-6402): `/project-init` (gen-profile.mjs, reconcile-profile.mjs)
  * and profile-set.mjs, which /qa-bug and /perf-init call instead of editing the file. vc-fix and
@@ -35,6 +36,7 @@
  *   login. "" ⇒ the axis does not apply to this deployment (e.g. `ado` on Jira + GitHub).
  * @property {Record<string, any>} perf  vc-perf's block — an open map, kept wholesale by reconcile
  * @property {Record<string, any>} test  vc-test's block — an open map, kept wholesale by reconcile
+ * @property {Record<string, any>} loadtest  vc-loadtest's block — an open map, kept wholesale by reconcile
  * @property {{host:string|null, secrets:"host"|"vc-secrets", servers:Record<string,string|string[]>, stand:{writable:boolean, envs:string[]|null}, websiteAuth:""|"host-secrets"|"manual-operator", envs:Record<string,string>, codeAccess:""|"none"|"read"|"write"}} governance
  *   a host-governed project (schema 3): see the PROFILE_DEFAULTS comment
  * @property {"platform"|"client"} projectType
@@ -280,6 +282,11 @@ export const PROFILE_DEFAULTS = {
   // folders the $VC_RUN runner may execute files from) and `knowledgeStore`. An OPEN MAP, like
   // `perf`: `/vc-test:init` writes it through profile-set.mjs `--merge test=<json>`.
   test: {},
+
+  // loadtest — vc-loadtest's block: the harness clone path and the Jira project for the report. An OPEN MAP,
+  // like `perf`: `/loadtest-init` writes it through profile-set.mjs `--merge loadtest=<json>`. No security
+  // pin lives here (repository, workflows, stand host): those are args of the vc-secrets task declarations.
+  loadtest: {},
 
   // governance — a HOST-GOVERNED project (VCST-6402 step 8): the client runs its own governance
   // plugin (rules, approved MCP servers, its own secret wrapper) and our plugins are a guest.

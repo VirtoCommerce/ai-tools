@@ -12,6 +12,9 @@
  *   node "$VC_RUN" deliver --confirm < struct.json              # vc-fix vc-self-check/deliver.mjs
  *   node "$VC_RUN" onboard verify-access                         # vc-init's own onboarding scripts
  *   node "$VC_RUN" playwright chrome                             # a Playwright MCP lane (.mcp.json, option B)
+ *   node "$VC_RUN" loadtest-dispatch run --profile smoke …       # vc-loadtest scripts/tools/*.mjs, with the
+ *   node "$VC_RUN" loadtest-stand check --profile sprint-closed  #   pins of their trusted task (VCST-6073) and
+ *   node "$VC_RUN" loadtest-publish comment --key ABC-1 …        #   no session fallback
  *
  * Two sides, one file:
  *
@@ -44,7 +47,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import os from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GROUPS, checkArgv, checkPlaywright, groupOf, toolInGroup } from "./allowlist.mjs";
+import { GROUPS, LOADTEST_GROUPS, checkArgv, checkPlaywright, groupOf, parsePins, toolInGroup } from "./allowlist.mjs";
 import { createRedactor } from "./redact.mjs";
 import { resolvePluginFile, resolvePluginRoot, selfRoot } from "./resolve-plugin.mjs";
 import { vcSecretsShim } from "./vc-secrets-path.mjs";
@@ -58,7 +61,7 @@ export const EX_SOFTWARE = 70;
 export const EX_CONFIG = 78;
 
 /** Which host server role a bridge tool's job belongs to on a host-governed project. */
-const HOST_ROLE = Object.freeze({ gh: "github", "git-gh": "github", deliver: "github", ado: "tracker", "git-ado": "codeHost", jira: "tracker", onboard: "tracker", playwright: "browsers", runner: "browsers" });
+const HOST_ROLE = Object.freeze({ gh: "github", "git-gh": "github", deliver: "github", ado: "tracker", "git-ado": "codeHost", jira: "tracker", onboard: "tracker", playwright: "browsers", runner: "browsers", "loadtest-dispatch": "github", "loadtest-stand": "browsers", "loadtest-publish": "tracker" });
 
 /**
  * The nearest project-profile.json's `governance` block (PROJECT_PROFILE_PATH, VC_FIX_HOME, then the cwd
@@ -124,6 +127,21 @@ export const GROUP_SECRETS = Object.freeze({
   onboard: ["GITHUB_FIX_BUGS_TOKEN", "GITHUB_TOKEN", "ADO_PAT", "JIRA_API_TOKEN"],
   // Test-user passwords only, never a token (B10): buildInnerEnv takes them by name.
   runner: [],
+  // vc-loadtest (VCST-6073): dispatch and publish re-bind the stored github-pat / jira-token; the stand task
+  // holds the stand's admin password and the load accounts' password, and nothing else.
+  "loadtest-dispatch": ["GITHUB_FIX_BUGS_TOKEN", "GITHUB_TOKEN"],
+  loadtest: ["LOADTEST_ADMIN_PASSWORD", "LOADTEST_ACCOUNT_PASSWORD"],
+  "loadtest-publish": ["JIRA_API_TOKEN"],
+});
+
+/** The env var through which the inner side hands a loadtest script the pins of its trusted task. */
+export const PINS_ENV = "VC_LOADTEST_PINS";
+
+/** The vc-loadtest script each loadtest tool runs (resolved from the vc-loadtest install). */
+export const LOADTEST_SCRIPTS = Object.freeze({
+  "loadtest-dispatch": "scripts/tools/dispatch.mjs",
+  "loadtest-stand": "scripts/tools/stand.mjs",
+  "loadtest-publish": "scripts/tools/publish.mjs",
 });
 
 /** The vc-secrets task name for a group. */
@@ -201,6 +219,18 @@ export function buildInnerEnv(source, group, { nodePath = process.execPath, help
   if (ghConfigDir) env.GH_CONFIG_DIR = ghConfigDir;
   if (gitGlobalConfig) env.GIT_CONFIG_GLOBAL = gitGlobalConfig;
   return { env, secrets };
+}
+
+/**
+ * The inner child's environment for a group whose trusted task gave `pins` (parsePins; null for a non-loadtest
+ * group): buildInnerEnv, then the pins as VC_LOADTEST_PINS — set by the bridge AFTER buildInnerEnv dropped every
+ * caller key outside ENV_KEEP, so a pin the caller exported never reaches the script.
+ */
+export function innerEnv(source, group, pins, opts = {}) {
+  const built = buildInnerEnv(source, group, opts);
+  delete built.env[PINS_ENV];
+  if (pins) built.env[PINS_ENV] = JSON.stringify(pins);
+  return built;
 }
 
 /**
@@ -322,6 +352,12 @@ export function commandFor(tool, args, { trustedOnly = false } = {}) {
     case "ado": return vcFix("skills/qa-fix-routing/ado.mjs");
     case "jira": return vcFix("skills/qa-fix-routing/jira.mjs");
     case "deliver": return vcFix("skills/vc-self-check/deliver.mjs");
+    case "loadtest-dispatch":
+    case "loadtest-stand":
+    case "loadtest-publish": {
+      const file = resolvePluginFile("vc-loadtest", LOADTEST_SCRIPTS[tool], { trustedOnly });
+      return file ? { command: node, args: [file, ...args] } : { error: `vc-loadtest is not installed (looked for ${LOADTEST_SCRIPTS[tool]}) — /plugin install vc-loadtest@ai-tools` };
+    }
     case "onboard": {
       const [script, ...rest] = args;
       const file = join(selfRoot(), "skills", "project-init", `${script}.mjs`);
@@ -400,6 +436,9 @@ const USAGE = `usage: node "$VC_RUN" <tool> [args…]
   deliver …              vc-fix vc-self-check/deliver.mjs
   onboard <script> …     vc-init /project-init scripts (verify-access, discover-repos, discover-tracker, derive-context)
   playwright <lane>      a Playwright MCP lane with the current env's passwords from vc-secrets (.mcp.json runs this)
+  loadtest-dispatch <run|export-es> …   vc-loadtest: workflow_dispatch to the pinned repository and workflows
+  loadtest-stand <check|cleanup|…> …    vc-loadtest: the pinned stand's platform API
+  loadtest-publish <find-issue|comment|attach> …   vc-loadtest: the Jira comment and attachment
   runner playwright <spec…> | runner node <script> [args…] | runner plugin <name> [args…]
                          vc-test's checks with the env's test-user passwords, never a token (profile test block)
   --where                print what the bridge resolves (plugins, vc-secrets, the project's declared tasks)`;
@@ -445,6 +484,11 @@ async function outer(argv) {
   const route = group === "onboard"
     ? onboardRoute(decls, currentEnv(decls ? decls.root : process.cwd(), passwordEnvs(decls)))
     : { task: taskDeclared(decls, group) ? taskName(group) : null, env: null };
+  // A loadtest tool has no session route: its pins exist only in its trusted task declaration.
+  if (!route.task && LOADTEST_GROUPS.includes(group)) {
+    say(`${tool} runs only through its vc-secrets task ${taskName(group)}, which this project does not declare — run /loadtest-init (it writes the task with its pins through vc-init), then "vc-secrets trust"`);
+    return EX_UNAVAILABLE;
+  }
   if (route.task) {
     const { path: shim, present, source } = vcSecretsShim();
     if (!present) {
@@ -578,12 +622,22 @@ async function runnerOuter(args) {
   return runChild(runner.cmd.command, runner.cmd.args, { env, secrets: [...Object.values(secrets), ...runnerFilePasswords(runner.projectRoot)], cwd: runner.projectRoot });
 }
 
-/** INNER side — runs inside `vc-secrets task vc-init-<group>`, with that group's secrets in its env. */
-async function inner(group) {
+/**
+ * INNER side — runs inside `vc-secrets task vc-init-<group>`, with that group's secrets in its env.
+ * `taskArgs` is the rest of the TRUSTED declaration's argv after `--inner <group>`: the loadtest groups' pins
+ * (allowlist.mjs parsePins), nothing for any other group. The caller cannot reach it.
+ */
+async function inner(group, taskArgs = []) {
   if (!GROUPS.includes(group)) {
     say(`refused — unknown group ${JSON.stringify(group)}`);
     return EX_REFUSED;
   }
+  const pinned = parsePins(group, taskArgs);
+  if (!pinned.ok) {
+    say(`refused — ${pinned.reason}`);
+    return EX_REFUSED;
+  }
+  // A loadtest task must carry its pins (parsePins refuses one without); any other task carries none.
   let argv;
   try {
     argv = JSON.parse(process.env.VC_RUN_ARGV || "null");
@@ -623,7 +677,13 @@ async function inner(group) {
     say(runner.message);
     return runner.code;
   }
-  const { env, secrets } = buildInnerEnv(process.env, group, { projectRoot: decls.root });
+  const { env, secrets } = innerEnv(process.env, group, pinned.pins, { projectRoot: decls.root });
+  // The stand task needs both of its passwords: one missing would surface only mid-cleanup as a failed sign-in.
+  const missing = group === "loadtest" ? GROUP_SECRETS.loadtest.filter((n) => !secrets[n]) : [];
+  if (missing.length) {
+    say(`vc-secrets started the loadtest task without ${missing.join(", ")} — store it in a terminal with vc-secrets set (${missing.map((n) => n.toLowerCase().replace(/_/g, "-")).join(", ")})`);
+    return EX_UNAVAILABLE;
+  }
   if (group !== "onboard" && Object.keys(secrets).length === 0) {
     const expected = GROUP_SECRETS[group].length ? GROUP_SECRETS[group].join(", ") : "the env's test-user passwords, *_PASSWORD";
     say(`vc-secrets started the ${group} task without its secret (${expected}) — check the declaration with "node \\"$VC_SECRETS\\" doctor"`);
@@ -694,7 +754,7 @@ export async function runBridge(argv, { shimContract } = {}) {
       code = await runPlaywrightMcp(argv.slice(1));
       if (code === undefined) return undefined;
     } else {
-      code = argv[0] === "--inner" ? await inner(argv[1]) : await outer(argv);
+      code = argv[0] === "--inner" ? await inner(argv[1], argv.slice(2)) : await outer(argv);
     }
   } catch (e) {
     say(`internal error: ${e?.message || e}`);

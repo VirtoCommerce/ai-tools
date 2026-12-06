@@ -48,7 +48,7 @@ What it writes into the project (all gitignored):
 | `.env.test-env` | `TEST_ENV=<env>`, the project's default env (below) |
 | `.env.local` | what is the same for every env — the tracker / code-host connection (`JIRA_BASE_URL`, `JIRA_PROJECT_KEY`, `JIRA_EMAIL` / `ADO_ORG`, `ADO_PROJECT`, `CLIENT_REPO_ORG`) |
 | `test-accounts.local.json` | the test-account store: per env, every test account's login beside its password (`ADMIN`, `USER`, each `--add-user` user) — passwords of a role kept in vc-secrets excepted (below) |
-| `.claude/vc-secrets.local.json` | the vc-secrets declarations: one `local` secret per PAT axis (`github-pat`, `ado-pat`, `jira-token`), the bridge's `vc-init-*` tasks, the GitHub MCP server, the project's own launchables from `config/vc-secrets-uses/*.json` (`skills/project-init/lib/secret-uses.mjs` — e.g. ai-tools' kb, bound to `github-pat`); with the passwords in vc-secrets also, per env, its password secrets, `vc-init-onboard.<env>`, `vc-init-runner.<env>` and the `playwright-<lane>.<env>` servers <!-- doclint:may-not-exist --> |
+| `.claude/vc-secrets.local.json` | the vc-secrets declarations: one `local` secret per PAT axis (`github-pat`, `ado-pat`, `jira-token`), the bridge's `vc-init-*` tasks (with vc-loadtest also `vc-init-loadtest*` and the stand's two password secrets), the GitHub MCP server, the project's own launchables from `config/vc-secrets-uses/*.json` (`skills/project-init/lib/secret-uses.mjs` — e.g. ai-tools' kb, bound to `github-pat`); with the passwords in vc-secrets also, per env, its password secrets, `vc-init-onboard.<env>`, `vc-init-runner.<env>` and the `playwright-<lane>.<env>` servers <!-- doclint:may-not-exist --> |
 | `.mcp.json` + `.claude/settings.local.json` | MCP servers; the settings `env` holds `VC_RUN` and `VC_SECRETS` (paths) and no token |
 
 **`.env.test-env`** decides which env a command uses when it is given none. Every plugin's resolver looks at
@@ -157,6 +157,9 @@ node "$VC_RUN" jira edit-comment --key ABC-1 --id …   # vc-fix's Jira CLI (hos
 node "$VC_RUN" deliver …                              # vc-fix self-diagnostics delivery
 node "$VC_RUN" onboard verify-access                  # /project-init's own token-holding scripts
 node "$VC_RUN" playwright chrome                      # a Playwright lane, passwords from vc-secrets (.mcp.json runs it)
+node "$VC_RUN" loadtest-dispatch run --profile smoke …  # vc-loadtest: workflow_dispatch, pinned repo + workflows
+node "$VC_RUN" loadtest-stand check --profile smoke    # vc-loadtest: the pinned stand's platform API
+node "$VC_RUN" loadtest-publish comment --key ABC-1 …  # vc-loadtest: the run's Jira comment
 node "$VC_RUN" --where                                # what the bridge resolves
 ```
 
@@ -180,6 +183,18 @@ credentials in its URL, an Azure DevOps API base off dev.azure.com / *.visualstu
 The inner side gives gh an empty config directory and git an empty global config, takes the profile from the
 declared project rather than the caller's environment, and finds vc-init through the OS account's home,
 never HOME / USERPROFILE.
+
+**vc-loadtest's three tools** (`loadtest-dispatch`, `loadtest-stand`, `loadtest-publish`) each start one
+vc-loadtest script (`scripts/tools/*.mjs`) and have **no session route**: they run only through their own
+tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-loadtest` (the stand's
+`loadtest-admin-password` and `loadtest-account-password`, the only new secrets) and
+`vc-init-loadtest-publish` (the stored `jira-token` again). **The pins** — the harness repository, the
+workflows it may dispatch, the stand host — are `--pin` arguments of those task declarations, written by
+`/loadtest-init` through `write-secrets-decl.mjs --loadtest '{"repo":…,"workflows":{"run":…,"export-es":…},"host":…}'` and shown
+by `vc-secrets trust`; the inner side hands them to the script as `VC_LOADTEST_PINS`, and a caller's command
+line can name none of them (no `--repo`, `--workflow`, `--host` or URL; `--ref` only `main` or
+`loadtest/script-<sprint>`; files only under `test-results/` or `.vc-loadtest/`). They are never in `project-profile.json`, whose `loadtest` block (`profile-set.mjs
+--merge loadtest=…`) holds only the harness path and the Jira project.
 
 **Scope.** Like vc-secrets itself, this reduces accidental and prompt-injection leaks — a token printed, a
 token sent to a host the caller picked, a token persisted into `.git/config`. It is not a boundary against

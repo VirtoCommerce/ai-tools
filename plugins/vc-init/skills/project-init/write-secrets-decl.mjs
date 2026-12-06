@@ -26,6 +26,17 @@
  *   projectId vcqa-<project dir>-<4 hex>           stable: reused on every re-run (it namespaces the
  *                                                   keystore entries, so a new id would orphan them)
  *
+ * and, for vc-loadtest (VCST-6073, `--loadtest <json>` from /loadtest-init), three tasks whose args carry the
+ * operator-confirmed PINS (bridge/allowlist.mjs parsePins) — the caller can never change them, and `vc-secrets
+ * trust` shows them:
+ *
+ *   secrets   loadtest-admin-password / loadtest-account-password   { backend: "local" } — the stand's
+ *   tasks     vc-init-loadtest-dispatch   github-pat again + --pin repo=… --pin workflow=… (github PAT axis only)
+ *             vc-init-loadtest            the two stand passwords + --pin host=…
+ *             vc-init-loadtest-publish    jira-token again (jira PAT axis only; Jira's host is the profile's)
+ *
+ * Kept as they are on every re-run that does not pass --loadtest; `--loadtest none` removes them.
+ *
  * and the project's own launchables from `config/vc-secrets-uses/*.json` (lib/secret-uses.mjs) — e.g.
  * this repo's kb `kb` server and `kb-push` task — each env name bound to its axis secret, while that
  * axis is a PAT.
@@ -50,6 +61,8 @@
  *                                  env when --password-envs is not given)
  *   [--github-mcp <json>|none]     override the `servers.github` declaration (default: lib/github-mcp.mjs
  *                                  GITHUB_MCP_DECL, written only when github is a PAT axis); "none" removes it
+ *   [--loadtest <json>|none]       vc-loadtest's three tasks with their pins: '{"repo":"owner/name","workflows":{"run":"a.yml","export-es":"b.yml"},
+ *                                  "host":"stand.example.com"}'; "none" removes them; absent keeps them
  *   [--out <path>]                 default <project>/.claude/vc-secrets.local.json
  *
  * Prints one JSON report: { status: "written"|"unchanged", path, projectId, secrets, tasks, servers,
@@ -69,6 +82,7 @@ import { standDownIfHostGoverned } from "./lib/governance.mjs";
 import { ENV_NAME_RE, ROLES, ROLE_PASSWORD, declaredLanes, declaredPasswords, isPasswordName, laneArgsAllEnvs, laneArgsForEnv, laneServer, laneServerAllEnvs, onboardTask, passwordSecret, passwordSecretNames, runnerTask, vcSecretsRoles } from "./lib/passwords.mjs";
 import { laneCommands, readTemplateServers } from "./lib/playwright-lanes.mjs";
 import { readSecretUses, useEntries } from "./lib/secret-uses.mjs";
+import { PIN_SHAPES, WORKFLOW_ROLES } from "../../bridge/allowlist.mjs";
 
 /**
  * Secret name and the env vars it is bound to, per axis. The env names are the runtime contract.
@@ -80,6 +94,28 @@ export const AXIS_SECRETS = Object.freeze({
   ado: { secret: "ado-pat", env: ["ADO_PAT"] },
   jira: { secret: "jira-token", env: ["JIRA_API_TOKEN"] },
 });
+
+/** vc-loadtest's stand secrets: env name → vc-secrets name (only the `loadtest` task binds them). */
+export const LOADTEST_SECRETS = Object.freeze({ LOADTEST_ADMIN_PASSWORD: "loadtest-admin-password", LOADTEST_ACCOUNT_PASSWORD: "loadtest-account-password" });
+/** vc-loadtest's tasks, in their canonical order. */
+export const LOADTEST_TASKS = Object.freeze(["vc-init-loadtest-dispatch", "vc-init-loadtest", "vc-init-loadtest-publish"]);
+
+/**
+ * Validate the `--loadtest` input: { repo: "owner/name", workflows: { run: "a.yml", "export-es": "b.yml" }, host: "stand.example.com" }.
+ * Same shapes as the bridge's parsePins, so a declaration the writer accepts is one the inner side accepts. Pure.
+ */
+export function checkLoadtestPins(v) {
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("--loadtest expects a JSON object { repo, workflows, host } or none");
+  const extra = Object.keys(v).filter((k) => !["repo", "workflows", "host"].includes(k));
+  if (extra.length) throw new Error(`--loadtest: unknown key(s) ${extra.join(", ")}`);
+  if (!PIN_SHAPES.repo.test(String(v.repo ?? ""))) throw new Error(`--loadtest: repo must be owner/name, got ${JSON.stringify(v.repo)}`);
+  const wf = v.workflows;
+  if (!wf || typeof wf !== "object" || Array.isArray(wf)) throw new Error(`--loadtest: workflows must be an object { ${WORKFLOW_ROLES.map((r) => `"${r}": "<file>.yml"`).join(", ")} }`);
+  for (const k of Object.keys(wf)) if (!WORKFLOW_ROLES.includes(k)) throw new Error(`--loadtest: workflows.${k} is not a dispatch verb (${WORKFLOW_ROLES.join(", ")})`);
+  for (const r of WORKFLOW_ROLES) if (!PIN_SHAPES.workflow.test(String(wf[r] ?? ""))) throw new Error(`--loadtest: workflows.${r} must be a workflow file name (*.yml), got ${JSON.stringify(wf[r])}`);
+  if (!PIN_SHAPES.host.test(String(v.host ?? ""))) throw new Error(`--loadtest: host must be a bare lowercase hostname, got ${JSON.stringify(v.host)}`);
+  return { repo: v.repo, workflows: Object.fromEntries(WORKFLOW_ROLES.map((r) => [r, wf[r]])), host: v.host };
+}
 
 /** Task names this writer owns. */
 export const OWNED_TASKS = ["vc-init-github", "vc-init-ado", "vc-init-jira", "vc-init-onboard"];
@@ -118,7 +154,7 @@ export function nextPasswords(declaredMap, { addEnvs = [], addNames = [], roles 
  *   uses: the project's own launchables bound to an axis secret (lib/secret-uses.mjs); declared while the
  *   axis is a PAT, removed when it is not (only as this writer declared them)
  */
-export function buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses = [] }) {
+export function buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses = [], loadtest }) {
   const base = existing && typeof existing === "object" ? existing : {};
   const secrets = { ...(base.secrets || {}) };
   const tasks = { ...(base.tasks || {}) };
@@ -166,10 +202,33 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
       laneServers[laneServerAllEnvs(lane)] = { command: laneDefs[lane].command, args: laneArgsAllEnvs(laneDefs[lane].args), env: { ...all, npm_config_prefer_offline: "literal:true" } };
     }
   }
+  // vc-loadtest: undefined keeps what the file declares, null removes it, an object rebuilds it. Either way its
+  // secrets and tasks are re-appended in one canonical place, so a re-run never reorders an unchanged file.
+  const loadtestSecrets = {};
+  const loadtestTasks = {};
+  if (loadtest === undefined) {
+    for (const n of Object.values(LOADTEST_SECRETS)) if (n in secrets) loadtestSecrets[n] = secrets[n];
+    // Kept only while the axis whose secret it re-binds is still a PAT: an axis switched to a session login
+    // deletes its secret above, and a task left binding it would make vc-secrets refuse the task.
+    const axisOf = { "vc-init-loadtest-dispatch": "github", "vc-init-loadtest-publish": "jira" };
+    for (const t of LOADTEST_TASKS) if (t in tasks && (!axisOf[t] || pat[axisOf[t]])) loadtestTasks[t] = tasks[t];
+  } else if (loadtest !== null) {
+    const pins = checkLoadtestPins(loadtest);
+    const pinArgs = (group, list) => [shim, "--inner", group, ...list.flatMap((p) => ["--pin", p])];
+    if (pat.github) loadtestTasks["vc-init-loadtest-dispatch"] = { command: "node", args: pinArgs("loadtest-dispatch", [`repo=${pins.repo}`, ...WORKFLOW_ROLES.map((r) => `workflow.${r}=${pins.workflows[r]}`)]), env: env(["github"]) };
+    // A backend the operator already chose for a stand secret is kept; a new one is local.
+    for (const n of Object.values(LOADTEST_SECRETS)) loadtestSecrets[n] = secrets[n] && typeof secrets[n] === "object" ? secrets[n] : { backend: "local" };
+    loadtestTasks["vc-init-loadtest"] = { command: "node", args: pinArgs("loadtest", [`host=${pins.host}`]), env: Object.fromEntries(Object.entries(LOADTEST_SECRETS).map(([e, n]) => [e, `secret:${n}`])) };
+    if (pat.jira) loadtestTasks["vc-init-loadtest-publish"] = { command: "node", args: pinArgs("loadtest-publish", []), env: env(["jira"]) };
+  }
+  for (const n of Object.values(LOADTEST_SECRETS)) delete secrets[n];
+  for (const t of LOADTEST_TASKS) delete tasks[t];
+  Object.assign(secrets, loadtestSecrets);
+
   // Owned tasks first, in a fixed order; a person's own tasks after them, in their order.
   const orderedTasks = {};
   for (const t of OWNED_TASKS) if (owned[t]) orderedTasks[t] = owned[t];
-  Object.assign(orderedTasks, envTasks, tasks);
+  Object.assign(orderedTasks, envTasks, loadtestTasks, tasks);
 
   if (githubServer === null || !pat.github) delete servers.github;
   else if (githubServer !== undefined) servers.github = githubServer;
@@ -273,8 +332,18 @@ function main() {
       addNames: list(args["password-names"]),
       ...(args["password-roles"] !== undefined ? { roles: list(args["password-roles"]) } : {}),
     };
+  let loadtest;
+  if (args.loadtest === "none") loadtest = null;
+  else if (args.loadtest !== undefined) {
+    try {
+      loadtest = checkLoadtestPins(JSON.parse(args.loadtest));
+    } catch (e) {
+      console.error(`[write-secrets-decl] ${e instanceof SyntaxError ? `--loadtest is not valid JSON (${e.message})` : e.message}`);
+      process.exit(1);
+    }
+  }
   try {
-    const report = writeSecretsDecl({ root, pat, shim: args.shim || defaultShimPath(), githubServer, out: args.out, passwordChange });
+    const report = writeSecretsDecl({ root, pat, shim: args.shim || defaultShimPath(), githubServer, out: args.out, passwordChange, loadtest });
     console.log(JSON.stringify(report, null, 2));
   } catch (e) {
     console.error(`[write-secrets-decl] ${e.message}`);
@@ -298,7 +367,7 @@ export function patAxesFromProfile(raw) {
  *   passwordChange?: { addEnvs: string[]|"none", addNames: string[] }, templateServers?: object }} opts
  * @returns {{ status: "written"|"unchanged", path: string, projectId: string, secrets: string[], tasks: string[], servers: string[], uses: string[], passwords: Record<string,string[]>, trustNeeded: boolean, shim: string, shimInstalled: boolean }}
  */
-export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DECL, out: outFlag, passwordChange, templateServers }) {
+export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DECL, out: outFlag, passwordChange, templateServers, loadtest }) {
   const out = resolve(root, outFlag || join(".claude", "vc-secrets.local.json"));
   let existing = null;
   if (existsSync(out)) {
@@ -325,7 +394,9 @@ export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DE
   const lanes = Object.keys(passwords).length ? laneCommands({ servers: templateServers || readTemplateServers(), root, shim }) : {};
   const { uses, skipped } = readSecretUses(root, AXIS_SECRETS);
   for (const { file, why } of skipped) console.error(`[write-secrets-decl] skipped ${join("config", "vc-secrets-uses", file)}: ${why}`);
-  const next = buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses });
+  const next = buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses, loadtest });
+  if (loadtest && !pat.github) console.error("[write-secrets-decl] vc-loadtest: no vc-init-loadtest-dispatch task — the github axis is not a PAT, and loadtest-dispatch has no session route (its pins go with it: re-run /loadtest-init after switching back to a PAT)");
+  if (loadtest && !pat.jira) console.error("[write-secrets-decl] vc-loadtest: no vc-init-loadtest-publish task — the jira axis is not a PAT, and loadtest-publish has no session route");
   const usedNames = (kind) => new Set(uses.filter((u) => pat[u.axis]).flatMap((u) => Object.keys(u[kind])));
   const text = `${JSON.stringify(next, null, 2)}
 `;
@@ -342,8 +413,8 @@ export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DE
     status: changed ? "written" : "unchanged",
     path: out,
     projectId,
-    secrets: [...Object.keys(AXIS_SECRETS).filter((a) => pat[a]).map((a) => AXIS_SECRETS[a].secret), ...passwordSecretNames(passwords)],
-    tasks: Object.keys(next.tasks || {}).filter((t) => OWNED_TASKS.includes(t) || Object.keys(passwords).some((e) => t === onboardTask(e) || t === runnerTask(e)) || usedNames("tasks").has(t)),
+    secrets: [...Object.keys(AXIS_SECRETS).filter((a) => pat[a]).map((a) => AXIS_SECRETS[a].secret), ...passwordSecretNames(passwords), ...Object.values(LOADTEST_SECRETS).filter((n) => n in (next.secrets || {}))],
+    tasks: Object.keys(next.tasks || {}).filter((t) => OWNED_TASKS.includes(t) || LOADTEST_TASKS.includes(t) || Object.keys(passwords).some((e) => t === onboardTask(e) || t === runnerTask(e)) || usedNames("tasks").has(t)),
     servers: Object.keys(next.servers || {}).filter((n) => n === "github" || /^playwright-[a-z0-9]+\./.test(n) || usedNames("servers").has(n)),
     uses: uses.map((u) => u.file),
     passwords,

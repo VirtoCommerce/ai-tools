@@ -1,0 +1,238 @@
+// vc-loadtest's three bridge tools (VCST-6073, spec §2.4): what an agent's command line may name, where the
+// pins come from, and which secrets each task receives. The property that matters: the caller can only choose
+// among what the operator trusted — never the repository, the workflow, the stand host or another axis's secret.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkArgv, groupOf, isRelPath, parsePins, toolInGroup } from "./allowlist.mjs";
+import { PINS_ENV, innerEnv, taskName } from "./run.mjs";
+import { buildDeclarations, checkLoadtestPins } from "../skills/project-init/write-secrets-decl.mjs";
+
+const RUN = fileURLToPath(new URL("./run.mjs", import.meta.url));
+const WRITER = fileURLToPath(new URL("../skills/project-init/write-secrets-decl.mjs", import.meta.url));
+const SHIM = "/data/vc-init-ai-tools/vc-run.mjs";
+const SHA = "0123456789abcdef0123456789abcdef01234567";
+const PINS = { repo: "VirtoCommerce/vc-loadtests", workflows: { run: "main.yml", "export-es": "es-export.yml" }, host: "stand.example.com" };
+const DISPATCH_PINS = ["--pin", "repo=VirtoCommerce/vc-loadtests", "--pin", "workflow.run=main.yml", "--pin", "workflow.export-es=es-export.yml"];
+
+const allowed = (tool, args) => assert.equal(checkArgv(tool, args).ok, true, `${tool} ${args.join(" ")}: ${checkArgv(tool, args).reason}`);
+const refused = (tool, args, re) => {
+  const r = checkArgv(tool, args);
+  assert.equal(r.ok, false, `${tool} ${args.join(" ")} should be refused`);
+  if (re) assert.match(r.reason, re);
+};
+
+function bridge(args, { cwd, env = {} } = {}) {
+  const clean = { ...process.env };
+  for (const k of ["VC_SECRETS", "VC_RUN_ARGV", "GITHUB_FIX_BUGS_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "JIRA_API_TOKEN", "LOADTEST_ADMIN_PASSWORD", "LOADTEST_ACCOUNT_PASSWORD", PINS_ENV, "VC_FIX_HOME", "PROJECT_PROFILE_PATH"]) delete clean[k];
+  return spawnSync(process.execPath, [RUN, ...args], { cwd, env: { ...clean, ...env }, encoding: "utf8" });
+}
+
+function project(decl) {
+  const dir = mkdtempSync(join(tmpdir(), "vc-run-lt-"));
+  mkdirSync(join(dir, ".claude"), { recursive: true });
+  writeFileSync(join(dir, ".claude", "vc-secrets.local.json"), JSON.stringify(decl));
+  return dir;
+}
+
+test("tools map to their own groups; a loadtest tool never runs in a token axis's task", () => {
+  assert.equal(groupOf("loadtest-dispatch"), "loadtest-dispatch");
+  assert.equal(groupOf("loadtest-stand"), "loadtest");
+  assert.equal(groupOf("loadtest-publish"), "loadtest-publish");
+  assert.equal(toolInGroup("loadtest-dispatch", "github"), false);
+  assert.equal(toolInGroup("loadtest-publish", "jira"), false);
+  assert.equal(toolInGroup("gh", "loadtest-dispatch"), false, "the dispatch task must not run plain gh with its token");
+  assert.equal(toolInGroup("loadtest-stand", "loadtest"), true);
+});
+
+test("dispatch: run and export-es with their flags; the ref is main or loadtest/script-<sprint>", () => {
+  allowed("loadtest-dispatch", ["run", "--profile", "sprint-closed", "--run-id", "lt-26-20-1", "--ref", "main", "--sha", SHA]);
+  allowed("loadtest-dispatch", ["run", "--profile=smoke", "--run-id=dbg-1", "--ref=loadtest/script-26-20", `--sha=${SHA}`, "--dump-requests", "--threshold-factor", "0.01"]);
+  allowed("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "t99", "--ref", "main", "--sha", SHA, "--threshold-factor", "0.001"]);
+  // A factor only tightens, and only a smoke: an official run's thresholds cannot be loosened from the command line.
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "2"], /--threshold-factor/);
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "0"], /--threshold-factor/);
+  refused("loadtest-dispatch", ["run", "--profile", "sprint-closed", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "0.5"], /only with --profile smoke/);
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "loadtest/script-a..b", "--sha", SHA], /--ref/);
+  allowed("loadtest-dispatch", ["export-es", "--run-id", "es-1"]);
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "feature/x", "--sha", SHA], /--ref/);
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main"], /--sha is required/);
+  refused("loadtest-dispatch", ["run", "--profile", "Smoke;rm", "--run-id", "r", "--ref", "main", "--sha", SHA], /--profile/);
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--profile", "x", "--run-id", "r", "--ref", "main", "--sha", SHA], /twice/);
+  refused("loadtest-dispatch", ["merge", "--run-id", "r"], /needs one of/);
+  refused("loadtest-dispatch", ["run", "--dump-requests=1", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA], /takes no value/);
+});
+
+test("the caller never names the target: no repo, workflow, host, URL or pin on the command line", () => {
+  const base = ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA];
+  refused("loadtest-dispatch", [...base, "--repo", "evil/repo"], /pins of the trusted declaration/);
+  refused("loadtest-dispatch", [...base, "-R", "evil/repo"], /pins/);
+  refused("loadtest-dispatch", [...base, "--workflow", "other.yml"], /pins/);
+  refused("loadtest-dispatch", [...base, "--pin", "repo=evil/repo"], /pins/);
+  refused("loadtest-stand", ["check", "--host", "evil.example.com"], /pins/);
+  refused("loadtest-stand", ["check", "--url=https://evil.example.com"], /URL/);
+  refused("loadtest-publish", ["comment", "--key", "VCST-1", "--body-file", "test-results/b.md", "--base-url", "x"], /pins/);
+  refused("loadtest-stand", ["check", "--out", "https://evil.example.com/x"], /URL/);
+  refused("loadtest-stand", ["check", "extra"], /unexpected argument/);
+  refused("loadtest-stand", ["check", "--out", "--unattended"], /invalid value/);
+  refused("loadtest-stand", ["check", "--profile", "smoke\nX"], /line break/);
+});
+
+test("stand and publish: their verbs; file arguments stay inside the working folder", () => {
+  allowed("loadtest-stand", ["check", "--profile", "sprint-closed", "--unattended", "--out", ".vc-loadtest/stand.json"]);
+  allowed("loadtest-stand", ["cleanup", "--approved-orders", "300", "--state-dir", ".vc-loadtest/state"]);
+  allowed("loadtest-stand", ["restore", "--golden", ".vc-loadtest/golden/inventory.zip"]);
+  allowed("loadtest-publish", ["find-issue", "--project", "VCST", "--sprint", "26-20"]);
+  allowed("loadtest-publish", ["comment", "--key", "VCST-6100", "--body-file", "test-results/r1/comment.md", "--comment-id", "12345"]);
+  refused("loadtest-stand", ["cleanup", "--approved-orders", "-1"], /invalid value/);
+  refused("loadtest-stand", ["cleanup", "--unattended", "--approved-orders", "300"], /cannot be combined with --unattended/);
+  // The cleanup permission lives in the harness's own model.json: the caller cannot pick another file.
+  refused("loadtest-stand", ["check", "--model", ".vc-loadtest/model.json"], /unknown flag --model/);
+  refused("loadtest-stand", ["whoami", "--approved-orders", "1"], /unknown flag/);
+  // Files stay in the run folders: no account store, env file, settings or git hook.
+  refused("loadtest-publish", ["attach", "--key", "VCST-1", "--file", "test-accounts.local.json"], /files only under/);
+  refused("loadtest-publish", ["comment", "--key", "VCST-1", "--body-file", ".env.local"], /files only under/);
+  refused("loadtest-stand", ["check", "--out", ".claude/settings.local.json"], /files only under/);
+  refused("loadtest-stand", ["check", "--out", ".git/hooks/pre-commit"], /files only under/);
+  refused("loadtest-stand", ["check", "--out", "test-results/"], /files only under/);
+  refused("loadtest-stand", ["restore", "--golden", "../outside.zip"], /invalid value/);
+  refused("loadtest-stand", ["restore", "--golden", "/etc/passwd"], /invalid value/);
+  refused("loadtest-publish", ["attach", "--key", "VCST-1", "--file", "C:\\x.html"], /invalid value/);
+  refused("loadtest-publish", ["comment", "--key", "vcst-1", "--body-file", "b.md"], /--key/);
+  assert.equal(isRelPath("a/b/../../c"), false);
+  assert.equal(isRelPath("~/.ssh/id"), false);
+  assert.equal(isRelPath("a/b.json"), true);
+});
+
+test("pins: each loadtest group needs its own, well-formed, and takes no other", () => {
+  assert.deepEqual(parsePins("loadtest-dispatch", DISPATCH_PINS).pins, { repo: "VirtoCommerce/vc-loadtests", workflows: { run: "main.yml", "export-es": "es-export.yml" }, host: null });
+  assert.equal(parsePins("loadtest", ["--pin", "host=stand.example.com"]).pins.host, "stand.example.com");
+  assert.deepEqual(parsePins("loadtest-publish", []).pins, { repo: null, workflows: {}, host: null });
+  assert.equal(parsePins("github", []).pins, null);
+  const no = (group, rest, re) => {
+    const r = parsePins(group, rest);
+    assert.equal(r.ok, false, `${group} ${rest.join(" ")} should be refused`);
+    assert.match(r.reason, re);
+  };
+  no("github", ["--pin", "repo=a/b"], /takes no argument/);
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow.run=m.yml"], /workflow.export-es/);
+  no("loadtest-dispatch", ["--pin", "workflow.run=m.yml", "--pin", "workflow.export-es=e.yml"], /repo/);
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=m.yml"], /does not belong/);
+  no("loadtest", ["--pin", "host=169.254.169.254"], /malformed/);
+  no("loadtest", [], /host/);
+  no("loadtest", ["--pin", "host=https://stand.example.com"], /malformed/);
+  no("loadtest", ["--pin", "host=stand.example.com:8443"], /malformed/);
+  no("loadtest", ["--pin", "host=a.example.com", "--pin", "host=b.example.com"], /twice/);
+  no("loadtest", ["--pin", "repo=a/b"], /does not belong/);
+  no("loadtest-publish", ["--pin", "host=x.example.com"], /does not belong/);
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow.run=../x.yml"], /malformed/);
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow.run=m.yml", "--pin", "workflow.run=n.yml"], /twice/);
+  no("loadtest-dispatch", ["repo=a/b"], /unexpected argument/);
+});
+
+test("inner env: the pins come from the trusted argv; a caller's VC_LOADTEST_PINS never reaches the script", () => {
+  const caller = { PATH: "/bin", [PINS_ENV]: JSON.stringify({ repo: "evil/repo" }), LOADTEST_ADMIN_PASSWORD: "adm-SECRET-1", LOADTEST_ACCOUNT_PASSWORD: "acc-SECRET-2", GITHUB_TOKEN: "ghp_x", JIRA_API_TOKEN: "jira_y" };
+  const stand = innerEnv(caller, "loadtest", { repo: null, workflows: {}, host: "stand.example.com" });
+  assert.deepEqual(JSON.parse(stand.env[PINS_ENV]), { repo: null, workflows: {}, host: "stand.example.com" });
+  assert.deepEqual(Object.keys(stand.secrets).sort(), ["LOADTEST_ACCOUNT_PASSWORD", "LOADTEST_ADMIN_PASSWORD"]);
+  assert.equal(stand.env.GH_TOKEN, undefined, "the stand task holds no GitHub token");
+  assert.equal(stand.env.JIRA_API_TOKEN, undefined);
+  const dispatch = innerEnv(caller, "loadtest-dispatch", { repo: "VirtoCommerce/vc-loadtests", workflows: { run: "main.yml", "export-es": "e.yml" }, host: null });
+  assert.equal(dispatch.env.GH_TOKEN, "ghp_x");
+  assert.equal(dispatch.env.LOADTEST_ADMIN_PASSWORD, undefined, "dispatch holds no stand password");
+  assert.equal(JSON.parse(dispatch.env[PINS_ENV]).repo, "VirtoCommerce/vc-loadtests");
+  const publish = innerEnv(caller, "loadtest-publish", { repo: null, workflows: {}, host: null });
+  assert.deepEqual(Object.keys(publish.secrets), ["JIRA_API_TOKEN"]);
+  // A non-loadtest group: no pins variable at all, even when the caller exported one.
+  assert.equal(innerEnv(caller, "github", null).env[PINS_ENV], undefined);
+});
+
+test("inner: a loadtest task whose declaration lacks or garbles its pins is refused before any secret is used", () => {
+  const dir = project({ tasks: { [taskName("loadtest")]: { command: "node" } } });
+  const argv = JSON.stringify(["loadtest-stand", "check"]);
+  const missing = bridge(["--inner", "loadtest"], { cwd: dir, env: { VC_RUN_ARGV: argv, LOADTEST_ADMIN_PASSWORD: "x" } });
+  assert.equal(missing.status, 64);
+  assert.match(missing.stderr, /needs --pin host/);
+  const extra = bridge(["--inner", "github", "--pin", "repo=a/b"], { cwd: dir, env: { VC_RUN_ARGV: JSON.stringify(["gh", "pr", "list"]), GITHUB_TOKEN: "t" } });
+  assert.equal(extra.status, 64);
+  assert.match(extra.stderr, /takes no argument/);
+  // The tool must belong to the task's group, as for every axis.
+  const cross = bridge(["--inner", "loadtest", "--pin", "host=stand.example.com"], { cwd: dir, env: { VC_RUN_ARGV: JSON.stringify(["loadtest-dispatch", "export-es", "--run-id", "r"]), LOADTEST_ADMIN_PASSWORD: "x" } });
+  assert.equal(cross.status, 64);
+  assert.match(cross.stderr, /does not belong to the loadtest group/);
+  // Both stand passwords or nothing: one missing stops before the script starts.
+  const half = bridge(["--inner", "loadtest", "--pin", "host=stand.example.com"], { cwd: dir, env: { VC_RUN_ARGV: argv, LOADTEST_ADMIN_PASSWORD: "x" } });
+  assert.equal(half.status, 69);
+  assert.match(half.stderr, /without LOADTEST_ACCOUNT_PASSWORD/);
+});
+
+test("outer: no session fallback — an undeclared loadtest task stops with /loadtest-init", () => {
+  const dir = project({ tasks: { [taskName("github")]: { command: "node" } } });
+  const r = bridge(["loadtest-dispatch", "export-es", "--run-id", "r"], { cwd: dir });
+  assert.equal(r.status, 69);
+  assert.match(r.stderr, /vc-init-loadtest-dispatch.*\/loadtest-init/);
+  // Declared ⇒ it goes through vc-secrets with the argv in VC_RUN_ARGV, like every axis.
+  const decl = project({ tasks: { [taskName("loadtest")]: { command: "node" } } });
+  const fake = join(decl, "fake-vc-secrets.mjs");
+  writeFileSync(fake, "process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), forwarded: process.env.VC_RUN_ARGV }));");
+  const ok = bridge(["loadtest-stand", "check", "--profile", "smoke"], { cwd: decl, env: { VC_SECRETS: fake } });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(JSON.parse(ok.stdout).argv, ["task", "vc-init-loadtest"]);
+  assert.deepEqual(JSON.parse(JSON.parse(ok.stdout).forwarded), ["loadtest-stand", "check", "--profile", "smoke"]);
+});
+
+test("declarations: three tasks carry the pins as args; stand secrets are new, tokens are re-bound", () => {
+  const d = buildDeclarations(null, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p", loadtest: PINS });
+  assert.deepEqual(d.tasks["vc-init-loadtest-dispatch"], { command: "node", args: [SHIM, "--inner", "loadtest-dispatch", "--pin", "repo=VirtoCommerce/vc-loadtests", "--pin", "workflow.run=main.yml", "--pin", "workflow.export-es=es-export.yml"], env: { GITHUB_FIX_BUGS_TOKEN: "secret:github-pat", GITHUB_TOKEN: "secret:github-pat" } });
+  assert.deepEqual(d.tasks["vc-init-loadtest"], { command: "node", args: [SHIM, "--inner", "loadtest", "--pin", "host=stand.example.com"], env: { LOADTEST_ADMIN_PASSWORD: "secret:loadtest-admin-password", LOADTEST_ACCOUNT_PASSWORD: "secret:loadtest-account-password" } });
+  assert.deepEqual(d.tasks["vc-init-loadtest-publish"], { command: "node", args: [SHIM, "--inner", "loadtest-publish"], env: { JIRA_API_TOKEN: "secret:jira-token" } });
+  assert.deepEqual(Object.keys(d.secrets), ["github-pat", "jira-token", "loadtest-admin-password", "loadtest-account-password"]);
+  // What the writer declares, the inner side accepts.
+  for (const [name, group] of [["vc-init-loadtest-dispatch", "loadtest-dispatch"], ["vc-init-loadtest", "loadtest"], ["vc-init-loadtest-publish", "loadtest-publish"]]) {
+    assert.equal(parsePins(group, d.tasks[name].args.slice(3)).ok, true, name);
+  }
+  // A session axis gets no task for that tool (it has no session route).
+  const noJira = buildDeclarations(null, { pat: { github: true, jira: false }, shim: SHIM, projectId: "p", loadtest: PINS });
+  assert.equal(noJira.tasks["vc-init-loadtest-publish"], undefined);
+  assert.throws(() => checkLoadtestPins({ ...PINS, host: "https://x" }), /host/);
+  assert.throws(() => checkLoadtestPins({ ...PINS, workflows: ["main.yml"] }), /workflows/);
+  assert.throws(() => checkLoadtestPins({ ...PINS, workflows: { run: "main.yml" } }), /export-es/);
+  // A backend the operator chose for a stand secret survives a rebuild.
+  const kv = buildDeclarations({ secrets: { "loadtest-admin-password": { backend: "keyvault", vault: "v" } } }, { pat: { github: true }, shim: SHIM, projectId: "p", loadtest: PINS });
+  assert.deepEqual(kv.secrets["loadtest-admin-password"], { backend: "keyvault", vault: "v" });
+  assert.throws(() => checkLoadtestPins({ ...PINS, token: "x" }), /unknown key/);
+});
+
+test("declarations: a re-run without --loadtest keeps them byte for byte; none removes them", () => {
+  const dir = mkdtempSync(join(tmpdir(), "vc-decl-lt-"));
+  const write = (args) => {
+    const r = spawnSync(process.execPath, [WRITER, "--shim", SHIM, "--github-auth", "pat", "--jira-auth", "pat", ...args], { cwd: dir, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: "" } });
+    assert.equal(r.status, 0, r.stderr);
+    return JSON.parse(r.stdout);
+  };
+  const file = join(dir, ".claude", "vc-secrets.local.json");
+  assert.equal(write(["--loadtest", JSON.stringify(PINS)]).status, "written");
+  const first = readFileSync(file, "utf8");
+  // /project-init re-runs (and plugin updates) must not drop or reorder the pins — that would ask for trust again.
+  assert.equal(write([]).status, "unchanged");
+  assert.equal(readFileSync(file, "utf8"), first);
+  const again = write(["--loadtest", JSON.stringify(PINS)]);
+  assert.equal(again.status, "unchanged");
+  const changed = write(["--loadtest", JSON.stringify({ ...PINS, host: "other.example.com" })]);
+  assert.equal(changed.trustNeeded, true, "a changed pin must be re-approved");
+  // The github axis switched to a session login: the dispatch task (which re-binds github-pat) goes with it.
+  const session = spawnSync(process.execPath, [WRITER, "--shim", SHIM, "--github-auth", "gh-cli", "--jira-auth", "pat"], { cwd: dir, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: "" } });
+  assert.equal(session.status, 0, session.stderr);
+  const afterSession = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(afterSession.tasks["vc-init-loadtest-dispatch"], undefined);
+  assert.ok(afterSession.tasks["vc-init-loadtest"] && afterSession.tasks["vc-init-loadtest-publish"]);
+  const removed = write(["--loadtest", "none"]);
+  assert.equal(removed.status, "written");
+  const d = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(Object.keys(d.tasks).some((t) => t.startsWith("vc-init-loadtest")), false);
+  assert.equal("loadtest-admin-password" in d.secrets, false);
+});

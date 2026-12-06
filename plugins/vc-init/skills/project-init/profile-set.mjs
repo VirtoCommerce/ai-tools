@@ -7,6 +7,8 @@
  *   - /qa-bug (vc-fix) — the answer to "which field is this process's Environment?", asked once at
  *     the first bug creation: `--set 'tracker.fieldDefaults.<ref>=<value>'` / `tracker.fieldMap.<slot>`.
  *   - /perf-init (vc-perf) — its whole `perf` block: `--merge 'perf=<json>'`.
+ *   - /loadtest-init (vc-loadtest) — its `loadtest` block (harness path, Jira project; never a pin):
+ *     `--merge 'loadtest=<json>'`.
  * Before this script each of them edited the file its own way (the profile writer of the day for
  * one, a hand deepMerge for the other), and the next `/project-init --check` pruned whatever the
  * schema did not list — the `perf` block included. Routing both through here keeps one writer, the
@@ -40,7 +42,7 @@ export const WRITABLE = [
   "tracker.azure.stateMap.",
 ];
 /** `--merge` roots: a whole block another plugin owns. */
-export const MERGEABLE = ["perf", "test"];
+export const MERGEABLE = ["perf", "test", "loadtest"];
 
 export function isWritable(path) {
   return WRITABLE.some((p) => path.startsWith(p) && path.length > p.length);
