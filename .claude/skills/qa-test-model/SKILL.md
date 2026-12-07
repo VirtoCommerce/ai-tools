@@ -84,7 +84,7 @@ model's header**, never a guess.
 7. **Bank what THIS run observed** — only a fresh observation or a document read this session counts;
    agreeing with an entry you only read is not a confirmation. For each: matched ⇒ `kb_confirm`,
    contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (`.claude/knowledge/execution/kb-capture-contract.md`).
-   Public base — nothing client-specific.
+   Public base — nothing client-specific. Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 
 ## Output — returned to the caller, in this order
 
