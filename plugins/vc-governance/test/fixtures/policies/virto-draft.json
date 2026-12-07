@@ -1,0 +1,20 @@
+{
+  "schema": "virto-agent-governance/1",
+  "minPluginVersion": "0.1.0",
+  "revision": "2026-12-07",
+  "git": {
+    "protectedBranches": [],
+    "agentBranchPrefixes": ["claude/", "feat/", "fix/", "chore/", "docs/", "test/", "judge/"],
+    "repositories": {}
+  },
+  "commands": [
+    { "script": "scripts/hotfix/hotfix-deliver.ts", "whenArgs": ["--apply"], "decision": "ask" },
+    { "script": "scripts/hotfix/hotfix-release.ts", "decision": "ask" },
+    { "script": "scripts/deploy/vc-deploy.ts", "whenArgs": ["--apply"], "decision": "ask" },
+    { "script": "scripts/deploy/env-config-pr.ts", "whenArgs": ["--apply"], "decision": "ask" }
+  ],
+  "environments": {},
+  "tracker": {},
+  "modes": {},
+  "keyMaster": null, "members": null, "register": null
+}

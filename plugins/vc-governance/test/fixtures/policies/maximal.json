@@ -1,0 +1,443 @@
+{
+  "schema": "virto-agent-governance/1",
+  "minPluginVersion": "0.1.0",
+  "revision": "2026-12-07",
+  "git": {
+    "protectedBranches": [
+      "release-candidate-1/*",
+      "release-candidate-2/*",
+      "release-candidate-3/*",
+      "release-candidate-4/*",
+      "release-candidate-5/*",
+      "release-candidate-6/*",
+      "release-candidate-7/*",
+      "release-candidate-8/*",
+      "release-candidate-9/*",
+      "release-candidate-10/*",
+      "release-candidate-11/*",
+      "release-candidate-12/*"
+    ],
+    "agentBranchPrefixes": [
+      "claude/",
+      "feat/",
+      "fix/",
+      "chore/",
+      "docs/",
+      "test/",
+      "judge/",
+      "agent/",
+      "bot/"
+    ],
+    "repositories": {
+      "example-org/repository-number-01": "ask",
+      "example-org/repository-number-02": "deny",
+      "example-org/repository-number-03": "ask",
+      "example-org/repository-number-04": "deny",
+      "example-org/repository-number-05": "ask",
+      "example-org/repository-number-06": "deny",
+      "example-org/repository-number-07": "ask",
+      "example-org/repository-number-08": "deny",
+      "example-org/repository-number-09": "ask",
+      "example-org/repository-number-10": "deny",
+      "example-org/repository-number-11": "ask",
+      "example-org/repository-number-12": "deny",
+      "example-org/repository-number-13": "ask",
+      "example-org/repository-number-14": "deny",
+      "example-org/repository-number-15": "ask",
+      "example-org/repository-number-16": "deny",
+      "example-org/repository-number-17": "ask",
+      "example-org/repository-number-18": "deny",
+      "example-org/repository-number-19": "ask",
+      "example-org/repository-number-20": "deny",
+      "example-org/repository-number-21": "ask",
+      "example-org/repository-number-22": "deny",
+      "example-org/repository-number-23": "ask",
+      "example-org/repository-number-24": "deny",
+      "example-org/repository-number-25": "ask"
+    }
+  },
+  "commands": [
+    {
+      "script": "scripts/ops/write-step-01.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-02.ts",
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-03.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-04.ts",
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-05.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-06.ts",
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-07.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-08.ts",
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-09.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-10.ts",
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-11.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-12.ts",
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-13.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-14.ts",
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-15.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-16.ts",
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-17.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-18.ts",
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-19.ts",
+      "whenArgs": [
+        "--apply",
+        "--confirm"
+      ],
+      "decision": "ask"
+    },
+    {
+      "script": "scripts/ops/write-step-20.ts",
+      "decision": "ask"
+    }
+  ],
+  "environments": {
+    "stand01": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-1.example.test",
+        "admin-1.example.test",
+        "api-1.example.test"
+      ]
+    },
+    "stand02": {
+      "access": "off-limits",
+      "hosts": [
+        "front-2.example.test",
+        "admin-2.example.test",
+        "api-2.example.test"
+      ]
+    },
+    "stand03": {
+      "access": "test",
+      "hosts": [
+        "front-3.example.test",
+        "admin-3.example.test",
+        "api-3.example.test"
+      ]
+    },
+    "stand04": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-4.example.test",
+        "admin-4.example.test",
+        "api-4.example.test"
+      ]
+    },
+    "stand05": {
+      "access": "off-limits",
+      "hosts": [
+        "front-5.example.test",
+        "admin-5.example.test",
+        "api-5.example.test"
+      ]
+    },
+    "stand06": {
+      "access": "test",
+      "hosts": [
+        "front-6.example.test",
+        "admin-6.example.test",
+        "api-6.example.test"
+      ]
+    },
+    "stand07": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-7.example.test",
+        "admin-7.example.test",
+        "api-7.example.test"
+      ]
+    },
+    "stand08": {
+      "access": "off-limits",
+      "hosts": [
+        "front-8.example.test",
+        "admin-8.example.test",
+        "api-8.example.test"
+      ]
+    },
+    "stand09": {
+      "access": "test",
+      "hosts": [
+        "front-9.example.test",
+        "admin-9.example.test",
+        "api-9.example.test"
+      ]
+    },
+    "stand10": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-10.example.test",
+        "admin-10.example.test",
+        "api-10.example.test"
+      ]
+    },
+    "stand11": {
+      "access": "off-limits",
+      "hosts": [
+        "front-11.example.test",
+        "admin-11.example.test",
+        "api-11.example.test"
+      ]
+    },
+    "stand12": {
+      "access": "test",
+      "hosts": [
+        "front-12.example.test",
+        "admin-12.example.test",
+        "api-12.example.test"
+      ]
+    },
+    "stand13": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-13.example.test",
+        "admin-13.example.test",
+        "api-13.example.test"
+      ]
+    },
+    "stand14": {
+      "access": "off-limits",
+      "hosts": [
+        "front-14.example.test",
+        "admin-14.example.test",
+        "api-14.example.test"
+      ]
+    },
+    "stand15": {
+      "access": "test",
+      "hosts": [
+        "front-15.example.test",
+        "admin-15.example.test",
+        "api-15.example.test"
+      ]
+    },
+    "stand16": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-16.example.test",
+        "admin-16.example.test",
+        "api-16.example.test"
+      ]
+    },
+    "stand17": {
+      "access": "off-limits",
+      "hosts": [
+        "front-17.example.test",
+        "admin-17.example.test",
+        "api-17.example.test"
+      ]
+    },
+    "stand18": {
+      "access": "test",
+      "hosts": [
+        "front-18.example.test",
+        "admin-18.example.test",
+        "api-18.example.test"
+      ]
+    },
+    "stand19": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-19.example.test",
+        "admin-19.example.test",
+        "api-19.example.test"
+      ]
+    },
+    "stand20": {
+      "access": "off-limits",
+      "hosts": [
+        "front-20.example.test",
+        "admin-20.example.test",
+        "api-20.example.test"
+      ]
+    },
+    "stand21": {
+      "access": "test",
+      "hosts": [
+        "front-21.example.test",
+        "admin-21.example.test",
+        "api-21.example.test"
+      ]
+    },
+    "stand22": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-22.example.test",
+        "admin-22.example.test",
+        "api-22.example.test"
+      ]
+    },
+    "stand23": {
+      "access": "off-limits",
+      "hosts": [
+        "front-23.example.test",
+        "admin-23.example.test",
+        "api-23.example.test"
+      ]
+    },
+    "stand24": {
+      "access": "test",
+      "hosts": [
+        "front-24.example.test",
+        "admin-24.example.test",
+        "api-24.example.test"
+      ]
+    },
+    "stand25": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-25.example.test",
+        "admin-25.example.test",
+        "api-25.example.test"
+      ]
+    },
+    "stand26": {
+      "access": "off-limits",
+      "hosts": [
+        "front-26.example.test",
+        "admin-26.example.test",
+        "api-26.example.test"
+      ]
+    },
+    "stand27": {
+      "access": "test",
+      "hosts": [
+        "front-27.example.test",
+        "admin-27.example.test",
+        "api-27.example.test"
+      ]
+    },
+    "stand28": {
+      "access": "read-mostly",
+      "hosts": [
+        "front-28.example.test",
+        "admin-28.example.test",
+        "api-28.example.test"
+      ]
+    },
+    "stand29": {
+      "access": "off-limits",
+      "hosts": [
+        "front-29.example.test",
+        "admin-29.example.test",
+        "api-29.example.test"
+      ]
+    },
+    "stand30": {
+      "access": "test",
+      "hosts": [
+        "front-30.example.test",
+        "admin-30.example.test",
+        "api-30.example.test"
+      ]
+    },
+    "prod": {
+      "access": "off-limits",
+      "hosts": [
+        "www.example.com",
+        "admin.example.com",
+        "api.example.com"
+      ]
+    }
+  },
+  "tracker": {
+    "transitionPolicy": "ask"
+  },
+  "modes": {
+    "bash-protected-write": "enforce",
+    "git.push.force": "enforce",
+    "publish.secret": "enforce",
+    "tracker.transition.ask": "enforce"
+  },
+  "keyMaster": null,
+  "members": null,
+  "register": null
+}
