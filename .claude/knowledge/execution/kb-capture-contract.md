@@ -8,6 +8,13 @@ itself is code — `anchorProblems()` in [`scripts/kb/core/coordinates.mjs`](../
 and `captureRepaired()` in [`scripts/kb/core/verbs.mjs`](../../../scripts/kb/core/verbs.mjs) — and
 where this file and the code disagree, the code is right and this file is the bug.
 
+## A write is never asked
+
+`kb_capture` / `kb_confirm` / `kb_dispute` are part of the step that observed the behaviour, not a
+decision for the operator: never put "write to the kb?" to a user, in a question, a next-step box or a
+closing line. Do the write (or hand it to a background agent) and report the entry ids. What keeps the
+public base clean is this contract and its gate, not a human yes.
+
 ## Why it is written down (VCST-6156)
 
 Roughly three captures in ten were turned away at the door, before and after the MCP-first switch

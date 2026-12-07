@@ -8,6 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A kb write is never asked of the user — `vc-test` `0.21.1` — 2026-12-07
+
+### Changed
+
+- **A `kb_capture` / `kb_confirm` / `kb_dispute` is done, never put to the user as a question.** In a `/qa-test`
+  close-out the agent asked "write to the kb?" because Stage 5 step 12 said neither ask nor don't. Now:
+  `CLAUDE.md` (Product context), `kb-capture-contract.md` §A write is never asked, `/qa-test` Stage 5 step 12
+  (Stage 5 asks only at steps 4, 8, 9 and 14), `qa-test/close-out.md`, and — in `vc-test` — `qa-goal/research-loop.md`.
+
 ## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
 
 **Removed:** `.claude/skills/project-init/` (`SKILL.md` + 11 scripts). It was the onboarding skill

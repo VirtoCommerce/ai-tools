@@ -208,7 +208,8 @@ In this order ([`close-out.md`](../skills/qa-test/close-out.md) holds the rules)
 12. **kb** — for each platform behaviour the verdict states: matched ⇒ `kb_confirm`, contradicted ⇒
     `kb_dispute`, nothing held ⇒ `kb_capture`
     ([`kb-capture-contract.md`](../knowledge/execution/kb-capture-contract.md)); the base is public. Ids into
-    `summary.json.report.kb`.
+    `summary.json.report.kb`. **Never a question** — Stage 5 asks only at steps 4, 8, 9 and 14; run it
+    (a background agent is fine) and report the ids.
 13. **Run cost** — `run-cost.mjs` again: the per-step table into `summary.json.cost`, its `budget:` line into
     `verdict.md`; re-run `npm run summary:validate`.
 14. **Lifecycle** — `candidate_cases` or `stale_cases` non-empty ⇒ ONE question: `/qa-test-lifecycle
