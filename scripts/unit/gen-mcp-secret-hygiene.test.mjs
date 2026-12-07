@@ -78,7 +78,9 @@ test("#1: on a NORMAL run every operator key survives — permissions.deny inclu
 
   runGenMcp(dir, ["--vc-run", "/stable/vc-run.mjs"], { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_survivorcheck12345" });
   const after = JSON.parse(readFileSync(settingsPath, "utf8"));
-  assert.deepEqual(after.permissions.deny, ["Bash(gh pr merge:*)", "mcp__github__merge_pull_request"]);
+  // The operator's rules stay first and in order; vc-init's template rules are appended, add-only (VCST-7135).
+  assert.deepEqual(after.permissions.deny.slice(0, 2), ["Bash(gh pr merge:*)", "mcp__github__merge_pull_request"]);
+  assert.equal(new Set(after.permissions.deny).size, after.permissions.deny.length, "no rule is added twice");
   assert.deepEqual(after.permissions.allow, ["Bash(npm test)"]);
   assert.ok(after.hooks?.Stop, "unrelated keys are preserved");
   // Since VCST-6402 what is merged in is VC_RUN (a path) — never the token in the generator's env —

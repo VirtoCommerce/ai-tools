@@ -379,7 +379,7 @@ test("VCST-6402: an operator's OWN settings keys survive the prune; VC_RUN is ad
   assert.equal(after.env.MY_OWN_SETTING, "keep-me", "an operator's own key is never touched");
   assert.equal(after.env.ADO_PAT, "x", "a token is kept for migrate-secrets to strip after its probe");
   assert.equal(after.env.VC_RUN, "/stable/vc-run.mjs");
-  assert.deepEqual(after.permissions.deny, ["Bash(gh pr merge:*)"]);
+  assert.equal(after.permissions.deny[0], "Bash(gh pr merge:*)", "the operator's own deny rule survives, first"); // vc-init appends its template (VCST-7135)
 }));
 
 test("VCST-6402: --with postman/context7 is skipped with a note — the servers never ship", () => withTempDir((dir) => {
