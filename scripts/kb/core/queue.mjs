@@ -863,11 +863,17 @@ export function claimBlockNotice(env = process.env, session = sessionId(env), co
   try {
     const status = readPushStatus(env);
     const told = status.blockNotified && typeof status.blockNotified === 'object' ? status.blockNotified : {};
-    if (told[code] === session) return false;
-    writePushStatus(env, { ...status, blockNotified: { ...told, [code]: session } });
+    // A LIST of sessions per code, not one: the queue is per machine, and two sessions running at once
+    // would otherwise take the mark from each other and both be told on every turn. The last few only.
+    const seen = (Array.isArray(told[code]) ? told[code] : [told[code]]).filter((s) => typeof s === 'string');
+    if (seen.includes(session)) return false;
+    writePushStatus(env, { ...status, blockNotified: { ...told, [code]: [...seen, session].slice(-BLOCK_NOTICE_SESSIONS) } });
     return true;
   } catch { return false; }
 }
+
+/** How many sessions per block kind remember being told -- more than ever run at once on one machine. */
+const BLOCK_NOTICE_SESSIONS = 32;
 
 /**
  * How many kb WRITES (a capture, confirm or dispute with its payload) wait in every queue file on this
