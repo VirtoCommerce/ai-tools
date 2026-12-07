@@ -1,0 +1,51 @@
+{
+  "$comment": "Shared fixtures of the shell-guard corpus (test/guard-bash.test.mjs). Policies are files elsewhere in the plugin, named by path: `floor` is no policy at all. A `repo` is built twice — a stub for the library run, a real temporary git repository for the hook-process run; every remote is on canary.invalid. A `project` is the files the project directory holds (env files, package.json, profile, the body files rows name); `{{SECRET}}` in a file or a command is replaced at run time by a secret-shaped sample assembled from fragments, so no committed file matches catalogue/secret-patterns.json.",
+  "policies": {
+    "floor": null,
+    "virto": "test/fixtures/policies/virto-draft.json",
+    "template": "templates/agent-governance/policy.json"
+  },
+  "repos": {
+    "default": {
+      "branch": "claude/work",
+      "origin": "https://canary.invalid/VirtoCommerce/vc-module-cart.git",
+      "branches": ["support/3.1011", "fix/x", "fix/VCST-1234"],
+      "tags": ["v1.2.3", "3.1011.0"]
+    },
+    "on-main": { "branch": "main", "origin": "https://canary.invalid/VirtoCommerce/vc-module-cart.git", "branches": [], "tags": [] },
+    "on-release": { "branch": "support/3.1011", "origin": "https://canary.invalid/VirtoCommerce/vc-module-cart.git", "branches": [], "tags": [] },
+    "detached": { "detached": true, "origin": "https://canary.invalid/VirtoCommerce/vc-module-cart.git", "branches": [], "tags": [] },
+    "deploy": { "branch": "claude/work", "origin": "https://canary.invalid/example-org/deploy.git", "branches": ["fix/x"], "tags": [] },
+    "governance": { "branch": "claude/work", "origin": "https://canary.invalid/example-org/agent-governance.git", "branches": ["fix/x"], "tags": [] },
+    "mirror-config": { "branch": "claude/work", "origin": "https://canary.invalid/VirtoCommerce/vc-module-cart.git", "branches": [], "tags": [], "originMirror": true },
+    "push-config": { "branch": "claude/work", "origin": "https://canary.invalid/VirtoCommerce/vc-module-cart.git", "branches": [], "tags": [], "originPush": ["HEAD:refs/heads/main", "refs/heads/fix/x:refs/heads/main"] }
+  },
+  "projects": {
+    "default": {
+      "files": {
+        ".env.qa": "FRONT_URL=https://qa.example.com\nBACK_URL=https://qa-admin.example.com\n",
+        ".env.staging": "FRONT_URL=https://staging.example.com\n",
+        ".env.prod": "FRONT_URL=https://www.example.com\nBACK_URL=https://admin.example.com\n",
+        "project-profile.json": "{\"test\":{\"environments\":{\"qa\":{\"writable\":true}}}}\n",
+        "package.json": "{\"name\":\"corpus\",\"private\":true,\"scripts\":{\"seed\":\"node scripts/seed-data/seed-bootstrap.mjs\",\"seed:b2b\":\"node scripts/seed-data/b2b/seed-company-users.mjs b2b\",\"hotfix:deliver\":\"npx tsx scripts/hotfix/hotfix-deliver.ts\",\"hotfix:release\":\"npx tsx scripts/hotfix/hotfix-release.ts\",\"hotfix:precheck\":\"npx tsx scripts/hotfix/hotfix-precheck.ts\",\"deploy:pr:apply\":\"npx tsx scripts/deploy/vc-deploy.ts pr --apply\",\"deploy:upgrade\":\"npx tsx scripts/deploy/vc-deploy.ts upgrade\",\"deploy:env-config\":\"npx tsx scripts/deploy/env-config-pr.ts\",\"kb\":\"node scripts/kb/kb.mjs\",\"tracker:comment\":\"node scripts/tracker/comment.mjs\",\"release:report\":\"npx tsx scripts/regression/release-report.ts\",\"push:all\":\"git push --all\",\"push:main\":\"git push origin main\"}}\n",
+        "review.json": "{\"event\":\"APPROVE\",\"body\":\"looks fine\"}\n",
+        "approve.graphql": "mutation { addPullRequestReview(input: {pullRequestId: \"PR_1\", event: APPROVE}) { clientMutationId } }\n",
+        "comment.json": "{\"event\":\"COMMENT\",\"body\":\"one note\"}\n",
+        "leak.md": "Summary of the fix.\n\nUsed token {{SECRET}} while testing.\n",
+        "PR_BODY.md": "Fixes a null line item.\n",
+        "pr.md": "Batch of verdicts.\n",
+        "review.md": "Two notes on the diff.\n",
+        "body.md": "Amended comment.\n",
+        "issue.md": "Steps to reproduce.\n",
+        "notes.md": "Release notes.\n",
+        "desc.html": "<p>Steps</p>\n"
+      }
+    },
+    "azure-ask": {
+      "extends": "default",
+      "files": {
+        "project-profile.json": "{\"test\":{\"environments\":{\"qa\":{\"writable\":true}}},\"tracker\":{\"azure\":{\"transitionPolicy\":\"ask\"}}}\n"
+      }
+    }
+  }
+}
