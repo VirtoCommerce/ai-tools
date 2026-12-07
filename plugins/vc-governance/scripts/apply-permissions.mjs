@@ -120,6 +120,10 @@ function parseArgs(argv) {
 }
 
 export function main(argv = process.argv.slice(2), env = process.env) {
+  if (argv.includes("--help") || argv.includes("-h")) {
+    console.log("usage: node apply-permissions.mjs [--project-dir <dir>] [--settings <file>] [--check] [--json]");
+    return 0;
+  }
   let o;
   try {
     o = parseArgs(argv);

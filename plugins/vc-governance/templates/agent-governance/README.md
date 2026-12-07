@@ -27,8 +27,8 @@ No secrets in this repository — only coordinates and decisions.
      pull request with a code owner's review, approval of the most recent push by someone other than its pusher,
      dismissal of earlier approvals on a new push, blocks force-push and deletion, and has no bypass list (admins
      included). Importing a ruleset needs an admin of the repository. On a private repository rulesets and required
-     code-owner reviews need GitHub Team or Enterprise; on GitHub Free they cannot be enforced, and
-     `/vc-governance:governance-check` marks the policy "unprotected".
+     code-owner reviews need GitHub Team or Enterprise; on GitHub Free they cannot be enforced. The plugin
+     cannot see a repository's protection, so nothing warns about it: the key master checks it.
    - **Azure Repos:** follow `azure-repos-branch-policy.md`.
 3. Replace the placeholders in `CODEOWNERS` with the handles of the key master and the deputy.
 4. Fill in `policy.json` (the template uses `example.com` values) and merge it through a reviewed pull request.

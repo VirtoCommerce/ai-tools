@@ -32,6 +32,8 @@ import {
   ONFAILURE_MIN_CLAUDE_VERSION,
 } from "../hooks/lib/budgets.mjs";
 import { PLUGIN_ROOT, families, mcpToolBase, rules as catalogueRules, ruleById, floor as loadFloor } from "../hooks/lib/catalogue.mjs";
+import { checkDeclaration, userDeclarationFile } from "../hooks/lib/fetch-launch.mjs";
+import { isHostGoverned } from "../hooks/lib/host.mjs";
 import { environmentTable } from "../hooks/lib/hosts.mjs";
 import { logPath, projectId } from "../hooks/lib/log.mjs";
 import { explainMode } from "../hooks/lib/modes.mjs";
@@ -119,6 +121,42 @@ export function installedCopies(home, env = process.env) {
     return { marketplaces: [], source: "none" };
   }
   return { marketplaces: mkts.sort(), source: "cache" };
+}
+
+/**
+ * G14: the OTHER installed plugins that register a SessionStart or SubagentStart hook — the events a governance plugin
+ * injects its rules on. Read from `plugins/installed_plugins.json` (each record's `installPath`/hooks/hooks.json);
+ * plugins of a marketplace vc-governance itself comes from are skipped, as vc-init's guest-mode detector skips them.
+ * A hook on those events is not proof of injected rules, so this is a warning to look, never a failure.
+ * @returns {string[]} plugin ids (`name@marketplace`)
+ */
+export function otherInjectors(home, env = process.env, ownMarketplaces = []) {
+  let map;
+  try {
+    const j = JSON.parse(readFileSync(path.join(claudeDir(home, env), "plugins", "installed_plugins.json"), "utf8"));
+    map = j && typeof j.plugins === "object" && j.plugins ? j.plugins : j;
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const [id, records] of Object.entries(map || {})) {
+    const mkt = id.split("@")[1];
+    if (id.startsWith(`${PLUGIN_NAME}@`) || ownMarketplaces.includes(mkt)) continue;
+    for (const r of Array.isArray(records) ? records : []) {
+      if (!r || typeof r.installPath !== "string") continue;
+      try {
+        const h = JSON.parse(readFileSync(path.join(r.installPath, "hooks", "hooks.json"), "utf8"));
+        const ev = h?.hooks || h;
+        if (ev?.SessionStart || ev?.SubagentStart) {
+          out.push(id);
+          break;
+        }
+      } catch {
+        /* no hooks file */
+      }
+    }
+  }
+  return out.sort();
 }
 
 /** The newest `vc-governance--v*` version from a tag list (one tag per line, possibly `refs/tags/` prefixed). */
@@ -338,6 +376,20 @@ export function doctor({ home, govHome, cwd, projectDir, env = process.env, clau
     check(checks, OK, "installed copies", copies.marketplaces.length ? `${copies.marketplaces[0]} (${copies.source})` : `none found under ${claudeDir(home, env)} (a checkout, or a fresh install)`);
   }
 
+  // G14: a second plugin that may inject rules.
+  const injectors = otherInjectors(home, env, copies.marketplaces);
+  if (injectors.length) {
+    const hosted = projectDir ? isHostGoverned(projectDir) : false;
+    check(
+      checks,
+      hosted ? OK : WARN,
+      "other rule injectors",
+      hosted
+        ? `${injectors.join(", ")} — this project names a host governance plugin, so vc-governance injects no rules here (G14)`
+        : `${injectors.join(", ")} start on SessionStart/SubagentStart; if one injects governance rules, two rule sets now load — install it at project scope or leave the pilot (G14)`,
+    );
+  }
+
   // Hooks: generated file in step with the catalogue, every guard present.
   let hooksText = null;
   try {
@@ -356,6 +408,17 @@ export function doctor({ home, govHome, cwd, projectDir, env = process.env, clau
     check(checks, src.stale ? WARN : OK, "policy", `${src.url}${src.ref ? `#${src.ref}` : ""}${src.commit ? ` @ ${String(src.commit).slice(0, 12)}` : ""}, fetched ${src.fetchedAt ?? "?"}${src.stale ? " — STALE" : ""}`);
   } else {
     check(checks, src.refused ? FAIL : OK, "policy", src.refused ? `refused (${src.refused}) — the built-in floor is in force` : "built-in floor (no policy pointer, or never fetched)");
+  }
+  // §10 step 3: the fetch task in the person's vc-secrets user file — print the exact block when it is not right.
+  if (src.kind === "cache" || src.pointerFile) {
+    let declText = "";
+    try {
+      declText = readFileSync(userDeclarationFile(home), "utf8");
+    } catch {
+      /* absent */
+    }
+    const decl = checkDeclaration(declText, govHome);
+    check(checks, decl.ok ? OK : WARN, "policy fetch task", decl.ok ? "declared in the vc-secrets user file" : decl.message);
   }
   for (const w of eff.warnings || []) {
     const isOlder = /plugin older than policy/.test(w);
@@ -385,7 +448,14 @@ export function doctor({ home, govHome, cwd, projectDir, env = process.env, clau
       const want = tpl?.permissions?.deny || tpl?.deny || [];
       const have = denyEntries(home, projectDir, env);
       const absent = want.filter((d) => !have.has(d));
-      check(checks, absent.length ? WARN : OK, "permissions.deny", absent.length ? `${absent.length} of ${want.length} template rules absent — run apply-permissions (a person approves it)` : `${want.length} template rules present`);
+      check(
+        checks,
+        absent.length ? WARN : OK,
+        "permissions.deny",
+        absent.length
+          ? `${absent.length} of ${want.length} template rules absent — a person runs: node "${path.join(PLUGIN_ROOT, "scripts", "apply-permissions.mjs")}"${projectDir ? ` --project-dir "${projectDir}"` : ""}`
+          : `${want.length} template rules present`,
+      );
     } catch {
       check(checks, WARN, "permissions.deny", "templates/permissions.json unreadable");
     }

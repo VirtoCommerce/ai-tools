@@ -105,6 +105,13 @@ function flagValues(args, names, { short = [] } = {}) {
 /** The home directory written as a variable: still the home directory (a write there is judged as one under `~`). */
 const HOME_VAR = /^(\$\{HOME\}|\$HOME|\$env:(HOME|USERPROFILE)|%USERPROFILE%|~)(?=[\\/]|$)/i;
 
+/**
+ * The directory an intent's command acts in (a `cd <dir> &&` or `git -C <dir>` resolved), when it is known and is not
+ * the hook's cwd. A symbol, so it never reaches the decision log (G16 keeps structural fields only); the guard walks
+ * to the policy pointer from it (G22, decision D-017).
+ */
+export const ACTING_DIR = Symbol("vc-governance.actingDir");
+
 export class ShellNormaliser {
   /**
    * @param {object} ctx { policy, git, hostTable, cwd, projectDir, home, govHome, toolName, triggerRe, profile,
@@ -122,9 +129,11 @@ export class ShellNormaliser {
     this.profile = ctx.profile === undefined ? readProfile(ctx.projectDir) : ctx.profile;
     this.readFile = ctx.readFile || readSmall;
     this.triggerRe = ctx.triggerRe || null;
+    this.dir = null; // the acting directory of the command being normalised (null: unknown or the hook's cwd)
   }
 
   add(intent) {
+    if (this.dir && this.dir !== this.ctx.cwd && intent && typeof intent === "object") intent[ACTING_DIR] = this.dir;
     this.intents.push(intent);
   }
 
@@ -140,8 +149,18 @@ export class ShellNormaliser {
   }
 
   command(c, { depth, baseCwd }) {
+    const prev = this.dir;
+    try {
+      return this.commandBody(c, { depth, baseCwd });
+    } finally {
+      this.dir = prev;
+    }
+  }
+
+  commandBody(c, { depth, baseCwd }) {
     const home = this.ctx.home;
     const cwd = resolveDir(baseCwd, c.cwd, home);
+    this.dir = c.cwdDynamic ? null : cwd;
     const o = { c, cwd, cwdUnknown: c.cwdDynamic, depth, env: c.env || {}, shell: c.shell, appended: c.appended };
 
     // redirections onto a protected path
@@ -434,6 +453,7 @@ export class ShellNormaliser {
     const rdyn = dyn.slice(k + 1);
     const rglob = (o.glob || []).slice(k + 1);
     const g = { ...o, cwd, gitDir, viaBridge, dyn: rdyn, glob: rglob };
+    this.dir = g.cwdUnknown ? null : cwd;
     const subL = sub.toLowerCase();
     if (GIT_LOCAL_OPS[subL]) {
       const op = GIT_LOCAL_OPS[subL](rest);
@@ -790,8 +810,8 @@ export class ShellNormaliser {
         publish.tooLarge = Boolean(res.tooLarge || tooLarge);
       })
       .catch(() => {
-        // the diff could not be read (not a repository, git missing): the commit itself fails the same way;
-        // the message is still scanned
+        // the diff could not be read (git error, timeout): the commit is not scanned, so it asks (publish.unscanned,
+        // decision D-018); the message is still scanned
         publish.secretKinds = secretKinds(hits);
         publish.tooLarge = tooLarge;
         publish.unscanned = true;

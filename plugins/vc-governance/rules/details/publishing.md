@@ -22,7 +22,8 @@ is an incident: report the file and line, never the value.
 ## A commit too large to scan
 
 A commit diff over the scan bound, or one that takes too long to read, asks instead of being scanned
-(`publish.too-large`). Split the commit, or let the person confirm it.
+(`publish.too-large`). Split the commit, or let the person confirm it. A diff that cannot be read at all (a git
+error) asks the same way (`publish.unscanned`).
 
 <a id="gists"></a>
 ## Gists

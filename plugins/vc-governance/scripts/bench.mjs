@@ -13,6 +13,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { GUARD_P95_MS } from "../hooks/lib/budgets.mjs";
+import { checkArgs } from "./lib/args.mjs";
 import { builtInRows, corpusRun, guardForTool, guardNames, loadCorpora, loadHarness, makeSandbox, runGuard } from "./lib/guard-runner.mjs";
 
 const RUNS_DEFAULT = 5;
@@ -62,7 +63,11 @@ export async function bench({ runs = RUNS_DEFAULT, builtin = false } = {}) {
   }
 }
 
+const USAGE = "usage: node bench.mjs [--runs N] [--builtin]";
+
 async function main(argv) {
+  const bad0 = checkArgs(argv, { flags: ["--builtin"], values: ["--runs"], usage: USAGE });
+  if (bad0 !== null) return bad0;
   const i = argv.indexOf("--runs");
   const runs = i >= 0 ? Math.max(1, Number(argv[i + 1]) || RUNS_DEFAULT) : RUNS_DEFAULT;
   const r = await bench({ runs, builtin: argv.includes("--builtin") });

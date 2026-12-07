@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { GUARD_TIMEOUT_S, INJECT_TIMEOUT_S } from "../hooks/lib/budgets.mjs";
 import { PLUGIN_ROOT, families as catalogueFamilies, matcherFor } from "../hooks/lib/catalogue.mjs";
+import { checkArgs } from "./lib/args.mjs";
 
 export const HOOKS_JSON = join(PLUGIN_ROOT, "hooks", "hooks.json");
 
@@ -61,7 +62,11 @@ function firstDiff(a, b) {
   return "";
 }
 
+const USAGE = "usage: node scripts/gen-hooks.mjs [--check]";
+
 function main(argv) {
+  const bad = checkArgs(argv, { flags: ["--check"], usage: USAGE });
+  if (bad !== null) return bad;
   const want = renderHooks();
   if (argv.includes("--check")) {
     let have = null;

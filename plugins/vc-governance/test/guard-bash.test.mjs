@@ -393,6 +393,57 @@ test("report mode prints nothing and logs would-deny to VC_GOVERNANCE_HOME, neve
   }
 });
 
+test("G22: each command is judged by the policy of the directory it acts in (git -C, cd &&), else CLAUDE_PROJECT_DIR", async () => {
+  const sb = makeSandbox();
+  try {
+    const mk = (name, enforce) => {
+      const dir = path.join(sb.root, name);
+      mkdirSync(path.join(dir, ".claude"), { recursive: true });
+      git(dir, "init", "-q", "-b", "claude/work");
+      if (enforce) {
+        const url = `https://canary.invalid/example-org/agent-governance-${name}`;
+        writeFileSync(path.join(dir, ".claude", "vc-governance.json"), JSON.stringify({ policy: { url, ref: "main", path: "policy.json" } }));
+        const pol = { schema: "virto-agent-governance/1", modes: Object.fromEntries(rules().map((r) => [r.id, "enforce"])) };
+        writeCache(sb.gov, cacheKey(url, "main", "policy.json"), pol, { fetchedAt: new Date().toISOString(), commit: "c0ffee1", blob: "b1" });
+      }
+      return dir;
+    };
+    const plain = mk("plain", false); // no pointer: the floor, every rule in report
+    const strict = mk("strict", true); // a pointer whose policy enforces every rule
+    mkdirSync(path.join(strict, "sub"));
+    const decide = async (command, cwd, projectDir) =>
+      printed((await runHook(hookInput(command, { cwd, session: "s-g22" }), { env: { HOME: sb.home, VC_GOVERNANCE_HOME: sb.gov, CLAUDE_PROJECT_DIR: projectDir } })).out);
+    assert.equal(await decide("git push --force origin main", plain, plain), null, "the floor alone: report, nothing printed");
+    assert.equal(await decide(`git -C ${strict} push --force origin main`, plain, plain), "deny", "-C reaches the other checkout's pointer");
+    assert.equal(await decide(`cd ${path.join(strict, "sub")} && git push --force origin main`, plain, plain), "deny", "cd: the nearest pointer above sub");
+    assert.equal(await decide(`git -C ${plain} push --force origin main`, strict, strict), "deny", "a directory with no pointer falls back to CLAUDE_PROJECT_DIR, not the floor");
+    assert.equal(await decide(`git -C ${strict} status && git push --force origin main`, plain, plain), null, "a command without -C keeps the hook cwd's policy");
+  } finally {
+    rmSync(sb.root, { recursive: true, force: true });
+  }
+});
+
+test("a commit whose staged diff cannot be read asks (publish.unscanned), never passes silently", async () => {
+  const sb = makeSandbox();
+  try {
+    const repo = path.join(sb.root, "repo");
+    mkdirSync(repo);
+    git(repo, "init", "-q", "-b", "claude/work");
+    writeFileSync(path.join(repo, ".git", "index"), "not an index");
+    const r = await runHook(hookInput("git commit -m wip", { cwd: repo, session: "s-unscanned" }), {
+      env: { HOME: sb.home, VC_GOVERNANCE_HOME: sb.gov, CLAUDE_PROJECT_DIR: repo },
+    });
+    assert.equal(r.code, 0);
+    assert.equal(r.out, "", "report mode (0.1.x) prints nothing");
+    const logs = path.join(sb.gov, "logs");
+    const [pid] = readdirSync(logs);
+    const lines = readFileSync(path.join(logs, pid, readdirSync(path.join(logs, pid))[0]), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    assert.deepEqual(lines.map((l) => `${l.rule}=${l.decision}`), ["publish.unscanned=would-ask"]);
+  } finally {
+    rmSync(sb.root, { recursive: true, force: true });
+  }
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // The trigger vocabulary cannot drift from what the guard reads
 

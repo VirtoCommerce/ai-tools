@@ -19,6 +19,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PLUGIN_ROOT } from "../hooks/lib/catalogue.mjs";
+import { checkArgs } from "./lib/args.mjs";
 
 /** The pilot marketplace's name and its branch (spec G17). */
 export const PILOT_MARKETPLACE = "ai-tools-pilot";
@@ -147,7 +148,11 @@ function printCommands({ dir, version, into }) {
   console.log(`Participants: /plugin marketplace add VirtoCommerce/ai-tools#${PILOT_BRANCH}, then /plugin install ${PLUGIN_NAME}@${PILOT_MARKETPLACE}.`);
 }
 
+const USAGE = "usage: node pilot-branch.mjs [--into <dir> | --check [<dir>]]";
+
 function main(argv) {
+  const bad = checkArgs(argv, { flags: ["--check"], values: ["--into"], positional: argv.includes("--check") ? 1 : 0, usage: USAGE });
+  if (bad !== null) return bad;
   const ci = argv.indexOf("--check");
   if (ci >= 0) {
     const dir = path.resolve(argv[ci + 1] || ".");

@@ -114,7 +114,8 @@ this plugin.
 4. The hook validates the result and only then replaces the cache in `~/.vc-governance/policies/<hash>/`. A <!-- doclint:may-not-exist -->
    subagent reads the cache only.
 
-**Which policy applies.** The guard walks up from the call's working directory (the hook input's `cwd`) to the
+**Which policy applies.** The guard walks up from the directory the call acts in (the hook input's `cwd`, or for a
+shell command its `git -C <dir>` or `cd <dir> &&`; a directory written with a variable counts as the `cwd`) to the
 first pointer, then tries the session's project directory, then uses the floor. A nearest pointer that cannot be
 read means the floor, with a warning; the walk does not go past it. The cache key
 is the pointer, so one client's policy never applies in another client's checkout. A `policy.json` in the working

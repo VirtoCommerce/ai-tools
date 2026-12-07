@@ -859,6 +859,20 @@
       "enforcedMark": "G21"
     },
     {
+      "id": "publish.unscanned",
+      "intent": "publish",
+      "when": {
+        "unscanned": true
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "The staged changes could not be read, so this commit was not scanned for secrets. Confirm that it carries none.",
+      "detail": "rules/details/publishing.md#too-large",
+      "enforcedMark": "G21"
+    },
+    {
       "id": "commands.listed",
       "intent": "command.listed",
       "when": {
