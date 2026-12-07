@@ -8,14 +8,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## A kb write is never asked of the user — `vc-test` `0.21.1` — 2026-12-07
+## A kb write is never asked, and one that does not land is shown to the operator — `vc-test` `0.21.1` — 2026-12-07
 
 ### Changed
 
 - **A `kb_capture` / `kb_confirm` / `kb_dispute` is done, never put to the user as a question.** In a `/qa-test`
-  close-out the agent asked "write to the kb?" because Stage 5 step 12 said neither ask nor don't. Now:
-  `CLAUDE.md` (Product context), `kb-capture-contract.md` §A write is never asked, `/qa-test` Stage 5 step 12
-  (Stage 5 asks only at steps 4, 8, 9 and 14), `qa-test/close-out.md`, and — in `vc-test` — `qa-goal/research-loop.md`.
+  close-out the agent asked "write to the kb?" because Stage 5 step 12 said neither ask nor don't. The rule is in
+  `CLAUDE.md` (Product context) and `kb-capture-contract.md` §A write is never asked; every component's write step
+  — the QA, BA and test-data agents, the commands and skills that bank observations, `authoring-standard.md` §5
+  and the `agent-dispatch.md` brief, and in
+  `vc-test` the `ui-ux-expert` agent and `qa-goal/research-loop.md` — now cites it instead of staying silent.
+
+### Added
+
+- **`kb-capture-contract.md` §Not written.** A write that does not land (refused after its retry, `disabled`, no
+  `kb` server, or queued but not publishable) is reported as a `⚠ kb NOT WRITTEN` / `⚠ kb NOT PUBLISHED` line in the
+  closing message and the run's report; a subagent's line is copied unchanged by whoever dispatched it.
+- **The tools say why a queued write cannot be published.** `publishBlock()` (`scripts/kb/core/via-secrets.mjs`)
+  names the reason: no token on the machine, a token that cannot write, a rate hold, a push that failed in the
+  last 6 h. The MCP reply and the CLI append `⚠ NOT PUBLISHED YET — <why>` to a queued write (before, only a
+  refused token was named; no token at all said "queued" and nothing else).
+- **The `Stop` hook shows it to the operator.** `kb-flush.mjs` prints the same reason as a `⚠` system message,
+  once per session per reason, while writes wait on the machine (log lines alone do not trigger it; reading
+  still needs no token). The refused-token notice it already printed is now marked `⚠` too.
 
 ## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
 

@@ -13,7 +13,30 @@ where this file and the code disagree, the code is right and this file is the bu
 `kb_capture` / `kb_confirm` / `kb_dispute` are part of the step that observed the behaviour, not a
 decision for the operator: never put "write to the kb?" to a user, in a question, a next-step box or a
 closing line. Do the write (or hand it to a background agent) and report the entry ids. What keeps the
-public base clean is this contract and its gate, not a human yes.
+public base clean is this contract and its gate, not a human yes. This holds for every component that
+writes: its step cites this section instead of restating it.
+
+## Not written — the operator sees it
+
+A write that does not land is never silent and never a question. The run goes on; the operator is told.
+
+| What the write returned | Line |
+|---|---|
+| refused, and still refused after its one retry (§On a refusal), or refused by the privacy gate | `⚠ kb NOT WRITTEN` |
+| `disabled` (`KB_ENABLED=0`) | `⚠ kb NOT WRITTEN` |
+| no `kb` tools in the session and `npm run kb -- …` exits 2 or 3, or the tool call errors | `⚠ kb NOT WRITTEN` |
+| `queued`, with a `⚠ NOT PUBLISHED YET — …` line (no token, a token that cannot write, a rate hold, a failed push) | `⚠ kb NOT PUBLISHED` |
+
+One line per write: `⚠ kb NOT WRITTEN — <capture|confirm|dispute> <subject or id> — <reason, as the tool
+printed it> — <the fix it named>`. It goes in the message the operator reads: the closing message, and the
+run's report or verdict where the component writes one. A subagent puts it in its return; whoever
+dispatched it copies the line unchanged into its own closing message, so it reaches the operator however
+deep the write was. Without the line, a "queued" capture reads as recorded while it never left the machine.
+
+The tools say it too. A queued write that cannot be published returns `⚠ NOT PUBLISHED YET — <why>`
+(`publishBlock`, [`scripts/kb/core/via-secrets.mjs`](../../../scripts/kb/core/via-secrets.mjs)), and the
+`Stop` hook ([`../../hooks/kb-flush.mjs`](../../hooks/kb-flush.mjs)) shows the same reason to the operator
+as a `⚠` system message, once per session, while writes wait on this machine.
 
 ## Why it is written down (VCST-6156)
 

@@ -133,7 +133,7 @@ You own **`/qa-generate-data`** (design + author gap fixtures, offline) and **`/
    - **BANK** what the live run established about the platform (not about your script): matched ⇒
      `kb_confirm`, contradicted ⇒ `kb_dispute`, unrecorded ⇒ `kb_capture`
      (`.claude/knowledge/execution/kb-capture-contract.md`, nothing client-specific). List the ids in your report
-     (`knowledge/agents/authoring-standard.md` §5).
+     (`knowledge/agents/authoring-standard.md` §5). Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 7. **Delegate ONLY the browser part.** Hand off to `qa-backend-expert` / `qa-frontend-expert` the
    storefront/Admin-SPA rendering check or the full suite run against the seeded env — the only steps
    that need a browser. Report which env you seeded, the aliases written, and the reconcile result.

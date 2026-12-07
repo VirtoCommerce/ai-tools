@@ -185,7 +185,7 @@ Full text of every step (test-plan template, caller table, promotion detail): `s
 9. **Organize into suites** — cases land in `regression/suites/` as `Draft`, never in a ticket folder (there is no `reports/tickets/**/test-cases.csv`). Append with `append-test-cases-to-suite.ts … --check-global-ids`, never a hand-rolled append, then `suites:sync`. Who flips the status depends on the caller — table in the workflow file
 10. **Create RTM** — per-layer coverage ("AC-1 covered by API-042, GQL-042, E2E-042"); target >=95% overall
 11. **Validate (MANDATORY)** — P0/P1 per layer: UI in Playwright, API via Postman/curl, GraphQL in GraphiQL; fix mismatches
-12. **Bank what the exploration established** — for each platform behaviour your output states: matched ⇒ `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (CLI: `npm run kb -- capture`). Anchor = the route or request, never a label; contract: `.claude/knowledge/execution/kb-capture-contract.md`. Public base. List the ids in your output.
+12. **Bank what the exploration established** — for each platform behaviour your output states: matched ⇒ `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture`. Anchor = the route or request, never a label; contract: `.claude/knowledge/execution/kb-capture-contract.md`. List the ids in your output. Never asked; a failed write → its `⚠ kb` line (§Not written).
 13. **Deliver Feature Test Matrix** — test plan path, cases by layer × priority (Draft vs Reviewed counts), coverage %, delegation per layer, JIRA links, kb ids
 
 ### Cross-Layer Verification Checklist

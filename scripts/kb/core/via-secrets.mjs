@@ -26,7 +26,10 @@ import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 
 import { defaultShimPath } from '../../../plugins/vc-secrets/scripts/shim-path.mjs';
-import { DENIED_RECHECK_MS, accessBlock, readPushStatus } from './queue.mjs';
+import { ACCESS_CODES } from './github-api.mjs';
+import {
+  DENIED_RECHECK_MS, accessBlock, accessWhy, keptOnMachine, pushConfirmRequired, rateHold, readPushStatus,
+} from './queue.mjs';
 import { repoRoot, writeToken } from './token.mjs';
 
 export const HOP = 'KB_VIA_VC_SECRETS';
@@ -86,6 +89,36 @@ export function pushDenial(env = process.env, now = Date.now()) {
   const d = readPushStatus(env).denied;
   const at = Date.parse(String(d?.at ?? ''));
   return d && Number.isFinite(at) && now - at < DENIED_RECHECK_MS ? d : null;
+}
+
+/**
+ * WHY A WRITE QUEUED ON THIS MACHINE CANNOT BE PUBLISHED NOW, or null -- the one answer the MCP reply,
+ * the CLI and the `Stop` hook give, so the operator reads the same reason wherever it surfaces
+ * (kb-capture-contract.md §Not written). No token is still not an error for READING (PLAN §6.4); it is
+ * reported only beside a write, which without a token would otherwise sit on this machine unseen.
+ * `KB_PUSH_CONFIRM=1` is not a block: the operator chose to hold, and `HELD_WHY` already says so.
+ * @returns {{ code: string, why: string } | null}
+ */
+export function publishBlock(env = process.env, now = Date.now()) {
+  if (pushConfirmRequired(env)) return null;
+  const denied = pushDenial(env, now);
+  if (denied) return { code: denied.code, why: accessWhy(denied.code, env) };
+  if (!writeToken(env).token && !viaSecrets('tasks', 'kb-push', env)) {
+    return {
+      code: 'no-token',
+      why: `kb: no token on this machine can write VirtoCommerce/vc-knowledge — ${keptOnMachine(env)}. Store one in vc-secrets (\`/project-init\` declares the kb's use of it; then \`vc-secrets trust\`) or put KB_GITHUB_TOKEN= in .env.local (docs/onboarding.md §Required MCP Servers, "Where the write token lives").`,
+    };
+  }
+  const until = rateHold(env, now);
+  if (until) return { code: 'rate-limited', why: `kb: GitHub's rate limit holds pushes until ${until} — ${keptOnMachine(env)}.` };
+  // A recent push that failed for another reason (network, a refused base). An access denial is the
+  // branch above; a `no-token` row is stale once a token is there. Older than the re-check: not news.
+  const f = readPushStatus(env).lastFailure;
+  const at = Date.parse(String(f?.at ?? ''));
+  if (f && f.state !== 'no-token' && !ACCESS_CODES.has(f.code) && Number.isFinite(at) && now - at < DENIED_RECHECK_MS) {
+    return { code: 'push-failed', why: `kb: the last push failed at ${f.at} (${f.why ?? f.code ?? f.state}) — ${keptOnMachine(env)}. \`npm run kb -- stat\` shows the queue and push.log; \`npm run kb -- push\` retries.` };
+  }
+  return null;
 }
 
 /**
