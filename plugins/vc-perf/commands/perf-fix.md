@@ -40,8 +40,10 @@ not by a red→green unit test. See `.claude/rules/perf-gates.md`.
    `$CLAUDE_PLUGIN_ROOT` does not expand in the Bash tool shell)
    (cache-key completeness + concurrency on cached instances, thread-safety of mutable cached state).
 7. **PR — open, never merge.** Open the PR on the routed repo via the same mechanics vc-fix uses —
-   no token is in any file, so the network side goes through the bridge: `node "$VC_RUN" git-gh -C <dir>
-   push -u origin <branch>` then `node "$VC_RUN" gh pr create …` (Azure Repos: `node "$VC_RUN" git-ado
+   no token is in any file, so the network side goes through the bridge. The branch is
+   **`claude/perf-fix/<slug>`** (`<slug>` from the candidate, e.g. `claude/perf-fix/price-cache-key`): an agent
+   pushes only to an agent branch (`claude/`, `feat/`, `fix/`) — any other name is refused. `node "$VC_RUN" git-gh -C <dir>
+   push -u origin claude/perf-fix/<slug>` then `node "$VC_RUN" gh pr create …` (Azure Repos: `node "$VC_RUN" git-ado
    -C <dir> push …` + `node "$VC_RUN" ado create-pr …`). Local git (commit, branch, diff) stays plain `git`.
    The no-auto-merge triple guard applies (`perf-gates.md`): a perf PR ends at "open".
 

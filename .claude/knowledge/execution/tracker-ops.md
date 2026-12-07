@@ -79,7 +79,6 @@ npm run tracker:comment -- --ticket VCST-1234 --artifact "<build>" --body-file b
 npm run tracker:comment -- --ticket VCST-1234 --amend 109824 --artifact "<build>" --body-file body.md
 npm run tracker:comment -- --ticket VCST-1234 --amend 109824 --same-round "<reason>" --body-file body.md
 npm run tracker:comment -- --ticket VCST-1234 --get 109824                     # read it back
-npm run tracker:comment -- --ticket VCST-1234 --delete 109823
 npm run tracker:comment -- --ticket VCST-1234 --body-file body.md --force-new "<reason>"
 npm run tracker:comment -- --ticket VCST-1234 --artifact "<build>" --body-file body.md --attach-file plan.md   # §5d
 ```
@@ -110,7 +109,7 @@ curl -sk -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -X PUT \
   "https://<site>.atlassian.net/rest/api/3/issue/<KEY>/comment/<COMMENT_ID>"
 ```
 
-Deleting is `DELETE` on the same URL. **Azure Boards:** `PATCH` the work item's comment endpoint
+**Never delete a tracker comment** — an agent has no delete path (the helper has none; vc-governance denies a REST `DELETE` on a Jira path). A stray comment is reported by id in the hand-off and a person deletes it in the UI. **Azure Boards:** `PATCH` the work item's comment endpoint
 (`/comments/{id}`, api-version 7.1-preview.4).
 
 **If you cannot authenticate for a PUT, you do not get to fall back to a new comment.** Say so, hand
@@ -400,10 +399,9 @@ image in `renderedBody` (`…/attachment/thumbnail/…` for a `|thumbnail!` embe
 36-char UUID with `type: "file"`; and **zero** surviving literal `!…png!` in `renderedBody`, which proves
 the wiki markup was converted rather than printed.
 
-**Probe on a throwaway comment, never on the deliverable.** Post a one-line test comment, iterate the
-variants against it, then write the real comment once with the form that rendered — and delete the probe
-(`DELETE /rest/api/2/issue/<KEY>/comment/<id>` → `204`). Iterating on the deliverable itself means
-repeatedly overwriting a comment other people may already be reading.
+**Write the one comment in the house embed form (§5c) and check it with the three signals above.** If a check
+fails, amend that same comment (§0 — amend, never append). A throwaway probe comment is made only when a person
+asks for one; its id goes in the hand-off and the person deletes it in the Jira UI — an agent never deletes a comment.
 
 **Verify, don't assume.** Re-read the comment through the **v3** API and confirm each `media` node's
 `attrs.id` is a 36-char UUID:

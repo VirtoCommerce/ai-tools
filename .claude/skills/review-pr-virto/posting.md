@@ -5,14 +5,16 @@ Read this only when the user has explicitly asked to post the review to GitHub (
 - Asked to post: submit a formal **review**, never `gh pr comment`. An issue comment lands in the
   conversation tab; it does **not** clear the user's "Review requested" state or move
   `reviewDecision`. Only a submitted review of any type resolves the request. Ask which type first:
-  `COMMENT` is neutral (clears the request, no approval), `APPROVE` also lifts the merge gate,
-  `REQUEST_CHANGES` blocks merge.
+  `COMMENT` is neutral (clears the request, no approval), `REQUEST_CHANGES` blocks merge. **Never
+  `APPROVE`** — an approval lifts the merge gate, so it is the person's own click in the GitHub UI
+  (vc-governance denies an approving review in every form, `gh api …/reviews` included). Asked to approve:
+  post `COMMENT` with the verdict and tell the user to approve in the UI.
 - **Hybrid layout, one review event.** Anchor line-specific findings as inline comments; keep
   cross-cutting and design findings in the summary body, where a single line anchor would
   misrepresent them. Post both in one call:
   ```bash
   gh api --method POST repos/VirtoCommerce/<repo>/pulls/<pr>/reviews --input <scratch>/review.json
-  # review.json: { "commit_id": "<headRefOid>", "event": "COMMENT" | "APPROVE" | "REQUEST_CHANGES",
+  # review.json: { "commit_id": "<headRefOid>", "event": "COMMENT" | "REQUEST_CHANGES",
   #   "body": "<verdict + cross-cutting findings>",
   #   "comments": [ { "path": "src/…", "line": <n>, "side": "RIGHT", "body": "<finding>" }, … ] }
   ```

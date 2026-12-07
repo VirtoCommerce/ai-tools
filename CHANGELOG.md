@@ -8,9 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## Governance quick fixes: the no-auto-merge harness guard is described truthfully (in force from vc-init 0.12.0), the bug-label hook sees every Jira server, CLA recovery and hotfix pushes stay with a person — `vc-fix` `0.21.1` — 2026-12-07
+## Governance quick fixes: the no-auto-merge harness guard is described truthfully (in force from vc-init 0.12.0), the bug-label hook sees every Jira server, CLA recovery and hotfix pushes stay with a person; every documented git, gh and tracker flow fits the governance floor — `vc-fix` `0.21.1`, `vc-perf` `0.5.1`, `vc-frontend` `0.3.3` — 2026-12-07
 
-PR 1 of VCST-7135 (`vc-governance` P0, design `docs/superpowers/specs/2026-11-30-vc-governance-design.md` §14). Each item makes a written rule true; no capability is added.
+PR 1 of VCST-7135 (`vc-governance` P0, design `docs/superpowers/specs/2026-11-30-vc-governance-design.md` §14). Each item makes a written rule true, or makes a documented flow one the vc-governance floor allows or a person's step (the M12 flow inventory); no capability is added.
 
 ### Fixed
 
@@ -19,8 +19,16 @@ PR 1 of VCST-7135 (`vc-governance` P0, design `docs/superpowers/specs/2026-11-30
 
 ### Changed
 
-- **vc-fix's CLA recovery is a human step** (decision Q9). `knowledge/agents/developers/shared-instructions.md` §Commit identity: when commits predate the CLA-signable identity, the developer agent ends its run with a CLA-blocked hand-off to `/qa-fix` — the re-author and `--force-with-lease` commands for the person to run with their own credential; it never runs them, and the orchestrator re-reads CLA only after the person's word. `/qa-fix` (`commands/qa-fix.md`, Gate 5) relays that hand-off, and its one re-run of a flaky `auto-tests` job is a plain `gh run rerun` in the main session — the bridge stops admitting `rerun` in vc-init 0.12.0 (decision Q4). From vc-init 0.12.0 (PR 2) the bridge refuses the force-push, and vc-governance denies it in the shell. The recovery's rebase is also corrected: it re-authors only the PR's own commits (`rebase --exec …` onto the merge base with the target repository, not `--root`; fork mode named), and the outer `-c` identity reaches the inner commit. **Behaviour change:** an auto-fix that hit CLA now ends at a hand-off instead of a force-push; nothing is lost.
+- **vc-fix's CLA recovery is a human step** (decision Q9). `knowledge/agents/developers/shared-instructions.md` §Commit identity: when commits predate the CLA-signable identity, the developer agent ends its run with a CLA-blocked hand-off to `/qa-fix` — the re-author and `--force-with-lease` commands for the person to run with their own credential; it never runs them, and the orchestrator re-reads CLA only after the person's word. `/qa-fix` (`commands/qa-fix.md`, Gate 5) relays that hand-off, and re-running a flaky `auto-tests` job is a person's step — the bridge stops admitting `rerun` in vc-init 0.12.0 and vc-governance asks (decision Q4). From vc-init 0.12.0 (PR 2) the bridge refuses the force-push, and vc-governance denies it in the shell. The recovery's rebase is also corrected: it re-authors only the PR's own commits (`rebase --exec …` onto the merge base with the target repository, not `--root`; fork mode named), and the outer `-c` identity reaches the inner commit. **Behaviour change:** an auto-fix that hit CLA now ends at a hand-off instead of a force-push; nothing is lost.
 - **`/qa-hotfix` parallel lanes push from the main session** (decision Q12). `parallel-lanes.md`: the per-line checkout and cherry-pick may still fan out (own worktree each, subagents allowed), but every `git push origin support/X.Y` and every `hotfix:release` dispatch runs from the main session, where the permission prompt can be answered — with vc-governance installed a push to a release line asks, and in a background subagent an ask acts as a deny; without it the batch confirmation in chat is the only gate. The matcher test (`scripts/unit/jira-bug-labels.test.mjs`, existing) now pins a uuid-named connector.
+
+### Changed — documented flows that the governance floor would refuse (M12)
+
+- **vc-fix: a CI re-run is a person's step (F-09).** `shared-instructions.md` §After the PR: the developer agent never re-runs an unrelated or flaky job; it notes it and ends with `CI re-run needed: <run-id>`. An attended orchestrator may run plain `gh run rerun` once after the person's yes; a routine only records it.
+- **vc-fix: an unattended run makes no transition that needs a person (F-13).** `knowledge/execution/tracker-ops.md` §2 point 4: in a routine, `claude -p` or a background subagent, a transition under an effective `ask` or `confirm-once` is not attempted; the hop is recorded in the run's one comment and summary. `auto` is unchanged.
+- **vc-perf: `/perf-fix` names its branch (F-14).** `claude/perf-fix/<slug>` — an agent pushes only to an agent branch.
+- **vc-frontend: a redesign branch absorbs its base through a PR (F-35).** `merge-upstream` works on `chore/merge-<base>-into-<branch>` and opens a PR into the redesign branch (`landing.md` §A redesign branch); the long-lived branch is never pushed by the agent.
+- **Repo `.claude/`:** the PR review skills never post `APPROVE` — a person approves in the UI (F-37, `review-pr-virto/posting.md`); `/qa-run` brings a wave PR up to date with `git merge origin/main`, never a rebase and force-push (F-49), and pushes a one-off run's repairs on `claude/qa-run/<RUN_ID>` (F-51); `/qa-hotfix-check` names its bundle branch `fix/bundle-<vN>-<KEY>` (F-22); an agent never deletes a tracker comment — `npm run tracker:comment` loses `--delete` and `tracker-ops.md` its delete and probe-cleanup recipes; a person deletes in the Jira UI (F-42).
 
 ---
 

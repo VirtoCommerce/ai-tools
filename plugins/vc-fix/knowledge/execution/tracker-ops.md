@@ -210,6 +210,14 @@ them. Always resolve the *destination status* by role, then map it to the live w
    - `confirm-once` ⇒ one upfront confirmation of the whole role→state plan, then silent.
    - `ask` ⇒ confirm before each transition (the original conservative behaviour; Jira, or an unscanned
      map, defaults here).
+   - **Unattended run** (a scheduled routine, `claude -p`, a background subagent — nobody can answer): the
+     effective policy is the strictest of the profile's `transitionPolicy`, the default above and the transition
+     policy the governance rules in this session state (never read `~/.vc-governance/` for it). Under `ask` or
+     `confirm-once` the transition is **not attempted**: record the hop it would make (`<role> → <state>`) in the
+     run's one tracker comment (amend it, `reports.md` §0 — "status not changed; this run would move it to
+     <state>; the transition policy needs a person") and in the run summary, then carry on — the run's outcome
+     does not change. Under `auto` it transitions as above. A transition denied anyway (a guard's `ask` where
+     nobody answers) is the same human step: record it, never retry, never a run failure.
    - **QA-side transitions (`/qa-verify-fix`) additionally require `tracker.azure.qaRoleStatesComplete
      === true`.** `transitionPolicy` is unlocked to `"auto"` from the **fix-side** roles alone
      (`in-progress`/`in-review`/`ready-for-test`/`done`) — a deployment can be fix-side "auto" while its

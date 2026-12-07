@@ -254,10 +254,10 @@ Auto-detect the candidates, then confirm before writing:
    proposal (it is easy to forget — a fix not absorbed into `latest` regresses on the next generation cut).
 3. For each confirmed bundle (frozen **or** `latest`), bump its pinned version to the hotfix (surgical
    commit — a targeted `"Id": "VirtoCommerce.X" … "Version"`, or `PlatformVersion`/`PlatformImageTag`,
-   replace that changes ONLY those lines, preserving the rest of `package.json`), on a branch, opened as
+   replace that changes ONLY those lines, preserving the rest of `package.json`), on branch
+   `fix/bundle-<vN>-<KEY>` (local commit + `git push`; an agent pushes only to an agent branch), opened as
    a **PR to `master`** with a `DO NOT MERGE until human review` body. **Never auto-merge** the bundle
-   PR. (`latest` may ride in the same PR as the frozen-stable bumps, or its own — the point is it is
-   never silently skipped.)
+   PR. (`latest` may share the PR or have its own; never skip it.)
 
 ## Step 7 — self-diagnose the run (self-check)
 

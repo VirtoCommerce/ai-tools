@@ -5,7 +5,8 @@
 // ONE tracker comment per ticket per run; amend it, never append).
 //
 // WHY THIS EXISTS. The Atlassian MCP exposes `addCommentToJiraIssue` and nothing
-// else — no edit, no delete. So when a run needed to correct itself the only
+// else — no edit, no delete. (Deleting stays a person's step in the Jira UI: this script has no
+// delete either — VCST-7135, a tracker delete is never an agent's action.) So when a run needed to correct itself the only
 // affordance available was "post another comment", and it took it every time.
 // Measured 2026-09-17 on VCST-5378: five comments in one hour, the last
 // superseding the first three. The tool made the wrong thing the easy thing.
@@ -20,7 +21,6 @@
 //   npm run tracker:comment -- --ticket VCST-1234 --amend 109824 --artifact "<build under test>" --body-file body.md
 //   npm run tracker:comment -- --ticket VCST-1234 --amend 109824 --body-file body.md --same-round "<reason>"
 //   npm run tracker:comment -- --ticket VCST-1234 --get 109824
-//   npm run tracker:comment -- --ticket VCST-1234 --delete 109823
 //   npm run tracker:comment -- --ticket VCST-1234 --body-file body.md --force-new "PO asked for a separate note"
 //   npm run tracker:comment -- --ticket VCST-1234 --body-file body.md --attach-file plan.md   # a FILE, linked
 //   npm run tracker:comment -- --ticket VCST-1234 --doc --body-file doc.wiki.txt --attach 01.png   # the /qa-docs comment
@@ -88,7 +88,7 @@ function parseArgs(argv) {
     else if (k === "--body") a.body = next();
     else if (k === "--amend") { a.mode = "amend"; a.id = next(); }
     else if (k === "--get") { a.mode = "get"; a.id = next(); }
-    else if (k === "--delete") { a.mode = "delete"; a.id = next(); }
+    else if (k === "--delete") a.refused = k; // a person deletes a comment in the Jira UI (VCST-7135)
     else if (k === "--list") a.mode = "list";
     else if (k === "--force-new") { a.forceNew = next(); }
     else if (k === "--run-id") a.runId = next();
@@ -218,6 +218,7 @@ async function verifyRender(ticket, id, names) {
 
 // ---------- main ----------
 const a = parseArgs(process.argv.slice(2));
+if (a.refused) die(`${a.refused} is not supported: an agent never deletes a tracker comment — report its id; a person deletes it in the Jira UI`);
 
 if (a.help) {
   console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").filter(l => l.startsWith("//")).map(l => l.replace(/^\/\/ ?/, "")).join("\n"));
@@ -252,15 +253,6 @@ if (kind !== "jira") {
 if (a.mode === "get") {
   const c = await jira("GET", `/rest/api/3/issue/${a.ticket}/comment/${a.id}`);
   console.log(typeof c?.body === "string" ? c.body : JSON.stringify(c?.body, null, 2));
-  process.exit(0);
-}
-
-if (a.mode === "delete") {
-  if (a.dryRun) { console.log(`\n  [dry-run] DELETE comment ${a.id} on ${a.ticket}\n`); process.exit(0); }
-  await jira("DELETE", `/rest/api/3/issue/${a.ticket}/comment/${a.id}`);
-  if (entryOf(ledger, a.ticket)?.comment_id === String(a.id)) { delete ledger[entryKey(a.ticket)]; delete ledger[a.ticket]; writeLedger(ledger); }
-  if (ledger[`${entryKey(a.ticket)}#doc`]?.comment_id === String(a.id)) { delete ledger[`${entryKey(a.ticket)}#doc`]; writeLedger(ledger); }
-  console.log(`\n  ✓ deleted comment ${a.id} on ${a.ticket}\n`);
   process.exit(0);
 }
 

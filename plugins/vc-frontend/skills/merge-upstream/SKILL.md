@@ -87,8 +87,8 @@ same text on both sides (a merge redone, a trial merge, a squashed PR merged aga
   whether to resume it or start over as `chore/merge-upstream-<slug>-2`; never recreate or force-push it.
 
 **Redesign branch absorbing its own base** (same repository): the branch is the fork, `origin/<base>` is
-upstream. No remote, no new branch — check the branch out, bring it level with its remote copy
-(`git merge --ff-only origin/<branch>`; if that fails, the two have diverged: stop and ask). If
+upstream. No remote. Cut `chore/merge-<base>-into-<branch>` (slashes → `-`) from `origin/<branch>` with
+`git switch --no-track -c`; an agent never pushes the redesign branch itself ([landing.md](landing.md) §A redesign branch). If
 `git merge-base --is-ancestor origin/<base> HEAD` succeeds, there is nothing to merge: say so and stop.
 Otherwise save `locales-before.txt` as above, then `git merge --no-ff --no-commit origin/<base>`.
 
@@ -247,7 +247,7 @@ Not covered by the smoke: <what needs data, a role or a device the smoke did not
   <ref>`. A decision the user corrects during the PR is updated in the log on the same branch.
 - PR body: the brief from step 3 with the decisions filled in, the step 4–7 results, the step 8 checklist,
   and a link to the log.
-- **The branch may already have a PR** — always, for a redesign branch absorbing its base. Find it
+- **The branch may already have a PR** (a redesign merge opens a new one, landing.md). Find it
   (`gh pr list --repo <owner/repo> --head <branch> --state open`) and update it, not a second one: read the
   body (CI fills fields such as an artifact URL into it), append `## Merge of <ref>`, write it back whole
   with `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<scratchpad>/pr-body.md`, and give its link. The step ends

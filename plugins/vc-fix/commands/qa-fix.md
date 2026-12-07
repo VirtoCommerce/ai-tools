@@ -334,7 +334,7 @@ description/STR/attachments as the repro context. Once invoked it **auto-continu
   before acting** (`node "$VC_RUN" gh run view <id> --log-failed`; for `auto-tests`, the failing pytest case + assertion;
   for Sonar, the PR annotations), **classify the reason**, then the developer self-corrects in the SAME
   repo (≤2 iterations), re-pushes, re-polls. Real regression in `auto-tests` on a touched area → fix the
-  root cause; unrelated/known-flaky `auto-tests` red → re-run once (plain `gh`, not the bridge), then note + escalate (don't contort
+  root cause; unrelated/known-flaky `auto-tests` red → a re-run is a person's step, then note + escalate (don't contort
   the fix). Sonar QG red on changed lines → fix the valid finding / add new-code coverage within
   minimal-diff + never-edit-existing-tests. Persistent
   RED / cross-repo / repo-owned QG threshold → STOP + hand off. **CLA-blocked** return → the person
@@ -400,20 +400,19 @@ routine runs headless on a cron (min 1h) over the code-host + tracker connectors
 command (e.g. *"scan the tracker for the `qa-autofix` label/tag, run `/qa-fix` on the top N eligible,
 open PRs"* — Jira JQL or Azure Boards WIQL per `tracker.kind`).
 This is why the work branch is **`claude/`-prefixed** (`claude/qa-autofix/<ticket-key>`): routines may
-only push `claude/*` branches by default.
+only push `claude/*` branches by default. A routine records, never runs, a CI re-run or a transition under `ask`/`confirm-once` (`tracker-ops.md` §2 point 4).
 
 ## Rules
 - Single repo of any allowed kind; a STOP at any gate leaves the ticket filed for human handoff (see
   `.claude/rules/quality-gates.md`).
 - Code review (Gate 4) delegates the mechanical bug/cleanup pass to the built-in **`/code-review`**
   skill; `backend-reviewer` adds only the VC-specific gate checklist on top.
-- Reuse `skills/qa-fix-routing/fix-repos.json` + `skills/qa-fix-routing/repo-router.ts` + `skills/qa-fix-routing/module-registry.ts` — do not
+- Reuse `skills/qa-fix-routing/` (`fix-repos.json`, `repo-router.ts`, `module-registry.ts`) — do not
   reinvent routing/checkout. Other org / customer fork → `FIX_REPO_ORG`. Workspace `.fix-workspace/`,
   branch `claude/qa-autofix/<ticket-key>`, output `reports/fixes/FIX-*/`.
-- Never modify existing tests (ADD only). Never auto-merge. Never echo any PAT. **Remote writes go
+- Never modify existing tests (ADD only), never auto-merge, never echo a PAT. **Remote writes go
   through the bridge** (`tracker-ops.md` §3): `node "$VC_RUN" gh …` / `git-gh …` on GitHub, `git-ado …` /
-  `ado …` on Azure — the bridge supplies the PAT from vc-secrets or the `gh` / `az` session, never the
-  ambient read-only MCP token, never a token from a file. Commits are **authored as the human token-owner + `Co-Authored-By: Claude`**
+  `ado …` on Azure — the bridge supplies the PAT, never the ambient MCP token or a token from a file. Commits are **authored as the human token-owner + `Co-Authored-By: Claude`**
   (CLA Assistant blocks bot-authored commits) — patterns in `knowledge/agents/developers/shared-instructions.md`
   §GitHub authentication / §Commit identity.
 - **Client-code containment (§2a) is absolute:** a client-owned repo is never forked / PR'd / issue-filed
