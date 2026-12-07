@@ -38,7 +38,7 @@ fresh.
 ## A redesign branch absorbing its base
 
 An agent pushes only to an agent branch (`claude/`, `feat/`, `fix/`, and `chore/` where the policy adds it), so the
-long-lived redesign branch is never pushed directly — that push is refused by vc-governance and would bypass the
+long-lived redesign branch is never pushed directly — that push is refused once vc-governance enforces, and it would bypass the
 redesign branch's review. The merge travels on its own branch and lands through a PR into the redesign branch.
 
 First, if a local `<branch>` exists and `git rev-list origin/<branch>..<branch>` prints anything, stop and ask: those
