@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## Governance quick fixes: the no-auto-merge harness guard is real, the bug-label hook sees every Jira server, CLA recovery and hotfix pushes stay with a person — `vc-fix` `0.21.1` — 2026-12-07
+## Governance quick fixes: the no-auto-merge harness guard is described truthfully (in force from vc-init 0.12.0), the bug-label hook sees every Jira server, CLA recovery and hotfix pushes stay with a person — `vc-fix` `0.21.1` — 2026-12-07
 
 PR 1 of VCST-7135 (`vc-governance` P0, design `docs/superpowers/specs/2026-11-30-vc-governance-design.md` §14). Each item makes a written rule true; no capability is added.
 
@@ -19,8 +19,8 @@ PR 1 of VCST-7135 (`vc-governance` P0, design `docs/superpowers/specs/2026-11-30
 
 ### Changed
 
-- **vc-fix's CLA recovery is a human step** (decision Q9). `knowledge/agents/developers/shared-instructions.md` §Commit identity: when commits predate the CLA-signable identity, the developer agent ends its run with a CLA-blocked hand-off to `/qa-fix` — the re-author and `--force-with-lease` commands for the person to run with their own credential; it never runs them, and the orchestrator re-reads CLA only after the person's word. The force-push is refused by vc-init's bridge (PR 2) and denied by vc-governance in the shell, with no exception. The recovery's rebase is also corrected: it re-authors only the PR's own commits (`rebase --exec …` onto the merge base with the target repository, not `--root`; fork mode named), and the outer `-c` identity reaches the inner commit. **Behaviour change:** an auto-fix that hit CLA now ends at a hand-off instead of a force-push; nothing is lost.
-- **`/qa-hotfix` parallel lanes push from the main session** (decision Q12). `parallel-lanes.md`: the per-line checkout and cherry-pick may still fan out (own worktree each, subagents allowed), but every `git push origin support/X.Y` and every `hotfix:release` dispatch runs from the main session, where the permission prompt can be answered — vc-governance asks before a push to a release line, and in a background subagent an ask acts as a deny.
+- **vc-fix's CLA recovery is a human step** (decision Q9). `knowledge/agents/developers/shared-instructions.md` §Commit identity: when commits predate the CLA-signable identity, the developer agent ends its run with a CLA-blocked hand-off to `/qa-fix` — the re-author and `--force-with-lease` commands for the person to run with their own credential; it never runs them, and the orchestrator re-reads CLA only after the person's word. `/qa-fix` (`commands/qa-fix.md`, Gate 5) relays that hand-off, and its one re-run of a flaky `auto-tests` job is a plain `gh run rerun` in the main session — the bridge stops admitting `rerun` in vc-init 0.12.0 (decision Q4). From vc-init 0.12.0 (PR 2) the bridge refuses the force-push, and vc-governance denies it in the shell. The recovery's rebase is also corrected: it re-authors only the PR's own commits (`rebase --exec …` onto the merge base with the target repository, not `--root`; fork mode named), and the outer `-c` identity reaches the inner commit. **Behaviour change:** an auto-fix that hit CLA now ends at a hand-off instead of a force-push; nothing is lost.
+- **`/qa-hotfix` parallel lanes push from the main session** (decision Q12). `parallel-lanes.md`: the per-line checkout and cherry-pick may still fan out (own worktree each, subagents allowed), but every `git push origin support/X.Y` and every `hotfix:release` dispatch runs from the main session, where the permission prompt can be answered — with vc-governance installed a push to a release line asks, and in a background subagent an ask acts as a deny; without it the batch confirmation in chat is the only gate. The matcher test (`scripts/unit/jira-bug-labels.test.mjs`, existing) now pins a uuid-named connector.
 
 ---
 

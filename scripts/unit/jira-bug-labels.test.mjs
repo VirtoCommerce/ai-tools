@@ -47,16 +47,17 @@ test("the executeWrite route and the other label locations are read", () => {
   assert.equal(bugLabelRefusal(CREATE, viaFields), null);
 });
 
-test("the settings.json matcher fires on every Atlassian connector's create tools, and nothing else", () => {
+test("the settings.json matcher fires on any server's createJiraIssue / executeWrite (named or a claude.ai uuid), and nothing else", () => {
   const settings = JSON.parse(readFileSync(join(ROOT, ".claude/settings.json"), "utf8"));
   const entry = settings.hooks.PreToolUse.find((e) => e.hooks.some((h) => h.command.includes("enforce-bug-labels")));
   const matcher = new RegExp(entry.matcher);
-  for (const server of ["atlassian", "Atlassian_Rovo", "Atlassian_MCP", "claude_ai_Atlassian_MCP"]) {
+  for (const server of ["atlassian", "Atlassian_Rovo", "Atlassian_MCP", "claude_ai_Atlassian_MCP", "64c64196-bcf6-4e49-9680-12df9be11da3"]) {
     assert.ok(matcher.test(`mcp__${server}__createJiraIssue`), `${server} createJiraIssue`);
     assert.ok(matcher.test(`mcp__${server}__executeWrite`), `${server} executeWrite`);
   }
   assert.ok(!matcher.test("mcp__claude_ai_Atlassian_MCP__editJiraIssue"));
   assert.ok(!matcher.test("mcp__github__create_issue"));
+  assert.ok(!matcher.test("mcp__64c64196-bcf6-4e49-9680-12df9be11da3__executeWriteX"));
 });
 
 test("the claude.ai connector's own shape — issueType + top-level labels — is read", () => {

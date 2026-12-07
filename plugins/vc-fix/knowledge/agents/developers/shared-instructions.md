@@ -162,8 +162,8 @@ Assistant resolves it to the signed account regardless of the env. Optional over
 
 **CLA recovery is a human step — print it, never run it.** If a fix produced commits before this identity
 was applied, CLA can re-evaluate only after they are re-authored and force-pushed, and a force-push is never
-an agent action: vc-init's bridge refuses every `--force*` / `+refspec` push and vc-governance denies it in the
-shell, with no exception (VCST-7135, decision Q9). Do not run it: end your run with a **CLA-blocked hand-off**
+an agent action, with no exception (VCST-7135, decision Q9); from vc-init 0.12.0 the bridge refuses every
+`--force*` / `+refspec` push, and vc-governance denies it in the shell. Do not run it: end your run with a **CLA-blocked hand-off**
 to the `/qa-fix` orchestrator — the PR URL and the commands below with the values you derived above filled in.
 The orchestrator relays them to the person and reads the CLA check again only after they say it is pushed.
 The person runs them with their own git credential (the bridge's credential is not stored in the clone), in the

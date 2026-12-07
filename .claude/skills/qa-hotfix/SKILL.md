@@ -176,7 +176,7 @@ parallel (own worktree each) per [`parallel-lanes.md`](parallel-lanes.md) §Para
 2. `git cherry-pick <fixSha>`
    - **Conflict:** resolve only if trivially mechanical; anything risky → **STOP + hand off**
      (the fix touched code that diverged on the support line — a human must decide).
-3. Show the diff → **confirm** → `git push origin support/X.Y`
+3. Show the diff → **confirm** → `git push origin support/X.Y` (parallel lanes: steps 3–4 run from the main session, [`parallel-lanes.md`](parallel-lanes.md))
 4. **confirm** → trigger + verify the release:
    ```bash
    npm run hotfix:release -- --repo=<name> --branch=support/X.Y --expect-commit=<fixSha> --poll

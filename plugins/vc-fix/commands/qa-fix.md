@@ -329,15 +329,16 @@ description/STR/attachments as the repro context. Once invoked it **auto-continu
   blocking sleeps): (1) the build/test job — **`ci`** (build + unit tests + the **SonarCloud quality
   gate**: `Quality Gate` / `SonarCloud Code Analysis`; backend also runs **Swagger validation** on
   PRs to `dev`), and (2) the **`auto-tests`** job — the shared pytest **`graphql, restapi, e2e`** suites
-  against a real/deployed instance (a vc-frontend PR to `dev` auto-deploys to the `qa` env first) — plus
+  against a real/deployed instance — plus
   `license/cla`. **Storybook CI does not run on PRs** — don't wait on it. **RED → fetch and read the logs
   before acting** (`node "$VC_RUN" gh run view <id> --log-failed`; for `auto-tests`, the failing pytest case + assertion;
   for Sonar, the PR annotations), **classify the reason**, then the developer self-corrects in the SAME
   repo (≤2 iterations), re-pushes, re-polls. Real regression in `auto-tests` on a touched area → fix the
-  root cause; unrelated/known-flaky `auto-tests` red → re-run once, then note + escalate (don't contort
+  root cause; unrelated/known-flaky `auto-tests` red → re-run once (plain `gh`, not the bridge), then note + escalate (don't contort
   the fix). Sonar QG red on changed lines → fix the valid finding / add new-code coverage within
-  minimal-diff + never-edit-existing-tests; don't chase pre-existing debt or off-diff nitpicks. Persistent
-  RED / cross-repo / repo-owned QG threshold → STOP + hand off. (Full reason→action table:
+  minimal-diff + never-edit-existing-tests. Persistent
+  RED / cross-repo / repo-owned QG threshold → STOP + hand off. **CLA-blocked** return → the person
+  runs its commands, never you; re-poll after. (Full reason→action table:
   `knowledge/agents/developers/shared-instructions.md` §After the PR.)
 - **Gate 6 (E2E) — `/qa-fix` does NOT run a live E2E gate. This is by design.**
   `/qa-fix`'s bar is **static**: reproduce (unit RED) → fix (unit GREEN) → review → PR. It does **not**

@@ -18,9 +18,10 @@ sequential the moment a branch needs human judgment (a cherry-pick conflict).
   worktree: `git worktree add .fix-workspace/<repo>--<X.Y> support/<X.Y>` → the cherry-picks run
   concurrently across lanes, in subagents if you like.
 - **Every push and every release dispatch runs from the MAIN session**, never inside a lane's subagent.
-  A push to `support/X.Y` (or `release/*`) and the `hotfix:release` dispatch are *asked* by the
-  permission prompt (vc-governance, decision Q12; the dispatch through the policy's `commands`), and in a
-  background subagent nobody can answer, so the ask acts as a deny. After the batch confirmation the
+  With vc-governance installed, a push to `support/X.Y` (or `release/*`) and the `hotfix:release` dispatch
+  are *asked* by the permission prompt (decision Q12; the dispatch through the policy's `commands`), and in a
+  background subagent nobody can answer, so the ask acts as a deny. Without it, the batch confirmation in
+  chat is the only gate — the second reason the push stays where the person is. After the batch confirmation the
   main session pushes each lane's branch from its worktree (`git -C .fix-workspace/<repo>--<X.Y> push
   origin support/X.Y`), one after another — each push takes seconds — and then starts the releases.
 - **`hotfix:release … --poll` per branch** — the **biggest win**: each poll blocks minutes, and the
@@ -34,8 +35,9 @@ sequential the moment a branch needs human judgment (a cherry-pick conflict).
 
 - **Steps 1–3** (resolve fix → gate merged+shipped → ask bundles) and the **fix-shape check** —
   per *task*, computed once; nothing to fan out.
-- **The ordered pipeline WITHIN a lane** — `checkout → cherry-pick → (resolve) → push → release`
-  each depends on the previous; only *across* lanes is it parallel.
+- **The ordered pipeline WITHIN a lane** — `checkout → cherry-pick → (resolve)` in the lane, then
+  `push → release` from the main session, lane by lane; each step depends on the previous, and only the
+  preparation runs *across* lanes in parallel.
 - **The human confirmation gate** — collapse it into **one batch confirmation** (show every lane's
   diff, confirm once) *before* any push. Never fan out writes without it.
 - **Two releases on the SAME support branch** — never concurrent (degenerate: two bundles on one
