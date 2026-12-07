@@ -1,5 +1,5 @@
 {
-  "$comment": "The built-in floor (spec G5, G7, G11, G23, §8.6). A policy may add protected branches and replace the agent prefixes, never remove a protected pattern or add a prefix that matches one. protectedBranches minus releaseLines must equal vc-init's bridge REFUSED_PUSH_BRANCHES (test/floor-parity.test.mjs, spec §15). Path shapes match anywhere (a worktree, the plugin cache, §16 L5): a leading ~/ is the user's home; ** is any number of path segments; * is one segment's characters.",
+  "$comment": "The built-in floor (spec G5, G7, G11, G23, §8.6). A policy may add protected branches and replace the agent prefixes, never remove a protected pattern or add a prefix that matches one. protectedBranches minus releaseLines must equal vc-init's bridge REFUSED_PUSH_BRANCHES (test/floor-parity.test.mjs, spec §15). Path shapes match anywhere (a worktree, the plugin cache, §16 L5): a leading ~/ is the user's home; ** is any number of path segments; * is one segment's characters. `local` is checked first, so ~/.claude/hooks/** (a home-directory hook, reviewed by nobody) is local although .claude/hooks/** is tracked.",
   "protectedBranches": ["main", "master", "dev", "develop", "release/*", "support/*"],
   "releaseLines": ["release/*", "support/*"],
   "agentBranchPrefixes": ["claude/", "feat/", "fix/"],
@@ -10,9 +10,16 @@
       "project-profile.json",
       ".git/hooks/**",
       ".git/config",
+      ".git/config.worktree",
+      ".git/worktrees/*/config.worktree",
+      ".git/modules/**/config",
+      ".git/modules/**/config.worktree",
+      ".git/modules/**/hooks/**",
       "**/.claude/plugins/**",
+      "~/.claude.json",
       "~/.claude/vc-secrets.json",
       "~/.claude/settings.json",
+      "~/.claude/hooks/**",
       "~/.vc-governance/**"
     ],
     "tracked": [

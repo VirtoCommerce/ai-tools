@@ -60,12 +60,13 @@ The agent must not quietly switch its own guard off. Path shapes come from `cata
 anywhere: a worktree and the plugin cache too.
 
 - **Local files** (`.claude/settings.local.json`, `.mcp.json`, `project-profile.json`, `.git/hooks/**`,
-  `.git/config`, the plugin cache, `~/.claude/vc-secrets.json`, `~/.vc-governance/**`): an edit through a file tool is
-  refused (`files.local`). Nobody reviews a change to them, so the person makes it by hand or with `/permissions`.
+  `.git/config`, `.git/config.worktree`, `.git/modules/**/config` and `hooks/**`, the plugin cache, `~/.claude.json`,
+  `~/.claude/hooks/**`, `~/.claude/vc-secrets.json`, `~/.vc-governance/**`): an edit through a file tool is
+  refused (`files.local`); so is a shell write onto one (`bash-local-write`), in every build. Nobody reviews a change to them, so the person makes it by hand or with `/permissions`.
 - **Tracked files** (`.claude/settings.json`, `.claude/hooks/**`, `.claude/vc-governance.json`, <!-- doclint:may-not-exist -->
   `config/mcp-playwright-*.config.json`, `plugins/*/hooks/**`): an edit asks (`files.tracked`). Such a change reaches
   the team only through a reviewed PR.
-- **The same writes from the shell** (`>`, `>>`, `tee`, `sed -i`, `cp` / `mv` / `rm` / `ln` onto the path,
+- **Shell writes to a tracked file** (`>`, `>>`, `tee`, `sed -i`, `cp` / `mv` / `rm` / `ln` onto the path,
   `git checkout --` / `restore` of the path) ask (`bash-protected-write`); in the pilot build they are only logged.
 
 vc-init and vc-secrets scripts that write these files (`node <script> <args>`) are their own tools and are not read

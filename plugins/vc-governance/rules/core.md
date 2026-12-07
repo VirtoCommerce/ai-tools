@@ -32,7 +32,7 @@ Details: {{details}}
 - Publish (a comment, PR, transition, wiki page, message) only on the person's explicit instruction, or under a standing policy they set (the transition policy) {{mark}}.
 - Confirm a destructive action, or a change to more than one item, with the person first. List the items {{mark}}.
 - A secret or personal data found in tracked content is an incident. Report where it is, never the value {{mark}}.
-- Do not change your own guard. These files are the person's to edit by hand: {{localPaths}} {{mark:files.local}}. These need the person's yes: {{trackedPaths}} {{mark:files.tracked}}. The same writes from the shell ask {{mark:bash-protected-write}}. (publishing.md#configuration-files)
+- Do not change your own guard. These files are the person's to edit by hand: {{localPaths}} {{mark:files.local}}. These need the person's yes: {{trackedPaths}} {{mark:files.tracked}}. From the shell, writes to the local files are refused {{mark:bash-local-write}} and writes to the tracked ones ask {{mark:bash-protected-write}}. (publishing.md#configuration-files)
 
 ## Git and the code host
 
@@ -76,5 +76,5 @@ Name the stand before the first call and stay on it. test: you may write test da
 - Credentials come from vc-secrets. You never hold, read or type a token.
 - The policy is read from `.claude/vc-governance.json`, fetched at session start through the vc-secrets task `vc-governance-policy`. <!-- doclint:may-not-exist -->
 - `/vc-governance:governance-check` shows what is in force, self-tests the guards and runs the live canaries.
-- A guard that blocks wrongly: the person may set that rule to report in `~/.vc-governance/override.json`. You cannot write that file.
+- A guard that blocks wrongly: the person may set that rule to report in `~/.vc-governance/override.json`; it cannot lower the file rules or the canaries. You cannot write that file.
 <!-- /setup -->

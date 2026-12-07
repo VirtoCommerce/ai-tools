@@ -22,6 +22,7 @@
 
     { "id": "ado-pr-create", "tool": "mcp__azure-devops__repo_create_pull_request", "input": { "project": "Shop", "repositoryId": "frontend", "sourceRefName": "refs/heads/claude/qa-autofix/967", "targetRefName": "refs/heads/dev", "title": "fix(AB#967): x", "description": "Fixes the cart." }, "policy": "floor", "expect": "allow", "flow": "F-06" },
     { "id": "ado-pr-update-draft", "tool": "mcp__azure-devops__repo_update_pull_request", "input": { "repositoryId": "frontend", "pullRequestId": 12, "isDraft": false, "status": "Active" }, "policy": "floor", "expect": "allow" },
+    { "id": "ado-create-branch-release", "tool": "mcp__azure-devops__repo_create_branch", "input": { "repositoryId": "frontend", "branchName": "refs/heads/release/2.1", "sourceBranchName": "dev" }, "policy": "floor", "expect": "ask", "rule": "codehost.branch-create.release-line", "note": "review finding (G7 release lines)" },
     { "id": "ado-create-branch", "tool": "mcp__azure-devops__repo_create_branch", "input": { "repositoryId": "frontend", "branchName": "claude/qa-autofix/967", "sourceBranchName": "dev" }, "policy": "floor", "expect": "allow" },
     { "id": "ado-reply", "tool": "mcp__azure-devops__repo_reply_to_comment", "input": { "repositoryId": "frontend", "pullRequestId": 12, "threadId": 3, "content": "fixed" }, "policy": "floor", "expect": "allow" },
     { "id": "ado-wiki", "tool": "mcp__azure-devops__wiki_create_or_update_page", "input": { "wikiIdentifier": "Shop.wiki", "path": "/Setup", "content": "steps" }, "policy": "floor", "expect": "allow" }

@@ -67,19 +67,35 @@ test("a relocated governance home (VC_GOVERNANCE_HOME) is protected like ~/.vc-g
   assert.equal(c.pathClass, "local");
 });
 
-test("a symlink into a protected place is classified by its target", async () => {
+/** A directory symlink, or false where the platform refuses one (Windows without the symlink privilege). */
+function tryLink(target, at) {
+  try {
+    symlinkSync(target, at, "dir");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+test("a symlink into a protected place is classified by its target", async (t) => {
   const project = world.project();
   mkdirSync(join(project, ".claude"), { recursive: true });
   writeFileSync(join(project, ".claude", "settings.local.json"), "{}");
-  let linked = true;
-  try {
-    symlinkSync(join(project, ".claude"), join(project, "innocent"), "dir");
-  } catch {
-    linked = false; // Windows without the symlink privilege
-  }
-  if (!linked) return;
+  if (!tryLink(join(project, ".claude"), join(project, "innocent"))) return t.skip("no symlink privilege on this platform");
   const r = await runHook("guard-files.mjs", { tool_name: "Write", tool_input: { file_path: join(project, "innocent", "settings.local.json"), content: "{}" }, session_id: "s-link", cwd: project }, world.env(project));
   assert.equal(r.out?.hookSpecificOutput?.permissionDecision, "deny");
+});
+
+test("`..` after a symlink leaves the symlink's target, as the OS walks it (review finding)", async (t) => {
+  // lnk → .claude/sub; lnk/../settings.local.json is .claude/settings.local.json, although it collapses to ./settings.local.json
+  const project = world.project();
+  mkdirSync(join(project, ".claude", "sub"), { recursive: true });
+  if (!tryLink(join(project, ".claude", "sub"), join(project, "lnk"))) return t.skip("no symlink privilege on this platform");
+  const r = await runHook("guard-files.mjs", { tool_name: "Write", tool_input: { file_path: `${join(project, "lnk")}/../settings.local.json`, content: "{}" }, session_id: "s-link-dotdot", cwd: project }, world.env(project));
+  assert.equal(r.out?.hookSpecificOutput?.permissionDecision, "deny", r.stdout);
+  assert.match(r.out.hookSpecificOutput.permissionDecisionReason, /\[vc-governance files\.local\]$/);
+  const rel = await runHook("guard-files.mjs", { tool_name: "Edit", tool_input: { file_path: "lnk/../settings.local.json", old_string: "a", new_string: "b" }, session_id: "s-link-dotdot-rel", cwd: project }, world.env(project));
+  assert.equal(rel.out?.hookSpecificOutput?.permissionDecision, "deny", rel.stdout);
 });
 
 test("fail closed: empty stdin, invalid JSON, a file tool with no path", async () => {

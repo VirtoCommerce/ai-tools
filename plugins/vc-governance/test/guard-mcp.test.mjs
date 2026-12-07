@@ -6,7 +6,9 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { families } from "../hooks/lib/catalogue.mjs";
 import { normaliseMcp, strictestTransitionPolicy, unreadTools } from "../hooks/lib/normalise-mcp.mjs";
-import { isHostGoverned, profileIsHostGoverned } from "../hooks/lib/host.mjs";
+import { isHostGoverned, profileDir, profileIsHostGoverned } from "../hooks/lib/host.mjs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { decide } from "../hooks/lib/decide.mjs";
 import { floorPolicy } from "../hooks/lib/policy.mjs";
 import { floor } from "../hooks/lib/catalogue.mjs";
@@ -121,6 +123,22 @@ test("host coexistence (G14): a host profile changes no guard — the canary and
   assert.match(nav.out.hookSpecificOutput.permissionDecisionReason, /stands\.off-limits\.browser/);
   const merge = await runHook("guard-mcp.mjs", { tool_name: "mcp__host-code__merge_pull_request", tool_input: { owner: "o", repo: "r", pullNumber: 1 }, session_id: "s-host-3", cwd: project }, env);
   assert.equal(merge.out.hookSpecificOutput.permissionDecision, "deny");
+});
+
+test("the profile is read where vc-init writes it: VC_FIX_HOME, else the project (one resolver, host.mjs)", async () => {
+  // The project has no env file; the off-limits stand is known only from the profile under VC_FIX_HOME.
+  const project = world.project({ enforce: true });
+  const fixHome = join(world.root, `fix-home-${Date.now()}`);
+  mkdirSync(fixHome, { recursive: true });
+  writeFileSync(join(fixHome, "project-profile.json"), JSON.stringify({ test: { environments: { prod: { backUrl: "https://hidden-prod.example.org/" } } } }));
+  const input = (n) => ({ tool_name: "WebFetch", tool_input: { url: "https://hidden-prod.example.org/api", prompt: "x" }, session_id: `s-fixhome-${n}`, cwd: project });
+  const without = await runHook("guard-mcp.mjs", input(1), world.env(project));
+  assert.equal(without.stdout, "", "no profile in the project: the host is unknown");
+  const withHome = await runHook("guard-mcp.mjs", input(2), { ...world.env(project), VC_FIX_HOME: fixHome });
+  assert.equal(withHome.out?.hookSpecificOutput?.permissionDecision, "deny", withHome.stdout);
+  assert.match(withHome.out.hookSpecificOutput.permissionDecisionReason, /stands\.off-limits\.request/);
+  assert.equal(profileDir(project, { VC_FIX_HOME: fixHome }), fixHome);
+  assert.equal(profileDir(project, {}), project);
 });
 
 test("isHostGoverned reads the profile the way vc-init does", () => {

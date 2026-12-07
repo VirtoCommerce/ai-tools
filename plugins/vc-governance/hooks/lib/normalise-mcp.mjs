@@ -23,7 +23,7 @@
 import { families, familyForTool, floor, mcpToolBase } from "./catalogue.mjs";
 import { COMMIT_SCAN_MAX_BYTES } from "./budgets.mjs";
 import { classifyBranch, repoAccess as repoAccessOf } from "./branches.mjs";
-import { classifyHost, environmentTable, hostOf } from "./hosts.mjs";
+import { UNKNOWN as UNKNOWN_ACCESS, classifyHost, environmentTable, hostOf } from "./hosts.mjs";
 import { readProfile } from "./host.mjs";
 import { loadSchema } from "./policy.mjs";
 import { scanFields, secretKinds } from "./secrets.mjs";
@@ -282,7 +282,7 @@ function transition(tool, tracker, ctx) {
   const fromPolicy = ctx.policy && ctx.policy.tracker ? ctx.policy.tracker.transitionPolicy : undefined;
   let fromProfile;
   if (tracker === "azure") {
-    const prof = ctx.profile !== undefined ? ctx.profile : readProfile(ctx.projectDir);
+    const prof = ctx.profile !== undefined ? ctx.profile : readProfile(ctx.projectDir, ctx.env || process.env);
     fromProfile = prof && prof.tracker && prof.tracker.azure ? prof.tracker.azure.transitionPolicy : undefined;
   }
   return { type: "tracker.transition", tool, tracker, transitionPolicy: strictestTransitionPolicy(fromPolicy, fromProfile) };
@@ -290,13 +290,16 @@ function transition(tool, tracker, ctx) {
 
 /** The host table, built once per hook run. */
 function hostTable(ctx) {
-  if (!ctx._hostTable) ctx._hostTable = ctx.hostTable || environmentTable({ policy: ctx.policy, projectDir: ctx.projectDir });
+  if (!ctx._hostTable) ctx._hostTable = ctx.hostTable || environmentTable({ policy: ctx.policy, projectDir: ctx.projectDir, env: ctx.env || process.env });
   return ctx._hostTable;
 }
 
 /** A navigation target's host, or null for a value that is not a web address (`back`, `about:blank`, `data:`). */
 export function navigationHost(value) {
-  const s = str(value);
+  let s = str(value);
+  if (!s) return null;
+  // view-source: shows the page it wraps, so it is that page's host (hostOf unwraps it as well)
+  for (let n = 0; n < 4 && /^view-source:/i.test(s); n++) s = s.replace(/^view-source:/i, "").trim();
   if (!s) return null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^https?:/i.test(s) && !/^[a-z0-9.-]+:\d+/i.test(s)) {
     // ws:, wss: and ftp: still name a host; about:, data:, file:, chrome:, javascript: do not.
@@ -307,6 +310,55 @@ export function navigationHost(value) {
 }
 
 const URL_KEYS = ["url", "uri", "href"];
+const CODE_KEYS = ["code", "function", "script", "expression", "text"];
+const URL_IN_TEXT = /\b(?:view-source:)?(?:https?|wss?|ftp):[^\s'"`<>)]+/gi;
+
+/** Off-limits hosts of the table (the script check names them as plain text too). */
+function offLimitsHosts(table) {
+  const out = [];
+  if (table) for (const [host, row] of table) if (row.access === "off-limits") out.push(host);
+  return out;
+}
+
+/**
+ * Browser-family intents (G12). One reader for every navigation tool: the target is the input's url. A batch tool
+ * (tools.json `batchTools`) is read action by action (`actions[].input`, the action's own tool name deciding
+ * whether it is a script). A script tool (`scriptTools`) cannot be followed: every URL in its code and every
+ * off-limits host it names as text become `browser.open` intents; code that names none, while an off-limits stand
+ * exists, is `unreadable` (ask, stands.browser-script-unread) — the conservative reading of a call this guard
+ * cannot see through.
+ */
+function browserIntents(tool, input, ctx, fam, depth) {
+  const scripts = new Set(fam.scriptTools || []);
+  const batches = new Set(fam.batchTools || []);
+  const out = [];
+  const open = (host) => out.push({ type: "browser.open", tool, host, hostAccess: classifyHost(host, hostTable(ctx)) });
+  if (batches.has(tool) && depth < 3) {
+    const actions = Array.isArray(input.actions) ? input.actions : [];
+    for (const a of actions) {
+      if (!a || typeof a !== "object") continue;
+      const name = typeof a.name === "string" ? mcpToolBase(a.name) ?? a.name : "";
+      const inner = a.input && typeof a.input === "object" ? a.input : a;
+      out.push(...browserIntents(name, inner, ctx, fam, depth + 1).map((i) => ({ ...i, tool, action: name || null })));
+    }
+    return out;
+  }
+  const host = navigationHost(first(input, URL_KEYS));
+  if (host) open(host); // a tab switch, back/forward, about:blank — nothing to check
+  if (scripts.has(tool)) {
+    const code = CODE_KEYS.map((k) => (typeof input[k] === "string" ? input[k] : "")).join("\n");
+    const seen = new Set(host ? [host] : []);
+    for (const m of code.matchAll(URL_IN_TEXT)) {
+      const h = hostOf(m[0]);
+      if (h && !seen.has(h)) seen.add(h), open(h);
+    }
+    const lower = code.toLowerCase();
+    const off = offLimitsHosts(hostTable(ctx));
+    for (const h of off) if (!seen.has(h) && lower.includes(h)) seen.add(h), open(h);
+    if (!seen.size && off.length && code.trim()) out.push({ type: "browser.open", tool, host: null, hostAccess: UNKNOWN_ACCESS, unreadable: true });
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -340,13 +392,7 @@ export function normaliseMcp(toolName, toolInput, ctx = {}) {
   }
 
   const base = mcpToolBase(toolName);
-  if (family === "browser") {
-    // One reader for every navigation tool tools.json lists (G12): the target is the input's url.
-    const url = first(input, URL_KEYS);
-    const host = navigationHost(url);
-    if (!host) return { family, intents: [], hits: [] }; // a tab switch, back/forward, about:blank — nothing to check
-    return { family, intents: [{ type: "browser.open", tool: base, host, hostAccess: classifyHost(host, hostTable(ctx)) }], hits: [] };
-  }
+  if (family === "browser") return { family, intents: browserIntents(base, input, ctx, families().browser, 0), hits: [] };
 
   const table = TOOL_TABLES[family];
   const reader = table && table[base];

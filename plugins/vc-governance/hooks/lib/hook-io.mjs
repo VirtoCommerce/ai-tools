@@ -19,7 +19,16 @@ export const PRINTED_DECISIONS = Object.freeze(["deny", "ask"]);
 
 /** The fail-closed reason (architecture §Hook I/O); `cls` is a short error class, never a value. */
 export function failClosedReason(cls) {
-  return `vc-governance could not check this call (${cls}) — it is blocked; run governance-check`;
+  return `vc-governance could not check this call (${cls}) — it is blocked; ${remedyFor(cls)}`;
+}
+
+/** What the person does about a fail-closed class (each a short class, never a value). */
+export function remedyFor(cls) {
+  const c = String(cls);
+  if (c === "stdin-too-large") return "split the call into smaller ones";
+  if (c === "parse-error") return "write the command more simply (one command per call, no dynamic command names)";
+  if (/^(guard-load|ERR_MODULE_NOT_FOUND|ERR_IMPORT)/i.test(c)) return "the plugin install is damaged — update or reinstall vc-governance, then run governance-check";
+  return "run /vc-governance:governance-check";
 }
 
 function sleepMs(ms) {

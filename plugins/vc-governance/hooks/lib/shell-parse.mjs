@@ -292,6 +292,7 @@ class Parser {
       // process substitution <( … ) / >( … ) — the inner commands run
       this.i++;
       cmd.subs.push(this.parseList(")"));
+      cmd.procSub = true; // `source <(…)` reads the substitution's output as its script
       return;
     }
     while (this.peek() === " " || this.peek() === "\t") this.i++;
@@ -1005,7 +1006,12 @@ function parseByKind(text, kind, depth) {
 // Evaluation: the tree → flat commands, with cwd hints, variables, aliases and wrappers resolved.
 
 const BASH_RESERVED = new Set(["!", "{", "}", "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "for", "case", "esac", "in", "function", "time", "coproc", "select", "[[", "]]"]);
-const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "fish", "busybox"]);
+const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "fish", "csh", "tcsh", "rbash", "yash", "posh"]);
+// wrappers whose own grammar is not read here (positional masks, priorities, container / namespace / host targets):
+// the command they run is not readable, its words are — a git / gh word asks
+const OPAQUE_RUNNERS = new Set(
+  "ssh parallel sem taskset chrt numactl unshare nsenter fakeroot firejail bwrap systemd-run proxychains proxychains4 torsocks tsocks dbus-run-session catchsegv valgrind faketime cpulimit trickle sg docker podman nerdctl kubectl".split(" "),
+);
 const PWSH = new Set(["pwsh", "powershell", "pwsh-preview"]);
 
 class Scope {
@@ -1054,10 +1060,12 @@ class Evaluator {
 
   run(items, scope, kind) {
     let pipeline = false;
+    let piped = null; // the literal text the previous pipeline element writes (echo / printf of literal words)
     for (let k = 0; k < items.length; k++) {
       const it = items[k];
       if (it.type === "sep") {
         pipeline = it.op === "|";
+        if (!pipeline) piped = null;
         continue;
       }
       const nextIsPipe = items[k + 1] && items[k + 1].type === "sep" && items[k + 1].op === "|";
@@ -1065,16 +1073,21 @@ class Evaluator {
       const sc = pipeline || nextIsPipe ? new Scope(scope) : scope;
       if (it.type === "sub") {
         this.run(it.items, new Scope(scope), kind);
+        piped = null;
         continue;
       }
-      this.command(it, sc, kind, { pipedInto: pipeline });
+      this.command(it, sc, kind, { pipedInto: pipeline, pipedText: pipeline ? piped : null });
+      piped = kind === "bash" ? literalOutput(it) : null;
       pipeline = false;
     }
   }
 
-  command(it, scope, kind, { pipedInto } = {}) {
+  command(it, scope, kind, { pipedInto, pipedText = null } = {}) {
     // substitutions inside the words run first, in a subshell of the current scope
+    const before = this.out.length;
     for (const sub of it.subs) this.run(sub, new Scope(scope), kind);
+    // what the substitutions run, as text: what `source <(…)` would read is unknown, but its words are not
+    const subText = this.out.slice(before).map((c) => [...c.via, ...c.argv].join(" ")).join(" ; ");
 
     const argv = [];
     const dyn = [];
@@ -1119,13 +1132,16 @@ class Evaluator {
       via: [],
       appended: false,
       pipedInto,
+      pipedText,
+      procSub: Boolean(it.procSub),
+      subText,
       quotedName: it.words[i] ? it.words[i].quoted : false,
       call: it.call,
       quoted: quoted.slice(i),
     });
   }
 
-  emit({ argv, dyn, glob, env, scope, kind, redirects = [], heredocs = [], via = [], appended = false, dynamicName = false, herestring, quoted }) {
+  emit({ argv, dyn, glob, env, scope, kind, redirects = [], heredocs = [], via = [], appended = false, dynamicName = false, herestring, quoted, opaque = null }) {
     // a redirection target written with a variable set earlier on the line resolves like an argument does
     redirects = redirects.map((r) => {
       if (!r.word) return r;
@@ -1148,6 +1164,7 @@ class Evaluator {
       via,
       appended,
       dynamicName,
+      opaque,
     });
   }
 
@@ -1405,6 +1422,161 @@ class Evaluator {
       if (!found) this.emit({ ...o, argv, dyn, glob });
       return;
     }
+    if (name === "busybox") {
+      // busybox <applet> args…: the applet is the command
+      let k = 0;
+      while (k < rest.length && rest[k].startsWith("-") && !rdyn[k]) k++;
+      if (k >= rest.length) return;
+      return again(rest.slice(k), rdyn.slice(k), rglob.slice(k));
+    }
+    if (name === "script") {
+      // util-linux: script [opts] -c|--command CMD [file]; BSD: script [opts] [file [command …]]
+      const valueShort = "EIOBTmo";
+      const valueLong = ["--echo", "--log-in", "--log-out", "--log-io", "--log-timing", "--logging-format", "--output-limit"];
+      const pos = [];
+      for (let k = 0; k < rest.length; k++) {
+        const a = rest[k];
+        let cmdText = null;
+        let cmdK = -1;
+        if (a === "--command" || a.startsWith("--command=")) {
+          cmdK = a === "--command" ? k + 1 : k;
+          cmdText = a === "--command" ? rest[k + 1] : a.slice(10);
+        } else if (/^-[^-]/.test(a) && !rdyn[k]) {
+          for (let j = 1; j < a.length; j++) {
+            if (a[j] === "c") {
+              cmdK = j < a.length - 1 ? k : k + 1;
+              cmdText = j < a.length - 1 ? a.slice(j + 1) : rest[k + 1];
+              break;
+            }
+            if (valueShort.includes(a[j])) {
+              if (j === a.length - 1) k++;
+              break;
+            }
+            if (a[j] === "t" && j === a.length - 1 && /^\d+(\.\d+)?$/.test(rest[k + 1] || "")) k++; // BSD -t <time>
+          }
+        } else if (valueLong.includes(a)) {
+          k++;
+          continue;
+        } else if (!a.startsWith("-") || rdyn[k]) {
+          pos.push(k);
+          if (pos.length === 2) break; // BSD: file, then the command and ITS options
+          continue;
+        }
+        if (cmdText !== undefined && cmdText !== null) {
+          if (rdyn[cmdK]) return this.emit({ ...o, argv, dyn, glob, dynamicName: true });
+          return this.nested(cmdText, "bash", scope, name);
+        }
+      }
+      if (pos.length >= 2) return again(rest.slice(pos[1]), rdyn.slice(pos[1]), rglob.slice(pos[1]));
+      this.emit({ ...o, argv, dyn, glob });
+      return;
+    }
+    if ((name === "su" || name === "runuser") && kind !== "pwsh") {
+      // su [opts] [-] [user [args]]: -c|--command|--session-command CMD runs CMD in the user's shell;
+      // runuser -u USER [--] CMD args… runs CMD directly
+      const valueShort = "gGsw";
+      const valueLong = ["--group", "--supp-group", "--shell", "--whitelist-environment"];
+      let user = false;
+      for (let k = 0; k < rest.length; k++) {
+        const a = rest[k];
+        if (a === "--command" || a === "--session-command" || /^--(session-)?command=/.test(a)) {
+          const k2 = a.includes("=") ? k : k + 1;
+          const text = a.includes("=") ? a.slice(a.indexOf("=") + 1) : rest[k + 1];
+          if (text == null) break;
+          if (rdyn[k2]) return this.emit({ ...o, argv, dyn, glob, dynamicName: true });
+          return this.nested(text, "bash", scope, name);
+        }
+        if (name === "runuser" && (a === "-u" || a === "--user" || a.startsWith("--user="))) {
+          user = true;
+          if (!a.includes("=")) k++;
+          continue;
+        }
+        if (name === "runuser" && user && a === "--") return again(rest.slice(k + 1), rdyn.slice(k + 1), rglob.slice(k + 1));
+        if (/^-[^-]/.test(a) && !rdyn[k]) {
+          for (let j = 1; j < a.length; j++) {
+            if (a[j] === "c") {
+              const glued = j < a.length - 1;
+              const text = glued ? a.slice(j + 1) : rest[k + 1];
+              if (text == null) break;
+              if (rdyn[glued ? k : k + 1]) return this.emit({ ...o, argv, dyn, glob, dynamicName: true });
+              return this.nested(text, "bash", scope, name);
+            }
+            if (name === "runuser" && a[j] === "u") {
+              user = true;
+              if (j === a.length - 1) k++;
+              break;
+            }
+            if (valueShort.includes(a[j])) {
+              if (j === a.length - 1) k++;
+              break;
+            }
+          }
+          continue;
+        }
+        if (valueLong.includes(a)) {
+          k++;
+          continue;
+        }
+        if (name === "runuser" && user && !a.startsWith("-")) return again(rest.slice(k), rdyn.slice(k), rglob.slice(k));
+      }
+      // no command: the user's shell reads stdin
+      if (o.herestring != null) return this.nested(o.herestring, "bash", scope, name);
+      const hd = (o.heredocs || []).find((h) => h.body);
+      if (hd) return this.nested(hd.body, "bash", scope, name);
+      if (o.pipedText != null) return this.nested(o.pipedText, "bash", scope, name);
+      this.emit({ ...o, argv, dyn, glob, dynamicName: o.pipedInto === true });
+      return;
+    }
+    if (name === "chroot") {
+      // chroot [opts] NEWROOT [command [args]]: the command runs under another root (its cwd is not this one)
+      let k = 0;
+      while (k < rest.length && rest[k].startsWith("-") && !rdyn[k]) {
+        if (rest[k] === "--") {
+          k++;
+          break;
+        }
+        k += ["--userspec", "--groups"].includes(rest[k]) ? 2 : 1;
+      }
+      k++; // NEWROOT
+      if (k >= rest.length) {
+        this.emit({ ...o, argv, dyn, glob });
+        return;
+      }
+      const sc = new Scope(scope);
+      sc.cwdDynamic = true;
+      return again(rest.slice(k), rdyn.slice(k), rglob.slice(k), { scope: sc });
+    }
+    if ((name === "source" || name === ".") && kind === "bash") {
+      const file = rest[0];
+      const stdin = file !== undefined && !rdyn[0] && /^\/(dev\/stdin|dev\/fd\/0|proc\/self\/fd\/0)$/.test(file);
+      if (stdin) {
+        if (o.herestring != null) return this.nested(o.herestring, "bash", scope, name);
+        const hd = (o.heredocs || []).find((h) => h.body);
+        if (hd) return this.nested(hd.body, "bash", scope, name);
+        if (o.pipedText != null) return this.nested(o.pipedText, "bash", scope, name);
+        this.emit({ ...o, argv, dyn, glob, dynamicName: o.pipedInto === true });
+        return;
+      }
+      // a process substitution or a file named by a variable: the script is not readable here; its words may be
+      if (file === undefined ? o.procSub : rdyn[0]) {
+        this.emit({ ...o, argv, dyn, glob, opaque: [...rest, o.subText || ""].join(" ") });
+        return;
+      }
+      this.emit({ ...o, argv, dyn, glob });
+      return;
+    }
+    if (name === "trap" && kind === "bash") {
+      // trap 'ACTION' SIGNAL…: the action runs later in this shell
+      const a = rest[0];
+      if (a === undefined || a === "-" || a === "" || (a.startsWith("-") && !rdyn[0])) return;
+      if (rdyn[0]) return this.emit({ ...o, argv, dyn, glob, dynamicName: true });
+      return this.nested(a, "bash", scope, name);
+    }
+    if (OPAQUE_RUNNERS.has(name)) {
+      // the command runs on another host, in a container, or is assembled from ::: arguments: not readable here
+      this.emit({ ...o, argv, dyn, glob, opaque: rest.join(" ") });
+      return;
+    }
     if (SHELLS.has(name)) {
       let k = 0;
       let script = null;
@@ -1439,6 +1611,12 @@ class Evaluator {
       const hd = (o.heredocs || []).find((h) => h.body);
       if (hd) {
         this.nested(hd.body, "bash", scope, name);
+        return;
+      }
+      // a literal echo / printf piped into the shell (`echo 'git push -f' | bash`, `| bash -s`) is read
+      const readsStdin = k >= rest.length || rest.slice(0, k).some((a) => /^-[a-zA-Z]*s[a-zA-Z]*$/.test(a));
+      if (o.pipedText != null && readsStdin) {
+        this.nested(o.pipedText, "bash", scope, name);
         return;
       }
       // a script file, or a pipe into the shell: not readable here
@@ -1646,6 +1824,59 @@ export function splitCommandLine(s) {
   }
   if (cur || any) out.push(cur);
   return out;
+}
+
+/**
+ * The text a pipeline element writes when it is `echo` or `printf` of literal words only (no variable, substitution,
+ * glob, redirection or here-document), else null: what `echo 'git push -f' | bash` feeds the shell. Escapes are read
+ * only where the tool reads them and only the plain ones (\n \t \\ \' \"); any other escape or a printf conversion
+ * other than `%s` / `%%` ⇒ null (the shell then reads an unknown script and the guard asks).
+ */
+function literalOutput(it) {
+  if (!it || it.type !== "cmd" || it.subs.length || it.redirects.length || it.heredocs.length || it.herestring != null || (it.assigns || []).length) return null;
+  const w = it.words;
+  if (!w.length || w.some((x) => x.dyn || x.glob || x.splat)) return null;
+  const words = w.map((x) => x.text);
+  const name = commandName(words[0]);
+  const unescape = (t) => {
+    let bad = false;
+    const out = t.replace(/\\(.)/gs, (m, ch) => {
+      if (ch === "n") return "\n";
+      if (ch === "t") return "\t";
+      if (ch === "\\" || ch === "'" || ch === '"') return ch;
+      bad = true;
+      return m;
+    });
+    return bad ? null : out;
+  };
+  if (name === "echo") {
+    let k = 1;
+    let e = false;
+    while (k < words.length && /^-[neE]+$/.test(words[k])) {
+      if (words[k].includes("e")) e = true;
+      k++;
+    }
+    const text = words.slice(k).join(" ");
+    return e ? unescape(text) : text;
+  }
+  if (name === "printf") {
+    const fmt = words[1];
+    if (fmt === undefined || fmt.startsWith("-")) return null;
+    const args = words.slice(2);
+    if (/%(?!%|s)/.test(fmt.replace(/%%/g, ""))) return null;
+    const n = (fmt.replace(/%%/g, "").match(/%s/g) || []).length;
+    if (n === 0 && args.length) return null;
+    let out = "";
+    const groups = n === 0 ? [[]] : [];
+    for (let k = 0; k < args.length; k += n) groups.push(args.slice(k, k + n));
+    if (!groups.length) groups.push([]);
+    for (const g of groups) {
+      let j = 0;
+      out += fmt.replace(/%%|%s/g, (m) => (m === "%%" ? "%" : g[j++] ?? ""));
+    }
+    return unescape(out);
+  }
+  return null;
 }
 
 function quoteForBash(t) {

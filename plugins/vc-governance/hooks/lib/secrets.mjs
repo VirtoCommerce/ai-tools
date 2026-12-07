@@ -190,7 +190,8 @@ function defaultReadFile(abs, { maxBytes }) {
  *   "staged"       a plain `git commit`                 → the staged diff
  *   "all"          `git commit -a`                      → `git diff HEAD` + untracked files read whole
  *   "paths"        `git commit <paths>`                 → `git diff HEAD -- <paths>` + untracked under <paths>
- *   "staged+paths" `git add <paths> && git commit`      → the staged diff + the "paths" reading
+ *   "staged+paths" `git add <paths> && git commit`      → the staged diff + the "paths" reading; `trackedPaths`
+ *                  (`git add -u [<paths>]`) add `git diff HEAD -- <trackedPaths>` without their untracked files
  * A repository with no commit yet reads `--cached` + the work tree instead of `HEAD`.
  *
  * @param {object} a
@@ -199,12 +200,13 @@ function defaultReadFile(abs, { maxBytes }) {
  * @param {string} a.repoDir
  * @param {"staged"|"all"|"paths"|"staged+paths"} [a.mode]
  * @param {string[]} [a.paths]
+ * @param {string[]} [a.trackedPaths]   "staged+paths" only: pathspecs whose tracked changes alone are staged
  * @param {{ maxBytes?: number, maxMs?: number }} [a.budgets]   defaults: budgets.mjs
  * @param {(abs: string, opts: { maxBytes: number }) => Buffer} [a.readFile]   untracked-file reader (stubbable)
  * @param {() => number} [a.now]
  * @returns {Promise<{ hits: {id: string, kind: string, location: string}[], tooLarge: boolean }>}
  */
-export async function scanCommit({ git, repoDir, mode = "staged", paths = [], budgets = {}, readFile = defaultReadFile, now = Date.now } = {}) {
+export async function scanCommit({ git, repoDir, mode = "staged", paths = [], trackedPaths = [], budgets = {}, readFile = defaultReadFile, now = Date.now } = {}) {
   if (typeof git !== "function") throw new TypeError("scanCommit: git runner required");
   const maxBytes = budgets.maxBytes ?? COMMIT_SCAN_MAX_BYTES;
   const maxMs = budgets.maxMs ?? COMMIT_SCAN_MAX_MS;
@@ -234,14 +236,14 @@ export async function scanCommit({ git, repoDir, mode = "staged", paths = [], bu
     }
     return toText(res, charge);
   };
-  const withPaths = (args) => (paths.length ? [...args, "--", ...paths] : args);
-  const diffAgainstHead = async () => {
+  const withPaths = (args, list = paths) => (list.length ? [...args, "--", ...list] : args);
+  const diffAgainstHead = async (list = paths) => {
     try {
-      return [await run(withPaths(GIT_ARGS.head))];
+      return [await run(withPaths(GIT_ARGS.head, list))];
     } catch (e) {
       if (isTooLargeError(e)) throw e;
       // No HEAD yet (first commit): index + work tree against nothing.
-      return [await run(withPaths(GIT_ARGS.staged)), await run(withPaths(GIT_ARGS.worktree))];
+      return [await run(withPaths(GIT_ARGS.staged, list)), await run(withPaths(GIT_ARGS.worktree, list))];
     }
   };
   const untracked = async () => {
@@ -258,7 +260,10 @@ export async function scanCommit({ git, repoDir, mode = "staged", paths = [], bu
 
   try {
     if (mode === "staged" || mode === "staged+paths") add(scanDiff(await run(GIT_ARGS.staged)));
-    if (mode === "all" || mode === "paths" || mode === "staged+paths") {
+    if (mode === "staged+paths" && trackedPaths.length) for (const d of await diffAgainstHead(trackedPaths)) add(scanDiff(d));
+    if (mode === "staged+paths" && trackedPaths.length && paths.length === 0) {
+      // `git add -u && git commit`: the tracked reading above is all
+    } else if (mode === "all" || mode === "paths" || mode === "staged+paths") {
       if (mode !== "all" && paths.length === 0) throw new TypeError(`scanCommit: mode ${mode} needs paths`);
       for (const d of await diffAgainstHead()) add(scanDiff(d));
       await untracked();

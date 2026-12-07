@@ -108,7 +108,7 @@ test("SessionStart shows the override and logs it as rule ids only, never the fi
   const project = path.join(root, "project");
   mkdirSync(gh, { recursive: true });
   mkdirSync(project, { recursive: true });
-  const id = catalogueRules().find((r) => r.mode === "enforce").id;
+  const id = catalogueRules().find((r) => !r.floor).id; // a pinned floor row (G11, canaries) is refused, not shown
   const marker = "free-text-that-must-not-be-logged";
   writeFileSync(path.join(gh, "override.json"), JSON.stringify({ note: marker, rules: { [id]: "report", [marker]: "report" } }));
   const env = { HOME: home, USERPROFILE: home, VC_GOVERNANCE_HOME: gh, CLAUDE_PROJECT_DIR: project, PATH: process.env.PATH };
@@ -178,4 +178,90 @@ test("the export CLI reads only this project's log, within the window, into the 
   assert.ok(exp.events.some((e) => e.decision === "would-deny" && e.rule === "codehost.merge"), JSON.stringify(exp.events));
   assert.equal(projectLogLines({ govHome: gh, pid: exp.project, days: 0, now: Date.now() + 1000 }).length, 0);
   rmSync(root, { recursive: true, force: true });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Permission-boundary and doctor derivations the README states
+
+test("apply-permissions only adds: the operator's rules keep their order, nothing is removed or duplicated", async () => {
+  const { mergeDenyRules, main } = await import("../scripts/apply-permissions.mjs");
+  const mine = ["Bash(rm -rf:*)", "mcp__github__merge_pull_request"];
+  const r = mergeDenyRules({ model: "x", permissions: { allow: ["Read"], deny: mine } }, ["mcp__github__merge_pull_request", "Bash(gh pr merge:*)"]);
+  assert.deepEqual(r.settings.permissions.deny, [...mine, "Bash(gh pr merge:*)"]);
+  assert.deepEqual(r.added, ["Bash(gh pr merge:*)"]);
+  assert.deepEqual(r.settings.permissions.allow, ["Read"]);
+  assert.equal(r.settings.model, "x");
+  assert.throws(() => mergeDenyRules({ permissions: { deny: "x" } }, ["a"]), /not a list/);
+  // the CLI on a temp project: --check writes nothing and exits 1; a run writes; a second run adds nothing
+  const dir = mkdtempSync(path.join(os.tmpdir(), "vcg-perm-"));
+  try {
+    const file = path.join(dir, ".claude", "settings.local.json");
+    mkdirSync(path.dirname(file));
+    writeFileSync(file, JSON.stringify({ permissions: { deny: mine } }));
+    const env = { HOME: dir };
+    const quiet = { log: () => {}, error: () => {} };
+    const orig = { log: console.log, error: console.error };
+    Object.assign(console, quiet);
+    try {
+      assert.equal(main(["--check", "--project-dir", dir], env), 1);
+      assert.deepEqual(JSON.parse(readFileSync(file, "utf8")).permissions.deny, mine, "--check writes nothing");
+      assert.equal(main(["--project-dir", dir], env), 0);
+      const after = JSON.parse(readFileSync(file, "utf8")).permissions.deny;
+      assert.deepEqual(after.slice(0, mine.length), mine);
+      assert.equal(new Set(after).size, after.length);
+      assert.equal(main(["--check", "--project-dir", dir], env), 0, "nothing missing after the run");
+      assert.equal(main(["--bogus"], env), 2);
+    } finally {
+      Object.assign(console, orig);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the doctor: two installed copies fail; another marketplace's SessionStart hook warns (G14, G17)", async () => {
+  const { installedCopies, otherInjectors } = await import("../scripts/governance-check.mjs");
+  const dir = mkdtempSync(path.join(os.tmpdir(), "vcg-copies-"));
+  try {
+    const plugins = path.join(dir, ".claude", "plugins");
+    const hooked = path.join(dir, "acme");
+    const plain = path.join(dir, "plain");
+    mkdirSync(path.join(hooked, "hooks"), { recursive: true });
+    mkdirSync(path.join(plain, "hooks"), { recursive: true });
+    mkdirSync(plugins, { recursive: true });
+    writeFileSync(path.join(hooked, "hooks", "hooks.json"), JSON.stringify({ hooks: { SubagentStart: [] } }));
+    writeFileSync(path.join(plain, "hooks", "hooks.json"), JSON.stringify({ hooks: { PreToolUse: [] } }));
+    const reg = {
+      version: 2,
+      plugins: {
+        "vc-governance@ai-tools": [{ installPath: plain }],
+        "vc-governance@ai-tools-pilot": [{ installPath: plain }],
+        "acme-rules@acme": [{ scope: "user", installPath: hooked }],
+        "vc-fix@ai-tools": [{ installPath: hooked }],
+        "other@acme": [{ installPath: plain }],
+      },
+    };
+    writeFileSync(path.join(plugins, "installed_plugins.json"), JSON.stringify(reg));
+    assert.deepEqual(installedCopies(dir, {}).marketplaces, ["ai-tools", "ai-tools-pilot"]);
+    assert.deepEqual(otherInjectors(dir, {}, ["ai-tools", "ai-tools-pilot"]), ["acme-rules@acme"], "own marketplaces and hook-less plugins are skipped");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the pilot tree: vc-governance only, no dependencies, and --check finds a damaged tree", async () => {
+  const { buildTree, checkTree, pilotPluginJson } = await import("../scripts/pilot-branch.mjs");
+  assert.equal(pilotPluginJson({ name: "vc-governance", version: "0.1.0", dependencies: [{ name: "vc-secrets" }] }).dependencies, undefined);
+  const dir = mkdtempSync(path.join(os.tmpdir(), "vcg-pilot-"));
+  try {
+    buildTree(dir);
+    const mkt = JSON.parse(readFileSync(path.join(dir, ".claude-plugin", "marketplace.json"), "utf8"));
+    assert.deepEqual(mkt.plugins.map((p) => p.name), ["vc-governance"]);
+    assert.equal(JSON.parse(readFileSync(path.join(dir, "plugins", "vc-governance", ".claude-plugin", "plugin.json"), "utf8")).dependencies, undefined);
+    assert.equal(checkTree(dir).ok, true);
+    writeFileSync(path.join(dir, "plugins", "vc-governance", "hooks", "hooks.json"), "{}");
+    assert.equal(checkTree(dir).ok, false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

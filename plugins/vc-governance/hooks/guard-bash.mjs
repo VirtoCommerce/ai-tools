@@ -44,10 +44,44 @@ export const TRIGGER = new RegExp(
   "i",
 );
 
-/** The trigger test: on the raw line and on the line with quotes and escape characters removed. */
+/**
+ * A command NAME the line assembles at run time (spec G4: a form it cannot classify asks): the command-word position
+ * of a simple command — the start of the line or of a list / pipeline / group / substitution element, after keywords
+ * and env assignments — holds a parameter expansion, a substitution or a backtick (`G=gi; ${G}t push`, `g${X}it`,
+ * `$(printf git) push`); a wrapper that runs its argument vector has one in any later word of its element
+ * (`sudo -u x $G push`); or PowerShell calls / dot-sources an expression (`& ('g'+'it')`, `. $x`). Only those
+ * positions count: `ls $HOME` stays on the fast path. The parser then resolves the name or, when it cannot, the
+ * normaliser asks. A linear scan, not a regular expression: a nested-quantifier pattern backtracks exponentially on a
+ * long line, and the fast path must stay fast.
+ */
+const HEAD_SKIP = new Set("then do else elif if while until ! { ( time".split(" "));
+const HEAD_WRAPPERS = new Set(
+  "exec command builtin env sudo doas nohup nice ionice setsid stdbuf xargs timeout gtimeout watch chronic unbuffer strace ltrace runuser chroot busybox flock script su parallel ssh".split(" "),
+);
+const PWSH_CALL = /(?:^|[;|({\n\r\s]|&&)[&.]\s*[($'"]/;
+const ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*\+?=/;
+const isDyn = (t) => t.includes("$") || t.includes("`");
+
+export function dynamicHead(command) {
+  const s = String(command);
+  if (!s.includes("$") && !s.includes("`") && !s.includes("(")) return false;
+  if (PWSH_CALL.test(s)) return true;
+  for (const seg of s.split(/[;&|({\n\r]/)) {
+    const toks = seg.split(/[ \t]+/).filter(Boolean);
+    let k = 0;
+    while (k < toks.length && (HEAD_SKIP.has(toks[k]) || ASSIGN.test(toks[k]))) k++;
+    if (k >= toks.length) continue;
+    if (isDyn(toks[k])) return true;
+    const name = toks[k].replace(/^.*[\\/]/, "").replace(/^["'\\]+|["']+$/g, "").toLowerCase();
+    if (HEAD_WRAPPERS.has(name) && toks.slice(k + 1).some(isDyn)) return true;
+  }
+  return false;
+}
+
+/** The trigger test: on the raw line and on the line with quotes and escape characters removed; or a dynamic name. */
 export function hasTrigger(command) {
   const s = String(command);
-  return TRIGGER.test(s) || TRIGGER.test(s.replace(/[\\`^'"]/g, ""));
+  return TRIGGER.test(s) || TRIGGER.test(s.replace(/[\\`^'"]/g, "")) || dynamicHead(s);
 }
 
 const DENY = (cls) =>
@@ -55,7 +89,10 @@ const DENY = (cls) =>
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
       permissionDecision: "deny",
-      permissionDecisionReason: `vc-governance could not check this call (${cls}) — it is blocked; run governance-check`,
+      // same text as hook-io.mjs failClosedReason (this file imports nothing before the fast path)
+      permissionDecisionReason: `vc-governance could not check this call (${cls}) — it is blocked; ${
+        cls === "guard-load" ? "the plugin install is damaged — update or reinstall vc-governance, then run governance-check" : "run /vc-governance:governance-check"
+      }`,
     },
   }) + "\n";
 
@@ -79,7 +116,7 @@ async function main(raw) {
     return denyAndExit("guard-load");
   }
   try {
-    await lib.run({ raw, triggerRe: TRIGGER });
+    await lib.run({ raw, triggerRe: TRIGGER, dynamicHead });
   } catch {
     denyAndExit("guard-error");
   }

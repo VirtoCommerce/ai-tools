@@ -5,7 +5,7 @@
  *   1. the effective policy's `environments` block (`access` + `hosts`);
  *   2. the project's own env files, `<projectDir>/.env.<env>`: an env with `ENV_RISK=production` (or the
  *      `ENV_RISK_<ENV>=production` pin, in its file or in `.env.local`), or whose name looks like production, is
- *      off-limits; an env that `project-profile.json` marks `test.environments.<env>.writable: true` is `test`;
+ *      off-limits; an env that `project-profile.json` (host.mjs profileDir: `VC_FIX_HOME`, else the project) marks `test.environments.<env>.writable: true` is `test`;
  *      any other env the project knows is `read-mostly`.
  *   3. nothing names the host ⇒ `unknown` (the floor holds no hosts).
  * An env's hosts are the hostnames of its URL variables (keys matching /(^|_)URL(_|$)/, http/https only) plus the
@@ -20,6 +20,7 @@
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { PROFILE_FILE, profileDir, readProfile as readSharedProfile } from "./host.mjs";
 
 /** Access levels from the laxest to the strictest. The policy schema's `access` enum holds the same three. */
 export const ACCESS_LEVELS = Object.freeze(["test", "read-mostly", "off-limits"]);
@@ -47,7 +48,6 @@ export const looksProduction = (env) => /(^|_)(prod|production|prd|live)\d*(_|$)
 const NOT_AN_ENV = new Set(["local", "defaults", "backup", "master"]);
 const ENV_FILE_RE = /^\.env\.([a-z0-9_]+)$/;
 const URL_KEY_RE = /(^|_)URL(_|$)/;
-const PROFILE_FILE = "project-profile.json";
 
 /** A minimal dotenv reader: `KEY=VALUE` lines, optional `export`, quotes stripped, `#` comments skipped. */
 export function parseEnvText(text) {
@@ -64,13 +64,33 @@ export function parseEnvText(text) {
   return out;
 }
 
-/** The lowercased hostname of a URL or a bare host (`host`, `host:port`); null when it is neither. */
+/** The canonical form of a parsed hostname: lowercased, IPv6 brackets and ONE trailing root dot dropped. */
+function canonicalHost(h) {
+  if (typeof h !== "string" || !h) return null;
+  const s = h.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  return s || null;
+}
+
+const VIEW_SOURCE = /^\s*view-source:/i;
+const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const HOST_PORT = /^[a-z0-9.-]+:\d+(?:[/?#]|$)/i;
+
+/**
+ * The canonical hostname of a URL or a bare host (`host`, `host:port`); null when it is neither.
+ * Every spelling a browser or an HTTP client sends to the same host gives the same answer (review finding, G12):
+ * `view-source:` is unwrapped; a value with a scheme is parsed by WHATWG `new URL()` as it stands, so
+ * `https:host`, `https:\\host` and `HTTPS://Host` are the host a browser opens; a trailing root dot
+ * (`host.`) is dropped; a bare `host[:port][/path]` is read as http. A value whose scheme names no host (about:,
+ * data:, mailto:, file:///) is null.
+ */
 export function hostOf(value) {
   if (typeof value !== "string" || !value.trim()) return null;
-  const s = value.trim();
+  let s = value.trim();
+  for (let n = 0; n < 4 && VIEW_SOURCE.test(s); n++) s = s.replace(VIEW_SOURCE, "").trim();
+  if (!s) return null;
   try {
-    const u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `http://${s}`);
-    return u.hostname ? u.hostname.toLowerCase().replace(/^\[|\]$/g, "") : null;
+    const u = new URL(SCHEME.test(s) && !HOST_PORT.test(s) ? s : `http://${s}`);
+    return canonicalHost(u.hostname);
   } catch {
     return null;
   }
@@ -84,7 +104,8 @@ export function urlHosts(vars) {
     if (!URL_KEY_RE.test(k) || typeof v !== "string") continue;
     try {
       const u = new URL(v.trim());
-      if (u.protocol === "http:" || u.protocol === "https:") hosts.add(u.hostname.toLowerCase());
+      const h = canonicalHost(u.hostname);
+      if ((u.protocol === "http:" || u.protocol === "https:") && h) hosts.add(h);
     } catch {
       /* not a URL */
     }
@@ -119,7 +140,13 @@ function riskSaysProduction(text, key) {
   return typeof text === "string" && new RegExp(`^\\s*(?:export\\s+)?${key}\\s*=\\s*["']?production["']?\\s*(?:#.*)?$`, "im").test(text);
 }
 
-function readProfile(reader) {
+/**
+ * The profile through the shared resolver (host.mjs profileDir: `VC_FIX_HOME`, else the project directory). When
+ * the profile lives in the project directory it is read through `reader`, so an injected reader (tests) sees it.
+ */
+function readProfileFor(projectDir, reader, env) {
+  const dir = profileDir(projectDir, env);
+  if (dir && projectDir && path.resolve(dir) !== path.resolve(projectDir)) return readSharedProfile(projectDir, env);
   const text = reader.read(PROFILE_FILE);
   if (!text) return null;
   try {
@@ -133,8 +160,8 @@ function readProfile(reader) {
  * The built-in derivation (G12 sources 2): `{ <env>: { access, hosts: string[], source } }` from the project's env
  * files and `project-profile.json` (`test.environments.<env>.writable`, `.backUrl`).
  */
-export function deriveEnvironments({ projectDir, reader = dirReader(projectDir), profile } = {}) {
-  const prof = profile === undefined ? readProfile(reader) : profile;
+export function deriveEnvironments({ projectDir, reader = dirReader(projectDir), profile, env = process.env } = {}) {
+  const prof = profile === undefined ? readProfileFor(projectDir, reader, env) : profile;
   const profEnvs = (prof && prof.test && typeof prof.test.environments === "object" && prof.test.environments) || {};
   const localText = reader.read(".env.local");
   const out = {};
@@ -175,8 +202,8 @@ export function deriveEnvironments({ projectDir, reader = dirReader(projectDir),
  * Every host any source names → `{ access, envs: [{ env, access, source }] }`, the strictest access winning.
  * `policy` is the EFFECTIVE policy (policy.mjs `effectiveContext().policy`); its `environments` may be absent.
  */
-export function environmentTable({ policy, projectDir, reader = dirReader(projectDir), profile } = {}) {
-  const derived = deriveEnvironments({ projectDir, reader, profile });
+export function environmentTable({ policy, projectDir, reader = dirReader(projectDir), profile, env = process.env } = {}) {
+  const derived = deriveEnvironments({ projectDir, reader, profile, env });
   const envs = {};
   for (const [env, d] of Object.entries(derived)) envs[env] = { access: d.access, hosts: new Set(d.hosts), sources: [d.source] };
   const pol = (policy && policy.environments) || {};

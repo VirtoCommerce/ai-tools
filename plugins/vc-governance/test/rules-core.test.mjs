@@ -159,7 +159,7 @@ test("inject-rules applies the cached policy, names a failed fetch and the overr
     const policy = JSON.parse(readFileSync(path.join(HERE, "fixtures", "policies", "virto-draft.json"), "utf8"));
     policy.git.protectedBranches = ["release-candidate/*"];
     writeCache(sb.env.VC_GOVERNANCE_HOME, cacheKey(pointer.url, pointer.ref, pointer.path), policy, { commit: "a".repeat(40), fetchedAt: new Date().toISOString() });
-    writeFileSync(path.join(sb.env.VC_GOVERNANCE_HOME, "override.json"), JSON.stringify({ rules: { "files.tracked": "report" } }));
+    writeFileSync(path.join(sb.env.VC_GOVERNANCE_HOME, "override.json"), JSON.stringify({ rules: { "git.push.other-branch": "report" } }));
     const r = await runHook("session", input("SessionStart", sb.proj), sb.env);
     assert.equal(r.code, 0, r.err);
     const o = JSON.parse(r.out);
@@ -167,8 +167,8 @@ test("inject-rules applies the cached policy, names a failed fetch and the overr
     assert.match(ctx, /`release-candidate\/\*`/);
     assert.match(ctx, /`judge\/\*`/);
     assert.match(ctx, /policy fetch: no-vc-secrets/, "no launcher in the sandbox: the fetch status is stated");
-    assert.match(ctx, /override sets `files\.tracked` to report/);
-    assert.match(o.systemMessage, /local override: files\.tracked/);
+    assert.match(ctx, /override sets `git\.push\.other-branch` to report/);
+    assert.match(o.systemMessage, /local override: git\.push\.other-branch/);
     assert.match(o.systemMessage, /no-vc-secrets/);
   } finally {
     sb.cleanup();

@@ -31,7 +31,7 @@ import {
   NODE_MIN_MAJOR,
   ONFAILURE_MIN_CLAUDE_VERSION,
 } from "../hooks/lib/budgets.mjs";
-import { PLUGIN_ROOT, families, mcpToolBase, rules as catalogueRules, ruleById, floor as loadFloor } from "../hooks/lib/catalogue.mjs";
+import { PLUGIN_ROOT, families, mcpToolBase, rules as catalogueRules, ruleById, floor as loadFloor, validateRules } from "../hooks/lib/catalogue.mjs";
 import { checkDeclaration, userDeclarationFile } from "../hooks/lib/fetch-launch.mjs";
 import { isHostGoverned } from "../hooks/lib/host.mjs";
 import { environmentTable } from "../hooks/lib/hosts.mjs";
@@ -43,6 +43,7 @@ import { scanText } from "../hooks/lib/secrets.mjs";
 import { CRASH_ENV, CRASH_EXIT_CODE, CRASH_FILE } from "../hooks/lib/selftest-crash.mjs";
 import { HOOKS_JSON, renderHooks } from "./gen-hooks.mjs";
 import { renderCore } from "./render-core.mjs";
+import { checkArgs } from "./lib/args.mjs";
 import {
   armSandboxCrash,
   builtInRows,
@@ -398,6 +399,13 @@ export function doctor({ home, govHome, cwd, projectDir, env = process.env, clau
     /* missing */
   }
   check(checks, hooksText === renderHooks() ? OK : FAIL, "hooks.json", hooksText === null ? "missing" : hooksText === renderHooks() ? "matches catalogue/tools.json" : "differs from catalogue/tools.json — the installed copy is damaged or edited");
+  let ruleErrors;
+  try {
+    ruleErrors = validateRules();
+  } catch (e) {
+    ruleErrors = [e.message];
+  }
+  check(checks, ruleErrors.length ? FAIL : OK, "catalogue", ruleErrors.length ? `${ruleErrors.length} invalid row(s): ${ruleErrors.slice(0, 3).join("; ")} — reinstall vc-governance` : "every rule row is valid");
   const missing = guardNames().filter((g) => !existsSync(guardPath(g)));
   check(checks, missing.length ? FAIL : OK, "guards", missing.length ? `missing: ${missing.join(", ")}` : guardNames().join(", "));
 
@@ -581,7 +589,20 @@ function printRows(results) {
   for (const r of results) console.log(`  ${r.ok ? "ok  " : "FAIL"} ${r.id}: expect ${r.expect}, got ${r.outcome}${r.enforced ? " (printed)" : r.outcome === "deny" || r.outcome === "ask" ? " (report mode, logged)" : ""}${r.note ? ` — ${r.note}` : ""}`);
 }
 
+/** The usage: the header comment's command lines. */
+function usage() {
+  const head = readFileSync(fileURLToPath(import.meta.url), "utf8").split("*/")[0];
+  return head.split("\n").filter((l) => /^ \*   node |^ \*\s{20,}\S/.test(l)).map((l) => l.replace(/^ \* ?/, "")).join("\n");
+}
+
 async function main(argv, env = process.env) {
+  const bad = checkArgs(argv, {
+    flags: ["--online", "--all", "--canaries", "--self-test", "--corpus", "--arm-crash", "--disarm-crash", "--export", "--unmatched"],
+    values: ["--out", "--days", "--minutes"],
+    positional: argv.includes("--unmatched") ? Infinity : 0,
+    usage: `usage:\n${usage()}`,
+  });
+  if (bad !== null) return bad;
   const { home, govHome } = homes(env);
   const cwd = process.cwd();
   const projectDir = env.CLAUDE_PROJECT_DIR || cwd;

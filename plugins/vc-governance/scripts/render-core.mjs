@@ -31,6 +31,7 @@ import { CORE_MAX_CHARS, POLICY_CACHE_STALE_DAYS } from "../hooks/lib/budgets.mj
 import { explainMode } from "../hooks/lib/modes.mjs";
 import { ACCESS_LEVELS, environmentTable } from "../hooks/lib/hosts.mjs";
 import { PLUGIN_ROOT, floor as loadFloor, floorPolicy, loadRules, pluginVersion, validatePolicy } from "../hooks/lib/policy.mjs";
+import { checkArgs } from "./lib/args.mjs";
 
 export const TEMPLATE = path.join(PLUGIN_ROOT, "rules", "core.md");
 export const DETAILS_DIR = path.join(PLUGIN_ROOT, "rules", "details");
@@ -366,6 +367,12 @@ function argValue(argv, flag) {
 }
 
 function main(argv) {
+  const bad = checkArgs(argv, {
+    flags: ["--check", "--subagent"],
+    values: ["--policy", "--project-dir"],
+    usage: "usage: node render-core.mjs [--policy <file>] [--subagent] [--project-dir <dir>]\n       node render-core.mjs --check",
+  });
+  if (bad !== null) return bad;
   if (argv.includes("--check")) {
     const r = check();
     for (const l of r.lines) console.log(l);
@@ -383,7 +390,8 @@ function main(argv) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main(process.argv.slice(2));
+    const code = main(process.argv.slice(2));
+    if (typeof code === "number") process.exitCode = code;
   } catch (e) {
     console.error(`render-core: ${e.message}`);
     process.exitCode = 1;

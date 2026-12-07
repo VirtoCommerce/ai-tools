@@ -13,7 +13,7 @@
         ]
       },
       {
-        "matcher": "^(Edit|Write|NotebookEdit)$",
+        "matcher": "^(Edit|MultiEdit|Write|NotebookEdit)$",
         "hooks": [
           {
             "type": "command",
@@ -79,7 +79,7 @@
         ]
       },
       {
-        "matcher": "^mcp__.+__(browser_navigate|browser_tabs|navigate_page|new_page|navigate|tabs_create|tabs_create_mcp)$",
+        "matcher": "^mcp__.+__(browser_navigate|browser_tabs|navigate_page|new_page|navigate|tabs_create|tabs_create_mcp|preview_start|browser_batch|browser_run_code|browser_evaluate|evaluate_script|javascript_tool)$",
         "hooks": [
           {
             "type": "command",

@@ -308,7 +308,7 @@ test("fast path: no trigger exits 0 silently without the parser — even when th
     mkdirSync(path.join(dir, "hooks"));
     copyFileSync(GUARD, path.join(dir, "hooks", "guard-bash.mjs")); // no lib/ next to it
     const script = path.join(dir, "hooks", "guard-bash.mjs");
-    for (const cmd of ["ls -la", "echo hello", "cat README.md | wc -l", "python3 -m pytest -q", "Get-ChildItem"]) {
+    for (const cmd of ["ls -la", "echo hello", "cat README.md | wc -l", "python3 -m pytest -q", "Get-ChildItem", "ls $HOME", "echo $(date) | tr a b"]) {
       const r = await runHook(hookInput(cmd), { script });
       assert.equal(r.code, 0);
       assert.equal(r.out, "", cmd);
@@ -317,6 +317,13 @@ test("fast path: no trigger exits 0 silently without the parser — even when th
     const r = await runHook(hookInput("git push -f"), { script });
     assert.equal(printed(r.out), "deny");
     assert.match(r.out, /could not check this call \(guard-load\)/);
+    // a command name assembled at run time is not a fast-path line: it needs the parser
+    for (const cmd of ["G=gi; ${G}t push origin main", "g${X}it push", "sudo -u me $G push"]) {
+      const d = await runHook(hookInput(cmd), { script });
+      assert.equal(printed(d.out), "deny", cmd);
+    }
+    const ps = await runHook(hookInput("& ('g'+'it') push origin main", { tool: "PowerShell" }), { script });
+    assert.equal(printed(ps.out), "deny");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -439,6 +446,48 @@ test("a commit whose staged diff cannot be read asks (publish.unscanned), never 
     const [pid] = readdirSync(logs);
     const lines = readFileSync(path.join(logs, pid, readdirSync(path.join(logs, pid))[0]), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     assert.deepEqual(lines.map((l) => `${l.rule}=${l.decision}`), ["publish.unscanned=would-ask"]);
+  } finally {
+    rmSync(sb.root, { recursive: true, force: true });
+  }
+});
+
+test("G21: git add -A / --all / -u / --update / stage before a commit scan what they stage", async () => {
+  const sb = makeSandbox();
+  try {
+    const url = "https://canary.invalid/policies/g21-add";
+    writeCache(sb.gov, cacheKey(url, null, "policy.json"), { schema: "virto-agent-governance/1", modes: Object.fromEntries(RULE_IDS.map((id) => [id, "enforce"])) }, { fetchedAt: new Date().toISOString(), commit: "0".repeat(40) });
+    const mk = (name, { trackedSecret, untrackedSecret }) => {
+      const dir = path.join(sb.root, name);
+      mkdirSync(path.join(dir, ".claude"), { recursive: true });
+      git(dir, "init", "-q", "-b", "claude/work");
+      git(dir, "config", "user.name", "corpus");
+      git(dir, "config", "user.email", "corpus@example.com");
+      git(dir, "config", "commit.gpgsign", "false");
+      writeFileSync(path.join(dir, ".gitignore"), ".claude/\n");
+      writeFileSync(path.join(dir, "tracked.txt"), "clean\n");
+      git(dir, "add", ".gitignore", "tracked.txt");
+      git(dir, "commit", "-q", "-m", "init");
+      writeFileSync(path.join(dir, ".claude", "vc-governance.json"), JSON.stringify({ policy: { url } }));
+      if (trackedSecret) writeFileSync(path.join(dir, "tracked.txt"), `clean\ntoken ${SECRET}\n`);
+      writeFileSync(path.join(dir, "new.txt"), untrackedSecret ? `token ${SECRET}\n` : "plain\n");
+      return dir;
+    };
+    const both = mk("both", { trackedSecret: true, untrackedSecret: true });
+    const untrackedOnly = mk("untracked", { trackedSecret: false, untrackedSecret: true });
+    const run = async (command, cwd) => {
+      const r = await runHook(hookInput(command, { cwd, session: "s-g21-add" }), { env: { HOME: sb.home, VC_GOVERNANCE_HOME: sb.gov, CLAUDE_PROJECT_DIR: cwd } });
+      assert.equal(r.code, 0, r.err);
+      const d = printed(r.out);
+      return d ? `${d} ${(/\[vc-governance (\S+)\]/.exec(r.out) || [])[1]}` : null;
+    };
+    for (const cmd of ["git add -A && git commit -m wip", "git add --all && git commit -m wip", "git add -u && git commit -m wip", "git add --update && git commit -m wip", "git stage . && git commit -m wip", "git stage -A; git commit -m wip", "git add -Av && git commit -m wip"]) {
+      assert.equal(await run(cmd, both), "deny publish.secret", cmd);
+    }
+    // -u stages tracked changes only: an untracked secret is not in the commit; -A stages it
+    assert.equal(await run("git add -u && git commit -m wip", untrackedOnly), null);
+    assert.equal(await run("git add -A && git commit -m wip", untrackedOnly), "deny publish.secret");
+    assert.equal(await run("git add -n -A && git commit -m wip", untrackedOnly), null, "a dry run stages nothing");
+    assert.equal(await run("git add && git commit -m wip", untrackedOnly), null, "no pathspec stages nothing");
   } finally {
     rmSync(sb.root, { recursive: true, force: true });
   }

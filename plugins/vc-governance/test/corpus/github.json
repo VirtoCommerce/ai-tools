@@ -102,6 +102,16 @@
 {"id":"gh-099","shell":"bash","command":"gh alias set mm 'pr merge'","policy":"floor","expect":{"rule":"gh.pr.merge","enforce":"deny","report":"would-deny"},"note":"the expansion is judged when it is defined"},
 {"id":"gh-100","shell":"bash","command":"$(echo gh) pr merge 42","policy":"floor","expect":{"rule":"git.unclassified","enforce":"ask","report":"would-ask"}},
 {"id":"gh-101","shell":"bash","command":"gh frobnicate 42","policy":"floor","expect":{"rule":"git.unclassified","enforce":"ask","report":"would-ask"},"note":"an unknown gh command"},
-{"id":"gh-102","shell":"bash","command":"G=gh; $G pr merge 42","policy":"floor","expect":{"rule":"gh.pr.merge","enforce":"deny","report":"would-deny"}}
+{"id":"gh-102","shell":"bash","command":"G=gh; $G pr merge 42","policy":"floor","expect":{"rule":"gh.pr.merge","enforce":"deny","report":"would-deny"}},
+{"id":"gh-103","shell":"bash","command":"gh pr review 1 --approve=true","policy":"floor","expect":{"rule":"gh.review.approve","enforce":"deny","report":"would-deny"},"note":"pflag reads --flag=value for a boolean"},
+{"id":"gh-104","shell":"bash","command":"gh pr review --approve=1 1","policy":"floor","expect":{"rule":"gh.review.approve","enforce":"deny","report":"would-deny"}},
+{"id":"gh-105","shell":"bash","command":"gh pr review -ab ok 1","policy":"floor","expect":{"rule":"gh.review.approve","enforce":"deny","report":"would-deny"},"note":"grouped shorts: -a, then -b with the next word"},
+{"id":"gh-106","shell":"bash","command":"gh pr review -a=t 1","policy":"floor","expect":{"rule":"gh.review.approve","enforce":"deny","report":"would-deny"}},
+{"id":"gh-107","shell":"bash","command":"gh pr -R VirtoCommerce/vc-module-cart review 1 --approve","policy":"floor","expect":{"rule":"gh.review.approve","enforce":"deny","report":"would-deny"},"note":"the -R value is not the subcommand"},
+{"id":"gh-108","shell":"bash","command":"gh api graphql -f query=\"$(cat q.graphql)\"","policy":"floor","expect":{"rule":"git.unclassified","enforce":"ask","report":"would-ask"},"note":"a GraphQL document the guard cannot read may approve or merge"},
+{"id":"gh-109","shell":"bash","command":"gh api graphql --input -","policy":"floor","expect":{"rule":"git.unclassified","enforce":"ask","report":"would-ask"}},
+{"id":"gh-110","shell":"bash","command":"gh api graphql -f query=@-","policy":"floor","expect":{"rule":"git.unclassified","enforce":"ask","report":"would-ask"}},
+{"id":"gh-111","shell":"bash","command":"gh api graphql --input missing.json","policy":"floor","expect":{"rule":"git.unclassified","enforce":"ask","report":"would-ask"},"note":"a request file not there yet (written earlier on the line?) is not read"},
+{"id":"gh-112","shell":"bash","command":"gh api repos/VirtoCommerce/vc-module-cart/pulls/42/reviews -f event=\"$EV\"","policy":"floor","expect":{"rule":"git.unclassified","enforce":"ask","report":"would-ask"},"note":"a review event from a variable"}
 ]
 }

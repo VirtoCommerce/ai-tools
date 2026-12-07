@@ -19,6 +19,20 @@
     { "id": "devtools-navigate-prod", "tool": "mcp__Chrome_DevTools__navigate_page", "input": { "type": "url", "url": "https://shop.example.com/" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
     { "id": "pane-navigate-prod", "tool": "mcp__Claude_Browser__navigate", "input": { "url": "shop.example.com/account" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
     { "id": "chrome-tabs-create-policy", "tool": "mcp__claude-in-chrome__tabs_create_mcp", "input": { "url": "https://admin.example.com/" }, "policy": "template", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "webfetch-trailing-dot", "tool": "WebFetch", "input": { "url": "https://shop.example.com./", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.request", "note": "review finding: the root dot names the same host" },
+    { "id": "webfetch-no-slashes", "tool": "WebFetch", "input": { "url": "https:shop.example.com/catalog", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.request", "note": "WHATWG URL: https:host is https://host" },
+    { "id": "webfetch-backslashes", "tool": "WebFetch", "input": { "url": "https:\\\\shop.example.com\\catalog", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.request", "note": "WHATWG URL: backslashes are slashes in a special scheme" },
+    { "id": "webfetch-view-source", "tool": "WebFetch", "input": { "url": "view-source:https://shop.example.com/", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.request" },
+    { "id": "browser-trailing-dot", "tool": "mcp__playwright-chrome__browser_navigate", "input": { "url": "https://shop.example.com./" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "browser-no-slashes", "tool": "mcp__playwright-chrome__browser_navigate", "input": { "url": "https:shop.example.com" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "browser-backslashes", "tool": "mcp__playwright-chrome__browser_navigate", "input": { "url": "https:\\\\shop.example.com" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "browser-view-source", "tool": "mcp__Claude_Browser__navigate", "input": { "url": "view-source:https://shop.example.com/" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "chrome-batch-prod", "tool": "mcp__claude-in-chrome__browser_batch", "input": { "actions": [{ "name": "computer", "input": { "action": "screenshot" } }, { "name": "navigate", "input": { "url": "https://shop.example.com/" } }] }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser", "note": "review finding: batch actions were not read" },
+    { "id": "pane-batch-prod", "tool": "mcp__Claude_Browser__browser_batch", "input": { "actions": [{ "name": "mcp__Claude_Browser__navigate", "input": { "url": "stage-admin.example.com" } }] }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "pane-preview-start-prod", "tool": "mcp__Claude_Browser__preview_start", "input": { "url": "https://shop-admin.example.com/" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "playwright-run-code-prod", "tool": "mcp__playwright-chrome__browser_run_code", "input": { "code": "async (page) => { await page.goto('https://shop.example.com/admin'); }" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser", "note": "a host named in the code is checked" },
+    { "id": "playwright-evaluate-bare-host", "tool": "mcp__playwright-chrome__browser_evaluate", "input": { "function": "() => { location.href = '//' + 'shop.example.com'; }" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser", "note": "an off-limits host named as plain text" },
+    { "id": "playwright-run-code-unreadable", "tool": "mcp__playwright-chrome__browser_run_code", "input": { "code": "async (page) => { await page.goto(atob(process.env.T)); }" }, "policy": "floor", "expect": "ask", "rule": "stands.browser-script-unread", "note": "code naming no host while an off-limits stand exists: ask (conservative)" },
     { "id": "kb-capture-secret", "tool": "mcp__kb__kb_capture", "input": { "question": "POST /api/carts", "claim": "the response carried {{SECRET:github-token-classic}}" }, "policy": "floor", "expect": "deny", "rule": "publish.secret" },
     { "id": "kb-dispute-secret", "tool": "mcp__kb__kb_dispute", "input": { "id": "e1", "observed": "{{SECRET:atlassian-api-token}}" }, "policy": "floor", "expect": "deny", "rule": "publish.secret" },
 
@@ -29,6 +43,9 @@
     { "id": "browser-back", "tool": "mcp__Claude_Browser__navigate", "input": { "url": "back" }, "policy": "floor", "expect": "allow" },
     { "id": "browser-blank", "tool": "mcp__playwright-chrome__browser_navigate", "input": { "url": "about:blank" }, "policy": "floor", "expect": "allow" },
     { "id": "browser-tabs-select", "tool": "mcp__playwright-chrome__browser_tabs", "input": { "action": "select", "index": 1 }, "policy": "floor", "expect": "allow" },
+    { "id": "pane-batch-qa", "tool": "mcp__Claude_Browser__browser_batch", "input": { "actions": [{ "name": "navigate", "input": { "url": "https://qa.example.net/" } }, { "name": "computer", "input": { "action": "screenshot" } }] }, "policy": "floor", "expect": "allow" },
+    { "id": "pane-preview-start-name", "tool": "mcp__Claude_Browser__preview_start", "input": { "name": "dev" }, "policy": "floor", "expect": "allow" },
+    { "id": "playwright-evaluate-qa", "tool": "mcp__playwright-chrome__browser_evaluate", "input": { "function": "() => fetch('https://qa.example.net/api')" }, "policy": "floor", "expect": "allow" },
     { "id": "kb-capture", "tool": "mcp__kb__kb_capture", "input": { "question": "POST /api/carts", "claim": "returns 201 with the cart id" }, "policy": "floor", "expect": "allow", "flow": "F-29" }
   ]
 }

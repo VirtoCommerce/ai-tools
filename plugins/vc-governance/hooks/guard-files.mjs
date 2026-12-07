@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * guard-files.mjs — PreToolUse guard for Edit | Write | NotebookEdit (spec G11).
+ * guard-files.mjs — PreToolUse guard for Edit | MultiEdit | Write | NotebookEdit (spec G11).
  *
  * Local agent configuration (settings.local.json, .mcp.json, the plugin cache, ~/.vc-governance, …) → deny; tracked
  * agent configuration (.claude/settings.json, hooks, the policy pointer, lane configs) → ask. Both rows enforce in

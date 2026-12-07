@@ -18,7 +18,9 @@
  * - a segment's trailing dots and spaces and an NTFS stream suffix (`name::$DATA`, `name:alt`) are dropped, because
  *   Windows writes the same file for them;
  * - when the path (or its nearest existing ancestor) exists, its realpath is classified too and the stricter class
- *   wins, so a symlink into a protected place is caught. 8.3 short names (`SETTIN~1.JSO`) are not resolved.
+ *   wins, so a symlink into a protected place is caught; so is the path walked as the OS walks it, a symlink
+ *   resolved before a following `..` (`lnk/../settings.local.json` with `lnk` → `.claude/sub`). 8.3 short names
+ *   (`SETTIN~1.JSO`) are not resolved.
  * A path that matches both classes is `local`: local (deny) beats tracked (ask).
  */
 import { existsSync, realpathSync } from "node:fs";
@@ -151,6 +153,54 @@ export function realpathOf(abs) {
   return null;
 }
 
+/**
+ * The path as the OPERATING SYSTEM resolves it: segment by segment, each existing prefix replaced by its realpath
+ * BEFORE the next `..` is applied — so `lnk/../x`, with `lnk` a symlink to `a/b`, is `a/x`, not the lexical `./x`.
+ * The part past the last existing segment is joined lexically. `raw` is the un-collapsed absolute path; null when
+ * nothing resolves or on any error.
+ */
+export function physicalPathOf(raw) {
+  try {
+    const s = toSlashes(raw);
+    const drive = /^([a-z]:)(\/|$)/i.exec(s);
+    let cur = drive ? `${drive[1]}/` : "/";
+    const rest = (drive ? s.slice(drive[0].length) : s.replace(/^\/+/, "")).split("/");
+    let resolving = existsSync(cur);
+    if (!resolving) return null;
+    let touched = false;
+    for (const seg of rest) {
+      if (seg === "" || seg === ".") continue;
+      if (seg === "..") {
+        cur = nodePath.dirname(cur);
+        continue;
+      }
+      const next = nodePath.join(cur, seg);
+      if (resolving && existsSync(next)) {
+        cur = realpathSync.native ? realpathSync.native(next) : realpathSync(next);
+        touched = true;
+      } else {
+        resolving = false;
+        cur = next;
+      }
+    }
+    return touched ? cur : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The absolute, `/`-separated form of `p` with `..` and `.` kept (for physicalPathOf). */
+function rawAbsolute(p, { cwd = process.cwd(), home = "" } = {}) {
+  let s = toSlashes(p).trim();
+  const h = toSlashes(home || "");
+  if (h && (s === "~" || s.startsWith("~/"))) s = h + s.slice(1);
+  if (!isAbsSlashed(s)) {
+    const base = toSlashes(cwd || "/");
+    s = `${isAbsSlashed(base) ? base : `/${base}`}/${s}`;
+  }
+  return s;
+}
+
 /** `~/…` for a path under the home (original case kept), else the absolute path. For the log's `path` field. */
 export function displayPath(abs, home) {
   if (!home) return abs;
@@ -174,19 +224,26 @@ function classifyFolded(segs, homeSegs, shapes, extraLocalRoots) {
  * The G11 class of a path.
  * @param {string} p the path as the tool received it
  * @param {{cwd?: string, home?: string, govHome?: string, paths: {local?: string[], tracked?: string[]},
- *   realpath?: (abs: string) => string|null}} opts `realpath` defaults to realpathOf (tests pass a stub or null)
+ *   realpath?: (abs: string) => string|null, physical?: (raw: string) => string|null}} opts `realpath` defaults to
+ *   realpathOf, `physical` to physicalPathOf; a null `realpath` turns both off (tests with no file system)
  * @returns {{pathClass: "local"|"tracked"|"none", display: string, shape: string|null, abs: string}}
  */
-export function classifyPath(p, { cwd, home = "", govHome = "", paths = {}, realpath = realpathOf } = {}) {
+export function classifyPath(p, { cwd, home = "", govHome = "", paths = {}, realpath = realpathOf, physical = physicalPathOf } = {}) {
   const norm = normalisePath(p, { cwd, home });
   const homeSegs = home ? foldedSegs(normalisePath(home, { cwd: "/" })).slice(1) : null;
   // ~/.vc-governance/** is in the floor; a relocated governance home (VC_GOVERNANCE_HOME) is protected the same way.
   const extra = govHome ? [foldedSegs(normalisePath(govHome, { cwd: cwd || "/", home }))] : [];
   let best = classifyFolded(foldedSegs(norm), homeSegs, paths, extra);
-  if (realpath && best.pathClass !== "local") {
+  // The realpath of the collapsed path, and the path as the OS walks it (`..` after a symlink leaves the symlink's
+  // TARGET, not its parent): the stricter class of the three wins.
+  const candidates = [];
+  if (realpath) candidates.push(() => realpath(norm.abs));
+  if (realpath && physical) candidates.push(() => physical(rawAbsolute(p, { cwd, home })));
+  for (const get of candidates) {
+    if (best.pathClass === "local") break;
     let real = null;
     try {
-      real = realpath(norm.abs);
+      real = get();
     } catch {
       real = null;
     }

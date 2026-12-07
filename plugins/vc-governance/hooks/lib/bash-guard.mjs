@@ -86,15 +86,17 @@ export function mergeVerdicts(lists) {
 
 /**
  * The hook: raw stdin text in, a printed decision (or nothing) out.
- * @param {{raw: string, triggerRe: RegExp, io?: object, opts?: object}} a
+ * @param {{raw: string, triggerRe: RegExp, dynamicHead?: (command: string) => boolean, io?: object, opts?: object}} a
+ *   dynamicHead: the fast path's test for a command name assembled at run time (guard-bash.mjs), so a line it sent
+ *   here on that ground alone is read, not waved through by the trigger re-check
  */
-export async function run({ raw, triggerRe, io, opts = {} }) {
+export async function run({ raw, triggerRe, dynamicHead, io, opts = {} }) {
   const r = readInput({ text: raw });
   if (!r.ok) return failClosed(r.error, io);
   const input = r.input;
   const command = input.tool_input && input.tool_input.command;
   if (typeof command !== "string") return failClosed("no-command", io);
-  if (triggerRe && !hasTrigger(command, triggerRe)) return emit(null, io);
+  if (triggerRe && !hasTrigger(command, triggerRe) && !(dynamicHead && dynamicHead(command))) return emit(null, io);
   let ctx;
   try {
     const git = createGitReader();

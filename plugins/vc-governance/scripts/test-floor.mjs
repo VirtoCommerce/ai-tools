@@ -6,7 +6,8 @@
  *                                  than the committed floor in test/.test-count-floor
  *   node test-floor.mjs --update   run, then RAISE the floor to the count that ran (never lowers it); exit 1 on a failure
  *
- * The floor is written by this script, never by hand (no transcribed number): a deleted or skipped-into-nothing suite
+ * The floor counts declared tests (a test skipped on one platform still counts; a deleted one does not). It is
+ * written by this script, never by hand (no transcribed number): a deleted or emptied suite
  * lowers the count below it and turns CI red. Lowering it on purpose means deleting the file and running --update,
  * which shows in review.
  */
@@ -15,6 +16,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { PLUGIN_ROOT } from "../hooks/lib/catalogue.mjs";
+import { checkArgs } from "./lib/args.mjs";
 
 export const TEST_DIR = path.join(PLUGIN_ROOT, "test");
 export const FLOOR_FILE = path.join(TEST_DIR, ".test-count-floor");
@@ -46,6 +48,8 @@ export function readFloor(file = FLOOR_FILE) {
 }
 
 function main(argv) {
+  const bad = checkArgs(argv, { flags: ["--update"], usage: "usage: node test-floor.mjs [--update]" });
+  if (bad !== null) return bad;
   const files = testFiles();
   if (!files.length) {
     console.error(`vc-governance: no *.test.mjs under ${TEST_DIR}`);
@@ -59,7 +63,8 @@ function main(argv) {
     console.error("vc-governance: the test run printed no TAP summary");
     return 1;
   }
-  const ran = s.tests - (s.skipped || 0) - (s.todo || 0);
+  // skipped tests count: a platform skip (a symlink on Windows) is declared in the file, a lost test is not
+  const ran = s.tests - (s.todo || 0);
   const floor = readFloor();
   const failed = r.status !== 0 || (s.fail || 0) > 0 || (s.cancelled || 0) > 0;
   if (argv.includes("--update")) {

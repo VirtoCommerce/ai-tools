@@ -52,6 +52,8 @@
     { "id": "gh-review-request-changes", "tool": "mcp__github__submit_pending_pull_request_review", "input": { "owner": "example-org", "repo": "app", "pullNumber": 5, "event": "REQUEST_CHANGES", "body": "see comments" }, "policy": "floor", "expect": "allow" },
     { "id": "gh-issue-comment", "tool": "mcp__github__add_issue_comment", "input": { "owner": "example-org", "repo": "app", "issue_number": 3, "body": "reproduced on dev" }, "policy": "floor", "expect": "allow" },
     { "id": "gh-issue-create", "tool": "mcp__github__issue_write", "input": { "method": "create", "owner": "VirtoCommerce", "repo": "vc-module-cart", "title": "x", "body": "steps" }, "policy": "floor", "expect": "allow", "flow": "F-12" },
+    { "id": "gh-create-branch-release", "tool": "mcp__github__create_branch", "input": { "owner": "acme", "repo": "theme", "branch": "release/3.400", "from_branch": "dev" }, "policy": "floor", "expect": "ask", "rule": "codehost.branch-create.release-line", "note": "review finding: a git push to a release line asks, the API branch create was allowed (G7)" },
+    { "id": "gh-create-branch-support", "tool": "mcp__github__create_branch", "input": { "owner": "acme", "repo": "theme", "branch": "support/3.2" }, "policy": "floor", "expect": "ask", "rule": "codehost.branch-create.release-line" },
     { "id": "gh-create-branch", "tool": "mcp__github__create_branch", "input": { "owner": "acme", "repo": "theme", "branch": "claude/qa-autofix/ABC-12", "from_branch": "dev" }, "policy": "floor", "expect": "allow" },
     { "id": "gh-label-create", "tool": "mcp__github__label_write", "input": { "method": "create", "owner": "example-org", "repo": "app", "name": "qa-autofix" }, "policy": "floor", "expect": "allow" }
   ]

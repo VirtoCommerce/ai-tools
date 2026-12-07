@@ -31,7 +31,7 @@
       "kind": "builtin",
       "matcherStyle": "anchored",
       "guard": "guard-files.mjs",
-      "tools": ["Edit", "Write", "NotebookEdit"],
+      "tools": ["Edit", "MultiEdit", "Write", "NotebookEdit"],
       "intents": ["file.write", "canary"]
     },
     "webfetch": {
@@ -167,8 +167,10 @@
       "kind": "mcp",
       "matcherStyle": "mcp",
       "guard": "guard-mcp.mjs",
-      "source": "spec G12: navigation tools of Playwright MCP (browser_navigate, browser_tabs), Chrome DevTools MCP (navigate_page, new_page), the desktop browser pane and Claude in Chrome (navigate, tabs_create, tabs_create_mcp); navigation only, never clicks (§8.3)",
-      "tools": ["browser_navigate", "browser_tabs", "navigate_page", "new_page", "navigate", "tabs_create", "tabs_create_mcp"],
+      "source": "spec G12: navigation tools of Playwright MCP (browser_navigate, browser_tabs), Chrome DevTools MCP (navigate_page, new_page), the desktop browser pane and Claude in Chrome (navigate, tabs_create, tabs_create_mcp, preview_start with a url); the batch tools of the desktop pane and Claude in Chrome (browser_batch: every action's url is read); and the script tools that can navigate from code (Playwright browser_run_code / browser_evaluate, Chrome DevTools evaluate_script, the pane's and Claude in Chrome's javascript_tool): a host named in the code is checked, code naming none asks while an off-limits stand exists. Never clicks (§8.3)",
+      "tools": ["browser_navigate", "browser_tabs", "navigate_page", "new_page", "navigate", "tabs_create", "tabs_create_mcp", "preview_start", "browser_batch", "browser_run_code", "browser_evaluate", "evaluate_script", "javascript_tool"],
+      "scriptTools": ["browser_run_code", "browser_evaluate", "evaluate_script", "javascript_tool"],
+      "batchTools": ["browser_batch"],
       "intents": ["browser.open"]
     }
   }

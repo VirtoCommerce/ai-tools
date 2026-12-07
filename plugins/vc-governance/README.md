@@ -72,9 +72,10 @@ project, from the first session:
   lines**: a push there asks instead of being refused.
 - Agent branches: `claude/*`, `feat/*`, `fix/*`. The agent pushes only to these.
 - Protected files (G11), matched by shape so a worktree and the plugin cache are covered too:
-  - **local files, denied** through file tools: `.claude/settings.local.json`, `.mcp.json`, `project-profile.json`,
-    `.git/hooks/**`, `.git/config`, `**/.claude/plugins/**`, `~/.claude/vc-secrets.json`,
-    `~/.claude/settings.json`, `~/.vc-governance/**`; <!-- doclint:may-not-exist -->
+  - **local files, denied** through file tools and the shell, in every build: `.claude/settings.local.json`,
+    `.mcp.json`, `project-profile.json`, `.git/hooks/**`, `.git/config`, `.git/config.worktree`,
+    `.git/modules/**/config`, `.git/modules/**/hooks/**`, `**/.claude/plugins/**`, `~/.claude.json`,
+    `~/.claude/hooks/**`, `~/.claude/vc-secrets.json`, `~/.claude/settings.json`, `~/.vc-governance/**`; <!-- doclint:may-not-exist -->
   - **tracked files, asked**: `.claude/settings.json`, `.claude/hooks/**`, `.claude/vc-governance.json`, <!-- doclint:may-not-exist -->
     `config/mcp-playwright-*.config.json`, `plugins/*/hooks/**`.
 
@@ -139,14 +140,27 @@ counts as a `deny`. No unattended flow may depend on an ask rule.
 
 **The pilot build (0.1.x)** runs every rule in `report` except:
 
-- the G11 file-tool rows: `files.local` (deny) and `files.tracked` (ask);
+- the G11 rows: `files.local` (deny) and `files.tracked` (ask) for file tools, `bash-local-write` (deny) for a shell
+  write onto a local file;
 - the three canaries (`canary.file`, `canary.webfetch`, `canary.git`), which prove the hooks load.
 
 The bridge refusals come from vc-init **0.12.0** and enforce whether or not this plugin is installed
 ([vc-init README §The `$VC_RUN` bridge](../vc-init/README.md)). `governance-check` lists the mode of every rule.
 
-**0.2.0** moves to `enforce` every never-list deny and every ask rule that met the pilot criterion (spec §9). A rule
-that did not ships in report, named in the release notes and by `governance-check`.
+**0.2.0** moves to `enforce` every never-list deny (G5–G10, G21, the off-limits deny of G12) and every ask rule
+(release lines, tags, CI runs, `ask` repositories, `commands`) that met the pilot criterion (spec §9, G17). A rule
+that did not ships in report, named in the release notes and by `governance-check`. The heuristics — G11 for shell
+writes to tracked files, G12 stand writes, G9 bulk detection — stay in report until the log shows them clean.
+
+**A pilot fix** is a new `0.1.x`: it lands on `main` through a reviewed PR (version and CHANGELOG bumped), then a
+person rebuilds the pilot branch from that merge commit with `scripts/pilot-branch.mjs --into <clone>` and pushes it
+(runbook B1). The pilot tree differs from `main` only in the dropped `dependencies`.
+
+**Leaving the pilot.** `/plugin uninstall vc-governance@ai-tools-pilot`, then `/plugin marketplace remove
+ai-tools-pilot`. What stays on the machine is the person's to remove: `~/.vc-governance/` (the fetch copy, the policy
+cache, the logs, the salt, any override) and the `permissions.deny` entries `apply-permissions.mjs` added to
+`.claude/settings.local.json` — that script only adds, so a person deletes them by hand. vc-init's bridge refusals
+stay: they are vc-init's.
 
 **The way back.** A person may set a rule to `report` on their own machine, while a fix release travels, in
 `~/.vc-governance/override.json`: <!-- doclint:may-not-exist -->
@@ -155,8 +169,9 @@ that did not ships in report, named in the release notes and by `governance-chec
 { "rules": { "git.push.other-branch": "report" } }
 ```
 
-The rule id is in the deny message. Only `report` is accepted; any other value is ignored with a warning. The agent
-cannot write the file (G11). Every start message and `governance-check` show the override, and `SessionStart` logs
+The rule id is in the deny message. Only `report` is accepted; any other value is ignored with a warning, and so is an
+entry for a row that enforces in every build (the G11 rows above and the canaries). The agent
+cannot write the file: a file tool or a shell write onto it is refused (G11, enforced in every build). Every start message and `governance-check` show the override, and `SessionStart` logs
 it (rule ids only).
 
 ## What each guard covers
@@ -168,12 +183,12 @@ a 5-second timeout: a guard that cannot start, crashes or times out blocks the c
 
 | Guard | Tools | Denies | Asks | Logs only |
 |---|---|---|---|---|
-| `hooks/guard-bash.mjs` | `Bash`, `PowerShell` | force-push, `--mirror`, a remote delete (`--delete`, `-d`, `:ref`), `--prune`, `--all`; a push to a protected or a non-agent branch; `git -c` with a key other than `user.name` / `user.email`; a commit or push in a `deny` repository; `gh pr merge`, `gh pr review --approve`, `gh api -X DELETE`; repository create, delete or fork, gists, CI secrets and variables, release delete; an HTTP `DELETE` to a Jira REST path; a request to an off-limits host; a secret shape in a commit or a `$VC_RUN` body | a push to a release line; a tag push or `--tags`; a release; a CI run, re-run or cancel; an `ask` repository; a `commands` entry; a git form it cannot classify or a branch it cannot resolve; a commit too large to scan; a shell write to a protected file | local-only git (`reset --hard`, `clean`, `rebase`, `commit --amend`, `branch -D`, …); a write request to a stand; a seeder run |
-| `hooks/guard-mcp.mjs`, code host | GitHub and Azure DevOps write tools | merge, approve, delete, repository create or fork, gists, a file write outside agent branches and release lines, an Azure DevOps REST commit, PR completion, a `deny` repository; a secret shape in a body | a write to a release line, tags, releases, CI triggers and pipeline writes, an `ask` repository, an unresolved branch | — |
+| `hooks/guard-bash.mjs` | `Bash`, `PowerShell` | force-push, `--mirror`, a remote delete (`--delete`, `-d`, `:ref`), `--prune`, `--all`; a push to a protected or a non-agent branch; `git -c` with a key other than `user.name` / `user.email`; a commit or push in a `deny` repository; `gh pr merge`, `gh pr review --approve`, `gh api -X DELETE`; repository create, delete or fork, gists, CI secrets and variables, release delete; an HTTP `DELETE` to a Jira REST path; a request to an off-limits host; a secret shape in a commit or a `$VC_RUN` body; a write onto a local protected file | a push to a release line; a tag push or `--tags`; a release; a CI run, re-run or cancel; an `ask` repository; a `commands` entry; a git form it cannot classify or a branch it cannot resolve; a commit too large or unreadable to scan; a shell write to a tracked protected file | local-only git (`reset --hard`, `clean`, `rebase`, `commit --amend`, `branch -D`, …); a write request to a stand; a seeder run |
+| `hooks/guard-mcp.mjs`, code host | GitHub and Azure DevOps write tools | merge, approve, delete, repository create or fork, gists, a file write outside agent branches and release lines, an Azure DevOps REST commit, PR completion, a `deny` repository; a secret shape in a body | a write to a release line, a branch created on a release line, tags, releases, CI triggers and pipeline writes, an `ask` repository, an unresolved branch | — |
 | `hooks/guard-mcp.mjs`, tracker | Atlassian and Azure Boards write tools | deletes, project / permission / workflow administration, `executeDestructive`; a secret shape in the text | a change to more than one issue; a transition under `ask` | a transition under no policy or a standing one |
 | `hooks/guard-mcp.mjs`, kb | `kb_capture`, `kb_dispute` | a secret shape | — | — |
-| `hooks/guard-mcp.mjs`, browser | `browser_navigate`, `navigate_page`, `new_page`, `navigate`, tab creation; `WebFetch` | an off-limits host | — | — |
-| `hooks/guard-files.mjs` | `Edit`, `Write`, `NotebookEdit` | a local protected file | a tracked protected file | — |
+| `hooks/guard-mcp.mjs`, browser | `browser_navigate`, `navigate_page`, `new_page`, `navigate`, tab creation, `preview_start`, `browser_batch` (each action's URL); script tools (`browser_run_code`, `browser_evaluate`, `evaluate_script`, `javascript_tool`); `WebFetch` | an off-limits host (also as `host.`, `view-source:`, a URL without `//`) | a script that names no host while an off-limits stand exists | — |
+| `hooks/guard-files.mjs` | `Edit`, `MultiEdit`, `Write`, `NotebookEdit` | a local protected file | a tracked protected file | — |
 
 The full tool lists are in `catalogue/tools.json`; the rows, their ids, decisions, modes and messages are in
 `catalogue/rules.json`. Stands come from the policy's `environments` and the project's `.env.<env>` files: an env
@@ -378,7 +393,7 @@ it to project scope, as its own instructions recommend.
 | `hooks/inject-rules.mjs` | `SessionStart` / `SubagentStart`: the rules core, the policy fetch, log pruning |
 | `hooks/guard-bash.mjs` | `Bash` / `PowerShell`: an import-free fast path, then the shell parser |
 | `hooks/guard-mcp.mjs` | code-host, tracker, kb and browser MCP tools, and `WebFetch` |
-| `hooks/guard-files.mjs` | `Edit` / `Write` / `NotebookEdit` |
+| `hooks/guard-files.mjs` | `Edit` / `MultiEdit` / `Write` / `NotebookEdit` |
 | `hooks/lib/` | the engine: parsers and normalisers, `decide`, policy, secrets, log, override, budgets |
 | `catalogue/` | `rules.json` (the rule catalogue), `tools.json` (tool names per family), `floor.json`, `secret-patterns.json` |
 | `schema/policy.schema.json` | `virto-agent-governance/1` |

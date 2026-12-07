@@ -1,5 +1,5 @@
 {
-  "$comment": "The rule catalogue (spec G26). One row per rule: `intent` is a normaliser intent type (docs/superpowers/plans/vc-governance-p0/architecture.md §Intents); `when` is a conjunction of field tests — a scalar is equality, an array is membership, {\"not\": x} negates any test, {\"nonEmpty\": true} needs a non-empty value, {\"some\": {…}} needs one element of an array field to match the nested conjunction, {\"includes\": x} needs an array field to contain x, {\"pattern\": \"re\"} needs a string field to match the JS regex. The strictest effective decision wins: deny > ask > log. `mode` is this build's default (pilot 0.1.x: report, except the G11 file-tool rows and the canaries); a policy may move report to enforce only; ~/.vc-governance/override.json may set a rule to report (G17, G23). `floor` rows are the never-list, self-protection and the protected-branch asks: a policy that sets one to report is refused as a whole. `message` is the reason the person sees; `detail` is the on-demand file that explains it; `enforcedMark` is the spec decision the rule implements.",
+  "$comment": "The rule catalogue (spec G26). One row per rule: `intent` is a normaliser intent type (docs/superpowers/plans/vc-governance-p0/architecture.md §Intents); `when` is a conjunction of field tests — a scalar is equality, an array is membership, {\"not\": x} negates any test, {\"nonEmpty\": true} needs a non-empty value, {\"some\": {…}} needs one element of an array field to match the nested conjunction, {\"includes\": x} needs an array field to contain x, {\"pattern\": \"re\"} needs a string field to match the JS regex. The strictest effective decision wins: deny > ask > log. `mode` is this build's default (pilot 0.1.x: report, except the G11 file-tool rows, the shell write onto a G11 local file and the canaries — pinned: an override cannot lower them, override.mjs); a policy may move report to enforce only; ~/.vc-governance/override.json may set a rule to report (G17, G23). `floor` rows are the never-list, self-protection and the protected-branch asks: a policy that sets one to report is refused as a whole. `message` is the reason the person sees; `detail` is the on-demand file that explains it; `enforcedMark` is the spec decision the rule implements.",
   "rules": [
     {
       "id": "git.push.force",
@@ -547,6 +547,21 @@
       "enforcedMark": "G8"
     },
     {
+      "id": "codehost.branch-create.release-line",
+      "intent": "codehost.write",
+      "when": {
+        "action": "branch-create",
+        "branchClass": "release"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This API call creates a release line (release/* or support/*), as a push to one would. Confirm that it is intended.",
+      "detail": "rules/details/git.md#release-lines",
+      "enforcedMark": "G7"
+    },
+    {
       "id": "codehost.file-write.unresolved-branch",
       "intent": "codehost.write",
       "when": {
@@ -752,6 +767,20 @@
       "enforcedMark": "G12"
     },
     {
+      "id": "stands.browser-script-unread",
+      "intent": "browser.open",
+      "when": {
+        "unreadable": true
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "This browser script names no host this guard can read, and the project has an off-limits environment. Confirm it does not open one.",
+      "detail": "rules/details/stands.md#off-limits",
+      "enforcedMark": "G12"
+    },
+    {
       "id": "stands.write",
       "intent": "stand.write",
       "when": {
@@ -811,20 +840,32 @@
       "enforcedMark": "G11"
     },
     {
+      "id": "bash-local-write",
+      "intent": "file.write",
+      "when": {
+        "pathClass": "local",
+        "via": "shell"
+      },
+      "decision": "deny",
+      "mode": "enforce",
+      "floor": true,
+      "level": "Base",
+      "message": "This shell command writes to a local configuration file the agent may not change (settings.local.json, .mcp.json, project-profile.json, git hooks and config, the plugin cache, vc-secrets and vc-governance files). The person edits it by hand or with /permissions.",
+      "detail": "rules/details/publishing.md#configuration-files",
+      "enforcedMark": "G11"
+    },
+    {
       "id": "bash-protected-write",
       "intent": "file.write",
       "when": {
-        "pathClass": [
-          "local",
-          "tracked"
-        ],
+        "pathClass": "tracked",
         "via": "shell"
       },
       "decision": "ask",
       "mode": "report",
       "floor": true,
       "level": "Base",
-      "message": "This shell command writes to protected agent configuration. Confirm it, or let the person make the change by hand.",
+      "message": "This shell command writes to tracked agent configuration (settings.json, hooks, the policy pointer, lane configs). Confirm it, or let the person make the change by hand.",
       "detail": "rules/details/publishing.md#configuration-files",
       "enforcedMark": "G11"
     },

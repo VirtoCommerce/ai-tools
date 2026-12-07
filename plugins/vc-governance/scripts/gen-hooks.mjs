@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { GUARD_TIMEOUT_S, INJECT_TIMEOUT_S } from "../hooks/lib/budgets.mjs";
-import { PLUGIN_ROOT, families as catalogueFamilies, matcherFor } from "../hooks/lib/catalogue.mjs";
+import { PLUGIN_ROOT, families as catalogueFamilies, matcherFor, validateRules } from "../hooks/lib/catalogue.mjs";
 import { checkArgs } from "./lib/args.mjs";
 
 export const HOOKS_JSON = join(PLUGIN_ROOT, "hooks", "hooks.json");
@@ -67,6 +67,12 @@ const USAGE = "usage: node scripts/gen-hooks.mjs [--check]";
 function main(argv) {
   const bad = checkArgs(argv, { flags: ["--check"], usage: USAGE });
   if (bad !== null) return bad;
+  // a malformed catalogue row turns every matching call into a fail-closed deny: refuse it here, before it ships
+  const errors = validateRules();
+  if (errors.length) {
+    console.error(`catalogue/rules.json is invalid:\n  ${errors.join("\n  ")}`);
+    return 1;
+  }
   const want = renderHooks();
   if (argv.includes("--check")) {
     let have = null;

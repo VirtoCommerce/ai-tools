@@ -1,5 +1,5 @@
 /**
- * normalise-files.mjs — Edit / Write / NotebookEdit → intents (spec G11, §8.6 file canary).
+ * normalise-files.mjs — Edit / MultiEdit / Write / NotebookEdit → intents (MultiEdit: `file_path` + `edits[]`) (spec G11, §8.6 file canary).
  *
  *   normaliseFiles(toolName, toolInput, ctx) → intents[]
  *

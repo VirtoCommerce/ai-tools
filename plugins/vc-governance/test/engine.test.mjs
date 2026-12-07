@@ -9,6 +9,9 @@ import { PLUGIN_ROOT, rules, validateRules } from "../hooks/lib/catalogue.mjs";
 import { decide, matchWhen } from "../hooks/lib/decide.mjs";
 import { effectiveMode, explainMode } from "../hooks/lib/modes.mjs";
 import { failClosedReason, readInput } from "../hooks/lib/hook-io.mjs";
+import { loadOverride, pinnedRuleIds } from "../hooks/lib/override.mjs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 const row = (id, intent, when, decision, mode = "enforce", extra = {}) => ({ id, intent, when, decision, mode, floor: false, level: "Base", message: `m-${id}`, detail: "rules/details/git.md#x", enforcedMark: "G5", ...extra });
 
@@ -87,10 +90,31 @@ test("the person's override is the way back: enforce → report, recorded as its
   assert.equal(v.matches[0].modeSource, "override");
 });
 
-test("pilot 0.1.x modes: report everywhere except the G11 file-tool rows and the canaries", () => {
+test("pilot 0.1.x modes: report everywhere except the G11 file-tool rows, the shell write onto a local file and the canaries", () => {
   const enforced = rules().filter((r) => r.mode === "enforce").map((r) => r.id).sort();
-  assert.deepEqual(enforced, ["canary.file", "canary.git", "canary.webfetch", "files.local", "files.tracked"]);
+  assert.deepEqual(enforced, ["bash-local-write", "canary.file", "canary.git", "canary.webfetch", "files.local", "files.tracked"]);
   for (const id of enforced) assert.equal(rules().find((r) => r.id === id).floor, true, id);
+});
+
+test("the pinned set an override cannot touch is derived from the catalogue: floor rows this build enforces", () => {
+  const pinned = [...pinnedRuleIds()].sort();
+  assert.deepEqual(pinned, rules().filter((r) => r.floor && r.mode === "enforce").map((r) => r.id).sort());
+  assert.deepEqual(pinned, ["bash-local-write", "canary.file", "canary.git", "canary.webfetch", "files.local", "files.tracked"]);
+  const synthetic = [row("a", "t", {}, "deny", "enforce", { floor: true }), row("b", "t", {}, "deny", "enforce"), row("c", "t", {}, "deny", "report", { floor: true })];
+  assert.deepEqual([...pinnedRuleIds(synthetic)], ["a"], "a floor row in report, or an enforced non-floor row, is not pinned");
+});
+
+test("loadOverride ignores, with a warning, every entry for a pinned row and keeps the rest", () => {
+  const gh = mkdtempSync(join(tmpdir(), "vcg-ov-"));
+  try {
+    writeFileSync(join(gh, "override.json"), JSON.stringify({ rules: { "files.local": "report", "canary.git": "report", "bash-local-write": "report", "git.push.force": "report" } }));
+    const o = loadOverride(gh, { ruleIds: rules().map((r) => r.id) });
+    assert.deepEqual(o.override, { rules: { "git.push.force": "report" } });
+    assert.equal(o.pinned, 3);
+    assert.ok(o.warnings.some((w) => /3 entries ignored/.test(w) && /pinned/.test(w)), o.warnings.join("; "));
+  } finally {
+    rmSync(gh, { recursive: true, force: true });
+  }
 });
 
 test("catalogue decisions on representative intents (floor, enforced as in 0.2.0)", () => {

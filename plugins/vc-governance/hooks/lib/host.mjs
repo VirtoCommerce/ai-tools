@@ -13,13 +13,31 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const PROFILE_FILE = "project-profile.json";
+export const PROFILE_FILE = "project-profile.json";
 
-/** The parsed profile of `projectDir`, or null (missing, unreadable or not JSON). */
-export function readProfile(projectDir) {
-  if (!projectDir) return null;
+/**
+ * Where the project's profile lives: vc-init writes it under `VC_FIX_HOME` when that is set (its outputRoot), else in
+ * the project directory. The ONE resolver every reader uses — the guards (hosts.mjs, normalise-mcp.mjs,
+ * normalise-shell.mjs through readProfile) and inject-rules — so a guard never reads a different profile than the
+ * rules it injected describe. null when neither is known.
+ */
+export function profileDir(projectDir, env = process.env) {
+  const home = env && typeof env.VC_FIX_HOME === "string" && env.VC_FIX_HOME.trim() ? env.VC_FIX_HOME : null;
+  return home || projectDir || null;
+}
+
+/** The path of the profile (profileDir + project-profile.json), or null. */
+export function profilePath(projectDir, env = process.env) {
+  const dir = profileDir(projectDir, env);
+  return dir ? path.join(dir, PROFILE_FILE) : null;
+}
+
+/** The parsed profile (see profileDir), or null (missing, unreadable or not a JSON object). */
+export function readProfile(projectDir, env = process.env) {
+  const file = profilePath(projectDir, env);
+  if (!file) return null;
   try {
-    const v = JSON.parse(readFileSync(path.join(projectDir, PROFILE_FILE), "utf8"));
+    const v = JSON.parse(readFileSync(file, "utf8"));
     return v && typeof v === "object" && !Array.isArray(v) ? v : null;
   } catch {
     return null;
@@ -33,6 +51,6 @@ export function profileIsHostGoverned(profile) {
 }
 
 /** True when the project in `projectDir` is host-governed (G14). */
-export function isHostGoverned(projectDir) {
-  return profileIsHostGoverned(readProfile(projectDir));
+export function isHostGoverned(projectDir, env = process.env) {
+  return profileIsHostGoverned(readProfile(projectDir, env));
 }

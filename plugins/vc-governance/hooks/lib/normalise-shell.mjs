@@ -168,10 +168,17 @@ export class ShellNormaliser {
       if (/^(>|>>|>\||&>|&>>|<>)$/.test(r.op) && (!r.dyn || HOME_VAR.test(r.target))) this.fileWrite(r.target, cwd);
     }
     if (!c.argv.length) return;
+    // a command the parser cannot read but whose words it can (ssh HOST cmd, parallel, source <(…)): a git / gh word asks
+    if (c.opaque != null) {
+      if (GIT_GH_WORD.test(c.opaque)) this.unclassified("opaque-command");
+      return;
+    }
     if (c.dynamicName) {
       const words = c.argv.join(" ");
       const name = commandName(c.argv[0]);
-      if (/\$\(|`/.test(c.argv[0]) || SHELL_NAMES.has(name) || PWSH_NAMES.has(name) || name === "eval" || name === "invoke-expression" || name === "iex" || GITISH_WORD.test(words) || (this.triggerRe && this.triggerRe.test(words))) {
+      const sub = c.argv.slice(1).find((a) => !a.startsWith("-"));
+      const localOp = sub && GIT_LOCAL_OPS[sub.toLowerCase()] ? GIT_LOCAL_OPS[sub.toLowerCase()](c.argv.slice(c.argv.indexOf(sub) + 1)) : null;
+      if (/\$\(|`/.test(c.argv[0]) || SHELL_NAMES.has(name) || PWSH_NAMES.has(name) || name === "eval" || name === "source" || name === "." || name === "invoke-expression" || name === "iex" || localOp || GITISH_WORD.test(words) || (this.triggerRe && this.triggerRe.test(words))) {
         // `$VC_RUN …` run directly is the bridge
         if (BRIDGE_VAR.test(c.argv[0])) return this.bridge(c.argv.slice(1), o);
         this.unclassified("dynamic-command");
@@ -218,8 +225,35 @@ export class ShellNormaliser {
       case "irm":
         return this.iwr(name, args, o);
       default:
+        this.inlineCode(name, args, o);
         return this.writers(name, args, o);
     }
+  }
+
+  /** python -c / perl -e / ruby -e / php -r / awk 'program': code that names a trigger may run it (spec G4: asks). */
+  inlineCode(name, args, o) {
+    if (!this.triggerRe) return;
+    const dyn = o.dyn || [];
+    const base = name.replace(/\d+(\.\d+)*$/, "");
+    const flags = INLINE_CODE[name] || INLINE_CODE[base];
+    const codes = [];
+    if (flags) {
+      for (let k = 0; k < args.length; k++) {
+        const a = args[k];
+        if (a === "--") break;
+        for (const f of flags) {
+          if (a === f) codes.push({ text: args[k + 1] ?? "", dyn: dyn[k + 1] });
+          else if (a.startsWith(f) && a.length > f.length && /^-[a-zA-Z]$/.test(f)) codes.push({ text: a.slice(f.length), dyn: dyn[k] });
+          else if (/^-[a-zA-Z]{2,}$/.test(a) && a.endsWith(f.slice(1)) && !a.startsWith("--")) codes.push({ text: args[k + 1] ?? "", dyn: dyn[k + 1] }); // perl -ne 'code'
+        }
+      }
+    } else if (AWK_NAMES.has(name)) {
+      let k = 0;
+      while (k < args.length && args[k].startsWith("-") && args[k] !== "--") k += ["-F", "-v", "-f"].includes(args[k]) ? 2 : 1;
+      if (args[k] === "--") k++;
+      if (!args.some((a) => a === "-f" || a.startsWith("--file")) && k < args.length) codes.push({ text: args[k], dyn: dyn[k] });
+    } else return;
+    for (const c of codes) if (this.triggerRe.test(c.text) || this.triggerRe.test(c.text.replace(/[\\`^'"]/g, ""))) return this.unclassified("inline-script");
   }
 
   // -------------------------------------------------------------------------------------------------------------
@@ -466,6 +500,7 @@ export class ShellNormaliser {
       case "commit":
         return this.gitCommit(rest, g);
       case "add":
+      case "stage":
         return this.gitAdd(rest, g);
       case "checkout":
       case "restore": {
@@ -515,23 +550,56 @@ export class ShellNormaliser {
     for (const c of parsed.commands) this.command({ ...c, env: { ...o.env, ...c.env } }, { depth: o.depth + 1, baseCwd: o.cwd });
   }
 
+  /**
+   * `git add` / `git stage`: what the next `git commit` on the line will also hold (G21). `{path, tracked}` entries:
+   * `tracked` = only the tracked files' work-tree changes are staged (-u); else untracked files under the path too.
+   * No pathspec with -A / --all / -u / --update, a pathspec file or a pathspec named by a variable ⇒ the whole work
+   * tree (`:/`); `-n` / `--dry-run` stages nothing.
+   */
   gitAdd(rest, o) {
     const paths = [];
     let ddash = false;
+    let all = false;
+    let update = false;
+    let unknown = false;
+    const dyn = o.dyn || [];
     for (let j = 0; j < rest.length; j++) {
       const a = rest[j];
       if (!ddash && a === "--") {
         ddash = true;
         continue;
       }
-      if (!ddash && a.startsWith("-")) {
-        if (a === "--pathspec-from-file" || a === "--chmod") j++;
+      if (!ddash && a.startsWith("--")) {
+        const [nm] = splitLong(a.slice(2));
+        const full = matchLong(nm, ADD_LONG);
+        const n = full.length === 1 ? full[0] : nm;
+        if (full.includes("all") || n === "no-ignore-removal") all = true;
+        if (full.includes("update")) update = true;
+        if (n === "dry-run") return;
+        if (n === "pathspec-from-file") {
+          unknown = true;
+          if (!a.includes("=")) j++;
+        }
+        if (n === "chmod" && !a.includes("=")) j++;
         continue;
       }
-      paths.push(a);
+      if (!ddash && a.startsWith("-") && a.length > 1 && !dyn[j]) {
+        if (a.includes("A")) all = true;
+        if (a.includes("u")) update = true;
+        if (a.includes("n")) return; // --dry-run
+        continue;
+      }
+      if (dyn[j]) unknown = true;
+      else paths.push(a);
     }
+    const whole = unknown || !paths.length ? [":/"] : paths;
+    let entries;
+    if (unknown) entries = whole.map((p) => ({ path: p, tracked: false }));
+    else if (update) entries = whole.map((p) => ({ path: p, tracked: true }));
+    else if (all || paths.length) entries = whole.map((p) => ({ path: p, tracked: false }));
+    else return; // `git add` with no pathspec stages nothing
     const prev = this.addedPaths.get(o.cwd) || [];
-    this.addedPaths.set(o.cwd, [...prev, ...paths]);
+    this.addedPaths.set(o.cwd, [...prev, ...entries]);
   }
 
   /** The remote's URL, repository and canary status. */
@@ -794,7 +862,8 @@ export class ShellNormaliser {
     }
     const added = this.addedPaths.get(o.cwd) || [];
     const mode = all ? "all" : paths.length || pathspecFile ? "paths" : added.length ? "staged+paths" : "staged";
-    const scanPaths = mode === "staged+paths" ? added : paths;
+    const scanPaths = mode === "staged+paths" ? added.filter((e) => !e.tracked).map((e) => e.path) : paths;
+    const trackedPaths = mode === "staged+paths" ? added.filter((e) => e.tracked).map((e) => e.path) : [];
     const publish = { type: "publish", destination: "commit", secretKinds: [], tooLarge: false };
     this.add(publish);
     if (o.cwdUnknown || pathspecFile) {
@@ -804,7 +873,7 @@ export class ShellNormaliser {
       return;
     }
     const runner = this.git.runner(o.gitDir);
-    const p = scanCommit({ git: runner, repoDir: o.cwd, mode: mode === "paths" && !scanPaths.length ? "staged" : mode, paths: scanPaths })
+    const p = scanCommit({ git: runner, repoDir: o.cwd, mode: mode === "paths" && !scanPaths.length ? "staged" : mode, paths: scanPaths, trackedPaths })
       .then((res) => {
         publish.secretKinds = secretKinds([...hits, ...res.hits]);
         publish.tooLarge = Boolean(res.tooLarge || tooLarge);
@@ -870,7 +939,18 @@ export class ShellNormaliser {
     if (!cmd) return;
     if (o.dyn && o.dyn[k]) return this.unclassified("gh-dynamic-command");
     const restAll = args.slice(k + 1);
-    const sub = (restAll.find((a) => !a.startsWith("-")) || "").toLowerCase();
+    // the subcommand: the first word that is neither a flag nor the value of -R / --repo (`gh pr -R o/r review`)
+    let sub = "";
+    for (let j = 0; j < restAll.length; j++) {
+      if (restAll[j] === "-R" || restAll[j] === "--repo") {
+        j++;
+        continue;
+      }
+      if (!restAll[j].startsWith("-")) {
+        sub = restAll[j].toLowerCase();
+        break;
+      }
+    }
     const flags = restAll.filter((a) => a.startsWith("-")).map((a) => splitLong(a)[0]);
     const op = { type: "gh.op", cmd, sub: cmd === "api" ? null : sub || null, flags, viaBridge };
     const repo = this.ghRepo(args, o);
@@ -881,9 +961,11 @@ export class ShellNormaliser {
     switch (cmd) {
       case "pr": {
         if (sub === "review") {
-          if (restAll.some((a) => a === "--approve" || a === "-a")) op.event = "APPROVE";
-          else if (restAll.some((a) => a === "--request-changes" || a === "-r")) op.event = "REQUEST_CHANGES";
-          else if (restAll.some((a) => a === "--comment" || a === "-c")) op.event = "COMMENT";
+          const ev = reviewEvents(restAll, o.dyn ? o.dyn.slice(k + 1) : []);
+          if (ev.has("APPROVE")) op.event = "APPROVE";
+          else if (ev.has("REQUEST_CHANGES")) op.event = "REQUEST_CHANGES";
+          else if (ev.has("COMMENT")) op.event = "COMMENT";
+          if (ev.has("?")) this.unclassified("gh-review-dynamic");
         }
         this.add(op);
         if (["create", "comment", "edit", "review", "merge", "close", "ready", "reopen"].includes(sub)) write();
@@ -936,7 +1018,7 @@ export class ShellNormaliser {
         if (["set", "delete", "remove"].includes(sub)) this.add({ type: "repo.admin", action: "variable", viaBridge });
         return;
       case "api":
-        return this.ghApi(restAll, o, op, { repo, access });
+        return this.ghApi(restAll, { ...o, dyn: (o.dyn || []).slice(k + 1) }, op, { repo, access });
       case "alias": {
         this.add(op);
         if (sub === "set") {
@@ -966,20 +1048,27 @@ export class ShellNormaliser {
     const fields = {};
     let input = null;
     let hasBody = false;
+    const unknownBody = new Set(); // request parts whose content the guard cannot read: field keys, "input"
+    const odyn = o.dyn || [];
+    const field = (v, vk, typed) => {
+      hasBody = true;
+      addField(fields, v, typed);
+      const key = typeof v === "string" && v.includes("=") ? v.slice(0, v.indexOf("=")).replace(/\[\]$/, "") : null;
+      if (odyn[vk]) unknownBody.add(key ?? "*");
+    };
     const valueShort = new Set(["X", "f", "F", "H", "p", "q", "t"]);
     for (let k = 0; k < rest.length; k++) {
       const a = rest[k];
       if (a.startsWith("--")) {
         const [nm, val] = splitLong(a);
-        const v = val !== undefined ? val : ["--method", "--raw-field", "--field", "--header", "--input", "--hostname", "--preview", "--jq", "--template", "--cache"].includes(nm) ? rest[++k] : undefined;
+        const takes = val === undefined && ["--method", "--raw-field", "--field", "--header", "--input", "--hostname", "--preview", "--jq", "--template", "--cache"].includes(nm);
+        const v = val !== undefined ? val : takes ? rest[++k] : undefined;
         if (nm === "--method") method = v;
-        if (nm === "--raw-field" || nm === "--field") {
-          hasBody = true;
-          addField(fields, v, nm === "--field");
-        }
+        if (nm === "--raw-field" || nm === "--field") field(v, k, nm === "--field");
         if (nm === "--input") {
           hasBody = true;
           input = v;
+          if (odyn[k]) unknownBody.add("input");
         }
         continue;
       }
@@ -988,16 +1077,13 @@ export class ShellNormaliser {
         if (valueShort.has(ch)) {
           const v = a.length > 2 ? a.slice(2) : rest[++k];
           if (ch === "X") method = v;
-          if (ch === "f" || ch === "F") {
-            hasBody = true;
-            addField(fields, v, ch === "F");
-          }
+          if (ch === "f" || ch === "F") field(v, k, ch === "F");
         }
         continue;
       }
       if (pathArg === null) {
         pathArg = a;
-        pathDyn = Boolean(o.dyn && o.dyn[rest.indexOf(a)]);
+        pathDyn = Boolean(odyn[k]);
       }
     }
     const M = String(method || (hasBody ? "POST" : "GET")).toUpperCase();
@@ -1007,10 +1093,12 @@ export class ShellNormaliser {
     // the request body: fields and an --input file
     let inputText = null;
     let tooLarge = false;
-    if (input && input !== "-") {
+    if (input === "-") unknownBody.add("input");
+    else if (input && !unknownBody.has("input")) {
       const r = this.readFile(resolveDir(o.cwd, input, this.ctx.home));
       if (r && r.tooLarge) tooLarge = true;
       else if (r) inputText = r.text;
+      else unknownBody.add("input"); // not there yet (written earlier on the line?) or unreadable
     }
     let inputJson = null;
     if (inputText) {
@@ -1021,9 +1109,11 @@ export class ShellNormaliser {
       }
     }
     for (const [key, v] of Object.entries(fields)) {
-      if (typeof v === "string" && v.startsWith("@") && v !== "@-") {
+      if (v === "@-") unknownBody.add(key);
+      else if (typeof v === "string" && v.startsWith("@")) {
         const r = this.readFile(resolveDir(o.cwd, v.slice(1), this.ctx.home));
         if (r && r.tooLarge) tooLarge = true;
+        else if (!r || r.text == null) unknownBody.add(key);
         fields[key] = r && r.text != null ? r.text : "";
       }
     }
@@ -1036,6 +1126,11 @@ export class ShellNormaliser {
       for (const [key, v] of Object.entries(fields)) if (key !== "query" && String(v).toUpperCase() === "APPROVE") op.event = "APPROVE";
     }
     this.add(op);
+    // a GraphQL document, or a review's event, the guard cannot read (a substitution, stdin, a file not there yet)
+    // may be an approval or a merge: it asks (spec G4)
+    const gqlUnknown = unknownBody.has("query") || unknownBody.has("input") || unknownBody.has("*");
+    if (apiPath === "graphql" && gqlUnknown) this.unclassified("gh-graphql-dynamic");
+    if (apiPath && /^repos\/[^/]+\/[^/]+\/pulls\/[^/]+\/reviews(\/[^/]+\/events)?$/.test(apiPath) && (unknownBody.has("event") || unknownBody.has("input") || unknownBody.has("*"))) this.unclassified("gh-review-dynamic");
 
     const seg = apiPath ? apiPath.split("/") : [];
     const viaBridge = op.viaBridge;
@@ -1455,8 +1550,14 @@ export class ShellNormaliser {
 // ---------------------------------------------------------------------------------------------------------------
 // Tables (grammar of the commands read, not policy data: no source but the tools' own documentation)
 
-const SHELL_NAMES = new Set(["bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "fish", "busybox"]);
+const SHELL_NAMES = new Set(["bash", "sh", "zsh", "dash", "ksh", "ash", "mksh", "fish", "busybox", "csh", "tcsh", "rbash", "yash", "posh"]);
 const PWSH_NAMES = new Set(["pwsh", "powershell"]);
+// a git / gh command word in text: bare, or at the end of an absolute / home / relative path (`/usr/bin/git`), never
+// a login (`git@host`) or an image / repository name (`alpine/git`)
+const GIT_GH_WORD = /(?:^|[\s;&|()'"`=])(?:[/~.][^\s;&|()'"`]*[\\/]|[A-Za-z]:[\\/][^\s;&|()'"`]*[\\/])?(?:git|gh)(?:\.exe)?(?=$|[\s;&|()'"`])/i;
+// interpreters that run inline code, and the flag that carries it (the code is read for a trigger, as node -e is)
+const INLINE_CODE = { python: ["-c"], python3: ["-c"], python2: ["-c"], py: ["-c"], pypy: ["-c"], pypy3: ["-c"], perl: ["-e", "-E"], ruby: ["-e"], php: ["-r"], lua: ["-e"], luajit: ["-e"], rscript: ["-e"], osascript: ["-e"], tclsh: [], jshell: [] };
+const AWK_NAMES = new Set(["awk", "gawk", "mawk", "nawk", "busybox-awk"]);
 const GITISH_WORD = /(^|\s)(push|commit|merge|pr|api|run|release|repo|gist|secret|variable|rerun|workflow|git|gh|curl|wget)(\s|$)/i;
 const BRIDGE_VAR = /^(\$\{?VC_RUN\}?|\$env:vc_run|\$\{env:vc_run\}|%VC_RUN%)$/i;
 const BRIDGE_TOOLS = new Set(["gh", "git-gh", "git-ado", "ado", "jira", "deliver", "onboard", "runner"]);
@@ -1469,6 +1570,53 @@ const globName = (n) => (n.includes("*") ? n.replace(/\*/g, "x") : n);
 function isRestoreValue(args, j) {
   const prev = args[j - 1];
   return prev === "-s" || prev === "--source" || prev === "--pathspec-from-file";
+}
+
+const PFLAG_TRUE = new Set(["1", "t", "T", "true", "TRUE", "True"]);
+const PFLAG_FALSE = new Set(["0", "f", "F", "false", "FALSE", "False"]);
+
+/**
+ * The review events a `gh pr review` argv sets, read as gh's flag library (pflag) reads them: `--approve`,
+ * `--approve=true|1|t…`, `-a`, `-a=true`, grouped shorts (`-ab body`: -a then -b with the next word), a value flag's
+ * value is skipped. "?" = an event flag whose value is dynamic or not a boolean.
+ */
+function reviewEvents(args, dyn = []) {
+  const out = new Set();
+  const EV = { approve: "APPROVE", "request-changes": "REQUEST_CHANGES", comment: "COMMENT", a: "APPROVE", r: "REQUEST_CHANGES", c: "COMMENT" };
+  const valueLong = new Set(["body", "body-file", "repo"]);
+  const valueShort = "bFR";
+  const setBool = (ev, v, k) => {
+    if (v === undefined || PFLAG_TRUE.has(v)) out.add(ev);
+    else if (dyn[k] || !PFLAG_FALSE.has(v)) out.add("?");
+  };
+  for (let k = 0; k < args.length; k++) {
+    const a = args[k];
+    if (a === "--") break;
+    if (a.startsWith("--")) {
+      const [nm, v] = splitLong(a.slice(2));
+      if (EV[nm] && nm.length > 1) setBool(EV[nm], v, k);
+      else if (valueLong.has(nm) && v === undefined) k++;
+      continue;
+    }
+    if (a.startsWith("-") && a.length > 1) {
+      for (let j = 1; j < a.length; j++) {
+        const ch = a[j];
+        if (EV[ch]) {
+          if (a[j + 1] === "=") {
+            setBool(EV[ch], a.slice(j + 2), k);
+            break;
+          }
+          out.add(EV[ch]);
+          continue;
+        }
+        if (valueShort.includes(ch)) {
+          if (j === a.length - 1) k++;
+          break;
+        }
+      }
+    }
+  }
+  return out;
 }
 
 function addField(fields, kv, typed) {
@@ -1538,6 +1686,7 @@ const PUSH_LONG = {
   ipv6: {},
 };
 
+const ADD_LONG = ["all", "update", "no-ignore-removal", "ignore-removal", "no-all", "dry-run", "verbose", "force", "interactive", "patch", "edit", "intent-to-add", "refresh", "ignore-errors", "ignore-missing", "sparse", "renormalize", "chmod", "pathspec-from-file", "pathspec-file-nul"];
 const COMMIT_LONG = ["all", "amend", "no-verify", "verify", "message", "file", "reuse-message", "reedit-message", "fixup", "squash", "template", "author", "date", "cleanup", "trailer", "pathspec-from-file", "pathspec-file-nul", "untracked-files", "gpg-sign", "no-gpg-sign", "signoff", "no-signoff", "edit", "no-edit", "reset-author", "short", "branch", "porcelain", "long", "null", "include", "only", "patch", "interactive", "dry-run", "status", "no-status", "allow-empty", "allow-empty-message", "no-post-rewrite", "quiet", "verbose"];
 
 /**

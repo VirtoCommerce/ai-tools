@@ -19,6 +19,12 @@ later release you will acknowledge it once, and the acknowledgement is recorded 
 - **Some rules start in report mode.** A rule in report logs what it would have done and lets the call through. It
   moves to enforce once the pilot shows it is right. `/vc-governance:governance-check` shows the mode of every rule.
 
+> **During the pilot (0.1.x) almost everything above only logs.** What actually stops the agent today: edits and
+> shell writes of its own local configuration (settings files, `.mcp.json`, the governance home — denied), file-tool
+> edits of a tracked hook or setting (asked), the three canaries, and the refusals of vc-init's `$VC_RUN` bridge
+> (force-push, push to `main`/`master`/`dev`/`develop`, merge). Every other refusal and question in this list is
+> recorded as `would-deny` / `would-ask` and the call goes through — so you are still the one who notices a wrong push.
+
 ## What it does not do
 
 - **It is not a security boundary against you.** It runs on your machine, and you can remove it. The real boundary

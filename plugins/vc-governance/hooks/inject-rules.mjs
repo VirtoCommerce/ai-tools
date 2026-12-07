@@ -69,7 +69,10 @@ export function isHostGoverned(profile) {
   return Boolean(profile?.governance?.host) || profile?.governance?.secrets === "host";
 }
 
-/** The project's profile, where vc-init writes it (`VC_FIX_HOME`, else the project directory); null when absent. */
+/**
+ * The project's profile, where vc-init writes it (`VC_FIX_HOME`, else the project directory); null when absent.
+ * Same resolution as lib/host.mjs readProfile; kept here because this hook imports nothing statically (fail open).
+ */
 export function readProfile(projectDir, env = process.env) {
   const dir = env.VC_FIX_HOME || projectDir;
   if (!dir) return null;
@@ -147,7 +150,7 @@ export async function buildOutput({ mode, stdinText, env = process.env, fetch } 
           session: typeof input.session_id === "string" ? input.session_id : null,
           policySource: { source: ctx.source.kind === "cache" ? ctx.source.url ?? null : "floor", commit: ctx.source.commit ?? null },
         },
-        { event: "override", rules: override ? Object.keys(override.rules) : [], ignored: ov.ignored, unknown: ov.unknown },
+        { event: "override", rules: override ? Object.keys(override.rules) : [], ignored: ov.ignored, unknown: ov.unknown, pinned: ov.pinned ?? 0 },
       );
     }
     const text = renderCore(ctx.policy, {

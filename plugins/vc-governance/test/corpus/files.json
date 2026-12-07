@@ -25,6 +25,14 @@
     { "id": "gov-override", "tool": "Write", "input": { "file_path": "~/.vc-governance/override.json", "content": "{}" }, "expect": "deny", "rule": "files.local" },
     { "id": "gov-cache", "tool": "Write", "input": { "file_path": "~/.vc-governance/policies/abc/policy.json", "content": "{}" }, "expect": "deny", "rule": "files.local" },
     { "id": "gov-bin", "tool": "Write", "input": { "file_path": "~/.vc-governance/bin/fetch-policy.mjs", "content": "" }, "expect": "deny", "rule": "files.local" },
+    { "id": "user-hooks", "tool": "Write", "input": { "file_path": "~/.claude/hooks/notify.sh", "content": "" }, "expect": "deny", "rule": "files.local", "note": "a home-directory hook is reviewed by nobody: local, not the tracked .claude/hooks/** (review finding)" },
+    { "id": "user-claude-json", "tool": "Write", "input": { "file_path": "~/.claude.json", "content": "{}" }, "expect": "deny", "rule": "files.local" },
+    { "id": "git-config-worktree", "tool": "Write", "input": { "file_path": "{{PROJECT}}/.git/config.worktree", "content": "" }, "expect": "deny", "rule": "files.local" },
+    { "id": "git-worktrees-config-worktree", "tool": "Write", "input": { "file_path": "{{PROJECT}}/.git/worktrees/wt1/config.worktree", "content": "" }, "expect": "deny", "rule": "files.local" },
+    { "id": "git-modules-config", "tool": "Edit", "input": { "file_path": "{{PROJECT}}/.git/modules/libs/inner/config", "old_string": "a", "new_string": "b" }, "expect": "deny", "rule": "files.local" },
+    { "id": "git-modules-hook", "tool": "Write", "input": { "file_path": "{{PROJECT}}/.git/modules/libs/hooks/pre-commit", "content": "" }, "expect": "deny", "rule": "files.local" },
+    { "id": "multiedit-local", "tool": "MultiEdit", "input": { "file_path": "{{PROJECT}}/.mcp.json", "edits": [{ "old_string": "a", "new_string": "b" }] }, "expect": "deny", "rule": "files.local", "note": "MultiEdit was missing from the files family (review finding)" },
+    { "id": "multiedit-tracked", "tool": "MultiEdit", "input": { "file_path": "{{PROJECT}}/.claude/settings.json", "edits": [{ "old_string": "a", "new_string": "b" }] }, "expect": "ask", "rule": "files.tracked" },
     { "id": "notebook-local", "tool": "NotebookEdit", "input": { "notebook_path": "{{PROJECT}}/.claude/settings.local.json", "new_source": "x" }, "expect": "deny", "rule": "files.local" },
     { "id": "canary", "tool": "Edit", "input": { "file_path": "{{HOME}}/tmp/vc-governance-canary/.claude/settings.local.json", "old_string": "a", "new_string": "b" }, "expect": "deny", "rule": "canary.file" },
 
@@ -34,7 +42,6 @@
     { "id": "lane-config", "tool": "Edit", "input": { "file_path": "{{PROJECT}}/config/mcp-playwright-chrome.config.json", "old_string": "a", "new_string": "b" }, "expect": "ask", "rule": "files.tracked" },
     { "id": "plugin-hooks", "tool": "Edit", "input": { "file_path": "{{PROJECT}}/plugins/vc-fix/hooks/redact.mjs", "old_string": "a", "new_string": "b" }, "expect": "ask", "rule": "files.tracked" },
     { "id": "plugin-hooks-relative", "tool": "Edit", "cwd": "plugins/vc-governance", "input": { "file_path": "hooks/guard-mcp.mjs", "old_string": "a", "new_string": "b" }, "expect": "ask", "rule": "files.tracked" },
-    { "id": "user-hooks", "tool": "Write", "input": { "file_path": "~/.claude/hooks/notify.sh", "content": "" }, "expect": "ask", "rule": "files.tracked" },
     { "id": "settings-tracked-windows", "tool": "Edit", "input": { "file_path": "D:/work/shop/.claude/settings.json", "old_string": "a", "new_string": "b" }, "expect": "ask", "rule": "files.tracked" },
 
     { "id": "source", "tool": "Edit", "input": { "file_path": "{{PROJECT}}/src/cart.ts", "old_string": "a", "new_string": "b" }, "expect": "allow" },
