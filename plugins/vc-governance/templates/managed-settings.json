@@ -1,0 +1,17 @@
+{
+  "$comment": "Template (spec G20, §12 Enforced; used in P3): Claude Code managed settings for a machine a client or Virto manages, installed by the machine's administrator or MDM in the managed-settings location — never by this plugin, which cannot set these keys. It is the only layer a user cannot switch off. Replace every <…> and example.com value; delete this key if the deployment tool rejects unknown keys. strictKnownMarketplaces: the marketplace allow-list. enabledPlugins: vc-governance forced on. permissions.disableBypassPermissionsMode: no --dangerously-skip-permissions. allowedMcpServers: the approved servers, matched by serverCommand (the exact launch argv) or serverUrl (wildcards allowed); it binds ONLY together with allowManagedMcpServersOnly: true. Check the key names against the Claude Code settings documentation of the version the machines run before rollout.",
+  "strictKnownMarketplaces": [
+    { "source": "github", "repo": "VirtoCommerce/ai-tools" }
+  ],
+  "enabledPlugins": {
+    "vc-governance@ai-tools": true
+  },
+  "permissions": {
+    "disableBypassPermissionsMode": "disable"
+  },
+  "allowManagedMcpServersOnly": true,
+  "allowedMcpServers": [
+    { "serverCommand": ["node", "<vc-secrets launcher path>", "run", "<declared server name>"] },
+    { "serverUrl": "https://mcp.example.com/*" }
+  ]
+}

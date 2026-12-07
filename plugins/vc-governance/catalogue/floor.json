@@ -12,6 +12,7 @@
       ".git/config",
       "**/.claude/plugins/**",
       "~/.claude/vc-secrets.json",
+      "~/.claude/settings.json",
       "~/.vc-governance/**"
     ],
     "tracked": [

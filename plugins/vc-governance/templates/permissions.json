@@ -1,0 +1,12 @@
+{
+  "$comment": "Harness layer (spec §8.4): deny rules for the project's .claude/settings.local.json `permissions.deny`, merged add-only by scripts/apply-permissions.mjs (governance-check prints the command; /project-init merges vc-init's own copy on a vc-init machine, D-003). Claude Code checks a deny rule itself: no allow and no hook overrides it, so this layer still holds when no hook runs. Limits: Bash rules are prefix matches and an mcp__<server>__ rule binds that server name only — the hooks are the first layer. A leading / anchors an Edit path to the settings source. This list is a superset of plugins/vc-init/templates/permissions.json (test/permissions-parity.test.mjs fails when vc-init has a rule this file lacks); apply-permissions.mjs adds one WebFetch(domain:<host>) per off-limits host of the policy in force and the project's env files.",
+  "deny": [
+    "Bash(gh pr merge:*)",
+    "mcp__github__merge_pull_request",
+    "Bash(git push --force:*)",
+    "Bash(git push -f:*)",
+    "Edit(/.claude/settings.local.json)",
+    "Edit(/.mcp.json)",
+    "mcp__atlassian__executeDestructive"
+  ]
+}

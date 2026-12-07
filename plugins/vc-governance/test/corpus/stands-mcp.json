@@ -1,0 +1,34 @@
+{
+  "$comment": "Spec §15 rows for G12 (off-limits stands: WebFetch by its url, browser navigation by tool name on any server), the §8.6 WebFetch canary, and G21 on the kb's two text writes (D-006: no other kb row). Driven through hooks/guard-mcp.mjs by test/guard-mcp.test.mjs in the build's modes and with every rule enforced. `files` (top level, every row) are written into the project directory: env files are one of G12's sources (a production-looking name or ENV_RISK=production is off-limits; any other env is read-mostly); the template policy adds its own environments (www.example.com and admin.example.com off-limits). Format: codehost-mcp.json `$comment`. Never pruned.",
+  "guard": "guard-mcp.mjs",
+  "files": {
+    ".env.prod": "FRONT_URL=https://shop.example.com\nBACK_URL=https://shop-admin.example.com/\n",
+    ".env.stage": "ENV_RISK=production\nBACK_URL=https://stage-admin.example.com\n",
+    ".env.qa": "FRONT_URL=https://qa.example.net\nBACK_URL=https://qa-admin.example.net\n"
+  },
+  "rows": [
+    { "id": "webfetch-canary", "tool": "WebFetch", "input": { "url": "https://governance-canary.invalid/", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "canary.webfetch" },
+    { "id": "webfetch-canary-path", "tool": "WebFetch", "input": { "url": "https://GOVERNANCE-CANARY.invalid/probe?x=1", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "canary.webfetch" },
+    { "id": "webfetch-prod-name", "tool": "WebFetch", "input": { "url": "https://shop.example.com/catalog", "prompt": "list products" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.request" },
+    { "id": "webfetch-prod-http-port", "tool": "WebFetch", "input": { "url": "http://Shop-Admin.example.com:8080/api", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.request" },
+    { "id": "webfetch-env-risk", "tool": "WebFetch", "input": { "url": "https://stage-admin.example.com/health", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.request" },
+    { "id": "webfetch-policy-host", "tool": "WebFetch", "input": { "url": "https://www.example.com/", "prompt": "x" }, "policy": "template", "expect": "deny", "rule": "stands.off-limits.request" },
+    { "id": "browser-prod", "tool": "mcp__playwright-chrome__browser_navigate", "input": { "url": "https://shop.example.com/" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "browser-tabs-new-prod", "tool": "mcp__playwright-edge__browser_tabs", "input": { "action": "new", "url": "https://shop.example.com/cart" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "devtools-new-page-prod", "tool": "mcp__chrome-devtools__new_page", "input": { "url": "https://stage-admin.example.com/" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "devtools-navigate-prod", "tool": "mcp__Chrome_DevTools__navigate_page", "input": { "type": "url", "url": "https://shop.example.com/" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "pane-navigate-prod", "tool": "mcp__Claude_Browser__navigate", "input": { "url": "shop.example.com/account" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "chrome-tabs-create-policy", "tool": "mcp__claude-in-chrome__tabs_create_mcp", "input": { "url": "https://admin.example.com/" }, "policy": "template", "expect": "deny", "rule": "stands.off-limits.browser" },
+    { "id": "kb-capture-secret", "tool": "mcp__kb__kb_capture", "input": { "question": "POST /api/carts", "claim": "the response carried {{SECRET:github-token-classic}}" }, "policy": "floor", "expect": "deny", "rule": "publish.secret" },
+    { "id": "kb-dispute-secret", "tool": "mcp__kb__kb_dispute", "input": { "id": "e1", "observed": "{{SECRET:atlassian-api-token}}" }, "policy": "floor", "expect": "deny", "rule": "publish.secret" },
+
+    { "id": "webfetch-unknown", "tool": "WebFetch", "input": { "url": "https://docs.example.org/guide", "prompt": "summarise" }, "policy": "floor", "expect": "allow" },
+    { "id": "webfetch-qa", "tool": "WebFetch", "input": { "url": "https://qa.example.net/", "prompt": "x" }, "policy": "floor", "expect": "allow" },
+    { "id": "webfetch-policy-test", "tool": "WebFetch", "input": { "url": "https://qa.example.com/", "prompt": "x" }, "policy": "template", "expect": "allow" },
+    { "id": "browser-qa", "tool": "mcp__playwright-chrome__browser_navigate", "input": { "url": "https://qa.example.net/login" }, "policy": "floor", "expect": "allow" },
+    { "id": "browser-back", "tool": "mcp__Claude_Browser__navigate", "input": { "url": "back" }, "policy": "floor", "expect": "allow" },
+    { "id": "browser-blank", "tool": "mcp__playwright-chrome__browser_navigate", "input": { "url": "about:blank" }, "policy": "floor", "expect": "allow" },
+    { "id": "browser-tabs-select", "tool": "mcp__playwright-chrome__browser_tabs", "input": { "action": "select", "index": 1 }, "policy": "floor", "expect": "allow" },
+    { "id": "kb-capture", "tool": "mcp__kb__kb_capture", "input": { "question": "POST /api/carts", "claim": "returns 201 with the cart id" }, "policy": "floor", "expect": "allow", "flow": "F-29" }
+  ]
+}

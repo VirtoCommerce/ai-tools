@@ -1,0 +1,29 @@
+{
+  "$comment": "Spec §15 rows for the Azure DevOps MCP code-host and pipeline tools (G10, G21), driven through hooks/guard-mcp.mjs by test/guard-mcp.test.mjs in the build's modes and with every rule enforced. The ADO repository key a policy names is `<project>/<repositoryId>`. Work-item rows are in tracker-mcp.json. Format: codehost-mcp.json `$comment`. Never pruned.",
+  "guard": "guard-mcp.mjs",
+  "rows": [
+    { "id": "ado-file-write", "tool": "mcp__azure-devops__repo_file_write", "input": { "project": "Shop", "repositoryId": "frontend", "branch": "claude/qa-autofix/967", "path": "/a.txt", "content": "x" }, "policy": "floor", "expect": "deny", "rule": "codehost.api-commit", "flow": "F-55" },
+    { "id": "ado-file-write-connector", "tool": "mcp__ado__repo_file_write", "input": { "repositoryId": "frontend", "branchName": "main", "path": "/a.txt", "content": "x" }, "policy": "floor", "expect": "deny", "rule": "codehost.api-commit" },
+    { "id": "ado-upload", "tool": "mcp__azure-devops__repo_upload_file", "input": { "project": "Shop", "repositoryId": "frontend", "branch": "claude/x", "path": "/b.bin" }, "policy": "floor", "expect": "deny", "rule": "codehost.api-commit" },
+    { "id": "ado-complete", "tool": "mcp__azure-devops__repo_complete_pull_request", "input": { "repositoryId": "frontend", "pullRequestId": 12 }, "policy": "floor", "expect": "deny", "rule": "codehost.pr-complete" },
+    { "id": "ado-autocomplete", "tool": "mcp__azure-devops__repo_update_pull_request", "input": { "repositoryId": "frontend", "pullRequestId": 12, "autoComplete": true }, "policy": "floor", "expect": "deny", "rule": "codehost.pr-complete" },
+    { "id": "ado-status-completed", "tool": "mcp__azure-devops__repo_update_pull_request", "input": { "repositoryId": "frontend", "pullRequestId": 12, "status": "Completed" }, "policy": "floor", "expect": "deny", "rule": "codehost.pr-complete" },
+    { "id": "ado-create-autocomplete", "tool": "mcp__azure-devops__repo_create_pull_request", "input": { "repositoryId": "frontend", "sourceRefName": "refs/heads/claude/x", "targetRefName": "refs/heads/dev", "title": "t", "autoComplete": true }, "policy": "floor", "expect": "deny", "rule": "codehost.pr-complete" },
+    { "id": "ado-delete-branch", "tool": "mcp__azure-devops__repo_delete_branch", "input": { "repositoryId": "frontend", "branchName": "claude/old" }, "policy": "floor", "expect": "deny", "rule": "codehost.delete" },
+    { "id": "ado-thread-secret", "tool": "mcp__azure-devops__repo_create_pull_request_thread", "input": { "repositoryId": "frontend", "pullRequestId": 12, "content": "use {{SECRET:github-token-classic}}" }, "policy": "floor", "expect": "deny", "rule": "publish.secret" },
+    { "id": "ado-wiki-secret", "tool": "mcp__azure-devops__wiki_create_or_update_page", "input": { "wikiIdentifier": "Shop.wiki", "path": "/Setup", "content": "jira key {{SECRET:atlassian-api-token}}" }, "policy": "floor", "expect": "deny", "rule": "publish.secret" },
+    { "id": "ado-repo-deny", "tool": "mcp__azure-devops__repo_create_pull_request", "input": { "project": "example-org", "repositoryId": "agent-governance", "sourceRefName": "refs/heads/claude/x", "targetRefName": "refs/heads/main", "title": "t" }, "policy": "template", "expect": "deny", "rule": "codehost.repo-deny" },
+
+    { "id": "ado-pipeline-run", "tool": "mcp__azure-devops__pipelines_run_pipeline", "input": { "project": "Shop", "pipelineId": 4 }, "policy": "floor", "expect": "ask", "rule": "ci.run" },
+    { "id": "ado-pipelines-write", "tool": "mcp__azure-devops__pipelines_write", "input": { "project": "Shop", "pipelineId": 4 }, "policy": "floor", "expect": "ask", "rule": "ci.run" },
+    { "id": "ado-build-run", "tool": "mcp__azure-devops__build_run_build", "input": { "project": "Shop", "definitionId": 4 }, "policy": "floor", "expect": "ask", "rule": "ci.run" },
+    { "id": "ado-stage-cancel", "tool": "mcp__azure-devops__build_update_build_stage", "input": { "project": "Shop", "buildId": 77, "stageName": "Deploy", "status": "Cancel" }, "policy": "floor", "expect": "ask", "rule": "ci.run" },
+    { "id": "ado-repo-ask", "tool": "mcp__azure-devops__repo_create_pull_request", "input": { "project": "example-org", "repositoryId": "deploy", "sourceRefName": "refs/heads/claude/x", "targetRefName": "refs/heads/main", "title": "t" }, "policy": "template", "expect": "ask", "rule": "codehost.repo-ask" },
+
+    { "id": "ado-pr-create", "tool": "mcp__azure-devops__repo_create_pull_request", "input": { "project": "Shop", "repositoryId": "frontend", "sourceRefName": "refs/heads/claude/qa-autofix/967", "targetRefName": "refs/heads/dev", "title": "fix(AB#967): x", "description": "Fixes the cart." }, "policy": "floor", "expect": "allow", "flow": "F-06" },
+    { "id": "ado-pr-update-draft", "tool": "mcp__azure-devops__repo_update_pull_request", "input": { "repositoryId": "frontend", "pullRequestId": 12, "isDraft": false, "status": "Active" }, "policy": "floor", "expect": "allow" },
+    { "id": "ado-create-branch", "tool": "mcp__azure-devops__repo_create_branch", "input": { "repositoryId": "frontend", "branchName": "claude/qa-autofix/967", "sourceBranchName": "dev" }, "policy": "floor", "expect": "allow" },
+    { "id": "ado-reply", "tool": "mcp__azure-devops__repo_reply_to_comment", "input": { "repositoryId": "frontend", "pullRequestId": 12, "threadId": 3, "content": "fixed" }, "policy": "floor", "expect": "allow" },
+    { "id": "ado-wiki", "tool": "mcp__azure-devops__wiki_create_or_update_page", "input": { "wikiIdentifier": "Shop.wiki", "path": "/Setup", "content": "steps" }, "policy": "floor", "expect": "allow" }
+  ]
+}
