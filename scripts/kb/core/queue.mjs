@@ -731,9 +731,11 @@ export function readPushStatus(env = process.env) {
  * two sessions recording at once lose at most what lands in that microsecond -- not the denial one of
  * them recorded while the other was awaiting a mkdir.
  */
-function writePushStatus(env, status) {
+function writePushStatus(env, status) { writeJsonWhole(env, pushStatusPath(env), status); }
+
+/** One JSON file in the queue dir, replaced whole (temp + rename) -- `last-push.json` and `notices.json`. */
+function writeJsonWhole(env, path, status) {
   mkdirSync(queueDir(env), { recursive: true });
-  const path = pushStatusPath(env);
   const tmp = `${path}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(status, null, 2), 'utf8');
   // Windows refuses a rename over a file another process holds open (a reader, antivirus, the indexer):
@@ -778,14 +780,13 @@ export async function recordPush(r, { env = process.env, at = new Date() } = {})
       ...(row.state === 'pushed' ? { lastPushed: row } : prev.lastPushed ? { lastPushed: prev.lastPushed } : {}),
       ...(denied ? { denied } : {}),
       ...(prev.deniedNotified && denied ? { deniedNotified: prev.deniedNotified } : {}),
-      // Which "not published" notices this machine already showed, per session (`claimBlockNotice`). A
-      // landed push clears them: the next block is news again.
-      ...(prev.blockNotified && row.state !== 'pushed' ? { blockNotified: prev.blockNotified } : {}),
       // OUT OF REQUESTS (VCST-6378): no push is attempted before GitHub's own retry time. A landed push
       // clears it; any other outcome keeps it until it passes.
       ...(rateUntil ? { rateLimitedUntil: rateUntil } : {}),
     };
     writePushStatus(env, next);
+    // A landed push makes the next block news again: the "not published" notices are forgotten.
+    if (row.state === 'pushed') { try { unlinkSync(noticesPath(env)); } catch { /* none told yet */ } }
   } catch { /* the status is a report, never a reason a push fails */ }
 }
 
@@ -861,16 +862,23 @@ export function claimDeniedNotice(env = process.env) {
  */
 export function claimBlockNotice(env = process.env, session = sessionId(env), code = '') {
   try {
-    const status = readPushStatus(env);
-    const told = status.blockNotified && typeof status.blockNotified === 'object' ? status.blockNotified : {};
+    // ITS OWN FILE, not `last-push.json` (PR #749 review): a push rewrites that file whole from what it
+    // read before its network round trip, so a mark claimed in between was lost and told again. Only
+    // `recordPush` touches this one, and only to delete it when a push lands.
+    let told = {};
+    try { told = JSON.parse(readFileSync(noticesPath(env), 'utf8')) ?? {}; } catch { /* none told yet */ }
+    if (typeof told !== 'object' || Array.isArray(told)) told = {};
     // A LIST of sessions per code, not one: the queue is per machine, and two sessions running at once
     // would otherwise take the mark from each other and both be told on every turn. The last few only.
     const seen = (Array.isArray(told[code]) ? told[code] : [told[code]]).filter((s) => typeof s === 'string');
     if (seen.includes(session)) return false;
-    writePushStatus(env, { ...status, blockNotified: { ...told, [code]: [...seen, session].slice(-BLOCK_NOTICE_SESSIONS) } });
+    writeJsonWhole(env, noticesPath(env), { ...told, [code]: [...seen, session].slice(-BLOCK_NOTICE_SESSIONS) });
     return true;
   } catch { return false; }
 }
+
+/** Which sessions were told which "not published" reason (`claimBlockNotice`); deleted by a landed push. */
+export const noticesPath = (env = process.env) => join(queueDir(env), 'notices.json');
 
 /** How many sessions per block kind remember being told -- more than ever run at once on one machine. */
 const BLOCK_NOTICE_SESSIONS = 32;
