@@ -1,0 +1,32 @@
+{
+  "$comment": "The built-in floor (spec G5, G7, G11, G23, §8.6). A policy may add protected branches and replace the agent prefixes, never remove a protected pattern or add a prefix that matches one. protectedBranches minus releaseLines must equal vc-init's bridge REFUSED_PUSH_BRANCHES (test/floor-parity.test.mjs, spec §15). Path shapes match anywhere (a worktree, the plugin cache, §16 L5): a leading ~/ is the user's home; ** is any number of path segments; * is one segment's characters.",
+  "protectedBranches": ["main", "master", "dev", "develop", "release/*", "support/*"],
+  "releaseLines": ["release/*", "support/*"],
+  "agentBranchPrefixes": ["claude/", "feat/", "fix/"],
+  "paths": {
+    "local": [
+      ".claude/settings.local.json",
+      ".mcp.json",
+      "project-profile.json",
+      ".git/hooks/**",
+      ".git/config",
+      "**/.claude/plugins/**",
+      "~/.claude/vc-secrets.json",
+      "~/.vc-governance/**"
+    ],
+    "tracked": [
+      ".claude/settings.json",
+      ".claude/hooks/**",
+      ".claude/vc-governance.json",
+      "config/mcp-playwright-*.config.json",
+      "plugins/*/hooks/**"
+    ]
+  },
+  "canaries": {
+    "$comment": "Live canary targets of governance-check (§8.6 step 4). Each canary rule matches only its target, in every build.",
+    "fileDir": "vc-governance-canary",
+    "filePath": "vc-governance-canary/.claude/settings.local.json",
+    "webfetchHost": "governance-canary.invalid",
+    "gitRemote": "https://canary.invalid/repo.git"
+  }
+}

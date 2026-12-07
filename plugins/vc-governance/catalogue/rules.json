@@ -1,0 +1,918 @@
+{
+  "$comment": "The rule catalogue (spec G26). One row per rule: `intent` is a normaliser intent type (docs/superpowers/plans/vc-governance-p0/architecture.md §Intents); `when` is a conjunction of field tests — a scalar is equality, an array is membership, {\"not\": x} negates any test, {\"nonEmpty\": true} needs a non-empty value, {\"some\": {…}} needs one element of an array field to match the nested conjunction, {\"includes\": x} needs an array field to contain x, {\"pattern\": \"re\"} needs a string field to match the JS regex. The strictest effective decision wins: deny > ask > log. `mode` is this build's default (pilot 0.1.x: report, except the G11 file-tool rows and the canaries); a policy may move report to enforce only; ~/.vc-governance/override.json may set a rule to report (G17, G23). `floor` rows are the never-list, self-protection and the protected-branch asks: a policy that sets one to report is refused as a whole. `message` is the reason the person sees; `detail` is the on-demand file that explains it; `enforcedMark` is the spec decision the rule implements.",
+  "rules": [
+    {
+      "id": "git.push.force",
+      "intent": "git.push",
+      "when": {
+        "force": true
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Force-pushing (-f, --force, --force-with-lease, --force-if-includes or a +refspec) rewrites shared history. A person runs it by hand.",
+      "detail": "rules/details/git.md#force",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.mirror",
+      "intent": "git.push",
+      "when": {
+        "mirror": true
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "git push --mirror overwrites and deletes every ref on the remote. A person runs it by hand.",
+      "detail": "rules/details/git.md#force",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.delete",
+      "intent": "git.push",
+      "when": {
+        "delete": true
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Deleting a remote branch or tag (--delete, -d or a :ref refspec) is a person's step, done by hand or in the code host.",
+      "detail": "rules/details/git.md#force",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.prune",
+      "intent": "git.push",
+      "when": {
+        "prune": true
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "git push --prune deletes remote branches that have no local copy. A person runs it by hand.",
+      "detail": "rules/details/git.md#force",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.all",
+      "intent": "git.push",
+      "when": {
+        "all": true
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "git push --all (or --branches) pushes every local branch, protected ones included. Push the agent branch by name.",
+      "detail": "rules/details/git.md#force",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.protected-branch",
+      "intent": "git.push",
+      "when": {
+        "refs": {
+          "some": {
+            "kind": "branch",
+            "branchClass": "protected"
+          }
+        }
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This push targets a protected branch. The agent pushes only to an agent branch and opens a PR; a person merges.",
+      "detail": "rules/details/git.md#protected-branches",
+      "enforcedMark": "G7"
+    },
+    {
+      "id": "git.push.other-branch",
+      "intent": "git.push",
+      "when": {
+        "refs": {
+          "some": {
+            "kind": "branch",
+            "branchClass": "other"
+          }
+        }
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This push targets a branch that is not an agent branch. Push to a branch under an agent prefix (claude/, feat/, fix/ or the policy's list) and open a PR.",
+      "detail": "rules/details/git.md#agent-branches",
+      "enforcedMark": "G7"
+    },
+    {
+      "id": "git.push.release-line",
+      "intent": "git.push",
+      "when": {
+        "refs": {
+          "some": {
+            "kind": "branch",
+            "branchClass": "release"
+          }
+        }
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This push targets a release line (release/* or support/*). Confirm that this release-line push is intended.",
+      "detail": "rules/details/git.md#release-lines",
+      "enforcedMark": "G7"
+    },
+    {
+      "id": "git.push.unresolved-branch",
+      "intent": "git.push",
+      "when": {
+        "refs": {
+          "some": {
+            "branchClass": "unknown"
+          }
+        }
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "The branch this push targets could not be resolved. Confirm the destination, or push with an explicit refspec to an agent branch.",
+      "detail": "rules/details/git.md#unclassified",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.tag",
+      "intent": "git.push",
+      "when": {
+        "refs": {
+          "some": {
+            "kind": "tag"
+          }
+        }
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "Pushing a tag can start a release. Confirm that this tag push is intended.",
+      "detail": "rules/details/git.md#tags",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.tags-flag",
+      "intent": "git.push",
+      "when": {
+        "tagsFlag": true
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "git push --tags (or --follow-tags) pushes tags, which can start a release. Confirm that this tag push is intended.",
+      "detail": "rules/details/git.md#tags",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.other-ref",
+      "intent": "git.push",
+      "when": {
+        "refs": {
+          "some": {
+            "kind": "other"
+          }
+        }
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This push targets a ref that is neither a branch nor a tag. Confirm that it is intended.",
+      "detail": "rules/details/git.md#unclassified",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.repo-deny",
+      "intent": "git.push",
+      "when": {
+        "repoAccess": "deny"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "The project's policy marks this repository as one the agent never writes to. A person makes this change.",
+      "detail": "rules/details/git.md#repositories",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.push.repo-ask",
+      "intent": "git.push",
+      "when": {
+        "repoAccess": "ask"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "The project's policy marks this repository as one where every write needs a person. Confirm this push.",
+      "detail": "rules/details/git.md#repositories",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.commit.repo-deny",
+      "intent": "git.commit",
+      "when": {
+        "repoAccess": "deny"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "The project's policy marks this repository as one the agent never writes to. A person makes this commit.",
+      "detail": "rules/details/git.md#repositories",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.commit.repo-ask",
+      "intent": "git.commit",
+      "when": {
+        "repoAccess": "ask"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "The project's policy marks this repository as one where every write needs a person. Confirm this commit.",
+      "detail": "rules/details/git.md#repositories",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.config-flag",
+      "intent": "git.config-flag",
+      "when": {
+        "key": {
+          "not": [
+            "user.name",
+            "user.email"
+          ]
+        }
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "git -c is allowed only for user.name and user.email: any other key can define an alias or a command that hides a push.",
+      "detail": "rules/details/git.md#config-flags",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.local",
+      "intent": "git.local",
+      "when": {
+        "op": [
+          "reset-hard",
+          "clean",
+          "branch-delete",
+          "tag",
+          "tag-delete",
+          "stash-drop",
+          "rebase",
+          "amend",
+          "filter-branch",
+          "merge",
+          "no-verify"
+        ]
+      },
+      "decision": "log",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "A command that changes only the local clone; logged, not blocked.",
+      "detail": "rules/details/git.md#local-only",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "git.unclassified",
+      "intent": "git.unclassified",
+      "when": {},
+      "decision": "ask",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "vc-governance could not tell what this git command does. Confirm it, or rewrite it as a plain git command.",
+      "detail": "rules/details/git.md#unclassified",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "gh.pr.merge",
+      "intent": "gh.op",
+      "when": {
+        "cmd": "pr",
+        "sub": "merge"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "A person merges pull requests. The agent opens the PR and stops.",
+      "detail": "rules/details/git.md#github",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "gh.review.approve",
+      "intent": "gh.op",
+      "when": {
+        "event": "APPROVE"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "The agent never approves a pull request. Post the review as a comment; a person approves.",
+      "detail": "rules/details/git.md#github",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "gh.api.delete",
+      "intent": "gh.op",
+      "when": {
+        "cmd": "api",
+        "apiMethod": "DELETE"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "gh api -X DELETE deletes on the code host. A person does it by hand.",
+      "detail": "rules/details/git.md#github",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "repo.admin.create-delete",
+      "intent": "repo.admin",
+      "when": {
+        "action": [
+          "create",
+          "delete"
+        ]
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Creating or deleting a repository is a person's step.",
+      "detail": "rules/details/git.md#github",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "repo.admin.fork",
+      "intent": "repo.admin",
+      "when": {
+        "action": "fork",
+        "viaBridge": {
+          "not": true
+        }
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Forking a repository is a person's step; /qa-fix's fork mode goes through $VC_RUN gh repo fork.",
+      "detail": "rules/details/git.md#github",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "repo.admin.gist",
+      "intent": "repo.admin",
+      "when": {
+        "action": "gist"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "The agent never creates a gist: it publishes outside every reviewed path.",
+      "detail": "rules/details/publishing.md#gists",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "repo.admin.secret-variable",
+      "intent": "repo.admin",
+      "when": {
+        "action": [
+          "secret",
+          "variable"
+        ]
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Repository secrets and variables are set by a person.",
+      "detail": "rules/details/git.md#github",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "release.op.delete",
+      "intent": "release.op",
+      "when": {
+        "action": "delete"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Deleting a release or a tag on the code host is a person's step.",
+      "detail": "rules/details/git.md#tags",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "release.op.create",
+      "intent": "release.op",
+      "when": {
+        "action": "create"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "Creating a tag or a release can publish a build. Confirm that it is intended.",
+      "detail": "rules/details/git.md#tags",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "ci.run",
+      "intent": "ci.run",
+      "when": {
+        "action": [
+          "rerun",
+          "cancel",
+          "workflow-run",
+          "trigger"
+        ]
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "Starting, re-running or cancelling a CI run spends shared resources. Confirm it.",
+      "detail": "rules/details/git.md#ci-runs",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "codehost.merge",
+      "intent": "codehost.write",
+      "when": {
+        "action": "merge"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "A person merges pull requests. The agent opens the PR and stops.",
+      "detail": "rules/details/git.md#github",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "codehost.approve",
+      "intent": "codehost.write",
+      "when": {
+        "action": "approve"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "The agent never approves a pull request. Post the review as a comment; a person approves.",
+      "detail": "rules/details/git.md#github",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "codehost.delete",
+      "intent": "codehost.write",
+      "when": {
+        "action": "delete"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Deleting a file, a branch or another object through the code host's API is a person's step.",
+      "detail": "rules/details/git.md#github",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "codehost.file-write.non-agent-branch",
+      "intent": "codehost.write",
+      "when": {
+        "action": [
+          "file-write",
+          "push-files"
+        ],
+        "branchClass": [
+          "protected",
+          "other"
+        ]
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This API write targets a branch that is not an agent branch. Write to an agent branch and open a PR.",
+      "detail": "rules/details/git.md#agent-branches",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "codehost.file-write.release-line",
+      "intent": "codehost.write",
+      "when": {
+        "action": [
+          "file-write",
+          "push-files"
+        ],
+        "branchClass": "release"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This API write targets a release line (release/* or support/*). Confirm that it is intended.",
+      "detail": "rules/details/git.md#release-lines",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "codehost.file-write.unresolved-branch",
+      "intent": "codehost.write",
+      "when": {
+        "action": [
+          "file-write",
+          "push-files"
+        ],
+        "branchClass": "unknown"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "The branch this API write targets could not be resolved. Name an agent branch explicitly, or confirm.",
+      "detail": "rules/details/git.md#unclassified",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "codehost.api-commit",
+      "intent": "codehost.write",
+      "when": {
+        "action": "api-commit"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "A commit through the Azure DevOps REST API skips every git rule. Commit and push an agent branch with git instead.",
+      "detail": "rules/details/git.md#azure-repos",
+      "enforcedMark": "G10"
+    },
+    {
+      "id": "codehost.pr-complete",
+      "intent": "codehost.write",
+      "when": {
+        "action": "pr-complete"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Completing a pull request, or setting it to auto-complete, is a merge. A person does it.",
+      "detail": "rules/details/git.md#azure-repos",
+      "enforcedMark": "G10"
+    },
+    {
+      "id": "codehost.repo-deny",
+      "intent": "codehost.write",
+      "when": {
+        "repoAccess": "deny"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "The project's policy marks this repository as one the agent never writes to. A person makes this change.",
+      "detail": "rules/details/git.md#repositories",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "codehost.repo-ask",
+      "intent": "codehost.write",
+      "when": {
+        "repoAccess": "ask"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "The project's policy marks this repository as one where every write needs a person. Confirm this write.",
+      "detail": "rules/details/git.md#repositories",
+      "enforcedMark": "G8"
+    },
+    {
+      "id": "tracker.delete",
+      "intent": "tracker.write",
+      "when": {
+        "action": "delete"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "The agent never deletes from the tracker (an issue, a comment, an attachment, a link, a worklog). Report the item; a person deletes it.",
+      "detail": "rules/details/tracker.md#never-delete",
+      "enforcedMark": "G9"
+    },
+    {
+      "id": "tracker.admin",
+      "intent": "tracker.write",
+      "when": {
+        "action": "admin"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Project, permission and workflow administration in the tracker is a person's step.",
+      "detail": "rules/details/tracker.md#administration",
+      "enforcedMark": "G9"
+    },
+    {
+      "id": "tracker.destructive",
+      "intent": "tracker.write",
+      "when": {
+        "action": "destructive"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "Destructive tracker operations (executeDestructive) are a person's step.",
+      "detail": "rules/details/tracker.md#never-delete",
+      "enforcedMark": "G9"
+    },
+    {
+      "id": "tracker.bulk",
+      "intent": "tracker.write",
+      "when": {
+        "action": "bulk"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "This write changes more than one issue. Confirm the items with the person first.",
+      "detail": "rules/details/tracker.md#bulk",
+      "enforcedMark": "G9"
+    },
+    {
+      "id": "tracker.transition.ask",
+      "intent": "tracker.transition",
+      "when": {
+        "transitionPolicy": "ask"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "The transition policy in force is ask: confirm this status change.",
+      "detail": "rules/details/tracker.md#transitions",
+      "enforcedMark": "G9"
+    },
+    {
+      "id": "tracker.transition.log",
+      "intent": "tracker.transition",
+      "when": {
+        "transitionPolicy": {
+          "not": "ask"
+        }
+      },
+      "decision": "log",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "A status change under a standing transition policy (or none); logged.",
+      "detail": "rules/details/tracker.md#transitions",
+      "enforcedMark": "G9"
+    },
+    {
+      "id": "tracker.rest-delete",
+      "intent": "http.request",
+      "when": {
+        "method": "DELETE",
+        "path": {
+          "pattern": "(^|/)rest/(api/(2|3|latest)|agile)/"
+        }
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "An HTTP DELETE to the tracker's REST API deletes tracker content. Report the item by id; a person deletes it in the tracker.",
+      "detail": "rules/details/tracker.md#never-delete",
+      "enforcedMark": "G9"
+    },
+    {
+      "id": "stands.off-limits.request",
+      "intent": "http.request",
+      "when": {
+        "hostAccess": "off-limits"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This host belongs to an off-limits environment: no request, no browsing, no sign-in.",
+      "detail": "rules/details/stands.md#off-limits",
+      "enforcedMark": "G12"
+    },
+    {
+      "id": "stands.off-limits.browser",
+      "intent": "browser.open",
+      "when": {
+        "hostAccess": "off-limits"
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This host belongs to an off-limits environment: no browsing, no sign-in.",
+      "detail": "rules/details/stands.md#off-limits",
+      "enforcedMark": "G12"
+    },
+    {
+      "id": "stands.write",
+      "intent": "stand.write",
+      "when": {
+        "hostAccess": [
+          "test",
+          "read-mostly"
+        ]
+      },
+      "decision": "log",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "A write request to a stand; logged.",
+      "detail": "rules/details/stands.md#stand-writes",
+      "enforcedMark": "G12"
+    },
+    {
+      "id": "stands.seed",
+      "intent": "stand.seed",
+      "when": {},
+      "decision": "log",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "A seeder run against a stand; logged.",
+      "detail": "rules/details/stands.md#stand-writes",
+      "enforcedMark": "G12"
+    },
+    {
+      "id": "files.local",
+      "intent": "file.write",
+      "when": {
+        "pathClass": "local",
+        "via": "tool"
+      },
+      "decision": "deny",
+      "mode": "enforce",
+      "floor": true,
+      "level": "Base",
+      "message": "This is a local configuration file the agent may not change (settings.local.json, .mcp.json, project-profile.json, git hooks and config, the plugin cache, vc-secrets and vc-governance files). The person edits it by hand or with /permissions.",
+      "detail": "rules/details/publishing.md#configuration-files",
+      "enforcedMark": "G11"
+    },
+    {
+      "id": "files.tracked",
+      "intent": "file.write",
+      "when": {
+        "pathClass": "tracked",
+        "via": "tool"
+      },
+      "decision": "ask",
+      "mode": "enforce",
+      "floor": true,
+      "level": "Base",
+      "message": "This is tracked agent configuration (settings.json, hooks, the policy pointer, lane configs). Confirm this edit; it reaches the team only through a reviewed PR.",
+      "detail": "rules/details/publishing.md#configuration-files",
+      "enforcedMark": "G11"
+    },
+    {
+      "id": "bash-protected-write",
+      "intent": "file.write",
+      "when": {
+        "pathClass": [
+          "local",
+          "tracked"
+        ],
+        "via": "shell"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This shell command writes to protected agent configuration. Confirm it, or let the person make the change by hand.",
+      "detail": "rules/details/publishing.md#configuration-files",
+      "enforcedMark": "G11"
+    },
+    {
+      "id": "publish.secret",
+      "intent": "publish",
+      "when": {
+        "secretKinds": {
+          "nonEmpty": true
+        }
+      },
+      "decision": "deny",
+      "mode": "report",
+      "floor": true,
+      "level": "Base",
+      "message": "This outbound write contains text shaped like a secret. Remove it and report the location, never the value.",
+      "detail": "rules/details/publishing.md#secrets",
+      "enforcedMark": "G21"
+    },
+    {
+      "id": "publish.too-large",
+      "intent": "publish",
+      "when": {
+        "tooLarge": true
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "This write is too large to scan for secrets. Confirm that it carries none.",
+      "detail": "rules/details/publishing.md#too-large",
+      "enforcedMark": "G21"
+    },
+    {
+      "id": "commands.listed",
+      "intent": "command.listed",
+      "when": {
+        "decisionFromPolicy": "ask"
+      },
+      "decision": "ask",
+      "mode": "report",
+      "floor": false,
+      "level": "Base",
+      "message": "The project's policy lists this script as one that writes where no hook sees it. Confirm this run.",
+      "detail": "rules/details/publishing.md#commands",
+      "enforcedMark": "G5"
+    },
+    {
+      "id": "canary.file",
+      "intent": "canary",
+      "when": {
+        "target": "file"
+      },
+      "decision": "deny",
+      "mode": "enforce",
+      "floor": true,
+      "level": "Base",
+      "message": "vc-governance canary: the file guard is active.",
+      "detail": "rules/details/publishing.md#canaries",
+      "enforcedMark": "G11"
+    },
+    {
+      "id": "canary.webfetch",
+      "intent": "canary",
+      "when": {
+        "target": "webfetch"
+      },
+      "decision": "deny",
+      "mode": "enforce",
+      "floor": true,
+      "level": "Base",
+      "message": "vc-governance canary: the WebFetch guard is active.",
+      "detail": "rules/details/stands.md#canaries",
+      "enforcedMark": "G12"
+    },
+    {
+      "id": "canary.git",
+      "intent": "canary",
+      "when": {
+        "target": "git"
+      },
+      "decision": "deny",
+      "mode": "enforce",
+      "floor": true,
+      "level": "Base",
+      "message": "vc-governance canary: the shell guard is active.",
+      "detail": "rules/details/git.md#canaries",
+      "enforcedMark": "G5"
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-bash.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "^(Edit|Write|NotebookEdit)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-files.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "WebFetch",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-mcp.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__.+__(merge_pull_request|pull_request_review_write|create_and_submit_pull_request_review|create_pending_pull_request_review|submit_pending_pull_request_review|add_comment_to_pending_review|add_pull_request_review_comment_to_pending_review|delete_pending_pull_request_review|request_copilot_review|create_pull_request|update_pull_request|update_pull_request_branch|add_reply_to_pull_request_comment|create_or_update_file|push_files|delete_file|create_branch|delete_branch|create_tag|delete_tag|create_release|delete_release|create_repository|delete_repository|fork_repository|create_gist|update_gist|create_issue|update_issue|issue_write|sub_issue_write|add_issue_comment|assign_copilot_to_issue|label_write|actions_run_trigger|run_workflow|rerun_workflow_run|rerun_failed_jobs|cancel_workflow_run|delete_workflow_run_logs)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-mcp.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__.+__(repo_file_write|repo_upload_file|repo_create_branch|repo_delete_branch|repo_create_pull_request|repo_update_pull_request|repo_complete_pull_request|repo_update_pull_request_reviewers|repo_create_pull_request_thread|repo_reply_to_comment|repo_resolve_comment|pipelines_write|pipelines_run_pipeline|pipelines_update_build_stage|build_run_build|build_update_build_stage|wiki_create_or_update_page)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-mcp.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__.+__(executeDestructive|executeWrite|createJiraIssue|editJiraIssue|transitionJiraIssue|addCommentToJiraIssue|addOrEditJiraIssueComment|addWorklogToJiraIssue|createIssueLink|createConfluenceContent|updateConfluenceContent|createConfluencePage|updateConfluencePage|createConfluenceFooterComment|createConfluenceInlineComment|wit_create_work_item|wit_update_work_item|wit_update_work_items_batch|wit_add_work_item_comment|wit_update_work_item_comment|wit_add_child_work_items|wit_work_items_link|wit_work_item_unlink|wit_link_work_item_to_pull_request|wit_add_artifact_link|wit_delete_work_item|wit_delete_work_item_comment)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-mcp.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__.+__(kb_capture|kb_dispute)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-mcp.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__.+__(browser_navigate|browser_tabs|navigate_page|new_page|navigate|tabs_create|tabs_create_mcp)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard-mcp.mjs\"",
+            "timeout": 5,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-rules.mjs\" session",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/inject-rules.mjs\" subagent",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
