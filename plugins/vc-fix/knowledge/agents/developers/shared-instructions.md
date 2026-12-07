@@ -163,17 +163,21 @@ Assistant resolves it to the signed account regardless of the env. Optional over
 **CLA recovery is a human step — print it, never run it.** If a fix produced commits before this identity
 was applied, CLA can re-evaluate only after they are re-authored and force-pushed, and a force-push is never
 an agent action: vc-init's bridge refuses every `--force*` / `+refspec` push and vc-governance denies it in the
-shell, with no exception (VCST-7135, decision Q9). Stop, report the PR as blocked on CLA, and hand the person
-these commands to run themselves in the fix checkout (fill in the values you derived above):
+shell, with no exception (VCST-7135, decision Q9). Do not run it: end your run with a **CLA-blocked hand-off**
+to the `/qa-fix` orchestrator — the PR URL and the commands below with the values you derived above filled in.
+The orchestrator relays them to the person and reads the CLA check again only after they say it is pushed.
+The person runs them with their own git credential (the bridge's credential is not stored in the clone), in the
+fix checkout or their own clone of the branch. `<head-remote>` is the remote the PR's head branch lives on (the
+fork in fork mode); `<target-remote>` tracks the repository the PR targets:
 ```bash
 # one commit:
 git -c user.name="<GH_NAME>" -c user.email="<GH_UID>+<GH_LOGIN>@users.noreply.github.com" commit --amend --no-edit --reset-author
 # several commits (only the PR's own; the outer -c reaches the inner commit):
+git fetch <target-remote>
 git -c user.name="<GH_NAME>" -c user.email="<GH_UID>+<GH_LOGIN>@users.noreply.github.com" \
-  rebase --exec 'git commit --amend --no-edit --reset-author' origin/<integrationBranch>
-git push --force-with-lease origin <branch>
+  rebase --exec 'git commit --amend --no-edit --reset-author' "$(git merge-base HEAD <target-remote>/<integrationBranch>)"
+git push --force-with-lease <head-remote> <branch>
 ```
-Then wait for their word that it is pushed before you read the CLA check again.
 
 ### Ticket key format follows the tracker (not always `VCST-`)
 `<ticket-key>` in the examples is the tracker's own key, and its **format depends on the deployment's tracker**: a client

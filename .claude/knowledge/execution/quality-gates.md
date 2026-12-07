@@ -116,8 +116,9 @@ auto-merge:
 
 1. **Harness:** `permissions.deny` in the project's `.claude/settings.local.json` holds `Bash(gh pr merge:*)`
    and `mcp__github__merge_pull_request`, with the other deny rules vc-init ships for it (its permissions template).
-   `/project-init` merges them in, add-only (vc-init's bridge-floor release, VCST-7135); on a machine with
-   vc-governance and no vc-init, `/vc-governance:governance-check` lists what is missing and prints the
+   From vc-init 0.12.0 (VCST-7135) `/project-init` merges them in, add-only; before that release, and on a
+   machine that has not re-run `/project-init` since, the entries are absent and this layer is not in force. With
+   vc-governance installed and no vc-init, `/vc-governance:governance-check` lists what is missing and prints the
    `apply-permissions.mjs` command that adds it. Claude Code checks a deny rule itself — no allow and no hook
    overrides it — so this layer holds even when no hook runs. Its limits are why it is not the only one: a Bash
    rule is a prefix match, and an `mcp__github__…` rule binds only a server named `github`.
