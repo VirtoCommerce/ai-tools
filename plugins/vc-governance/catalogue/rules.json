@@ -942,6 +942,20 @@
       "enforcedMark": "G11"
     },
     {
+      "id": "canary.browser",
+      "intent": "canary",
+      "when": {
+        "target": "browser"
+      },
+      "decision": "deny",
+      "mode": "enforce",
+      "floor": true,
+      "level": "Base",
+      "message": "vc-governance canary: the browser guard is active.",
+      "detail": "rules/details/stands.md#canaries",
+      "enforcedMark": "G12"
+    },
+    {
       "id": "canary.webfetch",
       "intent": "canary",
       "when": {

@@ -5,7 +5,7 @@
  *   node governance-check.mjs                 doctor: versions, copies, hooks, policy, override, modes, log summary
  *   node governance-check.mjs --online        … and ask the repository for the newest vc-governance--v* tag (G18);
  *                                             --all lists every stand
- *   node governance-check.mjs --canaries      the three live canary targets + the calls to attempt, and an offline
+ *   node governance-check.mjs --canaries      the four live canary targets + the calls to attempt, and an offline
  *                                             run of each guard on its canary (expects the guard's own deny)
  *   node governance-check.mjs --self-test     every guard on the built-in corpus (+ test/corpus with --corpus), and
  *                                             a deliberate crash in a sandbox: a crashing guard exits with no output

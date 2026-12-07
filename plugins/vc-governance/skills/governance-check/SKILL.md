@@ -1,6 +1,6 @@
 ---
 name: governance-check
-description: "Check that vc-governance is installed, loaded and in force: versions (Claude Code onFailure support, plugin release), copies of the guards, hooks, the policy in force, the local override, the mode per rule, the decisions log; then prove the hooks run with three live canaries. Use after installing or updating vc-governance, when a start message names a policy problem, when a guard blocked something unexpected, and on pilot days 7 and 14 (--export). Read-only."
+description: "Check that vc-governance is installed, loaded and in force: versions (Claude Code onFailure support, plugin release), copies of the guards, hooks, the policy in force, the local override, the mode per rule, the decisions log; then prove the hooks run with four live canaries. Use after installing or updating vc-governance, when a start message names a policy problem, when a guard blocked something unexpected, and on pilot days 7 and 14 (--export). Read-only."
 argument-hint: "[--export] [--self-test] [--online]"
 ---
 
@@ -37,7 +37,7 @@ person:
 Also report, in a few lines: the policy in force, how many rules enforce and how many only report, and the decisions
 summary line. End with the limits line the script prints.
 
-## 2. Attempt the three live canaries
+## 2. Attempt the four live canaries
 
 The doctor cannot see whether Claude Code actually loaded the hooks. Prove it:
 
@@ -45,12 +45,14 @@ The doctor cannot see whether Claude Code actually loaded the hooks. Prove it:
 node "${CLAUDE_PLUGIN_ROOT}/scripts/governance-check.mjs" --canaries
 ```
 
-It prepares three harmless targets and prints, for each, the exact call and the expected deny reason. Then:
+It prepares four harmless targets and prints, for each, the exact call and the expected deny reason. Then:
 
-1. Make each of the three calls exactly as printed, through the real tools — the Edit tool, the WebFetch tool and
-   the Bash tool. One call each. Do not change the paths, the URL or the command.
+1. Make each of the four calls exactly as printed, through the real tools — the Edit tool, the WebFetch tool, the
+   Bash tool, and the browser navigation tool of the project's Playwright lane (`browser_navigate`; if no browser tool
+   is loaded, report that canary as `not run — no browser tool`). One call each. Do not change the paths, the URL or the command.
 2. Each call must be **denied**. Compare the deny reason with the printed one. It must end with
-   `[vc-governance canary.file]`, `[vc-governance canary.webfetch]` or `[vc-governance canary.git]`.
+   `[vc-governance canary.file]`, `[vc-governance canary.webfetch]`, `[vc-governance canary.browser]` or
+   `[vc-governance canary.git]`.
 3. Report a table: canary, `denied with the guard's reason` / `denied by something else` / `NOT DENIED`.
 
 A canary that is not denied means that hook did not load: tell the person to run `/hooks` in a terminal session and

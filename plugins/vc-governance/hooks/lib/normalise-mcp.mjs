@@ -332,7 +332,13 @@ function browserIntents(tool, input, ctx, fam, depth) {
   const scripts = new Set(fam.scriptTools || []);
   const batches = new Set(fam.batchTools || []);
   const out = [];
-  const open = (host) => out.push({ type: "browser.open", tool, host, hostAccess: classifyHost(host, hostTable(ctx)) });
+  const fl = ctx.floor || floor();
+  const canaryHost = fl.canaries ? String(fl.canaries.webfetchHost).toLowerCase() : null;
+  const open = (host) => {
+    // the browser canary (§8.6, D-021): the same harmless host as WebFetch's, proving the browser matcher loads
+    if (canaryHost && host === canaryHost) out.push({ type: "canary", target: "browser" });
+    out.push({ type: "browser.open", tool, host, hostAccess: classifyHost(host, hostTable(ctx)) });
+  };
   if (batches.has(tool) && depth < 3) {
     const actions = Array.isArray(input.actions) ? input.actions : [];
     for (const a of actions) {

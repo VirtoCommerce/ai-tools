@@ -92,14 +92,14 @@ test("the person's override is the way back: enforce → report, recorded as its
 
 test("pilot 0.1.x modes: report everywhere except the G11 file-tool rows, the shell write onto a local file and the canaries", () => {
   const enforced = rules().filter((r) => r.mode === "enforce").map((r) => r.id).sort();
-  assert.deepEqual(enforced, ["bash-local-write", "canary.file", "canary.git", "canary.webfetch", "files.local", "files.tracked"]);
+  assert.deepEqual(enforced, ["bash-local-write", "canary.browser", "canary.file", "canary.git", "canary.webfetch", "files.local", "files.tracked"]);
   for (const id of enforced) assert.equal(rules().find((r) => r.id === id).floor, true, id);
 });
 
 test("the pinned set an override cannot touch is derived from the catalogue: floor rows this build enforces", () => {
   const pinned = [...pinnedRuleIds()].sort();
   assert.deepEqual(pinned, rules().filter((r) => r.floor && r.mode === "enforce").map((r) => r.id).sort());
-  assert.deepEqual(pinned, ["bash-local-write", "canary.file", "canary.git", "canary.webfetch", "files.local", "files.tracked"]);
+  assert.deepEqual(pinned, ["bash-local-write", "canary.browser", "canary.file", "canary.git", "canary.webfetch", "files.local", "files.tracked"]);
   const synthetic = [row("a", "t", {}, "deny", "enforce", { floor: true }), row("b", "t", {}, "deny", "enforce"), row("c", "t", {}, "deny", "report", { floor: true })];
   assert.deepEqual([...pinnedRuleIds(synthetic)], ["a"], "a floor row in report, or an enforced non-floor row, is not pinned");
 });

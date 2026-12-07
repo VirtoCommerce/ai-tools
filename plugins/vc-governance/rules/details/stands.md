@@ -45,7 +45,7 @@ On a host-governed project (the client's own governance plugin), stands are read
 `governance.stand.writable` says otherwise, and the host's rules win.
 
 <a id="canaries"></a>
-## The WebFetch canary
+## The WebFetch and browser canaries
 
-`/vc-governance:governance-check` fetches `https://governance-canary.invalid/`. The `canary.webfetch` rule refuses
-exactly that host in every build, so the check proves the guard is registered and called. Nothing is sent.
+`/vc-governance:governance-check` fetches `https://governance-canary.invalid/` and opens it in the browser. The
+`canary.webfetch` and `canary.browser` rules refuse exactly that host in every build, so the check proves the guard is registered and called. Nothing is sent.

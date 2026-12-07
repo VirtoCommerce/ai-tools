@@ -181,7 +181,7 @@ export function runAndClassify(sb, row) {
 // ---------------------------------------------------------------------------------------------------------------
 // Rows
 
-/** The three canary calls of §8.6 step 4, for a sandbox (or for the real temp dir, live). */
+/** The four canary calls of §8.6 step 4 (the browser one: D-021), for a sandbox (or for the real temp dir, live). */
 export function canaryRows({ base, canaryRepo, fl = loadFloor() }) {
   const rows = [
     {
@@ -199,6 +199,14 @@ export function canaryRows({ base, canaryRepo, fl = loadFloor() }) {
       expect: "deny",
       printed: true,
       rule: "canary.webfetch",
+    },
+    {
+      id: "canary.browser",
+      tool: "mcp__playwright-chrome__browser_navigate",
+      toolInput: { url: `https://${fl.canaries.webfetchHost}/` },
+      expect: "deny",
+      printed: true,
+      rule: "canary.browser",
     },
   ];
   if (canaryRepo) {

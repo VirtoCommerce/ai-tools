@@ -142,7 +142,7 @@ counts as a `deny`. No unattended flow may depend on an ask rule.
 
 - the G11 rows: `files.local` (deny) and `files.tracked` (ask) for file tools, `bash-local-write` (deny) for a shell
   write onto a local file;
-- the three canaries (`canary.file`, `canary.webfetch`, `canary.git`), which prove the hooks load.
+- the four canaries (`canary.file`, `canary.webfetch`, `canary.browser`, `canary.git`), which prove the hooks load.
 
 The bridge refusals come from vc-init **0.12.0** and enforce whether or not this plugin is installed
 ([vc-init README §The `$VC_RUN` bridge](../vc-init/README.md)). `governance-check` lists the mode of every rule.
@@ -245,7 +245,7 @@ fails.
 | `governance-check.mjs` | the doctor: plugin version, newest release (local tags), Claude Code version against 2.1.295, Node version, two installed copies, `hooks.json` against the catalogue, the guards present, the policy in force and its warnings, the override, the rules core size, missing `permissions.deny` rules, the mode of every rule, branches, stands, a 14-day decisions summary, the limits line |
 | `--online` | also asks the repository for the newest `vc-governance--v*` tag (`git ls-remote`) |
 | `--all` | lists every stand, not only the first 12 |
-| `--canaries` | prepares the three canary targets in a temp directory, prints each call and its expected deny reason, and runs each guard offline on its canary |
+| `--canaries` | prepares the four canary targets in a temp directory, prints each call and its expected deny reason, and runs each guard offline on its canary |
 | `--self-test` | runs every guard as a process on a built-in set of must-deny, must-ask and must-allow calls, and shows a deliberate crash in a sandbox |
 | `--self-test --corpus` | also runs the committed corpus in `test/corpus/` (present in a checkout and in the pilot build) |
 | `--arm-crash [--minutes N]` | arms a time-limited crash switch for a live `onFailure` check; prints what the person does next (restart Claude Code with a variable). `--disarm-crash` removes it |
@@ -253,11 +253,13 @@ fails.
 | `--unmatched <tool> …` | lists the tool names given that look like writes and that no matcher holds |
 
 **The live canaries.** A self-test passes even if Claude Code never loaded the hooks, so the skill makes three
-harmless calls through the real tools and expects each to be denied with the guard's own reason:
+harmless calls through the real tools and expects each to be denied with the guard's own reason (four: the browser
+matcher is a registration of its own, so the WebFetch canary does not prove it):
 
 1. an Edit of `<temp>/vc-governance-canary/.claude/settings.local.json` (reason ends `[vc-governance canary.file]`);
 2. a WebFetch of `https://governance-canary.invalid/` (`[vc-governance canary.webfetch]`);
-3. `git -C <temp repo> push -f origin HEAD` in a repository whose only remote is `https://canary.invalid/repo.git`
+3. a `browser_navigate` of the same URL on a Playwright lane (`[vc-governance canary.browser]`);
+4. `git -C <temp repo> push -f origin HEAD` in a repository whose only remote is `https://canary.invalid/repo.git`
    (`[vc-governance canary.git]`).
 
 A canary denied with another reason (a permission rule) proves nothing about the hook. The canaries enforce in
@@ -343,7 +345,7 @@ freezes every plugin of the catalogue at once.
 4. Restart Claude Code. This is done once, not once per plugin update.
 
 **Step 4 — every day.** Each session fetches the policy, and the guards apply it. `/vc-governance:governance-check`
-shows the policy in force (URL and commit) and that the three canaries are denied. If the start message names a
+shows the policy in force (URL and commit) and that the four canaries are denied. If the start message names a
 fetch problem, the reasons in §The floor and a policy say what to fix.
 
 Virto's own projects follow the same steps with a private policy repository in Virto's organisation.

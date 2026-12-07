@@ -21,7 +21,7 @@ later release you will acknowledge it once, and the acknowledgement is recorded 
 
 > **During the pilot (0.1.x) almost everything above only logs.** What actually stops the agent today: edits and
 > shell writes of its own local configuration (settings files, `.mcp.json`, the governance home — denied), file-tool
-> edits of a tracked hook or setting (asked), the three canaries, and the refusals of vc-init's `$VC_RUN` bridge
+> edits of a tracked hook or setting (asked), the four canaries, and the refusals of vc-init's `$VC_RUN` bridge
 > (force-push, push to `main`/`master`/`dev`/`develop`, merge). Every other refusal and question in this list is
 > recorded as `would-deny` / `would-ask` and the call goes through — so you are still the one who notices a wrong push.
 
