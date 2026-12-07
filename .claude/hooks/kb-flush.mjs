@@ -129,10 +129,12 @@ function main() {
   // ANY OTHER REASON A WRITE CANNOT LEAVE THIS MACHINE, said once per session (kb-capture-contract.md
   // §Not written): without it a session with no token queued every capture, reported "queued", and
   // nobody learned the base never received them. Only with writes waiting -- reading needs no token.
-  if (!notice) {
+  // Only for a KEYED session: an unkeyed one gets a fresh key every turn, so "once per session" would be
+  // every turn. The cheap check first; the queue is read only when something blocks.
+  if (!notice && keyed) {
     try {
-      const block = pendingWrites(env) > 0 ? publishBlock(env) : null;
-      if (block && !ACCESS_CODES.has(block.code) && claimBlockNotice(env, session, block.code)) {
+      const block = publishBlock(env);
+      if (block && !ACCESS_CODES.has(block.code) && pendingWrites(env) > 0 && claimBlockNotice(env, session, block.code)) {
         process.stdout.write(JSON.stringify({ systemMessage: `⚠ ${block.why}` }));
       }
     } catch { /* a notice must never cost the turn */ }

@@ -103,7 +103,9 @@ export function publishBlock(env = process.env, now = Date.now()) {
   if (pushConfirmRequired(env)) return null;
   const denied = pushDenial(env, now);
   if (denied) return { code: denied.code, why: accessWhy(denied.code, env) };
-  if (!writeToken(env).token && !viaSecrets('tasks', 'kb-push', env)) {
+  // A token in vc-secrets is invisible here: a declared `kb-push` task (the hook's push) or `kb` server
+  // (the relayed server, which pushes its own queue) holds one.
+  if (!writeToken(env).token && !viaSecrets('tasks', 'kb-push', env) && !viaSecrets('servers', 'kb', env)) {
     return {
       code: 'no-token',
       why: `kb: no token on this machine can write VirtoCommerce/vc-knowledge — ${keptOnMachine(env)}. Store one in vc-secrets (\`/project-init\` declares the kb's use of it; then \`vc-secrets trust\`) or put KB_GITHUB_TOKEN= in .env.local (docs/onboarding.md §Required MCP Servers, "Where the write token lives").`,
@@ -113,9 +115,12 @@ export function publishBlock(env = process.env, now = Date.now()) {
   if (until) return { code: 'rate-limited', why: `kb: GitHub's rate limit holds pushes until ${until} — ${keptOnMachine(env)}.` };
   // A recent push that failed for another reason (network, a refused base). An access denial is the
   // branch above; a `no-token` row is stale once a token is there. Older than the re-check: not news.
-  const f = readPushStatus(env).lastFailure;
+  // Only while it is still the LAST recorded push: `lastFailure` stays until a push lands, so a later
+  // push that found nothing to send would otherwise leave a stale failure reported for hours.
+  const status = readPushStatus(env);
+  const f = status.lastFailure;
   const at = Date.parse(String(f?.at ?? ''));
-  if (f && f.state !== 'no-token' && !ACCESS_CODES.has(f.code) && Number.isFinite(at) && now - at < DENIED_RECHECK_MS) {
+  if (f && status.last?.at === f.at && f.state !== 'no-token' && !ACCESS_CODES.has(f.code) && Number.isFinite(at) && now - at < DENIED_RECHECK_MS) {
     return { code: 'push-failed', why: `kb: the last push failed at ${f.at} (${f.why ?? f.code ?? f.state}) — ${keptOnMachine(env)}. \`npm run kb -- stat\` shows the queue and push.log; \`npm run kb -- push\` retries.` };
   }
   return null;
