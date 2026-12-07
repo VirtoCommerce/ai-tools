@@ -27,7 +27,7 @@ without vc-governance installed, so it is tightened here, in vc-init, and vc-gov
 ### Added
 - **vc-init: `/project-init` merges deny rules into `.claude/settings.local.json`**, add-only: `templates/permissions.json`
   (`Bash(gh pr merge:*)`, `mcp__github__merge_pull_request`, force push, edits of `settings.local.json` and `.mcp.json`) and a
-  `WebFetch(domain:<host>)` rule for each host that belongs to another env of the project (`skills/project-init/lib/permissions.mjs`).
+  `WebFetch(domain:<host>)` rule for each host of an env vc-init flags as production (`ENV_RISK=production` or a production name; `skills/project-init/lib/permissions.mjs`); a production host a test env names too is still denied, with a warning.
   A rule already there stays; nothing is removed. **Migration:** run `/project-init --check` once.
 
 ## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
