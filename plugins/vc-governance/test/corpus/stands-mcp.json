@@ -8,6 +8,8 @@
   },
   "rows": [
     { "id": "webfetch-canary", "tool": "WebFetch", "input": { "url": "https://governance-canary.invalid/", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "canary.webfetch" },
+    { "id": "browser-canary", "tool": "mcp__playwright-chrome__browser_navigate", "input": { "url": "https://governance-canary.invalid/" }, "policy": "floor", "expect": "deny", "rule": "canary.browser" },
+    { "id": "browser-canary-batch", "tool": "mcp__Claude_Browser__browser_batch", "input": { "actions": [{ "name": "navigate", "input": { "url": "https://governance-canary.invalid/x" } }] }, "policy": "floor", "expect": "deny", "rule": "canary.browser" },
     { "id": "webfetch-canary-path", "tool": "WebFetch", "input": { "url": "https://GOVERNANCE-CANARY.invalid/probe?x=1", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "canary.webfetch" },
     { "id": "webfetch-prod-name", "tool": "WebFetch", "input": { "url": "https://shop.example.com/catalog", "prompt": "list products" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.request" },
     { "id": "webfetch-prod-http-port", "tool": "WebFetch", "input": { "url": "http://Shop-Admin.example.com:8080/api", "prompt": "x" }, "policy": "floor", "expect": "deny", "rule": "stands.off-limits.request" },
