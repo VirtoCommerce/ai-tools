@@ -70,7 +70,7 @@ issue #360 — the round is now keyed on the build under test.
 
 The Atlassian MCP was long used as if `addCommentToJiraIssue` could only post, which is precisely why
 corrections turned into new comments. It CAN edit: pass `commentId` (the local `atlassian` server and the
-claude.ai connectors alike; `addOrEditJiraIssueComment` on some connectors). Deleting is never an agent's step, whatever the tool offers (the connector's `executeDestructive` included): a person deletes a comment in the UI. The plugin's hooks guard
+claude.ai connectors alike; `addOrEditJiraIssueComment` on some connectors). Deleting is never an agent's step, whatever the tool offers (the connector's `executeDestructive` included): a person deletes a comment in the UI. Its id stays in `.tracker-comments.json`, so the hook blocks a replacement post and an amend 404s: the replacement is a separate comment the operator asks for (§0), naming the deleted id. The plugin's hooks guard
 that edit path and treat a ledger comment older than 12 h as a previous round (rule 5). Otherwise go
 through the bridge (the token stays in vc-secrets; the host is the profile's `tracker.baseUrl`):
 

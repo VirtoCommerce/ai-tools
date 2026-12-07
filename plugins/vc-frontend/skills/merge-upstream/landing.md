@@ -41,17 +41,24 @@ An agent pushes only to an agent branch (`claude/`, `feat/`, `fix/`, and `chore/
 long-lived redesign branch is never pushed directly — that push is refused once vc-governance enforces, and it would bypass the
 redesign branch's review. The merge travels on its own branch and lands through a PR into the redesign branch.
 
-First, if a local `<branch>` exists and `git rev-list origin/<branch>..<branch>` prints anything, stop and ask: those
-unpushed commits would be left out of the merge. If the merge branch already exists, apply SKILL.md's rule for an
-existing `chore/merge-upstream-<slug>`, with `origin/<branch>` in place of `origin/<base>`.
+Names here: `<redesign>` is the redesign branch, `<merge-branch>` is `chore/merge-<base>-into-<redesign>` (no date,
+slashes in either name → `-`), so a re-run on a later day finds the same branch and its open PR. First, if a local
+`<redesign>` exists and `git rev-list origin/<redesign>..<redesign>` prints anything, stop and ask: those unpushed
+commits would be left out of the merge. If `<merge-branch>` exists and neither it (`git log origin/<redesign>..<merge-branch>`)
+nor `origin/<merge-branch>` (`git merge-base --is-ancestor origin/<merge-branch> origin/<redesign>`) has commits
+`origin/<redesign>` lacks, it is finished or a leftover: recreate it (`-C` below) and say so. Otherwise ask whether to
+resume it or start over as `<merge-branch>-2`; never recreate or force-push it.
 
 ```bash
 git fetch origin
-git switch --no-track -c chore/merge-<base>-into-<branch>-<YYYY-MM-DD> origin/<branch>   # slashes in either name → -
-git merge --no-ff --no-commit origin/<base>                                   # step 1; resolve per steps 2–8
-git push -u origin chore/merge-<base>-into-<branch>-<YYYY-MM-DD>              # step 9, after the user's word
-gh pr create --repo <owner/repo> --base <branch> --head chore/merge-<base>-into-<branch>-<YYYY-MM-DD> \
-  --title "chore: merge <base> into <branch>" --body-file <scratchpad>/pr-body.md
+git switch --no-track -c <merge-branch> origin/<redesign>                     # -C to recreate a leftover
+git merge-base --is-ancestor origin/<base> HEAD && echo "nothing to merge"   # then say so and stop
+yarn check-locales > <scratchpad>/locales-before.txt 2>&1                   # step 4 compares against it
+git merge --no-ff --no-commit origin/<base>                                  # step 1; resolve per steps 2–8
+git push -u origin <merge-branch>                                            # step 9, after the user's word
+gh pr list --repo <owner/repo> --head <merge-branch> --state open           # one open already: update it (SKILL.md step 9)
+gh pr create --repo <owner/repo> --base <redesign> --head <merge-branch> \
+  --title "chore: merge <base> into <redesign>" --body-file <scratchpad>/pr-body.md
 ```
 
 The redesign branch's own PR (into `<base>`) is not edited: its diff shrinks by itself once this PR is merged

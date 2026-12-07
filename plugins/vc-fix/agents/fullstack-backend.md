@@ -68,7 +68,7 @@ Invoke the development skills:
 1. **Understand the bug** — read the ticket JSON + `/qa-bug` report (STR, expected/actual, owning
    layer, RCA). Confirm root cause, not symptom.
 2. **Checkout** — the ONE routed repo, cloned into `<paths.workspace>/<repo-basename>/` on branch
-   `<workBranchPrefix><ticket>` (e.g. `claude/qa-autofix/967`). **Base = `contribution.prTarget` /
+   `<workBranchPrefix><ticket>` (e.g. `claude/qa-autofix/967`), or the branch your brief names (`/perf-fix`: `claude/perf-fix/<slug>`, and you stop at the local commit — no push, no PR). **Base = `contribution.prTarget` /
    `integrationBranch`** from the profile (often `dev` — do not hardcode). Clone `contribution.cloneUrl`
    through the bridge — `node "$VC_RUN" git-gh clone …` (`git-ado` on Azure Repos), which supplies the
    credential (`shared-instructions.md` §GitHub authentication). Use **absolute paths** + `git -C "<checkout>"`;
