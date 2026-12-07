@@ -19,7 +19,7 @@ States: `proven offline` · `ready for acceptance` (runbook entry) · `gated` (h
 | M4 | the file canary is denied; a tracked-file edit asks | proven offline · ready for acceptance (live canary) | `guard-files.test.mjs` 48+ pass; `governance-check --canaries` → `canary.file: expect deny, got deny`; `files.json` rows `ask files.tracked`; shell local writes `bash-local-write` deny (D-019); live: runbook B2 |
 | M5 | every pattern has a positive and a negative sample; the parity test is green | proven offline | `secrets.test.mjs` 66 pass + `secret-parity.test.mjs` 6 pass (25 patterns, D-012); unreadable diff asks (D-018) |
 | M6 | ≤ 8,000 characters rendered for every fixture policy | proven offline | `render-core.mjs --check` → floor 6,191 · template 6,720 · maximal 7,865 · minimal 6,278 · virto-draft 6,602, all `/ 8000`; `rules-core.test.mjs` 11 pass; `GOV-001` in `context:check` |
-| M7a | the three canaries are denied on a clean install, pilot build included | proven offline · ready for acceptance | `--canaries` offline: file, webfetch, git each `expect deny, got deny`; the canaries cannot be overridden (D-019); clean install: runbook B1/B2 |
+| M7a | the three canaries are denied on a clean install, pilot build included | proven offline · ready for acceptance | `--canaries` offline: file, webfetch, browser, git each `expect deny, got deny`; the canaries cannot be overridden (D-019); clean install: runbook B1/B2 |
 | M7b | p95 ≤ 150 ms | proven offline (Linux) · ready for acceptance (Windows) | `bench.mjs`, 699 rows × 5: guard-bash p95 59.2 ms, guard-files 44.6 ms, guard-mcp 46.3 ms (Linux, node 26); Windows: runbook B3 |
 | M7c | the pilot marketplace installs and updates on Linux and Windows | ready for acceptance | `pilot-branch.mjs` builds and `--check`s the tree (test "the pilot tree…"); install/update: runbook B1 (a person pushes the branch, gate R-rows) |
 | M7d | `onFailure` checked on the oldest Claude Code the team uses | proven offline (sandbox crash) · ready for acceptance | `--self-test`: armed guard exits 1 with no output; live: runbook B4 (`--arm-crash`) |
@@ -27,7 +27,7 @@ States: `proven offline` · `ready for acceptance` (runbook entry) · `gated` (h
 | M9a | the policy tests are green | proven offline | `policy.test.mjs` 25 pass (stub server on 127.0.0.1, fake launcher, temp HOME); per-directory pointer walk (D-017) in `guard-bash.test.mjs` |
 | M9b | the example client policy is fetched from a private repository and applied | ready for acceptance | runbook §B5, §B5a (a real private repository and token) |
 | M10 | the matcher-drift test is green | proven offline | `matcher-drift.test.mjs` 9 pass; `gen-hooks.mjs --check` exit 0 (also validates the catalogue); exit 1 on a hand edit |
-| M11 | the browser canary is denied; a host profile injects nothing | proven offline · ready for acceptance | the WebFetch canary (`canary.webfetch`, the spec's browser-side canary) denied offline; browser/batch/script tools in `stands-mcp.json`; host profile → no injection (`rules-core.test.mjs`); `apply-permissions` add-only test; live: runbook B2 |
+| M11 | the browser canary is denied; a host profile injects nothing | proven offline · ready for acceptance (live) | `canary.browser` (D-021, `0b9a7bc8`, `fa5456d9`): `--canaries` → `canary.browser: expect deny, got deny`; corpus rows `browser-canary`, `browser-canary-batch`; browser/batch/script tools in `stands-mcp.json`; host profile → no injection (`rules-core.test.mjs`); `apply-permissions` add-only test; live: runbook B2 (Playwright lane) |
 | M12 | each flow is allowed, made a human step, or listed in §19; nothing unattended depends on `ask` | proven offline | `m12-flow-inventory.md` §6; PR 1 `fe3f5c2a` … `e84164a0`; the one edge (`publish.unscanned`) noted there |
 | QF | quick fixes as in §14; rules of behaviour (G25); `context:check` extension | proven offline | PR 1 (vc-fix 0.21.1); `docs/rules-of-behaviour.md` (with the pilot box); `GOV-001` in `lint-claude-docs.mjs`; `npm run context:check` exit 0 |
 | PS | pilot setup: `governance-check` on every pilot machine shows the Virto policy in force | ready for acceptance | human gates O1–O4, P1–P6; runbook B5, D1 |
@@ -175,8 +175,17 @@ Per D-001 every PR branch starts from origin/main `503296f7` (as last fetched 20
   refspecs; `/project-init` merges the deny rules.
 - PR 3 `governance/pr3-vc-governance` (vc-governance 0.1.0): three guards, the rules core, policy fetch through
   vc-secrets, secret check, log/modes/override/export, `governance-check` with canaries, bench, pilot-branch builder,
-  CI step; 63 catalogue rules; 396 committed tests (floor-guarded).
+  CI step; 64 catalogue rules; 399 committed tests (floor-guarded).
 Every §9 "Done when" and §14 exit row above is `proven offline` or `ready for acceptance`; none is `not done`.
+
+**Reviews per task (DoD item 5) — open, by the user's decision.** `/code-review high` and the five-reader review ran
+per task for PR 1 (QF, M12), PR 2 (M2) and M10, M5, M9 before their commits. M1, M3, M4, M6, M7, M8 and M11 were
+reviewed only together, as the PR 3 range `governance/pr2-vc-init..governance/pr3-vc-governance` (11 + 25 findings,
+fixed in `6ffc84ed`, `b0345b39`, `0b9a7bc8`). A further per-milestone pass (seven read-only reviewers) was offered
+on 2026-12-07 and the user chose not to run it; it is the first thing to do before PR 3 leaves draft.
+
+**Final-tree checks (`fa5456d9`).** Secret scan (`scanText`, the plugin's 25 patterns) of the 134 files added or
+changed since `503296f7`: 0 hits. `test-floor.mjs` → `399 ran (14 files), floor 399`, 0 fail.
 
 **Days.** Spec estimate 40–48 developer days (48–58 with reserve). Spent: one autonomous session on 2026-12-07.
 What remains is human time that no build can shorten: the gates below, the acceptance runbook, the two-week pilot.

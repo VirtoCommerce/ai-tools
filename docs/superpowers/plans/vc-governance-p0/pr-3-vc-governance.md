@@ -9,7 +9,7 @@
   `vc-governance-pilot` (marketplace `ai-tools-pilot`), which a person creates from `scripts/pilot-branch.mjs`
   (runbook B1). The marketplace entry comes with `0.2.0`.
 - **Spec:** `docs/superpowers/specs/2026-11-30-vc-governance-design.md` (added by this PR), G1–G27, §8, §9, §14.
-- **Ledger:** `docs/superpowers/plans/vc-governance-p0/` — progress, decisions D-001…D-020, human gates, acceptance
+- **Ledger:** `docs/superpowers/plans/vc-governance-p0/` — progress, decisions D-001…D-021, human gates, acceptance
   runbook, flow inventory.
 
 ## Summary
@@ -23,7 +23,7 @@ core, and records every decision on the machine.
 | `hooks/guard-mcp.mjs` | Code host, tracker, kb, browser and WebFetch tools, matched by `^mcp__.+__(…)$` | G8–G10, G12, G21 |
 | `hooks/guard-files.mjs` | Edit / Write / NotebookEdit: local configuration denied, tracked rule files asked | G11 |
 | `hooks/inject-rules.mjs` | Rules core (≤ 8,000 chars) at SessionStart / SubagentStart; starts the policy fetch; stands down for a host plugin | G3, G14, G22 |
-| `catalogue/*.json` | 63 rules, the tool families, the floor, 25 secret patterns — data, not code; `hooks.json` is generated | G26 |
+| `catalogue/*.json` | 64 rules, the tool families, the floor, 25 secret patterns — data, not code; `hooks.json` is generated | G26 |
 | `scripts/fetch-policy.mjs` | Fetches the client's policy through a vc-secrets task in the person's user file; cache with the commit | G22, G23 |
 | `scripts/governance-check.mjs` | Doctor, self-test, live canaries, crash switch, corpus, export, unmatched-tool scan | G17, §8.6 |
 | `scripts/apply-permissions.mjs` | Add-only merge of the harness deny rules (§8.4), run by a person | §8.4 |
@@ -88,7 +88,7 @@ blocks the crashed call).
 
 ## Test plan
 
-- `node plugins/vc-governance/scripts/test-floor.mjs` → `vc-governance tests: 396 ran (14 files), floor 396`, 0 fail
+- `node plugins/vc-governance/scripts/test-floor.mjs` → `vc-governance tests: 399 ran (14 files), floor 399`, 0 fail
 - `node plugins/vc-governance/scripts/gen-hooks.mjs --check`, `node plugins/vc-governance/scripts/render-core.mjs --check`
 - `node --test plugins/vc-init/bridge/*.test.mjs` → 140 pass, 0 fail; `npm run context:check` → exit 0; `npm test` unit suite → `ℹ tests 3902 / ℹ pass 3901 / ℹ fail 0`
 - `bench.mjs` (Linux): guard-bash p95 59.2 ms, guard-files 44.6 ms, guard-mcp 46.3 ms; `--canaries`: three `expect deny, got deny`
