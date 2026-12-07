@@ -274,25 +274,96 @@ export function ghApiEndpoint(rest) {
 
 /**
  * The push floor (VCST-7135, vc-governance G6). The bridge refuses, from this built-in list and whether or
- * not vc-governance is installed: a force or a deletion in any spelling (`--force*`, `-f`, `--mirror`,
- * `--delete`, `-d`, `--prune`, `--all`, a `+refspec`, a `:ref` refspec, a wildcard refspec), and a push whose
- * destination is one of REFUSED_PUSH_BRANCHES. A release line (`release/*`, `support/*`) passes: vc-governance
- * asks before the `$VC_RUN` call runs (decision Q12), and a CLI cannot ask. The list is the floor's protected
- * branches minus the release lines; vc-governance's catalogue holds the same list, and a committed test in this
- * repository fails when the two differ — change both together.
+ * not vc-governance is installed, any push it cannot attribute to named branches, and a push to one of
+ * REFUSED_PUSH_BRANCHES. It does that by allow-listing rather than refusing known-bad forms:
+ *  - only the options in PUSH_OPTIONS_ALLOWED pass (every force, delete, mirror, all-refs, submodule or
+ *    value-taking option is refused, in any spelling or bundle);
+ *  - a push names its remote and at least one refspec — a bare `git push` is refused, because git would pick
+ *    the destination from configuration (`push.default`, `remote.<name>.push`, `remote.<name>.mirror`);
+ *  - every refspec is rewritten (canonicalPushArgs) to `<src>:refs/heads/<branch>`, so git resolves no
+ *    destination itself: not through a symbolic ref, not through its short-name rules;
+ *  - branch names compare without case: an Azure Repos branch name is case-insensitive.
+ * A release line (`release/*`, `support/*`) passes: vc-governance asks before the `$VC_RUN` call runs (decision
+ * Q12), and a CLI cannot ask. The list is the floor's protected branches minus the release lines;
+ * vc-governance's catalogue holds the same list, and a committed test in this repository fails when the two
+ * differ — change both together.
  */
 export const REFUSED_PUSH_BRANCHES = Object.freeze(["main", "master", "dev", "develop"]);
 
-/** Long push options refused in any prefix: git accepts every unique one (`--m` is `--mirror`, `--b` is `--branches`). */
-const PUSH_REFUSED_LONG = ["--force", "--force-with-lease", "--force-if-includes", "--mirror", "--delete", "--prune", "--all", "--branches", "--repo"];
-/** Short push options refused alone or inside a bundle (`-f`, `-uf`, `-d`). */
-const PUSH_REFUSED_SHORT = ["f", "d"];
-/** Push options whose value is the NEXT argument when written without `=` (a short `-o` ends a bundle). */
-const PUSH_VALUE_LONG = ["--push-option", "--receive-pack", "--exec"];
+/** The only push options the bridge passes, written exactly (git's prefix abbreviations are refused too). */
+const PUSH_OPTIONS_ALLOWED = Object.freeze([
+  "-u", "--set-upstream", "--tags", "--follow-tags", "-n", "--dry-run", "-q", "--quiet", "-v", "--verbose",
+  "--atomic", "--porcelain", "--progress", "--no-progress", "--no-verify",
+]);
+/** A bundle of the allowed short options (`-uq`, `-nv`). */
+const PUSH_SHORT_BUNDLE = /^-[unqv]+$/;
 
 /**
- * The branch a destination ref names, or null for a ref that is not a branch (a tag, a note, …). git expands a
- * short destination through its ref rules, so `heads/main` is `refs/heads/main` too.
+ * Parse a `push` command line (the arguments after `push`) into a canonical one, or refuse it.
+ * `currentBranch(dir, "head")` answers, read-only, the branch HEAD is on (null when detached or unknown); it
+ * is asked only for a `HEAD` / `@` source written without a destination.
+ * @returns {{ ok: true, reason: "", args: string[] } | { ok: false, reason: string }}
+ */
+export function canonicalPushArgs(rest, { dir = ".", currentBranch = null } = {}) {
+  const options = [];
+  const positional = [];
+  let endOfOptions = false;
+  for (const a of rest) {
+    if (!endOfOptions && a === "--") { endOfOptions = true; continue; }
+    if (!endOfOptions && a.startsWith("-") && a !== "-") {
+      if (!PUSH_OPTIONS_ALLOWED.includes(a) && !PUSH_SHORT_BUNDLE.test(a)) {
+        return no(`git push ${a.split("=")[0]} is refused by the bridge (VCST-7135): it passes only ${PUSH_OPTIONS_ALLOWED.join(" ")} — a force, a deletion or any other push option is a person's step`);
+      }
+      options.push(a);
+      continue;
+    }
+    positional.push(a);
+  }
+  const [remote, ...refspecs] = positional;
+  const tagsOnly = options.includes("--tags") && refspecs.length === 0; // pushes refs/tags/* only
+  if (remote === undefined || (refspecs.length === 0 && !tagsOnly)) {
+    return no("a bare git push is refused by the bridge (VCST-7135): name the remote and the branch — `push -u origin <branch>`");
+  }
+  const out = [];
+  for (const spec of refspecs) {
+    if (spec.startsWith("+")) return no(`git push ${spec}: a +refspec forces the update — refused by the bridge (VCST-7135)`);
+    if (spec.startsWith("^")) return no(`git push ${spec}: a negative refspec — name the branch instead`);
+    if (spec.includes("*")) return no(`git push ${spec}: a wildcard refspec can reach a protected branch — name the branch`);
+    if (spec === ":") return no("git push ':' pushes every matching branch — refused by the bridge (VCST-7135); name the branch");
+    const colon = spec.indexOf(":");
+    if (colon === 0) return no(`git push ${spec}: an empty source deletes the remote ref — refused by the bridge (VCST-7135)`);
+    const src = colon === -1 ? spec : spec.slice(0, colon);
+    let dst = colon === -1 ? null : spec.slice(colon + 1);
+    if (dst === "") return no(`git push ${spec}: write the destination branch after the colon`);
+    if (dst === null) {
+      if (src === "HEAD" || src === "@") {
+        const b = typeof currentBranch === "function" ? currentBranch(dir, "head") : null;
+        if (!b) return no(`git push ${spec}: HEAD is not on a branch the bridge can name — write \`HEAD:<branch>\``);
+        dst = b;
+      } else {
+        dst = src;
+      }
+    }
+    if (dst === "HEAD" || dst === "@") return no(`git push ${spec}: write the destination branch, not ${dst}`);
+    const branch = branchOfRef(dst);
+    if (branch === null) {
+      // Not a branch (refs/tags/…, refs/notes/…): passed as written, already a full ref.
+      out.push(`${src}:${dst}`);
+      continue;
+    }
+    if (branch === "" || branch.startsWith("-")) return no(`git push ${spec}: not a branch name`);
+    const lower = branch.toLowerCase();
+    if (REFUSED_PUSH_BRANCHES.includes(lower)) {
+      return no(`git push to ${branch} is refused by the bridge (VCST-7135): an agent pushes only to its own branch; a person pushes to ${lower}`);
+    }
+    out.push(`${src}:refs/heads/${branch}`);
+  }
+  return { ok: true, reason: "", args: [...options, "--", remote, ...out] };
+}
+
+/**
+ * The branch a destination ref names, or null for a full ref that is not a branch (a tag, a note, …). git
+ * expands a short destination through its ref rules, so `heads/main` is `refs/heads/main` too.
  */
 function branchOfRef(ref) {
   if (ref.startsWith("refs/heads/")) return ref.slice("refs/heads/".length);
@@ -301,63 +372,10 @@ function branchOfRef(ref) {
   return ref;
 }
 
-/**
- * Check a `push` command line (the arguments after `push`). `currentBranch(dir, which)` answers, read-only,
- * the branch `HEAD` is on (`which: "head"`) or the branch a bare push updates (`which: "push"`, the
- * `@{push}` branch without its remote); null when it cannot tell. A push the floor cannot attribute to a
- * branch is refused: it might be a protected one.
- */
-export function checkPushFloor(rest, { dir = ".", currentBranch = null } = {}) {
-  const positional = [];
-  let endOfOptions = false;
-  for (let k = 0; k < rest.length; k++) {
-    const a = rest[k];
-    if (!endOfOptions && a === "--") { endOfOptions = true; continue; }
-    if (!endOfOptions && a.startsWith("--")) {
-      const name = flagName(a);
-      if (name.length > 2 && !name.startsWith("--no-") && PUSH_REFUSED_LONG.some((l) => l.startsWith(name))) {
-        return no(`git push ${name} is refused by the bridge (VCST-7135): it forces, deletes or pushes every ref — a person runs that by hand`);
-      }
-      if (!a.includes("=") && name.length > 2 && PUSH_VALUE_LONG.some((l) => l.startsWith(name))) k++; // its value
-      continue;
-    }
-    if (!endOfOptions && /^-[A-Za-z]+$/.test(a)) {
-      const hit = PUSH_REFUSED_SHORT.find((c) => a.slice(1).includes(c));
-      if (hit) return no(`git push -${hit} is refused by the bridge (VCST-7135): it forces or deletes — a person runs that by hand`);
-      const o = a.indexOf("o", 1);
-      if (o !== -1 && o === a.length - 1) k++; // `-o <value>` / `-uo <value>`: the next argument is the value
-      continue;
-    }
-    if (!endOfOptions && a.startsWith("-")) continue;
-    positional.push(a);
-  }
-  const refspecs = positional.slice(1);
-  const resolve = (which) => (typeof currentBranch === "function" ? currentBranch(dir, which) : null);
-  const dests = [];
-  const tagsOnly = rest.includes("--tags") && refspecs.length === 0; // pushes refs/tags/* only
-  if (refspecs.length === 0 && !tagsOnly) {
-    const b = resolve("push");
-    if (!b) return no("a bare git push through the bridge needs a branch it can name — the current branch has no push target; write `push <remote> <branch>`");
-    dests.push(b);
-  }
-  for (const spec of refspecs) {
-    if (spec.startsWith("+")) return no(`git push ${spec}: a +refspec forces the update — refused by the bridge (VCST-7135)`);
-    if (spec.includes("*")) return no(`git push ${spec}: a wildcard refspec can reach a protected branch — name the branch`);
-    const colon = spec.indexOf(":");
-    if (colon === 0) return no(`git push ${spec}: an empty source deletes the remote ref — refused by the bridge (VCST-7135)`);
-    let dst = colon === -1 ? spec : spec.slice(colon + 1);
-    if (dst === "" ) dst = spec.slice(0, colon); // `src:` pushes to the same name
-    if (dst === "HEAD" || dst === "@") {
-      const b = resolve("head");
-      if (!b) return no(`git push ${spec}: HEAD is not on a branch the bridge can name — write the branch`);
-      dst = b;
-    }
-    const branch = branchOfRef(dst);
-    if (branch !== null) dests.push(branch);
-  }
-  const hit = dests.find((b) => REFUSED_PUSH_BRANCHES.includes(b));
-  if (hit) return no(`git push to ${hit} is refused by the bridge (VCST-7135): an agent pushes only to its own branch; a person pushes to ${hit}`);
-  return ok();
+/** Check a `push` command line: canonicalPushArgs without the rewritten arguments. */
+export function checkPushFloor(rest, opts = {}) {
+  const r = canonicalPushArgs(rest, opts);
+  return r.ok ? ok() : no(r.reason);
 }
 
 function checkGit(tool, args, opts = {}) {
@@ -427,8 +445,9 @@ function checkAdo(args) {
 }
 
 /**
- * `jira request` — the raw REST door — admits only the calls the documented flows make (VCST-7135, G6; enumerated
- * from every documented call in the M12 flow inventory). Every other Jira write has a named jira.mjs command
+ * `jira request` — the raw REST door — admits only the calls the documented flows make (VCST-7135, G6). The call
+ * sites: vc-fix `knowledge/execution/jira-bug-fields.md` (createmeta, issue create, issueLinkType, issueLink) and
+ * vc-test `skills/ticket-context/lib/connectors/jira.mjs` (search/jql, field, remotelink). Every other Jira write has a named jira.mjs command
  * (comment, edit-comment, attach, update, transition) that vc-governance's guard can read. A path is matched whole:
  * `[method, pattern]`, the pattern anchored, a query string allowed only on a GET. Adding a flow that needs another
  * call means adding its row here, with the flow that needs it.
@@ -507,8 +526,8 @@ function checkOnboard(args) {
  * Check a whole bridge command line.
  * @param {string} tool  one of TOOL_GROUP's keys
  * @param {string[]} args
- * @param {{ dir?: string, currentBranch?: (dir: string, which: "head"|"push") => string|null }} [opts]
- *   for a push: the caller's directory and a read-only lookup of the branch (run.mjs supplies it)
+ * @param {{ dir?: string, currentBranch?: (dir: string, which: "head") => string|null }} [opts]
+ *   for a push: the caller's directory and a read-only lookup of the branch HEAD is on (run.mjs supplies it)
  * @returns {{ ok: boolean, reason: string }}
  */
 export function checkArgv(tool, args, opts = {}) {
@@ -532,6 +551,21 @@ export function checkArgv(tool, args, opts = {}) {
     case "runner": return checkRunnerShape(args);
     default: return no(`unknown tool ${tool}`);
   }
+}
+
+/**
+ * The command line the inner side actually runs: a `git push` with every refspec rewritten to an explicit
+ * destination (canonicalPushArgs); any other command unchanged. Call it only after checkArgv passed.
+ * @returns {{ ok: boolean, reason: string, args?: string[] }}
+ */
+export function canonicalArgv(tool, args, opts = {}) {
+  if (tool !== "git-gh" && tool !== "git-ado") return { ok: true, reason: "", args };
+  let i = 0;
+  const dirs = [];
+  while (args[i] === "-C") { dirs.push(args[i + 1]); i += 2; }
+  if (args[i] !== "push") return { ok: true, reason: "", args };
+  const r = canonicalPushArgs(args.slice(i + 1), { ...opts, dir: joinDirs(opts.dir, dirs) });
+  return r.ok ? { ok: true, reason: "", args: [...args.slice(0, i + 1), ...r.args] } : r;
 }
 
 /**

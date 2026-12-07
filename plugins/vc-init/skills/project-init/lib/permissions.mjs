@@ -11,7 +11,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { knownEnvs, ownEnv } from "../../../scripts/lib/env-layers.mjs";
+import { dedicatedEnvs, knownEnvs, readEnvFile } from "../../../scripts/lib/env-layers.mjs";
 import { isProductionEnv } from "../../../bridge/playwright-mcp.mjs";
 import { looksProduction } from "./test-env-selector.mjs";
 
@@ -22,11 +22,14 @@ export function templateDenyRules(pluginDir) {
   return t.deny;
 }
 
-/** The hostname of each http(s) URL value an env declares (FRONT_URL, BACK_URL, BACK_URL_<ENV>, …). */
+/** The stand URL variables: the storefront, the platform (also pinned per env as BACK_URL_<ENV>) and Storybook. */
+const STAND_URL_KEY = /^(FRONT_URL|BACK_URL(_[A-Z0-9_]+)?|STORYBOOK(_DEV)?_URL)$/;
+
+/** The hostname of each http(s) stand URL an env declares (STAND_URL_KEY) — not a tracker's, a docs or an API URL. */
 export function urlHosts(vars) {
   const hosts = new Set();
   for (const [k, v] of Object.entries(vars || {})) {
-    if (!/(^|_)URL(_|$)/.test(k) || typeof v !== "string") continue;
+    if (!STAND_URL_KEY.test(k) || typeof v !== "string") continue;
     try {
       const u = new URL(v.trim());
       if (u.protocol === "http:" || u.protocol === "https:") hosts.add(u.hostname.toLowerCase());
@@ -38,17 +41,34 @@ export function urlHosts(vars) {
 }
 
 /**
- * `{ hosts, shared }`: every host of an env this plugin flags as production (ENV_RISK=production, or a name
- * looksProduction() flags), read from the env's own files only — `.env.local` applies to every env, so reading it
- * would attribute a test URL to the production env. `shared`: such a host that a non-production env names too
- * (it is still denied — the stricter outcome — and the caller warns). Sorted, deduplicated.
+ * Every env the project defines and the files that define it: the root's `.env.<env>` and each QA_ENV_PATH folder's
+ * (dedicatedEnvs; a legacy `.env.playwright.<env>` secrets file is skipped). Map env → files.
  */
-export function offLimitsHosts(root, { envs = knownEnvs(root), own = (env) => ownEnv(env, { root }).vars, isProd = (env) => isProductionEnv(root, env) || looksProduction(env) } = {}) {
+export function envFiles(root, { ambient = process.env } = {}) {
+  const out = new Map();
+  for (const env of knownEnvs(root)) out.set(env, [join(root, `.env.${env}`)]);
+  for (const d of dedicatedEnvs({ root, ambient })) {
+    if (d.secrets) continue;
+    out.set(d.env, [...(out.get(d.env) || []), d.file]);
+  }
+  return out;
+}
+
+/**
+ * `{ hosts, shared }`: every stand host of an env this plugin flags as production (ENV_RISK=production in one of its
+ * files or pinned in .env.local, or a name looksProduction() flags), read from the env's own files only — plain
+ * dotenv reads, no credential store; `.env.local` applies to every env, so reading its URLs would attribute a test
+ * URL to the production env. `shared`: such a host that a non-production env names too (it is still denied — the
+ * stricter outcome — and the caller warns). Sorted, deduplicated.
+ */
+export function offLimitsHosts(root, { files = envFiles(root), read = readEnvFile, isProd } = {}) {
   const prod = new Map();
   const other = new Map();
-  for (const env of envs) {
-    const into = isProd(env) ? prod : other;
-    for (const h of urlHosts(own(env))) into.set(h, [...(into.get(h) || []), env]);
+  for (const [env, list] of files) {
+    const vars = Object.assign({}, ...list.map((f) => read(f) ?? {}));
+    const production = isProd ? isProd(env, vars) : isProductionEnv(root, env) || looksProduction(env) || /^\s*production\s*$/i.test(vars.ENV_RISK || "");
+    const into = production ? prod : other;
+    for (const h of urlHosts(vars)) into.set(h, [...(into.get(h) || []), env]);
   }
   const hosts = [...prod.keys()].sort();
   const shared = hosts.filter((h) => other.has(h)).map((h) => ({ host: h, production: prod.get(h), other: other.get(h) }));

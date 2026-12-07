@@ -497,6 +497,20 @@ function main() {
     process.exit(1);
   }
 
+  // The harness layer (VCST-7135, quality-gates.md §2 item 1): deny rules Claude Code enforces itself — this
+  // plugin's templates/permissions.json plus a WebFetch deny per production stand host. Computed and merged here,
+  // before the first write, so a broken template or a `permissions.deny` that is not a list halts the run with
+  // nothing written. Add-only: nothing is removed.
+  let deny;
+  try {
+    deny = projectDenyRules(pluginRoot(), outputRoot());
+    mergeDenyRules(existingSettings, deny.rules);
+  } catch (e) {
+    console.error(`[gen-mcp] ✗ ${e.message}`);
+    console.error("[gen-mcp] nothing was written.");
+    process.exit(1);
+  }
+
   const generatedEntries = [outPath, settingsPath].map((f) => ignoreEntryFor(projectRoot, f));
   for (const [i, entry] of generatedEntries.entries()) {
     if (!entry) console.warn(`[gen-mcp] ⚠ ${[outPath, settingsPath][i]} is OUTSIDE the project root — no .gitignore entry can cover it. Make sure it is not committed.`);
@@ -546,9 +560,6 @@ function main() {
   mkdirSync(dirname(settingsPath), { recursive: true });
   const { settings, pruned, kept } = pruneSettingsEnv(existingSettings, { vcRun, vcSecrets });
   settings.enabledMcpjsonServers = enabledList;
-  // The harness layer (VCST-7135, quality-gates.md §2 item 1): deny rules Claude Code enforces itself — this
-  // plugin's templates/permissions.json plus a WebFetch deny per production host. Add-only: nothing is removed.
-  const deny = projectDenyRules(pluginRoot(), outputRoot());
   const merged = mergeDenyRules(settings, deny.rules);
   Object.assign(settings, merged.settings);
   writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");

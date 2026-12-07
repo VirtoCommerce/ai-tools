@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { PINNED_GRAPHQL, REFUSED_PUSH_BRANCHES, checkArgv, checkGitLocation, ghApiEndpoint, groupOf, hostAllowed, toolInGroup } from "./allowlist.mjs";
+import { PINNED_GRAPHQL, REFUSED_PUSH_BRANCHES, canonicalArgv, checkArgv, checkGitLocation, ghApiEndpoint, groupOf, hostAllowed, toolInGroup } from "./allowlist.mjs";
 
 const allowed = (tool, args) => assert.equal(checkArgv(tool, args).ok, true, `${tool} ${args.join(" ")} should be allowed: ${checkArgv(tool, args).reason}`);
 const refused = (tool, args, re) => {
@@ -206,14 +206,15 @@ test("groups: a task holds only its own group's tools", () => {
 // ── The push floor (VCST-7135, vc-governance G6 / Q4 / Q12) ─────────────────────────────────────────
 // The bridge refuses these whether or not vc-governance is installed. A release line passes: the
 // guard asks before the $VC_RUN call runs, and a CLI cannot ask.
-const onBranch = (head, push = head) => ({ dir: "ws", currentBranch: (_dir, which) => (which === "head" ? head : push) });
+const onBranch = (head) => ({ dir: "ws", currentBranch: (_dir, which) => (which === "head" ? head : null) });
 
-test("push floor: the refused branches are exactly main, master, dev and develop (release lines pass)", () => {
-  assert.deepEqual([...REFUSED_PUSH_BRANCHES], ["main", "master", "dev", "develop"]);
+test("push floor: the refused branches, in any case and spelling, are refused (release lines pass)", () => {
   for (const b of REFUSED_PUSH_BRANCHES) {
     refused("git-gh", ["push", "origin", b], new RegExp(`push to ${b} is refused`));
+    refused("git-gh", ["push", "origin", b.toUpperCase()], /is refused/); // an Azure Repos branch name ignores case
     refused("git-gh", ["push", "origin", `refs/heads/${b}`]);
     refused("git-gh", ["push", "origin", `HEAD:${b}`]);
+    refused("git-gh", ["push", "origin", `HEAD:heads/${b}`]); // git expands heads/<b> to refs/heads/<b>
     refused("git-ado", ["-C", "ws", "push", "origin", `fix/x:refs/heads/${b}`]);
   }
   for (const b of ["support/3.1011", "release/1.2", "fix/VCST-1", "claude/qa-autofix/VCST-1", "feat/a", "chore/merge-upstream-x", "dev-tools", "mainline"]) {
@@ -221,36 +222,48 @@ test("push floor: the refused branches are exactly main, master, dev and develop
   }
 });
 
-test("push floor: a force or a deletion is refused in every spelling", () => {
-  for (const opt of ["--force", "--force-with-lease", "--force-with-lease=main", "--force-if-includes", "--forc", "--mirror", "--mir", "--m", "--b", "--delete", "--del", "--prune", "--all", "--branches", "-f", "-d", "-uf", "-fu", "-df"]) {
-    refused("git-gh", ["push", opt, "origin", "fix/x"], /refused by the bridge/);
+test("push floor: only the listed options pass — a force, deletion, mirror or value-taking option in any spelling is refused", () => {
+  for (const opt of ["--force", "--force-with-lease=main", "--forc", "--mirror", "--m", "--b", "--delete", "--prune", "--all", "--branches",
+    "-f", "-d", "-uf", "-4f", "-4d", "-4", "-o", "-uo", "--push-option=ci.skip", "--recurse-submodules=on-demand", "--recurse-submodules",
+    "--end-of-options", "--repo=x", "--receive-pack=x", "--signed", "--no-force-if-includes", "--set-up"]) {
+    refused("git-gh", ["push", opt, "origin", "fix/x"], /refused by the bridge|not allowed through the bridge/);
   }
   refused("git-gh", ["push", "origin", "+fix/x"], /\+refspec/);
   refused("git-gh", ["push", "origin", "fix/x", "+HEAD:fix/y"], /\+refspec/);
   refused("git-gh", ["push", "origin", ":fix/x"], /deletes the remote ref/);
+  refused("git-gh", ["push", "origin", ":"], /every matching branch/);
+  refused("git-gh", ["push", "origin", "fix/x:"], /write the destination/);
+  refused("git-gh", ["push", "origin", "^fix/x"], /negative refspec/);
   refused("git-gh", ["push", "origin", "refs/heads/*:refs/heads/*"], /wildcard/);
-  refused("git-gh", ["push", "origin", "HEAD:heads/main"], /to main/); // git expands heads/main to refs/heads/main
-  allowed("git-gh", ["push", "--no-force-if-includes", "origin", "fix/x"]);
   allowed("git-gh", ["push", "--follow-tags", "-u", "origin", "fix/x"]);
+  allowed("git-gh", ["push", "-uq", "--atomic", "--no-verify", "origin", "fix/x"]);
   allowed("git-gh", ["push", "--tags", "origin", "fix/x"]);
-  assert.equal(checkArgv("git-gh", ["push", "--tags", "origin"], onBranch("main")).ok, true, "--tags alone pushes no branch"); // a tag push: vc-governance asks; the bridge cannot
+  allowed("git-gh", ["push", "--tags", "origin"]); // a tag push names no branch: vc-governance asks; the bridge cannot
 });
 
-test("push floor: a bare push or a HEAD refspec is attributed to its branch, and refused when it cannot be", () => {
-  assert.equal(checkArgv("git-gh", ["push"], onBranch("fix/x")).ok, true);
+test("push floor: a bare push is refused; a HEAD source is attributed to its branch, and refused when it cannot be", () => {
+  refused("git-gh", ["push"], /bare git push/);
+  refused("git-gh", ["push", "origin"], /bare git push/);
+  refused("git-gh", ["push", "-u", "--follow-tags", "origin"], /bare git push/);
   assert.equal(checkArgv("git-gh", ["push", "origin", "HEAD"], onBranch("fix/x")).ok, true);
-  assert.equal(checkArgv("git-gh", ["push"], onBranch("fix/x", "dev")).ok, false, "@{push} names dev");
   assert.equal(checkArgv("git-gh", ["push", "-u", "origin", "HEAD"], onBranch("main")).ok, false);
-  assert.equal(checkArgv("git-gh", ["push", "origin", "@"], onBranch("master")).ok, false);
-  assert.equal(checkArgv("git-gh", ["push"], onBranch(null, null)).ok, false, "no lookup ⇒ refused");
+  assert.equal(checkArgv("git-gh", ["push", "origin", "@"], onBranch("Master")).ok, false);
+  assert.equal(checkArgv("git-gh", ["push", "origin", "HEAD"], onBranch(null)).ok, false, "detached ⇒ refused");
   refused("git-gh", ["push", "origin", "HEAD"], /HEAD is not on a branch/); // no resolver at all
-  // a value-taking option's value is not the remote: the push below is a bare push of the current branch
-  assert.equal(checkArgv("git-gh", ["push", "--push-option", "ci.skip", "origin"], onBranch("main")).ok, false);
-  assert.equal(checkArgv("git-gh", ["push", "-uo", "ci.skip", "origin"], onBranch("main")).ok, false);
-  assert.equal(checkArgv("git-gh", ["push", "--push-option=ci.skip", "origin", "fix/x"], onBranch("main")).ok, true);
+  refused("git-gh", ["push", "origin", "fix/x:HEAD"], /write the destination branch/);
   const seen = [];
-  checkArgv("git-gh", ["-C", ".fix-workspace", "-C", "vc-frontend", "push"], { dir: "/p", currentBranch: (d) => (seen.push(d), "fix/x") });
+  checkArgv("git-gh", ["-C", ".fix-workspace", "-C", "vc-frontend", "push", "origin", "HEAD"], { dir: "/p", currentBranch: (d) => (seen.push(d), "fix/x") });
   assert.deepEqual(seen, ["/p/.fix-workspace/vc-frontend"]);
+});
+
+test("push floor: the inner side runs every refspec with an explicit refs/heads/ destination", () => {
+  const run = (args, opts = onBranch("fix/x")) => canonicalArgv("git-gh", args, opts).args;
+  assert.deepEqual(run(["-C", "ws", "push", "-u", "origin", "feat/x"]), ["-C", "ws", "push", "-u", "--", "origin", "feat/x:refs/heads/feat/x"]);
+  assert.deepEqual(run(["push", "origin", "HEAD"]), ["push", "--", "origin", "HEAD:refs/heads/fix/x"]);
+  assert.deepEqual(run(["push", "origin", "HEAD:heads/feat/y", "a:refs/tags/v1"]), ["push", "--", "origin", "HEAD:refs/heads/feat/y", "a:refs/tags/v1"]);
+  assert.deepEqual(run(["push", "--tags", "origin"]), ["push", "--tags", "--", "origin"]);
+  assert.deepEqual(canonicalArgv("gh", ["pr", "list"]).args, ["pr", "list"]);
+  assert.equal(canonicalArgv("git-gh", ["push", "origin", "main"]).ok, false);
 });
 
 test("CI: gh run rerun is refused through the bridge (decision Q4) — reading runs stays", () => {
@@ -270,7 +283,7 @@ test("ado: PR completion, auto-complete and deletion are refused by name and by 
   allowed("ado", ["transition", "--id", "967", "--role", "in-review"]);
 });
 
-test("jira request: only the documented calls (M12 inventory) — no PUT, no DELETE, no other path", () => {
+test("jira request: only the documented calls — no PUT, no DELETE, no other path", () => {
   const req = (m, p, ...rest) => ["request", "--method", m, "--path", p, ...rest];
   allowed("jira", req("GET", "/rest/api/3/issue/createmeta/VCST/issuetypes/10004"));
   allowed("jira", req("POST", "/rest/api/3/issue", "--body-file", "issue.json"));

@@ -13,22 +13,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 VCST-7135 (spec `docs/superpowers/specs/2026-11-30-vc-governance-design.md` §G6, M2). The bridge is the floor that holds
 without vc-governance installed, so it is tightened here, in vc-init, and vc-governance's catalogue mirrors it.
 
+**BREAKING** for an agent flow that relied on what is now refused — each was a person's step by the documented
+flows already; the migration is in each bullet.
+
 ### Changed
-- **vc-init: the bridge refuses a push to a protected branch.** `bridge/allowlist.mjs` `checkPushFloor`: a push to
-  `main`, `master`, `dev` or `develop` (`REFUSED_PUSH_BRANCHES`) is refused, also as `HEAD`, `@` or a bare `git push`
-  (the branch is read from the checkout, `bridge/git-branch.mjs`); so are `--force`, `--force-with-lease`,
-  `--force-if-includes`, `-f`, `--mirror`, `--delete`, `-d`, `--prune`, `--all`, `--branches`, `--repo`, a `+refspec`,
-  a `:ref` delete and a wildcard refspec. Release lines (`release/*`, `support/*`) are left to vc-governance, which asks.
-- **vc-init: `gh run rerun` is no longer on the bridge's list.** Re-running a CI job is a person's step (spec Q4).
+- **BREAKING — vc-init: the bridge's push floor.** `bridge/allowlist.mjs` `checkPushFloor` / `canonicalPushArgs`:
+  - a bare `git push` (no remote or no branch) is refused — git would pick the destination from `push.default`,
+    `remote.<name>.push` or `remote.<name>.mirror`. **Migration:** write `push -u origin <branch>`;
+  - only `-u`, `--set-upstream`, `--tags`, `--follow-tags`, `-n`, `--dry-run`, `-q`, `--quiet`, `-v`, `--verbose`,
+    `--atomic`, `--porcelain`, `--progress`, `--no-progress`, `--no-verify` pass; every other option — a force, a
+    delete, `--mirror`, `--all`, `--push-option`, `--recurse-submodules`, an abbreviation — is refused;
+  - a push to `main`, `master`, `dev` or `develop` (`REFUSED_PUSH_BRANCHES`), in any case and also as `HEAD`, `@`,
+    `heads/<b>` or `refs/heads/<b>`, is refused, as are a `+refspec`, a `:ref` delete, `:`, a negative and a wildcard refspec;
+  - the inner side runs every refspec as `<src>:refs/heads/<branch>` (a `HEAD` source is resolved to the checked-out
+    branch, `bridge/git-branch.mjs`), so git resolves no destination itself.
+  Release lines (`release/*`, `support/*`) are left to vc-governance, which asks.
+- **BREAKING — vc-init: `gh run rerun` is no longer on the bridge's list.** Re-running a CI job is a person's step
+  (spec Q4). **Migration:** the developer agent ends with `CI re-run needed: <run-id>`; a person re-runs it.
 - **vc-init: Azure DevOps completion, merge, abandon, delete and bypass are refused** by the bridge, as a command or a flag.
-- **vc-init: `jira request` takes only the seven method + path pairs the plugins use** (`JIRA_REQUEST_ALLOW`); every other
-  call through it is refused.
+- **BREAKING — vc-init: `jira request` takes only the seven method + path pairs the plugins use** (`JIRA_REQUEST_ALLOW`,
+  with their call sites); every other call through it — any `PUT` or `DELETE` among them — is refused. **Migration:**
+  use the named `jira.mjs` commands (comment, edit-comment, attach, update, transition).
+- **vc-init: the bridge no longer passes `GIT_EXEC_PATH`** to the inner child: it chose which git helper programs run
+  with the token.
 
 ### Added
-- **vc-init: `/project-init` merges deny rules into `.claude/settings.local.json`**, add-only: `templates/permissions.json`
-  (`Bash(gh pr merge:*)`, `mcp__github__merge_pull_request`, force push, edits of `settings.local.json` and `.mcp.json`) and a
-  `WebFetch(domain:<host>)` rule for each host of an env vc-init flags as production (`ENV_RISK=production` or a production name; `skills/project-init/lib/permissions.mjs`); a production host a test env names too is still denied, with a warning.
-  A rule already there stays; nothing is removed. **Migration:** run `/project-init --check` once.
+- **BREAKING — vc-init: `/project-init` merges deny rules into `.claude/settings.local.json`**, add-only, before it
+  writes anything: `templates/permissions.json` (`Bash(gh pr merge:*)`, `mcp__github__merge_pull_request`, force push,
+  `mcp__atlassian__executeDestructive`, edits of `settings.local.json` and `.mcp.json` — so an agent can no longer edit
+  either file; a person does) and a `WebFetch(domain:<host>)` rule for each stand host (`FRONT_URL`, `BACK_URL`,
+  `BACK_URL_<ENV>`, `STORYBOOK_URL`, `STORYBOOK_DEV_URL`) of an env vc-init flags as production (`ENV_RISK=production`
+  or a production name), the QA_ENV_PATH envs included (`skills/project-init/lib/permissions.mjs`); a production host a
+  test env names too is still denied, with a warning. A rule already there stays; nothing is removed. A host-governed
+  project gets none: gen-mcp stands down there and the host plugin's settings govern. **Migration:** run
+  `/project-init --check` once.
 
 ## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
 

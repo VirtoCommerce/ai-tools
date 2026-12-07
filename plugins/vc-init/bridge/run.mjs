@@ -44,7 +44,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import os from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GROUPS, checkArgv, checkPlaywright, groupOf, toolInGroup } from "./allowlist.mjs";
+import { GROUPS, canonicalArgv, checkArgv, checkPlaywright, groupOf, toolInGroup } from "./allowlist.mjs";
 import { currentBranch } from "./git-branch.mjs";
 import { createRedactor } from "./redact.mjs";
 import { resolvePluginFile, resolvePluginRoot, selfRoot } from "./resolve-plugin.mjs";
@@ -145,7 +145,7 @@ const ENV_KEEP = [
   "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES",
   "USERNAME", "USER", "LOGNAME", "SHELL", "TEMP", "TMP", "TMPDIR", "LANG", "LANGUAGE", "TERM", "TZ", "NO_COLOR", "FORCE_COLOR",
   "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY",
-  "XDG_CACHE_HOME", "XDG_DATA_HOME", "AZURE_CONFIG_DIR", "GIT_EXEC_PATH",
+  "XDG_CACHE_HOME", "XDG_DATA_HOME", "AZURE_CONFIG_DIR",
   "TEST_ENV", "CLAUDE_PROJECT_DIR", "CLAUDE_CODE_SESSION_ID", "HOST_SESSION_ID",
   // Identifiers only. Anything that names a HOST (JIRA_BASE_URL, ADO_ORG, …) is deliberately not
   // passed: the child reads those from the profile and the .env files, so a caller cannot point a
@@ -433,7 +433,7 @@ async function outer(argv) {
     return EX_CONFIG;
   }
   if (tool === "playwright") return playwrightLane(args);
-  const check = checkArgv(tool, args, { dir: process.cwd(), currentBranch }); // push floor: which branch a bare push updates
+  const check = checkArgv(tool, args, { dir: process.cwd(), currentBranch }); // push floor: the branch a HEAD refspec names
   if (!check.ok) {
     say(`refused — ${check.reason}`);
     return EX_REFUSED;
@@ -613,7 +613,7 @@ async function inner(group) {
     say(`refused — ${JSON.stringify(tool)} does not belong to the ${group} group; a task never runs another axis's tool`);
     return EX_REFUSED;
   }
-  const check = checkArgv(tool, args, { dir: process.cwd(), currentBranch }); // push floor: which branch a bare push updates
+  const check = checkArgv(tool, args, { dir: process.cwd(), currentBranch }); // push floor: the branch a HEAD refspec names
   if (!check.ok) {
     say(`refused — ${check.reason}`);
     return EX_REFUSED;
@@ -630,7 +630,13 @@ async function inner(group) {
     say(`vc-secrets started the ${group} task without its secret (${expected}) — check the declaration with "node \\"$VC_SECRETS\\" doctor"`);
     return EX_UNAVAILABLE;
   }
-  const cmd = runner ? runner.cmd : commandFor(tool, args, { trustedOnly: true });
+  // A push runs with every refspec rewritten to an explicit destination, read with the child's own environment.
+  const final = canonicalArgv(tool, args, { dir: process.cwd(), currentBranch: (d, w) => currentBranch(d, w, env) });
+  if (!final.ok) {
+    say(`refused — ${final.reason}`);
+    return EX_REFUSED;
+  }
+  const cmd = runner ? runner.cmd : commandFor(tool, final.args, { trustedOnly: true });
   if (cmd.error) {
     say(cmd.error);
     return EX_UNAVAILABLE;

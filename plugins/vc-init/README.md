@@ -49,7 +49,7 @@ What it writes into the project (all gitignored):
 | `.env.local` | what is the same for every env — the tracker / code-host connection (`JIRA_BASE_URL`, `JIRA_PROJECT_KEY`, `JIRA_EMAIL` / `ADO_ORG`, `ADO_PROJECT`, `CLIENT_REPO_ORG`) |
 | `test-accounts.local.json` | the test-account store: per env, every test account's login beside its password (`ADMIN`, `USER`, each `--add-user` user) — passwords of a role kept in vc-secrets excepted (below) |
 | `.claude/vc-secrets.local.json` | the vc-secrets declarations: one `local` secret per PAT axis (`github-pat`, `ado-pat`, `jira-token`), the bridge's `vc-init-*` tasks, the GitHub MCP server, the project's own launchables from `config/vc-secrets-uses/*.json` (`skills/project-init/lib/secret-uses.mjs` — e.g. ai-tools' kb, bound to `github-pat`); with the passwords in vc-secrets also, per env, its password secrets, `vc-init-onboard.<env>`, `vc-init-runner.<env>` and the `playwright-<lane>.<env>` servers <!-- doclint:may-not-exist --> |
-| `.mcp.json` + `.claude/settings.local.json` | MCP servers; the settings `env` holds `VC_RUN` and `VC_SECRETS` (paths) and no token; `permissions.deny` gets the rules of `templates/permissions.json` plus a `WebFetch(domain:…)` rule per host of a production env, merged add-only (from 0.12.0) |
+| `.mcp.json` + `.claude/settings.local.json` | MCP servers; the settings `env` holds `VC_RUN` and `VC_SECRETS` (paths) and no token; `permissions.deny` gets the rules of `templates/permissions.json` plus a `WebFetch(domain:…)` rule per stand host (`FRONT_URL`, `BACK_URL*`, `STORYBOOK*_URL`) of a production env, merged add-only before anything is written (from 0.12.0) |
 
 **`.env.test-env`** decides which env a command uses when it is given none. Every plugin's resolver looks at
 `TEST_ENV` first, then this file, then the built-in `vcst`. Without it, a client project that has only
@@ -174,9 +174,19 @@ never changes the command the operator approved with `vc-secrets trust`.
   non-https transports off, and masks every spelling of the secret in the child's output.
 
 Refused through the bridge, among others: `gh auth …` (prints the token), `gh pr merge` (no auto-merge),
-`gh extension`/`alias`, `gh api` with a full URL or `--hostname`, any `gh api` write or GraphQL call (it reads
-only), `git pull` (fetch, then merge locally), `git -c …`, `--upload-pack`, a remote on another host or with
-credentials in its URL, an Azure DevOps API base off dev.azure.com / *.visualstudio.com (flag or profile).
+`gh run rerun` (a CI re-run is a person's step), `gh extension`/`alias`, `gh api` with a full URL or `--hostname`,
+any `gh api` write or GraphQL call (it reads only), `git pull` (fetch, then merge locally), `git -c …`,
+`--upload-pack`, a remote on another host or with credentials in its URL, an Azure DevOps API base off
+dev.azure.com / *.visualstudio.com (flag or profile), an Azure DevOps completion, merge, abandon, delete or bypass,
+and a `jira request` other than the seven documented method + path pairs (`JIRA_REQUEST_ALLOW`).
+
+**The push floor** (`checkPushFloor`, VCST-7135): a push names its remote and its branch — a bare `git push` is
+refused, because git would take the destination from configuration. Only `-u`, `--set-upstream`, `--tags`,
+`--follow-tags`, `-n`, `--dry-run`, `-q`, `-v`, `--atomic`, `--porcelain`, `--progress`, `--no-verify` pass;
+any force, delete, mirror or other option is refused. A push to `main`, `master`, `dev` or `develop`, in any
+case, is refused. The inner side then runs every refspec as `<src>:refs/heads/<branch>`, so git resolves no
+destination itself (a symbolic ref, a short-name match, a configured push refspec). A release line
+(`release/*`, `support/*`) passes here; vc-governance asks before the call runs.
 The inner side gives gh an empty config directory and git an empty global config, takes the profile from the
 declared project rather than the caller's environment, and finds vc-init through the OS account's home,
 never HOME / USERPROFILE.
