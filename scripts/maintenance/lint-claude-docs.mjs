@@ -29,6 +29,8 @@
  *               the citing file's own folder — the link a reader actually follows               (ratchet)
  *   DOC-009     a plugins/vc-test/ file that READS a `.claude/` path — a Markdown link resolving there
  *               or a backticked `.claude/…` token. The plugin must run on a project with no such tree  (ratchet)
+ *   GOV-001     `node plugins/vc-governance/scripts/render-core.mjs --check` fails — the rendered rules core of a
+ *               fixture policy is over its budget, or a rule mark names no catalogue row (vc-governance §15)   (hard)
  *   DOC-010     a plugins/vc-test/ file whose first line is `<!-- copy of .claude/<path>[ §<section>] … -->`
  *               and whose body has drifted from that source (the named section(s) only). Outbound references
  *               rewritten for the plugin do not count. The repository copy is canonical       (informational)
@@ -48,7 +50,7 @@
 import "../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lose its tail to process.exit()
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const BUDGET = { alwaysLoadedChars: 80_000, longestLineChars: 2_500, skillBodyWarnChars: 19_000, promptBodyChars: 19_000 };
@@ -750,6 +752,12 @@ if (isMain) {
   if (r.budget.total > BUDGET.alwaysLoadedChars) budgetBreach.push(`BUDGET-001 always-loaded set is ${r.budget.total.toLocaleString()} chars > ${BUDGET.alwaysLoadedChars.toLocaleString()}`);
   if (r.budget.longestLine > BUDGET.longestLineChars) budgetBreach.push(`BUDGET-002 longest line is ${r.budget.longestLine.toLocaleString()} chars > ${BUDGET.longestLineChars.toLocaleString()}`);
   for (const b of r.prompts.breaches) budgetBreach.push(`BUDGET-004 ${b.file} — ${b.reason}`);
+  // GOV-001: the vc-governance rules core renders within budget for every fixture policy (its own checker decides).
+  const govCore = 'plugins/vc-governance/scripts/render-core.mjs';
+  if (fs.existsSync(govCore)) {
+    const g = spawnSync(process.execPath, [govCore, '--check'], { encoding: 'utf8' });
+    if (g.status !== 0) budgetBreach.push(`GOV-001 ${govCore} --check failed:\n${(g.stdout + g.stderr).trim().split('\n').filter((l) => !l.startsWith('ok ')).join('\n')}`);
+  }
   if (asJson) { console.log(JSON.stringify({ ...r, budgetBreach, BUDGET, BASELINE }, null, 2)); }
   else {
     console.log(`context:check — always-loaded set ${r.budget.total.toLocaleString()} / ${BUDGET.alwaysLoadedChars.toLocaleString()} chars (~${Math.round(r.budget.total / 3.8).toLocaleString()} tokens per turn and per dispatch); longest line ${r.budget.longestLine.toLocaleString()} / ${BUDGET.longestLineChars.toLocaleString()}`);

@@ -166,6 +166,51 @@ export function appendDecision(ctx = {}, { tool, matches, intent, input, session
   }
 }
 
+/** The event shapes appendEvent() accepts, each with its only structural fields (G16: never free text). */
+export const EVENT_FIELDS = Object.freeze({
+  /** SessionStart: the person's override in force (G17 "it is logged") — catalogue rule ids and counts only. */
+  override: Object.freeze(["rules", "ignored", "unknown"]),
+});
+
+/**
+ * Append one non-decision event line `{t, session, event, policy, ...fields}`. Only the fields EVENT_FIELDS names
+ * for the event are kept; `rules` must be an array of rule ids (strings without whitespace). Never throws.
+ * @param {object} ctx as appendDecision (env, now, cwd, projectDir, projectId, git, policySource, session)
+ * @param {{event: string} & object} entry
+ */
+export function appendEvent(ctx = {}, entry = {}) {
+  try {
+    const fields = EVENT_FIELDS[entry.event];
+    if (!fields) return { ok: false, error: "unknown-event" };
+    const env = ctx.env || process.env;
+    const home = governanceHome(env);
+    const pid = projectId(ctx, env);
+    const date = nowDate(ctx);
+    const path = logPath(home, pid, date);
+    mkdirSync(join(home, "logs", pid), { recursive: true, mode: 0o700 });
+    let size = 0;
+    try {
+      size = statSync(path).size;
+    } catch {
+      /* new file */
+    }
+    if (size >= LOG_FILE_MAX_BYTES) return { ok: true, path, lines: 0, full: true };
+    const line = { t: date.toISOString(), session: ctx.session ?? null, event: entry.event };
+    line.policy = ctx.policySource && typeof ctx.policySource === "object"
+      ? { source: ctx.policySource.source ?? null, commit: ctx.policySource.commit ?? null }
+      : null;
+    for (const f of fields) {
+      const v = entry[f];
+      if (f === "rules") line.rules = Array.isArray(v) ? v.filter((id) => typeof id === "string" && /^\S{1,100}$/.test(id)) : [];
+      else if (typeof v === "number" && Number.isFinite(v)) line[f] = v;
+    }
+    appendFileSync(path, JSON.stringify(line) + "\n", { mode: 0o600 });
+    return { ok: true, path, lines: 1 };
+  } catch (e) {
+    return { ok: false, error: (e && (e.code || e.name)) || "error" };
+  }
+}
+
 /**
  * Delete decision logs older than the retention, and empty project folders. Never throws.
  * @returns {{ok: boolean, removed: number}}

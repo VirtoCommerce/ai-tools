@@ -47,3 +47,12 @@ export const STDIN_MAX_BYTES = 64 * 1024 * 1024;
 
 /** Length of the salted args hash and of the project id in the decision log, in hex characters (G16). */
 export const HASH_HEX_CHARS = 16;
+
+/** The first Claude Code version that honours a hook registration's `"onFailure": "block"` (G4, §16 L3). */
+export const ONFAILURE_MIN_CLAUDE_VERSION = "2.1.295";
+
+/** Oldest Node major a hook runs on — built-ins only, no install (architecture §Hard constraints). */
+export const NODE_MIN_MAJOR = 18;
+
+/** governance-check summarises the decisions log over this many days (§8.6 step 6). */
+export const LOG_SUMMARY_DAYS = 14;

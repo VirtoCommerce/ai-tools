@@ -32,23 +32,26 @@ import { fileURLToPath } from "node:url";
  * hook before it can say so.
  */
 async function loadDeps() {
-  const [budgets, hookIo, log, policy, fetchLaunch, render] = await Promise.all([
+  const [budgets, hookIo, log, policy, fetchLaunch, render, overrideLib] = await Promise.all([
     import("./lib/budgets.mjs"),
     import("./lib/hook-io.mjs"),
     import("./lib/log.mjs"),
     import("./lib/policy.mjs"),
     import("./lib/fetch-launch.mjs"),
     import("../scripts/render-core.mjs"),
+    import("./lib/override.mjs"),
   ]);
   return {
     CONTEXT_CAP_CHARS: budgets.CONTEXT_CAP_CHARS,
     readInput: hookIo.readInput,
     pruneLogs: log.pruneLogs,
+    appendEvent: log.appendEvent,
+    loadRules: policy.loadRules,
     effectiveContext: policy.effectiveContext,
     findPointer: policy.findPointer,
     governanceHome: policy.governanceHome,
     launchFetch: fetchLaunch.launchFetch,
-    readOverride: render.readOverride,
+    loadOverride: overrideLib.loadOverride,
     renderCore: render.renderCore,
   };
 }
@@ -109,7 +112,7 @@ export async function buildOutput({ mode, stdinText, env = process.env, fetch } 
   const event = EVENTS[mode];
   if (!event) return { systemMessage: failOpenMessage(`unknown registration "${String(mode).slice(0, 20)}"`) };
   try {
-    const { CONTEXT_CAP_CHARS, readInput, pruneLogs, effectiveContext, findPointer, governanceHome, launchFetch, readOverride, renderCore } = await loadDeps();
+    const { CONTEXT_CAP_CHARS, readInput, pruneLogs, appendEvent, loadRules, effectiveContext, findPointer, governanceHome, launchFetch, loadOverride, renderCore } = await loadDeps();
     const runFetch = fetch || launchFetch;
     const r = readInput(stdinText === undefined ? {} : { text: stdinText });
     if (!r.ok) return { systemMessage: failOpenMessage(r.error) };
@@ -132,7 +135,21 @@ export async function buildOutput({ mode, stdinText, env = process.env, fetch } 
     if (isHostGoverned(readProfile(projectDir, env))) return null;
 
     const ctx = effectiveContext({ cwd, projectDir, home, govHome, env });
-    const override = readOverride(govHome);
+    const ov = loadOverride(govHome, { ruleIds: (loadRules() || []).map((r) => r.id) });
+    const override = ov.override;
+    if (event === "SessionStart" && ov.present) {
+      // G17: the override is logged — rule ids and counts only (G16), never the file's text.
+      appendEvent(
+        {
+          env: { ...env, VC_GOVERNANCE_HOME: govHome },
+          cwd,
+          projectDir,
+          session: typeof input.session_id === "string" ? input.session_id : null,
+          policySource: { source: ctx.source.kind === "cache" ? ctx.source.url ?? null : "floor", commit: ctx.source.commit ?? null },
+        },
+        { event: "override", rules: override ? Object.keys(override.rules) : [], ignored: ov.ignored, unknown: ov.unknown },
+      );
+    }
     const text = renderCore(ctx.policy, {
       variant: event === "SubagentStart" ? "subagent" : "session",
       source: ctx.source,
@@ -142,7 +159,7 @@ export async function buildOutput({ mode, stdinText, env = process.env, fetch } 
     });
     if (text.length > CONTEXT_CAP_CHARS) return { systemMessage: failOpenMessage(`rules core ${text.length} chars > ${CONTEXT_CAP_CHARS}`) };
     const out = { hookSpecificOutput: { hookEventName: event, additionalContext: text } };
-    if (event === "SessionStart") out.systemMessage = startMessage({ source: ctx.source, warnings: ctx.warnings, fetch: fetched, override });
+    if (event === "SessionStart") out.systemMessage = startMessage({ source: ctx.source, warnings: [...(ctx.warnings || []), ...ov.warnings], fetch: fetched, override });
     return out;
   } catch (e) {
     return { systemMessage: failOpenMessage(e?.code || e?.name || "error") };

@@ -36,7 +36,7 @@ No secrets in this repository — only coordinates and decisions.
 
 ## Point a code repository at it (once per code repository)
 
-Commit `.claude/vc-governance.json` in the code repository, through a reviewed pull request:
+Commit `.claude/vc-governance.json` in the code repository, through a reviewed pull request: <!-- doclint:may-not-exist -->
 
 ```json
 { "policy": { "url": "https://github.com/example-org/agent-governance", "ref": "main", "path": "policy.json" } }

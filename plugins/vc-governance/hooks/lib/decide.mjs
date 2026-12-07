@@ -5,10 +5,14 @@
  * gets its effective mode (modes.mjs); a report-mode match becomes would-deny / would-ask and prints nothing. The
  * strictest ENFORCED decision wins, deny > ask; `log` never prints. Ties go to the earlier catalogue row, so the
  * result is deterministic. Everything matched is returned for the log.
+ *
+ * One exception to "no I/O": on a canary call, selftest-crash.mjs may end the process on purpose when the person
+ * armed governance-check's crash switch (G4 onFailure check); without its variable it reads nothing.
  */
 
 import { rules as catalogueRules } from "./catalogue.mjs";
 import { effectiveDecision, explainMode } from "./modes.mjs";
+import { crashIfArmed } from "./selftest-crash.mjs";
 
 const regexCache = new Map();
 function regex(src) {
@@ -69,6 +73,7 @@ const RANK = { deny: 2, ask: 1 };
  *   matches: {id: string, decision: string, mode: string, effective: string, modeSource: string, intent: object}[]}}
  */
 export function decide(intents, ctx = {}) {
+  crashIfArmed(intents);
   const rows = ctx.rules ?? catalogueRules();
   const matches = [];
   let winner = null;

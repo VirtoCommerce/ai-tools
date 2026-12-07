@@ -104,6 +104,14 @@ jobs:
           count=$(node -e 'console.log(require("node:fs").globSync(process.argv[1]).length)' "$pattern")
           test "$count" -gt 0 || { echo "vc-test: no test file matches $pattern" >&2; exit 1; }
           node --test "$pattern"
+      # vc-governance (its spec §15): the guards are permission-boundary hooks, so their suites are committed.
+      # test-floor.mjs runs every plugins/vc-governance/test/**/*.test.mjs with `node --test` and is the loss check:
+      # it fails when fewer tests ran than test/.test-count-floor, a count the script writes (`--update` only raises
+      # it), so a deleted or emptied suite turns this step red instead of green.
+      - name: vc-governance suite
+        if: ${{ !cancelled() && matrix.os != 'macos-latest' }}
+        shell: bash
+        run: node plugins/vc-governance/scripts/test-floor.mjs
       # Typecheck is a SEPARATE, narrower gate: ci/tsconfig.json covers ci/*.ts + ci/lib/ +
       # scripts/**/*.ts only. Stated explicitly because a green "typecheck" on a change that is all
       # .mjs proves nothing about that change — a claim made, and wrongly relied on, in this very PR.

@@ -67,18 +67,8 @@ function list(items, limit, empty = "none") {
   return `${shown.map(code).join(", ")} (+${rest} more; governance-check lists all)`;
 }
 
-/** The person's way back (G17): `~/.vc-governance/override.json` → `{ rules: { id: "report" } }`, or null. */
-export function readOverride(govHome) {
-  try {
-    const o = JSON.parse(readFileSync(path.join(govHome, "override.json"), "utf8"));
-    const rules = o && typeof o === "object" ? (o.rules && typeof o.rules === "object" ? o.rules : null) : null;
-    if (!rules) return null;
-    const ids = Object.keys(rules).filter((id) => rules[id] === "report");
-    return ids.length ? { rules: Object.fromEntries(ids.map((id) => [id, "report"])) } : null;
-  } catch {
-    return null;
-  }
-}
+/** The person's way back (G17) lives in hooks/lib/override.mjs; re-exported for existing callers. */
+export { readOverride } from "../hooks/lib/override.mjs";
 
 /** The mark for a set of rule ids under a policy and override. Throws on an unknown id (a template defect). */
 export function markFor(ids, { rows, policy, override }) {

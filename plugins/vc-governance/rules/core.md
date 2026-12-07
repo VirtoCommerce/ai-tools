@@ -74,7 +74,7 @@ Name the stand before the first call and stay on it. test: you may write test da
 ## Setup
 
 - Credentials come from vc-secrets. You never hold, read or type a token.
-- The policy is read from `.claude/vc-governance.json`, fetched at session start through the vc-secrets task `vc-governance-policy`.
+- The policy is read from `.claude/vc-governance.json`, fetched at session start through the vc-secrets task `vc-governance-policy`. <!-- doclint:may-not-exist -->
 - `/vc-governance:governance-check` shows what is in force, self-tests the guards and runs the live canaries.
 - A guard that blocks wrongly: the person may set that rule to report in `~/.vc-governance/override.json`. You cannot write that file.
 <!-- /setup -->
