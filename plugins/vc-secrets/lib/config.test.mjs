@@ -1175,7 +1175,7 @@ test("a launchable name with a path separator, a space, or a control character i
 test("an env value that is neither prefix is refused, so a pasted credential cannot look like a constant", () => {
     // What this replaces: "anything that is not a secret: reference is a literal" made `secrets:ado-pat`
     // and a real token equally valid, and each was reported as a harmless constant.
-    for (const value of ["ghp_realtokenshapedthing", "secrets:ado-pat", "Secret:ado-pat", ""]) {
+    for (const value of [("gh" + "p_realtokenshapedthing"), "secrets:ado-pat", "Secret:ado-pat", ""]) {
         assert.throws(() => m.loadConfig(projectPaths({
             secrets: { "ado-pat": { backend: "local" } },
             servers: { s: { command: "x", args: [], env: { TOKEN: value } } } })),

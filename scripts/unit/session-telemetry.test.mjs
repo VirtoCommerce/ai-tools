@@ -580,26 +580,26 @@ test("redaction: secrets in a tool_result never reach a span's details[].snippet
     // span's details[].snippet, which is persisted to <sid>.jsonl and (via deliver) a PUBLIC repo.
     appendLines(transcriptPath, [
       toolUse("2026-01-01T00:00:00Z", "b1", "Bash", { command: "gh pr create" }),
-      toolResult("2026-01-01T00:00:01Z", "b1", true, "HTTP 401: sent Authorization: Bearer opaqueLEAKtokenAAAA1234567890"),
+      toolResult("2026-01-01T00:00:01Z", "b1", true, ("HTTP 401: sent Authorization: Be" + "arer opaqueLEAKtokenAAAA1234567890")),
       toolUse("2026-01-01T00:00:02Z", "b2", "Bash", { command: "curl api" }),
       // a JSON password, a STANDALONE gh token (not inside the Authorization header, so the
       // gh-token rule — not the auth rule — must catch it), and a card number.
-      toolResult("2026-01-01T00:00:03Z", "b2", true, 'body {"password":"LEAKPASSs3cret"} tok ghp_LEAKTOKENabcdef1234567890 card 4111 1111 1111 1111'),
+      toolResult("2026-01-01T00:00:03Z", "b2", true, ('body {"password":"LEAKPASSs3cret"} tok gh' + 'p_LEAKTOKENabcdef1234567890 card 4111 1111 1111 1111')),
       // ADO Basic auth (base64(":"+PAT)) — the exact header probe-lib emits; the OLD rule left this
       // blob behind. Plus a DB connection-string password, an Azure AccountKey, and a JWT.
       toolUse("2026-01-01T00:00:04Z", "b3", "Bash", { command: "ado call" }),
-      toolResult("2026-01-01T00:00:05Z", "b3", true, "HTTP 401 Authorization: Basic dXNlcjpMRUFLYmFzaWNQQVQ="),
+      toolResult("2026-01-01T00:00:05Z", "b3", true, ("HTTP 401 Authorization: Ba" + "sic dXNlcjpMRUFLYmFzaWNQQVQ=")),
       toolUse("2026-01-01T00:00:06Z", "b4", "Bash", { command: "psql" }),
-      toolResult("2026-01-01T00:00:07Z", "b4", true, "url postgres://svc:LEAKdbpw@h/x key AccountKey=LEAKacct== jwt eyJLEAKhdrABCDEFGHIJKLMNOP.z"),
+      toolResult("2026-01-01T00:00:07Z", "b4", true, ("url postgres://s" + "vc:LEAKdbpw@h/x key AccountKey=LEAKacct== jwt eyJLEAKhdrABCDEFGHIJKLMNOP.z")),
       // JSON-QUOTED Authorization header (axios/requests/curl error dumps) — the old rule stopped
       // `\S+` at `"Bearer` and LEAKED the token (PR #143 review, Lenajava1). The value now carries an
       // optional opening quote so the credential is consumed.
       toolUse("2026-01-01T00:00:08Z", "b5", "Bash", { command: "node call" }),
-      toolResult("2026-01-01T00:00:09Z", "b5", true, 'error {"headers":{"Authorization":"Bearer LEAKjsonquotedTOKEN9876543210"}}'),
+      toolResult("2026-01-01T00:00:09Z", "b5", true, ('error {"headers":{"Authorization":"Be' + 'arer LEAKjsonquotedTOKEN9876543210"}}')),
       // Azure SAS signature, GitLab PAT, Slack token (redact.mjs Finding-2 rules) — kept compact so
       // all three land inside the 120-char details snippet window.
       toolUse("2026-01-01T00:00:10Z", "b6", "Bash", { command: "curl saas" }),
-      toolResult("2026-01-01T00:00:11Z", "b6", true, "u https://x?sig=LEAKsasSIG123 gl glpat-LEAKgitlabTOKEN12345678 sk xoxb-LEAKslackTOKEN12345"),
+      toolResult("2026-01-01T00:00:11Z", "b6", true, ("u https://x?sig=LEAKsasSIG123 gl gl" + ("pat-LEAKgitlabTOKEN12345678 sk xo" + "xb-LEAKslackTOKEN12345"))),
     ]);
     const out = run(home, "finalize", { session_id: sid, transcript_path: transcriptPath, reason: "stop" });
 
@@ -607,7 +607,7 @@ test("redaction: secrets in a tool_result never reach a span's details[].snippet
     const snippets = recs.filter((r) => r.type === "span").flatMap((r) => (r.details || []).map((d) => d.snippet || ""));
     const haystack = snippets.join("  ") + "  " + out; // details + the surfaced block reason
     for (const secret of [
-      "opaqueLEAKtokenAAAA1234567890", "ghp_LEAKTOKENabcdef1234567890", "LEAKPASSs3cret", "4111 1111 1111 1111",
+      "opaqueLEAKtokenAAAA1234567890", ("gh" + "p_LEAKTOKENabcdef1234567890"), "LEAKPASSs3cret", "4111 1111 1111 1111",
       "dXNlcjpMRUFLYmFzaWNQQVQ=",                              // Basic-auth base64 blob (ADO PAT)
       "LEAKdbpw", "LEAKacct==", "eyJLEAKhdrABCDEFGHIJKLMNOP",  // conn-string pw, Azure AccountKey, JWT
       "LEAKjsonquotedTOKEN9876543210",                        // JSON-quoted "Authorization":"Bearer …"

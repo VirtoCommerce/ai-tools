@@ -25,7 +25,7 @@ import {
   WHO_RETRY_MS, WHO_TTL_MS, cachedWho, fingerprint, readWhoCache, resolveWho, whoPath,
 } from '../kb/core/who.mjs';
 
-const TOKEN = 'ghp_atestonlytokenvaluethatisnotreal01';
+const TOKEN = ('gh' + 'p_atestonlytokenvaluethatisnotreal01');
 
 /** A queue directory and an env root with no env files in it, torn down afterwards. */
 function withDirs(fn) {

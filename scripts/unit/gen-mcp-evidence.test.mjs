@@ -46,7 +46,7 @@ const BLANK_TOKENS = Object.fromEntries(
 // Long enough to match SECRET_PREFIX_RE. The old default `ghp_test` sat BELOW its 16-char floor,
 // so any future `assert.doesNotMatch(raw, SECRET_PREFIX_RE)` relying on the default would have
 // been vacuously green — a leak canary that cannot detect a leak.
-const DEFAULT_PAT = "ghp_test00000000000000000000";
+const DEFAULT_PAT = ("gh" + "p_test00000000000000000000");
 
 function runGenMcp(dir, args = [], extraEnv = {}) {
   // spawnSync, not execFileSync: the prune notice is a console.warn (it DELETES a credential), so
@@ -166,7 +166,7 @@ test("template (#220 item 4 / VCST-6402): github is the hosted server, header-le
 });
 
 test("gen-mcp (VCST-6402): a PAT github axis points .mcp.json at `vc-secrets run github` and declares the server", () => withTempDir((dir) => {
-  runGenMcp(dir, ["--github-auth", "pat", "--vc-run", join(dir, "vc-run.mjs")], { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_itemfour000000000000" });
+  runGenMcp(dir, ["--github-auth", "pat", "--vc-run", join(dir, "vc-run.mjs")], { GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "p_itemfour000000000000") });
   const gh = readMcp(dir).mcpServers.github;
   assert.deepEqual(gh, { type: "stdio", command: "node", args: ["${VC_SECRETS}", "run", "github"] });
   const decl = JSON.parse(readFileSync(join(dir, ".claude", "vc-secrets.local.json"), "utf8"));
@@ -281,15 +281,15 @@ test("absolutizeOutputDir: a server with no --output-dir (github, postman, …) 
 
 test("VCST-6402: NO credential from the environment reaches .mcp.json or settings.local.json", () => withTempDir((dir) => {
   runGenMcp(dir, ["--github-auth", "pat", "--with", "postman,context7"], {
-    GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_leakcanary1234567890",
-    GITHUB_FIX_BUGS_TOKEN: "ghp_leakcanaryalias12345",
-    POSTMAN_API_KEY: "PMAK-leakcanary-0987654321",
+    GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "p_leakcanary1234567890"),
+    GITHUB_FIX_BUGS_TOKEN: ("gh" + "p_leakcanaryalias12345"),
+    POSTMAN_API_KEY: ("PM" + "AK-leakcanary-0987654321"),
     CONTEXT7_API_KEY: "ctx7_leakcanary",
   });
   for (const f of [".mcp.json", join(".claude", "settings.local.json"), join(".claude", "vc-secrets.local.json")]) {
     const raw = readFileSync(join(dir, f), "utf8");
     assert.doesNotMatch(raw, SECRET_PREFIX_RE, `a secret-shaped literal reached ${f}`);
-    for (const v of ["ghp_leakcanary1234567890", "ghp_leakcanaryalias12345", "PMAK-leakcanary-0987654321", "ctx7_leakcanary"]) {
+    for (const v of [("gh" + "p_leakcanary1234567890"), ("gh" + "p_leakcanaryalias12345"), ("PM" + "AK-leakcanary-0987654321"), "ctx7_leakcanary"]) {
       assert.ok(!raw.includes(v), `${v} reached ${f}`);
     }
   }
@@ -330,9 +330,9 @@ test("VCST-5774 D3: with no PAT env the generator does NOT shell out to `gh auth
   const binDir = join(dir, "fakebin");
   mkdirSync(binDir, { recursive: true });
   const marker = join(dir, "gh-was-called");
-  const body = `#!/bin/sh\ntouch ${JSON.stringify(marker)}\necho gho_shouldNeverBeUsed\n`;
+  const body = `#!/bin/sh\ntouch ${JSON.stringify(marker)}\necho gh${""}o_shouldNeverBeUsed\n`;
   writeFileSync(join(binDir, "gh"), body, { mode: 0o755 });
-  writeFileSync(join(binDir, "gh.cmd"), `@echo off\r\ntype nul > "${marker}"\r\necho gho_shouldNeverBeUsed\r\n`);
+  writeFileSync(join(binDir, "gh.cmd"), `@echo off\r\ntype nul > "${marker}"\r\necho gh${""}o_shouldNeverBeUsed\r\n`);
   runGenMcp(dir, [], {
     GITHUB_PERSONAL_ACCESS_TOKEN: "", GITHUB_FIX_BUGS_TOKEN: "", GIT_TOKEN: "", GITHUB_TOKEN: "",
     PATH: `${binDir}${process.platform === "win32" ? ";" : ":"}${process.env.PATH}`,
@@ -362,10 +362,10 @@ test("VCST-6402: a token the VCST-5774 design left in settings env is KEPT and r
   // session and subprocess. gen-mcp reports it and says where it belongs, but does not delete it: only
   // migrate-secrets --strip does, after the vc-secrets copy passed a probe (it may be the only working one).
   mkdirSync(join(dir, ".claude"), { recursive: true });
-  writeFileSync(join(dir, ".claude", "settings.local.json"), JSON.stringify({ env: { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_firstrun1234567890", POSTMAN_API_KEY: "PMAK-x" } }));
+  writeFileSync(join(dir, ".claude", "settings.local.json"), JSON.stringify({ env: { GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "p_firstrun1234567890"), POSTMAN_API_KEY: "PMAK-x" } }));
   const out = runGenMcp(dir);
   const settings = readSettings(dir);
-  assert.equal(settings.env?.GITHUB_PERSONAL_ACCESS_TOKEN, "ghp_firstrun1234567890", "a live token is never deleted here");
+  assert.equal(settings.env?.GITHUB_PERSONAL_ACCESS_TOKEN, ("gh" + "p_firstrun1234567890"), "a live token is never deleted here");
   assert.equal(settings.env?.POSTMAN_API_KEY, undefined, "a removed server's key goes");
   assert.match(out, /\[gen-mcp\][^\n]*still holds[^\n]*GITHUB_PERSONAL_ACCESS_TOKEN/, "the plaintext token is reported, not silent");
   assert.match(out, /vc-secrets/, "…and the notice names where the token belongs now");
@@ -399,8 +399,8 @@ test("VCST-5774: the generator's own output passes the auditor that guards it", 
   // Producer and auditor are separate defences and drifted once already (the auditor read only
   // headers/env while the producer had learned to substitute into args[]). Pin them together.
   runGenMcp(dir, ["--with", "postman,context7"], {
-    GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_leakcanary1234567890",
-    POSTMAN_API_KEY: "PMAK-leakcanary-0987654321",
+    GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "p_leakcanary1234567890"),
+    POSTMAN_API_KEY: ("PM" + "AK-leakcanary-0987654321"),
     CONTEXT7_API_KEY: "ctx7_leakcanary",
   });
   const doc = readMcp(dir);
@@ -414,7 +414,7 @@ test("VCST-5774: the generator's own output passes the auditor that guards it", 
   doc.mcpServers.probeArgs = { command: "npx", args: ["m", "--api-key", "zzq-unknown-shape-value"] };
   doc.mcpServers.probeUrl = { type: "http", url: "https://m/mcp?access_token=zzq-opaque-value" };
   doc.mcpServers.probeNest = { type: "stdio", env: { CREDS: { TOKEN: "zzq-nested-value" } } };
-  doc.mcpServers.probeCertain = { type: "stdio", env: { HARMLESS: "ghp_plantedcanary1234567890" } };
+  doc.mcpServers.probeCertain = { type: "stdio", env: { HARMLESS: ("gh" + "p_plantedcanary1234567890") } };
   const planted = findLiteralSecrets(JSON.stringify(doc));
   assert.deepEqual(planted.hits, ["probeCertain.env.HARMLESS"]);
   assert.deepEqual(planted.weak.sort(), ["probeArgs.args[2]", "probeNest.env.CREDS.TOKEN", "probeUrl.url"]);

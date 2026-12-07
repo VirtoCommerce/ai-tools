@@ -75,7 +75,7 @@ async function driveConfirm(home, { issue, comments = [] }) {
   const prevTok = process.env.GITHUB_FIX_BUGS_TOKEN;
   const prevFetch = globalThis.fetch;
   const prevWrite = process.stdout.write;
-  process.env.GITHUB_FIX_BUGS_TOKEN = "ghp_classic_test_token";
+  process.env.GITHUB_FIX_BUGS_TOKEN = ("gh" + "p_classic_test_token");
   let out = "";
   process.stdout.write = (s) => { out += s; return true; };
   const posted = [];

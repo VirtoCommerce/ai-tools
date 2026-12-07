@@ -207,7 +207,7 @@ test("readEnableLists: a malformed settings.local.json is reported without its c
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vc-secrets-enable-"));
     tmpDirs.push(dir);
     const file = path.join(dir, "settings.local.json");
-    fs.writeFileSync(file, '{"env":{"ADO_PAT":ghp_SUPERSECRETVALUE}}');
+    fs.writeFileSync(file, ('{"env":{"ADO_PAT":gh' + 'p_SUPERSECRETVALUE}}'));
     const problems = [];
     m.readEnableLists(file, problems);
     assert.equal(problems.length, 1, `expected one problem, got ${JSON.stringify(problems)}`);

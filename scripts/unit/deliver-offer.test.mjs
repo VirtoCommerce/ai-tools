@@ -56,7 +56,7 @@ async function drive(home, argv = ["--json", "--session", SID], { struct = struc
   const calls = [];
   const prev = { fetch: globalThis.fetch, tok: process.env.GITHUB_FIX_BUGS_TOKEN, write: process.stdout.write, exit: process.exitCode };
   let out = "";
-  process.env.GITHUB_FIX_BUGS_TOKEN = "ghp_classic_test_token";
+  process.env.GITHUB_FIX_BUGS_TOKEN = ("gh" + "p_classic_test_token");
   process.stdout.write = (s) => { out += s; return true; };
   const okJson = (d) => ({ ok: true, json: async () => d });
   const fetchImpl = async (url, opts = {}) => {

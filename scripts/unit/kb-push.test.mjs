@@ -348,7 +348,7 @@ test('an ordinary run’s flush line carries no synthetic field', () => withQueu
 
 // --- `who`: the line says who wrote it, and the flush says who DELIVERED it ------------------
 
-const WHO_TOKEN = 'ghp_atestonlytokenvaluethatisnotreal01';
+const WHO_TOKEN = ('gh' + 'p_atestonlytokenvaluethatisnotreal01');
 
 /** Warm the identity cache the way a door would have left it, for THIS test's token. */
 // Stamped with the REAL clock, not `AT`: `cachedWho` judges freshness against `Date.now()`, so a

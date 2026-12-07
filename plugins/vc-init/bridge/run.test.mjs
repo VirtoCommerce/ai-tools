@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { buildInnerEnv, findDeclarations, findGovernance, gitConfigEnv, hostRefusal, runChild, taskDeclared, taskName } from "./run.mjs";
 
 const RUN = fileURLToPath(new URL("./run.mjs", import.meta.url));
-const TOKEN = "ghp_BRIDGETEST0123456789abcdefABCDEF";
+const TOKEN = ("gh" + "p_BRIDGETEST0123456789abcdefABCDEF");
 
 function project(decl) {
   const dir = mkdtempSync(join(tmpdir(), "vc-run-"));

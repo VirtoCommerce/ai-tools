@@ -41,7 +41,7 @@ function stdinOf(obj) {
 async function runJson(argv, { struct = null } = {}) {
   const prev = { tok: process.env.GITHUB_FIX_BUGS_TOKEN, write: process.stdout.write, exit: process.exitCode, fetch: globalThis.fetch };
   let out = "";
-  process.env.GITHUB_FIX_BUGS_TOKEN = "ghp_classic_test_token";
+  process.env.GITHUB_FIX_BUGS_TOKEN = ("gh" + "p_classic_test_token");
   process.stdout.write = (s) => { out += s; return true; };
   const okJson = (d) => ({ ok: true, json: async () => d });
   const fetchImpl = async (url, opts = {}) => {
@@ -448,7 +448,7 @@ test("--input: reads the validated struct from a FILE (the non-piped, allowlista
     const prev = { write: process.stdout.write, exit: process.exitCode, tok: process.env.GITHUB_FIX_BUGS_TOKEN, fetch: globalThis.fetch };
     let out = "";
     process.stdout.write = (s) => { out += s; return true; };
-    process.env.GITHUB_FIX_BUGS_TOKEN = "ghp_classic_test_token";
+    process.env.GITHUB_FIX_BUGS_TOKEN = ("gh" + "p_classic_test_token");
     globalThis.fetch = async (url, opts = {}) => {
       const u = String(url);
       if ((opts.method || "GET").toUpperCase() === "POST") return { ok: true, json: async () => ({ number: 7, html_url: "http://issue/7" }) };

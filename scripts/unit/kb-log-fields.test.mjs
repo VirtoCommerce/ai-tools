@@ -750,7 +750,7 @@ test('nothing but an ask carries it — a capture already has its own', async ()
 // which is why these tests seed the cache and why the whole suite stays offline.
 
 const HANDLE = 'octo-tester';
-const TEST_TOKEN = 'ghp_atestonlytokenvaluethatisnotreal01';
+const TEST_TOKEN = ('gh' + 'p_atestonlytokenvaluethatisnotreal01');
 
 /** A queue directory whose identity cache is already warm, as a door would have left it. */
 async function withKnownWho(fn, { handle = HANDLE, token = TEST_TOKEN, extraEnv = {} } = {}) {

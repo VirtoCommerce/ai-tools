@@ -76,7 +76,7 @@ test("#1: on a NORMAL run every operator key survives — permissions.deny inclu
     hooks: { Stop: [{ hooks: [{ type: "command", command: "echo hi" }] }] },
   }, null, 2));
 
-  runGenMcp(dir, ["--vc-run", "/stable/vc-run.mjs"], { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_survivorcheck12345" });
+  runGenMcp(dir, ["--vc-run", "/stable/vc-run.mjs"], { GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "p_survivorcheck12345") });
   const after = JSON.parse(readFileSync(settingsPath, "utf8"));
   // The operator's rules stay first and in order; vc-init's template rules are appended, add-only (VCST-7135).
   assert.deepEqual(after.permissions.deny.slice(0, 2), ["Bash(gh pr merge:*)", "mcp__github__merge_pull_request"]);
@@ -87,19 +87,19 @@ test("#1: on a NORMAL run every operator key survives — permissions.deny inclu
   // plus VC_SECRETS (also a path) when this machine has the vc-secrets shim at its default location.
   assert.equal(after.env.VC_RUN, "/stable/vc-run.mjs");
   assert.deepEqual(Object.keys(after.env).filter((k) => k !== "VC_RUN" && k !== "VC_SECRETS"), []);
-  assert.ok(!JSON.stringify(after.env).includes("ghp_survivorcheck12345"), "the token never reaches the settings env");
+  assert.ok(!JSON.stringify(after.env).includes(("gh" + "p_survivorcheck12345")), "the token never reaches the settings env");
 }));
 
 // ─── #2 — a safety flag must not invert ───────────────────────────────────────────
 test("#2: `--inline-secrets false` is the flag OFF — accepted, and nothing is inlined", () => withTempDir((dir) => {
-  runGenMcp(dir, ["--inline-secrets", "false"], { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_mustnotinline123" });
+  runGenMcp(dir, ["--inline-secrets", "false"], { GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "p_mustnotinline123") });
   const raw = readFileSync(join(dir, ".mcp.json"), "utf8");
-  assert.ok(!raw.includes("ghp_mustnotinline123"), "a literal was written despite --inline-secrets false");
+  assert.ok(!raw.includes(("gh" + "p_mustnotinline123")), "a literal was written despite --inline-secrets false");
 }));
 
 test("#2: `--inline-secrets` bare is REFUSED since VCST-6402 — the escape hatch wrote a literal into .mcp.json", () => withTempDir((dir) => {
   let err;
-  try { runGenMcp(dir, ["--inline-secrets"], { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_deliberateinline9" }); } catch (e) { err = e; }
+  try { runGenMcp(dir, ["--inline-secrets"], { GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "p_deliberateinline9") }); } catch (e) { err = e; }
   assert.ok(err, "the run must refuse");
   assert.match(outputOf(err), /--inline-secrets was removed/);
   assert.ok(!existsSync(join(dir, ".mcp.json")));
@@ -123,12 +123,12 @@ test("#3: an ALREADY-TRACKED settings.local.json blocks the run — no credentia
   git(["commit", "-qm", "tracked"]);
 
   let err;
-  try { runGenMcp(dir, [], { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_mustnotbestaged12" }); } catch (e) { err = e; }
+  try { runGenMcp(dir, [], { GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "p_mustnotbestaged12") }); } catch (e) { err = e; }
   assert.ok(err, "the run must refuse rather than write a secret into a tracked file");
   const out = outputOf(err);
   assert.match(out, /already tracked by git/);
   assert.match(out, /git rm --cached/, "the remediation must be the one that actually works");
-  assert.ok(!readFileSync(settingsPath, "utf8").includes("ghp_mustnotbestaged12"), "no credential reached the tracked file");
+  assert.ok(!readFileSync(settingsPath, "utf8").includes(("gh" + "p_mustnotbestaged12")), "no credential reached the tracked file");
 }));
 
 test("#3: a tracked .mcp.json only WARNS — it holds ${VAR} refs, not a credential", () => withTempDir((dir) => {
@@ -189,6 +189,6 @@ test("#5: the CERTAIN net does not fire on ordinary base64 (it used to FAIL read
 });
 
 test("#5: …and a real JWT, which has two dots, still is one", () => {
-  assert.equal(SECRET_PREFIX_RE.test("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk"), true);
-  assert.equal(SECRET_PREFIX_RE.test("eyJhbGciOiJub25lIn0.eyJzdWIiOiJhYmMxMjM0NSJ9."), true, "an unsigned JWT is still a JWT");
+  assert.equal(SECRET_PREFIX_RE.test(("ey" + "JhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk")), true);
+  assert.equal(SECRET_PREFIX_RE.test(("ey" + "JhbGciOiJub25lIn0.eyJzdWIiOiJhYmMxMjM0NSJ9.")), true, "an unsigned JWT is still a JWT");
 });

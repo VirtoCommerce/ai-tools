@@ -35,9 +35,9 @@ test("findLiteralSecrets: a ${VAR} indirection and an unresolved <PLACEHOLDER> a
 
 test("findLiteralSecrets: a known token shape is CERTAIN — http Bearer header and stdio env var", () => {
   // The two shapes actually found on disk: _OPUS (http) and _LEO_TEST/_DEMO (stdio).
-  const http = findLiteralSecrets(cfg({ github: { type: "http", headers: { Authorization: "Bearer ghp_abcdefghij1234567890" } } }));
+  const http = findLiteralSecrets(cfg({ github: { type: "http", headers: { Authorization: ("Bearer gh" + "p_abcdefghij1234567890") } } }));
   assert.deepEqual(http.hits, ["github.headers.Authorization"]);
-  const stdio = findLiteralSecrets(cfg({ github: { type: "stdio", env: { GITHUB_PERSONAL_ACCESS_TOKEN: "gho_abcdefghij1234567890" } } }));
+  const stdio = findLiteralSecrets(cfg({ github: { type: "stdio", env: { GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "o_abcdefghij1234567890") } } }));
   assert.deepEqual(stdio.hits, ["github.env.GITHUB_PERSONAL_ACCESS_TOKEN"]);
 });
 
@@ -45,16 +45,16 @@ test("findLiteralSecrets: the prefix net is the SHARED one — glpat-/xoxb-/sk_l
   // It used to be a local `(gh[pousr]_|github_pat_|PMAK-)` copy, so every token type below —
   // all of which hooks/redact.mjs already knew how to redact — passed the audit clean.
   for (const [label, value] of [
-    ["gitlab", "glpat-abcdefghij1234567890"],
-    ["slack", "xoxb-1234567890-abcdefghij"],
-    ["stripe", "sk_live_abcdefghij1234"],
-    ["aws", "AKIAIOSFODNN7EXAMPLE"],
+    ["gitlab", ("gl" + "pat-abcdefghij1234567890")],
+    ["slack", ("xo" + "xb-1234567890-abcdefghij")],
+    ["stripe", ("sk" + "_live_abcdefghij1234")],
+    ["aws", ("AK" + "IAIOSFODNN7EXAMPLE")],
     // A WHOLE JWT — header.payload.signature. The fixture used to be the header segment alone,
     // which passed only because the pattern was `eyJ…` with no dots required, i.e. it matched any
     // base64 of a JSON object. That over-match FAILed readiness on an ordinary APP_CONFIG_B64
     // (review #5), so the pattern now requires the two dots and the fixture must be a real token.
-    ["jwt", "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk"],
-    ["fine-grained", "github_pat_abcdefghij1234567890"],
+    ["jwt", ("ey" + "JhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dBjftJeZ4CVPmB92K27uhbUJU1p1r_wW1gFWFOEjXk")],
+    ["fine-grained", ("gi" + "thub_pat_abcdefghij1234567890")],
   ]) {
     const r = findLiteralSecrets(cfg({ [label]: { type: "stdio", env: { HARMLESS_NAME: value } } }));
     assert.deepEqual(r.hits, [`${label}.env.HARMLESS_NAME`], `${label} literal was not detected`);
@@ -82,7 +82,7 @@ test("findLiteralSecrets: the credential-key vocabulary stays WIDE — every nam
 });
 
 test("findLiteralSecrets: a known prefix is CERTAIN even under an innocuous key name", () => {
-  const r = findLiteralSecrets(cfg({ sneaky: { type: "stdio", env: { SOME_SETTING: "ghp_parkedhere1234567890" } } }));
+  const r = findLiteralSecrets(cfg({ sneaky: { type: "stdio", env: { SOME_SETTING: ("gh" + "p_parkedhere1234567890") } } }));
   assert.deepEqual(r.hits, ["sneaky.env.SOME_SETTING"]);
 });
 
@@ -91,9 +91,9 @@ test("findLiteralSecrets: the walk reaches args[], url and nested objects — no
   // (`--api-key <X>`). An auditor that reads only `headers`/`env` is blind to exactly the shape
   // the producer just learned to write, so all of these used to grade clean.
   assert.deepEqual(findLiteralSecrets(cfg({ srv: { command: "npx", args: ["m", "--api-key", "zzq-unknown-credential-type"] } })).weak, ["srv.args[2]"]);
-  assert.deepEqual(findLiteralSecrets(cfg({ srv: { command: "npx", args: ["m", "--opt", "ghp_inargs1234567890"] } })).hits, ["srv.args[2]"]);
+  assert.deepEqual(findLiteralSecrets(cfg({ srv: { command: "npx", args: ["m", "--opt", ("gh" + "p_inargs1234567890")] } })).hits, ["srv.args[2]"]);
   assert.deepEqual(findLiteralSecrets(cfg({ srv: { type: "http", url: "https://m/mcp?access_token=zzq-opaque-value" } })).weak, ["srv.url"]);
-  assert.deepEqual(findLiteralSecrets(cfg({ srv: { type: "http", url: "https://user:s3cr3tpassword@m/mcp" } })).weak, ["srv.url"]);
+  assert.deepEqual(findLiteralSecrets(cfg({ srv: { type: "http", url: ("https://u" + "ser:s3cr3tpassword@m/mcp") } })).weak, ["srv.url"]);
   assert.deepEqual(findLiteralSecrets(cfg({ srv: { type: "stdio", env: { CREDS: { TOKEN: "zzq-nested-secret" } } } })).weak, ["srv.env.CREDS.TOKEN"]);
 });
 
@@ -138,18 +138,18 @@ test("findLiteralSecrets: ordinary non-credential config is NOT flagged (no fals
 
 test("findLiteralSecrets: reports every offending server, deduped, and never the VALUE", () => {
   const raw = cfg({
-    github: { type: "http", headers: { Authorization: "Bearer ghp_leakone1234567890" } },
-    postman: { type: "http", headers: { Authorization: "Bearer PMAK-leaktwo-1234567890" } },
+    github: { type: "http", headers: { Authorization: ("Bearer gh" + "p_leakone1234567890") } },
+    postman: { type: "http", headers: { Authorization: ("Bearer PM" + "AK-leaktwo-1234567890") } },
   });
   const r = findLiteralSecrets(raw);
   assert.deepEqual(r.hits.sort(), ["github.headers.Authorization", "postman.headers.Authorization"]);
   const blob = JSON.stringify(r);
-  assert.ok(!blob.includes("ghp_leakone1234567890") && !blob.includes("PMAK-leaktwo-1234567890"),
+  assert.ok(!blob.includes(("gh" + "p_leakone1234567890")) && !blob.includes(("PM" + "AK-leaktwo-1234567890")),
     "a credential value must never reach the result (it becomes observation evidence)");
 });
 
 test("findLiteralSecrets: a CERTAIN path is never also reported as weak", () => {
-  const r = findLiteralSecrets(cfg({ s: { env: { API_KEY: "ghp_bothnets1234567890" } } }));
+  const r = findLiteralSecrets(cfg({ s: { env: { API_KEY: ("gh" + "p_bothnets1234567890") } } }));
   assert.deepEqual(r.hits, ["s.env.API_KEY"]);
   assert.deepEqual(r.weak, [], "the same path must not appear in both buckets");
 });
@@ -167,7 +167,7 @@ test("findSettingsSecrets: finds the bridged credential, ignores non-secret sett
   const s = JSON.stringify({
     enabledMcpjsonServers: ["github", "atlassian"],
     permissions: { deny: ["Bash(gh pr merge:*)"] },
-    env: { GITHUB_PERSONAL_ACCESS_TOKEN: "ghp_bridged1234567890", NODE_OPTIONS: "--dns-result-order=ipv4first" },
+    env: { GITHUB_PERSONAL_ACCESS_TOKEN: ("gh" + "p_bridged1234567890"), NODE_OPTIONS: "--dns-result-order=ipv4first" },
   });
   assert.deepEqual(findSettingsSecrets(s).hits, ["env.GITHUB_PERSONAL_ACCESS_TOKEN"]);
   assert.deepEqual(findSettingsSecrets("{ not json"), { hits: [], weak: [], unparsable: true });
@@ -179,7 +179,7 @@ test("findSettingsSecrets: a token pasted OUTSIDE `env` is still caught by the c
   // and a hook command is exactly where a hand-edit puts a Bearer token.
   const r = findSettingsSecrets(JSON.stringify({
     env: { NODE_OPTIONS: "--dns-result-order=ipv4first" },
-    hooks: { PreToolUse: [{ command: 'curl -H "Authorization: Bearer ghp_inahook1234567890"' }] },
+    hooks: { PreToolUse: [{ command: ('curl -H "Authorization: Bearer gh' + 'p_inahook1234567890"') }] },
   }));
   assert.deepEqual(r.hits, ["hooks.PreToolUse[0].command"]);
 });

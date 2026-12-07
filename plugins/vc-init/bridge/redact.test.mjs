@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MASK, createRedactor, redactText, secretForms } from "./redact.mjs";
 
-const TOKEN = "ghp_0123456789abcdefABCDEF0123456789abcd";
+const TOKEN = ("gh" + "p_0123456789abcdefABCDEF0123456789abcd");
 const b64 = (s) => Buffer.from(s).toString("base64");
 
 function feed(secrets, chunks, opts) {

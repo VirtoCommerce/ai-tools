@@ -9,7 +9,7 @@ test("readFailureReason: no shape of a JSON.parse message carries file content o
     // carry none. The whole-text shape is why the reason is rebuilt from the positional triple
     // rather than filtered out of the message: a filter written against the other two lets an
     // entire short file through, and a short file is exactly what a one-secret .mcp.json is.
-    const secret = "ghp_SUPERSECRETVALUE";
+    const secret = ("gh" + "p_SUPERSECRETVALUE");
     for (const text of [`{"a":1,"b":2,"c":3,"d":4,"env":{"PAT":${secret},"x":1}}`, `{"P":${secret}}`,
         secret, `{"P":"${secret}",}`, `{"P":"${secret}"`]) {
         let reason = null;
