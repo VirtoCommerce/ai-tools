@@ -8,6 +8,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Governance quick fixes: the no-auto-merge harness guard is real, the bug-label hook sees every Jira server, CLA recovery and hotfix pushes stay with a person — `vc-fix` `0.21.1` — 2026-12-07
+
+PR 1 of VCST-7135 (`vc-governance` P0, design `docs/superpowers/specs/2026-11-30-vc-governance-design.md` §14). Each item makes a written rule true; no capability is added.
+
+### Fixed
+
+- **The triple guard's first layer existed only in a `.bak`.** `quality-gates.md` §2 (both copies: `plugins/vc-fix/.claude/rules/` and `.claude/knowledge/execution/`) said `.claude/settings.local.json` denies `gh pr merge` and the GitHub merge tool; the entries lived only in the tracked `.claude/settings.local.json.bak`, which Claude Code never loads. The `.bak` is deleted, and §2 now cites the mechanism that writes the deny rules: vc-init's permissions template, merged add-only by `/project-init` (the vc-init bridge-floor release, PR 2), or vc-governance's `apply-permissions.mjs` on a machine without vc-init. It also says what that layer cannot do (prefix matches; an `mcp__github__…` rule binds one server name).
+- **The bug-label hook missed claude.ai connectors.** `.claude/settings.json` matched `^mcp__\w*[Aa]tlassian\w*__(createJiraIssue|executeWrite)$`; a connector's tools are `mcp__<uuid>__…`. The matcher is now `^mcp__.+__(createJiraIssue|executeWrite)$` — server names are not a security control. The hook itself already keyed on the tool's suffix.
+
+### Changed
+
+- **vc-fix's CLA recovery is a human step** (decision Q9). `knowledge/agents/developers/shared-instructions.md` §Commit identity: when commits predate the CLA-signable identity, the developer agent stops, reports the PR as blocked on CLA, and prints the re-author and `--force-with-lease` commands for the person to run; it never runs them. The force-push is refused by vc-init's bridge (PR 2) and denied by vc-governance in the shell, with no exception. The recovery's rebase is also corrected: it re-authors only the PR's own commits (`rebase --exec … origin/<integrationBranch>`, not `--root`), and the outer `-c` identity reaches the inner commit. **Behaviour change:** an auto-fix that hit CLA now ends at a hand-off instead of a force-push; nothing is lost.
+- **`/qa-hotfix` parallel lanes push from the main session** (decision Q12). `parallel-lanes.md`: the per-line checkout and cherry-pick may still fan out (own worktree each, subagents allowed), but every `git push origin support/X.Y` and every `hotfix:release` dispatch runs from the main session, where the permission prompt can be answered — vc-governance asks before a push to a release line, and in a background subagent an ask acts as a deny.
+
+---
+
 ## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
 
 **Removed:** `.claude/skills/project-init/` (`SKILL.md` + 11 scripts). It was the onboarding skill

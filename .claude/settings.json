@@ -36,7 +36,7 @@
         ]
       },
       {
-        "matcher": "^mcp__\\w*[Aa]tlassian\\w*__(createJiraIssue|executeWrite)$",
+        "matcher": "^mcp__.+__(createJiraIssue|executeWrite)$",
         "hooks": [
           {
             "type": "command",

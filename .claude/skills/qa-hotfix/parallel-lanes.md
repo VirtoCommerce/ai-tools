@@ -12,16 +12,23 @@ sequential the moment a branch needs human judgment (a cherry-pick conflict).
 **Parallelize (independent per branch — safe):**
 
 - **Per-bundle precheck** — read-only; `scripts/hotfix/hotfix-precheck.ts` already takes all bundles in one call.
-- **The whole per-branch write pipeline** (steps 0–4), one lane per support line — **but each lane
+- **The per-branch preparation** (checkout + cherry-pick), one lane per support line — **but each lane
   needs its OWN git worktree**: a single working tree can only be checked out on one branch at a
   time, so cherry-picking two lines in one clone is inherently serial. Give each line an isolated
-  worktree: `git worktree add .fix-workspace/<repo>--<X.Y> support/<X.Y>` → cherry-pick / push /
-  release run concurrently across lanes.
+  worktree: `git worktree add .fix-workspace/<repo>--<X.Y> support/<X.Y>` → the cherry-picks run
+  concurrently across lanes, in subagents if you like.
+- **Every push and every release dispatch runs from the MAIN session**, never inside a lane's subagent.
+  A push to `support/X.Y` (or `release/*`) and the `hotfix:release` dispatch are *asked* by the
+  permission prompt (vc-governance, decision Q12; the dispatch through the policy's `commands`), and in a
+  background subagent nobody can answer, so the ask acts as a deny. After the batch confirmation the
+  main session pushes each lane's branch from its worktree (`git -C .fix-workspace/<repo>--<X.Y> push
+  origin support/X.Y`), one after another — each push takes seconds — and then starts the releases.
 - **`hotfix:release … --poll` per branch** — the **biggest win**: each poll blocks minutes, and the
   lanes are independent (different lines → different `X.Y.*` tags, no tag collision; the auto
   `IncrementPatch` commit lands on each line's own branch; the Release-hotfix workflow has **no
-  repo-scoped `concurrency` group**, so GitHub runs the dispatches concurrently). Launch them as
-  background jobs, then collect verdicts.
+  repo-scoped `concurrency` group**, so GitHub runs the dispatches concurrently). The main session
+  launches them as background shell jobs (its own Bash calls, so the prompt is answered there), then
+  collects verdicts.
 
 **Keep sequential / serialized (a shared resource or a barrier):**
 

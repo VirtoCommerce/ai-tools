@@ -138,8 +138,13 @@ no-op and a frontend bug takes the ordinary `vc-frontend` path.
 Merging is **always** a human action. Enforced in three independent places so no single mistake can
 auto-merge:
 
-1. **Harness:** `.claude/settings.local.json` → `permissions.deny` includes `mcp__github__merge_pull_request`
-   and `Bash(gh pr merge:*)`.
+1. **Harness:** `permissions.deny` in the project's `.claude/settings.local.json` holds `Bash(gh pr merge:*)`
+   and `mcp__github__merge_pull_request`, with the other deny rules vc-init ships for it (its permissions template).
+   `/project-init` merges them in, add-only (vc-init's bridge-floor release, VCST-7135); on a machine with
+   vc-governance and no vc-init, `/vc-governance:governance-check` lists what is missing and prints the
+   `apply-permissions.mjs` command that adds it. Claude Code checks a deny rule itself — no allow and no hook
+   overrides it — so this layer holds even when no hook runs. Its limits are why it is not the only one: a Bash
+   rule is a prefix match, and an `mcp__github__…` rule binds only a server named `github`.
 2. **Orchestrator:** `/qa-fix` never calls a merge; it ends at an open PR
    awaiting human review (never merged).
 3. **Agent:** `fullstack-backend` / `fullstack-frontend` (LAYER 4) are forbidden `merge_pull_request` /

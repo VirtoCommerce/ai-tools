@@ -158,9 +158,22 @@ Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
 ```
 The `${id}+${login}@users.noreply.github.com` email is GitHub's canonical per-account form, so CLA
 Assistant resolves it to the signed account regardless of the env. Optional overrides
-`FIX_COMMIT_NAME` / `FIX_COMMIT_EMAIL` (`.env.local`) win when set. If a fix produced commits before
-this identity was applied, **re-author and force-push** (`git commit --amend --reset-author …` /
-`git rebase --root --exec` for multiple) so CLA can re-evaluate.
+`FIX_COMMIT_NAME` / `FIX_COMMIT_EMAIL` (`.env.local`) win when set.
+
+**CLA recovery is a human step — print it, never run it.** If a fix produced commits before this identity
+was applied, CLA can re-evaluate only after they are re-authored and force-pushed, and a force-push is never
+an agent action: vc-init's bridge refuses every `--force*` / `+refspec` push and vc-governance denies it in the
+shell, with no exception (VCST-7135, decision Q9). Stop, report the PR as blocked on CLA, and hand the person
+these commands to run themselves in the fix checkout (fill in the values you derived above):
+```bash
+# one commit:
+git -c user.name="<GH_NAME>" -c user.email="<GH_UID>+<GH_LOGIN>@users.noreply.github.com" commit --amend --no-edit --reset-author
+# several commits (only the PR's own; the outer -c reaches the inner commit):
+git -c user.name="<GH_NAME>" -c user.email="<GH_UID>+<GH_LOGIN>@users.noreply.github.com" \
+  rebase --exec 'git commit --amend --no-edit --reset-author' origin/<integrationBranch>
+git push --force-with-lease origin <branch>
+```
+Then wait for their word that it is pushed before you read the CLA check again.
 
 ### Ticket key format follows the tracker (not always `VCST-`)
 `<ticket-key>` in the examples is the tracker's own key, and its **format depends on the deployment's tracker**: a client
