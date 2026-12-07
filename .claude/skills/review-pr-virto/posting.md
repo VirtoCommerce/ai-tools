@@ -7,7 +7,7 @@ Read this only when the user has explicitly asked to post the review to GitHub (
   `reviewDecision`. Only a submitted review of any type resolves the request. Ask which type first:
   `COMMENT` is neutral (clears the request, no approval), `REQUEST_CHANGES` blocks merge. **Never
   `APPROVE`** — an approval lifts the merge gate, so it is the person's own click in the GitHub UI
-  (vc-governance denies an approving review in every form, `gh api …/reviews` included). Asked to approve:
+  (a rule; vc-governance denies the known approving forms once it enforces). Asked to approve:
   post `COMMENT` with the verdict and tell the user to approve in the UI.
 - **Hybrid layout, one review event.** Anchor line-specific findings as inline comments; keep
   cross-cutting and design findings in the summary body, where a single line anchor would

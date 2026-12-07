@@ -41,12 +41,11 @@ in full (`VirtoCommerce/vc-frontend#2501`): a bare `#2501` resolves against the 
 **Start from a clean tree:** `git status --porcelain` prints nothing, or stop and ask the user to commit or
 stash. Uncommitted edits ride into the merge commit, and `git merge --abort` cannot always restore them.
 
-**Name the base:** `<base>` below is the branch the merge PR targets — the fork's default branch
+**Name the base:** `<base>` below is the fork's default branch, which the merge PR targets
 (`gh repo view <owner/repo> --json defaultBranchRef --jq .defaultBranchRef.name`; `dev` in vc-frontend-next),
-or the branch a redesign branch was cut from. Ask if unsure; note it in the log.
+or the branch a redesign branch was cut from (its PR targets the redesign branch). Ask if unsure; note it in the log.
 
-**Fetch `origin` first:** `git fetch --prune origin`. Both cases below start from `origin/<base>`; a stale
-ref leaves the fork's latest commits out, and `--prune` drops branches the remote deleted. Run `yarn` as
+**Fetch `origin` first:** `git fetch --prune origin`: a stale ref leaves the latest commits out, and `--prune` drops branches the remote deleted. Run `yarn` as
 `corepack yarn` unless `yarn --version` prints 4.x: a global Yarn 1 refuses vc-frontend's `packageManager`.
 
 **Before either merge below**, set these in this clone:
@@ -87,8 +86,8 @@ same text on both sides (a merge redone, a trial merge, a squashed PR merged aga
   whether to resume it or start over as `chore/merge-upstream-<slug>-2`; never recreate or force-push it.
 
 **Redesign branch absorbing its own base** (same repository): the branch is the fork, `origin/<base>` is
-upstream. No remote. Cut `chore/merge-<base>-into-<branch>` (slashes → `-`) from `origin/<branch>` with
-`git switch --no-track -c`; an agent never pushes the redesign branch itself ([landing.md](landing.md) §A redesign branch). If
+upstream. No remote; the redesign branch itself is never pushed: cut a merge branch from `origin/<branch>`
+([landing.md](landing.md) §A redesign branch absorbing its base). If
 `git merge-base --is-ancestor origin/<base> HEAD` succeeds, there is nothing to merge: say so and stop.
 Otherwise save `locales-before.txt` as above, then `git merge --no-ff --no-commit origin/<base>`.
 
@@ -239,7 +238,8 @@ Not covered by the smoke: <what needs data, a role or a device the smoke did not
 - **Gate:** every step 1–8 is done or skipped by the user in words. Step 5 open → go back to it now; the
   log's Ports section is filled from its drift report, so a log without one is not finished.
 - The merge commit (step 4), the ports (step 5) and the tests (step 6) are already committed. Push only after the user says
-  so, and never with `--force`: `git push -u origin <branch>`.
+  so, never with `--force`, and only the merge branch, never `<base>` or the redesign branch:
+  `git push -u origin <merge-branch>` (refused: [landing.md](landing.md)).
 - Finish the log: every template section, from steps 3–8 and the port's brief. "Decisions that carry
   forward" holds only rules a later merge must keep, each with its reason (a fork identifier deliberately
   not upstream's, a fork value kept over an upstream fix, a feature left out on purpose); one-off
@@ -248,7 +248,7 @@ Not covered by the smoke: <what needs data, a role or a device the smoke did not
 - PR body: the brief from step 3 with the decisions filled in, the step 4–7 results, the step 8 checklist,
   and a link to the log.
 - **The branch may already have a PR** (a redesign merge opens a new one, landing.md). Find it
-  (`gh pr list --repo <owner/repo> --head <branch> --state open`) and update it, not a second one: read the
+  (`gh pr list --repo <owner/repo> --head <merge-branch> --state open`) and update it, not a second one: read the
   body (CI fills fields such as an artifact URL into it), append `## Merge of <ref>`, write it back whole
   with `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<scratchpad>/pr-body.md`, and give its link. The step ends
   when the PR shows the QA checklist.

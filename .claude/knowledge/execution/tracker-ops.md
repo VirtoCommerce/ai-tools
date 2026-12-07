@@ -69,8 +69,8 @@ nobody. The operator caught it; the round-1 body was restored and round 2 re-pos
 
 The Atlassian MCP was long used as if `addCommentToJiraIssue` could only post, which is precisely why
 corrections turned into new comments. It CAN edit: pass `commentId` (the local `atlassian` server and the
-claude.ai connectors alike; `addOrEditJiraIssueComment` on some connectors). There is still no delete tool; the hooks below guard that
-edit path too.
+claude.ai connectors alike; `addOrEditJiraIssueComment` on some connectors). Deleting is never an agent's step, whatever the tool offers (below); the hooks
+below guard that edit path too.
 
 **Use the helper — it makes amending as cheap as posting, and keeps the ledger for you:**
 
@@ -109,8 +109,15 @@ curl -sk -u "$JIRA_EMAIL:$JIRA_API_TOKEN" -X PUT \
   "https://<site>.atlassian.net/rest/api/3/issue/<KEY>/comment/<COMMENT_ID>"
 ```
 
-**Never delete a tracker comment** — an agent has no delete path (the helper has none; vc-governance denies a REST `DELETE` on a Jira path). A stray comment is reported by id in the hand-off and a person deletes it in the UI. **Azure Boards:** `PATCH` the work item's comment endpoint
-(`/comments/{id}`, api-version 7.1-preview.4).
+**Azure Boards:** `PATCH` the work item's comment endpoint (`/comments/{id}`, api-version 7.1-preview.4).
+
+**Never delete a tracker comment** — by rule; the helper has no delete. The Atlassian MCP's `executeDestructive`
+is forbidden too (vc-governance denies it once it enforces; a REST `DELETE` is denied best effort). A stray
+comment is reported by id in the hand-off and a person deletes it in the UI.
+
+**After a person deletes a recorded comment**, `.tracker-comments.json` still holds its id: an `--amend` of it
+fails (404) and a plain post in the same round is refused. Post the replacement once with
+`--force-new "comment <id> deleted by <person>"`; the new id replaces the old one in the ledger.
 
 **If you cannot authenticate for a PUT, you do not get to fall back to a new comment.** Say so, hand
 the operator the corrected body, and let them decide.

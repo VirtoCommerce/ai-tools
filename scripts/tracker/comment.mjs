@@ -161,7 +161,7 @@ async function jira(method, path, body) {
   const { base, hdr } = await jiraAuth();
   const r = await fetch(`${base}${path}`, { method, headers: hdr, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
-  let json = null; try { json = JSON.parse(text); } catch { /* DELETE returns empty */ }
+  let json = null; try { json = JSON.parse(text); } catch { /* an empty or non-JSON body */ }
   if (!r.ok) die(`Jira ${method} ${path} -> ${r.status}\n    ${text.slice(0, 400)}`);
   return json;
 }

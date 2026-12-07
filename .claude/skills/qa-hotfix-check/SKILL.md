@@ -234,10 +234,9 @@ shipped release artifacts and must pick the patch up too. Two kinds, both propos
 - **Frozen stable bundles** (`bundles/vN` — e.g. `v14`, `v15`): a fixed generation, bumped along its
   own same-line hotfix.
 - **The rolling `latest` bundle** (`bundles/latest`): tracks the **newest** generation. It needs the
-  hotfix **only when it trails on the same line** — i.e. the fix landed on the newest line. A hotfix on
-  an **older** frozen line (e.g. a `v14`/3.1007 patch while `latest` is on 3.1039) leaves `latest`
-  untouched (`bundle:check` returns `✓ current` for it). So `latest` is a **conditional** candidate:
-  propose a PR for it **iff** detection shows it trailing.
+  hotfix **only when it trails on the same line** (the fix landed on the newest line); a hotfix on an
+  **older** frozen line (e.g. a `v14`/3.1007 patch, `latest` on 3.1039) leaves it `✓ current`. So
+  `latest` is a **conditional** candidate: propose it **iff** detection shows it trailing.
 
 Auto-detect the candidates, then confirm before writing:
 
@@ -250,14 +249,15 @@ Auto-detect the candidates, then confirm before writing:
    (`/qa-bundle-check` flags `⬆ HOTFIX AVAILABLE` when a bundle trails its line, `✓ current` otherwise.)
 2. **Show the user every candidate that trails — frozen stable bundles AND `latest` — and ask for
    confirmation.** The stable set changes over generations (v14/v15 today; do not hardcode). Accept
-   whatever they confirm/override with `--bundles=`. If `latest` trails, offer it explicitly as its own
-   proposal (it is easy to forget — a fix not absorbed into `latest` regresses on the next generation cut).
-3. For each confirmed bundle (frozen **or** `latest`), bump its pinned version to the hotfix (surgical
-   commit — a targeted `"Id": "VirtoCommerce.X" … "Version"`, or `PlatformVersion`/`PlatformImageTag`,
-   replace that changes ONLY those lines, preserving the rest of `package.json`), on branch
-   `fix/bundle-<vN>-<KEY>` (local commit + `git push`; an agent pushes only to an agent branch), opened as
-   a **PR to `master`** with a `DO NOT MERGE until human review` body. **Never auto-merge** the bundle
-   PR. (`latest` may share the PR or have its own; never skip it.)
+   whatever they confirm/override with `--bundles=`. If `latest` trails, offer it explicitly (easy to
+   forget — a fix `latest` misses regresses on the next generation cut).
+3. For each confirmed bundle (frozen **or** `latest`), bump its pinned version to the hotfix (surgical:
+   replace ONLY the targeted `"Id": "VirtoCommerce.X" … "Version"`, or `PlatformVersion`/`PlatformImageTag`,
+   lines; the rest of `package.json` stays) in a clone of `VirtoCommerce/vc-modules`, on `<branch>` =
+   `fix/bundle-<vN>-<KEY>` from `origin/master` (one per bundle; bundles sharing a PR, as `latest` may:
+   `fix/bundle-<v14-v15-latest>-<KEY>`). Commit, `git push -u origin <branch>` (an agent pushes only to an agent
+   branch), `gh pr create --repo VirtoCommerce/vc-modules --base master --head <branch> --title "<KEY>: bump
+   bundles" --body-file …`, body `DO NOT MERGE until human review`. **Never auto-merge** it; never skip `latest`.
 
 ## Step 7 — self-diagnose the run (self-check)
 
@@ -274,9 +274,8 @@ silent degradation is surfaced instead of read as success. For each stage, emit 
 | Bundles | PR opened for each confirmed bundle | candidate detected but not PR'd, or bundle skipped silently = DEGRADED |
 
 State the DEGRADED items as explicit follow-ups (e.g. "Azure behavioural proof still owed on an
-Azure-backed env"), never bury them. For a deeper, plugin-wide self-diagnosis (reads session telemetry +
-the skill-expectations oracle, writes a local `DIAG-*.md`, sends nothing externally), defer to the
-[`/vc-self-check`](../vc-self-check/SKILL.md) skill — this Step 7 is the lightweight in-skill version of that discipline.
+Azure-backed env"), never bury them. For a deeper, plugin-wide self-diagnosis (from session telemetry + the
+skill-expectations oracle), defer to the [`/vc-self-check`](../vc-self-check/SKILL.md) skill; this Step 7 is its lightweight in-skill version.
 
 ## Hard rules (STOP/BAIL is a success)
 

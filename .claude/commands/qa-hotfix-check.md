@@ -84,7 +84,9 @@ you to `/qa-hotfix`.
    `bundles/latest`. `latest` tracks the newest generation, so it trails only when the fix is on the
    newest line (an older-frozen-line hotfix leaves it `✓ current`) — offer it explicitly whenever it
    trails so it isn't silently skipped. Bump each confirmed bundle's pin (module `Version`, or
-   `PlatformVersion`+`PlatformImageTag`) on branch `fix/bundle-<vN>-<KEY>`, as a PR to `master`. Never auto-merge the bundle PR.
+   `PlatformVersion`+`PlatformImageTag`) in a clone of `VirtoCommerce/vc-modules`, on branch `fix/bundle-<vN>-<KEY>`
+   (one per bundle; `fix/bundle-<v14-v15-latest>-<KEY>` for a shared PR), pushed and opened as a PR to `master`
+   (`gh pr create --repo VirtoCommerce/vc-modules --base master …` — the skill's Step 6). Never auto-merge the bundle PR.
 7. **Self-diagnose the run.** End with a one-line **OK / DEGRADED / BROKEN** verdict per stage (deliver,
    verify, comment, transition, bundles) and surface every DEGRADED item as an explicit follow-up (e.g.
    "Azure behavioural proof still owed"). Deeper plugin-wide diagnosis: `/vc-self-check`.

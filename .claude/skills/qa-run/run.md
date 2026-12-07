@@ -38,7 +38,8 @@ the automatic triage and the GitHub question around a pipeline that already work
    - release wave: the wave's `state.json`, `ledger.csv`, `report.md`, the regenerated `PROGRESS.md`, and the repairs
      ([`waves.md`](waves.md) Step 7).
 
-   Branch `claude/qa-run/<RUN_ID>` from current `main` (an agent pushes only to an agent branch: `claude/`, `feat/`, `fix/`),
-   the user's git identity, PR body in English, **never merge**.
+   One-off or sprint run: branch `claude/qa-run/<RUN_ID>` from current `main`; a release wave uses its claim branch
+   `claude/qa-release/<release>-<wave>` ([`waves.md`](waves.md) Step 1). An agent pushes only to an agent branch (`claude/`,
+   `feat/`, `fix/`). The user's git identity, PR body in English, **never merge**.
 
 Neither step is skipped because a flag resumed the run part-way: triage starts, and the question is asked, when the run reaches them.

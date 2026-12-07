@@ -39,7 +39,7 @@ is the same problem at a smaller size — one person running every suite of the 
 **One author per file.** Every hand-written file has exactly one author. `PROGRESS.md` is the one file
 every wave PR touches, and it is generated: `release:check` fails when it is not what `--write` would
 produce. CI checks a PR's merge commit **as it was when CI ran** — GitHub does not re-run it when `main`
-moves — so a wave PR is brought up to date with `main` (rebase, `--write`) before it merges. Two wave PRs
+moves — so a wave PR is brought up to date with `main` (merge `origin/main`, `--write`) before it merges. Two wave PRs
 that merge past each other leave `main`'s overview stale: the push to `main` goes red, and the next wave
 PR's `--write` repairs it. Until then CI only **notes** that staleness on PRs that do not touch the
 release, so it never blocks unrelated work. This is the suite rule

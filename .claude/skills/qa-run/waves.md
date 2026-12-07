@@ -232,8 +232,9 @@ that bug.
    what is left. **Never merge, never force-push.** A push the remote rejects as non-fast-forward means someone else
    pushed this wave's branch: STOP and show whose commits are there — never overwrite another owner's state, ledger or
    report. Before the PR merges it must be up to date with `main`: if another wave merged first, `git fetch origin` and
-   `git merge origin/main` into the wave branch (never a rebase: it rewrites pushed history, and the push would need a force),
-   re-run `--write`, commit, push again — a plain fast-forward push (CI checks the PR as it was when it ran, not after `main` moved).
+   `git merge origin/main` into the wave branch (never a rebase: it rewrites pushed history, and the push would need a force).
+   On a conflict in the generated `PROGRESS.md` (the usual one), take either side. Then run `npm run release:status -- <release> --write`
+   and `npm run release:check -- <release>` (green), commit the merge, push again — a plain fast-forward push (CI checks the PR as it was when it ran, not after `main` moved).
 5. **`DONE`** is set in the wave's own PR once nothing is open in it: `untriaged` 0, every repair merged or on this PR,
    every `DRAFT` filed or explicitly deferred by the user. Otherwise the wave stays `TRIAGED`, and its owner sets `DONE`
    in a follow-up wave PR once the last open item closes — a repair PR by someone else never writes the wave's files.

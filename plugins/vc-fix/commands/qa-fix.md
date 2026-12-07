@@ -330,17 +330,17 @@ description/STR/attachments as the repro context. Once invoked it **auto-continu
   gate**: `Quality Gate` / `SonarCloud Code Analysis`; backend also runs **Swagger validation** on
   PRs to `dev`), and (2) the **`auto-tests`** job — the shared pytest **`graphql, restapi, e2e`** suites
   against a real/deployed instance — plus
-  `license/cla`. **Storybook CI does not run on PRs** — don't wait on it. **RED → fetch and read the logs
+  `license/cla`. Storybook CI is push-only. **RED → fetch and read the logs
   before acting** (`node "$VC_RUN" gh run view <id> --log-failed`; for `auto-tests`, the failing pytest case + assertion;
   for Sonar, the PR annotations), **classify the reason**, then the developer self-corrects in the SAME
   repo (≤2 iterations), re-pushes, re-polls. Real regression in `auto-tests` on a touched area → fix the
-  root cause; unrelated/known-flaky `auto-tests` red → a re-run is a person's step, then note + escalate (don't contort
-  the fix). Sonar QG red on changed lines → fix the valid finding / add new-code coverage within
-  minimal-diff + never-edit-existing-tests. Persistent
-  RED / cross-repo / repo-owned QG threshold → STOP + hand off. **CLA-blocked** return → the person
-  runs its commands, never you; re-poll after. (Full reason→action table:
+  root cause; unrelated/known-flaky `auto-tests` red → the developer returns `CI re-run needed: <run-id>`: attended,
+  re-run one time on a person's yes (plain `gh`); a routine records it; still red → escalate (don't contort the
+  fix). Sonar QG red on changed lines → fix the valid finding / add new-code coverage within minimal-diff +
+  never-edit-existing-tests. Persistent RED / cross-repo / repo-owned QG threshold → STOP + hand off.
+  **CLA-blocked** return → the person runs its commands, never you; re-poll after. (Full reason→action table:
   `knowledge/agents/developers/shared-instructions.md` §After the PR.)
-- **Gate 6 (E2E) — `/qa-fix` does NOT run a live E2E gate. This is by design.**
+- **Gate 6 (E2E) — `/qa-fix` does NOT run a live E2E gate, by design.**
   `/qa-fix`'s bar is **static**: reproduce (unit RED) → fix (unit GREEN) → review → PR. It does **not**
   stand up a running app, and it does **not** need to — the fix is unit-proven and the diff is under human
   review. **Live / visual re-verification (running the STR on a real artifact) is a SEPARATE skill's job**,
@@ -380,8 +380,6 @@ description/STR/attachments as the repro context. Once invoked it **auto-continu
   `/qa-verify-fix` can read what the proof actually was (VCST-5940 was diagnosable only because
   `PASS_PROXY` survived in the artifact) — (ticket, repo, kind, branch, PR URL, gate
   results, confidence). Print the PR link. **End.** Never merge, never auto-advance past On Review.
-  Post-merge/deploy verification (and the move toward Ready for QA / Tested on QA) is the separate
-  `/qa-verify-fix <ticket-key>`.
 - **Signal completion (self-diagnostics — the LAST action, on EVERY terminal exit).** After the report /
   PR link above — and **equally** on any earlier Gate 0/1 **BAIL / STOP** (a clean bail is a completed
   run) — run this once (best-effort, silent, never blocks; `$pluginRoot` = the active install path, see
@@ -400,7 +398,7 @@ routine runs headless on a cron (min 1h) over the code-host + tracker connectors
 command (e.g. *"scan the tracker for the `qa-autofix` label/tag, run `/qa-fix` on the top N eligible,
 open PRs"* — Jira JQL or Azure Boards WIQL per `tracker.kind`).
 This is why the work branch is **`claude/`-prefixed** (`claude/qa-autofix/<ticket-key>`): routines may
-only push `claude/*` branches by default. A routine records, never runs, a CI re-run or a transition under `ask`/`confirm-once` (`tracker-ops.md` §2 point 4).
+only push `claude/*` branches by default. A routine records, never runs, a CI re-run or a transition under `ask`/`confirm-once` (`tracker-ops.md` §2 Live transition discovery, point 4; `shared-instructions.md` §After the PR).
 
 ## Rules
 - Single repo of any allowed kind; a STOP at any gate leaves the ticket filed for human handoff (see

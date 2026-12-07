@@ -26,7 +26,9 @@ not by a red→green unit test. See `.claude/rules/perf-gates.md`.
    minimal, single-repo optimization diff (it uses the `dotnet-fix` skill). Pass it the candidate and
    the fix shape. **Tell it the perf proof is a verdict, not a unit test** — its "reproduction" gate is
    the baseline measurement, its "green" is the improved re-measurement (step 4), per `perf-gates.md`.
-   Do NOT re-implement a developer agent here.
+   Brief it to work on branch **`claude/perf-fix/<slug>`** (a perf candidate has no ticket key, so not
+   `claude/qa-autofix/…`) and to stop at the local commit: the push and the PR are this command's (step 7), after
+   verify and review. Do NOT re-implement a developer agent here.
 4. **Verify — `/perf-verify`.** Re-measure with IDENTICAL knobs against the change. The verdict must
    show `improved` (L1) or the responsible frame gone / p95 down (L2/L3). A flat verdict = the fix did
    nothing measurable → back to step 2. (Remember L1 is blind to real I/O — a save-path/cache/network
@@ -42,9 +44,9 @@ not by a red→green unit test. See `.claude/rules/perf-gates.md`.
 7. **PR — open, never merge.** Open the PR on the routed repo via the same mechanics vc-fix uses —
    no token is in any file, so the network side goes through the bridge. The branch is
    **`claude/perf-fix/<slug>`** (`<slug>` from the candidate, e.g. `claude/perf-fix/price-cache-key`): an agent
-   pushes only to an agent branch (`claude/`, `feat/`, `fix/`) — any other name is refused. `node "$VC_RUN" git-gh -C <dir>
+   pushes only to an agent branch (`claude/`, `feat/`, `fix/`) — any other name is refused once vc-governance enforces. `node "$VC_RUN" git-gh -C <dir>
    push -u origin claude/perf-fix/<slug>` then `node "$VC_RUN" gh pr create …` (Azure Repos: `node "$VC_RUN" git-ado
-   -C <dir> push …` + `node "$VC_RUN" ado create-pr …`). Local git (commit, branch, diff) stays plain `git`.
+   -C <dir> push -u origin claude/perf-fix/<slug>` + `node "$VC_RUN" ado create-pr …`). Local git (commit, branch, diff) stays plain `git`.
    The no-auto-merge triple guard applies (`perf-gates.md`): a perf PR ends at "open".
 
 ## What this command does NOT do

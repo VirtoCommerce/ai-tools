@@ -70,7 +70,7 @@ issue #360 — the round is now keyed on the build under test.
 
 The Atlassian MCP was long used as if `addCommentToJiraIssue` could only post, which is precisely why
 corrections turned into new comments. It CAN edit: pass `commentId` (the local `atlassian` server and the
-claude.ai connectors alike; `addOrEditJiraIssueComment` on some connectors). There is still no delete tool; the plugin's hooks guard
+claude.ai connectors alike; `addOrEditJiraIssueComment` on some connectors). Deleting is never an agent's step, whatever the tool offers (the connector's `executeDestructive` included): a person deletes a comment in the UI. The plugin's hooks guard
 that edit path and treat a ledger comment older than 12 h as a previous round (rule 5). Otherwise go
 through the bridge (the token stays in vc-secrets; the host is the profile's `tracker.baseUrl`):
 
@@ -211,10 +211,11 @@ them. Always resolve the *destination status* by role, then map it to the live w
    - `ask` ⇒ confirm before each transition (the original conservative behaviour; Jira, or an unscanned
      map, defaults here).
    - **Unattended run** (a scheduled routine, `claude -p`, a background subagent — nobody can answer): the
-     effective policy is the strictest of the profile's `transitionPolicy`, the default above and the transition
-     policy the governance rules in this session state (never read `~/.vc-governance/` for it). Under `ask` or
+     effective policy is the strictest of the profile's `transitionPolicy` (or, when unset, its default above: `auto`
+     once Azure states are scanned, `ask` for Jira or an unscanned map) and the transition policy the governance
+     rules in this session state (never read `~/.vc-governance/` for it). Under `ask` or
      `confirm-once` the transition is **not attempted**: record the hop it would make (`<role> → <state>`) in the
-     run's one tracker comment (amend it, `reports.md` §0 — "status not changed; this run would move it to
+     run's one tracker comment (§0 — amend, never append: "status not changed; this run would move it to
      <state>; the transition policy needs a person") and in the run summary, then carry on — the run's outcome
      does not change. Under `auto` it transitions as above. A transition denied anyway (a guard's `ask` where
      nobody answers) is the same human step: record it, never retry, never a run failure.
