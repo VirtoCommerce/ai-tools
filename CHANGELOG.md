@@ -8,6 +8,54 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## vc-governance 0.1.0: binding agent rules and guards, pilot build — `vc-governance` `0.1.0` — 2026-12-07
+
+VCST-7135 (spec `docs/superpowers/specs/2026-11-30-vc-governance-design.md`, §9 M1, M3–M11). A new plugin,
+`plugins/vc-governance/`; its `README.md` is the normative description. **0.1.x ships only on the pilot marketplace**
+(`VirtoCommerce/ai-tools#vc-governance-pilot`, `vc-governance@ai-tools-pilot`) and is not in
+`.claude-plugin/marketplace.json`. In it nothing enforces except the `$VC_RUN` bridge (vc-init 0.12.0) and the G11
+file-tool guard on the agent's own configuration (plus the three canaries that prove the hooks load); every other rule
+only logs `would-deny` / `would-ask`. `0.2.0` enforces what the pilot proves and enters the marketplace. Stacked on
+vc-init 0.12.0: the floor-parity test reads the bridge's list.
+
+### Added
+- **vc-governance: the plugin** — manifest (depends on vc-secrets; the pilot build drops the dependency), generated
+  `hooks/hooks.json`, the rule catalogue, the rules core, `/vc-governance:governance-check`, the client
+  policy-repository template, the rules of behaviour for people (G25).
+- **M1 — shell guard** (`hooks/guard-bash.mjs`): an import-free fast path, a hand-written tokeniser for bash and
+  PowerShell, `$VC_RUN` command lines; denies force/mirror/delete/prune pushes, pushes outside agent branches,
+  `git -c`, `gh` merge/approve/delete, off-limits hosts and secrets in commits; asks on release lines, tags, CI runs.
+- **M3 — tracker guard** (`hooks/guard-mcp.mjs`): deletes, administration and `executeDestructive` denied, bulk writes
+  ask, transitions follow the strictest transition policy; a shell HTTP `DELETE` to a Jira REST path denied (D-007).
+- **M4 — self-protection** (`hooks/guard-files.mjs`, G11): local configuration files denied, tracked ones ask, matched
+  by shape without case; shell writes to them ask (report).
+- **M5 — outbound secret check** (G21): 25 shape patterns in `catalogue/secret-patterns.json` with a `notCovered`
+  list (D-012), and a parity test against the five existing scanners.
+- **M6 — rules core** (G3): `rules/core.md` rendered at `SessionStart` / `SubagentStart`, at most 8,000 characters,
+  marks computed from the effective mode, on-demand `rules/details/`; fails open.
+- **M7 — `governance-check`**: doctor, live canaries, `--self-test`, `--arm-crash`, `--export`, `--unmatched`; the
+  person's override (`~/.vc-governance/override.json`, report only); `bench.mjs` (p95 ≤ 150 ms); `pilot-branch.mjs`. <!-- doclint:may-not-exist -->
+- **M8 — committed tests** under `plugins/vc-governance/test/` and `scripts/test-floor.mjs`, the loss check.
+- **M9 — policy file**: schema `virto-agent-governance/1`, the pointer `.claude/vc-governance.json`, the fetch through <!-- doclint:may-not-exist -->
+  the vc-secrets task `vc-governance-policy`, the cache under `~/.vc-governance/policies/`, the only-tighten validation. <!-- doclint:may-not-exist -->
+- **M10 — engine**: normalisers, `decide`, the catalogue, `hooks.json` generated from `catalogue/tools.json`.
+- **M11 — stands and host**: the off-limits browser and `WebFetch` guard, the stand-write and seeder log, host
+  coexistence (a host profile injects no rules), `scripts/apply-permissions.mjs` (add-only `permissions.deny`).
+
+### Changed
+- **`CLAUDE.md` and `.claude/knowledge/execution/when-to-write-a-test.md`:** `plugins/vc-governance/test/` joins the
+  permission-boundary exception, so its suites are committed.
+- **`.github/workflows/unit-tests.yml`:** a `vc-governance suite` step runs `test-floor.mjs` on the Linux and Windows legs.
+- **`context:check`:** `GOV-001` (hard) fails when `render-core.mjs --check` fails — the rendered core over its budget,
+  or a mark naming no catalogue row.
+- **Existing suites' secret samples are assembled from fragments** at run time (19 suites under `scripts/unit/`,
+  `plugins/vc-init/bridge/` and `plugins/vc-secrets/lib/`; same values, same pass counts), so no committed line
+  matches a pattern and no path needs an exemption.
+- **Spec amendments, for the owner and the deputy to approve:** G21, §15 and Q11 (shapes plus `notCovered`, D-012);
+  G11 (`~/.claude/settings.json` denied, paths compared without case on every platform, D-013, D-014); the §8.4
+  template list; the CLA recovery rebased onto the merge base; G9 REST deletes in the shell guard; the kb exception in
+  G7, G15 and §19 (D-006).
+
 ## The bridge refuses what an agent must never do, and `/project-init` writes the deny rules — `vc-init` `0.12.0` — 2026-12-07
 
 VCST-7135 (spec `docs/superpowers/specs/2026-11-30-vc-governance-design.md` §G6, M2). The bridge is the floor that holds
