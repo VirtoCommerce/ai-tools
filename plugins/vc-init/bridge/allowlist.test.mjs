@@ -222,13 +222,14 @@ test("push floor: the refused branches are exactly main, master, dev and develop
 });
 
 test("push floor: a force or a deletion is refused in every spelling", () => {
-  for (const opt of ["--force", "--force-with-lease", "--force-with-lease=main", "--force-if-includes", "--forc", "--mirror", "--mir", "--delete", "--del", "--prune", "--all", "--branches", "-f", "-d", "-uf", "-fu", "-df"]) {
+  for (const opt of ["--force", "--force-with-lease", "--force-with-lease=main", "--force-if-includes", "--forc", "--mirror", "--mir", "--m", "--b", "--delete", "--del", "--prune", "--all", "--branches", "-f", "-d", "-uf", "-fu", "-df"]) {
     refused("git-gh", ["push", opt, "origin", "fix/x"], /refused by the bridge/);
   }
   refused("git-gh", ["push", "origin", "+fix/x"], /\+refspec/);
   refused("git-gh", ["push", "origin", "fix/x", "+HEAD:fix/y"], /\+refspec/);
   refused("git-gh", ["push", "origin", ":fix/x"], /deletes the remote ref/);
   refused("git-gh", ["push", "origin", "refs/heads/*:refs/heads/*"], /wildcard/);
+  refused("git-gh", ["push", "origin", "HEAD:heads/main"], /to main/); // git expands heads/main to refs/heads/main
   allowed("git-gh", ["push", "--no-force-if-includes", "origin", "fix/x"]);
   allowed("git-gh", ["push", "--follow-tags", "-u", "origin", "fix/x"]);
   allowed("git-gh", ["push", "--tags", "origin", "fix/x"]);
@@ -243,6 +244,10 @@ test("push floor: a bare push or a HEAD refspec is attributed to its branch, and
   assert.equal(checkArgv("git-gh", ["push", "origin", "@"], onBranch("master")).ok, false);
   assert.equal(checkArgv("git-gh", ["push"], onBranch(null, null)).ok, false, "no lookup ⇒ refused");
   refused("git-gh", ["push", "origin", "HEAD"], /HEAD is not on a branch/); // no resolver at all
+  // a value-taking option's value is not the remote: the push below is a bare push of the current branch
+  assert.equal(checkArgv("git-gh", ["push", "--push-option", "ci.skip", "origin"], onBranch("main")).ok, false);
+  assert.equal(checkArgv("git-gh", ["push", "-uo", "ci.skip", "origin"], onBranch("main")).ok, false);
+  assert.equal(checkArgv("git-gh", ["push", "--push-option=ci.skip", "origin", "fix/x"], onBranch("main")).ok, true);
   const seen = [];
   checkArgv("git-gh", ["-C", ".fix-workspace", "-C", "vc-frontend", "push"], { dir: "/p", currentBranch: (d) => (seen.push(d), "fix/x") });
   assert.deepEqual(seen, ["/p/.fix-workspace/vc-frontend"]);
@@ -274,7 +279,11 @@ test("jira request: only the documented calls (M12 inventory) — no PUT, no DEL
   allowed("jira", req("GET", "/rest/api/3/field"));
   allowed("jira", req("GET", "/rest/api/3/issue/VCST-7135/remotelink"));
   allowed("jira", req("POST", "/rest/api/3/search/jql", "--body-file", "q.json"));
-  allowed("jira", ["request", "--path=/rest/api/3/field"]); // GET is the default
+  allowed("jira", ["request", "--path", "/rest/api/3/field"]); // GET is the default
+  // jira.mjs keeps the LAST value and does not split `=`: the bridge refuses both forms rather than check another call
+  refused("jira", ["request", "--method", "POST", "--path", "/rest/api/3/issueLink", "--path", "/rest/api/3/issue/ABC-1/transitions"], /given 2 times/);
+  refused("jira", ["request", "--method", "GET", "--method", "POST", "--path", "/rest/api/3/issueLink"], /given 2 times/);
+  refused("jira", ["request", "--path=/rest/api/3/field"], /not --path=/);
   allowed("jira", req("GET", "/rest/api/3/field?expand=x"));
   for (const [m, p] of [["DELETE", "/rest/api/3/issue/VCST-1"], ["PUT", "/rest/api/3/issue/VCST-1"], ["POST", "/rest/api/3/issue/VCST-1/transitions"],
     ["POST", "/rest/api/3/issue/bulk"], ["GET", "/rest/api/3/issue/VCST-1/../../../admin"], ["POST", "/rest/api/3/issue?x=1"], ["POST", "/rest/api/3/issueLink/1"],

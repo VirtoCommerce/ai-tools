@@ -283,15 +283,21 @@ export function ghApiEndpoint(rest) {
  */
 export const REFUSED_PUSH_BRANCHES = Object.freeze(["main", "master", "dev", "develop"]);
 
-/** Long push options refused in any unambiguous prefix (git accepts `--forc`, `--mir`, `--del`). */
+/** Long push options refused in any prefix: git accepts every unique one (`--m` is `--mirror`, `--b` is `--branches`). */
 const PUSH_REFUSED_LONG = ["--force", "--force-with-lease", "--force-if-includes", "--mirror", "--delete", "--prune", "--all", "--branches", "--repo"];
 /** Short push options refused alone or inside a bundle (`-f`, `-uf`, `-d`). */
 const PUSH_REFUSED_SHORT = ["f", "d"];
+/** Push options whose value is the NEXT argument when written without `=` (a short `-o` ends a bundle). */
+const PUSH_VALUE_LONG = ["--push-option", "--receive-pack", "--exec"];
 
-/** The branch a destination ref names, or null for a ref that is not a branch (a tag, a note, …). */
+/**
+ * The branch a destination ref names, or null for a ref that is not a branch (a tag, a note, …). git expands a
+ * short destination through its ref rules, so `heads/main` is `refs/heads/main` too.
+ */
 function branchOfRef(ref) {
   if (ref.startsWith("refs/heads/")) return ref.slice("refs/heads/".length);
   if (ref.startsWith("refs/")) return null;
+  if (ref.startsWith("heads/")) return ref.slice("heads/".length);
   return ref;
 }
 
@@ -304,18 +310,22 @@ function branchOfRef(ref) {
 export function checkPushFloor(rest, { dir = ".", currentBranch = null } = {}) {
   const positional = [];
   let endOfOptions = false;
-  for (const a of rest) {
+  for (let k = 0; k < rest.length; k++) {
+    const a = rest[k];
     if (!endOfOptions && a === "--") { endOfOptions = true; continue; }
     if (!endOfOptions && a.startsWith("--")) {
       const name = flagName(a);
-      if (name.length > 3 && !name.startsWith("--no-") && PUSH_REFUSED_LONG.some((l) => l.startsWith(name))) {
+      if (name.length > 2 && !name.startsWith("--no-") && PUSH_REFUSED_LONG.some((l) => l.startsWith(name))) {
         return no(`git push ${name} is refused by the bridge (VCST-7135): it forces, deletes or pushes every ref — a person runs that by hand`);
       }
+      if (!a.includes("=") && name.length > 2 && PUSH_VALUE_LONG.some((l) => l.startsWith(name))) k++; // its value
       continue;
     }
     if (!endOfOptions && /^-[A-Za-z]+$/.test(a)) {
       const hit = PUSH_REFUSED_SHORT.find((c) => a.slice(1).includes(c));
       if (hit) return no(`git push -${hit} is refused by the bridge (VCST-7135): it forces or deletes — a person runs that by hand`);
+      const o = a.indexOf("o", 1);
+      if (o !== -1 && o === a.length - 1) k++; // `-o <value>` / `-uo <value>`: the next argument is the value
       continue;
     }
     if (!endOfOptions && a.startsWith("-")) continue;
@@ -383,6 +393,8 @@ function joinDirs(base, dirs) {
  * Azure DevOps writes the floor refuses (VCST-7135, G6): completing, merging, abandoning or deleting — by
  * command name or by flag, so a command added to ado.mjs later is caught too. A human completes a PR.
  */
+// Matched anywhere in the name on purpose: it errs on refusing; a read command whose name contains one of these
+// words (none does today) needs this pattern narrowed, with a test.
 const ADO_REFUSED_COMMAND = /(complet|merge|abandon|delete|remove|purge|bypass|destroy)/;
 const ADO_REFUSED_FLAG = /^--(auto-?complete|complete|merge|bypass|delete|abandon)/;
 
@@ -432,18 +444,32 @@ export const JIRA_REQUEST_ALLOW = Object.freeze([
   ["POST", /^\/rest\/api\/3\/search\/jql$/], // /vc-test:ticket-context (a search: a read sent as POST)
 ]);
 
-/** The value of `--name v` / `--name=v` in args, or undefined. */
+/**
+ * The value of `--name v` in args, read the way jira.mjs's parseArgs reads it; `{ error }` when the flag is
+ * repeated or written `--name=v` — jira.mjs keeps the LAST value and does not split `=`, so either form would
+ * let the bridge check one call while jira.mjs sends another.
+ */
 function flagValue(args, name) {
+  let value;
+  let seen = 0;
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === name) return args[i + 1];
-    if (args[i].startsWith(`${name}=`)) return args[i].slice(name.length + 1);
+    if (args[i].startsWith(`${name}=`)) return { error: `write ${name} <value>, not ${name}=<value>` };
+    if (args[i] !== name) continue;
+    seen++;
+    const v = args[i + 1];
+    value = v === undefined || v.startsWith("--") ? undefined : v;
   }
-  return undefined;
+  if (seen > 1) return { error: `${name} is given ${seen} times` };
+  return { value };
 }
 
 export function checkJiraRequest(args) {
-  const method = String(flagValue(args, "--method") ?? "GET").toUpperCase();
-  const raw = String(flagValue(args, "--path") ?? "");
+  const m = flagValue(args, "--method");
+  const p = flagValue(args, "--path");
+  const err = m.error || p.error;
+  if (err) return no(`jira request: ${err} — the bridge must check the call jira.mjs sends`);
+  const method = String(m.value ?? "GET").toUpperCase();
+  const raw = String(p.value ?? "");
   const q = raw.indexOf("?");
   const path = q === -1 ? raw : raw.slice(0, q);
   if (q !== -1 && method !== "GET") return no(`jira request ${method} ${raw}: a query string only on a GET`);

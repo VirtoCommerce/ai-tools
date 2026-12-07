@@ -57,6 +57,26 @@ test("push: push.default=matching cannot be attributed (it updates every matchin
   }
 });
 
+test("push: a configured remote push refspec cannot be attributed (it decides the destination itself)", () => {
+  const r = repo();
+  try {
+    r.git("config", "remote.origin.push", "HEAD:refs/heads/main");
+    assert.equal(currentBranch(r.dir, "push"), null);
+  } finally {
+    r.done();
+  }
+});
+
+test("push: the read uses the push's git configuration (GIT_CONFIG_COUNT pairs), not a different one", () => {
+  const r = repo();
+  try {
+    const env = { ...process.env, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "push.default", GIT_CONFIG_VALUE_0: "matching" };
+    assert.equal(currentBranch(r.dir, "push", env), null);
+  } finally {
+    r.done();
+  }
+});
+
 test("not a repository: null, never a throw", () => {
   const dir = mkdtempSync(join(tmpdir(), "vc-init-git-branch-none-"));
   try {
