@@ -1,0 +1,27 @@
+{
+  "schema": "virto-agent-governance/1",
+  "minPluginVersion": "0.2.0",
+  "revision": "2026-12-04",
+  "git": {
+    "protectedBranches": ["release-candidate/*"],
+    "agentBranchPrefixes": ["claude/", "feat/", "fix/", "chore/"],
+    "repositories": {
+      "example-org/deploy": "ask",
+      "example-org/agent-governance": "deny"
+    }
+  },
+  "commands": [
+    { "script": "scripts/hotfix/hotfix-deliver.ts", "whenArgs": ["--apply"], "decision": "ask" },
+    { "script": "scripts/hotfix/hotfix-release.ts", "decision": "ask" }
+  ],
+  "environments": {
+    "qa":      { "access": "test",        "hosts": ["qa.example.com"] },
+    "staging": { "access": "read-mostly", "hosts": ["staging.example.com"] },
+    "prod":    { "access": "off-limits",  "hosts": ["www.example.com", "admin.example.com"] }
+  },
+  "tracker": { "transitionPolicy": "ask" },
+  "modes": { "bash-protected-write": "enforce" },
+  "keyMaster": null,
+  "members": null,
+  "register": null
+}

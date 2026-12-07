@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/VirtoCommerce/ai-tools/plugins/vc-governance/schema/policy.schema.json",
+  "title": "virto-agent-governance/1",
+  "description": "The client's agent policy (spec G22, G23, §8.2). Coordinates and decisions only — never a secret. It can only tighten the plugin's built-in floor. This schema is strict so that a typo is caught in the policy repository; the plugin itself is lenient at run time: an unknown field of a known schema major is dropped with a warning ('plugin older than policy'), and an unknown major refuses the whole policy (the floor applies). hooks/lib/policy.mjs reads the known field names and the allowed values from this file, so the two cannot drift.",
+  "type": "object",
+  "required": ["schema"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "description": "The schema name and major version. A major the plugin does not know refuses the policy.",
+      "type": "string",
+      "pattern": "^virto-agent-governance/[0-9]+$"
+    },
+    "minPluginVersion": {
+      "description": "The oldest vc-governance build this policy was written for. An older build applies it and warns.",
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+].*)?$"
+    },
+    "revision": {
+      "description": "A date or label the key master bumps with every change; shown in the start message and governance-check.",
+      "type": "string"
+    },
+    "git": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "protectedBranches": {
+          "description": "Added to the floor's protected branches (G7). Patterns use '*'. Nothing can be removed.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "pattern": "^[^!]" }
+        },
+        "agentBranchPrefixes": {
+          "description": "Replaces the floor's agent prefixes (G7). A prefix that can name a protected branch or a release line refuses the policy (G23).",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "repositories": {
+          "description": "owner/name → ask (every write needs a person) or deny (the agent never writes).",
+          "type": "object",
+          "additionalProperties": { "enum": ["ask", "deny"] }
+        }
+      }
+    },
+    "commands": {
+      "description": "Scripts that write where no hook sees the write (§8.2). An entry can only ask.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["script", "decision"],
+        "additionalProperties": false,
+        "properties": {
+          "script": { "type": "string", "minLength": 1 },
+          "whenArgs": { "type": "array", "items": { "type": "string" } },
+          "decision": { "enum": ["ask"] }
+        }
+      }
+    },
+    "environments": {
+      "description": "Overrides the G12 derivation per environment, stricter only. Access levels from the laxest to the strictest: test, read-mostly, off-limits.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["access"],
+        "additionalProperties": false,
+        "properties": {
+          "access": { "enum": ["test", "read-mostly", "off-limits"] },
+          "hosts": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        }
+      }
+    },
+    "tracker": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transitionPolicy": {
+          "description": "G9. The stricter of this and the person's profile applies.",
+          "enum": ["ask", "confirm-once", "auto"]
+        }
+      }
+    },
+    "modes": {
+      "description": "rule id → enforce. A policy moves a rule from report to enforce, never back; a floor rule set to anything but enforce refuses the policy (G17, G23).",
+      "type": "object",
+      "additionalProperties": { "enum": ["enforce"] }
+    },
+    "keyMaster": { "description": "Reserved for P1 (§11); accepted and not read in P0." },
+    "members": { "description": "Reserved for P1 (§11); accepted and not read in P0." },
+    "register": { "description": "Reserved for P1 (§11); accepted and not read in P0." }
+  }
+}

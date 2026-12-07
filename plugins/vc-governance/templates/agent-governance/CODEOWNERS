@@ -1,0 +1,6 @@
+# Every file of the policy repository needs a code owner's review (spec §8.2).
+# Replace both placeholders with the GitHub handles of the key master and the deputy, each written with a
+# leading @ — two people, so the key master's own change needs the deputy. The placeholders below are not
+# handles and notify nobody until they are replaced.
+# Azure Repos has no CODEOWNERS file: see azure-repos-branch-policy.md.
+*    <key-master-handle> <deputy-handle>
