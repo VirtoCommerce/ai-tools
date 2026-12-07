@@ -8,6 +8,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The bridge refuses what an agent must never do, and `/project-init` writes the deny rules — `vc-init` `0.12.0` — 2026-12-07
+
+VCST-7135 (spec `docs/superpowers/specs/2026-11-30-vc-governance-design.md` §G6, M2). The bridge is the floor that holds
+without vc-governance installed, so it is tightened here, in vc-init, and vc-governance's catalogue mirrors it.
+
+### Changed
+- **vc-init: the bridge refuses a push to a protected branch.** `bridge/allowlist.mjs` `checkPushFloor`: a push to
+  `main`, `master`, `dev` or `develop` (`REFUSED_PUSH_BRANCHES`) is refused, also as `HEAD`, `@` or a bare `git push`
+  (the branch is read from the checkout, `bridge/git-branch.mjs`); so are `--force`, `--force-with-lease`,
+  `--force-if-includes`, `-f`, `--mirror`, `--delete`, `-d`, `--prune`, `--all`, `--branches`, `--repo`, a `+refspec`,
+  a `:ref` delete and a wildcard refspec. Release lines (`release/*`, `support/*`) are left to vc-governance, which asks.
+- **vc-init: `gh run rerun` is no longer on the bridge's list.** Re-running a CI job is a person's step (spec Q4).
+- **vc-init: Azure DevOps completion, merge, abandon, delete and bypass are refused** by the bridge, as a command or a flag.
+- **vc-init: `jira request` takes only the seven method + path pairs the plugins use** (`JIRA_REQUEST_ALLOW`); every other
+  call through it is refused.
+
+### Added
+- **vc-init: `/project-init` merges deny rules into `.claude/settings.local.json`**, add-only: `templates/permissions.json`
+  (`Bash(gh pr merge:*)`, `mcp__github__merge_pull_request`, force push, edits of `settings.local.json` and `.mcp.json`) and a
+  `WebFetch(domain:<host>)` rule for each host that belongs to another env of the project (`skills/project-init/lib/permissions.mjs`).
+  A rule already there stays; nothing is removed. **Migration:** run `/project-init --check` once.
+
 ## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
 
 **Removed:** `.claude/skills/project-init/` (`SKILL.md` + 11 scripts). It was the onboarding skill

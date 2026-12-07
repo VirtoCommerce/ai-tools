@@ -54,12 +54,14 @@ export const ONBOARD_SCRIPTS = Object.freeze(["verify-access", "discover-repos",
  * Deliberately absent: `auth` (prints / manages the token), `extension` and `alias` (run code the
  * caller picks), `config`, `codespace`, `secret`, `ssh-key`, `gpg-key`, `repo clone` (clone through
  * `git-gh`, whose credential is host-pinned), `pr checkout` (runs git with gh's own credential helper),
- * and `pr merge` — the no-auto-merge rule (quality-gates §2) holds on this path too.
+ * and `pr merge` — the no-auto-merge rule (quality-gates §2) holds on this path too. `run rerun` is out too
+ * (VCST-7135, decision Q4): starting, re-running or cancelling CI asks the person, and the bridge cannot ask —
+ * a re-run goes through plain `gh`, where vc-governance asks.
  */
 const GH_COMMANDS = Object.freeze({
   pr: ["create", "view", "list", "checks", "comment", "edit", "ready", "diff", "status", "close", "reopen"],
   issue: ["create", "list", "view", "comment", "edit", "close", "reopen"],
-  run: ["view", "list", "watch", "rerun", "download"],
+  run: ["view", "list", "watch", "download"], // no rerun: starting CI asks (vc-governance Q4), and a CLI cannot ask
   repo: ["view", "fork", "list"], // fork only with --clone=false and no --remote (checkGh)
   release: ["view", "list"],
   search: ["issues", "prs", "code", "repos", "commits"],
@@ -270,11 +272,91 @@ export function ghApiEndpoint(rest) {
   return null;
 }
 
-function checkGit(tool, args) {
+/**
+ * The push floor (VCST-7135, vc-governance G6). The bridge refuses, from this built-in list and whether or
+ * not vc-governance is installed: a force or a deletion in any spelling (`--force*`, `-f`, `--mirror`,
+ * `--delete`, `-d`, `--prune`, `--all`, a `+refspec`, a `:ref` refspec, a wildcard refspec), and a push whose
+ * destination is one of REFUSED_PUSH_BRANCHES. A release line (`release/*`, `support/*`) passes: vc-governance
+ * asks before the `$VC_RUN` call runs (decision Q12), and a CLI cannot ask. The list is the floor's protected
+ * branches minus the release lines; vc-governance's catalogue holds the same list, and a committed test in this
+ * repository fails when the two differ — change both together.
+ */
+export const REFUSED_PUSH_BRANCHES = Object.freeze(["main", "master", "dev", "develop"]);
+
+/** Long push options refused in any unambiguous prefix (git accepts `--forc`, `--mir`, `--del`). */
+const PUSH_REFUSED_LONG = ["--force", "--force-with-lease", "--force-if-includes", "--mirror", "--delete", "--prune", "--all", "--branches", "--repo"];
+/** Short push options refused alone or inside a bundle (`-f`, `-uf`, `-d`). */
+const PUSH_REFUSED_SHORT = ["f", "d"];
+
+/** The branch a destination ref names, or null for a ref that is not a branch (a tag, a note, …). */
+function branchOfRef(ref) {
+  if (ref.startsWith("refs/heads/")) return ref.slice("refs/heads/".length);
+  if (ref.startsWith("refs/")) return null;
+  return ref;
+}
+
+/**
+ * Check a `push` command line (the arguments after `push`). `currentBranch(dir, which)` answers, read-only,
+ * the branch `HEAD` is on (`which: "head"`) or the branch a bare push updates (`which: "push"`, the
+ * `@{push}` branch without its remote); null when it cannot tell. A push the floor cannot attribute to a
+ * branch is refused: it might be a protected one.
+ */
+export function checkPushFloor(rest, { dir = ".", currentBranch = null } = {}) {
+  const positional = [];
+  let endOfOptions = false;
+  for (const a of rest) {
+    if (!endOfOptions && a === "--") { endOfOptions = true; continue; }
+    if (!endOfOptions && a.startsWith("--")) {
+      const name = flagName(a);
+      if (name.length > 3 && !name.startsWith("--no-") && PUSH_REFUSED_LONG.some((l) => l.startsWith(name))) {
+        return no(`git push ${name} is refused by the bridge (VCST-7135): it forces, deletes or pushes every ref — a person runs that by hand`);
+      }
+      continue;
+    }
+    if (!endOfOptions && /^-[A-Za-z]+$/.test(a)) {
+      const hit = PUSH_REFUSED_SHORT.find((c) => a.slice(1).includes(c));
+      if (hit) return no(`git push -${hit} is refused by the bridge (VCST-7135): it forces or deletes — a person runs that by hand`);
+      continue;
+    }
+    if (!endOfOptions && a.startsWith("-")) continue;
+    positional.push(a);
+  }
+  const refspecs = positional.slice(1);
+  const resolve = (which) => (typeof currentBranch === "function" ? currentBranch(dir, which) : null);
+  const dests = [];
+  const tagsOnly = rest.includes("--tags") && refspecs.length === 0; // pushes refs/tags/* only
+  if (refspecs.length === 0 && !tagsOnly) {
+    const b = resolve("push");
+    if (!b) return no("a bare git push through the bridge needs a branch it can name — the current branch has no push target; write `push <remote> <branch>`");
+    dests.push(b);
+  }
+  for (const spec of refspecs) {
+    if (spec.startsWith("+")) return no(`git push ${spec}: a +refspec forces the update — refused by the bridge (VCST-7135)`);
+    if (spec.includes("*")) return no(`git push ${spec}: a wildcard refspec can reach a protected branch — name the branch`);
+    const colon = spec.indexOf(":");
+    if (colon === 0) return no(`git push ${spec}: an empty source deletes the remote ref — refused by the bridge (VCST-7135)`);
+    let dst = colon === -1 ? spec : spec.slice(colon + 1);
+    if (dst === "" ) dst = spec.slice(0, colon); // `src:` pushes to the same name
+    if (dst === "HEAD" || dst === "@") {
+      const b = resolve("head");
+      if (!b) return no(`git push ${spec}: HEAD is not on a branch the bridge can name — write the branch`);
+      dst = b;
+    }
+    const branch = branchOfRef(dst);
+    if (branch !== null) dests.push(branch);
+  }
+  const hit = dests.find((b) => REFUSED_PUSH_BRANCHES.includes(b));
+  if (hit) return no(`git push to ${hit} is refused by the bridge (VCST-7135): an agent pushes only to its own branch; a person pushes to ${hit}`);
+  return ok();
+}
+
+function checkGit(tool, args, opts = {}) {
   const hosts = GIT_HOSTS[tool];
   let i = 0;
+  const dirs = [];
   while (args[i] === "-C") {
     if (args[i + 1] === undefined) return no("git -C needs a directory");
+    dirs.push(args[i + 1]);
     i += 2;
   }
   const cmd = args[i];
@@ -286,12 +368,30 @@ function checkGit(tool, args) {
     const loc = checkGitLocation(a, hosts);
     if (!loc.ok) return loc;
   }
+  if (cmd === "push") return checkPushFloor(args.slice(i + 1), { ...opts, dir: joinDirs(opts.dir, dirs) });
   return ok();
 }
+
+/** The directory git acts in after `-C a -C b` (each relative to the one before). */
+function joinDirs(base, dirs) {
+  let d = base || ".";
+  for (const x of dirs) d = /^([A-Za-z]:)?[\\/]/.test(x) ? x : `${d.replace(/[\\/]+$/, "")}/${x}`;
+  return d;
+}
+
+/**
+ * Azure DevOps writes the floor refuses (VCST-7135, G6): completing, merging, abandoning or deleting — by
+ * command name or by flag, so a command added to ado.mjs later is caught too. A human completes a PR.
+ */
+const ADO_REFUSED_COMMAND = /(complet|merge|abandon|delete|remove|purge|bypass|destroy)/;
+const ADO_REFUSED_FLAG = /^--(auto-?complete|complete|merge|bypass|delete|abandon)/;
 
 function checkAdo(args) {
   const [cmd] = args;
   if (!cmd || !/^[a-z][a-z-]*$/.test(cmd)) return no("ado needs a command (ado.mjs <command> …)");
+  if (ADO_REFUSED_COMMAND.test(cmd)) return no(`ado ${cmd} is refused by the bridge (VCST-7135): completing, merging or deleting is a person's action`);
+  const refusedFlag = args.slice(1).find((a) => ADO_REFUSED_FLAG.test(a));
+  if (refusedFlag) return no(`ado ${refusedFlag.split("=")[0]} is refused by the bridge (VCST-7135): auto-complete, completion and deletion are a person's action`);
   for (let i = 1; i < args.length; i++) {
     const name = flagName(args[i]);
     if (name === "--api-base") {
@@ -314,12 +414,50 @@ function checkAdo(args) {
   return ok();
 }
 
+/**
+ * `jira request` — the raw REST door — admits only the calls the documented flows make (VCST-7135, G6; enumerated
+ * from every documented call in the M12 flow inventory). Every other Jira write has a named jira.mjs command
+ * (comment, edit-comment, attach, update, transition) that vc-governance's guard can read. A path is matched whole:
+ * `[method, pattern]`, the pattern anchored, a query string allowed only on a GET. Adding a flow that needs another
+ * call means adding its row here, with the flow that needs it.
+ */
+const JIRA_KEY = "[A-Za-z][A-Za-z0-9_]*";
+export const JIRA_REQUEST_ALLOW = Object.freeze([
+  ["GET", new RegExp(`^/rest/api/3/issue/createmeta/${JIRA_KEY}/issuetypes/\\d+$`)], // /qa-bug field metadata
+  ["POST", /^\/rest\/api\/3\/issue$/], // /qa-bug create, only without the Atlassian MCP
+  ["GET", /^\/rest\/api\/3\/issueLinkType$/], // /qa-bug link types
+  ["POST", /^\/rest\/api\/3\/issueLink$/], // /qa-bug Relates links
+  ["GET", /^\/rest\/api\/3\/field$/], // /vc-test:ticket-context
+  ["GET", new RegExp(`^/rest/api/3/issue/${JIRA_KEY}-\\d+/remotelink$`)], // /vc-test:ticket-context
+  ["POST", /^\/rest\/api\/3\/search\/jql$/], // /vc-test:ticket-context (a search: a read sent as POST)
+]);
+
+/** The value of `--name v` / `--name=v` in args, or undefined. */
+function flagValue(args, name) {
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === name) return args[i + 1];
+    if (args[i].startsWith(`${name}=`)) return args[i].slice(name.length + 1);
+  }
+  return undefined;
+}
+
+export function checkJiraRequest(args) {
+  const method = String(flagValue(args, "--method") ?? "GET").toUpperCase();
+  const raw = String(flagValue(args, "--path") ?? "");
+  const q = raw.indexOf("?");
+  const path = q === -1 ? raw : raw.slice(0, q);
+  if (q !== -1 && method !== "GET") return no(`jira request ${method} ${raw}: a query string only on a GET`);
+  if (JIRA_REQUEST_ALLOW.some(([m, re]) => m === method && re.test(path))) return ok();
+  return no(`jira request ${method} ${path || "(no --path)"} is not one the documented flows make — use the named jira command for it (comment, edit-comment, attach, update, transition), or add the call to the bridge's allow-list with the flow that needs it (VCST-7135)`);
+}
+
 function checkJira(args) {
   const [cmd] = args;
   if (!cmd || !/^[a-z][a-z-]*$/.test(cmd)) return no("jira needs a command (jira.mjs <command> …)");
   if (args.some((a) => ["--base-url", "--host", "--url"].includes(flagName(a)))) {
     return no("jira's host is pinned to the profile's tracker.baseUrl — it cannot be passed on the command line");
   }
+  if (cmd === "request") return checkJiraRequest(args.slice(1));
   return ok();
 }
 
@@ -343,9 +481,11 @@ function checkOnboard(args) {
  * Check a whole bridge command line.
  * @param {string} tool  one of TOOL_GROUP's keys
  * @param {string[]} args
+ * @param {{ dir?: string, currentBranch?: (dir: string, which: "head"|"push") => string|null }} [opts]
+ *   for a push: the caller's directory and a read-only lookup of the branch (run.mjs supplies it)
  * @returns {{ ok: boolean, reason: string }}
  */
-export function checkArgv(tool, args) {
+export function checkArgv(tool, args, opts = {}) {
   if (!Object.prototype.hasOwnProperty.call(TOOL_GROUP, tool)) {
     return no(`unknown tool ${JSON.stringify(tool)} (known: ${Object.keys(TOOL_GROUP).join(", ")})`);
   }
@@ -358,7 +498,7 @@ export function checkArgv(tool, args) {
   switch (tool) {
     case "gh": return checkGh(args);
     case "git-gh":
-    case "git-ado": return checkGit(tool, args);
+    case "git-ado": return checkGit(tool, args, opts);
     case "ado": return checkAdo(args);
     case "jira": return checkJira(args);
     case "deliver": return checkDeliver(args);

@@ -45,6 +45,7 @@ import os from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GROUPS, checkArgv, checkPlaywright, groupOf, toolInGroup } from "./allowlist.mjs";
+import { currentBranch } from "./git-branch.mjs";
 import { createRedactor } from "./redact.mjs";
 import { resolvePluginFile, resolvePluginRoot, selfRoot } from "./resolve-plugin.mjs";
 import { vcSecretsShim } from "./vc-secrets-path.mjs";
@@ -432,7 +433,7 @@ async function outer(argv) {
     return EX_CONFIG;
   }
   if (tool === "playwright") return playwrightLane(args);
-  const check = checkArgv(tool, args);
+  const check = checkArgv(tool, args, { dir: process.cwd(), currentBranch }); // push floor: which branch a bare push updates
   if (!check.ok) {
     say(`refused — ${check.reason}`);
     return EX_REFUSED;
@@ -612,7 +613,7 @@ async function inner(group) {
     say(`refused — ${JSON.stringify(tool)} does not belong to the ${group} group; a task never runs another axis's tool`);
     return EX_REFUSED;
   }
-  const check = checkArgv(tool, args);
+  const check = checkArgv(tool, args, { dir: process.cwd(), currentBranch }); // push floor: which branch a bare push updates
   if (!check.ok) {
     say(`refused — ${check.reason}`);
     return EX_REFUSED;

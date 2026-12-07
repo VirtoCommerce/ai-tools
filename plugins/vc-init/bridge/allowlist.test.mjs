@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { PINNED_GRAPHQL, checkArgv, checkGitLocation, ghApiEndpoint, groupOf, hostAllowed, toolInGroup } from "./allowlist.mjs";
+import { PINNED_GRAPHQL, REFUSED_PUSH_BRANCHES, checkArgv, checkGitLocation, ghApiEndpoint, groupOf, hostAllowed, toolInGroup } from "./allowlist.mjs";
 
 const allowed = (tool, args) => assert.equal(checkArgv(tool, args).ok, true, `${tool} ${args.join(" ")} should be allowed: ${checkArgv(tool, args).reason}`);
 const refused = (tool, args, re) => {
@@ -201,4 +201,85 @@ test("groups: a task holds only its own group's tools", () => {
   assert.equal(toolInGroup("ado", "github"), false);
   assert.equal(toolInGroup("gh", "onboard"), false);
   assert.equal(toolInGroup("onboard", "onboard"), true);
+});
+
+// ── The push floor (VCST-7135, vc-governance G6 / Q4 / Q12) ─────────────────────────────────────────
+// The bridge refuses these whether or not vc-governance is installed. A release line passes: the
+// guard asks before the $VC_RUN call runs, and a CLI cannot ask.
+const onBranch = (head, push = head) => ({ dir: "ws", currentBranch: (_dir, which) => (which === "head" ? head : push) });
+
+test("push floor: the refused branches are exactly main, master, dev and develop (release lines pass)", () => {
+  assert.deepEqual([...REFUSED_PUSH_BRANCHES], ["main", "master", "dev", "develop"]);
+  for (const b of REFUSED_PUSH_BRANCHES) {
+    refused("git-gh", ["push", "origin", b], new RegExp(`push to ${b} is refused`));
+    refused("git-gh", ["push", "origin", `refs/heads/${b}`]);
+    refused("git-gh", ["push", "origin", `HEAD:${b}`]);
+    refused("git-ado", ["-C", "ws", "push", "origin", `fix/x:refs/heads/${b}`]);
+  }
+  for (const b of ["support/3.1011", "release/1.2", "fix/VCST-1", "claude/qa-autofix/VCST-1", "feat/a", "chore/merge-upstream-x", "dev-tools", "mainline"]) {
+    allowed("git-gh", ["push", "-u", "origin", b]);
+  }
+});
+
+test("push floor: a force or a deletion is refused in every spelling", () => {
+  for (const opt of ["--force", "--force-with-lease", "--force-with-lease=main", "--force-if-includes", "--forc", "--mirror", "--mir", "--delete", "--del", "--prune", "--all", "--branches", "-f", "-d", "-uf", "-fu", "-df"]) {
+    refused("git-gh", ["push", opt, "origin", "fix/x"], /refused by the bridge/);
+  }
+  refused("git-gh", ["push", "origin", "+fix/x"], /\+refspec/);
+  refused("git-gh", ["push", "origin", "fix/x", "+HEAD:fix/y"], /\+refspec/);
+  refused("git-gh", ["push", "origin", ":fix/x"], /deletes the remote ref/);
+  refused("git-gh", ["push", "origin", "refs/heads/*:refs/heads/*"], /wildcard/);
+  allowed("git-gh", ["push", "--no-force-if-includes", "origin", "fix/x"]);
+  allowed("git-gh", ["push", "--follow-tags", "-u", "origin", "fix/x"]);
+  allowed("git-gh", ["push", "--tags", "origin", "fix/x"]);
+  assert.equal(checkArgv("git-gh", ["push", "--tags", "origin"], onBranch("main")).ok, true, "--tags alone pushes no branch"); // a tag push: vc-governance asks; the bridge cannot
+});
+
+test("push floor: a bare push or a HEAD refspec is attributed to its branch, and refused when it cannot be", () => {
+  assert.equal(checkArgv("git-gh", ["push"], onBranch("fix/x")).ok, true);
+  assert.equal(checkArgv("git-gh", ["push", "origin", "HEAD"], onBranch("fix/x")).ok, true);
+  assert.equal(checkArgv("git-gh", ["push"], onBranch("fix/x", "dev")).ok, false, "@{push} names dev");
+  assert.equal(checkArgv("git-gh", ["push", "-u", "origin", "HEAD"], onBranch("main")).ok, false);
+  assert.equal(checkArgv("git-gh", ["push", "origin", "@"], onBranch("master")).ok, false);
+  assert.equal(checkArgv("git-gh", ["push"], onBranch(null, null)).ok, false, "no lookup ⇒ refused");
+  refused("git-gh", ["push", "origin", "HEAD"], /HEAD is not on a branch/); // no resolver at all
+  const seen = [];
+  checkArgv("git-gh", ["-C", ".fix-workspace", "-C", "vc-frontend", "push"], { dir: "/p", currentBranch: (d) => (seen.push(d), "fix/x") });
+  assert.deepEqual(seen, ["/p/.fix-workspace/vc-frontend"]);
+});
+
+test("CI: gh run rerun is refused through the bridge (decision Q4) — reading runs stays", () => {
+  refused("gh", ["run", "rerun", "123", "--failed"], /gh run rerun is not allowed/);
+  for (const sub of [["workflow", "run", "ci.yml"], ["run", "cancel", "1"], ["release", "create", "v1"], ["pr", "review", "1", "--approve"]]) refused("gh", sub);
+  allowed("gh", ["run", "view", "123", "--log-failed"]);
+  allowed("gh", ["run", "watch", "123"]);
+  allowed("gh", ["repo", "fork", "VirtoCommerce/vc-frontend", "--clone=false"]);
+});
+
+test("ado: PR completion, auto-complete and deletion are refused by name and by flag", () => {
+  for (const cmd of ["complete-pr", "set-auto-complete", "merge-pr", "abandon-pr", "delete-workitem", "remove-ref"]) refused("ado", [cmd, "--pr", "1"], /refused by the bridge/);
+  for (const flag of ["--auto-complete", "--autocomplete=true", "--complete", "--merge-strategy=squash", "--bypass-policy", "--delete-source-branch"]) {
+    refused("ado", ["create-pr", "--repo", "frontend", flag], /refused by the bridge/);
+  }
+  allowed("ado", ["create-pr", "--repo", "frontend", "--source", "refs/heads/claude/qa-autofix/967", "--target", "refs/heads/dev", "--title", "fix", "--description-file", "pr.md"]);
+  allowed("ado", ["transition", "--id", "967", "--role", "in-review"]);
+});
+
+test("jira request: only the documented calls (M12 inventory) — no PUT, no DELETE, no other path", () => {
+  const req = (m, p, ...rest) => ["request", "--method", m, "--path", p, ...rest];
+  allowed("jira", req("GET", "/rest/api/3/issue/createmeta/VCST/issuetypes/10004"));
+  allowed("jira", req("POST", "/rest/api/3/issue", "--body-file", "issue.json"));
+  allowed("jira", req("GET", "/rest/api/3/issueLinkType"));
+  allowed("jira", req("POST", "/rest/api/3/issueLink", "--body-file", "link.json"));
+  allowed("jira", req("GET", "/rest/api/3/field"));
+  allowed("jira", req("GET", "/rest/api/3/issue/VCST-7135/remotelink"));
+  allowed("jira", req("POST", "/rest/api/3/search/jql", "--body-file", "q.json"));
+  allowed("jira", ["request", "--path=/rest/api/3/field"]); // GET is the default
+  allowed("jira", req("GET", "/rest/api/3/field?expand=x"));
+  for (const [m, p] of [["DELETE", "/rest/api/3/issue/VCST-1"], ["PUT", "/rest/api/3/issue/VCST-1"], ["POST", "/rest/api/3/issue/VCST-1/transitions"],
+    ["POST", "/rest/api/3/issue/bulk"], ["GET", "/rest/api/3/issue/VCST-1/../../../admin"], ["POST", "/rest/api/3/issue?x=1"], ["POST", "/rest/api/3/issueLink/1"],
+    ["GET", "/rest/api/3/myself"], ["POST", "/rest/api/2/issue"]]) refused("jira", req(m, p), /not one the documented flows make|query string/);
+  refused("jira", ["request"], /no --path/);
+  allowed("jira", ["comment", "--key", "VCST-1", "--body-file", "c.md"]);
+  allowed("jira", ["transition", "--key", "VCST-1", "--to", "In Review"]);
 });

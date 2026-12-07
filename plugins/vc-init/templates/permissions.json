@@ -1,0 +1,11 @@
+{
+  "$comment": "Deny rules /project-init merges, add-only, into the project's .claude/settings.local.json permissions.deny (VCST-7135, vc-governance design §8.4). Claude Code checks a deny rule itself; no allow and no hook overrides it. vc-governance ships the same list (a superset at most) — a committed test there fails when this file has a rule its template lacks. /project-init also adds WebFetch(domain:<host>) for the hosts of every env it flags as production.",
+  "deny": [
+    "Bash(gh pr merge:*)",
+    "mcp__github__merge_pull_request",
+    "Bash(git push --force:*)",
+    "Bash(git push -f:*)",
+    "Edit(/.claude/settings.local.json)",
+    "Edit(/.mcp.json)"
+  ]
+}

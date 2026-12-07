@@ -51,6 +51,7 @@ import { MCP_REMOTE_SPEC, githubMcpEntryOAuth, githubMcpEntryPat } from "./lib/g
 import { patAxesFromProfile, writeSecretsDecl } from "./write-secrets-decl.mjs";
 import { EVIDENCE_INCOMING, absolutizeOutputDir, laneCommands, laneEntryViaBridge, preferProjectPlaywrightConfig } from "./lib/playwright-lanes.mjs";
 import { declaredPasswords } from "./lib/passwords.mjs";
+import { mergeDenyRules, projectDenyRules } from "./lib/permissions.mjs";
 // The ignore rules + writer live in lib/ because FOUR scripts create secret-bearing files at
 // four different onboarding steps and each must protect its own before writing it (VCST-5774
 // review #4). Re-exported so the existing unit tests keep importing them from here.
@@ -545,7 +546,16 @@ function main() {
   mkdirSync(dirname(settingsPath), { recursive: true });
   const { settings, pruned, kept } = pruneSettingsEnv(existingSettings, { vcRun, vcSecrets });
   settings.enabledMcpjsonServers = enabledList;
+  // The harness layer (VCST-7135, quality-gates.md §2 item 1): deny rules Claude Code enforces itself — this
+  // plugin's templates/permissions.json plus a WebFetch deny per production host. Add-only: nothing is removed.
+  const deny = projectDenyRules(pluginRoot(), outputRoot());
+  const merged = mergeDenyRules(settings, deny.rules);
+  Object.assign(settings, merged.settings);
   writeFileSync(settingsPath, JSON.stringify(settings, null, 2) + "\n");
+  for (const r of merged.added) console.log(`[gen-mcp] ${settingsPath} permissions.deny += ${r}`);
+  for (const s of deny.shared) {
+    console.warn(`[gen-mcp] ⚠ ${s.host} is a host of the production env(s) ${s.production.join(", ")} and also of ${s.other.join(", ")} — WebFetch to it is denied for both (the stricter outcome). Remove the rule by hand if that is wrong.`);
+  }
   console.log(`[gen-mcp] enabled servers: ${enabledList.join(", ")}`);
   console.log(`[gen-mcp] ${settingsPath} env: VC_RUN=${vcRun}${vcSecrets ? `, VC_SECRETS=${vcSecrets}` : ""} (paths, not secrets)`);
   if (!vcSecrets && githubAuth === "pat") {
