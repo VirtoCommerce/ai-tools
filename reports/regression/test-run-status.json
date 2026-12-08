@@ -1,35 +1,157 @@
 {
-  "runId": "REG-2026-12-08-1857",
+  "runId": "REG-2026-12-08-1911",
   "status": "completed",
-  "startedAt": "2026-12-08T17:57:33.772Z",
-  "selection": "046,048c --ids L10N-010,LAYOUT-HDR-002 (qa-suite-sync step-7 re-run)",
+  "startedAt": "2026-12-08T18:11:46.794Z",
+  "selection": "ticket-scoped 50 (VCST-6235/6236/6239/6240/6294, PR vc-frontend#2701)",
   "env": "vcst",
-  "windowStart": "2026-12-08T17:57:33.772Z",
+  "windowStart": "2026-12-08T18:11:46.794Z",
   "suites": {
+    "104": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 6,
+      "description": "Auth OTP Sign-In",
+      "browser": "playwright-chrome",
+      "pass": 0,
+      "fail": 0,
+      "blocked": 6,
+      "skipped": 0
+    },
+    "006": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 13,
+      "description": "B2B Organization",
+      "browser": "playwright-edge",
+      "pass": 10,
+      "fail": 3,
+      "blocked": 0,
+      "skipped": 0
+    },
     "046": {
       "status": "done",
       "lane": "browser",
-      "cases": 1,
+      "cases": 8,
       "description": "Localization Tests",
       "browser": "playwright-chrome",
-      "startedAt": "2026-12-08T17:58:03.723Z",
-      "pass": 1,
+      "retries": 1,
+      "pass": 3,
       "fail": 0,
       "blocked": 0,
-      "finishedAt": "2026-12-08T18:00:15.835Z"
+      "skipped": 5
     },
-    "048c": {
+    "029": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 3,
+      "description": "Cart Validation & Persistence",
+      "browser": "playwright-chrome",
+      "retries": 1,
+      "pass": 2,
+      "fail": 0,
+      "blocked": 0,
+      "skipped": 1
+    },
+    "042": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 5,
+      "description": "Smoke Tests",
+      "browser": "playwright-firefox",
+      "pass": 4,
+      "fail": 0,
+      "blocked": 1,
+      "skipped": 0
+    },
+    "002": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 2,
+      "description": "Product Detail",
+      "browser": "playwright-chrome",
+      "retries": 1,
+      "pass": 2,
+      "fail": 0,
+      "blocked": 0,
+      "skipped": 0
+    },
+    "008": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 3,
+      "description": "B2B Members",
+      "browser": "playwright-edge",
+      "pass": 0,
+      "fail": 0,
+      "blocked": 3,
+      "skipped": 0
+    },
+    "032": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 2,
+      "description": "Auth Session & RBAC",
+      "browser": "playwright-edge",
+      "pass": 0,
+      "fail": 0,
+      "blocked": 2,
+      "skipped": 0
+    },
+    "098": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 4,
+      "description": "Product Compare v2",
+      "browser": "playwright-edge",
+      "pass": 4,
+      "fail": 0,
+      "blocked": 0,
+      "skipped": 0
+    },
+    "003": {
       "status": "done",
       "lane": "browser",
       "cases": 1,
-      "description": "Layout Stability (runner-native)",
+      "description": "Catalog Filters",
+      "pass": 0,
+      "fail": 0,
+      "blocked": 0,
+      "skipped": 1,
+      "note": "CAT-075 Manual (explicit)"
+    },
+    "007": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 1,
+      "description": "B2B Lists & Shared",
       "browser": "playwright-edge",
-      "startedAt": "2026-12-08T17:58:03.724Z",
       "pass": 1,
       "fail": 0,
       "blocked": 0,
-      "finishedAt": "2026-12-08T18:00:15.836Z"
+      "skipped": 0
+    },
+    "011": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 1,
+      "description": "Checkout Flow",
+      "pass": 0,
+      "fail": 0,
+      "blocked": 0,
+      "skipped": 1,
+      "note": "CHK-107 Manual (explicit)"
+    },
+    "083c": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 1,
+      "description": "Loyalty Missions Storefront",
+      "pass": 0,
+      "fail": 0,
+      "blocked": 1,
+      "skipped": 0,
+      "note": "MSNF-073 pre-flight fixture MSN_E2E_RUN not seeded on vcst"
     }
   },
-  "finishedAt": "2026-12-08T18:00:17.627Z"
+  "finishedAt": "2026-12-08T18:58:43.235Z"
 }
