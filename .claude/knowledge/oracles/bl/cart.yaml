@@ -180,8 +180,8 @@ rules:
     violation_signal: Cart empty after sign-in; guest cart items lost on authentication; duplicate lines after merge; quantities not combined; a previously-applied coupon disappears after merge; OR a surviving coupon's discount stays frozen at its pre-merge value instead of re-evaluating against the merged subtotal.
     status: ACTIVE
     verified:
-      date: 2026-11-18
-      by: REG-2026-11-18-1157
+      date: 2026-12-08
+      by: REG-2026-12-08-2053
   - id: BL-CART-009
     title: Storefront cart enforces a single active coupon slot
     rule: "The storefront cart \"Discount & coupons\" section applies at most ONE coupon at a time across BOTH facets — the preset promotion cards (up to 4, authenticated + marketing-experience module only) and the single \"Custom code\" input. The applied-coupon slot is shared: exactly one card/input is ever in the \"applied\" state (button \"Remove coupon\"), never two simultaneously. Two transition paths exist: (a) clicking \"Apply\" on a DIFFERENT preset card auto-replaces the current coupon — `applyCoupon(new)` first awaits `removeCoupon(current)`, then `validateCoupon(new)`, then `addCoupon(new)`, in that order; (b) the custom-code input becomes read-only **only when its own bound value equals the currently-applied coupon's code** — i.e. when the applied coupon was entered through that input itself, or the applied coupon is not among the up-to-4 visible preset cards (the input then mirrors the code and locks). When the applied coupon IS one of the visible preset cards, the custom input is reset to empty and stays fully editable: a user can type and submit a different code through it without first clicking \"Remove coupon\" on the preset card, and the single-slot guarantee still holds because that submission goes through the same `applyCoupon` replacement logic. NOTE: this single-slot guarantee is enforced by the storefront UI only — the platform cart (`CartAggregate.AddCouponAsync`) appends coupons (case-insensitive dedupe) and does not auto-replace, so a non-UI/API caller can hold multiple coupons."
@@ -338,5 +338,5 @@ rules:
     violation_signal: "`mergeCart` returns no error when the caller does not own the second cart (and is not an administrator) or the cart belongs to another store; another customer's items appear in the caller's cart; the other customer's cart is deleted; OR an own-cart or guest-cart merge is refused."
     status: ACTIVE
     verified:
-      date: 2026-11-03
-      by: REG-2026-11-03-1717
+      date: 2026-12-08
+      by: REG-2026-12-08-2053

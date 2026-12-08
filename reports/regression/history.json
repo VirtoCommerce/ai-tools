@@ -7649,5 +7649,36 @@
     "pass_rate": 0,
     "duration_minutes": 46.37,
     "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-08-2053",
+    "date": "2026-12-08",
+    "suiteId": "030",
+    "suiteName": "Cart Merge",
+    "environment": "vcst",
+    "browser": "playwright-chrome",
+    "total": 21,
+    "passed": 2,
+    "failed": 0,
+    "blocked": 2,
+    "skipped": 17,
+    "pass_rate": 100,
+    "duration_minutes": 4.5,
+    "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-08-2053",
+    "date": "2026-12-08",
+    "suiteId": "050b3",
+    "suiteName": "GraphQL xCart — Shipment, Payment, Merge, Remove",
+    "environment": "vcst",
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "pass_rate": 100,
+    "duration_minutes": 0.98,
+    "mode": "interactive"
   }
 ]
