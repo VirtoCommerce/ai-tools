@@ -61,7 +61,7 @@ npm run deploy:pr:apply -- <ticket-key> --env=vcst      # a human reviews + merg
    wins over the ticket's storefront builds.
    - **Ticket → PRs is tracker-driven.** The explicit `--pr`/`--module` path is fully
      tracker-agnostic. Ticket-key auto-resolution uses the configured tracker's dev links
-     (Jira today, via `JIRA_EMAIL`/`JIRA_API_TOKEN`); on **Azure Boards** (or when the tracker
+     (Jira today — vc-secrets' Jira token through `$VC_RUN`, else `JIRA_EMAIL`/`JIRA_API_TOKEN`); on **Azure Boards** (or when the tracker
      has no GitHub dev-links) pass the PRs explicitly with `--pr`.
    - **`vc-platform` PRs publish a CONTAINER IMAGE, not a blob zip.** Their body leaves
      `### Artifact URL:` empty and carries `Image tag: ghcr.io/VirtoCommerce/platform:<tag>`
@@ -100,7 +100,7 @@ whose branch differs from its name needs a `BRANCH_MAP` row or a `DEPLOY_BRANCH`
 `test-accounts.local.json` — the `ADMIN` account's password for the env (`envs.<env>.accounts.ADMIN`, else the top-level `ADMIN`). A missing
 password degrades `--verify` to branch-pin-only (`live` reads `?`), it never fails the run.
 
-**`JIRA_EMAIL` belongs in `.env.local`, next to `JIRA_API_TOKEN`** — they are the two halves of one
+**`JIRA_EMAIL` belongs in `.env.local`** (next to `JIRA_API_TOKEN` when the token is not in vc-secrets) — they are the two halves of one
 Basic-auth pair. A committed `.env.<env>` copy pins one teammate's identity against every other
 teammate's token, and Jira answers **404 on a ticket that exists** (not 401), which reads as "bad
 ticket key" rather than "bad auth". Ticket resolution is also non-fatal whenever explicit
@@ -123,10 +123,13 @@ delivery path from the account's *actual* permission on the deploy repo
 - **Neither works → prepare-only**: prints the minimal diff + the GitHub **web-edit URL** to
   hand to DevOps.
 
-**Token routing (important).** Reads use the ambient fine-grained PAT (`GIT_TOKEN`), but that
-token lacks fork/PR rights on `vc-deploy-dev`. **Writes go through `gh` with the keyring
-classic `gho_` token** (`gh` invoked with `GITHUB_TOKEN`/`GH_TOKEN` unset) — the credential the
-rest of this repo uses for VirtoCommerce writes.
+**Token routing (important).** **Reads go through vc-secrets first:** `node "$VC_RUN" gh api <path>` and
+`node "$VC_RUN" jira request --method GET …`, so the PAT stays in the bridge's child (VCST-6402). When there is
+no `$VC_RUN`, or a call through it fails, they fall back to `GIT_TOKEN` / `JIRA_API_TOKEN` from the env
+(`.env.local`), with a one-line warning. Neither ⇒ the run stops before any read. **Writes go through `gh` with
+the keyring classic `gho_` token** (`gh` invoked with `GITHUB_TOKEN`/`GH_TOKEN` unset) — the bridge admits GET
+only, and an env PAT may lack fork/PR rights on `vc-deploy-dev`. The Storybook dispatch uses the env token when
+there is one, else `gh workflow run` on the keyring.
 
 **Minimal diff.** The manifest edit is done as **text surgery** on the raw file (remove the
 `GithubReleases {Id,Version}` block, add a `BlobName`-only AzureBlob entry / swap the theme
