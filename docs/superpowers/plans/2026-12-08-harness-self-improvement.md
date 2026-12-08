@@ -78,6 +78,9 @@ options below are therefore taken. D6 is still open.
 - **Baseline (`--runs 3 --ablation none`):** 12/12, $0.88, 30 s. With the no-skill arm: the
   price-list case is right 3/3 with the skill and 1/3 without; the other three cases are right
   without it too, so they guard against regressions rather than show the skill's value.
+- **E3 (strategy):** 9/9 at `--runs 3`, every run's gate re-derived by its script (`npm run evals`).
+  The case needs a workspace (scaffold) because the skill runs its own scripts — recorded in
+  `harness-requirements.md` §Eval suites.
 
 ## Metrics (baseline in Phase 0, re-read at every phase end)
 
@@ -140,9 +143,13 @@ Stage 4 (Execute) is live by nature and stays out of offline evals; it is observ
 
 - [x] **1.0 (done 2026-12-08)** The mechanism on a small skill: `plugins/vc-fix/skills/qa-risk/evals/` —
   load guard, `--runs 3` baseline 12/12, cost $0.88.
-- [ ] **1.1 E3 Strategy** first — it has the richest deterministic gate and decides everything after it.
-  Three synthetic bundles: a payment diff (fires its floor), a settings-only change (F11), an AC-only
-  ticket with no PR. Wrapper `npm run evals` with the gate-grader.
+- [x] **1.1 E3 Strategy (done 2026-12-08)** — `plugins/vc-test/skills/qa-test-strategy/evals/`: three
+  synthetic bundles (payment diff → F1+F4, settings default → F8+F11 with a `floor:F11` risk row,
+  AC-only with no PR → every AC a risk, no invented file, no F3). A scaffold copies the plugin into the
+  workspace so the skill's scripts run; `npm run evals` re-runs `check-strategy.mjs` there
+  (`post-check.sh`). Baseline `--runs 3`: 9/9 graders, 9/9 post-check, ~$2, ~40 s a run. Seen, not yet
+  graded: one strategy named an agent that does not exist (`qa-api-expert`) — an `llm` or roster
+  grader is the next case for this suite.
 - [ ] **1.2 E5 Triage + verdict** — the last decision before a human reads the result.
 - [ ] **1.3 E2 Context** — one `--raw` replay folder per synthetic ticket, including one with an
   injected instruction in a comment and one in an attachment.

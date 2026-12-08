@@ -50,7 +50,18 @@ remove the entry. Never edit the baseline by hand to make a red check green.
   `claude plugin eval plugins/<plugin>/skills/<skill> --runs 3 --ablation none --trust-plugin --no-publish`.
   With the default ablation the no-skill arm also runs; the load guard then fails there by design,
   so read the skill's contribution from the task graders only.
-- Graders take a JavaScript regex: flags go in `flags:` (`flags: i`), never inline `(?i)`.
+- A skill that runs its own scripts (a gate, a floors table) needs a workspace: the agent may read
+  only the target folder (and never `evals/`), and a script there that imports a sibling skill
+  fails. So the case carries `case.yaml` with `context.scaffold_script`, and the scaffold copies
+  the plugin (minus `evals/`) and the case's fixture into the workspace; the prompt says to run the
+  scripts from that copy. Worked example: `plugins/vc-test/skills/qa-test-strategy/evals/`.
+  Bash inside the sandbox needs `bubblewrap` and `socat` on the machine.
+- A case whose skill has a deterministic gate also carries `post-check.sh`: `npm run evals --
+  <skill-dir>` runs the suite with the scaffold flags, then runs each case's post-check in the kept
+  workspace, so the gate is re-derived from the script, not read off the agent's own "PASS".
+- Graders take a JavaScript regex: flags go in `flags:` (`flags: i`), never inline `(?i)`. A grader
+  on a file the agent wrote uses `target: {source: file, path: <file>}`; check a new grader against
+  a real output AND a mutated one before committing it — a regex that cannot fail is not a grader.
 - Frontmatter lists in block style (`- item`), not `[a, b]`: the plugin frontmatter test rejects
   a value that starts with a YAML indicator.
 - An eval case is committed data owned by this requirement, not a unit test:
