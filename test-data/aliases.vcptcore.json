@@ -1861,5 +1861,45 @@
     "email": "AGENT-TEST-pay-editor@test.virtocommerce.com",
     "role_id": "AGENT-TEST-Payment-Editor",
     "role_name": "AGENT-TEST-Payment-Editor"
+  },
+  "MCP_OPERATOR": {
+    "_inline": true,
+    "platform_id": "6df1d316-d9ec-4675-9868-233b9aba03e1",
+    "user_id": "6df1d316-d9ec-4675-9868-233b9aba03e1",
+    "id": "6df1d316-d9ec-4675-9868-233b9aba03e1",
+    "userName": "AGENT-TEST-mcp-operator@test.virtocommerce.com",
+    "email": "AGENT-TEST-mcp-operator@test.virtocommerce.com",
+    "role_id": "AGENT-TEST-MCP-Operator",
+    "role_name": "AGENT-TEST-MCP-Operator"
+  },
+  "MCP_APPROVER": {
+    "_inline": true,
+    "platform_id": "b4f22589-51fb-4c84-bead-2b8ddb75fec5",
+    "user_id": "b4f22589-51fb-4c84-bead-2b8ddb75fec5",
+    "id": "b4f22589-51fb-4c84-bead-2b8ddb75fec5",
+    "userName": "AGENT-TEST-mcp-approver@test.virtocommerce.com",
+    "email": "AGENT-TEST-mcp-approver@test.virtocommerce.com",
+    "role_id": "AGENT-TEST-MCP-Approver",
+    "role_name": "AGENT-TEST-MCP-Approver"
+  },
+  "MCP_MANAGER": {
+    "_inline": true,
+    "platform_id": "010b2184-e662-4ab4-97d7-585036118242",
+    "user_id": "010b2184-e662-4ab4-97d7-585036118242",
+    "id": "010b2184-e662-4ab4-97d7-585036118242",
+    "userName": "AGENT-TEST-mcp-manager@test.virtocommerce.com",
+    "email": "AGENT-TEST-mcp-manager@test.virtocommerce.com",
+    "role_id": "AGENT-TEST-MCP-Manager",
+    "role_name": "AGENT-TEST-MCP-Manager"
+  },
+  "MCP_NOROLE": {
+    "_inline": true,
+    "platform_id": "6d03b779-a39b-4705-8b3e-cab83e999e24",
+    "user_id": "6d03b779-a39b-4705-8b3e-cab83e999e24",
+    "id": "6d03b779-a39b-4705-8b3e-cab83e999e24",
+    "userName": "AGENT-TEST-mcp-norole@test.virtocommerce.com",
+    "email": "AGENT-TEST-mcp-norole@test.virtocommerce.com",
+    "role_id": null,
+    "role_name": null
   }
 }

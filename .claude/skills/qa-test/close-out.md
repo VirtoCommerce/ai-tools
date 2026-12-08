@@ -4,7 +4,7 @@
 
 The command fixes the order: triage → investigate → reconcile (results are final only after triage) →
 `qa-bug` → teardown → **5-verdict** →
-files → page and comment → 5-status → docs → 5-docs-map → kb → run cost → lifecycle question. This file
+files → page and comment → 5-status → docs → 5-docs-map → kb (never asked) → run cost → lifecycle question. This file
 holds the rules for the steps that are the repo's; reconcile is vc-test's
 ([`reconcile.md`](../../../plugins/vc-test/skills/qa-test-strategy/reconcile.md)), triage is
 `vc-test:qa-triage-results` plus [`triage.md`](triage.md), and 5-status · 5-docs · 5-docs-map are

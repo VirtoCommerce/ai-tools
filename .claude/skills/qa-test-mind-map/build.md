@@ -51,6 +51,7 @@ If you observe anything live yourself, you are also an **Observer** and step 9 a
 9. **Bank what you observed yourself** (skip if you observed nothing live). For each platform behaviour
    you established first-hand: matched ⇒ `kb_confirm`, contradicted ⇒ `kb_dispute`, base held
    nothing ⇒ `kb_capture` (`.claude/knowledge/execution/kb-capture-contract.md`). Public base — nothing client-specific.
+   Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 10. **Stamp** existing cases with `Behavior:<node-id>` only after the map is green, as the single
     writer of each suite (`.claude/rules/regression.md`). Read each candidate row's Steps and
     Assertions first: a Title that names the behaviour is a lead, not a stamp. Reuse `applyCellEdits`
