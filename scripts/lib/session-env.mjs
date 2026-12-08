@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { parse } from 'dotenv';
 import { envSuffix, sessionEnvFile, testEnvChoice } from './resolve-test-env.js';
 import { loadEnv } from './load-env.mjs';
-import { laneDrift, laneSecrets, readLaneManifests } from './browser-secrets.mjs';
+import { laneDrift, laneRoot, laneSecrets, readLaneManifests } from './browser-secrets.mjs';
 import { MASTER_NAME, findEnv, knownEnvs as rootEnvs, lookedIn } from './env-layers.mjs';
 import { STORE_FILE } from './test-accounts.mjs';
 
@@ -84,11 +84,12 @@ export function describeSessionEnv({ ticket } = {}) {
   if (master && !master.found) lines.push(`  ⚠ passwords: ${testEnv} says PASSWORDS=master, but ${STORE_FILE} has no "master" — add it, then ${reconnect}`);
   else if (master) lines.push(`  passwords: type ${MASTER_NAME} in every password field — ${testEnv} uses the master password (PASSWORDS=master)`);
   else lines.push(`  passwords: type NAME${envSuffix(testEnv)} — the lanes hold ${STORE_FILE}'s values for every env`);
-  const manifests = readLaneManifests('.');
+  const lanesAt = laneRoot('.');   // a worktree's lanes run from the main checkout
+  const manifests = readLaneManifests(lanesAt);
   if (!manifests.length) {
     lines.push('  ⚠ lanes: no playwright-* lane started by scripts/lanes/playwright-lane.mjs is running — npm run creds:migrate, then restart Claude Code');
   } else {
-    const current = laneSecrets('.').secrets;
+    const current = laneSecrets(lanesAt).secrets;
     const mine = (n) => (master ? n === MASTER_NAME : n.endsWith(envSuffix(testEnv)));
     const behind = [...new Set(manifests.filter((m) => { const d = laneDrift(m, current); return [...d.stale, ...d.absent].some(mine); }).map((m) => m.lane))];
     if (behind.length) lines.push(`  ⚠ lanes: ${behind.join(', ')} started before ${STORE_FILE} changed for ${testEnv} — ${reconnect}`);

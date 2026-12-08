@@ -231,11 +231,12 @@ Role_1 assigned to User_1",,"1. Login as User_1
 9. Verify the full list and original count are restored","Member type / Created date / Modified date controls render; selecting a Member type filters the grid and updates the count badge; keyword combines with the type filter; 'Clear filters' resets type/date and clearing the keyword restores the full count","[CONSOLE] no AngularJS injection error (e.g. Unknown provider: virtoCommerce.customerModule.predefinedSearchFilters) when opening Contacts or applying filters","Filter selection has no effect on grid/count; AngularJS injection error in console; full list not restored after Clear filters + keyword clear",,"C346120 VCST-5148","ready"
 "CUST-056","Email Verification After Account Creation","Customer > Contact Management > Account","High",,,"Admin logged in to Backend (${BACK_URL}), email service is configured for the test environment",,"1. Navigate to Customer module > Contacts
 2. Click Add to create a new contact
-3. Enter contact details including a valid test email address
-4. Save the contact record
-5. Optionally create a login account for the contact
-6. Verify a verification email is sent to the provided address
-7. Check that the account status reflects pending verification",,,,,"C278785",
+3. Enter contact details including a valid test email address (<contact email>)
+4. [CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the contact record is saved
+5. Save the contact record
+6. Optionally create a login account for the contact
+7. Verify a verification email is sent to the provided address: read the notification records raised for <contact email> (npm run email -- record --to <contact email> --type ConfirmationEmailNotification --after mailAfter): type, recipient and status are not redacted
+8. Check that the account status reflects pending verification",,,,,C278785 | Synced: VCST-7087 (2026-12-02),
 "CUST-057","Contact About Field","Customer > Contact Management > Profile","Low",,,"Admin logged in to Backend (${BACK_URL}), an existing contact record is available",,"1. Navigate to Customer module > Contacts
 2. Open an existing contact record
 3. Locate the About field on the contact profile

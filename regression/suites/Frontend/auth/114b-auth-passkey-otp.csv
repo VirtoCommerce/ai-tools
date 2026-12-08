@@ -23,9 +23,7 @@ State under test: OtpSignIn.Enabled is on, so the default sign-in view is the co
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown (up to 15s)
 [ASSERT] Read the step title and the number of code cells
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer and {""keyword"":""@td(PK_BUYER.email)"",""take"":5,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to @td(PK_BUYER.email) created after T0 appears (SMTP may be off, the message is journaled either way)
-[CAPTURE] code = the 6-digit value inside <strong> in that message body
+[ACT] read the sign-in code for @td(PK_BUYER.email) into code (npm run email -- code --to @td(PK_BUYER.email) --type OtpSignInEmailNotification --after T0): no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code into 'Code'
 [WAIT] the page leaves /sign-in (up to 15s)
 [ASSERT] Read the account button
@@ -53,4 +51,4 @@ State under test: OtpSignIn.Enabled is on, so the default sign-in view is the co
 [NETWORK] no 5xx on /connect/token",The passkey button is missing from the OTP default view; the code sign-in broke after the sign-in refactor; the passkey asks for a code; the OTP setting is not restored,"Switch the virtual authenticator's presence simulation off (WebAuthn.setAutomaticPresenceSimulation false), so that no load-time passkey request signs anybody in again during the cleanup
 Restore OtpSignIn.Enabled of {{STORE_ID}} to otpBefore through the Admin blade and read it back
 Sign in and delete every passkey this case created, sign out
-Remove the virtual authenticator (WebAuthn.removeVirtualAuthenticator, then WebAuthn.disable)","VCST-6121 · Archetype:PARITY · Technique:EP · Behavior:auth.signin.method-choice · Behavior:auth.signin.method-choice.passkey-button · Catches:turning OTP on hides the passkey button, or the shared sign-in refactor breaks code sign-in · Synced: VCST-6121 PRs merged (2026-10-29) · Synced: VCST-6121 live-check fixes (2026-10-29)",Draft
+Remove the virtual authenticator (WebAuthn.removeVirtualAuthenticator, then WebAuthn.disable)","VCST-6121 · Archetype:PARITY · Technique:EP · Behavior:auth.signin.method-choice · Behavior:auth.signin.method-choice.passkey-button · Catches:turning OTP on hides the passkey button, or the shared sign-in refactor breaks code sign-in · Synced: VCST-6121 PRs merged (2026-10-29) · Synced: VCST-6121 live-check fixes (2026-10-29) | Synced: VCST-7087 (2026-12-02)",Draft
