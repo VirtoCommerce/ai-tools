@@ -1126,14 +1126,26 @@
     {
       "id": "b2b.member.block.sibling-session-survives",
       "type": "branch",
-      "name": "A live session in another, unlocked organization keeps working",
+      "name": "With Authorization:EnablePersistentStorageTokenValidation off, a live session in another, unlocked organization keeps working until its access token expires",
       "status": "CONFIRMED",
       "evidence": [
         {
           "class": "OBSERVED",
           "ref": "kb:KB-D1D30720",
-          "note": "already-issued access token keeps working; locked in a sibling org while active in an unlocked one",
-          "date": "2026-11-23"
+          "note": "confirming observations are all from stands with the setting off (vcst before 2026-11-26, a local stand with it unset): the already-issued access token keeps working, only the refresh token is revoked",
+          "date": "2026-11-24"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-module-customer:src/VirtoCommerce.CustomerModule.Data/Handlers/RevokeTokenOrganizationMembershipChangedEventHandler.cs",
+          "note": "a lock, delete or move to a blocking status calls TerminateAllUserSessions(userId): every session of the user, not only the locked org",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-platform:src/VirtoCommerce.Platform.Web/Startup.cs:528",
+          "note": "token-entry and authorization-entry validation (an already-issued access token invalid at once) only when Authorization:EnablePersistentStorageTokenValidation = true",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "state",
@@ -1141,7 +1153,62 @@
       "interfaces": [
         "storefront"
       ],
-      "notes": "Cases B2C-ORG-046, B2C-ORG-053 assert the storefront half."
+      "notes": "Config-gated half of the sibling-lock branch; the other half is b2b.member.block.sibling-session-ends. vcst has the setting on since 2026-11-26 (vc-deploy-dev #7160), so this branch is not reachable there; vcptcore-stable has it unset. KB-D1D30720 disputed 2026-12-08 as config-gated. B2C-ORG-046/053 moved to the other branch (VCST-6235).",
+      "preconditions": [
+        "Authorization:EnablePersistentStorageTokenValidation is false or unset (the platform default)"
+      ]
+    },
+    {
+      "id": "b2b.member.block.sibling-session-ends",
+      "type": "branch",
+      "name": "With Authorization:EnablePersistentStorageTokenValidation on, locking a sibling membership ends the live session in the unlocked organization; a fresh sign-in lands there",
+      "preconditions": [
+        "Authorization:EnablePersistentStorageTokenValidation = true",
+        "buyer signed in, active in an unlocked organization, with a second membership that gets locked"
+      ],
+      "postconditions": [
+        "the next xAPI call answers Unauthorized in errors[] and the storefront redirects to /sign-in, in every tab of the context",
+        "GET /api/platform/security/users/{id}/locked stays locked:false (BL-AUTH-012)",
+        "a fresh password sign-in lands in the unlocked organization; the locked one renders disabled"
+      ],
+      "branch_kind": "state",
+      "technique": "ST",
+      "interfaces": [
+        "storefront",
+        "rest"
+      ],
+      "oracle_refs": [
+        "BL-AUTH-012"
+      ],
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911",
+          "note": "vcst, theme 2.64.0-pr-2701-be3f, Customer 3.1037.0: B2C-ORG-046/053/068 3 of 3 redirected to /sign-in after the sibling lock",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-D1D30720",
+          "note": "the contested observations: vcptcore_regression 2026-11-09, vcptcore_qa 2026-11-10/11, vcst 2026-12-08, all with the setting on",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-module-customer:src/VirtoCommerce.CustomerModule.Data/Handlers/RevokeTokenOrganizationMembershipChangedEventHandler.cs",
+          "note": "a lock, delete or move to a blocking status calls TerminateAllUserSessions(userId): every session of the user, not only the locked org",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-platform:src/VirtoCommerce.Platform.Web/Startup.cs:528",
+          "note": "token-entry and authorization-entry validation (an already-issued access token invalid at once) only when Authorization:EnablePersistentStorageTokenValidation = true",
+          "date": "2026-12-08"
+        }
+      ],
+      "last_verified": "2026-12-08",
+      "notes": "By design, decided with the QA owner on VCST-6235; root cause: reports/tickets/Sprint26-24/VCST-6235/vcst/evidence-20261208T1909Z-sibling-lock/root-cause.md. The storefront signs the buyer out with no message: a UX question, not asserted as correct."
     },
     {
       "id": "b2b.member.block.admin-two-step-expiry",
@@ -3525,6 +3592,16 @@
       "from": "b2b.member.block",
       "to": "b2b.member.block.sibling-session-survives",
       "type": "branches_to"
+    },
+    {
+      "from": "b2b.member.block",
+      "to": "b2b.member.block.sibling-session-ends",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.member.block.sibling-session-ends",
+      "to": "b2b.access.membership-write-ends-sessions",
+      "type": "depends_on"
     },
     {
       "from": "b2b.member.block",
