@@ -52,6 +52,11 @@ branch instead of `main`. It becomes the trusted pin `ref` of `vc-init-loadtest-
 (the verdict says "run from <branch>, not main"); `/loadtest-script` still needs `main`. Use it only when the
 operator asks for it, say so in the summary, and re-apply without `--ref` once the harness PR is merged.
 
+`--shim <path>` (test mode, with `golden-secret` too) makes the tasks start that vc-init bridge instead of the
+installed shim — `<ai-tools checkout>/plugins/vc-init/bridge/run.mjs` while vc-init 0.12.0 is not released. The
+session then needs `VC_RUN` set to the same file. Whatever that file holds when a tool runs is what receives the
+tokens, so only on the operator's request, on their own checkout; re-apply without `--shim` after the release.
+
 It writes the `loadtest` block (harness path, env, Jira project) through vc-init's `profile-set.mjs`, and the
 tasks `vc-init-loadtest-dispatch`, `vc-init-loadtest`, `vc-init-loadtest-publish` with their `--pin` args through
 vc-init's `write-secrets-decl.mjs --loadtest`. Relay its `operatorSteps` exactly — the operator runs them **in a

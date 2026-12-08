@@ -4,6 +4,8 @@
 //   node init.mjs propose                       what the pins and the profile block would be, read from the clone
 //   node init.mjs apply --repo <owner/name> --run-workflow <f.yml> --export-workflow <f.yml> --host <stand host>
 //                       [--ref <branch>]   test mode: runs dispatch from this harness branch, not main (never official)
+//                       [--shim <path>]    test mode: the vc-init bridge the tasks start (default: the installed shim) —
+//                                          e.g. <ai-tools checkout>/plugins/vc-init/bridge/run.mjs before vc-init is released
 //                       --jira-project <KEY> [--env <name>]
 //                       writes the profile block through vc-init's profile-set.mjs and the three vc-secrets tasks
 //                       through vc-init's write-secrets-decl.mjs --loadtest (the operator confirmed the values first)
@@ -96,7 +98,8 @@ async function apply(f) {
   const set = spawnSync(node, [join(vcInit, "skills", "project-init", "profile-set.mjs"), "--merge", `loadtest=${JSON.stringify(block)}`], { cwd: root, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: root } });
   if (set.status !== 0) throw new Stop(`profile-set refused: ${set.stdout || set.stderr}`, set.status === 2 ? 2 : 1);
   const pins = { repo: f.repo, workflows: { run: f.runWorkflow, "export-es": f.exportWorkflow }, host: f.host, ...(baseRef ? { ref: baseRef } : {}) };
-  const decl = spawnSync(node, [join(vcInit, "skills", "project-init", "write-secrets-decl.mjs"), "--from-profile", "--loadtest", JSON.stringify(pins)], { cwd: root, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: root } });
+  const shimArgs = f.shim ? ["--shim", f.shim] : [];
+  const decl = spawnSync(node, [join(vcInit, "skills", "project-init", "write-secrets-decl.mjs"), "--from-profile", "--loadtest", JSON.stringify(pins), ...shimArgs], { cwd: root, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: root } });
   if (decl.status !== 0) throw new Stop(`write-secrets-decl refused: ${decl.stderr || decl.stdout}`);
   const report = JSON.parse(decl.stdout);
   emit({
@@ -110,16 +113,17 @@ async function apply(f) {
       "in a terminal: node \"$VC_SECRETS\" set loadtest-account-password (the JmeterAccount pool's password)",
       report.trustNeeded ? `in a terminal: node "$VC_SECRETS" trust   (it prints the tasks with their --pin args: check repo, workflows and host${baseRef ? `, and ref=${baseRef} — TEST MODE` : ""})` : null,
     ].filter(Boolean),
+    shim: f.shim ? `TEST MODE: the tasks start ${f.shim}, not the installed shim — whatever that file is when a tool runs is what gets the tokens; re-apply without --shim once vc-init is released` : null,
     testMode: baseRef ? `runs dispatch from ${baseRef}, not main: never official, out of the trend; /loadtest-script needs main. Re-apply without --ref once the harness PR is merged.` : null,
     warnings: (decl.stderr || "").split("\n").filter((l) => l.includes("vc-loadtest")),
   });
 }
 
 /** Bind loadtest-golden-password to vc-init-loadtest once the golden ZIP exists (decision D-004). */
-async function goldenSecret() {
+async function goldenSecret(f = {}) {
   const root = outputRoot();
   const vcInit = vcInitRoot(root);
-  const decl = spawnSync(process.execPath, [join(vcInit, "skills", "project-init", "write-secrets-decl.mjs"), "--from-profile", "--loadtest-golden", "on"], { cwd: root, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: root } });
+  const decl = spawnSync(process.execPath, [join(vcInit, "skills", "project-init", "write-secrets-decl.mjs"), "--from-profile", "--loadtest-golden", "on", ...(f.shim ? ["--shim", f.shim] : [])], { cwd: root, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: root } });
   if (decl.status !== 0) throw new Stop(`write-secrets-decl refused: ${decl.stderr || decl.stdout}`);
   const report = JSON.parse(decl.stdout);
   emit({
@@ -174,6 +178,6 @@ cli(async () => {
   if (cmd === "propose") return propose();
   if (cmd === "apply") return apply(flags);
   if (cmd === "check") return check();
-  if (cmd === "golden-secret") return goldenSecret();
+  if (cmd === "golden-secret") return goldenSecret(flags);
   throw new Stop("usage: init.mjs <propose|apply|golden-secret|check> …", 3);
 });
