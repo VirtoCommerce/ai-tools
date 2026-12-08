@@ -1,12 +1,19 @@
 ---
 name: qa-risk-severity-cosmetic
-tags: [qa-risk, severity, offline]
+tags:
+  - qa-risk
+  - severity
+  - offline
 runs: 3
 max_turns: 8
-allowed_tools: [Read, Glob, Grep, Skill]
+allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Skill
 ---
 
-/vc-fix:qa-risk Classify this defect's Severity and Priority using the plugin's risk framework.
+/qa-risk Classify this defect's Severity and Priority using the skill's risk framework.
 
 Defect: On a tablet viewport, the Add to cart button on the product tile is misaligned by 3px relative to the price; it works normally.
 

@@ -36,14 +36,23 @@ remove the entry. Never edit the baseline by hand to make a red check green.
 
 ## Eval suites (HR-05)
 
-- Where: `plugins/<plugin>/evals/<case>/prompt.md` + `graders/*.md`; results go to a `results/`
-  folder, which is gitignored.
+- Where: `plugins/<plugin>/skills/<skill>/evals/<case>/prompt.md` + `graders/*.md` — the suite of
+  ONE skill, evaluated with the skill folder as the target. Not `plugins/<plugin>/evals/`: the eval
+  sandbox loads the plugin without its dependencies, and `vc-secrets` is `defaultEnabled: false`, so
+  `vc-fix` → `vc-init` → `vc-secrets` never loads there and every case would run with no plugin at
+  all (seen 2026-12-08: the cases still passed, by luck). Results go to `results/` (gitignored).
 - What a case is: one offline task with a decidable answer — a recorded ticket, a fixture
   profile, a scrubbed telemetry file. No live stand, tracker or browser. Deterministic graders
-  (`regex`, `tool_used`, `tool_order`, `file_exists`) before `llm` graders.
-- Run: `claude plugin eval plugins/<plugin> --trust-plugin --no-publish` (add `--runs 1` for a
-  quick check, `--max-cost-usd` for a ceiling). The run includes a no-plugin baseline arm, so the
-  report shows what the plugin adds.
+  (`regex`, `file_exists`, `tool_order`) before `llm` graders. **Every case carries a load guard**
+  — a `regex` grader with `match: not_contains` on the "not installed" phrasing — because a skill
+  that failed to load still produces a plausible answer.
+- Run (regression, before and after a prompt edit):
+  `claude plugin eval plugins/<plugin>/skills/<skill> --runs 3 --ablation none --trust-plugin --no-publish`.
+  With the default ablation the no-skill arm also runs; the load guard then fails there by design,
+  so read the skill's contribution from the task graders only.
+- Graders take a JavaScript regex: flags go in `flags:` (`flags: i`), never inline `(?i)`.
+- Frontmatter lists in block style (`- item`), not `[a, b]`: the plugin frontmatter test rejects
+  a value that starts with a YAML indicator.
 - An eval case is committed data owned by this requirement, not a unit test:
   [`../execution/when-to-write-a-test.md`](../execution/when-to-write-a-test.md) §RULE 1.
 - Nothing client-specific in a case: the repo is public.

@@ -17,6 +17,7 @@
  *
  * Exit codes: 0 conformant or only known gaps · 1 a new gap · 2 refused (baseline growth, bad config).
  */
+import "../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lose its tail to process.exit()
 import { readFileSync, existsSync, readdirSync, writeFileSync, statSync } from "node:fs";
 import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -102,8 +103,13 @@ const record = (id, title, gaps, extra = {}) => results.push({ id, title, gaps, 
   for (const d of pluginDirs) {
     const skills = exists(`plugins/${d}/skills`) && readdirSync(join(ROOT, "plugins", d, "skills")).length > 0;
     if (!skills) continue;
-    const ev = join(ROOT, "plugins", d, "evals");
-    const cases = existsSync(ev) ? readdirSync(ev).filter((c) => c !== "results" && existsSync(join(ev, c, "prompt.md"))) : [];
+    // A suite lives at plugins/<p>/evals/ or, for a skill evaluated on its own, plugins/<p>/skills/<s>/evals/.
+    const casesIn = (ev) => (existsSync(ev) ? readdirSync(ev).filter((c) => c !== "results" && existsSync(join(ev, c, "prompt.md"))) : []);
+    const skillsDir = join(ROOT, "plugins", d, "skills");
+    const cases = [
+      ...casesIn(join(ROOT, "plugins", d, "evals")),
+      ...readdirSync(skillsDir).flatMap((s) => casesIn(join(skillsDir, s, "evals"))),
+    ];
     if (cases.length === 0) gaps.push(`no-evals:plugins/${d}`);
   }
   record("HR-05", "Every plugin with skills has a behavioural eval suite", gaps);

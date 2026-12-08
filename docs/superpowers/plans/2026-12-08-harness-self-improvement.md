@@ -68,10 +68,16 @@ options below are therefore taken. D6 is still open.
 
 - **Done (2026-12-08):** the requirements (`.claude/knowledge/agents/harness-requirements.md`,
   HR-01…HR-10) and their sensor `npm run harness:check` in `gates.yml`, with a shrink-only
-  baseline (8 known gaps); Phase 1.1 in a first form — `plugins/vc-fix/evals/` with four offline
-  `qa-risk` severity cases; Phase 3.3 (mirror gate). First eval run (`--runs 1`): 4/4 pass, the
-  no-plugin baseline 3/4 (Δ +0.25: without the plugin's framework the price-list case was
-  misclassified), $0.23, 37 s. A `--runs 3` baseline is still to be recorded.
+  baseline (8 known gaps); Phase 3.3 (mirror gate); Phase 1.1 in a first form —
+  `plugins/vc-fix/skills/qa-risk/evals/`, four offline severity cases with a load guard.
+- **Eval finding:** the first suite sat at `plugins/vc-fix/evals/` and passed 4/4 with the plugin
+  **never loaded** — the sandbox drops `vc-fix` because its dependency chain ends in
+  `vc-secrets` (`defaultEnabled: false`). Suites therefore target one skill folder, and every
+  case has a load guard. Worth raising with the eval tool's owners (`/feedback`): a way to enable
+  a dependency in the eval sandbox.
+- **Baseline (`--runs 3 --ablation none`):** 12/12, $0.88, 30 s. With the no-skill arm: the
+  price-list case is right 3/3 with the skill and 1/3 without; the other three cases are right
+  without it too, so they guard against regressions rather than show the skill's value.
 
 ## Metrics (baseline in Phase 0, re-read at every phase end)
 
@@ -97,11 +103,11 @@ options below are therefore taken. D6 is still open.
 
 ## Phase 1 — The missing link: behavioural evals (the priority)
 
-Tool: `claude plugin eval` (cases in `<plugin>/evals/<case>/prompt.md`, graders `regex` /
+Tool: `claude plugin eval` (cases in `<plugin>/skills/<skill>/evals/<case>/prompt.md` — see `harness-requirements.md` §Eval suites for why not `<plugin>/evals/`; graders `regex` /
 `tool_used` / `tool_order` / `file_exists` / `llm` / `baseline`, `--json` → `aggregate-result.json`,
 exit 0 at threshold). Confirm flags with `claude plugin eval --help` on the team's build first.
 
-- [x] **1.1a First suite (done 2026-12-08):** `plugins/vc-fix/evals/qa-risk-severity-*` — the mechanism, cost and baseline arm are proven.
+- [x] **1.1a First suite (done 2026-12-08):** `plugins/vc-fix/skills/qa-risk/evals/qa-risk-severity-*` — mechanism, cost, load guard and a 3-run baseline.
 - [ ] **1.1 Spike on a plugin skill with a deterministic answer:** `vc-fix` `qa-fix-routing` —
   fixture `project-profile.json` + a bug description → expected repo, kind and tracker. 3–5 cases,
   graders `regex` + `tool_order`. Outcome: the suite shape, cost per run, flakiness at `runs: 3`.

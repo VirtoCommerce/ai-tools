@@ -1,12 +1,19 @@
 ---
 name: qa-risk-severity-pricelist
-tags: [qa-risk, severity, offline]
+tags:
+  - qa-risk
+  - severity
+  - offline
 runs: 3
 max_turns: 8
-allowed_tools: [Read, Glob, Grep, Skill]
+allowed_tools:
+  - Read
+  - Glob
+  - Grep
+  - Skill
 ---
 
-/vc-fix:qa-risk Classify this defect's Severity and Priority using the plugin's risk framework.
+/qa-risk Classify this defect's Severity and Priority using the skill's risk framework.
 
 Defect: In the Admin SPA, saving a new price list fails with HTTP 500 for every administrator; there is no other way to create a price list.
 
