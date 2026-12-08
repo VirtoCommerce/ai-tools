@@ -72,6 +72,8 @@ live counts; they are never transcribed here — `CLAUDE.md` §Where the rules l
 | **Create Postman collections** | `/qa-postman create <purpose> \| env <profile> \| verify <collection>` | Skill |
 | **Document a tested ticket** (What's new · How to set it up · How it works, one Jira comment, a Motion film) | `/qa-docs <TICKET> [--video]` · `/qa-docs release --sprint <S> \| --version <V>` | Skill |
 | **Show a sprint's key stories** — release notes, a Slides deck (editable in PowerPoint) and/or a short film, from real stand frames | `/qa-docs <sprint> [--notes] [--slides] [--film]` | Skill |
+| **Bring a ticket's change into the docs site** — every vc-docs page it touches, house style, numbered screenshots, PRs into `main` and each Stable branch its hotfix reached | `/qa-docs-site <TICKET> [--dry-run] [--no-stable]` | Skill |
+| **Monthly release-notes post** — draft "Virto's Release Notes \| <Month>" from the month's GitHub releases; after it is published, the vc-docs PR adding its link | `/qa-monthly-release-notes <YYYY-MM>` · `link <YYYY-MM> <forum-url>` | Skill |
 | **Look up VC documentation** | VirtoOZ connector — `knowledge/execution/doc-sources.md` | Knowledge |
 
 > `/qa-sync-tests` was **removed** — the command file is deleted and there is no redirect or alias.
