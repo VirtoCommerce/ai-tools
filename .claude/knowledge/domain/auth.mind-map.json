@@ -4,7 +4,7 @@
   "domain_slug": "auth",
   "domain_map_rev": 4,
   "generated": "2026-10-21",
-  "amended": "2026-12-02",
+  "amended": "2026-12-08",
   "metadata": {
     "scope": "Storefront and Admin sign-in (password, emailed code, MFA second factor, passkeys, external IdP, punchout as a method), organization resolution at sign-in, lockout, Admin entry restriction, API challenge, impersonation, managing one's own sign-in methods (passkey keys, password), sign-out and session termination, password reset, sign-in log. Registration, password policy and org membership mechanics are out, as in the domain map.",
     "built_from": "auth.md rev 2 (§1-§6), BL-AUTH-001..017 (bl:extract --domain auth), suites 031/032/033/082/101/104/105 titles + References + Automation_Status, test models VCST-5748-2026-09-29 and VCST-6132-2026-10-20 Part 0, scripts/seed-data/auth/otp-signin-specs.mjs header, vc-module-mfa#1 / vc-module-otp#3 / vc-frontend#2570 as read for the domain map · UPDATE 2026-10-28 from auth.md rev 3 (Changed since rev 2, §1 links 1-9, §2, §3 D5-D25, §5 G10-G28), suites 110/111 Automated rows with their promoting runs (REG-2026-10-26-1422/1503/1652/1715/1726, all vcst), VCST-5904 round 1 verdict + round 2 checklist/summary + BUG VCST-6506, VCST-6121 vcptcore test-model.md (incl. 3x amendments) + exploratory/SBTM-VCST-6121-2026-10-28.md (run in progress) · UPDATE 2026-11-04 from auth.md rev 4 (Changed since rev 3, §1 links 10-13, §2, §3 D26-D36, §5 G29-G41), VCST-6597 description + comments 112561/112608/112620, vc-module-mfa#3 at 1a0f481 (README.md, MfaRequirementService.cs, MfaSelfService.cs), vc-frontend#2622 as read for the domain map; vcst runs MFA 3.1002.0-pr-3-1a0f with global MFA off and no store in AdminManaged/CustomerChoice, so every write path is UNVERIFIED · UPDATE 2026-12-02 for VCST-7072: auth.lockout.temporary.basic-auth from the ticket, vc-platform#3180, kb KB-4546D567 and suite 049 API-057 (REG-2026-12-02-1641-R4, vcptcore_qa1)",
@@ -4880,6 +4880,38 @@
     {
       "type": "branch",
       "maturity": "new",
+      "id": "auth.mfa-mode.read.is-lockout-enabled",
+      "name": "mfaSettings says whether the account can use the emailed code at all (isLockoutEnabled), separately from what the caller may change",
+      "description": "VCST-6985. MfaSettings.isLockoutEnabled is a non-null boolean in both the user and the organization scope: true for an account with lockout on, false when lockout is disabled, which is the account the MFA module refuses at sign-in with lockout_disabled. It is a fact about the account, not a permission: canChangeUserMode / canChangeOrganizationMode stay their own fields.",
+      "chain_link": "11",
+      "branch_kind": "state",
+      "technique": "EP",
+      "status": "CONFIRMED",
+      "interfaces": [
+        "graphql"
+      ],
+      "requires": [
+        "data.auth.session.signed-in"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "vc-module-mfa#9",
+          "note": "MfaSettingsType.isLockoutEnabled",
+          "date": "2026-12-03"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "KB-EF629135",
+          "note": "vcst, MFA 3.1008.0-pr-13-2fa0, CustomerChoice: customer, org maintainer (user + org scope) and member (org scope) all read isLockoutEnabled true with no errors[] (MFA-082, REG-2026-12-03-1651)",
+          "date": "2026-12-03"
+        }
+      ],
+      "notes": "Only the true half is observed live: the stand cannot hold a lockout-disabled account, so the false half rests on the ticket and the module PR."
+    },
+    {
+      "type": "branch",
+      "maturity": "new",
       "id": "auth.mfa-mode.widget-gate",
       "name": "The storefront shows the MFA widgets only when the deployed MFA module has the mfa schema and the store lets the user see them",
       "description": "client-app/modules/mfa registers nothing unless useModules() lists VirtoCommerce.MFA at a version with the schema (3.1000.2+ on the hotfix line, 3.1002.0+); then the Account › Security widget appears when the store is AdminManaged / CustomerChoice or the code is required, and the Company › Info widget only with xapi:my_organization:mfa:manage.",
@@ -4905,6 +4937,38 @@
         }
       ],
       "notes": "domain-map:auth@rev4 §3 D29: on an older module (vcst before the deploy settled, vcptcore 3.1000.1) the new theme is a silent no-op; needs XAPI.Security.ReturnModuleVersion. D28: no stock organization role holds the permission, so the company widget is unreachable on vcst — an open PO question."
+    },
+    {
+      "type": "branch",
+      "maturity": "new",
+      "id": "auth.mfa-mode.lockout-disabled-hint",
+      "name": "For a lockout-disabled account the storefront MFA widgets drop the switch and say why, and never promise a sign-in code",
+      "description": "VCST-6985 AC-2. When mfaSettings answers isLockoutEnabled false, Account › Security and Company › Info show \"Two-factor authentication isn't available for your account, so you can't change it here. Contact your administrator.\" instead of Turn on / Turn off, and no status line says a code is sent every time the user signs in. Only an explicit false does this: an absent value keeps the switch.",
+      "chain_link": "11",
+      "branch_kind": "state",
+      "technique": "DT",
+      "status": "UNVERIFIED",
+      "interfaces": [
+        "storefront"
+      ],
+      "requires": [
+        "data.auth.session.signed-in"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-6985",
+          "note": "AC-2; storefront change vc-frontend#2692",
+          "date": "2026-12-03"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "KB-204C83EA",
+          "note": "live control only: a lockout-enabled customer sees the switch and no lockout sentence (vcst, theme 2.64.0-pr-2692)",
+          "date": "2026-12-03"
+        }
+      ],
+      "notes": "The lockout-disabled side is seen only through a rewritten GetMfaSettings answer (MFASF-024..028): a real lockout-disabled account cannot be held on vcst. Own mode Off and the company widget behave as described (MFASF-025, MFASF-026); with own mode On, or MFA required by the administrator or the company, the status line still promises a sign-in code (VCST-6985 To-fix; MFASF-024 and MFASF-028 stay Draft until it is fixed)."
     },
     {
       "type": "branch",
@@ -6400,6 +6464,16 @@
     {
       "from": "auth.mfa-mode",
       "to": "auth.mfa-mode.widget-gate",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.mfa-mode",
+      "to": "auth.mfa-mode.read.is-lockout-enabled",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.mfa-mode",
+      "to": "auth.mfa-mode.lockout-disabled-hint",
       "type": "branches_to"
     },
     {
