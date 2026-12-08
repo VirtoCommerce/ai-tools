@@ -109,6 +109,7 @@ events fired.
    `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (CLI:
    `npm run kb -- capture`). Anchor = the route or request, never a label; contract:
    `.claude/knowledge/execution/kb-capture-contract.md`. Public base. List the ids in your output.
+   Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 6. **Tear down (MANDATORY)** — in the Admin SPA delete the orgs, contacts and accounts you created; verify;
    report anything you could not remove.
 7. **Report** in the sign-off format, with the kb ids and the evidence references.

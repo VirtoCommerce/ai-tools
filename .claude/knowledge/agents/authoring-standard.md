@@ -126,7 +126,9 @@ Mechanic, ask one question: *does its output state how the platform behaves?* If
    
    Door, fields, anchor forms and where each value comes from:
    [`../execution/kb-capture-contract.md`](../execution/kb-capture-contract.md). MCP first, as for
-   the read step. Never capture a second copy of something the base already holds.
+   the read step. Never capture a second copy of something the base already holds. The step is
+   never a question to the operator, and a write that does not land reaches them as a `⚠ kb` line
+   (same file, §Not written); a component's step cites that section, never restates it.
    **The write step also covers what the run noticed on the side**, not only what its verdicts
    state: a case that PASSes can still show something new about the platform. The bar is one
    question — *would the next run otherwise have to find this out again?*
@@ -174,6 +176,7 @@ N. **Bank what the run established** — for each platform behaviour your output
    `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (CLI:
    `npm run kb -- capture`). Anchor = the route or request, never a label; contract:
    `.claude/knowledge/execution/kb-capture-contract.md`. Public base. List the ids in your output.
+   Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 ```
 
 The dispatch-brief line lives in [`agent-dispatch.md`](../../templates/agent-dispatch.md)

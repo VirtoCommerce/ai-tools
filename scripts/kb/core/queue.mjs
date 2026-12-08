@@ -731,9 +731,11 @@ export function readPushStatus(env = process.env) {
  * two sessions recording at once lose at most what lands in that microsecond -- not the denial one of
  * them recorded while the other was awaiting a mkdir.
  */
-function writePushStatus(env, status) {
+function writePushStatus(env, status) { writeJsonWhole(env, pushStatusPath(env), status); }
+
+/** One JSON file in the queue dir, replaced whole (temp + rename) -- `last-push.json` and `notices.json`. */
+function writeJsonWhole(env, path, status) {
   mkdirSync(queueDir(env), { recursive: true });
-  const path = pushStatusPath(env);
   const tmp = `${path}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(status, null, 2), 'utf8');
   // Windows refuses a rename over a file another process holds open (a reader, antivirus, the indexer):
@@ -783,6 +785,8 @@ export async function recordPush(r, { env = process.env, at = new Date() } = {})
       ...(rateUntil ? { rateLimitedUntil: rateUntil } : {}),
     };
     writePushStatus(env, next);
+    // A landed push makes the next block news again: the "not published" notices are forgotten.
+    if (row.state === 'pushed') { try { unlinkSync(noticesPath(env)); } catch { /* none told yet */ } }
   } catch { /* the status is a report, never a reason a push fails */ }
 }
 
@@ -823,9 +827,12 @@ export function liveRateHold(until, now = Date.now()) {
   return Number.isFinite(t) && t > now && t - now <= RATE_HOLD_MAX_MS ? until : null;
 }
 
+/** The half of every "not published" notice that says nothing is lost (`accessWhy`, `publishBlock` in via-secrets.mjs). */
+export const keptOnMachine = (env = process.env) => `your kb writes are kept on this machine (${queueDir(env)}) and are published by the first push whose token can write`;
+
 /** What the operator is told, once: what happened, that nothing is lost, and what to ask for. */
 export function accessWhy(code, env = process.env) {
-  const kept = `your kb writes are kept on this machine (${queueDir(env)}) and are published by the first push whose token can write`;
+  const kept = keptOnMachine(env);
   if (code === 'bad-credentials') {
     return `kb: the GitHub token was rejected (expired, revoked or mistyped) — ${kept}. Renew KB_GITHUB_TOKEN / GITHUB_TOKEN (docs/onboarding.md §Required MCP Servers, "A token that can read but not write").`;
   }
@@ -846,6 +853,54 @@ export function claimDeniedNotice(env = process.env) {
     writePushStatus(env, { ...status, deniedNotified: key });
     return d;
   } catch { return null; }
+}
+
+/**
+ * THE OPERATOR SEES A WRITE THAT CANNOT BE PUBLISHED (kb-capture-contract.md §Not written). One notice per
+ * block kind per session: true the first time `code` is claimed for `session`, false after -- and false
+ * when the status cannot be written, so a broken disk costs the notice, never a repeat on every turn.
+ */
+export function claimBlockNotice(env = process.env, session = sessionId(env), code = '') {
+  try {
+    // ITS OWN FILE, not `last-push.json` (PR #749 review): a push rewrites that file whole from what it
+    // read before its network round trip, so a mark claimed in between was lost and told again. Only
+    // `recordPush` touches this one, and only to delete it when a push lands.
+    let told = {};
+    try { told = JSON.parse(readFileSync(noticesPath(env), 'utf8')) ?? {}; } catch { /* none told yet */ }
+    if (typeof told !== 'object' || Array.isArray(told)) told = {};
+    // A LIST of sessions per code, not one: the queue is per machine, and two sessions running at once
+    // would otherwise take the mark from each other and both be told on every turn. The last few only.
+    const seen = (Array.isArray(told[code]) ? told[code] : [told[code]]).filter((s) => typeof s === 'string');
+    if (seen.includes(session)) return false;
+    writeJsonWhole(env, noticesPath(env), { ...told, [code]: [...seen, session].slice(-BLOCK_NOTICE_SESSIONS) });
+    return true;
+  } catch { return false; }
+}
+
+/** Which sessions were told which "not published" reason (`claimBlockNotice`); deleted by a landed push. */
+export const noticesPath = (env = process.env) => join(queueDir(env), 'notices.json');
+
+/** How many sessions per block kind remember being told -- more than ever run at once on one machine. */
+const BLOCK_NOTICE_SESSIONS = 32;
+
+/**
+ * How many kb WRITES (a capture, confirm or dispute with its payload) wait in every queue file on this
+ * machine. Log lines are not counted: they wait by design (`linesWouldGo`), a write that waits is news.
+ */
+export function pendingWrites(env = process.env) {
+  let n = 0;
+  let names = [];
+  try { names = readdirSync(queueDir(env)); } catch { return 0; }
+  for (const name of names) {
+    if (!name.endsWith('.jsonl')) continue;
+    let text = '';
+    try { text = readFileSync(join(queueDir(env), name), 'utf8'); } catch { continue; }
+    for (const raw of text.split('\n')) {
+      if (!raw.trim()) continue;
+      try { const l = JSON.parse(raw); if (MUTATIONS.includes(l?.kind) && l.payload) n += 1; } catch { /* torn */ }
+    }
+  }
+  return n;
 }
 
 /**
