@@ -1,5 +1,10 @@
 # `vc-loadtest`: load testing as an ai-tools plugin
 
+> **Revised 2026-12-08 after the first live bring-up: the cycle is autonomous.** The sprint runs on its own branch,
+> the script follows the application without asking a person, the report lives next to the script, and a valid run
+> merges into `main` by a machine gate. The new rules are §3a (the sprint branch), §4.1a (what the script never adapts to)
+> and §6.1a (comparing user actions, epochs); the sections they replace are marked "superseded 2026-12-08".
+>
 > **Status: approved for implementation (2026-12-03).** Owner — Danil Bayushev,
 > idea co-author — Elena Kutasina. Epic [VCST-6057](https://virtocommerce.atlassian.net/browse/VCST-6057).
 > Decisions marked **[decided]** were made by the owner in conversations on 2026-12-02 and 2026-12-03;
@@ -36,7 +41,7 @@ Post-MVP. The Post-MVP blocks are independent and are taken by priority.
 | Stage | MVP | Post-MVP |
 |---|---|---|
 | Settings file | filled in by hand: VU groups, shares, thresholds, environment | a questionnaire for the client; suggested figures from statistics, if access is granted |
-| Script update | the agent walks the VU groups' scenarios in the browser, compares the requests with the script, opens a PR | a new VU group from a text description; a script from scratch for a client |
+| Script update | the agent walks the VU groups' scenarios in the browser, compares the requests with the script, fixes it on the sprint branch and debugs it until the smoke run passes, with no question to a person (§3a) | a new VU group from a text description; a script from scratch for a client |
 | Environment preparation | one command: readiness check (version, accounts, index, stock, orders), cleanup of the previous run's orders, clearing the pool's carts, stock restored from the golden Inventory ZIP (restock to target until that ZIP exists), product reindex, GO / NO-GO summary | an exact rollback via a DB copy where DB access exists; environment preparation on client projects |
 | Launch | launching the workflow in GitHub Actions, monitoring, recording in the history; profiles `smoke` and `sprint-closed` | profiles `sprint-open`, `stress`, `soak`, `spike`; CI templates for clients (GitHub Actions, Azure DevOps) |
 | Report | verdict by thresholds, delta to past runs of the same profile, errors by signature, a comment on the sprint task | App Insights data; accounting for run-to-run variance; history at the client |
@@ -45,7 +50,7 @@ Post-MVP. The Post-MVP blocks are independent and are taken by priority.
 
 | Operation | Today | With the MVP | What the time goes to with the MVP |
 |---|---|---|---|
-| Script update | 1–8 h | ≈0.5 h | review of the agent's PR |
+| Script update | 1–8 h | ≈0 h | nothing: the changes and the findings are read in the report (§3a) |
 | Environment preparation | 0.5–1 h | ≈5 min | running the command and reading the summary |
 | Launching the run | ≈0.5 h, up to 2.5 h on failures | ≈5 min | launch and summary |
 | Evaluation and report | 1–1.5 h | ≈0.5 h | reading the report |
@@ -136,8 +141,8 @@ is assembled from three artifacts:
 
 In the MVP there is no telemetry, and `model.json` is filled in by hand. There is no generator of the script from the model in the MVP:
 the harness itself reads `model.json` (groups, shares, profiles, thresholds) instead of the `LOAD` constants in
-`k6.config.js`, so there is one source. The script (documents and request classes) is changed by a PR after
-the script check (§4.1).
+`k6.config.js`, so there is one source. The script (documents and request classes) is changed on the sprint branch after
+the script check (§4.1, §3a).
 
 ### 2.4 Where things live and how the plugin gets access **[decided 2026-12-03]**
 
@@ -148,7 +153,7 @@ the script check (§4.1).
 | Run file format | a `schemaVersion` field in `run.json` and `summary.json`; the report does not judge an unknown version and names it | the harness and the plugin are versioned separately |
 | Local binding (path to the harness, Jira project) | the `loadtest` block in `project-profile.json` | the profile is local and in `.gitignore`; it is not part of the comparison key; no security pins live here (below) |
 | Claude's working folder | the harness clone (`outputRoot()` = it); `project-profile.json`, `.env.*`, `.mcp.json`, `test-accounts.local.json`, `config/` (lane configs from `/project-init`), `test-results/`, `.vc-loadtest/` — in the harness's `.gitignore` | the script, `model.json` and the run folders are at hand without a separate clone |
-| Run folders (history) | the harness's `loadtest-history` branch, one folder per run | **[decided 2026-12-03]** (§10, question 5). Only the JSON files go there; `report.html` stays a Jira attachment, because the private harness repository is already about 1.4 GB. The plugin reads the history through one module, so the location can change without rework |
+| Run folders (history) | `K6_Platform/load-tests/reports/<sprint>/` on `main`, next to the script; the sprint branch brings the folder in with its merge (§3a) | **[decided 2026-12-08, supersedes the `loadtest-history` branch]**. The JSON files, `report.md` and the plugin's own `report.html` are committed (tens of KB); the k6 dashboard export and the raw k6 output stay CI artifacts, because the private harness repository is already about 1.4 GB. A run that never merges is not history. The plugin reads the history through one module, so the location changed without rework |
 
 **The `vc-init` change (one, as a separate PR and a tagged `vc-init` release, `docs/release-process.md`).**
 The bridge's shared allowlist is not widened: `gh workflow run` in it would allow launching any workflow in any
@@ -174,10 +179,11 @@ of the profile (which `vc-init` adds to `MERGEABLE` in `profile-set.mjs` in the 
 values that are not security-relevant. The bridge is credential-handling code with committed tests
 (`plugins/vc-init/bridge/*.test.mjs`); the change goes in with them.
 
-Reading runs (`gh run list/view/download`) and committing to `loadtest-history` (`git-gh push`) go
-through the bridge's shared allowlist — that is reading plus writing to one branch, and needs no new rights. The
-`loadtest-history` branch has a "no force-push and no deletion" rule with ordinary push allowed;
-`/loadtest-init` checks that a push goes through (§8). Branch rules for the whole repository: §10, question 8.
+Reading runs (`gh run list/view/download`) and pushing the sprint branch (`git-gh push`) go
+through the bridge's shared allowlist — reading plus writing to `loadtest/sprint-*` branches, no new rights.
+The plugin never pushes to `main` and never merges: the harness's own gate workflow merges (§3a).
+`/loadtest-init` checks that a push to a sprint branch goes through (§8). Branch rules for the whole repository: §3a
+(superseding §10, question 8 for `main`).
 
 **Two accounts on the environment, not one [decided 2026-12-03].** CI only reads the platform version, so the
 harness's GitHub secrets get a separate read-only account. The admin account the plugin needs (order deletion,
@@ -189,12 +195,12 @@ the vc-secrets entry to update.
 
 | Command | What it does | Stage | The person decides |
 |---|---|---|---|
-| `/loadtest <profile>` | the whole workflow in one command: `/loadtest-script` → `/loadtest-stand` → `/loadtest-run` → `/loadtest-report`. Before each step it prints which skill it is launching. Environment fixes and the repeat check happen inside `/loadtest-stand`; the chain stops only to wait for the script PR's merge, on a NO-GO after the repeat check, or on a cleanup outside `cleanup.allow`. Each step can also be run on its own. The usual call is `/loadtest sprint` (§6.1) | MVP | only what is decided in the individual steps |
+| `/loadtest <profile>` | the whole workflow in one command: `/loadtest-script` → `/loadtest-stand` → `/loadtest-run` → `/loadtest-report`. Before each step it prints which skill it is launching. Everything runs on the sprint branch (§3a). Environment fixes and the repeat check happen inside `/loadtest-stand`; the chain stops only on a NO-GO after the repeat check, on a cleanup outside `cleanup.allow`, on a product defect that blocks a journey (§4.1a), or after the debug attempts run out. Each step can also be run on its own. The usual call is `/loadtest sprint` (§6.1) | MVP | nothing during the cycle; a person reads the report |
 | `/loadtest-init` | fills in the settings file. The technical part: the `loadtest` block in `project-profile.json` through `vc-init`'s `profile-set.mjs` (after the `MERGEABLE` change, §2.4), the environment's env and the account for the browser walk through `/project-init`, an access check (§8). The load model (`model.json`): if groups, shares and thresholds are known, they are entered by hand (MVP, our environment); if not — client questionnaire + telemetry, 3 model variants: expected / best / worst (Post-MVP, §4.2) | MVP + Post-MVP (questionnaire) | which environment, CI, where to keep reports; target load, growth factor, SLO |
-| `/loadtest-script` | bring the existing script up to date (MVP) or build one from scratch / add a group from a description (Post-MVP) (§4) | MVP + Post-MVP | which journey a new operation belongs to |
+| `/loadtest-script` | bring the existing script up to date (MVP) or build one from scratch / add a group from a description (Post-MVP) (§4) | MVP + Post-MVP | nothing in the update (§4.1a decides by rule); a new group from a description is a person's request (Post-MVP) |
 | `/loadtest-stand` | `check` — readiness check and go/no-go, order and cart cleanup, stock restored from the golden Inventory ZIP, product reindex; `golden` — create that ZIP once (MVP); `reset --db` — exact rollback via a DB copy where DB access exists (Post-MVP) (§5) | MVP + Post-MVP | orders outside `cleanup.allow` / `cleanup.maxOrders` (§5.1) |
 | `/loadtest-run` | launch CI, wait, register the run (§6) | MVP | — |
-| `/loadtest-report` | verdict, delta to history, errors, publication (MVP); App Insights and accounting for variance (Post-MVP) (§7) | MVP + Post-MVP | whether a change counts as a regression |
+| `/loadtest-report` | verdict, delta to history, errors, publication (MVP); App Insights and accounting for variance (Post-MVP) (§7) | MVP + Post-MVP | nothing; whether a DEGRADED counts as a regression is read from the report after the merge |
 
 Post-MVP arguments: `/loadtest-stand reset --db` (exact rollback via a DB copy), `/loadtest-run stress|spike|soak`
 (profiles, §6.1), `/loadtest-script new` (a new group from a description); the client questionnaire is a mode of `/loadtest-init` that
@@ -205,43 +211,37 @@ On naming **[decided]**: **`/loadtest-script`**, not `/loadtest-update`, — one
 "bring up to date" and "build from scratch" (the mode picks itself: a script exists — update, none —
 generation from `model.json`). The verb `update` is easy to confuse with updating the environment.
 
-**A PR from the script check stops the chain until it is merged [decided 2026-12-03].** The sprint's official
-run is always launched from `main`, after the script's PR has been reviewed and merged, so everything that goes
-into the history was checked by a person. When the check finds no change, there is no PR and the chain goes on at
-once. When it opens a PR (only after the debug run on the fix branch passed, §4.1, step 6), `/loadtest` stops after `/loadtest-script` with the state "waiting for PR #N" in
-`.vc-loadtest/state.json` and says so; `/loadtest --resume` (or a new `/loadtest sprint`) checks the PR through
-`gh`: merged — the chain goes on with `/loadtest-stand`, so the environment is prepared right before the run, not
-before the wait; closed without merge — the person decides whether to run on the old script. The plugin compares the
-run's `head_sha` with `main` at launch and refuses a run whose `graphql/` and `requests/` differ from what was merged.
-If the change is not mechanical (a new operation, shares), `/loadtest-script` asks a person before opening the PR.
-Checked: `actions/checkout` in `main.yml` takes `ref: ${{ github.base_ref }}`, which is empty on `workflow_dispatch`,
-so checkout goes to the launch branch.
+**The sprint branch replaces the wait for a reviewed PR [decided 2026-12-08, supersedes the PR-and-merge wait of
+2026-12-03].** The whole cycle runs on one branch per sprint and asks a person nothing; a valid run merges into
+`main` by a machine gate. Details: §3a. Checked: `actions/checkout` in `main.yml` takes
+`ref: ${{ github.base_ref }}`, which is empty on `workflow_dispatch`, so checkout goes to the launch branch.
 
-The debug `smoke` that validates the change runs on the fix branch before any PR exists (§4.1, step 6), and there the job
-receives the repository secrets before the review. So `/loadtest-script` changes only `load-tests/graphql/` and
-`load-tests/requests/`, and `loadtest-dispatch` refuses to launch a branch whose diff against `main` touches `.github/`,
-`pipeline/`, `Dockerfile*`, `docker-compose.yml` or `model.json` (a model change is always a question for a person).
-This protects the workflow, but `requests/*.js` is also code. Hence two more measures: k6 runs with
-`--include-system-env-vars=false`, and the ES password is visible only to the output extension, not to scenario code
-through `__ENV`; the branch is checked and launched at one sha, and a `smoke` whose `head_sha` differs from the checked
-one is discarded.
+**Branch safety.** Every run of the cycle, the debug `smoke` and the full sprint run alike, launches from the sprint
+branch before anything is merged, so the job receives the repository secrets for code nobody reviewed. So the agent
+changes only `load-tests/graphql/`, `load-tests/requests/` and `load-tests/reports/<sprint>/`, and `loadtest-dispatch`
+refuses to launch a branch whose diff against `main` touches `.github/`, `pipeline/`, `Dockerfile*`,
+`docker-compose.yml` or `model.json` (the methodology is a person's, §3a). This protects the workflow, but
+`requests/*.js` is also code. Hence two more measures: k6 runs with `--include-system-env-vars=false`, and the ES
+password is visible only to the output extension, not to scenario code through `__ENV`; the branch is checked and
+launched at one sha, and a run whose `head_sha` differs from the checked one is discarded.
 
 **A failure mid-chain.** Each step writes its state to `.vc-loadtest/state.json` (the working
-folder). A repeated `/loadtest` continues from the first unfinished step. A run already going in CI
-is not restarted: the chain waits for it again by run id.
+folder). A repeated `/loadtest` continues from the first unfinished step, on the same sprint branch. A run already
+going in CI is not restarted: the chain waits for it again by run id.
 
 ### 3.1 Example: `/loadtest sprint` in the MVP
 
-This is what a launch looks like to a person (an illustration from the video; the figures come from a real past run; the wait for the PR was decided after the video and is not in it):
+What a launch looks like to a person (the figures come from a real past run; the earlier version of this example,
+with the wait for a PR, is in the overview video):
 
 ```
 > /loadtest sprint
 Launching skill /loadtest-script
-  ✓ script checked against the site: 1 change, fixed on a branch
-  ✓ debug run on the branch (1 user per group): passed, PR opened
-  … waiting for the PR to be merged; run /loadtest --resume after the review
-> /loadtest --resume
-  ✓ the PR is merged, continuing from main
+  ✓ branch loadtest/sprint-26-24 created from main
+  ✓ walk of 4 groups against the site: 7 changes followed, 1 finding not followed
+    ! GetProduct is sent twice per product page with the same variables: kept once, reported (§4.1a)
+  ✗ debug smoke, attempt 1: AddOrUpdateCartShipment — the variables' shape changed; fixed
+  ✓ debug smoke, attempt 2: passed
 Launching skill /loadtest-stand
   ✓ platform 3.1071.0, 51 test accounts ready
   ✗ stock: 53 products the scenarios buy are out of stock
@@ -253,15 +253,80 @@ Launching skill /loadtest-stand
   ✓ reindexing products … done
   ✓ repeat check: GO
 Launching skill /loadtest-run
-  … run launched in GitHub Actions (~2.5 h)
+  … sprint-closed launched on loadtest/sprint-26-24 at 3f2a9c1 (~2.5 h)
   ✓ run finished in 2 h 31 min
 Launching skill /loadtest-report
-  ✓ report published to Jira: verdict PASS
+  ✓ verdict PASS; reports/26-24/ committed to the branch; report opened
+  ✓ Jira comment published
+  ✓ loadtest-gate passed: the branch is merged into main, the run is official
 ```
 
-The report card: p95 −39 %, throughput +14.5 %, error rate 0.006 %, 467,578 requests
-processed. Successful steps are green, problems found are red, the environment status changes from
-NO-GO to GO after the fixes.
+The report's first page: verdict PASS, p95 −39 %, throughput +14.5 %, error rate 0.006 %, 467,578 requests
+processed; the script changes in one line each; the finding; "comparable with 26-23 on every user action".
+
+### 3a. The sprint branch: one autonomous cycle per sprint [decided 2026-12-08]
+
+The owner's rule: **the cycle asks a person nothing.** The script has to follow the application whatever happens,
+so there is no decision in it for a person; the person reads the report afterwards. What the review of the script PR
+used to guarantee, the cycle now guarantees with rules a machine checks: the agent may change the script's mechanics
+only, never the methodology or the checks (below), and never adapts the script to a defect (§4.1a).
+
+**The cycle.**
+1. `/loadtest sprint` creates `loadtest/sprint-<NN-NN>` from `main`. The sprint comes from the open sprint's
+   `[QA testing] Load test Sprint XX-YY` task (§7.2) or from `--sprint`. If the branch exists, the cycle continues on
+   it from the state file; a second branch for one sprint is never created.
+2. `/loadtest-script` walks the site, follows the application's changes by the rules of §4.1a, commits them to the
+   branch and debugs them on `smoke` runs until the smoke passes (§4.1, step 6).
+3. `/loadtest-stand`, then the full sprint profile on the branch, at the sha the smoke passed on.
+4. `/loadtest-report` writes the run folder to `load-tests/reports/<NN-NN>/` (§7.1), commits it to the branch,
+   builds `report.html`, opens it for the operator and publishes the Jira comment (§7.2).
+5. The branch is pushed; the harness's `loadtest-gate` workflow decides the merge (below).
+
+**Which runs reach `main`.** A merge means "this is a valid measurement", not "the numbers are good":
+
+| Outcome (§7.4a) | Into `main` | Why |
+|---|---|---|
+| PASS | yes, official | |
+| DEGRADED | yes, official; the signal is on the report's first page | whether it is a regression is read from the report; the history must hold it either way |
+| FAIL | yes, official | a regression is exactly what the history exists to keep; a history of good runs only would hide it |
+| INCONCLUSIVE | no | not a measurement: the run was interrupted, the stand was not GO, the script hit errors, or environment-data errors were above `standErrorLimit`. The cycle removes the cause and repeats the full run once (§6); after that the branch stays unmerged with its report, and the Jira comment says why |
+| blocked before the full run | no | the debug attempts ran out, or a product defect blocks a journey (§4.1a); the full run is not spent, the report lists the findings and the Jira comment carries them |
+
+So a run that was not a valid measurement never enters the statistics, and every valid one does.
+
+**The debug loop** is §4.1 step 6: on `smoke` only, never on the full profile; at most three attempts, then the
+cycle stops with the branch, the last smoke and what was tried. Its boundaries:
+- the agent changes only the script's mechanics: documents, variables, headers, the order of calls, correlation;
+- the agent never changes the methodology: `model.json` — groups, shares, think time, profiles, VU counts,
+  thresholds, `minEffect*`, the journeys' steps. The branch-diff rule above refuses it; a methodology change is a
+  person's ordinary change to `main`, and it starts a new line by itself (§6.1);
+- the agent never removes or loosens a `check()` in `requests/*.js`, and never adds a retry or a skip around a
+  failing call. The checks are the script's oracle; a change the new behaviour would need there is a finding (§4.1a);
+- a smoke error is a script defect only when the browser walk did the same user action without the error. When the
+  walk fails on it too, it is the product's, and it goes to the findings, not to the debug loop.
+
+**The merge gate.** The plugin never merges (the bridge has no `gh pr merge`). The harness gets one more workflow,
+`loadtest-gate`, run on a push to `loadtest/sprint-*`. It reads only committed files, with no model judgement, and
+merges when all of these hold:
+- `reports/<NN-NN>/run.json` names the sprint profile, not `smoke`, and its `head_sha` is the commit the run
+  ran on; the only commit after it is the one that adds `reports/<NN-NN>/` (any script change after the run voids it);
+- the verdict in `summary.json` of the report is PASS, DEGRADED or FAIL;
+- the diff against `main` touches only `graphql/`, `requests/` and `reports/<NN-NN>/`;
+- no `check()` is removed or changed against `main`;
+- `reports/<NN-NN>/decisions.json` is present (the journal of §4.1a: every change followed, every finding).
+It opens a PR from the branch and squash-merges it with the workflow's token, so `main` gets one commit per
+sprint — the script change and its report — and the PR is the record. Otherwise the gate fails, names the reason in
+its summary, and the branch stays. Rules for `main`: changes only through a PR, `loadtest-gate` a required check for
+PRs from `loadtest/sprint-*`, no force-push, no deletion. The harness owner approves the workflow once, in its PR,
+like the other §6 changes.
+
+**A person afterwards** reads the report (§7.4, the first page is written for that). Disagreeing with an adaptation
+is an ordinary change to `main`, and the next sprint's cycle starts from it.
+
+**What this replaces:** the wait for the reviewed script PR (§3 of 2026-12-03; §10, questions 7 and 8), the
+`loadtest-history` branch (§10, question 5), the operator's answers to `/loadtest-script` (D-012) and, once the
+harness is merged, the test mode D-009. The bridge's `--ref` shape becomes `main` or `loadtest/sprint-<NN-NN>`
+(D-001 named `loadtest/script-<sprint>`): a `vc-init` change.
 
 ## 4. `/loadtest-script`: updating and building from scratch
 
@@ -282,26 +347,28 @@ NO-GO to GO after the fixes.
    frequent in production but missing from the script; present in the script but gone from production.
    App Insights names GraphQL requests `POST graphql/<OperationName>`, so the counts come straight from the
    `requests` table (§10, question 2; checked on our environment).
-6. **Auto-fix, then a debug run, then the PR [decided 2026-12-03].** Only mechanical changes are fixed by the
-   agent (document text, variables, removal); new operations and share changes are a question for a person.
-   1. The agent commits the fix to a branch `loadtest/script-<sprint>` and pushes it. **No PR yet.**
+6. **Follow, then debug on `smoke` [decided 2026-12-08, supersedes "then the PR" of 2026-12-03].** The agent sorts
+   every difference the walk found by the rules of §4.1a and commits the ones it follows to the sprint branch (§3a).
+   There is no PR and no question to a person.
+   1. The agent commits the change to `loadtest/sprint-<NN-NN>` and pushes it.
    2. Schema validation of the changed documents (step 3).
    3. A `smoke` run on that branch (§6.1): one user per group, one pass, debug mode, results in a `debug__…` index,
       launched through `loadtest-dispatch` with the branch as `ref` (§3 has the branch-safety rules).
    4. The debug run passes when every group finished its pass, no error of the "product" or "script" class
       occurred, and every changed operation returned data without GraphQL errors. Environment-data errors do not
       fail it: the environment is fixed later, right before the sprint run.
-   5. **Passed — the agent opens the PR**, with the debug run attached: the CI run link, a per-operation table
-      (changed operations first: status, errors, response size) and the schema-validation result. The reviewer
-      sees the change already proven on the live environment.
-   6. **Failed — no PR.** The agent reads the debug run's request log, fixes the branch and repeats sub-steps 2–4 of
-      this step, at most three attempts; after that it stops and hands a person the branch, the last debug run and what it tried.
-   The chain then waits for the merge (§3).
+   5. **Passed:** the chain goes on to `/loadtest-stand` at that sha. The per-operation table (changed operations
+      first: status, errors, response size) and the schema result go into `decisions.json` and the report.
+   6. **Failed:** the error is a script defect only if the browser walk did the same user action without it; then
+      the agent reads the debug run's request log, fixes the branch and repeats sub-steps 2–4. If the walk failed on
+      the action too, it is the product's: a finding of §4.1a, never a fix. At most three attempts; then the cycle
+      stops as "blocked: debug attempts ran out" with the branch, the last debug run and what was tried, in the
+      report and the Jira comment.
 
 We do not build on the old `Update.js`/`CheckHeaders.js` **[decided]**: their valuable part (document diff,
 variable comparison, header check) is rewritten as steps 4 and 2.
 
-**The MVP includes** steps 2, 3, 4 and 6: the browser walk, the schema check, the diff, and the fix with its debug run and PR. Steps 1
+**The MVP includes** steps 2, 3, 4 and 6: the browser walk, the schema check, the diff, and the fix with its debug run. Steps 1
 (inventory from the sources) and 5 (traffic coverage) are Post-MVP: they need access to the client's sources
 and to App Insights.
 
@@ -323,14 +390,81 @@ and to App Insights.
   type, the script sets `query` for all), the order within the journey.
 - Matching. The key is `operationName`. Variants of one document in the script
   (`AddOrUpdateCartShipment_Init/_UpdateAddress/_UpdateMethod`) are compared with calls to the same
-  operation by their order in the journey. If the frontend sends different documents under one name, that is not a mechanical
-  change: a question for a person. WebSocket subscriptions and the frontend's `queued-mutations` do not reach the HAR;
+  operation by their order in the journey and their selection set. If the frontend sends different documents under one
+  name, each variant with no counterpart in the script becomes a new sub-name (`<Operation>_<n>`), followed and journaled
+  like any other change (§4.1a). WebSocket subscriptions and the frontend's `queued-mutations` do not reach the HAR;
   the harness does not reproduce them, and the check's summary lists them as "outside the script".
 - Schema. The script's documents are validated against the environment's introspection (`graphql-inspector validate`,
   a plugin dependency). If introspection is closed on the environment, the step is skipped with a note in the summary,
   and the rest works.
 - Side effect. The walk creates an order on the environment; `/loadtest-stand` deletes it together with the orders
   of the previous run (§5.1).
+
+### 4.1a Following the application, never its defects [decided 2026-12-08]
+
+The script follows what the application does **when it works correctly**. If it followed everything, a defect of the
+storefront would become the script's norm: the run would measure the defect as the product and nobody would see it.
+So every difference the walk finds against the script is first put into one of three bins, by rules, not by a
+person's answer:
+
+| Bin | What it is | What happens to the script |
+|---|---|---|
+| **follow** | a change of a working application: a renamed or new operation, new variables, a changed selection set, a new call order, a new step in a journey | changed on the sprint branch, journaled |
+| **finding** | an error, or behaviour that is suspicious, wrong or illogical (the detectors below) | **not changed** at that point: it keeps its current form; the finding goes into the report |
+| **noise** | not part of the load model: images, fonts, analytics, third-party hosts, CORS preflight, the frontend's own static files | filtered; counted in the report's appendix |
+
+**The bar for "follow".** A difference is followed only when all of these hold:
+- it is seen in two independent walks of the group (a fresh browser context, another pool account where the group
+  allows). Seen once, it is not followed (detector S9);
+- every call of that user action was answered without an error (E1–E5);
+- the user action's **business effect** was observed. The effect is what a working action leaves behind, checked by
+  the plugin by the step's kind: a keyword search returns items for the model's keyword; a product page returns the
+  product with a price; "add to cart" grows the cart's line count and total; checkout returns an order number and
+  the platform API finds that order. `model.json` may override the effect of a step (a person's change);
+- no detector below fires on it.
+
+**Detectors.** Deterministic, with their limits in the plugin's defaults; `model.json` (`script.findings`) may
+override a limit, a person's change like any methodology change.
+
+| Id | Kind | Fires when |
+|---|---|---|
+| E1 | error | a first-party call answers outside 2xx/304 |
+| E2 | error | a GraphQL response carries `errors`, or `data` is null for a requested root field |
+| E3 | error | a cart or checkout response carries a validation error (`validationErrors`, `errorCode`) the user did not cause |
+| E4 | error | a call fails on the network: timeout, reset, aborted |
+| E5 | error | the page logs a console error tied to the call |
+| S1 | duplicate | one user action sends the same operation with identical variables more than once, with no user input between |
+| S2 | call storm | an operation's count per user action is more than twice the script's (and at least 2 calls more), or a call repeats in a loop the journey does not need |
+| S3 | missing effect | no call failed, but the action's business effect is absent: an empty search for the model's keyword, a product without a price, an unchanged cart after "add to cart", a success page with no order behind it |
+| S4 | broken correlation | a call uses an id the journey never received (cart, product, address), or a mutation runs before the query whose result it needs |
+| S5 | contradiction | two answers in one action disagree: the cart total is not the sum of its lines, the item count differs between the cart and the mini-cart, the quantity is not the one entered |
+| S6 | schema | the frontend's document fails validation against the stand's schema, or starts using a field marked `@deprecated` |
+| S7 | unexpected surface | the user's token goes to an unexpected host, a mutation goes without authorization, or (Post-MVP, with step 1) a first-party operation the frontend's sources do not have |
+| S8 | lost action | a journey step of `model.json` sends no calls any more while its page and control still exist in the UI |
+| S9 | unreproducible | the difference is seen in one walk and not in the other |
+
+Not a finding, but highlighted on the report's first page: a followed operation whose response or selection set grew
+by more than half (the action became heavier), and a call that takes more than three times its line's p95 (and over
+2 s) in the one-user walk — an early warning before the load says the same. A journey step whose page is gone from the
+application is followed, not a finding: the script drops it and the action's history starts a new epoch (§6.1a).
+
+**What a finding does to the cycle.**
+
+| The finding | Script | Run |
+|---|---|---|
+| does not stop the user action (S1, S2, S6, S9, an error on a call the action does not need, such as a recommendations widget) | unchanged there | the full run goes; the finding is on the report's first page |
+| stops the user action (an error on a call the action needs, S3, S4, S5, S7, S8) | unchanged | **the full run is not launched**: a journey the product cannot complete cannot be measured, and the load mix would not be the planned one. The cycle stops as "blocked by a product defect"; the report and the Jira comment carry the findings with their evidence; nothing is merged (§3a). The next `/loadtest sprint` on a new build continues on the same branch |
+
+If the script's current form also fails on the stand at a point where the application misbehaves, the action is
+stopped the same way: there is no correct form left to keep.
+
+**The journal.** `reports/<NN-NN>/decisions.json` holds every difference: its bin, the detector, the group, step and
+operation, the evidence (HAR entry ids from the scrubbed HAR), what changed in the script (file and lines) and what it
+did to comparability (§6.1a). A finding seen in an earlier sprint is marked "seen since <sprint>". A finding is never
+followed because it lasted: only a person can accept it, by listing it in `model.json` (`script.accepted`) — for
+example, a double call the frontend team says is by design. That is a change to `main`, and the next cycle follows it.
+No bug is filed in Jira by the cycle in the MVP; the Jira comment names the findings, and filing them is a person's
+call (`/vc-fix:qa-bug` reuses the evidence).
 
 ### 4.2 Building from scratch for a client project
 
@@ -569,7 +703,7 @@ the sprint profile named in the settings file: in the MVP it is `sprint-closed`;
 
 | Profile | Load model | Duration | When | Verdict |
 |---|---|---|---|---|
-| `smoke` | 1 user per group, 1 pass (`per-vu-iterations`), `debugMode` — index `debug__…` | 5–10 min | in `/loadtest-script`: before the check (request log) and on the fix branch before the PR is opened (§4.1, step 6); always before `/loadtest-stand`, because it creates an order | only errors of the "product" or "script" class block the chain; environment data errors do not, the environment is fixed afterwards; performance is not judged and does not go into the trend |
+| `smoke` | 1 user per group, 1 pass (`per-vu-iterations`), `debugMode` — index `debug__…` | 5–10 min | in `/loadtest-script`: before the check (request log) and on the sprint branch as the debug loop before the full run (§4.1, step 6); always before `/loadtest-stand`, because it creates an order | only errors of the "product" or "script" class block the chain; environment data errors do not, the environment is fixed afterwards; performance is not judged and does not go into the trend |
 | `sprint-closed` | closed: 50 constant users, 30 min ramp-up, 120 min plateau — **as today** | ~2.5 h | every sprint | p95 and error-rate thresholds; comparison with past sprints of this profile |
 | `sprint-open` | open: a flow of new sessions per minute for each group | ~2 h | every sprint during the transition period, then by decision | the same thresholds; comparison only with `sprint-open` |
 | `stress` | open, in steps: 100 → 150 → 200 → 300 % of the `sprint-open` flow, each step 15–20 min | ~1.5 h | before a major release, on request | no pass/fail on time: the report names the step at which p95 or errors went past the thresholds |
@@ -618,6 +752,47 @@ How the labels are filled in the MVP **[decided 2026-12-03]**:
   by k6. The first MVP runs show the delta to the last legacy run **for reference**, marked
   "conditions do not match"; it does not affect the verdict. So the §3.1 card with "p95 −39 %" is possible even in
   the first MVP run.
+
+### 6.1a Comparing user actions; epochs [decided 2026-12-08]
+
+The application grows and changes, and the script follows it every sprint (§4.1a), so comparability is never total
+and never permanent. The goal is that **every run can be judged, and is compared wherever the comparison is honest.**
+
+**Two kinds of change, never mixed.**
+- *The application changed:* the same user action sends other calls. This is not a break in comparability but what
+  the measurement is for: the action is compared as before, and the report names the calls that changed it ("add to
+  cart +40 % p95: three new calls"). This is the usual sprint.
+- *The methodology changed:* groups, shares, think time, profiles or journeys in `model.json`. Only a person makes
+  this change, on `main` (§3a), and it starts a new line by the hashes of §2.4, as the comparison rule above says.
+
+**The unit of comparison is the user action** — a step of a journey in `model.json` (keyword search, product page,
+add to cart, checkout), measured as the time of all its calls together. A harness change goes with it: a `Trend`
+per step, tagged with the step, fed from the step → request-class table of §4.1 (percentiles are never summed from
+the operations). Requests are the second level: a request is compared only when its fingerprint matches the previous
+run's — operation name, selection-set hash, variables' shape; otherwise it is marked "changed in <sprint>" and gets no
+delta.
+
+**Epochs, per user action.** An action keeps its history through call changes. It starts a new epoch only when the
+application changed what the action is:
+- a step was added to or removed from its journey (a new mandatory checkout step, a page that is gone), or
+- more than half of the action's calls changed fingerprint in one sprint.
+
+The cycle records it in `reports/epochs.json` (one entry per epoch: the action, the sprint it starts in, the reason,
+the `decisions.json` entries behind it), committed with the report. The report then compares the action only with
+runs of the same epoch, shows a break in its trend, and with nothing to compare says "new epoch since <sprint>: <reason>".
+Run-wide aggregates (throughput, error rate) are marked "not comparable" in a sprint where actions in a new epoch
+carry more than a fifth of the plateau's requests. No one is asked: the epoch is a fact the report explains.
+
+**The verdict never depends on comparability.** Thresholds are absolute per profile (§7.4a), so a run in a new epoch
+is judged as fully as any other; only DEGRADED, which needs a base, waits until the epoch has one.
+
+**Measures that outlive epochs**, on the report's first page: completed orders per minute on the plateau (MVP); the
+load the stand sustains within the thresholds (`stress`) and the server cost per order — CPU and DB time per created
+order from App Insights (Post-MVP, §7.3).
+
+**A bridge between epochs (Post-MVP).** When an action enters a new epoch and the previous script's form still runs on
+the stand, the previous and the new script run back to back on the same build; the ratio links the two epochs' series,
+as price indices are chained when the basket changes. Where the old form no longer runs, the break stays a break.
 
 ### 6.2 The k6 engine: version policy **[decided 2026-12-03]**
 
@@ -669,11 +844,19 @@ Each run leaves up to five files; the plugin reads only them:
   labels after the versions are the comparison key (§6.1);
 - `summary.json` — the machine-readable k6 summary (`handleSummary`) with p50/90/95/99/max/count per
   operation and group;
-- `report.html` — the k6 web dashboard export (`K6_WEB_DASHBOARD_EXPORT`);
+- `k6-dashboard.html` — the k6 web dashboard export, an artifact and a Jira attachment, never committed (`K6_WEB_DASHBOARD_EXPORT`);
 - `stand.json` — from the plugin: the `check` summary, the deletions and sales per SKU (§5.1);
 - `server.json` — the App Insights run check for the window and, for DEGRADED/FAIL operations, the "why" breakdown (§7.3).
 
 Comparing N runs = "read N folders". Neither ES nor Grafana is needed for it.
+
+**Where the folder lives [decided 2026-12-08].** `K6_Platform/load-tests/reports/<NN-NN>/`, next to the script, on the
+sprint branch and, after the gate, on `main` (§3a). Besides the files above it holds the plugin's own:
+`decisions.json` (the journal of §4.1a: every change followed, every finding, the debug attempts with their run ids),
+`report.md` (the text of the Jira comment) and `report.html` (§7.4). `reports/epochs.json` sits one level up (§6.1a).
+Not committed: the k6 dashboard export, the raw k6 output and the debug `smoke` runs, which stay CI artifacts and are
+named by run id in `decisions.json`. When two sprint profiles run in one sprint (§6.1, the transition), each gets
+`reports/<NN-NN>/<profile>/`. The migrated legacy runs go to `reports/legacy/<index>/` by one PR.
 
 **In the MVP** there are three files from the harness plus `stand.json` from the plugin (the `check` summary and sales per SKU,
 §5.1); `server.json` appears with App Insights (Post-MVP). Details:
@@ -690,7 +873,7 @@ Comparing N runs = "read N folders". Neither ES nor Grafana is needed for it.
   `phase` tag (`ramp` or `plateau`) by the time since the scenario's start (`k6/execution`), and the ramp-up does not enter the
   verdict's aggregates. Errors per operation are a separate `Rate` metric tagged with the operation's full name
   (today's `check()` calls carry no operation tag).
-- `report.html` is optional in the MVP: the dashboard export needs k6 ≥ 0.49; the image most likely has k6 v1.3.0
+- `k6-dashboard.html` is optional in the MVP: the dashboard export needs k6 ≥ 0.49; the image most likely has k6 v1.3.0
   (§6.2), so it should work, and the first `smoke` confirms it. If there is no export, the report links to Grafana, as today.
 
 **Migrating the history from ES without new access.** The ES credentials exist only in the harness's GitHub
@@ -716,20 +899,23 @@ that failed before the statistics step are missing from ES.
 | Azure Blob in the client's subscription | no size limits, next to everything else | one more access is needed (OIDC/the Storage Blob Data Reader role) |
 | CI artifacts | already there | live 90–400 days — transport only, not history |
 
-The human-readable report goes where the team will see it. **MVP:** for us — a comment on the sprint
-task in Jira (this is how reports are published today, VCST-5700, VCST-5896); `report.html` — as an attachment,
-if k6 exported it (optional in the MVP, §7.1). No separate place for report pages: the trend is in the Jira comment and in Grafana (§10, question 14, decided); the history itself lives in the `loadtest-history` branch (§10, question 5).
+The human-readable report goes where the team will see it. **MVP [revised 2026-12-08]:** `report.html` (§7.4) is
+built by the plugin, committed with the run folder and opened for the operator at the end of the cycle; a comment on
+the sprint task in Jira (this is how reports are published today, VCST-5700, VCST-5896) carries the first page's text
+and links to the report on the branch, then on `main`; `report.html` and the k6 dashboard export (if k6 exported it,
+optional in the MVP, §7.1) are attached. The history lives next to the script (§7.1), not in a separate branch.
 
 How it works in the MVP:
 - The task. The `[QA testing] Load test Sprint XX-YY` tasks are created by Jira Automation. The plugin searches for the task
-  with JQL by that title in the open sprint; if it finds anything other than exactly one, it asks a person. The key
-  can be given explicitly: `/loadtest-report --issue VCST-NNNN`.
+  with JQL by that title in the open sprint; if it finds anything other than exactly one, it publishes nothing to Jira
+  and says so in the report — the cycle does not stop for it. The key can be given explicitly:
+  `/loadtest-report --issue VCST-NNNN`.
 - One comment per run (`.claude/rules/reports.md` §0): republishing the same run id and
   a retry after an infrastructure failure amend the same comment, where the interrupted attempt is noted in one
   line. An environment NO-GO is not published separately; it is visible in the report's "Conditions".
 - Publishing goes through the `loadtest-publish` bridge tool (§2.4), not through `jira` from `vc-fix`.
-- The run folder is put into the history (§2.4) with one commit to the `loadtest-history` branch after
-  publishing; no PR is needed for it, and `main` is not touched.
+- The run folder is committed to the sprint branch after publishing; it reaches `main` only through the gate of §3a,
+  and only for a valid run (PASS, DEGRADED, FAIL).
 **Post-MVP:** at the client — their tracker through the `vc-init` abstraction (Jira / Azure Boards).
 
 ### 7.3 App Insights: only what k6 cannot see (Post-MVP) **[decided 2026-12-03]**
@@ -785,16 +971,35 @@ repo-only for now) — move it into the plugin.
 
 ### 7.4 Report structure
 
-1. The verdict in one line: PASS / DEGRADED / FAIL / INCONCLUSIVE and why (§7.4a). Next to it, in large type — the profile and what we
-   compare with ("Profile: sprint-open · compared with 4 runs of this profile").
-2. Conditions: build, reset id, profile and its version, settings file version, generator; from App Insights (Post-MVP) the platform pod count over the run, restarts and the CPU maximum (§7.3).
-3. Thresholds (SLO): a met/not met table.
-4. Per operation: p50/p95/p99, RPS, % errors; Δ to the pinned baseline and to the median of the last 3
-   clean runs (§7.4a); a "within noise" marker.
-5. Why, for DEGRADED and FAIL operations only: the dependency breakdown, exceptions and Profiler against the baseline run (§7.3, Post-MVP).
-6. Errors by signature with a class: product / environment data / infrastructure / network / script (VCST-6062).
-7. Trend of the last N runs (chart).
-8. Caveats (closed model, a change in the generator's location or in the pod count, the reset residue of §5).
+**[revised 2026-12-08]** `report.html` is built by a script from the run folder's files (`summary.json`, `run.json`,
+`stand.json`, `decisions.json`, `epochs.json`), never written by the model, so the same folder always gives the same
+page; `report.md` (the Jira comment) is the first page as text. The page is written for a person who reads only its top.
+
+**First page — the verdict and what changed:**
+1. The verdict in large type: PASS / DEGRADED / FAIL / INCONCLUSIVE, or "blocked" (§3a), and why in one line (§7.4a);
+   whether the run is official (merged) or not, and why not.
+2. What it is compared with: "compared with 26-23 on every user action", or which actions are in a new epoch and why
+   (§6.1a).
+3. Pluses and minuses: the three user actions that got worst and the three that got best (p95 Δ, beyond the minimum
+   effect), each with the calls that explain it; completed orders per minute against the base.
+4. Findings (§4.1a): count and one line each — what the application did wrong and whether it stopped a journey.
+5. Script changes: count and one line each (followed changes, new epochs).
+6. Conditions in one line: platform and storefront versions, profile, reset id, stand GO.
+
+**Further pages — the detail:**
+7. Thresholds (SLO): a met/not met table.
+8. Per user action, then per operation: p50/p95/p99, RPS, % errors; Δ to the pinned baseline and to the median of the
+   last 3 clean runs of the same epoch (§7.4a); a "within noise" marker; "changed in <sprint>" for a request whose
+   fingerprint changed.
+9. Why, for DEGRADED and FAIL operations only: the dependency breakdown, exceptions and Profiler against the baseline
+   run (§7.3, Post-MVP).
+10. Errors by signature with a class: product / environment data / infrastructure / network / script (VCST-6062).
+11. Findings in full, with their evidence (HAR entry ids) and "seen since".
+12. The journal of script changes and the debug attempts (`decisions.json`).
+13. Trend of the last N runs per user action (chart), with the epochs' breaks.
+14. Conditions in full: build, reset id, profile and its version, settings file version, generator, the engine
+    (§6.2), the stand's `check`; from App Insights (Post-MVP) the platform pod count, restarts and the CPU maximum (§7.3).
+15. Caveats (closed model, a change in the generator's location or in the pod count, the reset residue of §5).
 
 **Statistics:** percentiles are never averaged (Gil Tene). The environment's noise band is measured once
 — 3–5 runs of one build, kept next to the registry. A regression only if the change is larger than
@@ -811,7 +1016,7 @@ The noise band is Post-MVP, so in the MVP the "within noise" marker is replaced 
 | **PASS** | all of the profile's thresholds on the plateau are met, no DEGRADED signals |
 | **DEGRADED** | thresholds are met, but an operation's p95 on the plateau is worse than the base by more than the minimum effect (`minEffectPct` and `minEffectMs`, both conditions). The base is the line's pinned baseline and the median of the line's last 3 clean runs (below), and it must be worse than both; while the line has fewer than 3 clean runs — only the baseline. This is a signal, not a sentence: whether it counts as a regression is decided by a person (§3) |
 | **FAIL** | a threshold is breached, and the breach remains when errors of the "environment data" and "infrastructure" classes are not counted |
-| **INCONCLUSIVE** | the run was interrupted (`aborted`), or the `check` before it did not give GO, or a threshold is breached only because of environment data and infrastructure errors, or there are "script" errors (the script calls what the deployed schema does not have, §7.6), or the share of "environment data" errors is above `standErrorLimit` from `model.json`, even if no threshold is breached: the warehouse ran out, the scenarios silently skip products, and the load mix is no longer the same. So 12 % order errors on `PRODUCT_FFC_QTY` (26-18) are not a product FAIL, but not a PASS either |
+| **INCONCLUSIVE** | not merged into `main` (§3a). The run was interrupted (`aborted`), or the `check` before it did not give GO, or a threshold is breached only because of environment data and infrastructure errors, or there are "script" errors (the script calls what the deployed schema does not have, §7.6), or the share of "environment data" errors is above `standErrorLimit` from `model.json`, even if no threshold is breached: the warehouse ran out, the scenarios silently skip products, and the load mix is no longer the same. So 12 % order errors on `PRODUCT_FFC_QTY` (26-18) are not a product FAIL, but not a PASS either |
 
 - Operations with fewer than `minSamples` measurements on the plateau (the checkout steps — about 157 per run,
   VCST-5896) are not judged on p95: their p95 is decided by a few of the slowest requests. They
@@ -892,7 +1097,7 @@ run, 51 VUs. ES p95 values cover the whole run, ramp-up included.
 | Tracker | publication | Jira available; Confluence not needed (§10, question 14) | their tracker |
 | Test account pool | run, browser walk | available (`JmeterAccount<N>`, ≈4,550 across the group ranges, §5.1); for the walk — one account in `test-accounts.local.json` | created during client onboarding (Post-MVP, VCST-6066) |
 | Elasticsearch (read) | history migration | not needed separately: a one-off harness workflow with its secret (§7.1) | — |
-| Write to the `loadtest-history` branch | run history | a GitHub token with write rights; `/loadtest-init` checks that a push goes through (branch rules) | their repository |
+| Push to `loadtest/sprint-*` branches; the harness's `loadtest-gate` workflow merges into `main` (§3a) | the sprint cycle and its run history | a GitHub token with write rights; `/loadtest-init` checks that a push to a sprint branch goes through (branch rules) | their repository |
 
 All tokens go through `vc-secrets` and `$VC_RUN`, as in the other plugins; the plugin launches workflows, works with the environment and
 publishes to Jira through the `loadtest-dispatch/-stand/-publish` bridge tools, and reads runs and pushes the history
@@ -904,7 +1109,7 @@ SQL role is not enough: switching the connection string, the restart and the Red
 
 | | Today | With the plugin |
 |---|---|---|
-| Script freshness | HAR by hand; covers what was clicked through | sources + walk + schema + traffic weighting; a PR before the run |
+| Script freshness | HAR by hand; covers what was clicked through | sources + walk + schema + traffic weighting; followed autonomously before the run, never into a defect (§4.1a) |
 | Script from scratch | no tool | questionnaire → model → script → calibration |
 | Environment data | drifts, runs are not comparable | MVP: go/no-go, order and cart cleanup, stock restored from the golden Inventory ZIP, reset id; Post-MVP: an exact DB-copy rollback where DB access exists |
 | Verdict | none | thresholds in k6 + a verdict in the report |
@@ -916,7 +1121,7 @@ SQL role is not enough: switching the connection string, the restart and the Red
 
 | Result | MVP (we validate on our environment) | Post-MVP |
 |---|---|---|
-| An up-to-date test script | a check against the live site and a PR with the changes | new scenarios from a plain-language description |
+| An up-to-date test script | a check against the live site, the changes followed on a sprint branch, the findings in the report | new scenarios from a plain-language description |
 | An environment ready for a run | order and cart cleanup, stock restored from the golden ZIP, reindex | a full rollback to a DB snapshot |
 | Runs in the client's CI | — | GitHub Actions or Azure DevOps; profiles `stress`, `spike`, `soak` |
 | A report with a verdict | comparison with past runs | server metrics from App Insights |
@@ -993,12 +1198,16 @@ order emails on the load-test environment (question 3). **Blocking the MVP start
    repository `VirtoCommerce/vc-loadtests` (§2.4): no new access, history in git, next to the script. Only the
    run folder's JSON files are committed; `report.html` stays a Jira attachment (the repository is already about
    1.4 GB). The readable report stays the comment on the sprint task. The branch rule is in question 8.
+   **Superseded 2026-12-08:** the history is `load-tests/reports/<NN-NN>/` next to the script, merged into `main` with
+   the sprint branch (§3a, §7.1); the `loadtest-history` branch is retired.
 6. **The k6 version — [decided 2026-12-03]:** freeze today's image in the MVP, record the engine in every run,
    make one test build on k6 v1.8, upgrade on a schedule with an overlap run, and move to k6 v2 only together
    with dropping the Elasticsearch extension. Details and evidence: §6.2.
 7. **A run on an unmerged PR branch is not official — [decided 2026-12-03].** The chain waits for the script's PR
    to be merged and runs from `main` (§3); only the debug `smoke` runs on the fix branch, before the PR is opened (§4.1, step 6). The sprint run is
    pushed back by the review time, which makes the reviewer's turnaround part of question 8.
+   **Superseded 2026-12-08:** the full run on the sprint branch is official once the gate merges it; there is no wait
+   for a review (§3a).
 8. **Harness ownership and rules — [decided 2026-12-03].**
    - **Owner:** Dan-BV (the main author of `VirtoCommerce/vc-loadtests`). The owner agrees to the §6 workflow changes
      (the `profile`/`runId` inputs, reading `model.json`, the artifact, `!cancelled()`, `concurrency`,
@@ -1011,6 +1220,9 @@ order emails on the load-test environment (question 3). **Blocking the MVP start
    - **Branch rules** (none exist today, no CODEOWNERS either): `main` — changes only through a PR, with **no required
      approvals**, so an author can merge their own PR after looking at it; no force-push, no deletion.
      `loadtest-history` — no force-push, no deletion, ordinary push allowed. The history is protected; the merge is the review.
+   - **Superseded 2026-12-08:** no person reviews the script; the agent's limits are checked by the `loadtest-gate`
+     workflow, which merges a valid sprint branch (§3a). `main` keeps "only through a PR, no force-push, no deletion",
+     with `loadtest-gate` required for `loadtest/sprint-*`. The plugin still never merges.
    - **The test accounts' password** moves out of `K6_Platform/load-tests/lib/utils.js` (a literal there today) into a
      GitHub secret, passed to k6 explicitly with `-e` (k6 runs with `--include-system-env-vars=false`) and read through
      `__ENV`; the password is changed once afterwards, because the old one stays in the git history. Part of VCST-6059.
@@ -1038,7 +1250,7 @@ order emails on the load-test environment (question 3). **Blocking the MVP start
    reset fields). Publishing: 0.1.0 in the `ai-tools` catalog after acceptance, off by default; 1.0 after Post-MVP.
 14. **Confluence — [decided 2026-12-03]: not needed.** Each run's report is the Jira comment with the trend chart and
     `report.html` attached, the history is the `loadtest-history` branch, the dashboards stay in Grafana. Revisit only if
-    someone asks for a standing page.
+    someone asks for a standing page. (2026-12-08: the history and `report.html` are in `load-tests/reports/`, §7.1.)
 15. **Server exceptions and sampling — [decided 2026-12-03]: no change for now.** On `vcptcore-loadtest` no exception
     was kept during 26-19 (§7.3). Sampling stays as it is; server errors are counted by k6 only, and the report says
     that server exceptions are not visible. We come back to it when the reports show the gap matters. What the
@@ -1060,7 +1272,7 @@ Six MVP tasks, one per repository and deliverable **[decided 2026-12-03]**; a ta
 | VCST-6059 | MVP | harness: thresholds, `summary.json`/`run.json`, workflow inputs, the ES export workflow, the frozen k6 image, the test password in a secret, the read-only CI account, branch rules (§6, §6.2, §7.1, §7.4a; questions 1, 6, 8) | `vc-loadtests` | 22 |
 | VCST-6073 | MVP | the three `loadtest-*` tools in the `vc-init` bridge, their vc-secrets declarations, the `vc-init` release (§2.4; question 10) | `ai-tools/plugins/vc-init` | 10 |
 | VCST-6072 | MVP | plugin core: skeleton, `model.json`, `/loadtest-init`, `/loadtest-run`, the `/loadtest` chain and its state, debugging, acceptance (§11a), 0.1.0 (§2.4, §3, §6) | `ai-tools/plugins/vc-loadtest` | 29 |
-| VCST-6070 | MVP | `/loadtest-script`: the check, the fix branch, the debug run, the PR (§4.1) | plugin | 31 |
+| VCST-6070 | MVP | `/loadtest-script`: the check, the sprint branch, the debug loop, the findings (§4.1, §4.1a, §3a) | plugin | 31 |
 | VCST-6065 | MVP | `/loadtest-stand`: check, order and cart cleanup, the golden-ZIP restore, reindex, the cleanup permission (§5) | plugin | 26 |
 | VCST-6061 | MVP | `/loadtest-report` with the run history and ES migration and the error signatures (§7.1, §7.2, §7.4, §7.4a, §7.6) | plugin | 44 |
 | VCST-6066 | Post-MVP | client stands and the exact rollback via a DB copy (§5) | plugin | 32 |
@@ -1079,7 +1291,8 @@ question 1; client SLOs from the questionnaire), VCST-6074 (decided in §2.4, pa
 ### 11a. MVP done criteria **[decided 2026-12-03]**
 
 1. Two consecutive sprint runs went through `/loadtest sprint` with a published comment in
-   Jira; a person only reviews and merges the script PR; the order cleanup runs under the standing permission (§5.1). The person's time on these
+   Jira; no person answers anything during the cycle, and the gate merges both sprint branches (§3a); the order cleanup
+   runs under the standing permission (§5.1). The person's time on these
    runs is measured and compared with the "≈1.2 h" from §1a. These may be the same two full runs as in
    the "Debugging" row of §1a, if the plugin code did not change between them; otherwise two more are needed.
 2. Reference cases that show the plugin judges correctly:
@@ -1093,10 +1306,14 @@ question 1; client SLOs from the questionnaire), VCST-6074 (decided in §2.4, pa
 3. A run that failed on a threshold (k6 exit code 99) is present both in the history and in ES. Checked with a `smoke` run from `main`
    with a threshold lowered for that run only (an `-e` override, never committed), so no real FAIL is needed.
 4. A session drop during a run: `/loadtest-run --resume` finds the run and takes the chain through to the report.
-5. The debug run gates the PR (§4.1, step 6): a deliberately broken fix on the branch makes the debug run fail, no PR
-   is opened, and after three attempts the agent stops and hands a person the branch and the last debug run; a
-   working fix opens a PR with the debug run attached, the chain waits for the merge, and `--resume` after the merge
-   continues from `main`.
+5. The debug loop and the gate hold (§3a, §4.1 step 6): a deliberately broken fix on the sprint branch makes the debug
+   run fail, and after three attempts the cycle stops as blocked, with no full run and no merge; a working fix goes on
+   to the full run. A branch that changes `model.json` or loosens a `check()` is refused by `loadtest-dispatch` and by
+   the gate; an INCONCLUSIVE run is not merged; a FAIL run is.
+9. The script never follows a defect (§4.1a), checked offline on recorded HARs: a walk with a duplicated call (S1), a
+   cart that does not change after "add to cart" (S3) and a 500 on checkout (E1) gives findings and leaves the script
+   unchanged, the last two stop the cycle before the full run; a renamed operation seen in both walks is followed; one
+   seen in only one walk is not (S9).
 6. The cleanup permission holds (§5.1): an unattended run with more orders than `cleanup.maxOrders`, or with orders of
    accounts outside group 3, ends in NO-GO with the reason, and no order is deleted.
 7. The migrated 26-19 run (114 orders, no order errors) gets INCONCLUSIVE by the completed-orders rule and is not a
