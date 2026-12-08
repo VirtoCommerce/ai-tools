@@ -9,7 +9,9 @@
     "built_from": "b2b-organizations.md rev 3 (sections 1 to 8), bl:extract --domain b2b (BL-B2B-001..013), suites 006/008/011b/015/026/027/027b/033 (Title, References, Automation_Status), VCST-6237 test-model Part 0 and evidence/A9/root-cause.md",
     "authentication_note": "Rev 3 had no authenticated live walk (G23): Admin, quotes, REST and the route table stay UNVERIFIED. CONFIRMED rests on the VCST-6237 kb entries (2026-11-23, vcst) and source read at vc-frontend 0444048a2.",
     "kb_read": "2026-11-24: KB-EB6191B8, KB-AB719187, KB-A8B46253 (org count and search), KB-3CBA0D5F, KB-D5083C05, KB-D1D30720 (token and lock). Other ids cited from the dispatch brief.",
-    "ticket": "VCST-6237"
+    "ticket": "VCST-6237",
+    "amended": "2026-12-08",
+    "source_reread": "2026-12-08: switcher, account-menu and session nodes re-read at vc-frontend be3fba7d (vc-frontend#2701) against 0444048a2."
   },
   "nodes": [
     {
@@ -110,9 +112,22 @@
           "ref": "kb:KB-A26A8ACC",
           "note": "control position and visibility",
           "date": "2026-11-23"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-switcher.vue:14-23",
+          "note": "icon-only HeaderPod (briefcase-business), aria-label {title}: {org name} (locales/en.json:416), title = org name",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/config/menu.json:46",
+          "note": "priority 140 (was 110): last, after Preferences 120 and the account avatar 130",
+          "date": "2026-12-08"
         }
       ],
-      "description": "The header Organizations control (desktop) and My organizations (mobile) move the active organization."
+      "description": "The header organizations control (desktop) and My organizations (mobile) move the active organization. Since vc-frontend#2701 the desktop control is an icon-only round pod named \"Organizations: <current org>\".",
+      "notes": "CHANGED by vc-frontend#2701: no longer a captioned Organizations link; it now sits last in the bottom header. Phone switcher unchanged."
     },
     {
       "id": "b2b.quotes",
@@ -1205,6 +1220,12 @@
           "ref": "vc-platform:src/VirtoCommerce.Platform.Web/Startup.cs:528",
           "note": "token-entry and authorization-entry validation (an already-issued access token invalid at once) only when Authorization:EnablePersistentStorageTokenValidation = true",
           "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/broadcast.ts:145-171",
+          "note": "unauthorized event reloads me; anonymous -> Sign In, modals closed; a 403 after a dead token goes to Sign In, not /403 (221-230). Since vc-frontend#2678",
+          "date": "2026-12-08"
         }
       ],
       "last_verified": "2026-12-08",
@@ -1241,7 +1262,7 @@
       "id": "b2b.member.unblock",
       "type": "behavior",
       "name": "A maintainer or operator unlocks the membership",
-      "status": "UNVERIFIED",
+      "status": "CONFIRMED",
       "evidence": [
         {
           "class": "SPEC",
@@ -1252,6 +1273,12 @@
           "class": "SPEC",
           "ref": "CUST-121",
           "note": "Draft"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-048",
+          "note": "B2C-ORG-048 PASS (vcst, theme 2.64.0-pr-2701-be3f, platform 3.1109.0, Customer 3.1037.0): the row re-enables and the session is never signed out",
+          "date": "2026-12-08"
         }
       ],
       "state_before": "b2b.state.membership-lock.locked",
@@ -1260,13 +1287,14 @@
         "storefront",
         "admin-ui",
         "rest"
-      ]
+      ],
+      "last_verified": "2026-12-08"
     },
     {
       "id": "b2b.member.lock-expiry",
       "type": "behavior",
       "name": "A timed lock ends by itself when LockoutEnd passes",
-      "status": "UNVERIFIED",
+      "status": "CONFIRMED",
       "evidence": [
         {
           "class": "BL",
@@ -1282,6 +1310,12 @@
           "class": "SPEC",
           "ref": "B2C-ORG-049",
           "note": "Automated, no promoting run recorded"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-049",
+          "note": "B2C-ORG-049 PASS (vcst, theme 2.64.0-pr-2701-be3f, platform 3.1109.0, Customer 3.1037.0)",
+          "date": "2026-12-08"
         }
       ],
       "state_before": "b2b.state.membership-lock.locked",
@@ -1290,7 +1324,8 @@
         "rest",
         "storefront"
       ],
-      "notes": "Evaluated on read, after a cache window (B2C-ORG-049); no job is involved."
+      "notes": "Evaluated on read, after a cache window (B2C-ORG-049); no job is involved.",
+      "last_verified": "2026-12-08"
     },
     {
       "id": "b2b.access.axes-independent",
@@ -1361,6 +1396,18 @@
           "ref": "domain-map:b2b@rev3 §0 row 8",
           "note": "D25 server-side trigger",
           "date": "2026-11-23"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-module-customer:src/VirtoCommerce.CustomerModule.Data/Handlers/RevokeTokenOrganizationMembershipChangedEventHandler.cs",
+          "note": "TerminateAllUserSessions(userId) on a membership Deleted, Modified to IsCurrentlyLocked, or Modified into a blocking status; an unlock matches none of them",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/broadcast.ts:168-171",
+          "note": "storefront lands a dead session on Sign In (vc-frontend#2678)",
+          "date": "2026-12-08"
         }
       ],
       "chain_link": "9",
@@ -1368,7 +1415,7 @@
         "rest",
         "storefront"
       ],
-      "notes": "Applies to lock, unlock and remove. Pre-existing, not introduced by vc-frontend#2667. Docs silent (not re-fetched)."
+      "notes": "Per the source handler: a lock, a delete (incl. removing the org from the contact) or a move into a blocking status ends every session of the user. Unlock is not one of them (source, and observed in B2C-ORG-048 on 2026-12-08): branch b2b.access.membership-write-ends-sessions.unlock. Whether an already-issued access token also dies is config-gated: b2b.member.block.sibling-session-ends / -survives. Pre-existing, not introduced by vc-frontend#2667. Docs silent (not re-fetched)."
     },
     {
       "id": "b2b.access.membership-write-ends-sessions.intent",
@@ -1386,6 +1433,39 @@
       "branch_kind": "state",
       "technique": "EG",
       "notes": "UNFILED - product-owner question G22 (Customer-module owner statement of intent + a docs page)."
+    },
+    {
+      "id": "b2b.access.membership-write-ends-sessions.unlock",
+      "type": "branch",
+      "name": "Unlocking a membership leaves the buyer's sessions intact",
+      "branch_kind": "state",
+      "technique": "ST",
+      "interfaces": [
+        "rest"
+      ],
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-module-customer:src/VirtoCommerce.CustomerModule.Data/Handlers/RevokeTokenOrganizationMembershipChangedEventHandler.cs",
+          "note": "an unlock (IsLocked true -> false, status unchanged) matches no case of the handler, so it terminates nothing",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-3CBA0D5F",
+          "note": "vcst_qa 2026-10-28: \"a refresh token minted BEFORE any membership write (lock/unlock/removal) is revoked\" — the unlock leg is not separated from a preceding lock",
+          "date": "2026-10-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-048",
+          "note": "unlocking a membership mid-session: the row re-enables and the buyer is never signed out or re-authenticated (vcst, theme 2.64.0-pr-2701-be3f, platform 3.1109.0, Customer 3.1037.0, token-entry validation on)",
+          "date": "2026-12-08"
+        }
+      ],
+      "notes": "Was DRIFT (source vs KB-3CBA0D5F, vcst_qa 2026-10-28, whose note lumps \"lock/unlock/removal\"). Resolved 2026-12-08: B2C-ORG-048 observed an unlock leave the session intact, matching the source handler; KB-3CBA0D5F disputed on its unlock clause. B2C-ORG-048 relies on this branch.",
+      "last_verified": "2026-12-08"
     },
     {
       "id": "b2b.role.effective",
@@ -1878,11 +1958,17 @@
           "class": "SPEC",
           "ref": "B2C-ORG-011",
           "note": "Manual case"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/core/composables/useWhiteLabeling.ts:33-48",
+          "note": "organization value wins per field",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "integration",
       "technique": "EP",
-      "notes": "integrates with: white-labeling (domain map exists, no mind map) - record preset; Paprika preset not in ThemePresetNames (G25)."
+      "notes": "integrates with: white-labeling (domain map exists, no mind map) - record preset; Paprika preset not in ThemePresetNames (G25). Since vc-frontend#2701 a theme-brand layer sits between the organization and the store setting (useWhiteLabeling.ts:81-87); an organization's own logo gets no dark logo (55)."
     },
     {
       "id": "b2b.context.scope.loyalty-pool",
@@ -1982,7 +2068,7 @@
         {
           "class": "OBSERVED",
           "ref": "kb:KB-A26A8ACC",
-          "note": "control after Cart for totalCount > 1",
+          "note": "control after Cart for totalCount > 1 (position superseded by vc-frontend#2701: now after the account avatar)",
           "date": "2026-11-23"
         },
         {
@@ -1996,6 +2082,18 @@
           "ref": "domain-map:b2b@rev3 §3d",
           "note": "isMultiOrganization = me.contact.organizations.totalCount > 1, source @0444048a2",
           "date": "2026-11-24"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/account/composables/useUser.ts:389",
+          "note": "isMultiOrganization = totalCount > 1",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/bottom-header.vue:143-148",
+          "note": "organizations item filtered out when not multi-org",
+          "date": "2026-12-08"
         }
       ],
       "chain_link": "8",
@@ -2070,6 +2168,18 @@
           "ref": "kb:KB-BDC577C1",
           "note": "locked row disabled with lock icon",
           "date": "2026-11-23"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-043",
+          "note": "B2C-ORG-043 PASS (vcst, theme 2.64.0-pr-2701-be3f, platform 3.1109.0, Customer 3.1037.0)",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-044",
+          "note": "B2C-ORG-044 PASS (vcst, theme 2.64.0-pr-2701-be3f, platform 3.1109.0, Customer 3.1037.0)",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "boundary",
@@ -2077,7 +2187,8 @@
       "interfaces": [
         "graphql",
         "storefront"
-      ]
+      ],
+      "last_verified": "2026-12-08"
     },
     {
       "id": "b2b.switcher.gate.null-status-counted",
@@ -2109,6 +2220,12 @@
           "ref": "kb:KB-3F1B8798",
           "note": "/403 still shows the control",
           "date": "2026-11-23"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/bottom-header.vue:41",
+          "note": "header extension point renders on NoAccess (broadcast.ts:232-233)",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "happy",
@@ -2116,7 +2233,7 @@
       "interfaces": [
         "storefront"
       ],
-      "notes": "Case AUTH-043 (Draft) asserts the older account-menu placement; see open_questions."
+      "notes": "Case AUTH-043 (Draft) asserts the older account-menu placement; see open_questions. Since #2701 the account menu trigger is an avatar pod, so AUTH-043's placement wording is out of date."
     },
     {
       "id": "b2b.switcher.gate.menu-entry-removed",
@@ -2129,6 +2246,12 @@
           "ref": "domain-map:b2b@rev3 §3d",
           "note": "menu id organizations, priority 110, ExtensionPoint headerMenu; separate id contact-organizations on mobile (source)",
           "date": "2026-11-24"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/config/menu.json:43-47",
+          "note": "menu id organizations, priority 140, icon briefcase-business; phone keeps contact-organizations (menu.json:319)",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "state",
@@ -2136,7 +2259,7 @@
       "interfaces": [
         "storefront"
       ],
-      "notes": "The off state for the desktop control. Not observed live."
+      "notes": "The off state for the desktop control. Not observed live. Priority 110 in the rev-3 evidence is superseded by 140 (#2701)."
     },
     {
       "id": "b2b.switcher.gate.operator-on-behalf",
@@ -2155,7 +2278,7 @@
       "interfaces": [
         "storefront"
       ],
-      "notes": "integrates with: auth - impersonation keeps Back to operator in the dropdown."
+      "notes": "integrates with: auth - impersonation keeps Back to operator in the dropdown. Since #2701 Back to operator sits in account-menu-footer.vue:4."
     },
     {
       "id": "b2b.switcher.open",
@@ -2174,6 +2297,12 @@
           "ref": "domain-map:b2b@rev3 §3d",
           "note": "role=dialog, listbox of options, re-mounted per open (:key=openCount), source @0444048a2",
           "date": "2026-11-24"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-list.vue:160-168",
+          "note": "current org pinned first; role=dialog organization-switcher.vue:7, listbox organization-list.vue:48, query useUserOrganizations.ts:53-59",
+          "date": "2026-12-08"
         }
       ],
       "chain_link": "8",
@@ -2183,7 +2312,7 @@
         "storefront",
         "graphql"
       ],
-      "notes": "Panel query GetOrganizations first:30 sort:name:asc statuses:[Approved] (KB-9D6EEFF5)."
+      "notes": "Panel query GetOrganizations first:30 sort:name:asc statuses:[Approved] (KB-9D6EEFF5). Neither the switcher nor the account menu closes on a route change (only the catalog dropdown does, bottom-header.vue:196-198); VCST-7133 asks for it. Since #2701 arrow keys work only once focus is inside the list: ArrowDown on the panel itself no longer enters it."
     },
     {
       "id": "b2b.switcher.open.refetch-per-open",
@@ -2202,6 +2331,18 @@
           "ref": "domain-map:b2b@rev3 §5 D7 amendment",
           "note": "refetch verified by a second GetOrganizations after a mid-session lock (#2469)",
           "date": "2026-09-10"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-068",
+          "note": "each reopen sent its own GetOrganizations (the second answered me.contact=null after the sibling lock evicted the session); the case failed on its old survive-the-lock expectation, since rewritten",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-switcher.vue:28",
+          "note": ":key=openCount remounts the list; search() on mount organization-list.vue:155-158",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "state",
@@ -2209,7 +2350,8 @@
       "interfaces": [
         "storefront",
         "graphql"
-      ]
+      ],
+      "last_verified": "2026-12-08"
     },
     {
       "id": "b2b.switcher.open.search-above-threshold",
@@ -2225,9 +2367,15 @@
         },
         {
           "class": "DOC",
-          "ref": "organization-switcher.vue SEARCH_THRESHOLD=10",
-          "note": "source @0444048a2",
+          "ref": "useUserOrganizations.ts SEARCH_THRESHOLD=10",
+          "note": "source @0444048a2 (ref corrected 2026-12-08: the constant lives in useUserOrganizations.ts, also at 0444048a2)",
           "date": "2026-11-23"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/account/composables/useUserOrganizations.ts:9",
+          "note": "SEARCH_THRESHOLD=10; isShowSearch = totalOrganizations > 10 (line 23); total taken only from loads with no phrase (70-72)",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "boundary",
@@ -2244,14 +2392,20 @@
       "evidence": [
         {
           "class": "DOC",
-          "ref": "organization-list.vue ORGANIZATIONS_PER_PAGE=30",
-          "note": "source @0444048a2",
+          "ref": "useUserOrganizations.ts ORGANIZATIONS_PER_PAGE=30",
+          "note": "source @0444048a2 (ref corrected 2026-12-08: the constant lives in useUserOrganizations.ts, also at 0444048a2)",
           "date": "2026-11-23"
         },
         {
           "class": "SPEC",
           "ref": "B2C-ORG-076",
           "note": "Automated, no promoting run recorded"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/account/composables/useUserOrganizations.ts:8",
+          "note": "ORGANIZATIONS_PER_PAGE=30, first: 30 at line 55; infinite loader organization-list.vue:84-92",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "boundary",
@@ -2313,6 +2467,18 @@
           "ref": "kb:KB-BDC577C1",
           "note": "row title / disabled / lock icon; tooltip text source-only",
           "date": "2026-11-23"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-041",
+          "note": "B2C-ORG-041 PASS (vcst, theme 2.64.0-pr-2701-be3f, platform 3.1109.0, Customer 3.1037.0)",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-list.vue:59-64",
+          "note": "disabled row, locked title, lock icon (78-80); VcMenuList skips disabled rows (vc-menu-list.vue:47-51)",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "permission",
@@ -2320,7 +2486,8 @@
       "interfaces": [
         "storefront"
       ],
-      "notes": "Closes the structural half of D7. Arrow keys skip disabled rows (source)."
+      "notes": "Closes the structural half of D7. Arrow keys skip disabled rows (source). Since #2701 a locked row is never a tab stop either.",
+      "last_verified": "2026-12-08"
     },
     {
       "id": "b2b.switcher.open.escape-closes",
@@ -2338,6 +2505,12 @@
           "class": "SPEC",
           "ref": "B2C-ORG-073",
           "note": "Automated, no promoting run recorded"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/ui-kit/components/molecules/popover/vc-popover.vue:343-352",
+          "note": "Escape in the panel closes it; focus back on the trigger when it was inside (298-307, 372-373)",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "happy",
@@ -2351,14 +2524,20 @@
     {
       "id": "b2b.switcher.open.tab-out-stays-open",
       "type": "branch",
-      "name": "Tabbing past the last option leaves the panel open over the main navigation",
-      "status": "UNVERIFIED",
+      "name": "Tabbing out of the list leaves the panel open over the main navigation",
+      "status": "DRIFT",
       "evidence": [
         {
           "class": "OBSERVED",
           "ref": "domain-map:b2b@rev3 §7 G19",
           "note": "exploratory F1, Low a11y (SBTM-VCST-6237-2026-11-23)",
           "date": "2026-11-23"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/ui-kit/components/molecules/popover/vc-popover.vue:160",
+          "note": "focusout closes only hover popovers; the list is one tab stop (vc-menu-list.vue:65-73), so one Tab leaves it",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "boundary",
@@ -2366,13 +2545,18 @@
       "interfaces": [
         "storefront"
       ],
-      "notes": "UNFILED - product-owner question G19: should the panel close when focus leaves it?"
+      "notes": "Was UNFILED (product-owner question G19); VCST-7132 now owns it. Wording 'past the last option' is obsolete since the list became one tab stop (#2701).",
+      "drift": {
+        "expected": "VCST-7132: a dialog popover closes when keyboard focus leaves it",
+        "observed": "focusout closes only hover popovers (vc-popover.vue:160); the switcher panel stays open after Tab leaves the list. Same on the Preferences panel (VCST-6235 checklist A8, 2026-12-08)",
+        "route": "VCST-7132"
+      }
     },
     {
       "id": "b2b.switcher.open.all-locked-every-option-disabled",
       "type": "branch",
       "name": "With every membership locked the list still shows each as a disabled option, never an empty state",
-      "status": "UNVERIFIED",
+      "status": "CONFIRMED",
       "evidence": [
         {
           "class": "SPEC",
@@ -2384,6 +2568,18 @@
           "ref": "domain-map:b2b@rev3 §8",
           "note": "G1.5 resolved in favour of the empty state organizations-empty-list; the case says disabled options",
           "date": "2026-11-24"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-045",
+          "note": "B2C-ORG-045 PASS (vcst, theme 2.64.0-pr-2701-be3f, platform 3.1109.0, Customer 3.1037.0)",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-list.vue:59",
+          "note": "every row disabled; empty state only when organizations.length === 0 (96-104)",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "state",
@@ -2391,7 +2587,8 @@
       "interfaces": [
         "storefront"
       ],
-      "notes": "Domain map section 8 and case B2C-ORG-059 disagree on empty state versus disabled options; auth.org.resolve.no-org-left holds the sign-in half."
+      "notes": "Domain map section 8 and case B2C-ORG-059 disagree on empty state versus disabled options; auth.org.resolve.no-org-left holds the sign-in half.",
+      "last_verified": "2026-12-08"
     },
     {
       "id": "b2b.switcher.pick",
@@ -2410,6 +2607,12 @@
           "ref": "useUser.switchOrganization",
           "note": "useUser.ts L368-376 @0444048a2",
           "date": "2026-11-23"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-list.vue:170-195",
+          "note": "trySwitch (useOrganizationSwitcher.ts:14-24) -> switchOrganization (useUser.ts:364-377)",
+          "date": "2026-12-08"
         }
       ],
       "chain_link": "8",
@@ -2513,7 +2716,7 @@
         "observed": "after any membership write the switch returns 400 invalid_grant ID2018 with no code; the storefront stores the refused org as last-used, reloads as a guest and shows no message (KB-3CBA0D5F, KB-D59DDAAD, KB-24469A0C)",
         "route": "reports/bugs/open/critical-high/BUG-stale-org-switcher-locked-row-stays-enabled-and-signs-out-all-tabs-VCST-5317.md (the bug report); /qa-review-oracles bl for any BL clause - BL-B2B-001 stays SUSPECT"
       },
-      "notes": "Pre-existing, not from vc-frontend#2667. Fix target useUser.switchOrganization (vc-frontend). Medium / P3 in the A9 worksheet. Product question G22 sits on b2b.access.membership-write-ends-sessions.intent."
+      "notes": "Pre-existing, not from vc-frontend#2667. Fix target useUser.switchOrganization (vc-frontend). Medium / P3 in the A9 worksheet. Product question G22 sits on b2b.access.membership-write-ends-sessions.intent. Unchanged at #2701. New downstream since vc-frontend#2678 (VCST-6741): broadcast.ts:168-171 now pushes the signed-out user on a non-public page to Sign In."
     },
     {
       "id": "b2b.switcher.persist-last-used",
@@ -2581,13 +2784,20 @@
           "class": "SPEC",
           "ref": "B2C-ORG-066",
           "note": "Automated, no promoting run recorded"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-066",
+          "note": "B2C-ORG-066 PASS (vcst, theme 2.64.0-pr-2701-be3f, platform 3.1109.0, Customer 3.1037.0)",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "permission",
       "technique": "EP",
       "interfaces": [
         "storefront"
-      ]
+      ],
+      "last_verified": "2026-12-08"
     },
     {
       "id": "b2b.switcher.mobile.org-users-only",
@@ -2644,12 +2854,18 @@
           "ref": "kb:KB-A26A8ACC",
           "note": "button text org / user",
           "date": "2026-11-23"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/account-menu-panel.vue:44-69",
+          "note": "panel lists account sections only, no organizations",
+          "date": "2026-12-08"
         }
       ],
       "interfaces": [
         "storefront"
       ],
-      "notes": "Replaces rev 2 section 3d (D23). The org label is hidden below xl: from the brief, not observed."
+      "notes": "Replaces rev 2 section 3d (D23). The org label is hidden below xl: from the brief, not observed. Since #2701 the trigger is an initials avatar pod (account-menu.vue:20-31) and the org name moved into the panel head; the 'org / user' button text and the 'hidden below xl' note are obsolete."
     },
     {
       "id": "b2b.switcher.account-dropdown.back-to-operator",
@@ -2662,6 +2878,12 @@
           "ref": "domain-map:b2b@rev3 §3d",
           "note": "Back to operator while impersonating (source)",
           "date": "2026-11-24"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/account-menu-footer.vue:3-17",
+          "note": "row shows when operatorLabel is set; closes then reverts (account-menu.vue:40, 113-116); top-header '<operator> logged in as' removed",
+          "date": "2026-12-08"
         }
       ],
       "branch_kind": "integration",
@@ -3359,6 +3581,333 @@
       "interfaces": [
         "storefront"
       ]
+    },
+    {
+      "id": "b2b.switcher.trigger.icon-pod-named",
+      "type": "behavior",
+      "name": "The desktop control is an icon-only pod named \"Organizations: <current org>\" and titled with the org name",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-switcher.vue:14-23",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.gate.position-after-account",
+      "type": "branch",
+      "name": "In the shipped menu the organizations control comes last, after Preferences and the account avatar",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/config/menu.json:46",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "state",
+      "technique": "EP",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.gate.theme-icons-menu-keeps-control",
+      "type": "branch",
+      "name": "A theme's site-header icons menu replaces the links but keeps the organizations control in its place",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/bottom-header.vue:126-131",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "integration",
+      "technique": "EG",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.open.single-tab-stop",
+      "type": "branch",
+      "name": "The list is one tab stop, at the current organization",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/ui-kit/components/molecules/menu-list/vc-menu-list.vue:65-73",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "happy",
+      "technique": "EP",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.open.arrows-wrap-home-end",
+      "type": "branch",
+      "name": "Arrow keys move one enabled row and wrap at both ends; Home and End jump to the first and last enabled row",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/ui-kit/utilities/roving-focus.ts:52-58",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "boundary",
+      "technique": "BVA",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.open.search-down-enters-at-current",
+      "type": "branch",
+      "name": "ArrowDown in the search field focuses the list at its tab stop, the current organization",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-list.vue:26",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "boundary",
+      "technique": "BVA",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.open.search-plain-searchbox",
+      "type": "branch",
+      "name": "The search field is a plain search box that controls the listbox, no longer a combobox with aria-activedescendant",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-list.vue:16-24",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "state",
+      "technique": "EP",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.open.all-locked-no-tab-stop",
+      "type": "branch",
+      "name": "With every row locked, neither a row nor the scroll region takes Tab focus",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-list.vue:44",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "permission",
+      "technique": "EP",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.open.escape-outside-panel",
+      "type": "branch",
+      "name": "Escape pressed with focus outside the open panel closes it and focus stays where it was",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/composables/usePopoverEscape.ts:13-19",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "boundary",
+      "technique": "EP",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "released",
+      "notes": "Pre-existing at 0444048a2, unmapped until the #2701 re-read."
+    },
+    {
+      "id": "b2b.switcher.pick.failed-keeps-focus",
+      "type": "branch",
+      "name": "A failed switch keeps the panel open, reverts the selection to the current organization and keeps focus and the tab stop on the clicked row",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-list.vue:187-192",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "negative",
+      "technique": "EG",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.pick.current-closes-no-switch",
+      "type": "branch",
+      "name": "Choosing the current organization closes the panel with no token request",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/organization-list.vue:175-178",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "happy",
+      "technique": "EP",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "released",
+      "notes": "Pre-existing at 0444048a2, unmapped until the #2701 re-read."
+    },
+    {
+      "id": "b2b.switcher.account-menu.head-org-name",
+      "type": "branch",
+      "name": "The account menu head shows the user name and, under it, the active organization's name for any organization user (single-org too), else the email",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/account-menu-panel.vue:21-40",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "state",
+      "technique": "EP",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.account-menu.head-links-dashboard-closes",
+      "type": "branch",
+      "name": "A plain click on the head or any row, the current page's included, navigates and closes the menu; a modified click keeps it open",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/account-menu-panel.vue:158-168",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "happy",
+      "technique": "EP",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.account-menu.corporate-section",
+      "type": "branch",
+      "name": "The account menu shows the Corporate section (Company info, Company members) only to corporate members",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/account/composables/useAccountMenuSections.ts:52-62",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "permission",
+      "technique": "DT",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.switcher.mobile.current-kept-while-paging",
+      "type": "branch",
+      "name": "On the phone the current organization stays on top while the next page loads, and is left off an empty result",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/shared/layout/components/header/_internal/mobile-menu/menus/multi-organisation-menu.vue:15",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "boundary",
+      "technique": "BVA",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new"
+    },
+    {
+      "id": "b2b.access.dead-session-403-goes-to-sign-in",
+      "type": "branch",
+      "name": "A 403 that follows a token the server no longer accepts sends the buyer to Sign In, not /403; later 401/403 events are ignored until a new sign-in",
+      "status": "CONFIRMED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "vc-frontend@be3fba7d client-app/broadcast.ts:221-230",
+          "note": "source read at vc-frontend#2701 head vs 0444048a2 (2026-12-08)",
+          "date": "2026-12-08"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-08-1911 B2C-ORG-046",
+          "note": "sibling-lock eviction landed on /sign-in, not /403",
+          "date": "2026-12-08"
+        }
+      ],
+      "branch_kind": "integration",
+      "technique": "EG",
+      "interfaces": [
+        "storefront"
+      ],
+      "maturity": "new",
+      "notes": "From vc-frontend#2678 (VCST-6741, b0bf61519), already on dev; inside the #2701 compare range."
     }
   ],
   "edges": [
@@ -3700,6 +4249,11 @@
     {
       "from": "b2b.access.membership-write-ends-sessions",
       "to": "b2b.access.membership-write-ends-sessions.intent",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.access.membership-write-ends-sessions",
+      "to": "b2b.access.membership-write-ends-sessions.unlock",
       "type": "branches_to"
     },
     {
@@ -4193,6 +4747,91 @@
       "from": "b2b.storefront.route-guards",
       "to": "b2b.storefront.route-guards.quotes-not-gated",
       "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher",
+      "to": "b2b.switcher.trigger.icon-pod-named",
+      "type": "contains"
+    },
+    {
+      "from": "b2b.switcher.gate",
+      "to": "b2b.switcher.gate.position-after-account",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.gate",
+      "to": "b2b.switcher.gate.theme-icons-menu-keeps-control",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.open",
+      "to": "b2b.switcher.open.single-tab-stop",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.open",
+      "to": "b2b.switcher.open.arrows-wrap-home-end",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.open",
+      "to": "b2b.switcher.open.search-down-enters-at-current",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.open",
+      "to": "b2b.switcher.open.search-plain-searchbox",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.open",
+      "to": "b2b.switcher.open.all-locked-no-tab-stop",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.open",
+      "to": "b2b.switcher.open.escape-outside-panel",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.pick",
+      "to": "b2b.switcher.pick.failed-keeps-focus",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.pick",
+      "to": "b2b.switcher.pick.current-closes-no-switch",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.account-dropdown",
+      "to": "b2b.switcher.account-menu.head-org-name",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.account-dropdown",
+      "to": "b2b.switcher.account-menu.head-links-dashboard-closes",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.account-dropdown",
+      "to": "b2b.switcher.account-menu.corporate-section",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.switcher.mobile",
+      "to": "b2b.switcher.mobile.current-kept-while-paging",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.access.membership-write-ends-sessions",
+      "to": "b2b.access.dead-session-403-goes-to-sign-in",
+      "type": "branches_to"
+    },
+    {
+      "from": "b2b.member.block.sibling-session-ends",
+      "to": "b2b.access.dead-session-403-goes-to-sign-in",
+      "type": "depends_on"
     }
   ]
 }
