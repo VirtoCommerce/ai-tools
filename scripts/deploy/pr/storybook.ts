@@ -10,7 +10,7 @@
 // its middle part (`alpha.<build>`) comes from the get-image-version action and cannot be predicted.
 // A successful earlier dispatch at the PR's current head SHA is reused instead of building again.
 
-import { ghHeaders, ghJson } from '../lib/github.ts';
+import { gh, ghHeaders, ghJson, ghText, getToken } from '../lib/github.ts';
 import { sleep } from '../lib/exit.ts';
 import type { PrRef } from './pr.ts';
 
@@ -67,9 +67,9 @@ export function pickStorybookTag(log: string, headSha: string): string | null {
 async function tagFromRun(owner: string, repo: string, runId: number, headSha: string): Promise<string | null> {
   const jobs = await ghJson(`https://api.github.com/repos/${owner}/${repo}/actions/runs/${runId}/jobs`);
   for (const job of jobs?.jobs ?? []) {
-    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/actions/jobs/${job.id}/logs`, { headers: ghHeaders() });
-    if (!res.ok) continue;
-    const tag = pickStorybookTag(await res.text(), headSha);
+    const log = await ghText(`https://api.github.com/repos/${owner}/${repo}/actions/jobs/${job.id}/logs`).catch(() => null);
+    if (!log) continue;
+    const tag = pickStorybookTag(log, headSha);
     if (tag) return tag;
   }
   return null;
@@ -93,10 +93,17 @@ export async function existingStorybookTag(ref: PrRef, need: StorybookNeed): Pro
 /** Dispatch storybook-ci on the PR branch, wait for it, return the pushed tag. Throws on failure/timeout. */
 export async function buildStorybook(ref: PrRef, need: StorybookNeed, log: (l: string) => void = () => {}, timeoutMs = 20 * 60_000): Promise<{ tag: string; runUrl: string }> {
   const since = Date.now() - 5_000;
-  const res = await fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/actions/workflows/${STORYBOOK_WORKFLOW}/dispatches`, {
-    method: 'POST', headers: ghHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ ref: need.headRef }),
-  });
-  if (res.status !== 204) throw new Error(`could not dispatch ${STORYBOOK_WORKFLOW} on ${need.headRef} (HTTP ${res.status}) — the token needs actions:write on ${ref.owner}/${ref.repo}`);
+  // A write: the env token when there is one, else the keyring `gh`, like every other write here — the bridge
+  // admits no `gh workflow run`.
+  if (getToken()) {
+    const res = await fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/actions/workflows/${STORYBOOK_WORKFLOW}/dispatches`, {
+      method: 'POST', headers: ghHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ ref: need.headRef }),
+    });
+    if (res.status !== 204) throw new Error(`could not dispatch ${STORYBOOK_WORKFLOW} on ${need.headRef} (HTTP ${res.status}) — the token needs actions:write on ${ref.owner}/${ref.repo}`);
+  } else {
+    try { gh(['workflow', 'run', STORYBOOK_WORKFLOW, '--repo', `${ref.owner}/${ref.repo}`, '--ref', need.headRef]); }
+    catch (e: any) { throw new Error(`could not dispatch ${STORYBOOK_WORKFLOW} on ${need.headRef} with gh — ${String(e.stderr || e.message || e).trim().slice(0, 240)}`); }
+  }
   const deadline = Date.now() + timeoutMs;
   let run: any = null;
   while (Date.now() < deadline) {

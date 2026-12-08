@@ -1,7 +1,10 @@
-// scripts/deploy/lib/github.ts — GitHub access for the deploy tools: token-authenticated reads (fetch) and
-// keyring-authenticated writes (`gh`). Shared by `vc-deploy.ts pr` and `vc-deploy.ts upgrade`.
+// scripts/deploy/lib/github.ts — GitHub access for the deploy tools: reads (vc-secrets through the vc-init
+// bridge, else a token from the env) and keyring-authenticated writes (`gh`). Shared by `vc-deploy.ts pr` and
+// `vc-deploy.ts upgrade`.
 
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { promisify } from 'node:util';
 import type { EnvCoords } from './env.ts';
 import { sleep } from './exit.ts';
 
@@ -14,14 +17,63 @@ export function ghHeaders(extra: Record<string, string> = {}): Record<string, st
   return { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'vc-deploy-pr', ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}), ...extra };
 }
 
-// ── GitHub API ───────────────────────────────────────────────────────────────
-export async function ghJson(url: string): Promise<any | null> {
+// ── the read credential ──────────────────────────────────────────────────────
+// 1. vc-secrets, through the vc-init bridge: `node "$VC_RUN" gh api <path>` / `jira request …` — the PAT is
+//    injected into that one child and never enters this process (VCST-6402). The bridge admits GET only.
+// 2. A token in the environment (GIT_TOKEN from .env.local — the route before VCST-6402): used when there is
+//    no bridge, or when a call through it fails (vc-secrets not trusted, a plugin's deps missing, …).
+const VC_RUN = process.env.VC_RUN && existsSync(process.env.VC_RUN) ? process.env.VC_RUN : null;
+export const hasBridge = (): boolean => VC_RUN !== null;
+/** Can this run read GitHub at all? */
+export const canRead = (): boolean => VC_RUN !== null || Boolean(TOKEN);
+export const NO_CREDENTIAL = 'No GitHub credential — store the GitHub PAT in vc-secrets with /project-init (reads then go through $VC_RUN), or set GIT_TOKEN in .env.local.';
+
+const execFileP = promisify(execFile);
+/** `node "$VC_RUN" <args>` → its stdout; throws with the child's stderr on a non-zero exit. */
+export async function vcRun(args: string[]): Promise<string> {
+  if (!VC_RUN) throw new Error('$VC_RUN is not set');
+  return (await execFileP(process.execPath, [VC_RUN, ...args], { encoding: 'utf8', maxBuffer: 1 << 26 })).stdout;
+}
+/** The line of a failed bridge call that says why: the last one naming an error, else the last line. */
+export function bridgeError(e: any): string {
+  const lines = String(e?.stderr || e?.message || e).split('\n').map((l) => l.trim()).filter(Boolean);
+  return ([...lines].reverse().find((l) => /error|refused|vc-run:|HTTP \d{3}/i.test(l)) ?? lines.at(-1) ?? 'no output').slice(0, 300);
+}
+const warned = new Set<string>();
+export function warnFallback(what: string, e: any): void {
+  if (warned.has(what)) return;
+  warned.add(what);
+  console.error(`[vc-deploy] ${what} through $VC_RUN failed (${bridgeError(e)}) — falling back to the token in the env (.env.local)`);
+}
+
+const API = 'https://api.github.com/';
+/** One GitHub API read: parsed JSON (or the body text), null on 404. */
+async function read(url: string, text = false): Promise<any | null> {
+  if (VC_RUN && url.startsWith(API)) {
+    try {
+      const out = await vcRun(['gh', 'api', url.slice(API.length)]);
+      return text ? out : JSON.parse(out);
+    } catch (e) {
+      const notFound = /\(HTTP 404\)/.test(bridgeError(e));
+      if (!TOKEN) {
+        if (notFound) return null;
+        throw new Error(`GitHub read failed through $VC_RUN for ${url}: ${bridgeError(e)}`);
+      }
+      // A 404 may be the bridge credential lacking access to a private repo: the env token gets one try.
+      if (!notFound) warnFallback('GitHub read', e);
+    }
+  }
   const res = await fetch(url, { headers: ghHeaders() });
   if (res.status === 404) return null;
-  if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate-limited (HTTP ${res.status}). ${TOKEN ? 'Wait for reset.' : 'Set GIT_TOKEN in .env.local.'}`);
+  if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate-limited (HTTP ${res.status}). ${TOKEN ? 'Wait for reset.' : NO_CREDENTIAL}`);
   if (!res.ok) throw new Error(`GitHub API error ${res.status} for ${url}`);
-  return res.json();
+  return text ? res.text() : res.json();
 }
+
+// ── GitHub API ───────────────────────────────────────────────────────────────
+export const ghJson = (url: string): Promise<any | null> => read(url);
+/** A text body (a job log); null on 404. */
+export const ghText = (url: string): Promise<string | null> => read(url, true);
 
 export interface Http {
   gh(path: string): Promise<any | null>;
@@ -34,16 +86,14 @@ const apiUrl = (p: string) => (p.startsWith('http') ? p : `https://api.github.co
 export function makeHttp(): Http {
   return {
     gh: (p) => ghJson(apiUrl(p)),
+    // `page=` rather than the Link header, so the bridge (which returns the body only) pages the same way.
     async ghAll(p, maxPages = 10) {
       const out: any[] = [];
-      let url: string | null = `${apiUrl(p)}${p.includes('?') ? '&' : '?'}per_page=100`;
-      for (let i = 0; url && i < maxPages; i++) {
-        const res: Response = await fetch(url, { headers: ghHeaders() });
-        if (res.status === 404) return out;
-        if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate-limited (HTTP ${res.status}).`);
-        if (!res.ok) throw new Error(`GitHub API error ${res.status} for ${url}`);
-        out.push(...(await res.json()));
-        url = /<([^>]+)>;\s*rel="next"/.exec(res.headers.get('link') ?? '')?.[1] ?? null;
+      for (let page = 1; page <= maxPages; page++) {
+        const batch = await ghJson(`${apiUrl(p)}${p.includes('?') ? '&' : '?'}per_page=100&page=${page}`);
+        if (!Array.isArray(batch)) return out;
+        out.push(...batch);
+        if (batch.length < 100) break;
       }
       return out;
     },
