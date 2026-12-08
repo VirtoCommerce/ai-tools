@@ -53,7 +53,7 @@ GEPA, arXiv 2507.19457 (reflective prompt evolution against a metric) · SICA 25
 ## Decisions
 
 The owner asked (2026-12-08) for the system to conform to the harness approach; the recommended
-options below are therefore taken. D6 is still open.
+options below are therefore taken. D6 was taken on 2026-12-08.
 
 | # | Decision | Taken | Where it is recorded |
 |---|---|---|---|
@@ -62,7 +62,7 @@ options below are therefore taken. D6 is still open.
 | D3 | Mirror gate | **Restored** as `harness:check` HR-04 over `config/harness.json` `mirrors` | `CLAUDE.md` §Project Overview |
 | D4 | Telemetry default in this repo | On for the team's own profile; client default stays off | Phase 3.2 (rollout note) |
 | D5 | Always-loaded target | ≤ 45,000 chars; until then it may not grow (`alwaysLoadedCeiling`) | `config/harness.json`, HR-01 |
-| D6 | **Open:** the two `.claude/` copies that drifted from `plugins/vc-fix/` (`skills/vc-self-check/SKILL.md`, `knowledge/diagnostics/skill-expectations.md`) — re-sync them, or delete the `.claude/` self-diagnostics mirror as the developer-team duplicates were deleted on 2026-09-25 | Recommended: **delete** — the `.claude/` `vc-self-check` is an older design (it still writes `DIAG-*.md`) and is the one `/vc-self-check` resolves to in this repo | — |
+| D6 | The two `.claude/` copies that drifted from `plugins/vc-fix/` (`skills/vc-self-check/SKILL.md`, `knowledge/diagnostics/skill-expectations.md`) — re-sync, or delete the `.claude/` self-diagnostics mirror | **Delete** (taken 2026-12-08): the whole `.claude/` mirror (three hooks, the skill, the oracle) is gone; `plugins/vc-fix/` is the only copy | done |
 
 ## Progress
 
