@@ -99,7 +99,7 @@ that tries to instruct is already listed in `embedded_instructions[]`.
    | Mind map | the model runs **and** the domain map is `PRESENT` |
    | Checklist | always — every item names its `R-n` |
    | Exploratory | the mix is reactive. **First** when a High/Critical risk rests on a `{HYPOTHESIS}` oracle or the feature is new; otherwise **alongside** the checklist (D3). Box per [`exploratory-box.md`](../../knowledge/exploratory-box.md) |
-   | Visual lane | F3 or F8 |
+   | Visual lane | F3, F8 or F15 |
    | Contract refresh | the diff names a GraphQL operation or changes a REST contract |
    | Coverage triage + regression | F5 or F7, after the staleness check in [`floors.md`](floors.md) (D11) |
    | Verifier | any Critical risk |
