@@ -23,7 +23,8 @@
  * SOURCES (single source of truth = the vc-frontend repo + the version it pins)
  *   package.json                              → tailwindcss version   (which scale applies)
  *   tailwindcss@<pinned>/stubs/config.full.js → theme.spacing         (default scale)
- *   tailwind.config.ts                        → theme.extend.spacing  (project additions)
+ *   tailwind.config.ts + the local presets it lists in `presets: [...]`
+ *     (today client-app/ui-kit/tailwind-preset.ts) → theme.extend.spacing  (project additions)
  *   client-app/ui-kit/constants/tailwind.ts   → BREAKPOINTS           (real viewports)
  *   client-app/ui-kit/components/molecules/button/vc-button.vue
  *                                             → --size scale          (control-size reality)
@@ -136,10 +137,72 @@ function parseTailwindDefaultSpacing(src) {
   throw new Error("could not locate Tailwind's default theme.spacing block");
 }
 
-/** Extract `spacing: { ... }` from inside the `extend:` block of tailwind.config.ts. */
-function parseExtendSpacing(src) {
-  const extendIdx = src.indexOf("extend:");
-  if (extendIdx < 0) throw new Error("no `extend:` block in tailwind.config.ts");
+/**
+ * The local Tailwind presets a config loads, as repo-relative source paths, in load order.
+ *
+ * vc-frontend PR #2674 (VCST-6882, 2026-11-26) moved the design-system scales out of the root
+ * `tailwind.config.ts` into `client-app/ui-kit/tailwind-preset.ts`, which the root takes through
+ * `presets: [...]`. Reading the root alone then found no `extend.spacing` and dropped the 18/68/72/76 px
+ * steps from the BL-UI-002 grid. So the presets are FOLLOWED from the config's own imports, never named
+ * here: a preset that moves again is picked up, and one that cannot be resolved fails loud.
+ */
+function parsePresetSources(cfgSrc, cfgPath) {
+  const presetsBlock = cfgSrc.match(/\bpresets:\s*\[([\s\S]*?)\]\s*,/);
+  if (!presetsBlock) return [];
+  const listed = presetsBlock[1];
+  const out = [];
+  // import { uiKitPreset } from "./client-app/ui-kit/tailwind-preset.js";   |   import kit from "./x.js";
+  const importRe = /import\s+(?:\{([^}]*)\}|([\w$]+))\s+from\s+["'](\.{1,2}\/[^"']+)["']/g;
+  let m;
+  while ((m = importRe.exec(cfgSrc)) !== null) {
+    const names = (m[1] ?? m[2])
+      .split(",")
+      .map((n) => n.trim().split(/\s+as\s+/).pop())
+      .filter(Boolean);
+    const used = names.filter((n) => new RegExp(`(^|[^\\w$])${n.replace(/\$/g, "\\$")}([^\\w$]|$)`).test(listed));
+    if (!used.length) continue;
+    const rel = join(dirname(cfgPath), m[3]).replace(/\\/g, "/");
+    out.push({ path: rel.replace(/\.(m?js|cjs)$/, ""), names: used });
+  }
+  // Load order = order in the `presets` array.
+  const pos = (p) => Math.min(...p.names.map((n) => listed.search(new RegExp(`(^|[^\\w$])${n}([^\\w$]|$)`))));
+  out.sort((a, b) => pos(a) - pos(b));
+  const hasLocalIdentifier = /(^|[\s,[])[A-Za-z_$][\w$]*\s*(,|$)/m.test(listed);
+  if (!out.length && hasLocalIdentifier) {
+    throw new Error(`${cfgPath} lists a preset by name in \`presets: [...]\` but none resolves to a relative import`);
+  }
+  return out.map((p) => p.path);
+}
+
+/** Load a preset by its extension-less path: the TS source first, then a JS one. */
+async function loadPreset(basePath) {
+  const tried = [];
+  for (const ext of [".ts", ".mts", ".js", ".mjs", ".cjs"]) {
+    try {
+      return { path: basePath + ext, src: await loadSource(basePath + ext) };
+    } catch (err) {
+      tried.push(`${basePath + ext} (${err.message})`);
+    }
+  }
+  throw new Error(`cannot load Tailwind preset ${basePath}.* — tried: ${tried.join("; ")}`);
+}
+
+/**
+ * `theme.extend.spacing` as Tailwind resolves it: each preset's in load order, then the config's own;
+ * a later source wins for the same key.
+ */
+function mergeExtendSpacing(sources) {
+  const byKey = new Map();
+  for (const { path, src } of sources) {
+    for (const s of parseExtendSpacing(src, path)) byKey.set(s.key, { ...s, from: path });
+  }
+  return [...byKey.values()];
+}
+
+/** Extract `spacing: { ... }` from inside the `extend:` block of a Tailwind config or preset. */
+function parseExtendSpacing(src, file = "tailwind.config.ts") {
+  const extendIdx = src.search(/\bextend:\s*\{/);
+  if (extendIdx < 0) throw new Error(`no \`extend:\` block in ${file}`);
   const after = src.slice(extendIdx);
   const m = after.match(/\bspacing:\s*\{([\s\S]*?)\}/);
   if (!m) return [];
@@ -207,7 +270,7 @@ function render({ defaultSpacing, extendSpacing, breakpoints, buttonSizes, tailw
   p("] as const;");
   p();
 
-  p("/** `theme.extend.spacing` from vc-frontend's tailwind.config.ts, in px. */");
+  p("/** `theme.extend.spacing` from vc-frontend's tailwind.config.ts and the presets it loads, in px. */");
   p("export const EXTEND_SPACING_PX: readonly number[] = [");
   p(`  ${extendSpacing.map((s) => s.px).join(", ")},`);
   p(`] as const; // keys: ${extendSpacing.map((s) => s.key).join(", ")}`);
@@ -265,7 +328,7 @@ function render({ defaultSpacing, extendSpacing, breakpoints, buttonSizes, tailw
 
 async function main() {
   const sourcedFrom = FROM ? `local checkout ${resolve(FROM)}` : `https://github.com/${REPO}`;
-  let defaultSpacing, extendSpacing, breakpoints, buttonSizes, tailwind;
+  let defaultSpacing, extendSpacing, breakpoints, buttonSizes, tailwind, spacingSources;
   try {
     const [pkg, cfg, bp, btn] = await Promise.all([
       loadSource(FILES.packageJson),
@@ -281,7 +344,9 @@ async function main() {
     if (!twRes.ok) throw new Error(`GET ${twUrl} → ${twRes.status}`);
     defaultSpacing = parseTailwindDefaultSpacing(await twRes.text());
 
-    extendSpacing = parseExtendSpacing(cfg);
+    const presets = await Promise.all(parsePresetSources(cfg, FILES.tailwindConfig).map(loadPreset));
+    extendSpacing = mergeExtendSpacing([...presets, { path: FILES.tailwindConfig, src: cfg }]);
+    spacingSources = [...presets.map((p) => p.path), FILES.tailwindConfig];
     breakpoints = parseBreakpoints(bp);
     buttonSizes = parseButtonSizes(btn);
   } catch (err) {
@@ -296,6 +361,7 @@ async function main() {
   console.log(`[tokens:${MODE}] tailwind       : ${tailwind.exact} (declared "${tailwind.declared}")`);
   console.log(`[tokens:${MODE}] default scale  : ${defaultSpacing.length} steps → ${defaultSpacing.map((s) => s.px).join(",")}`);
   console.log(`[tokens:${MODE}] extend.spacing : ${extendSpacing.map((s) => `${s.key}=${s.px}px`).join(", ") || "(none)"}`);
+  console.log(`[tokens:${MODE}]   read from    : ${spacingSources.join(" → ")}`);
   console.log(`[tokens:${MODE}] breakpoints    : ${breakpoints.map((b) => `${b.name}=${b.px}`).join(", ")}`);
   console.log(`[tokens:${MODE}] button sizes   : ${buttonSizes.map((b) => `${b.name}=${b.px}`).join(", ") || "(none)"}`);
 
