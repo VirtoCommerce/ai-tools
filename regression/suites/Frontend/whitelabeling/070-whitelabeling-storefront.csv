@@ -721,7 +721,7 @@ Read-only. Two organizations with different branding: @td(WL_ELECTRONICS.name) a
 [ACT] sign in as @td(WL_USER_ELECTRONICS.email) (credentials from the PRE:SIGNIN_AS cluster)
 [WAIT] the signed-in home page renders with the account menu
 [ASSERT] note the header logo src path as SEEN_1
-[ACT] click the user name in the top header
+[ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 [WAIT] the account popup opens
 [ACT] click 'Logout' in the popup
 [WAIT] the guest home page renders
@@ -731,7 +731,7 @@ Read-only. Two organizations with different branding: @td(WL_ELECTRONICS.name) a
 [ACT] sign in as @td(WL_USER_FASHION.email) (credentials from the PRE:SIGNIN_AS cluster)
 [WAIT] the signed-in home page renders with the account menu
 [ASSERT] note the header logo src path as SEEN_2
-[ACT] click the user name in the top header
+[ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 [WAIT] the account popup opens
 [ACT] click 'Logout' in the popup
 [WAIT] the guest home page renders
@@ -743,7 +743,7 @@ Read-only. Two organizations with different branding: @td(WL_ELECTRONICS.name) a
 [ASSERT] note the header logo src path as SEEN_3","[REL] SEEN_1 ends with the path of LOGO_A
 [REL] SEEN_2 ends with the path of LOGO_B and does not end with the path of LOGO_A
 [REL] SEEN_3 equals SEEN_1 — switching users switches the branding and back
-[SHAPE] no page of the sequence shows the other organization's logo path",[CONSOLE] no uncaught JS errors,cross-contamination: member A sees organization B's logo; branding persists after sign-out; wrong branding after re-login,Sign out (account menu > Logout); clear the session,"Data Isolation Security · Behavior:wl.resolve.signed-in-org-context · Audited: 2026-11-27 (TCA-2026-11-27); Source: vc-frontend@2.63.0 useWhiteLabeling.ts, vc-image.vue, vc-header.vue + VirtoCommerce/vc-module-white-labeling@3.1008.0 GetWhiteLabelingSettingsQueryHandler; Docs: PlatformUserGuide white-labeling overview, customizing-brand-elements · Synced: qa-suite-sync wl (2026-11-27)",Draft
+[SHAPE] no page of the sequence shows the other organization's logo path",[CONSOLE] no uncaught JS errors,cross-contamination: member A sees organization B's logo; branding persists after sign-out; wrong branding after re-login,Sign out (account menu > Logout); clear the session,"Data Isolation Security · Behavior:wl.resolve.signed-in-org-context · Audited: 2026-11-27 (TCA-2026-11-27); Source: vc-frontend@2.63.0 useWhiteLabeling.ts, vc-image.vue, vc-header.vue + VirtoCommerce/vc-module-white-labeling@3.1008.0 GetWhiteLabelingSettingsQueryHandler; Docs: PlatformUserGuide white-labeling overview, customizing-brand-elements · Synced: qa-suite-sync wl (2026-11-27) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Draft
 "FWL-066",A guest (not signed in) sees the STORE record's branding — never an organization's,"Anonymous User","High","BL-WL-002",,"[PRE:CLEAR_SESSION]
 Read-only. Store {{STORE_ID}} has an enabled record with its own logo, preset and menu; organization @td(WL_ELECTRONICS.name) has a DIFFERENT logo. Observed 2026-11-27: a guest sees the store record's logo, menu and footer (the old expectation ""default branding for guests"" was wrong whenever the store has a record)","storefront={{FRONT_URL}}, store_id={{STORE_ID}}, org_id=@td(WL_ELECTRONICS_PLATFORM_ID.id)","[AUTH] POST {{BACK_URL}}/connect/token (grant_type=password) with the admin account to obtain a Bearer token
 [HTTP] GET {{BACK_URL}}/api/white-labeling/store/{{store_id}} - [CAPTURE] logoUrl as STORE_LOGO and themePresetName as STORE_PRESET

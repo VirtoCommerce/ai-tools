@@ -1,35 +1,35 @@
 {
-  "runId": "REG-2026-12-03-1651",
+  "runId": "REG-2026-12-08-1857",
   "status": "completed",
-  "startedAt": "2026-12-03T15:51:42.358Z",
-  "selection": "110a,111 --ids MFASF-024,MFASF-025,MFASF-026,MFASF-028,MFA-082 --no-promote (qa-test-lifecycle VCST-6985 5a, window W3 CustomerChoice)",
+  "startedAt": "2026-12-08T17:57:33.772Z",
+  "selection": "046,048c --ids L10N-010,LAYOUT-HDR-002 (qa-suite-sync step-7 re-run)",
   "env": "vcst",
-  "windowStart": "2026-12-03T15:51:42.358Z",
+  "windowStart": "2026-12-08T17:57:33.772Z",
   "suites": {
-    "111": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 4,
-      "description": "Auth MFA Sign-In (storefront)",
-      "browser": "playwright-chrome",
-      "startedAt": "2026-12-03T15:52:38.146Z",
-      "pass": 2,
-      "fail": 2,
-      "blocked": 0,
-      "finishedAt": "2026-12-03T16:01:03.657Z"
-    },
-    "110a": {
+    "046": {
       "status": "done",
       "lane": "browser",
       "cases": 1,
-      "description": "MFA modes: REST, xAPI and Backoffice",
+      "description": "Localization Tests",
       "browser": "playwright-chrome",
-      "startedAt": "2026-12-03T16:01:03.658Z",
+      "startedAt": "2026-12-08T17:58:03.723Z",
       "pass": 1,
       "fail": 0,
       "blocked": 0,
-      "finishedAt": "2026-12-03T16:03:24.128Z"
+      "finishedAt": "2026-12-08T18:00:15.835Z"
+    },
+    "048c": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 1,
+      "description": "Layout Stability (runner-native)",
+      "browser": "playwright-edge",
+      "startedAt": "2026-12-08T17:58:03.724Z",
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0,
+      "finishedAt": "2026-12-08T18:00:15.836Z"
     }
   },
-  "finishedAt": "2026-12-03T16:03:45.367Z"
+  "finishedAt": "2026-12-08T18:00:17.627Z"
 }

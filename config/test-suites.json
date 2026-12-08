@@ -926,7 +926,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 23,
+      "testCount": 29,
       "estimatedMinutes": 10,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -1272,7 +1272,7 @@
       "layer": "frontend",
       "concern": "non-functional",
       "priority": "P2",
-      "testCount": 37,
+      "testCount": 41,
       "estimatedMinutes": 22,
       "agent": "qa-testing-expert",
       "tags": [
@@ -1328,7 +1328,7 @@
       "layer": "frontend",
       "concern": "non-functional",
       "priority": "P1",
-      "testCount": 49,
+      "testCount": 51,
       "estimatedMinutes": 3,
       "agent": "none",
       "runner": "layout-runner",
@@ -1346,7 +1346,8 @@
         "non-functional",
         "runner-native"
       ],
-      "customerApplicability": "universal"
+      "customerApplicability": "universal",
+      "clickDriven": true
     },
     {
       "id": "048d",

@@ -8,7 +8,7 @@ Desktop viewport 1920x1080.","secret0=@td(PUNCHOUT_CONFIG_0.sharedSecret), domai
 --- SCREEN: start page landing (fresh context) ---
 [NAV] {{START_URL}}
 [WAIT] the storefront leaves /punchout/ and loads the signed-in home page
-[ASSERT] the account menu in the top header shows the buyer, not 'Sign in'
+[ASSERT] the account menu in the bottom header shows the buyer, not 'Sign in'
 [ASSERT] the label 'Punchout mode' is in the desktop top header next to the account menu
 [ASSERT] the current organization shown in the header
 --- SCREEN: catalog ---
@@ -28,7 +28,7 @@ Desktop viewport 1920x1080.","secret0=@td(PUNCHOUT_CONFIG_0.sharedSecret), domai
 [DOM] the cart row containing the text '{{sku}}' shows quantity 1 {SPEC}
 [COUNT] me.contact.organizations has exactly 1 entry {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql","redirect to /403 or the home page signed out, label missing, organization empty, a new cart id, console error on /punchout/, 4xx/5xx on /connect/token",remove the line for SKU {{sku}} from the cart; sign out through the account menu popup,VCST-5886 · Archetype:SILENT · Technique:FLOW,Draft
+[NETWORK] no 4xx/5xx on /graphql","redirect to /403 or the home page signed out, label missing, organization empty, a new cart id, console error on /punchout/, 4xx/5xx on /connect/token",remove the line for SKU {{sku}} from the cart; sign out through the account menu popup,VCST-5886 · Archetype:SILENT · Technique:FLOW | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 PNCF-002,Punchout storefront — a used or invalid start link opens the Access denied page and signs nobody in,Punchout > Storefront session,Critical,,,"[PRE:CLEAR_SESSION]
 Punchout.Enabled is on for the store. Two browser contexts are used: context A redeems the link, context B (fresh) reopens it.","secret0=@td(PUNCHOUT_CONFIG_0.sharedSecret), domain0=@td(PUNCHOUT_CONFIG_0.senderDomain), retUrl=@td(PUNCHOUT_CONFIG_0.allowedReturnUrl), ident=@td(PUNCHOUT_MAPPING_DEFAULT.externalId), buyer=@td(PUNCHOUT_MAPPING_DEFAULT.persona_email), frontUrl={{FRONT_URL}}, backUrl={{BACK_URL}}","[SETUP] POST {{BACK_URL}}/api/punchout/cxml (Content-Type text/xml) with a cXML 1.2.041 PunchOutSetupRequest: Sender Credential domain={{domain0}}, Identity={{ident}}, SharedSecret={{secret0}}, BrowserFormPost URL={{retUrl}}; [CAPTURE] the StartPage URL → START_URL
 --- SCREEN: context A redeems the link ---
@@ -73,14 +73,14 @@ The contact {{MULTI_ORG_USER_EMAIL}} belongs to at least two organizations; mapp
 [NAV] {{START_URL}}
 [WAIT] signed-in home page loaded
 [ASSERT] the account menu shows the buyer {{multiBuyer}}
-[ACT] click the user name in the top header
+[ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 [WAIT] the account popup is visible
 [ASSERT] organization controls in the account menu and the header
 [HTTP] read me.contact.organizations and the current organization id with the page's own session","[STATE] signed in as the user with email {{multiBuyer}} {SPEC}
 [COUNT] me.contact.organizations has exactly 1 entry {SPEC}
 [DER] that entry's id == {{multiOrg}} {BL}
 [DOM] the top header and the account popup contain no element labelled 'Organization' that opens a list of organizations {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","more than one organization listed, an organization switcher visible, empty organization list, /403 page",sign out through the account menu popup,VCST-5886 · Archetype:SCOPE · Technique:PW,Draft
+[NETWORK] no 4xx/5xx on /graphql","more than one organization listed, an organization switcher visible, empty organization list, /403 page",sign out through the account menu popup,VCST-5886 · Archetype:SCOPE · Technique:PW | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 PNCF-005,Punchout storefront — on configuration 1 the buyer is signed out when the 10-minute session ends,Punchout > Storefront session,High,,,"[PRE:CLEAR_SESSION]
 Mapping @td(PUNCHOUT_MAPPING_DEFAULT.externalId) active. Takes about {{sessionMinutes}} minutes plus one: run it outside the batch (the machine runner caps waits at 300 s).","secret0=@td(PUNCHOUT_CONFIG_0.sharedSecret), domain0=@td(PUNCHOUT_CONFIG_0.senderDomain), retUrl=@td(PUNCHOUT_CONFIG_0.allowedReturnUrl), ident=@td(PUNCHOUT_MAPPING_DEFAULT.externalId), buyer=@td(PUNCHOUT_MAPPING_DEFAULT.persona_email), frontUrl={{FRONT_URL}}, backUrl={{BACK_URL}}, secret1=@td(PUNCHOUT_CONFIG_1.sharedSecret), sessionMinutes=@td(PUNCHOUT_CONFIG_1.sessionLifetimeMinutes)","[SETUP] POST {{BACK_URL}}/api/punchout/cxml (Content-Type text/xml) with a configuration-1 PunchOutSetupRequest for Identity={{ident}}, SharedSecret={{secret1}}; [CAPTURE] the StartPage URL → START_URL
 [NAV] {{START_URL}}
@@ -103,7 +103,7 @@ Mapped buyer @td(PUNCHOUT_MAPPING_DEFAULT.persona_email) has a known password @t
 [ACT] click 'Add to cart' on the product with SKU {{sku}}
 [WAIT] the cart notification appears
 [HTTP] read the cart line ids; [CAPTURE] them → LINES_BEFORE
-[ACT] click the user name in the top header
+[ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 [WAIT] the account popup is visible
 [ACT] click 'Logout' in the account popup
 [WAIT] signed-out state
@@ -116,7 +116,7 @@ Mapped buyer @td(PUNCHOUT_MAPPING_DEFAULT.persona_email) has a known password @t
 [ASSERT] the desktop top header","[DOM] the label 'Punchout mode' is not present after the password sign-in {SPEC}
 [REL] LINES_AFTER == LINES_BEFORE {BL}
 [STATE] signed in as the user with email {{buyer}} {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","label still shown after the password sign-in, the cart empty after sign-in, sign-in refused",remove the line for SKU {{sku}} from the cart; sign out through the account menu popup,VCST-5886 · Archetype:STALE · Technique:ST · Probe:VC-AUTH-001,Draft
+[NETWORK] no 4xx/5xx on /graphql","label still shown after the password sign-in, the cart empty after sign-in, sign-in refused",remove the line for SKU {{sku}} from the cart; sign out through the account menu popup,VCST-5886 · Archetype:STALE · Technique:ST · Probe:VC-AUTH-001 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 PNCF-007,Punchout storefront — with Punchout Enabled off the /punchout/ route does not exist on a fresh context,Punchout > Storefront session,High,BL-STORE-001,,"[PRE:CLEAR_SESSION]
 Changes the store-wide setting Punchout.Enabled of the configuration-0 store — the store the other punchout suites sign in on — so it runs alone (exclusiveGroup store-setting:Punchout.Enabled). Write it through the Admin SPA store Settings > Punchout (Save), never PUT /api/stores with a partial body; wait for the public setting to read back before opening the storefront, and use a fresh browser context for every read.","secret0=@td(PUNCHOUT_CONFIG_0.sharedSecret), domain0=@td(PUNCHOUT_CONFIG_0.senderDomain), retUrl=@td(PUNCHOUT_CONFIG_0.allowedReturnUrl), ident=@td(PUNCHOUT_MAPPING_DEFAULT.externalId), buyer=@td(PUNCHOUT_MAPPING_DEFAULT.persona_email), frontUrl={{FRONT_URL}}, backUrl={{BACK_URL}}, store0=@td(PUNCHOUT_CONFIG_0.storeId), admin={{ADMIN}}","[NAV] {{frontUrl}}/punchout/agent-test-not-a-token in a fresh context (setting ON — control)
 [WAIT] the page settles
@@ -134,16 +134,16 @@ Changes the store-wide setting Punchout.Enabled of the configuration-0 store —
 [REL] the page shown with the setting off != the page shown with it on {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql","/403 with the setting off, a not-found page with the setting on, the setting not restored, console error",set 'Punchout Enabled' on the store {{store0}} back to its value before the case and read it back,VCST-5886 · Archetype:CONFIG · Technique:EP,Draft
 PNCF-008,Punchout storefront — the 'Punchout mode' label is translated in every theme locale and never shows a raw key,Punchout > Storefront session,Medium,,,"[PRE:CLEAR_SESSION]
-Punchout.Enabled is on. The mapped buyer @td(PUNCHOUT_MAPPING_DEFAULT.persona_email) is signed in through a fresh start link; the language switcher lists every theme locale.","secret0=@td(PUNCHOUT_CONFIG_0.sharedSecret), domain0=@td(PUNCHOUT_CONFIG_0.senderDomain), retUrl=@td(PUNCHOUT_CONFIG_0.allowedReturnUrl), ident=@td(PUNCHOUT_MAPPING_DEFAULT.externalId), buyer=@td(PUNCHOUT_MAPPING_DEFAULT.persona_email), frontUrl={{FRONT_URL}}, backUrl={{BACK_URL}}","[SETUP] POST {{BACK_URL}}/api/punchout/cxml (Content-Type text/xml) with a cXML 1.2.041 PunchOutSetupRequest: Sender Credential domain={{domain0}}, Identity={{ident}}, SharedSecret={{secret0}}, BrowserFormPost URL={{retUrl}}; [CAPTURE] the StartPage URL → START_URL
+Punchout.Enabled is on. The mapped buyer @td(PUNCHOUT_MAPPING_DEFAULT.persona_email) is signed in through a fresh start link; the Preferences menu (header pill) > Language group lists every theme locale.","secret0=@td(PUNCHOUT_CONFIG_0.sharedSecret), domain0=@td(PUNCHOUT_CONFIG_0.senderDomain), retUrl=@td(PUNCHOUT_CONFIG_0.allowedReturnUrl), ident=@td(PUNCHOUT_MAPPING_DEFAULT.externalId), buyer=@td(PUNCHOUT_MAPPING_DEFAULT.persona_email), frontUrl={{FRONT_URL}}, backUrl={{BACK_URL}}","[SETUP] POST {{BACK_URL}}/api/punchout/cxml (Content-Type text/xml) with a cXML 1.2.041 PunchOutSetupRequest: Sender Credential domain={{domain0}}, Identity={{ident}}, SharedSecret={{secret0}}, BrowserFormPost URL={{retUrl}}; [CAPTURE] the StartPage URL → START_URL
 [NAV] {{START_URL}}
 [WAIT] signed-in home page loaded
-[ACT] click the language switcher in the top header
+[ACT] click the Preferences menu (header pill) > Language group
 [WAIT] the language list is visible
 [READ] the list of languages shown; [CAPTURE] it → LOCALES
-[ACT] for each language in LOCALES, select it in the language switcher
+[ACT] for each language in LOCALES, select it in the Preferences menu (header pill) > Language group
 [WAIT] the page reloads in that language
 [READ] the text of the label in the desktop top header; [CAPTURE] the texts → LABELS_BY_LOCALE
 [ASSERT] the label text per language","[COUNT] LABELS_BY_LOCALE has one non-empty text per language in LOCALES {SPEC}
 [FORMAT] no label text matches /^[a-z]+(\.[a-zA-Z_]+)+$/ (a raw dotted i18n key) {SPEC}
 [REL] for every language other than English the label text != the English label text 'Punchout mode' {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","empty label in one language, a dotted key shown, the English text under a non-English language, console warning about a missing i18n key",switch the storefront language back to English; sign out through the account menu popup,VCST-5886 · Archetype:PARITY · Technique:EP,Draft
+[NETWORK] no 4xx/5xx on /graphql","empty label in one language, a dotted key shown, the English text under a non-English language, console warning about a missing i18n key",switch the storefront language back to English; sign out through the account menu popup,VCST-5886 · Archetype:PARITY · Technique:EP | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Draft

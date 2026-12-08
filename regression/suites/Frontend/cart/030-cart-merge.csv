@@ -32,7 +32,7 @@ user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
 password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add Product A to cart with qty=2
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -49,7 +49,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [STATE] verify no duplicate line items","[API] mergeCart mutation response errors[] is empty
 [CONSOLE] no JS errors on sign-in and cart page
 [NETWORK] no 4xx/5xx during merge
-[API] addItem mutation response errors[] is empty",duplicate line items created for same SKU; qty not summed (shows 1 or 2 instead of 3); two separate entries in cart,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398783; VCST-2674,Manual
+[API] addItem mutation response errors[] is empty",duplicate line items created for same SKU; qty not summed (shows 1 or 2 instead of 3); two separate entries in cart,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398783; VCST-2674 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-102,Cart Merge - Currency Mismatch,Cart > Merge,High,"BL-CART-008, BL-CART-004","ECL-4.1, ECL-7.3, ECL-14.4","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 SEED REQUIRED: A registered user account whose default currency is EUR must exist in QA. Set {{EUR_USER_EMAIL}} and {{EUR_USER_PASSWORD}} env vars. Standard {{USER_EMAIL}} uses USD default — this user is insufficient. Verify EUR price list exists for test products.","url={{FRONT_URL}}
@@ -81,7 +81,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] navigate to {{FRONT_URL}} a
 [ACT] sign in as the disposable customer (triggers merge)
 [NAV] navigate to {{FRONT_URL}}/cart
 [ASSERT] note merged cart contents (items, quantities, subtotal)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -95,7 +95,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] navigate to {{FRONT_URL}} a
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
 [API] mergeCart mutation response errors[] is empty
-[API] addItem mutation response errors[] is empty",merged items lost after logout; cart empty on re-login; items duplicated after re-login; subtotal mismatch,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398785; VCST-2977,Manual
+[API] addItem mutation response errors[] is empty",merged items lost after logout; cart empty on re-login; items duplicated after re-login; subtotal mismatch,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398785; VCST-2977 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-104,Cart Merge - Different Product Types,Cart > Merge,Medium,"BL-CART-008, BL-CART-007","ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 SEED REQUIRED: A configurable product with selectable variant (size or color, not just quantity) must exist in QA catalog and B2B virtual catalog. Set @td(CFG_HAT.slug) env var. Simple product {{TEST_SKU}} also required. The disposable customer logged in.
@@ -104,7 +104,7 @@ user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
 password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add a configurable product (with size/color variant selected) to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -121,7 +121,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [STATE] verify no missing or mismatched products","[API] mergeCart mutation response errors[] is empty
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",configurable product loses variant attributes after merge; simple product missing; product types confused or swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398786,Manual
+[API] addItem mutation response errors[] is empty",configurable product loses variant attributes after merge; simple product missing; product types confused or swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398786 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-105,Cart Merge - Smart Merge Failure Handling,Cart > Merge,Medium,BL-CART-008,"ECL-7.3, ECL-14.2","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Normal (non-malformed) sign-in merge flow only. The API-negative half (malformed mergeCart mutation) is split out to CART-118 — a browser lane cannot exercise a deliberately malformed GraphQL payload as part of a UI journey. Split: 2026-09-07 (REG-2026-09-07-1342).
@@ -143,7 +143,7 @@ Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creat
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
 password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ASSERT] ensure cart is empty
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -161,7 +161,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
 [API] mergeCart mutation response errors[] is empty
-[API] addItem mutation response errors[] is empty",items not selected after merge; Proceed to Checkout disabled; items missing from merged cart,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389850,Manual
+[API] addItem mutation response errors[] is empty",items not selected after merge; Proceed to Checkout disabled; items missing from merged cart,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389850 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-107,Cart Merge Selection - Both Selected All (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Default 'Selected for checkout' = ON; Cart1 (user) has items all selected; Cart2 (guest) has items all selected
@@ -170,7 +170,7 @@ user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
 password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add items to cart (all selected)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -185,7 +185,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [STATE] verify Order Summary reflects all items","[API] getCart returns all items with selectedForCheckout=true
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",some items deselected after merge; Order Summary only includes partial items; items missing,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389851,Manual
+[API] addItem mutation response errors[] is empty",some items deselected after merge; Order Summary only includes partial items; items missing,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389851 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-108,Cart Merge Selection - Both Unselected All (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Precondition: store setting 'Default selected for checkout' = ON (verify in Admin > Stores > Cart Settings). User has items manually unselected via checkbox; guest has items manually unselected. If store setting differs from ON, this case is N/A.
@@ -195,7 +195,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [ACT] add items to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect all items in cart (uncheck checkboxes)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -212,7 +212,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [STATE] verify Proceed to Checkout behavior with selection state","[API] getCart returns items with correct selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",items missing after merge; selection state inconsistent; Order Summary incorrect,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389852,Manual
+[API] addItem mutation response errors[] is empty",items missing after merge; selection state inconsistent; Order Summary incorrect,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389852 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-109,Cart Merge Selection - Selected + Unselected (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Preconditions note: state from CART-108 (same guest+user merge mechanics; CART-108 unselects items in BOTH carts, this case keeps the USER cart items selected and only unselects the GUEST cart — part of the same pairwise selection-state matrix, kept independently executable).
@@ -222,7 +222,7 @@ user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
 password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add items to cart (keep selected)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -240,7 +240,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [STATE] verify Order Summary reflects only selected items","[API] getCart returns correct per-item selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",all items forced to same selection state; Order Summary wrong; selection states swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389853,Manual
+[API] addItem mutation response errors[] is empty",all items forced to same selection state; Order Summary wrong; selection states swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389853 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-110,Cart Merge Selection - Mixed + Mixed (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Precondition: store setting 'Default selected for checkout' = ON (verify in Admin > Stores > Cart Settings). Cart1 (user) has mix of selected and unselected items; Cart2 (guest) has mix of selected and unselected items. If store setting differs, this case is N/A.
@@ -250,7 +250,7 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [ACT] add 3+ items to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect some items (create mixed state)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -266,14 +266,14 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [STATE] verify Order Summary reflects only selected items","[API] getCart returns correct per-item selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",all items forced selected or deselected; per-item state lost; Order Summary miscalculated,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389854,Manual
+[API] addItem mutation response errors[] is empty",all items forced selected or deselected; per-item state lost; Order Summary miscalculated,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389854 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-111,Cart Merge Selection - Empty + Unselected All (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF in Admin > Stores > Cart Settings. QA default is ON — this test is BLOCKED unless config is changed for this run. SEED: document config change and restore in Cleanup.","url={{FRONT_URL}}
 user={{USER_EMAIL}}
 password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [ASSERT] ensure cart is empty
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -289,7 +289,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
 [API] mergeCart mutation response errors[] is empty
-[API] addItem mutation response errors[] is empty",items auto-selected despite OFF setting; Proceed to Checkout active with no selection,Remove items from cart; restore store setting to ON,C389916,Manual
+[API] addItem mutation response errors[] is empty",items auto-selected despite OFF setting; Proceed to Checkout active with no selection,Remove items from cart; restore store setting to ON,C389916 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-112,Cart Merge Selection - Both Selected All (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF. QA default is ON — BLOCKED unless config is changed for this run. Restore config in Cleanup.","url={{FRONT_URL}}
@@ -297,7 +297,7 @@ user={{USER_EMAIL}}
 password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [ACT] add items, manually select all
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -312,7 +312,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [STATE] verify Order Summary includes all items","[API] getCart returns items with selectedForCheckout=true
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",manually selected items reset to unselected after merge; Order Summary empty despite selections,Remove items from cart; restore store setting to ON,C389917,Manual
+[API] addItem mutation response errors[] is empty",manually selected items reset to unselected after merge; Order Summary empty despite selections,Remove items from cart; restore store setting to ON,C389917 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-113,Cart Merge Selection - Mixed + Mixed (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF. QA default is ON — BLOCKED unless config is changed for this run. Restore config in Cleanup.","url={{FRONT_URL}}
@@ -321,7 +321,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [ACT] add 3+ items
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] manually select some, leave others unselected
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -337,7 +337,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [STATE] verify Order Summary reflects only selected items","[API] getCart returns correct per-item selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",per-item selection lost; all forced to unselected; Order Summary wrong,Remove items from cart; restore store setting to ON,C389920,Manual
+[API] addItem mutation response errors[] is empty",per-item selection lost; all forced to unselected; Order Summary wrong,Remove items from cart; restore store setting to ON,C389920 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-114,"Cart Merge - Configurable Product, Different Options Create Separate Lines",Cart > Merge,High,"BL-CART-008, BL-CART-007, BL-CAT-006","ECL-7.1, ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:CLEAR_SESSION]
 [PRE:RESET_CART]
@@ -398,7 +398,7 @@ option=Black hat","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] click Add to cart
 [WAIT] success notification
 [ASSERT] cart badge shows 1
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -424,7 +424,7 @@ option=Black hat","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [API] getCart returns items[] of length 2, both IsConfigured with matching configurationItems (quantity 1 and quantity 2 respectively)
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] add-to-cart (configured item) mutation response errors[] is empty","two configured lines collapsed into one summed line (pre-VCST-5053 behavior, now incorrect); line count not equal to 2; configuration option lost or replaced on merge",Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-002; VCST-5053,Manual
+[API] add-to-cart (configured item) mutation response errors[] is empty","two configured lines collapsed into one summed line (pre-VCST-5053 behavior, now incorrect); line count not equal to 2; configuration option lost or replaced on merge",Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-002; VCST-5053 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-116,"Cart Merge - Configurable Product, Different Configs Across User and Guest Carts",Cart > Merge,Medium,"BL-CART-008, BL-CART-007, BL-CAT-006","ECL-7.1, ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 SEED REQUIRED: Configurable Hat product (alias CFG_HAT) with at least 2 distinct Product-section options. The disposable customer starts with empty persisted cart.
@@ -440,7 +440,7 @@ optionB=Green hat","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] click Add to cart with qty=1
 [WAIT] success notification
 [ASSERT] user cart shows 1 line item with option A configuration
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -464,7 +464,7 @@ optionB=Green hat","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [API] getCart returns items[] of length 2 with distinct configurationItems values per line
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] add-to-cart (configured item) mutation response errors[] is empty",2 configurations collapsed into 1 line after merge; configuration data swapped or lost between lines; one of the two lines dropped; quantities summed instead of separate lines preserved,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-003,Manual
+[API] add-to-cart (configured item) mutation response errors[] is empty",2 configurations collapsed into 1 line after merge; configuration data swapped or lost between lines; one of the two lines dropped; quantities summed instead of separate lines preserved,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-003 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-098,"Cart Merge - Combined Quantity Exceeding Available Stock Is Retained But Explicitly Flagged, Not Silently Oversold (Boundary)",Cart > Merge,High,"BL-CART-001, BL-CART-008","ECL-2.1, ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 SEED REQUIRED: low-stock fixture @td(PROD_LOW_STOCK.sku) (stock <= 10) exists in catalog and B2B virtual catalog. The disposable customer starts with this SKU already in their account cart at a quantity such that adding the guest-cart quantity on merge would exceed available stock. Design Technique: Boundary Value Analysis (merge-time quantity summation crossing the stock ceiling).
@@ -476,7 +476,7 @@ low_stock_sku=@td(PROD_LOW_STOCK.sku)","[NAV] log in to {{FRONT_URL}} as the dis
 [ACT] set quantity to just over half of available stock
 [ACT] add to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -491,7 +491,7 @@ low_stock_sku=@td(PROD_LOW_STOCK.sku)","[NAV] log in to {{FRONT_URL}} as the dis
 [API] getCart after merge: the line's quantity reflects the raw summed value (may exceed available stock) AND the line carries an explicit stock-validation flag/message when it does
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx during merge
-[API] addItem mutation response errors[] is empty",merged quantity exceeds available stock with NO flag/message shown (silent oversell); checkout proceeds with an oversold quantity and no warning; the stock-exceeded message is a static label that does not react to a quantity change (does not disappear when qty is reduced to the stock limit); merge mutation errors[] non-empty with no user-facing explanation,Remove all items from cart; sign out; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-3926 | Promoted: REG-2026-09-07-1342 (2026-09-07),Automated
+[API] addItem mutation response errors[] is empty",merged quantity exceeds available stock with NO flag/message shown (silent oversell); checkout proceeds with an oversold quantity and no warning; the stock-exceeded message is a static label that does not react to a quantity change (does not disappear when qty is reduced to the stock limit); merge mutation errors[] non-empty with no user-facing explanation,Remove all items from cart; sign out; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-3926 | Promoted: REG-2026-09-07-1342 (2026-09-07) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
 CART-118,Cart Merge - Malformed mergeCart Mutation Returns Structured Error (API),Cart > Merge,Medium,BL-GQL-001,ECL-14.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 TOOL-LIMITATION: Network fault injection (interrupting merge mid-request) cannot be executed via MCP browser agent (requires service worker interception or proxy-level throttling); this is the API-layer negative half split from CART-105. Send a malformed mergeCart mutation directly (missing the required userId argument) and verify the backend's error response shape.","url={{FRONT_URL}}
