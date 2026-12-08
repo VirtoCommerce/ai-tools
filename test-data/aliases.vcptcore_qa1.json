@@ -1435,5 +1435,79 @@
     "s2_l2_id": "7d72a935-197f-45fb-b61b-fff41f24870b",
     "s3_l1_id": "a1db8323-9201-4198-9e02-8025b38ddf64",
     "spare_id": "a548c313-81cd-482c-b1cb-fceb91860d8b"
+  },
+  "IMPERSONATE_TARGET": {
+    "userId": "81e56412-e688-4aeb-9821-83885ee104c8"
+  },
+  "OTHER_ORG_USER": {
+    "userId": "f2a65595-05cc-463f-ad79-4c614831b593"
+  },
+  "PK_ORG_MAIN": {
+    "name": "AGENT-TEST-PK-Org-Main",
+    "id": "e7dde0f9-e795-48a9-9704-83b4ee75e46b"
+  },
+  "PK_ORG_LOCKABLE": {
+    "name": "AGENT-TEST-PK-Org-Lockable",
+    "id": "5d6f43cf-0d40-4c00-b659-01dcaa5dd1c3"
+  },
+  "PK_BUYER": {
+    "userId": "ae140b7c-f735-4f7c-866a-96388d55ff4f",
+    "memberId": "2e813f04-a721-4f35-8f85-253488d1e006",
+    "storeId": "B2B-store",
+    "org_id": "e7dde0f9-e795-48a9-9704-83b4ee75e46b"
+  },
+  "PK_BUYER_MULTI": {
+    "userId": "d5b8edf9-a8f5-4879-843f-e739049ca08a",
+    "memberId": "667b9598-15ab-4fd9-bdb8-16b32486224b",
+    "storeId": "B2B-store",
+    "org_id": "e7dde0f9-e795-48a9-9704-83b4ee75e46b",
+    "org_a_id": "5d6f43cf-0d40-4c00-b659-01dcaa5dd1c3",
+    "org_b_id": "e7dde0f9-e795-48a9-9704-83b4ee75e46b",
+    "membership_a_id": "8afd20a6-deb0-4750-a6e7-25cb811c52c4",
+    "membership_b_id": "6d498d2e-5b51-4ee5-a29e-1b44a6f4587d"
+  },
+  "PK_B2C": {
+    "userId": "254cf54b-26f9-427c-8f58-073aa553719c",
+    "memberId": "f9cf4202-df4c-460b-a7f4-dee628535b5c",
+    "storeId": "B2B-store",
+    "org_id": ""
+  },
+  "PK_LOCKOUT": {
+    "userId": "d043d930-5e41-4a1b-8ce1-180204b525c4",
+    "memberId": "72c93671-6f45-460d-bbda-5e350280e9f4",
+    "storeId": "B2B-store",
+    "org_id": "e7dde0f9-e795-48a9-9704-83b4ee75e46b"
+  },
+  "PK_PASSKEY_ONLY": {
+    "userId": "d788a822-6523-48f0-be99-f65133785945",
+    "memberId": "df3bd6f7-00e0-45ab-ba4e-be4f71da6107",
+    "storeId": "B2B-store",
+    "org_id": "e7dde0f9-e795-48a9-9704-83b4ee75e46b"
+  },
+  "PK_BO_MANAGER": {
+    "userId": "d79fdb37-1a2e-479a-a335-388ae0367d75",
+    "memberId": "",
+    "storeId": "",
+    "org_id": ""
+  },
+  "PK_BO_MANAGER_2": {
+    "userId": "19b21382-6404-4aa4-97d0-4a3521e8c348",
+    "memberId": "",
+    "storeId": "",
+    "org_id": ""
+  },
+  "PK_OPERATOR": {
+    "userId": "8404244b-1a96-4df6-b722-419edf0c4e05",
+    "memberId": "",
+    "storeId": "B2B-store",
+    "org_id": ""
+  },
+  "AGENT_TEST_IMP_CUSTOMER": {
+    "_inline": true,
+    "platform_id": "272a768e-8604-4400-abb3-abf0a5b1ce7a",
+    "user_id": "272a768e-8604-4400-abb3-abf0a5b1ce7a",
+    "role_id": "AGENT-TEST-imp-role",
+    "userName": "agent-test-imp-customer@test-agent.com",
+    "contact_id": "2a802475-a165-42f5-87e0-741cc0cb7506"
   }
 }

@@ -23,6 +23,8 @@
  * never on a public inbox (the reason the OTP set retired its back-office accounts).
  */
 
+import { LOGIN_ON_BEHALF } from '../../lib/role-scopes.mjs';
+
 export const PREFIX = 'AGENT-TEST-MFA';
 export const EMAIL_PREFIX = 'agent-test-mfa-';
 export const EMAIL_DOMAIN = 'example.com';
@@ -37,7 +39,7 @@ export const MFA_NOTIFICATION_TYPE = 'MfaSignInEmailNotification';
 export const MEMBERSHIP_STATUSES = Object.freeze(['Approved', 'Invited', 'Rejected', 'Deleted']);
 /** Org-scoped roles (VCST-5028 — org roles live on the membership, never global). */
 export const ORG_ROLE_MEMBER = 'org-employee';
-export const ORG_ROLE_OPERATOR = 'org-maintainer'; // carries platform:security:loginOnBehalf (live 2026-10-23)
+export const ORG_ROLE_OPERATOR = 'org-maintainer'; // carries platform:security:loginOnBehalf (live 2026-10-23) — UNSCOPED, so refused since VCST-6608
 /**
  * The run's own org role for the VCST-6597 company MFA switch: the permissions of ORG_ROLE_MEMBER read live,
  * plus ORG_MFA_PERMISSION. No stock org role carries that permission (domain-map auth rev 4 D28), and a
@@ -60,7 +62,18 @@ export const RUN_ROLES = Object.freeze({
   MfaRead: Object.freeze(['platform:security:access', 'platform:security:read', 'mfa:read']),
   MfaManage: Object.freeze(['platform:security:access', 'platform:security:read', 'mfa:read', 'mfa:manage']),
   OrgMfa: null,
+  // VCST-6608 (vc-platform#3191 + vc-module-store#201): the impersonate grant is allowed only when the
+  // target's StoreId is in the operator's STORE-SCOPED loginOnBehalf grants; an org-role (unscoped) grant
+  // is refused 403. One run role per store an operator kind is bound to, scoped to exactly that store
+  // (RUN_ROLE_STORE_SCOPE), so an operator can impersonate its own target and no customer of another store.
+  ImpB2b: Object.freeze([LOGIN_ON_BEHALF]),
+  ImpMfa: Object.freeze([LOGIN_ON_BEHALF]),
 });
+/**
+ * Run roles whose permissions carry a StoreSelectedScope, by tag → the storeScope ('b2b' | 'mfa') whose
+ * store id the scope names — resolved per account exactly like the account's own storeId, never a literal.
+ */
+export const RUN_ROLE_STORE_SCOPE = Object.freeze({ ImpB2b: 'b2b', ImpMfa: 'mfa' });
 
 /**
  * The account kinds. Every field a kind does not set takes the baseline: Customer, contact, store =
@@ -77,10 +90,16 @@ export const RUN_ROLES = Object.freeze({
  */
 const BASE = Object.freeze({
   userType: 'Customer', hasContact: true, emailConfirmed: true, lockoutEnabled: true,
-  twoFactorEnabled: false, backofficeRole: false, backofficeRoleTag: 'Backoffice', orgs: 0, orgRole: ORG_ROLE_MEMBER, storeScope: 'mfa', targetKind: null,
+  twoFactorEnabled: false, backofficeRole: false, backofficeRoleTag: 'Backoffice', impersonateRoleTag: null, orgs: 0, orgRole: ORG_ROLE_MEMBER, storeScope: 'mfa', targetKind: null,
 });
 /** Contract fields, not account data: never compared between siblings. */
 export const META_FIELDS = Object.freeze(['sibling', 'discriminates', 'allowedConfounds', 'purpose']);
+
+/**
+ * Why the operator kinds still hold the maintainer org role though it no longer decides impersonation:
+ * cited by both operator kinds' orgRole confound.
+ */
+const ORG_MAINTAINER_KEPT = `Since VCST-6608 the unscoped loginOnBehalf of the org-maintainer role is refused 403 (insufficient_access), so the org role cannot decide whether an impersonation starts — the store-scoped run role (impersonateRoleTag) does. It is kept because MFASF-008's state under test names the operator an organization maintainer, and both sides of the pair sit in the same org on the same store.`;
 
 /** Backoffice sign-in reads the GLOBAL switch only (VCST-5904 Jira comment 112278). Cited by both confounds of the userType pair. */
 const BACKOFFICE_GLOBAL_ONLY = 'Backoffice sign-in decides the second factor from the global MultiFactorAuthentication.Enabled alone, for every user (VCST-5904 Jira comment 112278: "Backoffice sign-in: the global setting only")';
@@ -104,13 +123,14 @@ export const KINDS = Object.freeze({
       storeScope: `Whether a challenge happens is the same on both sides when the pair is read: the creator sets the MFA store to Enabled, and every b2b-two-org case is BLOCKED unless operator window W2 has {{STORE_ID}} StoreMode=Enabled (MFASF-005). The org outcome is read between this kind's OWN two memberships on one store (lock Org A, land in Org B), so the bound store is constant inside it. Precondition-dependent: outside W2 the store WOULD decide the challenge — kept because MFASF-005 (Automated) signs in on the storefront, which resolves only {{STORE_ID}}.`,
     },
     purpose: 'Contact in two AGENT-TEST orgs: per-org membership lock/status + current org on the mfa grant' },
-  'impersonation-operator': { ...BASE, orgs: 1, orgRole: ORG_ROLE_OPERATOR, targetKind: 'impersonation-target', storeScope: 'b2b',
-    sibling: 'impersonation-target', discriminates: 'orgRole',
+  'impersonation-operator': { ...BASE, orgs: 1, orgRole: ORG_ROLE_OPERATOR, impersonateRoleTag: 'ImpB2b', targetKind: 'impersonation-target', storeScope: 'b2b',
+    sibling: 'impersonation-target', discriminates: 'impersonateRoleTag',
     allowedConfounds: {
+      orgRole: ORG_MAINTAINER_KEPT,
       targetKind: `targetKind provisions the OTHER side of this pair: the operator's fixture creates its impersonation-target in the operator's own org, so both sides of the orgRole contrast see the same accounts; it is not a property of either account's sign-in.`,
     },
-    purpose: 'Org maintainer (loginOnBehalf) + a target member of the same org: does impersonation bypass MFA' },
-  'impersonation-target': { ...BASE, orgs: 1, storeScope: 'b2b', sibling: 'impersonation-operator', discriminates: 'orgRole',
+    purpose: 'Org maintainer + a run role with loginOnBehalf scoped to the bound store (VCST-6608), and a target member of the same org: does impersonation bypass MFA' },
+  'impersonation-target': { ...BASE, orgs: 1, storeScope: 'b2b', sibling: 'impersonation-operator', discriminates: 'impersonateRoleTag',
     purpose: `Org employee in the operator's org, the account impersonation-operator impersonates: created BY that kind (targetKind), never alone` },
   'lockout-disabled': { ...BASE, lockoutEnabled: false, sibling: 'customer-confirmed', discriminates: 'lockoutEnabled',
     purpose: 'lockoutEnabled false (data.auth.account.lockout-disabled): what MFA does with an account it cannot lock' },
@@ -136,13 +156,14 @@ export const KINDS = Object.freeze({
     purpose: 'Own customer of a Disabled run store holding a run role with a permission: a Backoffice account, so the global setting applies (asked) where customer-confirmed passes' },
   'org-member-own-store': { ...BASE, orgs: 1, sibling: 'customer-confirmed', discriminates: 'orgs',
     purpose: 'Own customer of a Disabled run store in one run org as Organization employee (storefront permissions only): read against role-less customer-confirmed' },
-  'imp-operator-run-store': { ...BASE, orgs: 1, orgRole: ORG_ROLE_OPERATOR, targetKind: 'imp-target-run-store',
-    sibling: 'imp-target-run-store', discriminates: 'orgRole',
+  'imp-operator-run-store': { ...BASE, orgs: 1, orgRole: ORG_ROLE_OPERATOR, impersonateRoleTag: 'ImpMfa', targetKind: 'imp-target-run-store',
+    sibling: 'imp-target-run-store', discriminates: 'impersonateRoleTag',
     allowedConfounds: {
+      orgRole: ORG_MAINTAINER_KEPT,
       targetKind: `targetKind provisions the OTHER side of this pair: the operator's fixture creates its imp-target-run-store in the operator's own org on the run store, so both sides see the same accounts; it is not a property of either account's sign-in or MFA mode.`,
     },
-    purpose: 'Org maintainer (loginOnBehalf) bound to the run store: an impersonated session on a CustomerChoice store, where the MFA change mutations must be refused' },
-  'imp-target-run-store': { ...BASE, orgs: 1, sibling: 'imp-operator-run-store', discriminates: 'orgRole',
+    purpose: 'Org maintainer + a run role with loginOnBehalf scoped to the run store (VCST-6608): an impersonated session on a CustomerChoice store, where the MFA change mutations must be refused' },
+  'imp-target-run-store': { ...BASE, orgs: 1, sibling: 'imp-operator-run-store', discriminates: 'impersonateRoleTag',
     purpose: `Org employee on the run store that imp-operator-run-store impersonates: created BY that kind (targetKind), never alone` },
 });
 export const KIND_NAMES = Object.freeze(Object.keys(KINDS));
@@ -324,6 +345,26 @@ export function specProblems(kinds = KINDS) {
   if (kinds['per-user-2fa']?.twoFactorEnabled !== true) out.push('per-user-2fa has twoFactorEnabled !== true');
   if (kinds['b2b-two-org']?.orgs !== 2) out.push('b2b-two-org must sit in exactly 2 orgs');
   if (kinds['impersonation-operator']?.orgRole !== ORG_ROLE_OPERATOR) out.push('impersonation-operator must hold the operator org role');
+  // VCST-6608: an operator kind can impersonate only through a run role scoped to the store its target lives on.
+  for (const [name, k] of Object.entries(kinds)) {
+    if (k.targetKind && k.orgRole === ORG_ROLE_OPERATOR) {
+      if (!k.impersonateRoleTag) out.push(`${name}: an impersonation operator needs impersonateRoleTag — its org role's unscoped loginOnBehalf is refused since VCST-6608`);
+      const t = kinds[k.targetKind];
+      if (t && t.storeScope !== k.storeScope) out.push(`${name}: its target ${k.targetKind} is bound to storeScope ${t.storeScope}, the operator to ${k.storeScope} — the scoped grant would not cover the target`);
+    }
+    if (k.impersonateRoleTag == null) continue;
+    const tag = k.impersonateRoleTag;
+    if (!(tag in RUN_ROLES)) { out.push(`${name}: impersonateRoleTag "${tag}" is not a run role`); continue; }
+    if (JSON.stringify(RUN_ROLES[tag]) !== JSON.stringify([LOGIN_ON_BEHALF])) out.push(`RUN_ROLES.${tag} must carry ${LOGIN_ON_BEHALF} and nothing else`);
+    if (RUN_ROLE_STORE_SCOPE[tag] !== k.storeScope) out.push(`${name}: impersonateRoleTag ${tag} is scoped to storeScope ${RUN_ROLE_STORE_SCOPE[tag]}, the account is bound to ${k.storeScope} — the operator could not impersonate its own target`);
+  }
+  for (const tag of Object.keys(RUN_ROLE_STORE_SCOPE)) {
+    if (!(tag in RUN_ROLES)) out.push(`RUN_ROLE_STORE_SCOPE.${tag} names no run role`);
+    if (!['b2b', 'mfa'].includes(RUN_ROLE_STORE_SCOPE[tag])) out.push(`RUN_ROLE_STORE_SCOPE.${tag} must be a store-bound storeScope (b2b | mfa) — an unscoped loginOnBehalf is refused`);
+  }
+  for (const [tag, perms] of Object.entries(RUN_ROLES)) {
+    if (perms?.includes(LOGIN_ON_BEHALF) && !RUN_ROLE_STORE_SCOPE[tag]) out.push(`RUN_ROLES.${tag} carries ${LOGIN_ON_BEHALF} without a store scope (RUN_ROLE_STORE_SCOPE) — refused since VCST-6608`);
+  }
   if (kinds['org-mfa-maintainer']?.orgRole !== ORG_ROLE_MFA_MANAGER) out.push('org-mfa-maintainer must hold the run org role that carries the company MFA permission');
   for (const [name, k] of Object.entries(kinds)) {
     if (k.backofficeRole && !(k.backofficeRoleTag in RUN_ROLES)) out.push(`${name}: backofficeRoleTag "${k.backofficeRoleTag}" is not a run role`);

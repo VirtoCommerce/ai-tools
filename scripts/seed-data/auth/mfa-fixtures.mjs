@@ -61,11 +61,12 @@ import { findUserByEmail, searchMemberships } from '../../lib/user-provision.mjs
 import { createEmailReader } from '../../lib/email-inbox.mjs';
 import {
   KINDS, KIND_NAMES, PASSWORD_VAR, STORE_MODE_SETTING, MFA_NOTIFICATION_TYPE, MEMBERSHIP_STATUSES,
-  ORG_ROLE_MEMBER, ORG_ROLE_MFA_MANAGER, ORG_MFA_PERMISSION, RUN_ROLES, PREFIX, assertRunId, newRunId, storeIdFor,
+  ORG_ROLE_MEMBER, ORG_ROLE_MFA_MANAGER, ORG_MFA_PERMISSION, RUN_ROLES, RUN_ROLE_STORE_SCOPE, PREFIX, assertRunId, newRunId, storeIdFor,
   roleNameFor, roleIdsFor, orgNameFor, assertStoreMode,
   runMarker, emailFor, isRunEmail, isRunName, storeBody, storeModeOf, contactBody, accountBody, accountProblems,
   jwtClaims, hostOf, issHostOf, parseRefreshFile, refreshFileBody,
 } from './mfa-fixtures-specs.mjs';
+import { permissionBody, putScopedRole, assertScopeAvailable, scopedStoresOf } from '../../lib/role-scopes.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ORG_ROLE_NAMES = { 'org-employee': 'Organization employee', 'org-maintainer': 'Organization maintainer' };
@@ -335,12 +336,14 @@ export async function setMfaStoreMode(runId, mode) {
 /* ── accounts ────────────────────────────────────────────────────────────────── */
 
 let _permissionNames = null;
+let _permissionList = null;
+async function permissionList() {
+  if (!_permissionList) _permissionList = await api('GET', '/api/platform/security/permissions');
+  return Array.isArray(_permissionList) ? _permissionList : [];
+}
 /** Every permission name the stand registers — a run role may only name these (fail loud on a missing module). */
 async function permissionNames() {
-  if (!_permissionNames) {
-    const list = await api('GET', '/api/platform/security/permissions');
-    _permissionNames = new Set((Array.isArray(list) ? list : []).map((p) => p?.name || p?.id).filter(Boolean));
-  }
+  if (!_permissionNames) _permissionNames = new Set((await permissionList()).map((p) => p?.name || p?.id).filter(Boolean));
   return _permissionNames;
 }
 
@@ -356,9 +359,28 @@ async function runRolePermissions(tag) {
   return [...new Set([...(member.permissions || []).map((p) => p.name || p.id).filter(Boolean), ORG_MFA_PERMISSION])];
 }
 
-async function ensureRunRole(runId, tag) {
+/**
+ * A run role. A tag in RUN_ROLE_STORE_SCOPE is store-scoped (VCST-6608): `storeId` is the store the
+ * account is bound to, and every permission of the role is scoped to it. PUT /roles drops scopes on
+ * create (VCST-7161), so putScopedRole re-PUTs by id and reads the role back — it throws when the scope
+ * did not stick. The role name equals its id, so GET roles/{name} reads it.
+ */
+async function ensureRunRole(runId, tag, { storeId = null } = {}) {
   const id = roleNameFor(runId, tag);
   const permissions = await runRolePermissions(tag);
+  if (RUN_ROLE_STORE_SCOPE[tag]) {
+    if (!storeId) throw new Error(`run role ${id} is store-scoped (${RUN_ROLE_STORE_SCOPE[tag]}) — no store id to scope it to`);
+    if (!DRY_RUN) {
+      const list = await permissionList();
+      for (const p of permissions) assertScopeAvailable(list, p);
+    }
+    record(runId, 'role', id); // before the call: a PUT that commits and then errors must still be torn down
+    const body = { id, name: id, permissions: permissions.map((name) => permissionBody(name, [storeId])) };
+    const getByName = (n) => api('GET', `/api/platform/security/roles/${encodeURIComponent(n)}`, null, { expectStatus: [200, 204, 404] });
+    const { role, puts } = await putScopedRole(api, body, getByName, { dryRun: DRY_RUN });
+    log(`✓ run role ${id} [${permissions.join(', ')}] scoped to ${DRY_RUN ? storeId : scopedStoresOf(role, permissions[0]).join(', ')}${puts > 1 ? ' (scopes saved by the 2nd PUT — VCST-7161)' : ''}`);
+    return { id, name: id };
+  }
   if (!DRY_RUN) {
     // Only the names we declare are checked: permissions copied from an existing role are the stand's own,
     // and storefront:* ones are not in GET /permissions at all (measured on vcst 2026-11-04).
@@ -466,6 +488,8 @@ export async function createMfaAccount({ runId, store, kind, n = 0 }) {
   const email = emailFor(runId, kind, n);
   if (await findUser(email)) throw new Error(`${email} already exists — a runId is single-use (nothing was created)`);
   const roles = k.backofficeRole ? [await ensureRunRole(runId, k.backofficeRoleTag)] : [];
+  // VCST-6608: the operator's loginOnBehalf comes from a run role scoped to the store it (and its target) is bound to.
+  if (k.impersonateRoleTag) roles.push(await ensureRunRole(runId, k.impersonateRoleTag, { storeId }));
   // The run org role is created on demand; a stock org role id is used as-is.
   const orgRoleId = k.orgRole === ORG_ROLE_MFA_MANAGER ? (await ensureRunRole(runId, 'OrgMfa')).id : (k.orgRole || ORG_ROLE_MEMBER);
   const orgs = [];

@@ -24,7 +24,11 @@
  * seeder (writeEnvAliasOverride).
  */
 
+import { permissionBody } from '../../lib/role-scopes.mjs';
+
 export const AGENT_PREFIX = 'AGENT-TEST-';
+/** A role's storeScopes name stores by this token, resolved to the env's STORE_ID at seed time — never a literal. */
+export const STORE_TOKEN = '{{STORE_ID}}';
 
 // The single permission the tests hinge on — must be ABSENT from the restricted role.
 export const EXCLUDED_PERMISSION = 'builder:update';
@@ -65,13 +69,27 @@ export const COPY_ENDPOINT = (tgt, src) =>
   `/api/page-builder-pages/grouped/${encodeURIComponent(tgt)}/content/${encodeURIComponent(src)}`;
 
 /** Idempotent role upsert body (PUT /api/platform/security/roles). */
-export function roleBody(role = RESTRICTED_ROLE) {
+export function roleBody(role = RESTRICTED_ROLE, { envStoreId = '' } = {}) {
+  const scopes = resolveRoleScopes(role, envStoreId);
   return {
     id: role.role_id,
     name: role.role_name,
     description: role.description,
-    permissions: role.permissions.map((name) => ({ name })),
+    permissions: role.permissions.map((name) => permissionBody(name, scopes[name] || [])),
   };
+}
+
+/** `{permission → store ids}` of a role's storeScopes, STORE_TOKEN resolved ({} = unscoped). Throws on a token with no store. */
+export function resolveRoleScopes(role, envStoreId) {
+  const out = {};
+  for (const [perm, tokens] of Object.entries(role?.storeScopes || {})) {
+    out[perm] = tokens.map((t) => {
+      if (t !== STORE_TOKEN) throw new Error(`${role.role_name}.storeScopes.${perm}: "${t}" is not ${STORE_TOKEN} — no store literal in a spec`);
+      if (!envStoreId) throw new Error(`${role.role_name}.storeScopes.${perm}: STORE_ID is not set on this env`);
+      return envStoreId;
+    });
+  }
+  return out;
 }
 
 /**
@@ -764,12 +782,18 @@ export function assertShellSearchReadRolePermissions(permissions = SHELL_SEARCH_
 // name are the business keys the suite already uses; the runtime user/contact ids land in
 // aliases.<env>.json. The case's own Cleanup deletes both — re-seed with `--only
 // AGENT_TEST_IMP_CUSTOMER` before the next run.
+//
+// VCST-6608 (vc-platform#3191 + vc-module-store#201): loginOnBehalf must carry a store scope — the
+// impersonate grant is allowed only when the target's StoreId is in the operator's scoped grants, and an
+// unscoped grant answers 403. So the role scopes it to STORE_ID (the store the operator and its targets
+// live on). PUT /roles drops scopes on create (VCST-7161): the seeder re-PUTs by id and reads it back.
 export const IMP_OPERATOR_REQUIRED_PERMISSIONS = ['platform:security:loginOnBehalf'];
 export const IMP_OPERATOR_ROLE = {
   role_id: 'AGENT-TEST-imp-role',
   role_name: 'AGENT-TEST-imp-role',
   description: 'Test role for impersonation regression — safe to delete',
   permissions: [...IMP_OPERATOR_REQUIRED_PERMISSIONS],
+  storeScopes: { 'platform:security:loginOnBehalf': [STORE_TOKEN] },
 };
 export const IMP_OPERATOR_ACCOUNT = {
   aliasName: 'AGENT_TEST_IMP_CUSTOMER',

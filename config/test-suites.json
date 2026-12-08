@@ -946,7 +946,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 46,
+      "testCount": 49,
       "estimatedMinutes": 31,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1379,7 +1379,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P0",
-      "testCount": 60,
+      "testCount": 71,
       "estimatedMinutes": 23,
       "agent": "qa-backend-expert",
       "tags": [
