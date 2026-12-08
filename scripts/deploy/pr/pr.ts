@@ -79,9 +79,10 @@
  *      --apply on a version drop without --allow-downgrade)
  *   2  tool error: bad args, missing token, GitHub/JIRA auth or rate-limit
  *
- * Auth: GIT_TOKEN (a PAT; read/PR on the product repos + push on YOUR fork of vc-deploy-dev),
- * from .env.local / .env.defaults. Ticket-key resolution needs the tracker's creds
- * (Jira: JIRA_EMAIL + JIRA_API_TOKEN). The --verify live check needs the env's admin credentials.
+ * Auth: reads go through vc-secrets via the vc-init bridge (`node "$VC_RUN" gh api …`, `… jira request …`), and
+ * fall back to GIT_TOKEN / JIRA_EMAIL + JIRA_API_TOKEN from the env (.env.local) when there is no bridge or a call
+ * through it fails. Writes use the keyring `gh` (lib/github.ts). The --verify live check needs the env's admin
+ * credentials.
  */
 
 import { existsSync } from 'node:fs';
@@ -89,7 +90,7 @@ import { basename } from 'node:path';
 import { OWNER, REPO_ROOT, envFilePath, isLocalUrl, loadEnvFiles, resolveEnvCoords } from '../lib/env.ts';
 import { lookedIn } from '../../lib/env-layers.mjs';
 import { selectTestEnv } from '../../lib/load-env.mjs';
-import { fetchFile, getToken, ghJson, setToken } from '../lib/github.ts';
+import { NO_CREDENTIAL, bridgeError, canRead, fetchFile, ghJson, hasBridge, setToken, vcRun, warnFallback } from '../lib/github.ts';
 import { DeliverError, deliverPr } from '../lib/deliver.ts';
 import type { DeliverResult } from '../lib/deliver.ts';
 import { countChangedLines, editPackagesText, editThemeText, pinnedModule, storefrontCmp, tagOf, themeUrlOf } from '../lib/manifest.ts';
@@ -146,7 +147,15 @@ function jiraAuth(): string | null {
 }
 async function jiraGet(path: string): Promise<any> {
   const auth = jiraAuth();
-  if (!auth) throw new Error('Tracker creds missing — set JIRA_EMAIL + JIRA_API_TOKEN in .env.local (same account), or pass the PRs via --pr (works with any tracker, incl. Azure Boards).');
+  // vc-secrets first: vc-fix's jira.mjs through the bridge, pinned to the profile's tracker.baseUrl.
+  if (hasBridge()) {
+    try { return JSON.parse(await vcRun(['jira', 'request', '--method', 'GET', '--path', path])); }
+    catch (e) {
+      if (!auth) throw new Error(`Jira read failed through $VC_RUN (${path}): ${bridgeError(e)} — fix the bridge (/project-init --check), set JIRA_API_TOKEN in .env.local, or pass the PRs via --pr.`);
+      warnFallback('Jira read', e);
+    }
+  }
+  if (!auth) throw new Error('Tracker creds missing — store the Jira token in vc-secrets with /project-init, or set JIRA_EMAIL + JIRA_API_TOKEN in .env.local (same account), or pass the PRs via --pr (works with any tracker, incl. Azure Boards).');
   const res = await fetch(`${JIRA_BASE}${path}`, { headers: { Authorization: auth, Accept: 'application/json', 'User-Agent': 'vc-deploy-pr' } });
   if (!res.ok) throw new Error(`JIRA ${path} → ${res.status} ${res.statusText}`);
   return res.json();
@@ -360,7 +369,7 @@ export async function runPr(args: string[]): Promise<void> {
   // before any tracker or GitHub call.
   if (isLocalUrl(c.backUrl)) fail(`${env} is a local stand (BACK_URL ${c.backUrl}): there is nothing to deploy — it runs the ticket's own build. Name a cloud stand's env.`);
   setToken(process.env.GIT_TOKEN || process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN);
-  if (!getToken()) fail('No GIT_TOKEN — a PAT with product-repo read + push on your vc-deploy-dev fork (read .env.local).');
+  if (!canRead()) fail(NO_CREDENTIAL);
 
   // ── 1. resolve the artifact set ──
   const targets: Target[] = [];

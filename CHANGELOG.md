@@ -8,6 +8,68 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A kb write is never asked, and one that does not land is shown to the operator — `vc-test` `0.21.1` — 2026-12-07
+
+### Changed
+
+- **A `kb_capture` / `kb_confirm` / `kb_dispute` is done, never put to the user as a question.** In a `/qa-test`
+  close-out the agent asked "write to the kb?" because Stage 5 step 12 said neither ask nor don't. The rule is in
+  `CLAUDE.md` (Product context) and `kb-capture-contract.md` §A write is never asked; every component's write step
+  — the QA, BA and test-data agents, the commands and skills that bank observations, `authoring-standard.md` §5
+  and the `agent-dispatch.md` brief, and in
+  `vc-test` the `ui-ux-expert` agent and `qa-goal/research-loop.md` — now cites it instead of staying silent.
+
+### Added
+
+- **`kb-capture-contract.md` §Not written.** A write that does not land (refused after its retry, `disabled`, no
+  `kb` server, or queued but not publishable) is reported as a `⚠ kb NOT WRITTEN` / `⚠ kb NOT PUBLISHED` line in the
+  closing message and the run's report; a subagent's line is copied unchanged by whoever dispatched it.
+- **The tools say why a queued write cannot be published.** `publishBlock()` (`scripts/kb/core/via-secrets.mjs`)
+  names the reason: no token on the machine, a token that cannot write, a rate hold, a push that failed in the
+  last 6 h. The MCP reply and the CLI append `⚠ NOT PUBLISHED YET — <why>` to a queued write (before, only a
+  refused token was named; no token at all said "queued" and nothing else).
+- **The `Stop` hook shows it to the operator.** `kb-flush.mjs` prints the same reason as a `⚠` system message,
+  once per session per reason, while writes wait on the machine (log lines alone do not trigger it; reading
+  still needs no token). The refused-token notice it already printed is now marked `⚠` too.
+
+## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
+
+**Removed:** `.claude/skills/project-init/` (`SKILL.md` + 11 scripts). It was the onboarding skill
+from before the vc-init plugin (VCST-6402): it wrote tokens in plaintext to `.env.local` and
+`.mcp.json`, and in this repo a typed `/project-init` could resolve to it instead of
+`vc-init:project-init`. Onboarding is now only `/project-init` from vc-init, which stores every
+token in vc-secrets.
+
+### Changed
+
+- **`.claude/skills/vc-self-check/deliver.mjs` imports its GitHub probes from `.claude/scripts/lib/probe-lib.mjs`**,
+  a byte copy of `plugins/vc-fix/scripts/lib/probe-lib.mjs`; before, it found the older probes beside the
+  removed skill. Nothing runs that copy any more — the in-repo `/vc-self-check` goes through `$VC_RUN`
+  (below) and the unit tests import the plugin's — but it stays loadable. **The two `probe-lib.mjs`
+  copies must change together** — nothing checks it since `mirror:check` went.
+- **`vc-self-check/deliver.mjs` (both copies, still byte-identical):** the first-match import chain for
+  probe-lib is a plain static import — the same relative path now resolves in both homes. No change to
+  what the plugin loads.
+- `scripts/unit/discover-repos.test.mjs` tests the vc-init copy of the helpers (it tested the removed
+  one; vc-init's were reached only by the two-copy parity case, which is gone).
+- **The in-repo `/vc-self-check` runs `deliver` as `node "$VC_RUN" deliver`**, like the plugin's. Run
+  directly, it never saw a GitHub token stored in vc-secrets, so its "store a token in vc-secrets"
+  advice could not work. `$VC_RUN` runs vc-fix's installed `deliver.mjs` with the plugin's own
+  probe-lib — the same code as the in-repo copies only while the installed vc-fix matches this checkout.
+- `docs/teams-monitor-qa-fix-routine.md` runs the token probe as `node "$VC_RUN" onboard derive-context`;
+  it pointed at a vc-fix path that has not existed since VCST-6402.
+
+### Removed
+
+- `scripts/unit/gen-mcp-vcqa.test.mjs` — it tested the removed `gen-mcp.mjs`; vc-init's
+  `ensureNodeOptions` is covered by `gen-mcp-evidence.test.mjs`. The removed skill's
+  `scaffold-secrets.mjs` is dropped from `deliver-route.test.mjs`, and its entry from the prompt-size baseline.
+  Its "no `@latest` in the template" check goes with it: `playwright-lane-configs.test.mjs` still
+  requires one exact `@playwright/mcp` version there, but the template's other servers are no longer checked.
+
+**Kept:** `templates/.mcp.json.example`. No script reads it any more, but `README.md` and
+`docs/test-accounts-migration.md` point people at it and `playwright-lane-configs.test.mjs` checks its lanes.
+
 ## vc-secrets lanes sign in, say why they did not start, and hold every env — `vc-init` `0.11.0` — 2026-12-02
 
 ### Added

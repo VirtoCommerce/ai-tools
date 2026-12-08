@@ -20,7 +20,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { REPO_ROOT, envFilePath, loadEnvFiles, resolveEnvCoords } from '../lib/env.ts';
-import { getToken, makeHttp, realGhCli, setToken } from '../lib/github.ts';
+import { NO_CREDENTIAL, canRead, makeHttp, realGhCli, setToken } from '../lib/github.ts';
 import type { GhCli, Http } from '../lib/github.ts';
 import { THEME_URL_RE, editThemeText, editUpgradeText, verifyUpgradeEdit } from '../lib/manifest.ts';
 import type { ManifestChange } from '../lib/manifest.ts';
@@ -55,7 +55,7 @@ export async function runUpgrade(args: string[], deps: { cli?: GhCli; http?: Htt
     if (!existsSync(envFilePath(env))) fail(`no env file for "${env}" (${envFilePath(env)})`, TAG);
     loadEnvFiles(env);
     setToken(process.env.GIT_TOKEN || process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN);
-    if (!getToken()) fail('No GIT_TOKEN — a PAT with read on VirtoCommerce repos (read .env.local).', TAG);
+    if (!canRead()) fail(NO_CREDENTIAL, TAG);
     const repoMap = JSON.parse(readFileSync(resolve(REPO_ROOT, 'config/module-repo-map.json'), 'utf8')) as RepoMap;
     const plan = await buildPlan(resolveEnvCoords(env), makeHttp(), {
       repoMap, feedUrl: process.env.VC_MODULES_FEED_URL || DEFAULT_FEED_URL, themeWorkflow: flag('theme-workflow') || 'theme-ci.yml', now: new Date(),
@@ -89,7 +89,7 @@ export async function runUpgrade(args: string[], deps: { cli?: GhCli; http?: Htt
   loadEnvFiles(plan.env);
   setToken(process.env.GIT_TOKEN || process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN);
   // The stale-snapshot check reads the env branch with this token; without it the read 404s on a private repo.
-  if (!deps.cli && !getToken()) fail('No GIT_TOKEN — APPLY re-reads the env branch before writing (read .env.local).', TAG);
+  if (!deps.cli && !canRead()) fail(`${NO_CREDENTIAL} APPLY re-reads the env branch before writing.`, TAG);
   const coords = resolveEnvCoords(plan.env);
   if (`${coords.deployOwner}/${coords.deployRepo}@${coords.branch}` !== `${plan.deployOwner}/${plan.deployRepo}@${plan.branch}`) {
     fail(`env "${plan.env}" now resolves to ${coords.deployOwner}/${coords.deployRepo}@${coords.branch}, the plan was for ${plan.deployOwner}/${plan.deployRepo}@${plan.branch} — re-plan`, TAG);

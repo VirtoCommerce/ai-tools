@@ -52,10 +52,10 @@ import { pathToFileURL } from 'node:url';
 import { openBase } from './core/base.mjs';
 import { flush, ownFlushDue, sweepIfDue } from './core/push.mjs';
 import { askLines, captureLines, evidenceLines, noneLines, showLines } from './core/render.mjs';
-import { accessBlock, accessWhy, queueDir } from './core/queue.mjs';
+import { queueDir } from './core/queue.mjs';
 import { CONDITIONS_SOURCE, DEFECT_SOURCE, DEPLOYMENT_SOURCE, METHOD_SOURCE } from './core/contract.mjs';
 import { repoRoot, writeToken } from './core/token.mjs';
-import { relayThroughSecrets, viaSecrets } from './core/via-secrets.mjs';
+import { publishBlock, relayThroughSecrets, viaSecrets } from './core/via-secrets.mjs';
 import { TOPIC_MAX, ask, capture, confirm, dispute, none, show, stat } from './core/verbs.mjs';
 import { liveBuild } from './core/build.mjs';
 import { resolveWho } from './core/who.mjs';
@@ -314,16 +314,15 @@ const text = (lines, isError = false) => ({
 });
 
 /**
- * A write that was QUEUED while this machine's token is known to be refused (VCST-6378) says so: the
- * agent was otherwise told "queued" and reported the fact as recorded, while it can never leave the
- * machine until somebody grants access.
+ * A write that was QUEUED while this machine cannot publish it says so (VCST-6378: a refused token; since
+ * then also no token, a rate hold, a recent failed push -- `publishBlock`): the agent was otherwise told
+ * "queued" and reported the fact as recorded, while it may never leave the machine. The agent relays the
+ * line to the operator (kb-capture-contract.md §Not written).
  */
 function withAccessNote(lines, r, env) {
   if (r?.state !== 'queued') return lines;
-  // The denial that holds for THIS token (`accessBlock`): a switched token, or one past its re-check,
-  // is not told it cannot write (review round 1).
-  const denied = accessBlock(env, writeToken(env).token);
-  return denied ? [...lines, `  NOT PUBLISHED YET — ${accessWhy(denied.code, env)}`] : lines;
+  const block = publishBlock(env);
+  return block ? [...lines, `  ⚠ NOT PUBLISHED YET — ${block.why}`] : lines;
 }
 
 /**

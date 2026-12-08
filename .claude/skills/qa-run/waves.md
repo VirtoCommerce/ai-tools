@@ -180,6 +180,7 @@ the user stops it.
    env quirk): matched ⇒ `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (CLI:
    `npm run kb -- capture`). Anchor = the route or request, never a label; contract:
    `.claude/knowledge/execution/kb-capture-contract.md`. Public base. Put the entry ids in the row's `source`.
+   Never asked; a write that does not land goes in the wave report as its `⚠ kb` line (same file, §Not written).
 6. Write `waves/<W>/report.md`: results per suite, what the FAILs were (by verdict), BLOCKED causes with the fix for
    each, the real bugs (new vs pre-existing), and **"Before the next owner continues"** if anything is left. Within the
    regression cap of [`../rules/reports.md`](../../rules/reports.md) §2.

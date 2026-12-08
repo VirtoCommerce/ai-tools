@@ -91,8 +91,10 @@
 [ACT] Click 'Invite Member' button
 [ACT] Fill invitation form 'Email': invite+buyer+{{timestamp}}@example.com
 [ACT] Select role: 'Organization employee'
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the invitation form is submitted
 [ACT] Submit the invitation form
 [WAIT] Wait for success confirmation
+[ACT] Read notification records raised for invite+buyer+{{timestamp}}@example.com (npm run email -- record --to invite+buyer+{{timestamp}}@example.com --after mailAfter): type, recipient, status are not redacted
 [ASSERT] Success message shown
 [ASSERT] Invited email appears as pending in member list (if applicable)","[DOM] 'Invite Member' button visible for Organization maintainer users
 [DOM] Invitation form accepts email and role selection
@@ -100,21 +102,23 @@
 [DOM] Success message 'Invitation sent' or similar shown after submit
 [STATE] Pending invitation visible in member list","[API] mutation errors[] is empty
 [EMAIL] Invited email receives invitation email
-[CONSOLE] no TypeError or JS errors","Invite button missing for Organization maintainer; role options absent; mutation returns errors[]; no success message; console TypeError","Remove invited member after test","Coverage Gap Analysis","Automated"
+[CONSOLE] no TypeError or JS errors","Invite button missing for Organization maintainer; role options absent; mutation returns errors[]; no success message; console TypeError","Remove invited member after test",Coverage Gap Analysis | Synced: VCST-7087 (2026-12-02),"Automated"
 "AUTH-037","Invite Member - Admin Role","Authentication > Company Members","High","BL-B2B-001","ECL-14.1","Logged in as company Admin; on Members page","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}};inviteEmail=invite+admin+{{timestamp}}@example.com","[NAV] Navigate to {{FRONT_URL}}/sign-in and log in as company Admin
 [NAV] Navigate to {{FRONT_URL}}/company/members
 [ACT] Click 'Invite Member'
 [ACT] Fill invitation form 'Email': invite+admin+{{timestamp}}@example.com
 [ACT] Select role: 'Admin'
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the invitation is submitted
 [ACT] Submit invitation
 [WAIT] Wait for success confirmation
+[ACT] Read notification records raised for invite+admin+{{timestamp}}@example.com (npm run email -- record --to invite+admin+{{timestamp}}@example.com --after mailAfter): type, recipient, status are not redacted
 [ASSERT] Invited Admin appears in member list after accepting invitation
 [ASSERT] New Admin can access member management features","[DOM] Invitation with Admin role can be sent successfully
 [STATE] After accepting: new member appears in list with 'Admin' role
 [STATE] New Admin can invite others and manage members
 [STATE] New Admin cannot exceed own permission scope","[API] mutation errors[] is empty
 [EMAIL] Invited Admin email receives invitation
-[CONSOLE] no TypeError or JS errors","Admin role invitation blocked; mutation returns errors[]; new Admin lacks admin permissions after invite; console TypeError","Remove invited admin member after test","Coverage Gap Analysis","Automated"
+[CONSOLE] no TypeError or JS errors","Admin role invitation blocked; mutation returns errors[]; new Admin lacks admin permissions after invite; console TypeError","Remove invited admin member after test",Coverage Gap Analysis | Synced: VCST-7087 (2026-12-02),"Automated"
 "AUTH-038","Edit Member Role","Authentication > Company Members","High","BL-B2B-001","ECL-14.1","Logged in as company Admin; at least one Organization employee member exists","url={{FRONT_URL}}/company/members;email={{ORG_USER_EMAIL}};password={{ORG_USER_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in and log in as company Admin
 [NAV] Navigate to {{FRONT_URL}}/company/members
 [ACT] Locate a member with 'Organization employee' role

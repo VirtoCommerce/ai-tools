@@ -8,7 +8,8 @@
  *   createMfaStore(runId, { mode = 'Enabled', sourceStoreId = STORE_ID })   → { id, mode }
  *   setMfaStoreMode(runId, mode)                          our store only; mode ∈ the stand's StoreMode allowedValues, or null
  *   createMfaAccount({ runId, store, kind, n })           → { kind, email, userId, contactId, storeId, orgs, memberships, target?, passwordVar }
- *   readLatestMfaCode({ email | userId, after, excludeIds, timeoutMs }) → { code, createdDate, status, id, latencyMs }
+ *   readLatestMfaCode({ email | userId, after, excludeIds, timeoutMs }) → { code, createdDate, status, id, latencyMs, source }
+ *                       through scripts/lib/email-inbox.mjs: EMAIL_SOURCE=journal|mailbox per env (VCST-7087)
  *   membership helpers: lockMembership(id, lockoutEnd|null) · unlockMembership(id) · setMembershipStatus(id, status|null)
  *                       setContactOrganization(contactId, { current, default })
  *   grants (raw /connect/token, no admin token): passwordGrant({...}) · mfaGrant({...})
@@ -16,7 +17,7 @@
  *
  * CLI:
  *   TEST_ENV=vcst node scripts/seed-data/auth/mfa-fixtures.mjs --prove [--run <id>] [--handle <path>]
- *       create the store (Enabled) + customer-confirmed, run password grant → journal code → mfa grant,
+ *       create the store (Enabled) + customer-confirmed, run password grant → emailed code → mfa grant,
  *       then create one of every other kind; LEAVES them in place and writes the run handle.
  *   TEST_ENV=vcst node scripts/seed-data/auth/mfa-fixtures.mjs --teardown --run <id>
  *
@@ -57,13 +58,15 @@ import { dirname, join, resolve } from 'node:path';
 import { tmpdir, userInfo } from 'node:os';
 import { assertSafeTarget, auth, useToken, api as rawApi, log, DRY_RUN, STORE_ID, BACK_URL } from '../../lib/seed-common.mjs';
 import { findUserByEmail, searchMemberships } from '../../lib/user-provision.mjs';
+import { createEmailReader } from '../../lib/email-inbox.mjs';
 import {
   KINDS, KIND_NAMES, PASSWORD_VAR, STORE_MODE_SETTING, MFA_NOTIFICATION_TYPE, MEMBERSHIP_STATUSES,
-  ORG_ROLE_MEMBER, ORG_ROLE_MFA_MANAGER, ORG_MFA_PERMISSION, RUN_ROLES, PREFIX, assertRunId, newRunId, storeIdFor,
+  ORG_ROLE_MEMBER, ORG_ROLE_MFA_MANAGER, ORG_MFA_PERMISSION, RUN_ROLES, RUN_ROLE_STORE_SCOPE, PREFIX, assertRunId, newRunId, storeIdFor,
   roleNameFor, roleIdsFor, orgNameFor, assertStoreMode,
   runMarker, emailFor, isRunEmail, isRunName, storeBody, storeModeOf, contactBody, accountBody, accountProblems,
-  extractCode, pickLatestRow, jwtClaims, hostOf, issHostOf, parseRefreshFile, refreshFileBody,
+  jwtClaims, hostOf, issHostOf, parseRefreshFile, refreshFileBody,
 } from './mfa-fixtures-specs.mjs';
+import { permissionBody, putScopedRole, assertScopeAvailable, scopedStoresOf } from '../../lib/role-scopes.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ORG_ROLE_NAMES = { 'org-employee': 'Organization employee', 'org-maintainer': 'Organization maintainer' };
@@ -333,12 +336,14 @@ export async function setMfaStoreMode(runId, mode) {
 /* ── accounts ────────────────────────────────────────────────────────────────── */
 
 let _permissionNames = null;
+let _permissionList = null;
+async function permissionList() {
+  if (!_permissionList) _permissionList = await api('GET', '/api/platform/security/permissions');
+  return Array.isArray(_permissionList) ? _permissionList : [];
+}
 /** Every permission name the stand registers — a run role may only name these (fail loud on a missing module). */
 async function permissionNames() {
-  if (!_permissionNames) {
-    const list = await api('GET', '/api/platform/security/permissions');
-    _permissionNames = new Set((Array.isArray(list) ? list : []).map((p) => p?.name || p?.id).filter(Boolean));
-  }
+  if (!_permissionNames) _permissionNames = new Set((await permissionList()).map((p) => p?.name || p?.id).filter(Boolean));
   return _permissionNames;
 }
 
@@ -354,9 +359,28 @@ async function runRolePermissions(tag) {
   return [...new Set([...(member.permissions || []).map((p) => p.name || p.id).filter(Boolean), ORG_MFA_PERMISSION])];
 }
 
-async function ensureRunRole(runId, tag) {
+/**
+ * A run role. A tag in RUN_ROLE_STORE_SCOPE is store-scoped (VCST-6608): `storeId` is the store the
+ * account is bound to, and every permission of the role is scoped to it. PUT /roles drops scopes on
+ * create (VCST-7161), so putScopedRole re-PUTs by id and reads the role back — it throws when the scope
+ * did not stick. The role name equals its id, so GET roles/{name} reads it.
+ */
+async function ensureRunRole(runId, tag, { storeId = null } = {}) {
   const id = roleNameFor(runId, tag);
   const permissions = await runRolePermissions(tag);
+  if (RUN_ROLE_STORE_SCOPE[tag]) {
+    if (!storeId) throw new Error(`run role ${id} is store-scoped (${RUN_ROLE_STORE_SCOPE[tag]}) — no store id to scope it to`);
+    if (!DRY_RUN) {
+      const list = await permissionList();
+      for (const p of permissions) assertScopeAvailable(list, p);
+    }
+    record(runId, 'role', id); // before the call: a PUT that commits and then errors must still be torn down
+    const body = { id, name: id, permissions: permissions.map((name) => permissionBody(name, [storeId])) };
+    const getByName = (n) => api('GET', `/api/platform/security/roles/${encodeURIComponent(n)}`, null, { expectStatus: [200, 204, 404] });
+    const { role, puts } = await putScopedRole(api, body, getByName, { dryRun: DRY_RUN });
+    log(`✓ run role ${id} [${permissions.join(', ')}] scoped to ${DRY_RUN ? storeId : scopedStoresOf(role, permissions[0]).join(', ')}${puts > 1 ? ' (scopes saved by the 2nd PUT — VCST-7161)' : ''}`);
+    return { id, name: id };
+  }
   if (!DRY_RUN) {
     // Only the names we declare are checked: permissions copied from an existing role are the stand's own,
     // and storefront:* ones are not in GET /permissions at all (measured on vcst 2026-11-04).
@@ -464,6 +488,8 @@ export async function createMfaAccount({ runId, store, kind, n = 0 }) {
   const email = emailFor(runId, kind, n);
   if (await findUser(email)) throw new Error(`${email} already exists — a runId is single-use (nothing was created)`);
   const roles = k.backofficeRole ? [await ensureRunRole(runId, k.backofficeRoleTag)] : [];
+  // VCST-6608: the operator's loginOnBehalf comes from a run role scoped to the store it (and its target) is bound to.
+  if (k.impersonateRoleTag) roles.push(await ensureRunRole(runId, k.impersonateRoleTag, { storeId }));
   // The run org role is created on demand; a stock org role id is used as-is.
   const orgRoleId = k.orgRole === ORG_ROLE_MFA_MANAGER ? (await ensureRunRole(runId, 'OrgMfa')).id : (k.orgRole || ORG_ROLE_MEMBER);
   const orgs = [];
@@ -544,7 +570,13 @@ export async function journalRows(email, take = 20) {
   return r?.results || [];
 }
 
-/** Newest MfaSignInEmailNotification for the recipient (SendGrid may be out of credits: status Error, body still rendered). */
+/**
+ * Newest MfaSignInEmailNotification code for the recipient, from the env's email source (EMAIL_SOURCE):
+ * the journal body below Notifications 3.1022.0 (status Error still carries a rendered body there), the
+ * test mailbox from VCST-7087 on. `id` is the JOURNAL row id in both — the id a case keeps in its
+ * already-read list and passes back as excludeIds; on a stand that redacts the journal and reads it,
+ * EmailContentRedacted is thrown (never a timeout).
+ */
 export async function readLatestMfaCode({ email, userId, after = null, excludeIds = [], timeoutMs = 90000, intervalMs = 1500 } = {}) {
   await init();
   if (!email && userId) {
@@ -552,16 +584,8 @@ export async function readLatestMfaCode({ email, userId, after = null, excludeId
     email = u?.email;
   }
   if (!email) throw new Error('readLatestMfaCode: email or a resolvable userId is required');
-  const t0 = Date.now();
-  for (;;) {
-    const row = pickLatestRow(await journalRows(email), { email, after, excludeIds });
-    if (row) {
-      const code = extractCode(row.body);
-      if (code) return { code, createdDate: row.createdDate, status: row.status, id: row.id, latencyMs: Date.now() - t0 };
-    }
-    if (Date.now() - t0 > timeoutMs) return null;
-    await sleep(intervalMs);
-  }
+  const mail = await createEmailReader({ api }).readCode({ to: email, type: MFA_NOTIFICATION_TYPE, after, excludeIds, timeoutMs, intervalMs });
+  return mail && { code: mail.value, createdDate: mail.createdDate, status: mail.status, id: mail.id, mailboxId: mail.mailboxId, source: mail.source, latencyMs: mail.latencyMs };
 }
 
 /* ── raw grants (anonymous; for accounts this module created) ─────────────────── */
@@ -814,7 +838,7 @@ export async function proveSignIn(storeId, email) {
   log(`password grant → ${g1.status} ${JSON.stringify(p.passwordGrant)}`);
   if (!g1.body?.twoFactorToken) return p;
   const c = await readLatestMfaCode({ email, excludeIds: prior, timeoutMs: 45000 });
-  p.journal = c ? { found: true, status: c.status, createdDate: c.createdDate, pollLatencySec: +((Date.now() - challengedAt) / 1000).toFixed(1), createdMinusGrantSec: +((new Date(c.createdDate) - new Date(g1.at)) / 1000).toFixed(1) } : { found: false };
+  p.journal = c ? { found: true, source: c.source, status: c.status, createdDate: c.createdDate, pollLatencySec: +((Date.now() - challengedAt) / 1000).toFixed(1), createdMinusGrantSec: +((new Date(c.createdDate) - new Date(g1.at)) / 1000).toFixed(1) } : { found: false };
   log(`journal → ${JSON.stringify(p.journal)}`);
   if (!c) return p;
   const g2 = await mfaGrant({ twoFactorToken: g1.body.twoFactorToken, code: c.code, storeId });

@@ -86,7 +86,7 @@ After synthesis and before writing the final report. **No `bl-proposals-*` file 
 
 1. Collect `bl_proposals.new[]` and `bl_proposals.stale[]` from `ba-system-analyzer`'s output, and drop any `new` candidate substantively identical to an existing invariant.
 2. **Grounded in a human source** — a documentation page, the ticket's AC, or a Jira bug resolution, cited → list it in report §8 with that source and its value (`npm run oracles:rank -- --explain=<ID> --severity=<tag>`). It is input for `/qa-review-bl`, which applies it.
-3. **Grounded only in code or live observation** → it is an observation, not a rule: `kb_ask` first, then `kb_confirm` / `kb_dispute` / `kb_capture` (the base is public — nothing client-specific). Report it in §8 as "sent to the kb".
+3. **Grounded only in code or live observation** → it is an observation, not a rule: `kb_ask` first, then `kb_confirm` / `kb_dispute` / `kb_capture` (the base is public — nothing client-specific). Report it in §8 as "sent to the kb". Never asked; a write that does not land is reported as its `⚠ kb` line (`.claude/knowledge/execution/kb-capture-contract.md` §Not written).
 4. **Stale candidate (live contradicts an entry)** → a **finding** in the report for the bug path, never a rule edit.
 5. Drop any candidate with no source at all, and log the drop in the terminal summary.
 
