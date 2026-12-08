@@ -11,7 +11,7 @@
  */
 import '../lib/sync-stdio.mjs';
 import { STORE_FILE, StoreError, readStore, storeAccounts, storeValues } from '../lib/test-accounts.mjs';
-import { combinedEnvCandidates, deriveSecretNames, laneDrift, laneSecrets, readLaneManifests } from '../lib/browser-secrets.mjs';
+import { combinedEnvCandidates, deriveSecretNames, laneDrift, laneRoot, laneSecrets, readLaneManifests } from '../lib/browser-secrets.mjs';
 import { layered, usesMaster } from '../lib/env-layers.mjs';
 import { ROLE_PASSWORD_NAMES } from '../lib/env-core.js';
 
@@ -54,10 +54,11 @@ for (const env of envs) {
 for (const e of only ? [] : excluded) console.log(`  ${e.env}: left out of the lanes (${e.reason})`);
 for (const [file, keys] of leftovers) { console.log(`✗ ${file} still holds ${keys.size} credential(s): ${list([...keys])} — npm run creds:migrate`); problems++; }
 
-const manifests = readLaneManifests(root);
+const lanesAt = laneRoot(root);   // a worktree's lanes run from the main checkout
+const manifests = readLaneManifests(lanesAt);
 if (!manifests.length) console.log('lanes: none running from scripts/lanes/playwright-lane.mjs (start Claude Code, or npm run creds:migrate to point .mcp.json at the launcher)');
 else {
-  const current = laneSecrets(root).secrets;
+  const current = laneSecrets(lanesAt).secrets;
   for (const m of manifests) {
     const d = laneDrift(m, current);
     const behind = [...d.stale, ...d.absent];

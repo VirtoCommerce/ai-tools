@@ -75,10 +75,11 @@ branch and commits exist.
 **For reference — the probe, if you ever need it directly.**
 `reconcile-profile.mjs` does not probe: in `PROFILE_DEFAULTS` both fields are
 plain `""` with no `ask`/`rescan` policy. The probe lives in
-`derive-context.mjs` (`probe-lib.classifyGithubTokenKind()`) and is read-only:
+vc-init's `derive-context.mjs` (`probe-lib.classifyGithubTokenKind()`), is read-only,
+and gets the token from vc-secrets through the `$VC_RUN` bridge:
 
 ```bash
-TEST_ENV=vcst node "$CLAUDE_PLUGIN_ROOT/skills/project-init/derive-context.mjs" \
+TEST_ENV=vcst node "$VC_RUN" onboard derive-context \
   --tracker jira --client-vcs github
 ```
 

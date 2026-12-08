@@ -26,7 +26,7 @@ rationale: |
   Rev 3 claims not re-walked are `UNVERIFIED · rev 3 only` (rev 2 ones keep `rev 2 only`).
 generated: 2026-11-04
 rev: 4
-amended: 2026-11-04
+amended: 2026-12-03
 stale_after_days: 60
 expires_after_days: 120
 sources:
@@ -536,7 +536,7 @@ time; a *deliberate* hole is named as such, a *hole* has no decision behind it.
 | G26 | `/connect/session` (GET, POST) — purpose, auth, effect | **OPEN** — existence from swagger only; not read |
 | G27 | Admin Shell when MFA is required (no code step, VCST-6533) and the VC-Shell sign-in with `two_factor_required` | **OPEN** — needs the global MFA window |
 | G28 | Email delivery of MFA / OTP codes (SendGrid credits exhausted on vcst) | **OPEN** — environment; not observed on vcptcore or (this pass) on vcst — the change-code email of 6597 needs it or the notification journal |
-| G29 | **6597 customer chain end-to-end** — `requestMfaChangeCode` → code → `updateMfaUserMode` Enabled → next password sign-in asks a code; and the `AdminManaged` read-only variant | **OPEN** — needs a store flipped to `CustomerChoice` (and another to `AdminManaged`), a real account with a confirmed email, the journal for the code: shared-setting write + mail + a mutation. The ticket author's scenarios 2–4, 8 say Passed on a LOCAL stand, not on vcst |
+| G29 | **6597 customer chain end-to-end** — `requestMfaChangeCode` → code → `updateMfaUserMode` Enabled → next password sign-in asks a code; and the `AdminManaged` read-only variant | **CLOSED** (VCST-6985, 2026-12-03) — live on vcst, B2B-store `CustomerChoice`: MFASF-015 (Turn on with the emailed code → mode Enabled → the next password sign-in asks for a code → turn off with a code) PASS in REG-2026-12-03-1457; `AdminManaged` read-only variant MFASF-016 PASS in REG-2026-12-03-1513 (MFA 3.1008.0-pr-13-2fa0) |
 | G30 | **Organization maintainer path** — permission granted to a role, `CustomerChoice` store, Company › Info widget, `updateMfaOrganizationMode`, every member then challenged | **OPEN** — needs a role edit (D28), a re-sign-in for the grant to show, a store flip, an organization with ≥2 members |
 | G31 | **Administrator path** — Backoffice Save of `Required` on a user and on an organization; storefront lock `mfa_locked_by_administrator`; REST `PUT` 200 | **OPEN** — a write; one Save |
 | G32 | **VCST-6495 and VCST-6530 on the wire** — own-store rule (omit / change `storeId`), `Disabled` narrowing (admin / manager / Backoffice-permission user / other-store user follow the global setting) | **OPEN** — needs the global switch ON (shared setting) and disposable Customer, Manager and admin accounts; both bugs are "On hold" so there is no published expectation to cite beyond the ticket comments and the README |
@@ -595,3 +595,4 @@ time; a *deliberate* hole is named as such, a *hole* has no decision behind it.
 | 2026-11-04 | §4 counts | 170 / 5,713 / 342 / 45 → 174 / 5,845 / 347 / 47; passkey suites 33 Draft → 40 (8 Reviewed); 114 / 115 DRIFT: in `frontend` / `backend` / `full` / `sprint` / `domain:auth-security` | csv-parse + `regression:plan` |
 | 2026-11-04 | oracle count | 17 → 18 (BL-AUTH-018) | `bl:extract` |
 | 2026-11-04 | VCST-6597 | state *Testing*; PR #3 / #2622 still OPEN; this whole block is PR-build knowledge — amend on merge | tracker + gh |
+| 2026-12-03 | G29 | OPEN → CLOSED (VCST-6985 regression, live on vcst) | REG-2026-12-03-1457 MFASF-015, REG-2026-12-03-1513 MFASF-016 |

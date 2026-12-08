@@ -17,7 +17,7 @@ npm run preflight -- --for <for> [--ticket KEY] [--components A,B] [--domain slu
 ```
 
 - `--components` — the ticket's components (ledger names, `vc-module-*` repos or `VirtoCommerce.*` ids).
-- `--expect` — the PR artifact under test (`/qa-test`: the linked PR's module + version). A storefront (`vc-frontend`) PR is `--expect vc-frontend@<version from the theme zip name>`: it is checked against the live storefront bundle (`facts.deployedTheme`), not the modules API.
+- `--expect` — the PR artifact under test (`/qa-test`: the linked PR's module + version). A storefront (`vc-frontend`, `vc-frontend-next`) PR is `--expect <repo>@<version from the zip name>`: it is checked against the live storefront version (`facts.deployedTheme`: the `<meta name="version">` tag, else the entry bundle), not the modules API.
 - `--storefront` — the scope touches the storefront (adds the anonymous `InitializeApplication` probe).
 - `--env` — check that env instead of the one this session resolves. A run never needs it: its Step 0 bound
   the env for the session (`npm run env:use`, [`run-env.md`](../../knowledge/execution/run-env.md)), and this
@@ -164,6 +164,9 @@ step 2's level-3 rows under `mcp`, `verdict` combined per step 4, and `kbHits`, 
 rule, stated in the consumer — not here. One id is defined here because it is easy to misread:
 `unknown-deployed:*` = the ledger released it but no live source reports the deployed version
 (the storefront theme only when its entry bundle gave no version; Platform only when the Admin page gave none). It is **not** `not-deployed:*` — confirm the version, never assume either way.
+`frontend-modules` = the storefront build's own `backend-packages.json` against the installed modules, by the
+storefront's rule: an installed module below what the build requires is what the storefront reports as "outdated
+backend modules" on every start. BLOCK for `ticket`, WARN otherwise; never crop that message out of evidence.
 
 ## Not this skill
 

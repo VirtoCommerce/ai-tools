@@ -239,6 +239,20 @@ export function removeLaneManifest(root, lane, pid = process.pid) {
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; } };
 
 /**
+ * The checkout whose lanes serve a session working in `root`: `root` itself, unless it is a linked git worktree with
+ * no `.mcp.json` of its own — then the main checkout, whose `.mcp.json` starts the lanes and where they leave their
+ * manifests and read the store. Without this a worktree reports "no lane running" while every lane runs.
+ */
+export function laneRoot(root = '.') {
+  if (existsSync(join(root, '.mcp.json'))) return root;
+  let gitdir;
+  try { gitdir = /^gitdir:\s*(.+?)\s*$/m.exec(readFileSync(join(root, '.git'), 'utf8'))?.[1]; } catch { return root; }
+  // A linked worktree's .git file points at <main>/.git/worktrees/<name>
+  const m = gitdir && /^(.*)[\\/]\.git[\\/]worktrees[\\/][^\\/]+$/.exec(gitdir);
+  return m && existsSync(join(m[1], '.mcp.json')) ? m[1] : root;
+}
+
+/**
  * The manifests of lanes that are running now (`lane` given: that lane's only), newest first. A manifest whose
  * process is gone is deleted on the way.
  */

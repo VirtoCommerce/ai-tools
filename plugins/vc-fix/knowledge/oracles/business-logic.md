@@ -499,7 +499,7 @@ Testable business rules for the Virto Commerce B2B e-commerce platform. Use this
 - **Source:** ASP.NET Core Identity (release/10.0) `SignInManager.PasskeySignInAsync` runs `PreSignInCheck` but never `ResetLockout`; the counter is reset only by `CheckPasswordSignInAsync` (password success) and `DoTwoFactorSignInAsync` (second-factor success).
 - **Source:** KB-CA7DBAD0 — passkey success leaves the counter unchanged; a temporarily or admin-locked account is refused for passkey (user_is_temporary_locked_out / user_is_locked_out).
 - **Trust:** DECLARED
-- **Lifecycle:** SUSPECT — [case] BSM-068 failed in REG-2026-10-27-SR-SWEEP
+- **Lifecycle:** SUSPECT — [bug] VCST-6527 (MFA-010 in REG-2026-12-02-1615). Earlier, separate and unfiled: BSM-068 failed in REG-2026-10-27-SR-SWEEP
 
 ### BL-AUTH-004: Returning vs new customer defaults `[P2-ux]`
 - **Rule:** Shipping-address pre-fill at checkout is **config-gated and off by default.** The store's shipping-address policy setting has exactly two values — a disabled value (the **default**) and a previous-order value. Only under the previous-order value does checkout pre-fill the shipping address, and it then copies the **shipping (or billing-and-shipping) address of the customer's most recent order** — not the customer's saved address book — and only when the cart's shipment has **no** delivery address yet. Under the disabled value a returning customer sees **no** pre-filled shipping address, exactly like a first-time customer, and must select one; that is by design, not a defect. A new customer (first order) always sees empty address forms and no saved payment methods. Saved payment methods are a separate per-customer store of tokenized cards, offered only by card processors that support saving, and are **not** governed by the shipping-address policy. In every configuration the system must not show addresses or payment methods belonging to another account, even if the email was reused across organizations.
@@ -1468,8 +1468,8 @@ These invariants are extracted from BOPIS suite assertions (suites 036–038). T
 
 ### BL-NOTIF-001: Order confirmation email sent exactly once `[P1-data]`
 - **Rule:** When an order is successfully placed, exactly one order confirmation email is sent to the customer's email address. Duplicate emails (due to retries, webhooks, or event duplication) are a bug. If the email service is temporarily unavailable, the email must be queued for retry — not silently dropped. Failed notifications are visible in Admin → Notification activity feed.
-- **Verify:** Place order → check email inbox → exactly 1 confirmation received. Check Admin → Notification feed → sent status shown. Simulate email service failure → retry mechanism sends email after service recovery → still only 1 email total.
-- **Violation signal:** 0 or 2+ confirmation emails; email silently dropped on service failure; no retry mechanism; notification feed shows no record.
+- **Verify:** Place order → count the confirmation emails DELIVERED to the customer's address in the test mailbox (`npm run email -- record --to <email> --type OrderCreateEmailNotification --after <t0>`, `.claude/knowledge/execution/reading-email.md`) → exactly 1. Check Admin → Notification feed (or `POST api/notifications/journal`) → one row for the order with status Sent. The feed and journal carry metadata only (recipient, type, subject, status, dates) — they no longer carry the body (BL-NOTIF-008), so delivery is proved by the mailbox, not by the journal body. Simulate email service failure → retry mechanism sends email after service recovery → still only 1 email total.
+- **Violation signal:** 0 or 2+ confirmation emails delivered to the mailbox; email silently dropped on service failure; no retry mechanism; notification feed shows no record, or two Sent rows for one order.
 - **Agents:** qa-backend-expert, qa-testing-expert
 - **Docs:** platform/user-guide/docs/order-management/notifications.md (published) — customers receive automated email notifications on order creation and other lifecycle events
 - **Docs:** platform/user-guide/docs/notifications/notification-log.md (published) — sent notifications are recorded in the Notification activity feed
@@ -1479,8 +1479,8 @@ These invariants are extracted from BOPIS suite assertions (suites 036–038). T
 
 ### BL-NOTIF-002: Email content matches order data `[P1-data]`
 - **Rule:** Order confirmation email content must match the actual order: order number, item names, quantities, prices, subtotal, shipping cost, tax, and grand total. The email uses the same currency as the order. Personalization tokens (customer name, shipping address) must be resolved — no `{{customerName}}` or blank fields.
-- **Verify:** Place order → compare email content against Admin order detail → all values match. Check for unresolved tokens or placeholder text. Verify currency symbol matches order currency.
-- **Violation signal:** Email shows wrong order total; unresolved template tokens; prices in wrong currency; missing items in email; order number mismatch.
+- **Verify:** Place order → read the DELIVERED email from the test mailbox (`npm run email -- body --to <email> --type OrderCreateEmailNotification --after <t0>`, `.claude/knowledge/execution/reading-email.md`) → compare its content against Admin order detail → all values match. Check for unresolved tokens or placeholder text. Verify currency symbol matches order currency. Never read the content from the Notification feed or the journal: they keep metadata only and show `[REDACTED] content-ref:{id}` (BL-NOTIF-008); the journal is used only to find which message and whether it was Sent.
+- **Violation signal:** Email shows wrong order total; unresolved template tokens; prices in wrong currency; missing items in email; order number mismatch. A journal row's redacted body is not a violation of this rule.
 - **Agents:** qa-backend-expert, qa-testing-expert
 - **Trust:** INFERRED
 - **Lifecycle:** SUSPECT — [case] BSM-082 failed in REG-2026-10-08-0812
@@ -1538,6 +1538,16 @@ These invariants are extracted from BOPIS suite assertions (suites 036–038). T
 - **Source:** VCST-5612 (Cancelled) — full-screen hiding the invalid-JSON preview message kept without fix
 - **Trust:** DECLARED
 - **Lifecycle:** SUSPECT — VCST-5612 (Cancelled, 'keep it without fix') — the invalid sample-JSON diagnostic being hidden in full-screen mode was accepted, disputing the inline-diagnostic clause for that view of the authoring surface.
+
+### BL-NOTIF-008: A notification journal record exposes metadata only, never the message content `[P0-security]`
+- **Rule:** The notification journal (`POST api/notifications/journal`, `GET api/notifications/journal/{id}`, the admin Notification activity feed and every event, webhook or export fed from them) keeps the fact of a message, not its content. A record's `Body`/`Message` is the marker `[REDACTED] content-ref:{messageId}` and `isContentRedacted` is true; subject, recipient, type, status and dates stay readable. The rendered content (a reset link, an OTP or MFA code, an invitation link) exists only for the send: it is deleted once the message is delivered, and after a failed send it is kept no longer than its expiry (60 minutes for sensitive types, 24 hours otherwise) and is unreadable even then. `SearchInBody` is ignored — journal keyword search covers subject and recipient only. Resending a message whose content is gone (delivered, expired or deleted) is refused with `409 Conflict` and an explanation that the content expired or was deleted and the original action must be triggered again.
+- **Verify:** Trigger a reset-password email for a test account (take a timestamp before it). Read the journal row (`POST api/notifications/journal` with the recipient as keyword, then `GET api/notifications/journal/{id}`) → assert the body starts with `[REDACTED]`, `isContentRedacted` is true, and the reset link / token appears nowhere in either response (nor in the admin feed blade). Prove the mail itself was delivered through the mailbox (`npm run email -- link …`, `.claude/knowledge/execution/reading-email.md`), not through the journal. Search the journal with `searchInBody: true` and a phrase that only the email body contains → assert no row is returned for it. Resend the delivered row (`POST api/notifications/scheduleresend`) → assert `409` with an explanation that the content expired or was deleted. For the failed-send window (content kept until expiry, then unreadable) use a stand whose sender can be made to fail.
+- **Violation signal:** A code, link or token readable from a journal record, the admin feed, a journal search result, a webhook/event payload or a resend response; a journal `Body` that is not the `[REDACTED]` marker on a new message; `searchInBody` matching on body text; content still present after a successful send, or past its expiry after a failed one; resend of a message with no content answering 200 (or a 5xx) instead of 409.
+- **Agents:** qa-backend-expert, qa-testing-expert
+- **Docs:** vc-module-notification README (Notifications 3.1022.0 / 3.1018.3 notes) — `SearchInBody` is ignored; resend works while the content is kept, afterwards `POST api/notifications/scheduleresend` returns `409 Conflict`: trigger the original action again. (The published platform user guide does not yet describe this.)
+- **Source:** VCST-7087 (Done) — AC 1: after a password-reset email, journal search and GET return `Body` starting with `[REDACTED]` and the reset link appears nowhere in the response; AC 3-4: content removed after a successful send, kept until `ExpiresAt` (60 min sensitive, 24 h otherwise) after a failed one; AC 8: `SearchInBody` has no effect, keyword covers subject and recipient only; AC 9: resend after expiry returns `409` with a clear message; AC 16-17: the admin UIs have no body-search filter and no body preview.
+- **Source:** vc-module-notification `Core/Services/INotificationMessageContentService.cs` — rendered content kept outside the journal, encrypted, for the delivery path only; `Data/Services/NotificationMessageResendService.cs` copies content while it exists, else 409; `Data/BackgroundJobs/PurgeNotificationContentJob.cs` deletes expired content hourly.
+- **Trust:** DECLARED
 
 ---
 
@@ -1975,6 +1985,17 @@ Transport-layer invariants for the xAPI GraphQL endpoint at `{BACK_URL}/graphql`
 - **Source:** VCST-5162 PR vc-frontend#2309 + VCST-5009 (Skyflow); `payment.vue`, `payment-processing-authorize-net.vue` (`isActive` guard, register-after-init), `useCheckout.ts` (`allowCartPayment` finalize guard); suite 040a/040b PAY-AN-010/011/015/016/017. Multistep redirect-to-payment-page intent (single-step inline only) corrected 2026-06-25 per QA-lead direction — supersedes the earlier "inline state survives the Billing-step unmount into Review" wording; see the multistep cart-inline Place-Order block bug in `reports/bugs/open/`.
 - **Source:** VCST-5162 (Done) — story: customer enters card details on the checkout page (AllowCartPayment for the gateway).
 - **Source:** VCST-5369 (Done) — fixed Place Order blocked on Review in multistep checkout with an AllowCartPayment method.
+- **Trust:** DECLARED
+
+### BL-PAY-005: api/payment enforces payment:read / payment:update, globally or per store; a caller without the permission for the store gets 403 `[P0-security]`
+- **Rule:** The payment REST API (`api/payment`) is permission-gated, not merely authenticated. Two permissions exist, `payment:read` (view payment methods) and `payment:update` (create and update payment methods and their settings); each can be granted globally or scoped to selected stores (StoreSelectedScope), and scopes from all of a user's roles combine. A user without the permission for the store concerned gets 403 and nothing is saved. Read operations (search, get by id, list of method types) require `payment:read`; the write (PUT) requires `payment:update` for the store named in the request AND, when it differs, for the store of the already-saved record, so a store-scoped user cannot move another store's method into their own store (403, record unchanged). A store-scoped user must name an allowed store in search (search without storeId is 403) and cannot list method types (403). A global grant reaches every store; Administrator is unaffected. Saving a payment method in the back office is gated on `payment:update`, not `store:update`.
+- **Verify:** API matrix: regression/suites/Backend/api/049-platform-api.csv API-058..API-063 (no permission, global, store-scoped, search/types/unknown id, cross-store PUT, permission registration) plus regression/suites/Backend/store/034-store-management.csv STORE-070/071 (back-office list and Save gate).
+- **Violation signal:** A user without the permission for the store gets 200 on search, get by id, types or PUT, or sees gateway settings. A store-scoped user reads or writes another store, searches without a storeId, lists types, or moves another store's method into their own store via PUT. Save is offered according to store:update instead of payment:update.
+- **Agents:** qa-frontend-expert, qa-backend-expert
+- **Source:** VCST-7086 description — a non-admin PUT to `api/payment` is expected to get 403; the endpoint must not be open to every authenticated user.
+- **Source:** VCST-7086 (Done) implementation comment — new permissions payment:read / payment:update with StoreSelectedScope (replacing the description's store:* proposal); per-endpoint checks; PUT checks the incoming and the saved store; the admin detail blade uses payment:update; upgrade note for non-admin users who manage payment methods.
+- **Source:** VCST-7086 verification comments — no-permission user 403 on types/search/get/PUT; global grant 200; store-scoped user 200 in its own store and 403 on another store, on search without storeId, on types and on the cross-store PUT.
+- **Source:** VirtoCommerce/vc-module-payment#86 (dev) and #87 (support/3.1000); released in 3.1015.0, 3.1010.2, 3.1004.1, 3.1000.1.
 - **Trust:** DECLARED
 
 ---
@@ -2872,14 +2893,14 @@ ticket or a docs page disputes (`status`).
 | Search | BL-SRCH-001–007 | 7 | 0 | 5 | 2 | 6 | 3 |
 | Shipping & BOPIS | BL-SHIP-001–004 | 4 | 2 | 2 | 0 | 2 | 0 |
 | BOPIS-Specific Rules | BL-BOPIS-001–008 | 8 | 1 | 6 | 1 | 3 | 0 |
-| Notifications | BL-NOTIF-001–007 | 7 | 1 | 5 | 1 | 4 | 4 |
+| Notifications | BL-NOTIF-001–008 | 8 | 2 | 5 | 1 | 5 | 4 |
 | Import / Export | BL-IMPEX-001–004 | 4 | 0 | 4 | 0 | 1 | 0 |
 | SEO & URLs | BL-SEO-001–004 | 4 | 0 | 2 | 2 | 2 | 3 |
 | Profile & Member Data | BL-PROFILE-001 | 1 | 0 | 1 | 0 | 0 | 0 |
 | UI Display & Layout Stability | BL-UI-001–007 | 7 | 0 | 2 | 5 | 5 | 5 |
 | GraphQL xAPI Contract | BL-GQL-001–005 | 5 | 2 | 2 | 1 | 3 | 5 |
 | Loyalty & Mixed Cart | BL-LOY-001–020 | 19 | 10 | 7 | 2 | 10 | 0 |
-| Payment Processors | BL-PAY-001–004 | 3 | 3 | 0 | 0 | 2 | 0 |
+| Payment Processors | BL-PAY-001–005 | 4 | 4 | 0 | 0 | 3 | 0 |
 | White Labeling | BL-WL-001–006 | 6 | 0 | 2 | 4 | 4 | 1 |
 | Sales Rep | BL-SR-001–032 | 32 | 3 | 18 | 11 | 6 | 11 |
 | Accessibility | BL-A11Y-001–004 | 4 | 0 | 4 | 0 | 4 | 4 |
@@ -2892,4 +2913,4 @@ ticket or a docs page disputes (`status`).
 | Returns | — | 0 | 0 | 0 | 0 | 0 | 0 |
 | Punchout | BL-PUNCHOUT-001–009 | 9 | 5 | 3 | 1 | 9 | 0 |
 | Site Builder | BL-SB-001–006 | 6 | 3 | 3 | 0 | 6 | 1 |
-| **Total** | | **256** | **80** | **137** | **39** | **148** | **89** |
+| **Total** | | **258** | **82** | **137** | **39** | **150** | **89** |

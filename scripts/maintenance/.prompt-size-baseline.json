@@ -2,7 +2,6 @@
   ".claude/agents/qa-testing-expert.md": 19177,
   ".claude/commands/qa-exploratory.md": 24919,
   ".claude/commands/qa-regression.md": 35436,
-  ".claude/skills/project-init/SKILL.md": 27244,
   ".claude/skills/qa-hotfix-check/SKILL.md": 22678,
   ".claude/skills/qa-local-env/SKILL.md": 25190,
   ".claude/skills/qa-review-oracles/SKILL.md": 23273,

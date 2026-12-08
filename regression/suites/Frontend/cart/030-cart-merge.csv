@@ -7,10 +7,12 @@ Product available in stock; user is not yet registered; browsing store anonymous
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ASSERT] verify cart badge shows 2
 [ACT] navigate to registration page
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the registration is submitted
 [ACT] register a new account with valid credentials
 [WAIT] wait for 'verify your email' confirmation screen (NOT auto-login)
 [ASSERT] verify storefront shows email verification prompt (cart not yet merged)
-[ACT] simulate email verification (open the test email inbox or use admin to confirm the account)
+[SETUP] read verification link for the new account's email (npm run email -- link --to <the new account's email> --type ConfirmationEmailNotification --match confirm --after mailAfter): no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL (confirming the account in Admin instead is the manual fallback)
+[NAV] open the verification link read above
 [WAIT] wait for the confirmed action to complete
 [ACT] sign in with the newly registered account credentials
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] guest cart items preserved after registration + email verification + manual sign-in
@@ -21,7 +23,7 @@ Product available in stock; user is not yet registered; browsing store anonymous
 [STATE] verify cart badge shows correct count","[API] mergeCart or equivalent mutation response errors[] is empty
 [CONSOLE] no JS errors during registration and cart merge
 [NETWORK] no 4xx/5xx during merge
-[API] addItem mutation response errors[] is empty",guest items lost after registration; cart empty for new account; qty mismatch after merge,Remove items from cart; delete test account if needed,C389651; VCST-2976,Manual
+[API] addItem mutation response errors[] is empty",guest items lost after registration; cart empty for new account; qty mismatch after merge,Remove items from cart; delete test account if needed,C389651; VCST-2976 | Synced: VCST-7087 (2026-12-02),Manual
 CART-101,Cart Merge - No Duplicate SKUs,Cart > Merge,High,"BL-CART-008, BL-CART-007","ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Same Product A exists in both anonymous cart and registered user cart; user currently signed out

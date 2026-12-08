@@ -7,7 +7,7 @@
 // generic "Login attempt failed" — which reads exactly like a wrong password. That silent failure cost a whole run on
 // 2026-09-09 (see .claude/knowledge/domain/mobile-navigation.md §10).
 //
-// A lane starts through scripts/lanes/playwright-lane.mjs, which hands it every non-production env's passwords from
+// A lane starts through scripts/lanes/playwright-lane.mjs (or the vc-init bridge — item 7), which hands it every non-production env's passwords from
 // the test-account store (test-accounts.local.json) as NAME_<ENV>, plus MASTER_PASSWORD, and leaves a manifest of the
 // names it holds (.vc-fix/lanes/<lane>-<pid>.json: names + salted fingerprints, no value; scripts/lib/browser-secrets.mjs).
 //
@@ -29,29 +29,49 @@
 //      wrong stand, or a page/prompt asking for another stand's password. CLI and IDE hooks start without
 //      CLAUDE_CODE_SESSION_ID (VCST-6091), so the session id comes from the event, and the binding is read from the
 //      project root.
-//   7. A lane that was not started by the launcher (no manifest): it holds no store password — `npm run creds:migrate`
-//      points .mcp.json at the launcher. TRANSITION: while .mcp.json still starts the lane with a `--secrets` file
-//      (not migrated yet), that file is what it types from, so the name is let through with a warning — except
-//      MASTER_PASSWORD on a stand not confirmed as a master stand.
+//   7. A lane that left no manifest: it holds no store password — `npm run creds:migrate` points .mcp.json at the
+//      launcher. The vc-init bridge (`node $VC_RUN playwright <lane>`, passwords from vc-secrets) writes the same
+//      manifest since vc-init 0.11.0 (plugins/vc-init/bridge/playwright-mcp.mjs writeLaneManifest). TRANSITION: while
+//      .mcp.json still starts the lane with a `--secrets` file (not migrated yet) or through an older bridge, the lane
+//      types from its own source, so the name is let through with a warning — except MASTER_PASSWORD on a stand not
+//      confirmed as a master stand.
 //
 // Rule source: .claude/knowledge/execution/browser-lanes.md §Browser login secrets.
 // Fails OPEN on any error — a hook bug must never block legitimate work — except for the master password (item 5),
 // which goes nowhere this hook cannot confirm.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 const ROOT = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+// In a git worktree session CLAUDE_PROJECT_DIR is the main checkout, while env:use binds the session in the worktree
+// (the event's cwd) and the lanes run from the main checkout. WORK: where the session's env is read; LANES_AT: where
+// the lanes' manifests and .mcp.json are (browser-secrets.mjs laneRoot).
+let WORK = ROOT;
+let LANES_AT = ROOT;
+/** The checkout holding `dir` (the nearest folder with a .git entry), or null. */
+function checkoutOf(dir) {
+  if (typeof dir !== "string" || !dir) return null;
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    if (existsSync(join(d, ".git"))) return d;
+    if (dirname(d) === d) return null;
+  }
+}
 const MASTER_NAME = "MASTER_PASSWORD";
 const RECONNECT = "reconnect the playwright-* lanes in /mcp (never while a run has browser suites in flight)";
 
-/** Whether .mcp.json still starts `lane` the old way: with a `--secrets` file (or PLAYWRIGHT_MCP_SECRETS_FILE). */
-function legacySecretsLane(lane) {
+/** How .mcp.json starts `lane` when it leaves no manifest: "legacy" — with a `--secrets` file (or
+ *  PLAYWRIGHT_MCP_SECRETS_FILE); "bridge" — through the vc-init bridge (`node $VC_RUN playwright <lane>`), whose
+ *  passwords come from vc-secrets and which writes a manifest only since vc-init 0.11.0; else null. */
+function unmanifestedLaneKind(lane) {
   try {
-    const s = JSON.parse(readFileSync(`${ROOT}/.mcp.json`, "utf8")).mcpServers?.[lane];
+    const s = JSON.parse(readFileSync(`${LANES_AT}/.mcp.json`, "utf8")).mcpServers?.[lane];
     const args = (s?.args ?? []).map(String);
-    return args.some((a) => a === "--secrets" || a.startsWith("--secrets=")) || !!s?.env?.PLAYWRIGHT_MCP_SECRETS_FILE;
+    if (args.some((a) => a === "--secrets" || a.startsWith("--secrets=")) || !!s?.env?.PLAYWRIGHT_MCP_SECRETS_FILE) return "legacy";
+    if (args.includes("playwright") && args.some((a) => a.includes("VC_RUN") || /vc-run\.mjs$/.test(a))) return "bridge";
+    return null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -105,7 +125,7 @@ function sessionStand(ctx) {
       } else {
         const { env, source } = ctx.lib.testEnvChoice("vcst");
         // Only the decision: masterValues false skips the scan of every suite and test-data file for password names.
-        const values = ctx.lib.layered(env, { root: ROOT, masterValues: false }).env;
+        const values = ctx.lib.layered(env, { root: WORK, masterValues: false }).env;
         ctx.stand = { env, source, master: ctx.lib.usesMaster(values), values };
       }
     } catch (e) {
@@ -253,8 +273,9 @@ try {
   // .env.test-env from the cwd, so resolve from the project root.
   const sid = typeof event.session_id === "string" && /^[A-Za-z0-9-]+$/.test(event.session_id) ? event.session_id : null;
   if (!process.env.CLAUDE_CODE_SESSION_ID && sid) process.env.CLAUDE_CODE_SESSION_ID = sid;
+  WORK = checkoutOf(event.cwd) ?? ROOT;
   try {
-    process.chdir(ROOT);
+    process.chdir(WORK);
   } catch {
     /* no such directory: resolve from the cwd */
   }
@@ -268,6 +289,8 @@ try {
     ]);
     lib = {
       laneSecrets: secretsLib.laneSecrets, readLaneManifests: secretsLib.readLaneManifests, laneDrift: secretsLib.laneDrift,
+      laneRoot: secretsLib.laneRoot ?? ((r) => r),
+      fingerprint: secretsLib.fingerprint,
       splitQualifiedName: secretsLib.splitQualifiedName, usesMaster: layers.usesMaster, layered: layers.layered,
       testEnvChoice: resolver.testEnvChoice,
     };
@@ -283,12 +306,21 @@ try {
   }
 
   const lane = toolName.split("__")[1];
-  const manifests = lib.readLaneManifests(ROOT, lane);
+  LANES_AT = lib.laneRoot(WORK);   // a worktree's lanes run from the main checkout
+  const manifests = lib.readLaneManifests(LANES_AT, lane);
   if (!manifests.length) {
+    // A placeholder is never a lane name, whatever started the lane.
+    const placeholder = values.find((v) => PLACEHOLDER.test(v));
+    if (placeholder) {
+      process.stdout.write(JSON.stringify({ decision: "block", reason: contract(`BLOCKED: "${placeholder}" is a placeholder, not a secret reference — type the bare NAME.`, {}) }));
+      process.exit(0);
+    }
     const named = values.map((v) => v.trim()).find((v) => KEY_SHAPED.test(v) && CREDENTIAL_WORD.test(v));
-    if (named && legacySecretsLane(lane)) {
-      // TRANSITION: a lane .mcp.json still starts with a `--secrets` file (no `npm run creds:migrate` yet) holds that
-      // file's names itself, so a sign-in works — let it through with a nudge. Only the master password stays guarded.
+    const kind = named ? unmanifestedLaneKind(lane) : null;
+    if (kind) {
+      // TRANSITION: a lane .mcp.json still starts with a `--secrets` file (no `npm run creds:migrate` yet), or through
+      // a vc-init bridge older than 0.11.0 (no manifest), holds its names itself, so a sign-in works — let it through
+      // with a nudge. Only the master password stays guarded.
       if (values.some((v) => v.trim() === MASTER_NAME)) {
         const stand = sessionStand({ lib });
         if (!stand || stand.unknown || stand.source === "default" || !stand.master) {
@@ -296,17 +328,34 @@ try {
           process.exit(0);
         }
       }
-      process.stdout.write(JSON.stringify({ systemMessage:
-        `${lane} still reads a --secrets file (the old setup). Sign-ins work for now; move to test-accounts.local.json: ` +
-        "npm run creds:migrate, then npm run creds:migrate -- --apply, then restart Claude Code." }));
+      process.stdout.write(JSON.stringify({ systemMessage: kind === "legacy"
+        ? `${lane} still reads a --secrets file (the old setup). Sign-ins work for now; move to test-accounts.local.json: ` +
+          "npm run creds:migrate, then npm run creds:migrate -- --apply, then restart Claude Code."
+        : `${lane} runs through the vc-init bridge but left no manifest (vc-init before 0.11.0, or the lane could not write .vc-fix/lanes — see its log), so this hook cannot check "${named}" ` +
+          "against what the lane holds. A miss is typed literally — confirm fill(process.env['NAME']) in the response. Update vc-init if it is older, then restart Claude Code." }));
       process.exit(0);
     }
     if (named) {
       process.stdout.write(JSON.stringify({ decision: "block", reason:
-        `BLOCKED: ${lane} was not started by scripts/lanes/playwright-lane.mjs, so it holds no password from test-accounts.local.json — "${named}" would be typed literally.\n` +
+        `BLOCKED: ${lane} was started neither by scripts/lanes/playwright-lane.mjs nor by the vc-init bridge, so it holds no password — "${named}" would be typed literally.\n` +
         `Run npm run creds:migrate (it points .mcp.json's playwright-* lanes at the launcher), then ${RECONNECT}.` }));
     }
     process.exit(0);
+  }
+  // A plaintext value of a password the lane holds (item 2) — checked against the manifests' fingerprints, so a value
+  // the lane took from vc-secrets (the vc-init bridge), which the store below never sees, is caught too.
+  for (const v of values) {
+    if (!v || KEY_SHAPED.test(v.trim())) continue;
+    for (const m of manifests) {
+      const hit = Object.entries(m.names).find(([, fp]) => fp === lib.fingerprint(m.salt, v));
+      if (hit) {
+        process.stdout.write(JSON.stringify({ decision: "block", reason: contract(
+          `BLOCKED: that is the PLAINTEXT value of ${hit[0]}.\n` +
+          "Typing it directly puts the credential in the transcript — which is exactly\n" +
+          `what the lane's names exist to prevent. Type the name ${hit[0]} instead.`, { envs: m.envs }) }));
+        process.exit(0);
+      }
+    }
   }
   // Several sessions may run this lane at once: a name is held when any of them holds it, and stale only when every
   // one that holds it holds an old value.
@@ -316,7 +365,7 @@ try {
   const bases = new Set([...registered].map((n) => lib.splitQualifiedName(n, laneEnvs)?.name).filter(Boolean));
   let current;
   try {
-    current = lib.laneSecrets(ROOT, { names: bases }).secrets;
+    current = lib.laneSecrets(LANES_AT, { names: bases }).secrets;
   } catch (e) {
     // An unreadable store (malformed, an older format) leaves nothing to compare with — but the master password still
     // goes nowhere this hook cannot confirm (item 5).
@@ -328,7 +377,12 @@ try {
     process.stderr.write(`enforce-secret-token: ${why} — only MASTER_PASSWORD is checked\n`);
     process.exit(0);
   }
-  const drifts = manifests.map((m) => lib.laneDrift(m, current));
+  // A name a vc-init bridge lane took from vc-secrets is not the store's: the store disagreeing on it is no drift.
+  const drifts = manifests.map((m) => {
+    const d = lib.laneDrift(m, current);
+    const pinned = new Set(m.vcSecrets ?? []);
+    return { ...d, stale: d.stale.filter((n) => !pinned.has(n)) };
+  });
   const drift = {
     stale: [...registered].filter((n) => manifests.every((m, i) => !(n in m.names) || drifts[i].stale.includes(n))),
     absent: drifts.reduce((acc, d) => acc.filter((n) => d.absent.includes(n)), drifts[0].absent),

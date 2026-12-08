@@ -6,16 +6,13 @@ The storefront ingress routes /api/otp to the platform (a 405 on Continue is the
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
 --- SCREEN: Check your email ---
 [ASSERT] The step shows the masked address (not the full {{USER_EMAIL}}), six empty code cells, 'Resend code' and 'Use a different email'
---- SCREEN: Notification journal (admin API) ---
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+--- SCREEN: Email (the code mail) ---
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 --- SCREEN: Check your email ---
 [ACT] Type the 6 digits of code into 'Code'
 [WAIT] the page leaves /sign-in (sign-in auto-submits on the 6th digit)
@@ -30,18 +27,15 @@ The storefront ingress routes /api/otp to the platform (a 405 on Continue is the
 [EMAIL] the OtpSignInEmailNotification message appears in the notification journal within 60s
 [ADMIN] Security > Sign-in log has a Type OTP row for the account with succeeded=true
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql or on /api/otp/request",405 on POST /api/otp/request or 'Something went wrong' after Continue (mid-journey: ingress route missing); the 6th digit is typed and the page stays on /sign-in; the account menu is anonymous after the code step; spinner >5s,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:SILENT · Technique:FLOW | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.happy | DataProfile:profile.auth.otp-happy,Automated
+[NETWORK] no 4xx/5xx on /graphql or on /api/otp/request",405 on POST /api/otp/request or 'Something went wrong' after Continue (mid-journey: ingress route missing); the 6th digit is typed and the page stays on /sign-in; the account menu is anonymous after the code step; spinner >5s,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:SILENT · Technique:FLOW | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.happy | DataProfile:profile.auth.otp-happy | Synced: VCST-7087 (2026-12-02),Automated
 OTP-002,OTP sign-in — a wrong code shows an inline error and the code can be re-entered,Auth > OTP Sign-In > Storefront,High,BL-AUTH-003,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled","email={{USER_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [CAPTURE] wrongCode = a 6-digit string that differs from code (change its last digit)
 [ACT] Type wrongCode into 'Code' (auto-submits on the 6th digit)
 [WAIT] the error appears under the code field
@@ -54,7 +48,7 @@ OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE
 [STATE] Entering the real code afterwards signs the customer in {SPEC}","[API] POST /connect/token grant_type=otp_email -> 400 with code invalid_code for the wrong code, 200 for the real one
 [CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 5xx on /connect/token or /api/otp/request",No message after a wrong code; two alerts with different copy at once; a raw key shown; the field is locked or unfocusable after the error; spinner >5s,"Sign out through the account menu so the next case starts anonymous
-The final successful sign-in resets the failed-attempt counter of {{USER_EMAIL}}",VCST-5748 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.wrong-code | DataProfile:profile.auth.otp-wrong-code,Automated
+The final successful sign-in resets the failed-attempt counter of {{USER_EMAIL}}",VCST-5748 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.wrong-code | DataProfile:profile.auth.otp-wrong-code | Synced: VCST-7087 (2026-12-02),Automated
 OTP-003,OTP sign-in — an unknown email gets the same 'Check your email' screen as a real account,Auth > OTP Sign-In > Storefront,High,BL-AUTH-003,ECL-4.2,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}
 PasswordLogin:DetailedErrors is false on the target environment (platform appsettings, not changeable from a case). Probe: POST /api/otp/request for the unknown address; if error.code is user_not_found the environment shows detailed errors - mark BLOCKED, do not assert the masked screen against it","email=@td(OTP_INPUTS.unknownEmail), known_email={{USER_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
@@ -96,13 +90,10 @@ OTP-005,"OTP sign-in — pasted code with spaces or letters, and a 5-digit code,
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled (each submitted wrong code counts one failed attempt - the case ends with a successful sign-in that resets it)","email={{USER_EMAIL}}, code=@td(OTP_INPUTS.malformedCodes), admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 --- SCREEN: one pass per value of code ("" 123 456 "", ""12a456"", ""12345"", ""1234567"") ---
 [ACT] Paste the value into 'Code' (clipboard paste, not key-by-key typing)
 [ASSERT] Read the digits kept in the six cells and the network log for POST /connect/token
@@ -116,18 +107,15 @@ OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE
 [STATE] The real code afterwards signs the customer in {SPEC}","[API] POST /connect/token is sent for the spaced and seven-digit values only, with a 6-digit code parameter
 [CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 5xx on /connect/token",A pasted code with a space never submits; a letter reaches /connect/token; the five-digit value submits; more than one request per paste; cells show garbled digits,"Sign out through the account menu so the next case starts anonymous
-The final successful sign-in resets the failed-attempt counter of {{USER_EMAIL}}",VCST-5748 · Archetype:BOUNDARY · Technique:BVA | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.code-input | DataProfile:profile.auth.otp-code-input,Automated
+The final successful sign-in resets the failed-attempt counter of {{USER_EMAIL}}",VCST-5748 · Archetype:BOUNDARY · Technique:BVA | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.code-input | DataProfile:profile.auth.otp-code-input | Synced: VCST-7087 (2026-12-02),Automated
 OTP-006,OTP sign-in — Resend code and Use a different email clear the previous error,Auth > OTP Sign-In > Storefront,Medium,,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} and {{USER2_EMAIL}} are contacts of {{STORE_ID}} with lockout enabled","email={{USER_EMAIL}}, email2={{USER2_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [CAPTURE] wrongCode = a 6-digit string that differs from code (change its last digit)
 [ACT] Type wrongCode into 'Code'
 [WAIT] the error shows
@@ -148,7 +136,7 @@ OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} and {{USER2_EMAIL}} are
 [STATE] No leftover alert from the first account survives either transition (single error list) {OBSERVED}","[API] POST /api/otp/request is sent once per Continue and once per Resend, each 200
 [CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 5xx on /api/otp/request",The old 'code didn't work' error still shown after Resend or after switching address; cells keep the old digits; the second account's screen shows the first account's masked address,"Sign out through the account menu so the next case starts anonymous
-Complete one successful code sign-in for {{USER_EMAIL}} (request a code, read it from the journal, enter it) and sign out - this resets the two failed attempts counted on it",VCST-5748 · Archetype:LIFECYCLE · Technique:ST | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.resend | DataProfile:profile.auth.otp-resend,Automated
+Complete one successful code sign-in for {{USER_EMAIL}} (request a code, read it with npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after <time taken before the request>, enter it) and sign out - this resets the two failed attempts counted on it",VCST-5748 · Archetype:LIFECYCLE · Technique:ST | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.resend | DataProfile:profile.auth.otp-resend | Synced: VCST-7087 (2026-12-02),Automated
 OTP-007,"OTP sign-in — with the store setting off, Sign in shows only the password form",Auth > OTP Sign-In > Storefront,High,,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}} at the start; admin credentials resolve
 Runs ALONE: this case flips a store-wide setting, so no other OTP case runs on {{STORE_ID}} at the same time (the API suite flips the same setting)","setting=OtpSignIn.Enabled false on {{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","--- SCREEN: Admin ---
@@ -174,31 +162,25 @@ The homepage of {{STORE_ID}} carries a login section block (Page Builder login-f
 [ASSERT] The login section is visible on the homepage
 [ACT] In the login section fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue' in the section
 [WAIT] the section changes step
 [ASSERT] Read the section title and the code cells
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code into the section code field
 [WAIT] the section is replaced by the signed-in state or the page redirects","[DOM] After Continue the section title switches to 'Check your email' and shows the masked address {SPEC}
 [STATE] The 6th digit auto-submits and the customer is signed in {SPEC}
 [DOM] The section shows six code cells and the text 'Check your email', not the password form fields {SPEC}","[API] POST /api/otp/request 200 and POST /connect/token 200 from the homepage origin
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /api/otp/request",The homepage block keeps a password-only form; the title stays on the sign-in text during the code step; Continue fails with a generic error; the session is anonymous after the code,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:PARITY · Technique:FLOW | Behavior:auth.signin.otp.homepage-section | DataProfile:profile.auth.otp-homepage-section,Draft
+[NETWORK] no 4xx/5xx on /api/otp/request",The homepage block keeps a password-only form; the title stays on the sign-in text during the code step; Continue fails with a generic error; the session is anonymous after the code,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:PARITY · Technique:FLOW | Behavior:auth.signin.otp.homepage-section | DataProfile:profile.auth.otp-homepage-section | Synced: VCST-7087 (2026-12-02),Draft
 OTP-009,/sign-in OTP verify step — browser Back after a completed submit / payment,Auth > OTP Sign-In > Storefront,Medium,,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled","email={{USER_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code into 'Code'
 [WAIT] the page leaves /sign-in (sign-in auto-submits on the 6th digit)
 [ASSERT] The customer is signed in
@@ -209,41 +191,35 @@ OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE
 [STATE] Going back never shows a verify step that still holds the consumed code, and never re-submits it {SPEC}
 [STATE] A second POST /connect/token is not sent by Back or Forward {SPEC}
 [STATE] The session stays the signed-in customer; the page does not show an anonymous header after Back {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",Back resurrects the verify step with the used code in the cells; a second token request fires; the header flips to anonymous,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:REPLAY · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
+[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",Back resurrects the verify step with the used code in the cells; a second token request fires; the header flips to anonymous,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:REPLAY · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-010,/sign-in OTP verify step — refresh mid-flow / during a redirect,Auth > OTP Sign-In > Storefront,Medium,,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled","email={{USER_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the first 3 digits of code into 'Code'
 [ACT] Reload the page (F5)
 [ASSERT] Read the step shown, the Email field and the code cells
-[ACT] Start again: fill Email, Continue, read the new code from the journal, type it
+[ACT] Start again: fill Email, retake mailAfter, Continue, read the new code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>), type it
 [WAIT] the page leaves /sign-in
 [ACT] Reload the page
 [ASSERT] Read the signed-in state","[STATE] A reload on the verify step returns to the start (email) step with an empty Email field - the pending email is component state only {OBSERVED}
 [DOM] The six cells of 'Code' are not shown after the reload, and no alert or spinner is shown {SPEC}
 [STATE] A fresh request after the reload completes sign-in normally {SPEC}
 [STATE] A reload after sign-in keeps the session {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",A white screen or stuck spinner after reload; the verify step shown with an empty address; the second request fails because of leftover state,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:REPLAY · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
+[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",A white screen or stuck spinner after reload; the verify step shown with an empty address; the second request fails because of leftover state,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:REPLAY · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-011,/sign-in OTP verify step — two tabs on the same entity; sign-out or sign-in in one,Auth > OTP Sign-In > Storefront,Medium,BL-AUTH-007,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled","email={{USER_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","--- SCREEN: Tab A ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code into 'Code'
 [WAIT] the page leaves /sign-in (sign-in auto-submits on the 6th digit)
 [ASSERT] Tab A shows the signed-in customer
@@ -258,37 +234,31 @@ OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE
 [NAV] After sign-out in tab B, tab A navigates to /account/orders and ends on /sign-in {SPEC}
 [DOM] Tab A does not show the previous customer's orders or name {SPEC}
 [STATE] No blank screen and no silent 401 loop in tab A {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",Tab A keeps acting as the signed-out customer; /account/orders renders data after sign-out; a silent 401 leaves a blank page,Close tab B; Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:RACE · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.session.establish.cross-tab | DataProfile:profile.auth.session-cross-tab,Automated
+[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",Tab A keeps acting as the signed-out customer; /account/orders renders data after sign-out; a silent 401 leaves a blank page,Close tab B; Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:RACE · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.session.establish.cross-tab | DataProfile:profile.auth.session-cross-tab | Synced: VCST-7087 (2026-12-02),Automated
 OTP-012,/sign-in OTP verify step — session / token expires mid-flow,Auth > OTP Sign-In > Storefront,Medium,,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled","email={{USER_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [WAIT] 10 minutes without touching the page - past the code lifetime (observed ~6-9 min, fixed by the Identity Email token provider)
 [ACT] Type the 6 digits of code (now expired)
 [WAIT] the result of the submit is shown
 [ASSERT] Read the error area and the cells
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Resend code'
 [WAIT] the page settles (spinner gone, network idle)
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the new code
 [WAIT] the page leaves /sign-in","[DOM] The expired code shows the same single inline error as a wrong code, ""That code didn't work."", with no blank screen {OBSERVED}
 [STATE] The form stays usable: Resend and Use a different email still work {SPEC}
 [STATE] A fresh code after the expiry signs the customer in {OBSERVED}","[API] the expired grant answers 400 invalid_grant (code invalid_code)
 [CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",Unhandled 401 or blank screen after the expired code; the error shows a raw key; Resend does nothing after an expiry,"Sign out through the account menu so the next case starts anonymous
-The final successful sign-in resets the failed-attempt counter of {{USER_EMAIL}}",VCST-5748 · Archetype:FALLBACK · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.expired-code | DataProfile:profile.auth.otp-expired-code,Automated
+The final successful sign-in resets the failed-attempt counter of {{USER_EMAIL}}",VCST-5748 · Archetype:FALLBACK · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15) | Behavior:auth.signin.otp.expired-code | DataProfile:profile.auth.otp-expired-code | Synced: VCST-7087 (2026-12-02),Automated
 OTP-013,"/sign-in OTP verify step — a dependency is blocked, slow, 500, or returns malformed JSON",Auth > OTP Sign-In > Storefront,Medium,,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled","email={{USER_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, front={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Intercept POST /api/otp/request on the page (Playwright page.route)
@@ -307,13 +277,10 @@ OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE
 [ASSERT] Read the same three things
 [ACT] Remove the interception
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Intercept POST /connect/token to answer 500
 [ACT] Type the code
 [ASSERT] Read the error area and that the cells are still editable
@@ -325,26 +292,23 @@ OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE
 [STATE] A failed token call on the verify step leaves the form editable and retryable {SPEC}
 [STATE] Once the interception is removed the normal journey completes {SPEC}","[CONSOLE] errors are limited to the injected failures; no uncaught exception
 [NETWORK] only the injected failures are non-2xx",White page; spinner forever; Continue stays disabled after a failure; an uncaught exception in the console; a raw server message shown,"Remove every route interception from the page
-Sign out through the account menu so the next case starts anonymous",VCST-5748 · Archetype:FALLBACK · Technique:EG,Draft
+Sign out through the account menu so the next case starts anonymous",VCST-5748 · Archetype:FALLBACK · Technique:EG | Synced: VCST-7087 (2026-12-02),Draft
 OTP-014,/sign-in OTP verify step — autofill / password manager / paste populates the form,Auth > OTP Sign-In > Storefront,Medium,,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled","email={{USER_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Set the value of 'Email' to {{USER_EMAIL}} from script, the way browser autofill does (no key presses)
 [ACT] Dispatch only a 'change' event on 'Email' (no 'input' event)
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the page settles (spinner gone, network idle)
 [ASSERT] Read whether a validation message says the email is empty and whether POST /api/otp/request was sent
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Dispatch a paste event carrying the full 6-digit code on the first cell of 'Code' (as a phone's 'offered above the keyboard' / password-manager code fill does)
 [WAIT] the page leaves /sign-in","[STATE] An autofilled email is accepted by Continue: no ""required"" message and the request carries the autofilled value {SPEC}
 [DOM] After the paste on the first cell, 'Code' holds all six digits of the code and the form submits {SPEC}
 [STATE] The customer is signed in {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",Continue says the email is empty although the field shows it; a pasted code fills only the first cell; the paste never submits,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:SILENT · Technique:EG,Draft
+[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",Continue says the email is empty although the field shows it; a pasted code fills only the first cell; the paste never submits,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:SILENT · Technique:EG | Synced: VCST-7087 (2026-12-02),Draft
 OTP-015,"/sign-in OTP verify step — zoom 200–400%, reduced motion, dark mode, print",Auth > OTP Sign-In > Storefront,Medium,,,"[PRE:CLEAR_SESSION]
 OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE_ID}} with lockout enabled","email={{USER_EMAIL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
@@ -391,13 +355,10 @@ OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":""{{USER_EMAIL}}"",""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to {{USER_EMAIL}} whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for {{USER_EMAIL}} into code (npm run email -- code --to {{USER_EMAIL}} --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Paste a 32-character alphanumeric string into 'Code'
 [ACT] Paste a GUID into 'Code'
 [ACT] Paste the sign-in page URL into 'Code'
@@ -407,11 +368,11 @@ OtpSignIn.Enabled is on for {{STORE_ID}}; {{USER_EMAIL}} is a contact of {{STORE
 [DOM] After each unbreakable paste 'Code' holds at most six digits and its six cells keep their single-row layout {SPEC}
 [STATE] No horizontal page scroll appears at any point {SPEC}
 [STATE] The real code afterwards signs the customer in {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",Text painted outside the input; page widens with a horizontal scrollbar; a GUID or URL accepted into the cells; cells broken after the paste,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:RENDER · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
+[NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted",Text painted outside the input; page widens with a horizontal scrollbar; a GUID or URL accepted into the cells; cells broken after the paste,Sign out through the account menu so the next case starts anonymous,VCST-5748 · Archetype:RENDER · Technique:EG | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-029,"[JOURNEY] OTP sign-in with a locked last-used organization lands in the other organization, and returns to it once unlocked",Auth > OTP Sign-In > Organization fallback,Critical,"BL-AUTH-016, BL-AUTH-015, BL-B2B-001",,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: Org A is the buyer's last-used organization (stored choice and server CurrentOrganizationId both A), then Org A is locked; Org B stays active and Approved.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, storefront={{FRONT_URL}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -430,13 +391,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -459,13 +417,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -482,13 +437,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (2) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code2 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code2 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code2 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req2 (record whether organization_id is present and its value) and its response as res2 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim2
@@ -505,11 +457,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [BODY] claim2 equals orgAId and the organization name in the header reads ""<orgAName>"" {SPEC} (VCST-6132 regression: last-used respected) {OBSERVED} (3x N3, 2026-10-20)
 [COUNT] The Sign-in log search returns three Type OTP rows for the buyer (one per code sign-in in this case), all succeeded, none with a failure reason {SPEC} (VCST-6132 story S2: a fallback is a successful sign-in)","[ADMIN] Security > Sign-in log has Type OTP rows for the buyer, all succeeded=true (the fallback sign-in is not logged as a failure)
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","MID-JOURNEY: the code step shows an organization error instead of signing the buyer in (the build still refuses an org-scoped otp_email grant); the buyer lands with the locked Org A label, or with no organization label although Org B is active; after the unlock the second sign-in lands in Org B instead of Org A (the last-used choice was lost); the global /locked flag reads true after an organization lock; the fallback sign-in is logged as failed; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:FLOW · Probe:VC-B2B-005 | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","MID-JOURNEY: the code step shows an organization error instead of signing the buyer in (the build still refuses an org-scoped otp_email grant); the buyer lands with the locked Org A label, or with no organization label although Org B is active; after the unlock the second sign-in lands in Org B instead of Org A (the last-used choice was lost); the global /locked flag reads true after an organization lock; the fallback sign-in is logged as failed; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:FLOW · Probe:VC-B2B-005 | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-030,OTP sign-in after removal from the last-used organization lands in the remaining organization,Auth > OTP Sign-In > Organization fallback,High,BL-AUTH-016,,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: the last-used organization is Org A, then Org A is removed from the contact (Member of companies); Org B stays active.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -528,13 +480,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -556,13 +505,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -576,11 +522,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [DOM] No inline error alert is rendered above the 'Code' field, the URL is no longer /sign-in and the organization name in the logo-side org label reads ""<orgBName>"" {SPEC} (VCST-6132 story S1)
 [COUNT] The header has NO Organizations control (data-test-id=organizations-button absent) and the account menu popup lists no organizations: with Org A removed from the contact (Member of companies) only Org B is accessible, so me.contact.organizations.totalCount = 1 and the switcher is not rendered. Org A is therefore not offered anywhere {BL} (BL-AUTH-015) {OBSERVED} (vcst 2026-11-23, theme 2.63.0-pr-2667)","[API] the /connect/token otp_email response is 200 and its organization_id claim is orgBId
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","the code step shows an invalid-organization error or a generic failure after the buyer was removed from the last-used company (the original symptom); the header shows Org A after the removal; the claim names an organization the buyer no longer belongs to; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 triangulated live (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","the code step shows an invalid-organization error or a generic failure after the buyer was removed from the last-used company (the original symptom); the header shows Org A after the removal; the claim names an organization the buyer no longer belongs to; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 triangulated live (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-031,"OTP sign-in with an Invited membership in the last-used organization lands in the other organization, which alone is offered",Auth > OTP Sign-In > Organization fallback,High,"BL-AUTH-015, BL-B2B-013",,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: the last-used organization is Org A, then the membership of Org A is set to status Invited; Org B stays Approved.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -599,13 +545,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -627,13 +570,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -648,11 +588,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [COUNT] The header has NO Organizations control (data-test-id=organizations-button absent) and the account menu popup lists no organizations: with Org A Invited only Org B is accessible, so me.contact.organizations.totalCount = 1 and the switcher is not rendered. Org A is therefore not offered anywhere {BL} (BL-AUTH-015) {OBSERVED} (vcst 2026-11-23, theme 2.63.0-pr-2667)
 [STATE] After the restore the membership of orgA reads back with an empty status (Inherit) {BL} (BL-B2B-013)","[API] the /connect/token otp_email response is 200 and its organization_id claim is orgBId
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","the code step shows user_invitation_pending_in_organization instead of signing the buyer in; the buyer lands with no organization or in Org A; the switcher offers Org A while its status is Invited; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 triangulated live (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","the code step shows user_invitation_pending_in_organization instead of signing the buyer in; the buyer lands with no organization or in Org A; the switcher offers Org A while its status is Invited; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 triangulated live (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-032,OTP sign-in with a Rejected membership in the last-used organization lands in the other organization,Auth > OTP Sign-In > Organization fallback,High,"BL-AUTH-015, BL-B2B-013",,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: the last-used organization is Org A, then the membership of Org A is set to status Rejected; Org B stays Approved.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -671,13 +611,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -699,13 +636,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -720,11 +654,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [COUNT] The header has NO Organizations control (data-test-id=organizations-button absent) and the account menu popup lists no organizations: with Org A Rejected only Org B is accessible, so me.contact.organizations.totalCount = 1 and the switcher is not rendered. Org A is therefore not offered anywhere {BL} (BL-AUTH-015) {OBSERVED} (vcst 2026-11-23, theme 2.63.0-pr-2667)
 [STATE] After the restore the membership of orgA reads back with an empty status (Inherit) {BL} (BL-B2B-013)","[API] the /connect/token otp_email response is 200 and its organization_id claim is orgBId
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","the code step shows user_is_rejected_in_organization instead of signing the buyer in; the buyer lands with no organization or in Org A; the switcher offers Org A while its status is Rejected; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 triangulated live (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","the code step shows user_is_rejected_in_organization instead of signing the buyer in; the buyer lands with no organization or in Org A; the switcher offers Org A while its status is Rejected; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 triangulated live (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-033,OTP sign-in with a Deleted membership in the last-used organization lands in the other organization without offering the deleted one,Auth > OTP Sign-In > Organization fallback,Medium,"BL-AUTH-015, BL-B2B-013",,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: the last-used organization is Org A, then the membership of Org A is set to status Deleted; Org B stays Approved.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -743,13 +677,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -771,13 +702,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -792,11 +720,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [COUNT] The header has NO Organizations control (data-test-id=organizations-button absent) and the account menu popup lists no organizations: with Org A Deleted only Org B is accessible, so me.contact.organizations.totalCount = 1 and the switcher is not rendered. Org A is therefore not offered anywhere {BL} (BL-AUTH-015) {OBSERVED} (vcst 2026-11-23, theme 2.63.0-pr-2667)
 [STATE] After the restore the membership of orgA reads back with an empty status (Inherit) {BL} (BL-B2B-013)","[API] the /connect/token otp_email response is 200 and its organization_id claim is orgBId
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","the code step shows user_is_removed_from_organization instead of signing the buyer in; the buyer lands with no organization or in Org A; the switcher offers Org A while its status is Deleted; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 triangulated live (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","the code step shows user_is_removed_from_organization instead of signing the buyer in; the buyer lands with no organization or in Org A; the switcher offers Org A while its status is Deleted; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.fallback | DataProfile:profile.auth.org-fallback | Synced: VCST-6237 triangulated live (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-034,Organization switcher after a fallback from a locked last-used organization does not let the buyer back into it,Auth > OTP Sign-In > Organization fallback,High,"BL-AUTH-015, BL-AUTH-016",,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: after an OTP fallback from a locked last-used Org A the buyer is in Org B; the switcher still lists Org A.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -815,13 +743,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -843,13 +768,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -867,11 +789,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [COUNT] switchReqs holds zero /connect/token requests naming orgAId - a locked organization never reaches the token layer {SPEC} (VCST-5317 click guard)
 [DOM] After the keypress the organization name in the header still reads ""<orgBName>"" {SPEC} (VCST-6132 story S2)","[API] GET {{BACK_URL}}/api/members/{contactId} currentOrganizationId = orgBId after the sign-in (write-back) and still orgBId after the keypress
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","an ENABLED Org A option that switches the session into it, or a /connect/token naming orgAId after the keypress; the lock icon is missing while the option is disabled; BOTH options render disabled; the header changes to Org A or to no organization after the keypress; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:SCOPE · Technique:EG · Probe:VC-B2B-005 | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.switcher-lists-locked | DataProfile:profile.auth.org-switcher-lists-locked | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","an ENABLED Org A option that switches the session into it, or a /connect/token naming orgAId after the keypress; the lock icon is missing while the option is disabled; BOTH options render disabled; the header changes to Org A or to no organization after the keypress; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:SCOPE · Technique:EG · Probe:VC-B2B-005 | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.switcher-lists-locked | DataProfile:profile.auth.org-switcher-lists-locked | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-035,OTP sign-in when every organization is locked succeeds with no organization context,Auth > OTP Sign-In > Organization fallback,High,"BL-AUTH-016, BL-AUTH-015",,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: the last-used organization is Org A, then BOTH Org A and Org B memberships are locked (permanent) - no accessible organization remains.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -890,13 +812,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -921,13 +840,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -946,11 +862,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [STATE] currentAfter equals currentBefore (orgAId): nothing resolved, so the write-back is skipped {BL} (BL-AUTH-015) {OBSERVED} (3x N6, 2026-10-20)
 [BODY] GET /api/platform/security/users/{userId}/locked answers {""locked"": false} {BL} (BL-AUTH-012)","[API] the /connect/token otp_email response is 200 and its access_token has no organization_id claim (the landing page, /account/dashboard or /403, is RECORDED, not asserted)
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","the code step shows an organization error and the buyer cannot sign in although no status blocks them (400 instead of 200); the token carries an organization_id claim of a locked organization; the header shows a locked organization as the active one; the write-back moves CurrentOrganizationId although nothing resolved; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:BVA | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.no-org-left | DataProfile:profile.auth.org-no-org-left | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","the code step shows an organization error and the buyer cannot sign in although no status blocks them (400 instead of 200); the token carries an organization_id claim of a locked organization; the header shows a locked organization as the active one; the write-back moves CurrentOrganizationId although nothing resolved; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:BVA | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.no-org-left | DataProfile:profile.auth.org-no-org-left | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-036,OTP sign-in when every membership is Rejected is refused with the organization-specific message on the code screen,Auth > OTP Sign-In > Organization fallback,High,"BL-AUTH-013, BL-AUTH-016",,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: the last-used organization is Org A, then BOTH memberships are set to status Rejected - no accessible organization, and a blocking status (not a lock) is the cause.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","--- LAYER: Fixture (REST, created in-case) ---
@@ -968,13 +884,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -997,13 +910,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -1020,11 +930,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [DOM] The text of the inline alert above the 'Code' field contains neither the value of orgAId nor of orgBId nor any GUID - no internal organization id is shown to the buyer {BL} (BL-AUTH-013: the storefront surfaces localized org-specific copy, not raw server text)
 [DOM] The text of the inline alert above the 'Code' field is not the raw server string ""Your access to organization '<id>' has been rejected"" and not an untranslated key starting 'shared.account' {BL} (BL-AUTH-013)","[API] POST /connect/token otp_email -> 400 invalid_grant with one errors[] entry, code user_is_rejected_in_organization
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","KNOWN DIVERGENCE (suspect 3x-S2, 2026-10-20): the build renders the raw English server text with the organization GUID on the code step - expected to FAIL on the two copy assertions until the product localizes the message; do NOT flip the expectation. A 200 into a Rejected organization (the fallback leaked past a blocking status); more than one errors[] entry; the generic message; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Set both memberships back to Inherit before teardown. Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:SILENT · Technique:BVA · Known divergence 3x-S2 = unfiled Low draft F2 (summary.json bugs_not_filed) | Behavior:auth.org.resolve.status-refusal | DataProfile:profile.auth.org-status-refusal | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Draft
+[NETWORK] no 4xx/5xx on /graphql","KNOWN DIVERGENCE (suspect 3x-S2, 2026-10-20): the build renders the raw English server text with the organization GUID on the code step - expected to FAIL on the two copy assertions until the product localizes the message; do NOT flip the expectation. A 200 into a Rejected organization (the fallback leaked past a blocking status); more than one errors[] entry; the generic message; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Set both memberships back to Inherit before teardown. Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:SILENT · Technique:BVA · Known divergence 3x-S2 = unfiled Low draft F2 (summary.json bugs_not_filed) | Behavior:auth.org.resolve.status-refusal | DataProfile:profile.auth.org-status-refusal | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-7087 (2026-12-02),Draft
 OTP-037,OTP sign-in with no accessible organization left after a removal signs in without organization context and company pages are unreachable,Auth > OTP Sign-In > Organization fallback,Medium,"BL-AUTH-016, BL-B2B-001",,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: the last-used organization is Org A, then Org A is removed from the contact and the membership of Org B is set to Rejected - nothing accessible is left.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -1043,13 +953,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -1073,13 +980,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -1097,11 +1001,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [NAV] {{FRONT_URL}}/company/info does not render the company page: it redirects to /account/dashboard {BL} (BL-AUTH-016: a session without an organization context has no org-scoped navigation) {OBSERVED} (3x N8, 2026-10-20)
 [STATE] currentAfter equals currentBefore - the Rejected organization was never written back {BL} (BL-AUTH-015)","[API] the /connect/token otp_email response is 200 and its access_token has no organization_id claim
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","the buyer is refused with an organization error although no organization is accessible (the removed path never validates the fallback target); the token carries the Rejected Org B; /company/info renders for a buyer without an organization; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Set the membership of Org B back to Inherit before teardown. Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:BVA | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.no-org-left | DataProfile:profile.auth.org-no-org-left | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","the buyer is refused with an organization error although no organization is accessible (the removed path never validates the fallback target); the token carries the Rejected Org B; /company/info renders for a buyer without an organization; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Set the membership of Org B back to Inherit before teardown. Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:BVA | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.no-org-left | DataProfile:profile.auth.org-no-org-left | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-038,OTP sign-in with the last-used organization active still lands in that organization,Auth > OTP Sign-In > Organization fallback,High,BL-AUTH-015,,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: both organizations are active; the last-used organization is Org B and the SERVER CurrentOrganizationId is Org A, so a build that ignores the sent organization lands in Org A and is told apart from the correct Org B.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -1120,13 +1024,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -1148,13 +1049,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -1166,11 +1064,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [DOM] The organization name in the header reads ""<orgBName>"" {SPEC} (VCST-6132 regression)
 [STATE] currentAfter equals orgBId - the request organization is persisted as current {BL} (BL-AUTH-015)","[API] the /connect/token otp_email response is 200 and its organization_id claim is orgBId
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","the fallback now overrides a usable last-used organization: the buyer lands in the current or default organization (Org A) instead of Org B; the header label and the claim disagree; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","the fallback now overrides a usable last-used organization: the buyer lands in the current or default organization (Org A) instead of Org B; the header label and the claim disagree; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:FALLBACK · Technique:EP | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-039,"Switching in the header to an organization the buyer was locked in during the session is refused, never re-pointed",Auth > OTP Sign-In > Organization fallback,High,BL-AUTH-016,,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 The refresh tokens of the two explicit switches (refresh1, refresh2) are minted by password grant AFTER the membership write they follow, never before it: the platform revokes a buyer's refresh tokens on a membership write (observed, undocumented; KB-3CBA0D5F), so an earlier token answers a code-less invalid_grant and the org-scoped code never appears.
 State under test: the buyer is signed in by code in Org A with a live session; Org B (non-active) is then locked mid-session; the explicit switch to Org B is a refresh_token grant, which gets no fallback; a second session then probes an organization the buyer was removed from.
@@ -1190,13 +1088,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response status as res1 (the Playwright lane's network log keeps the request and the status, not the response body, so no token claim is decoded in the UI leg: the signed-in organization is read from the header)
@@ -1225,13 +1120,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (2) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code2 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code2 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code2 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req2 (record whether organization_id is present and its value) and its response status as res2 (status only, as for res1)
@@ -1250,11 +1142,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [STATUS] sw2 is HTTP 400 with error = invalid_grant and carries no access_token - an explicit switch to an organization the buyer is no longer in is refused, not substituted {SPEC} (VCST-6132: the refresh_token grant still fails)
 [BODY] sw2 errors[] holds exactly one entry with code invalid_organization_id {BL} (BL-AUTH-013)","[API] two refresh_token grants answer 400 invalid_grant with an organization code and no access_token
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","the fallback leaked into the explicit switch: sw1 or sw2 answers 200 and silently lands in the other organization; a code-less invalid_grant (the refresh token was minted before the membership write and is revoked, or was consumed - the verdict is void, take a fresh one); the header changes after the key sequence; focus lands on the disabled option named orgBName; a POST /connect/token appears after the key sequence; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Unlock Org B and re-add the removed organization before teardown. Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:SCOPE · Technique:DT · Probe:VC-B2B-005 | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.explicit-switch-refused | DataProfile:profile.auth.org-explicit-switch-refused | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-6237 A9 evidence: refresh tokens minted after each membership write (2026-11-24) | Synced: VCST-6237 OTP-039 keyboard leg (2026-11-24),Automated
+[NETWORK] no 4xx/5xx on /graphql","the fallback leaked into the explicit switch: sw1 or sw2 answers 200 and silently lands in the other organization; a code-less invalid_grant (the refresh token was minted before the membership write and is revoked, or was consumed - the verdict is void, take a fresh one); the header changes after the key sequence; focus lands on the disabled option named orgBName; a POST /connect/token appears after the key sequence; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Unlock Org B and re-add the removed organization before teardown. Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:SCOPE · Technique:DT · Probe:VC-B2B-005 | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.explicit-switch-refused | DataProfile:profile.auth.org-explicit-switch-refused | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-6237 A9 evidence: refresh tokens minted after each membership write (2026-11-24) | Synced: VCST-6237 OTP-039 keyboard leg (2026-11-24) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-040,After a fallback sign-in the stored last-used organization survives reload and is honoured again once restored,Auth > OTP Sign-In > Organization fallback,Medium,BL-AUTH-015,,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: the last-used organization is Org A and Org A is locked; the code sign-in falls back to Org B; the stored choice is then read, the page is reloaded, and Org A is restored.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","[PRE:CLEAR_SESSION] start the storefront lane from an empty browser session (cookies, localStorage, tokens) before any fixture or sign-in step
@@ -1273,13 +1165,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -1301,13 +1190,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -1325,13 +1211,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (2) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code2 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code2 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code2 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req2 (record whether organization_id is present and its value) and its response as res2 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim2
@@ -1341,11 +1224,11 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [STATE] req2 carries organization_id = orgAId {SPEC} (VCST-6132 regression: the last-used organization is still respected)
 [BODY] claim2 equals orgAId and the organization name in the header reads ""<orgAName>"" - once the organization is restored the buyer lands in it again {SPEC} (VCST-6132 regression) {OBSERVED} (3x N3, 2026-10-20)","[API] the second /connect/token otp_email response is 200 and its organization_id claim is orgAId
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","the stored choice is rewritten to Org B by the fallback, so the restored Org A is never honoured again (the buyer is stranded in Org B); a stale stored value breaks the reload; the second sign-in lands in Org B although Org A is restored; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:STALE · Technique:ST | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.last-used-resend | DataProfile:profile.auth.org-last-used-resend | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on /graphql","the stored choice is rewritten to Org B by the fallback, so the restored Org A is never honoured again (the buyer is stranded in Org B); a stale stored value breaks the reload; the second sign-in lands in Org B although Org A is restored; spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:STALE · Technique:ST | Promoted: REG-2026-10-20-0125 (2026-10-20) | Behavior:auth.org.resolve.last-used-resend | DataProfile:profile.auth.org-last-used-resend | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-7087 (2026-12-02),Automated
 OTP-041,OTP sign-in typed with different letter case still resends the last-used organization,Auth > OTP Sign-In > Organization fallback,Low,BL-AUTH-015,,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE; random-data uniqueEmail/uniqueOrgName, AGENT-TEST-6132 prefix): Org A and Org B and ONE buyer whose contact is an active member of each (userName == email, password {{DEFAULT_TEST_PASSWORD}}). The contact read-back order of its organizations is not relied on: every case pins the organization it needs through the header switcher or CurrentOrganizationId. Shared personas (MULTI_ORG_USER_*, MULTI_ORG_TF_BR*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the fixture's own POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); SMTP is not relied on; no code within 90s = BLOCKED.
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL.
 One fresh code per sign-in and no session is carried across a state change (a lock ends the locked organization's sessions).
 State under test: both organizations are active; the stored last-used organization (key organization-id-<userName>) is Org B while the SERVER CurrentOrganizationId is Org A, so sending the stored choice and sending nothing give different organizations; the buyer then types the email in a different letter case than the userName.
 Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallback (vc-module-customer PR #321 — open on 2026-10-20; observed on 3.1030.0-pr-321-c54f). On a Customer build without it the fallback expectations do not hold: record the case BLOCKED for the build, never FAIL, and never re-base it to the old behaviour.","storeId={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, storefront={{FRONT_URL}}","--- LAYER: Fixture (REST, created in-case) ---
@@ -1363,13 +1246,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (0) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code0 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code0 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code0 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req0 (record whether organization_id is present and its value) and its response as res0 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim0
@@ -1392,13 +1272,10 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 --- SCREEN: Sign in by code (1) ---
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': typedEmail
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' (sign-in auto-submits on the 6th digit)
 [WAIT] the page leaves /sign-in, or an inline error alert appears above 'Code'
 [CAPTURE] from the network log: the POST {{FRONT_URL}}/connect/token (grant_type=otp_email) request body as req1 (record whether organization_id is present and its value) and its response as res1 (status, error, errors[], access_token, refresh_token); decode the access_token payload and record its organization_id claim as claim1
@@ -1408,23 +1285,20 @@ Build under test: VirtoCommerce.Customer with the VCST-6132 organization fallbac
 [BODY] claim1 equals orgBId and is NOT orgAId {SPEC} (VCST-6132 regression: the last-used organization is respected)
 [DOM] The organization name in the header reads ""<orgBName>"" {SPEC} (VCST-6132 regression: last-used respected)","[API] the /connect/token otp_email response is 200; the request body carries organization_id
 [CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","KNOWN SUSPECT (3x-S1, 2026-10-20): a differently-cased email makes the build send no organization_id, so the buyer lands in the server-side current organization (Org A) instead of the last-used Org B - expected to FAIL until the stored key is read by the userName; do NOT flip the expectation. A refusal of the differently-cased email (the account must resolve); spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:STALE · Technique:EG · Known divergence 3x-S1 = unfiled Low draft F1 (summary.json bugs_not_filed) | Behavior:auth.org.resolve.last-used-resend | DataProfile:profile.auth.org-last-used-resend | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Draft
+[NETWORK] no 4xx/5xx on /graphql","KNOWN SUSPECT (3x-S1, 2026-10-20): a differently-cased email makes the build send no organization_id, so the buyer lands in the server-side current organization (Org A) instead of the last-used Org B - expected to FAIL until the stored key is read by the userName; do NOT flip the expectation. A refusal of the differently-cased email (the account must resolve); spinner visible >5s, console.error with TypeError, 4xx/5xx other than the asserted one","Restore every membership touched (unlock, status back to Inherit, re-add Member of companies together with its membership row and verify both rows), then DELETE {{BACK_URL}}/api/platform/security/users?names=email, DELETE {{BACK_URL}}/api/members?ids=contactId&ids=orgAId&ids=orgBId and read back that the user and the three members no longer resolve; sign out of the storefront if a session is open",VCST-6132 · Archetype:STALE · Technique:EG · Known divergence 3x-S1 = unfiled Low draft F1 (summary.json bugs_not_filed) | Behavior:auth.org.resolve.last-used-resend | DataProfile:profile.auth.org-last-used-resend | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: VCST-7087 (2026-12-02),Draft
 OTP-058,"OTP sign-in - the code that already signed you in is refused on the next sign-in, the new code works",Auth > OTP Sign-In > Storefront,High,BL-AUTH-026,ECL-4.3,"[PRE:CLEAR_SESSION]
 Create in-case (FIFTH RULE: an accepted code invalidates every earlier code of an account, so a case that shares an account loses its code to its neighbour; random-data uniqueEmail, AGENT-TEST-6490 prefix): one Customer contact + account on {{STORE_ID}}, lockoutEnabled, emailConfirmed, password {{DEFAULT_TEST_PASSWORD}}. Shared personas (USER_EMAIL, OTP_LOCKOUT_USER_*) are never touched.
 OtpSignIn.Enabled is on for {{STORE_ID}}: the first POST /api/otp/request answering anything but 200 succeeded=true makes the case BLOCKED, never FAIL.
 Build under test: VirtoCommerce.OTP with the single-use code fix (VCST-6490, vc-module-otp PR #4, from 3.1002.0-pr-4-83d4). On an OTP build without it the refusals do not hold: record BLOCKED for the build, never FAIL, and never re-base the case to the old behaviour.
-Sign-in codes are read from the notification journal (OtpSignInEmailNotification for the buyer); no code within 90s = BLOCKED. code2 is requested AFTER code1 signed the buyer in, so it is a different code even inside one 3-minute window; code2 equal to code1 = BLOCKED. A code lifetime is never asserted here.","email=<AGENT-TEST-6490 buyer created in-case>, password={{DEFAULT_TEST_PASSWORD}}, store={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","--- SCREEN: sign-in with code1 ---
+Sign-in codes are read with `npm run email -- code` (OtpSignInEmailNotification for the buyer; the env's EMAIL_SOURCE picks the journal body below Notifications 3.1022.0 and a test mailbox the stand sends to from 3.1022.0 / 3.1018.3, where the journal redacts content - reading-email.md); no code within 90s or a redacting journal with no mailbox = BLOCKED with the CLI JSON, never FAIL. code2 is requested AFTER code1 signed the buyer in, so it is a different code even inside one 3-minute window; code2 equal to code1 = BLOCKED. A code lifetime is never asserted here.","email=<AGENT-TEST-6490 buyer created in-case>, password={{DEFAULT_TEST_PASSWORD}}, store={{STORE_ID}}, admin={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","--- SCREEN: sign-in with code1 ---
 [AUTH] POST {{BACK_URL}}/connect/token (grant_type=password, username={{ADMIN_EMAIL}}, password={{ADMIN_PASSWORD}}) to obtain an admin Bearer token
 [SETUP] Generate with random-data (AGENT-TEST-6490 prefix) email = uniqueEmail (also the userName). POST {{BACK_URL}}/api/members {""memberType"":""Contact"",""firstName"":""Agent"",""lastName"":""T6490"",""fullName"":""Agent T6490"",""name"":""Agent T6490"",""emails"":[email],""status"":""Approved""} and capture contactId from the response; POST {{BACK_URL}}/api/platform/security/users/create {""userName"":email,""email"":email,""password"":""{{DEFAULT_TEST_PASSWORD}}"",""memberId"":contactId,""storeId"":""{{STORE_ID}}"",""userType"":""Customer"",""emailConfirmed"":true,""lockoutEnabled"":true,""passwordExpired"":false,""status"":""Approved""}; GET {{BACK_URL}}/api/platform/security/users/{email} and require emailConfirmed=true, lockoutEnabled=true and accessFailedCount=0 - otherwise BLOCKED: the fixture did not land
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code1 = the 6-digit value inside <strong>...</strong> in that message body
+[ACT] read the sign-in code for email into code1 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code'
 [WAIT] the page leaves /sign-in (sign-in auto-submits on the 6th digit)
 [ASSERT] The buyer is signed in (header shows the account name)
@@ -1435,13 +1309,11 @@ Sign-in codes are read from the notification journal (OtpSignInEmailNotification
 [WAIT] the page settles (spinner gone, network idle)
 [NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': email
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[CAPTURE] knownIds = the ids of the journal rows that call returned, taken immediately before the code is requested
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the code is requested
 [ACT] Click 'Continue'
 [WAIT] the 'Check your email' step is shown
-[HTTP] POST {{BACK_URL}}/api/notifications/journal with the admin Bearer token and JSON body {""keyword"":email,""take"":10,""sort"":""createdDate:desc""}
-[WAIT] poll that call up to 90s until an OtpSignInEmailNotification message to email whose id is NOT in knownIds appears (SMTP may be off - the message is journaled either way); no message in 90s = BLOCKED, never FAIL
-[CAPTURE] code2 = the 6-digit value inside <strong>...</strong> in that message body; code2 equal to code1 = BLOCKED, never FAIL
+[ACT] read the sign-in code for email into code2 (npm run email -- code --to email --type OtpSignInEmailNotification --after mailAfter --exclude <ids of the codes already read>): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
+[ASSERT] code2 equal to code1 = BLOCKED, never FAIL
 [ACT] Type the 6 digits of code1 into 'Code' - the code that already signed the buyer in
 [WAIT] the page settles (spinner gone, network idle)
 [ASSERT] Read the URL, the error area, the header and the POST /connect/token response
@@ -1452,4 +1324,4 @@ Sign-in codes are read from the notification journal (OtpSignInEmailNotification
 [STATUS] POST /connect/token for code1 returns 400 with no access_token, and the one for code2 returns 200 {OBSERVED} (vcst 2026-11-18, REG-2026-11-18-1414)
 [STATE] code2 signs the buyer in {OBSERVED} (vcst 2026-11-18, REG-2026-11-18-1414)","[CONSOLE] no TypeError or JS error on the page under test (the one 400 from POST /connect/token is the asserted refusal)
 [NETWORK] no 4xx/5xx on /api/otp/request or /connect/token other than the one asserted","The used code signs the buyer in a second time (a stale inbox message is a working key); a refusal with a generic ""Something went wrong"" instead of the wrong-code error; the used code refused but code2 also refused; the second /connect/token request is a 5xx; the header shows the signed-in buyer after the used code","Sign out through the account menu so the next case starts anonymous
-DELETE {{BACK_URL}}/api/platform/security/users?names=email and DELETE {{BACK_URL}}/api/members?ids=contactId even if the case aborted midway; read back that GET /api/platform/security/users/{email} answers 404 or an empty body and GET /api/members/{contactId} an empty body",VCST-6490 · Archetype:REPLAY · Technique:FLOW · Purpose:FUNC · Catches:VCST-6490 | Behavior:auth.signin.otp.replay | Promoted: REG-2026-11-18-1510 (2026-11-18),Automated
+DELETE {{BACK_URL}}/api/platform/security/users?names=email and DELETE {{BACK_URL}}/api/members?ids=contactId even if the case aborted midway; read back that GET /api/platform/security/users/{email} answers 404 or an empty body and GET /api/members/{contactId} an empty body",VCST-6490 · Archetype:REPLAY · Technique:FLOW · Purpose:FUNC · Catches:VCST-6490 | Behavior:auth.signin.otp.replay | Promoted: REG-2026-11-18-1510 (2026-11-18) | Synced: VCST-7087 (2026-12-02),Automated

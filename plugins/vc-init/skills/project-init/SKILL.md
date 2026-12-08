@@ -1116,8 +1116,8 @@ runtime by `TEST_ENV`. So `--add-env`:
 - **does NOT** re-run the interview, re-scan repos (`discover-repos`), re-derive
   (`derive-context`), rewrite `project-profile.json`, or regenerate `.mcp.json` — all
   env-agnostic and already done;
-- **only** scaffolds the new env's two files (reusing the profile's tracker/host), then
-  verifies the new env.
+- **only** scaffolds the new env's two files (the profile's tracker/host) and verifies
+  it; relay its `copied …` lines.
 
 > A different **tracker or code host** is a different *project*, not an environment — those
 > live in `project-profile.json`. For that, run a fresh full `/project-init` in its own
