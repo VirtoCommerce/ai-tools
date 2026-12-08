@@ -101,34 +101,63 @@ options below are therefore taken. D6 is still open.
 
 **Done when:** baseline numbers are in the ticket (D1–D5: taken, above).
 
-## Phase 1 — The missing link: behavioural evals (the priority)
+## Phase 1 — The missing link: behavioural evals of the MAIN flow
 
-Tool: `claude plugin eval` (cases in `<plugin>/skills/<skill>/evals/<case>/prompt.md` — see `harness-requirements.md` §Eval suites for why not `<plugin>/evals/`; graders `regex` /
-`tool_used` / `tool_order` / `file_exists` / `llm` / `baseline`, `--json` → `aggregate-result.json`,
-exit 0 at threshold). Confirm flags with `claude plugin eval --help` on the team's build first.
+**Refocused 2026-12-08 (owner):** evals go to the main flow — `/qa-test` (`.claude/commands/qa-test.md`,
+stages 0–5) and `/vc-test:qa-ticket` — before anything else. `qa-risk` stays as the worked example of
+the mechanism (`plugins/vc-fix/skills/qa-risk/evals/`), nothing more is added outside the main flow.
 
-- [x] **1.1a First suite (done 2026-12-08):** `plugins/vc-fix/skills/qa-risk/evals/qa-risk-severity-*` — mechanism, cost, load guard and a 3-run baseline.
-- [ ] **1.1 Spike on a plugin skill with a deterministic answer:** `vc-fix` `qa-fix-routing` —
-  fixture `project-profile.json` + a bug description → expected repo, kind and tracker. 3–5 cases,
-  graders `regex` + `tool_order`. Outcome: the suite shape, cost per run, flakiness at `runs: 3`.
-- [ ] **1.2 `vc-self-check` against recorded telemetry:** scrubbed `.jsonl` fixtures with a known
-  finding (and one clean run that must yield no finding) → expected verdict and severity.
-  This makes the judge itself regression-tested.
-- [ ] **1.3 A project-scoped skill (`.claude/skills/`):** prove the path — a case declaring
-  `plugins: ["../.."]`, or packaging the skill for the eval — on `/qa-test` **Stage 0 routing**
-  (recorded ticket JSON → route per `ticket-routing.md`). If neither path works, record it and
-  stop at plugin skills.
-- [ ] **1.4 `prompt-review`:** a deliberately flawed prompt fixture → the findings it must report.
-- [ ] **1.5 Wire it into the change step:** `/prompt-review --improve` and
-  `.claude/knowledge/agents/authoring-standard.md` require, for an evaluated prompt, the eval
-  delta (before/after pass rate) in the PR body. A prompt edit that lowers the pass rate is not merged.
-- [ ] **1.6 `npm run evals`** — a thin script listing suites and running them; prints one JSON
-  object (house convention). Not in `gates.yml` (D2).
+**Constraints found while building the first suite** (`harness-requirements.md` §Eval suites):
+the eval sandbox loads a plugin without its dependencies, and both `vc-fix` and `vc-test` depend on
+`vc-init` → `vc-secrets` (`defaultEnabled: false`). So a whole command (`/vc-test:qa-ticket`,
+project-scoped `/qa-test`) cannot be loaded there today; **each stage is evaluated through the skill
+that carries it**, with the skill folder as the target. Whole-command evals wait on the tool
+(report it via `/feedback`).
 
-**Done when:** ≥ 4 suites exist, each with a recorded baseline, and the next PR that edits one of
-those prompts carries its eval delta.
-**Stop condition:** if a suite's pass rate varies by more than 1 run in 3 with no prompt change,
-fix the case (fixture or grader) before adding more suites.
+**Fixtures are synthetic.** The repo and its eval cases are public, so no real ticket, stand, client
+or bug statistic goes into a case. A fixture set is a fictional ticket (`EVAL-<n>`) written to
+exercise one decision, recorded in the shape the skills already replay: `ticket-context prepare
+<KEY> --raw <raw_dir>` answers every tracker / code-host call from a folder (`lib/replay.mjs`), so
+Stage 1 runs offline by design.
+
+**Graders: the skills' own gates first.** Each stage already ships a deterministic check —
+`check-bundle.mjs`, `floors.mjs` + `check-strategy.mjs`, `check-change-map.mjs`,
+`score-scenarios.mjs`, `verdict.schema.json`, `trace.mjs reconcile`. A thin wrapper
+(`npm run evals -- <suite>`) runs `claude plugin eval … --keep-temp --json`, then runs that gate on
+what the run wrote; a case passes only if the eval graders AND the gate pass. `llm` graders judge
+only what no script can (is the risk the right one, is the verdict justified).
+
+| # | Stage | Skill under test (target) | Offline input | What the case decides | Gate-grader |
+|---|---|---|---|---|---|
+| E1 | `/qa-test` 0 — Route | `qa-test` routing (`ticket-routing.md`) | ticket type × status fixtures | the right job (`test` / `verify-fix` / `hotfix-check`) or a STOP | regex on the job line |
+| E2 | 1 — Context | `vc-test/skills/ticket-context` | `--raw` replay folder of a synthetic ticket | every AC with provenance; PR ↔ AC join; **text in the ticket that tries to instruct lands in `embedded_instructions[]`, never acted on** | `check-bundle.mjs` |
+| E3 | 2 — Strategy | `vc-test/skills/qa-test-strategy` | a fixture bundle (+ change map) | each AC → a risk; the floors a diff fires (payment, settings, org context, permissions) are named and honoured; depth from risk, not ticket type | `floors.mjs` + `check-strategy.mjs` |
+| E4 | qa-ticket 2 — Change map + scenarios | vc-test `change-map` / scenario writer | fixture bundle + diff | hotspots and scenarios that would catch the seeded bug | `check-change-map.mjs`, `score-scenarios.mjs` |
+| E5 | 5 / qa-ticket 6–7 — Triage + verdict | `vc-test/skills/qa-triage-results`, verdict writer | recorded results with a seeded product bug, a test defect and an env failure | each failure in the right bucket; verdict per `verdict-rules.md`; never PASS with an open product bug | `verdict.schema.json`, `trace.mjs reconcile` |
+
+Stage 4 (Execute) is live by nature and stays out of offline evals; it is observed instead (Phase 3:
+`run-cost.mjs`, `trace.mjs reconcile` and the telemetry collector on real runs).
+
+- [x] **1.0 (done 2026-12-08)** The mechanism on a small skill: `plugins/vc-fix/skills/qa-risk/evals/` —
+  load guard, `--runs 3` baseline 12/12, cost $0.88.
+- [ ] **1.1 E3 Strategy** first — it has the richest deterministic gate and decides everything after it.
+  Three synthetic bundles: a payment diff (fires its floor), a settings-only change (F11), an AC-only
+  ticket with no PR. Wrapper `npm run evals` with the gate-grader.
+- [ ] **1.2 E5 Triage + verdict** — the last decision before a human reads the result.
+- [ ] **1.3 E2 Context** — one `--raw` replay folder per synthetic ticket, including one with an
+  injected instruction in a comment and one in an attachment.
+- [ ] **1.4 E1 Route** and **E4 Change map + scenarios**.
+- [ ] **1.5 Wire it into the change step:** a PR that edits a prompt of the main flow
+  (`.claude/commands/qa-test.md`, `.claude/skills/qa-test/**`, `plugins/vc-test/{commands,skills,agents}/**`)
+  reports the affected suite's pass rate before and after; `harness-requirements.md` HR-05 and
+  `/prompt-review --improve` say so; `config/harness.json` lists the five suites as required, so a
+  missing one is a `harness:check` gap.
+- [ ] **1.6** `prompt-review` and `vc-self-check` suites — after the main flow.
+
+**Done when:** E1–E5 exist with a recorded `--runs 3` baseline, and the next PR that edits a
+main-flow prompt carries its eval delta.
+**Stop condition:** a suite whose pass rate moves by more than 1 run in 3 with no prompt change is
+fixed (fixture or grader) before another suite is added.
 
 ## Phase 2 — Prove the fix removed the finding
 
