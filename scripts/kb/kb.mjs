@@ -25,7 +25,7 @@ import { accessWhy, liveRateHold, pushConfirmRequired, queueDir } from './core/q
 const STALE_QUEUE_MIN = 6 * 60;
 import { resolveWho } from './core/who.mjs';
 import { repoRoot, writeToken } from './core/token.mjs';
-import { HOP, RELAYED_PUSH_FLAGS, pushDenial, pushTaskEnv, relayedPushFlags, viaSecrets } from './core/via-secrets.mjs';
+import { HOP, RELAYED_PUSH_FLAGS, publishBlock, pushDenial, pushTaskEnv, relayedPushFlags, viaSecrets } from './core/via-secrets.mjs';
 import { spawnSync } from 'node:child_process';
 import { askLines, captureLines, evidenceLines, noneLines, showLines } from './core/render.mjs';
 import { CONTRACT } from './core/contract.mjs';
@@ -122,6 +122,12 @@ const out = (s = '') => process.stdout.write(`${s}\n`);
 
 /** Every verb's human output comes from `core/render.mjs`, which the MCP server also uses. */
 const emit = (lines) => { for (const line of lines) out(line); };
+
+/** A queued write this machine cannot publish says so, in the MCP reply's words (kb-capture-contract.md §Not written). */
+const withPublishNote = (lines, r) => {
+  const block = r?.state === 'queued' ? publishBlock() : null;
+  return block ? [...lines, `  ⚠ NOT PUBLISHED YET — ${block.why}`] : lines;
+};
 
 // ── verbs ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -315,7 +321,7 @@ async function main(argv) {
     }, opened, { via: VIA, topic: args.flags.topic, dryRun: Boolean(args.flags['dry-run']), builds: liveBuild });
     if (json) out(JSON.stringify(r, null, 2));
     // The CLI has no input schema, so a refusal here also prints the contract card (VCST-6156).
-    else emit(captureLines(r, { card: true }));
+    else emit(withPublishNote(captureLines(r, { card: true }), r));
     // A refusal is not a failure -- it is the design working (the ranking missed an entry that
     // exists, and instead of a duplicate the base gets a confirmation) -- but it is not a queued
     // capture either, and 0 would say it was.
@@ -330,7 +336,7 @@ async function main(argv) {
       conditions: args.flags.conditions, defect: args.flags.defect, fixedIn: args.flags['fixed-in'],
     }, opened, { via: VIA, topic: args.flags.topic, builds: liveBuild });
     if (json) out(JSON.stringify(r, null, 2));
-    else emit(evidenceLines(verb, r));
+    else emit(withPublishNote(evidenceLines(verb, r), r));
     if (r.state === 'invalid') return EXIT.NO_COVERAGE;
     return r.state === 'queued' ? EXIT.ANSWER : r.state === 'disabled' ? EXIT.NO_BASE : exitFor(r.state);
   }
