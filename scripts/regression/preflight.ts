@@ -10,7 +10,7 @@ import { checkMcpStatic, loadMcpRequirements, readMcpJson } from "../preflight/m
 import { classifyRun, gatherActivity, loadStatus, type Classification } from "./reap-stalled-run.ts";
 import { gateSuites, resolveRequiredModule, type GatingResult, type SuiteRef } from "./requires.ts";
 import { baselineDelta, readBaseline, type ModuleChange } from "./baseline.ts";
-import { laneDrift, laneSecrets, readLaneManifests, suiteSecretCases } from "../lib/browser-secrets.mjs";
+import { laneDrift, laneRoot, laneSecrets, readLaneManifests, suiteSecretCases } from "../lib/browser-secrets.mjs";
 import { MASTER_NAME, usesMaster } from "../lib/env-layers.mjs";
 import { envSuffix } from "../lib/resolve-test-env.js";
 import { requirementChecks } from "./requirements.ts";
@@ -43,10 +43,11 @@ export function computeSecretsGate(root: string, browserSuites: string[], env: s
   const master = usesMaster(processEnv);
   const missing = master ? (processEnv[MASTER_NAME] ? [] : names) : names.filter((n) => !processEnv[n]);
   const want = master ? (processEnv[MASTER_NAME] ? [MASTER_NAME] : []) : names.filter((n) => processEnv[n]).map((n) => n + envSuffix(env));
-  const manifests = readLaneManifests(root);
+  const lanesAt = laneRoot(root);   // a worktree's lanes run from the main checkout
+  const manifests = readLaneManifests(lanesAt);
   const unsynced = new Set<string>();
   if (manifests.length && want.length) {
-    const current = laneSecrets(root).secrets;
+    const current = laneSecrets(lanesAt).secrets;
     // As the secret-token hook judges it: a name is in sync when ANY running lane holds its current value — the
     // manifests include other sessions' lanes and lanes this run never uses.
     const stale = manifests.map((m) => laneDrift(m, current).stale);
@@ -281,7 +282,7 @@ export async function runRegressionPreflight(o: {
   const now = o.now ?? new Date();
   const required = [...new Set(o.suites.flatMap((s) => (s.requiresModules ?? []).map((e) => resolveRequiredModule(e).pascal)))];
   const facts = await getEnvFacts({ env: o.env, components: required, storefront: o.suites.some((s) => s.layer === "frontend"), now });
-  const mcpJson = readMcpJson(o.root);   // { json, error } — same construction as scripts/preflight/cli.ts
+  const mcpJson = readMcpJson(laneRoot(o.root));   // { json, error } — same construction as scripts/preflight/cli.ts
   const mcp = { ...checkMcpStatic(o.for, loadMcpRequirements(o.root), mcpJson.json), jsonError: mcpJson.error };
   const { lock, ownRunId } = readLock(join(o.root, "reports", "regression"), o.runId, now);
   let ledger = null;
