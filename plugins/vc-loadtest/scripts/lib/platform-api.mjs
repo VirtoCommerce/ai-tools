@@ -124,9 +124,14 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
       token = await getToken();
       return token !== null;
     },
-    /** A token for any account, or null when the platform refuses it (400/401). Not stored. */
-    async tokenFor(username, password) {
-      const res = await call({ method: "POST", path: "/connect/token", form: { grant_type: "password", username, password } }, { ok: [200, 400, 401], as: null });
+    /**
+     * A token for any account, or null when the platform refuses it (400/401). Not stored. A storefront customer
+     * signs in the way the harness does (requests/Token.js): with the store id and scope offline_access — without
+     * the store id the pool's accounts were refused on vcptcore-loadtest (2026-12-08, 20 of 20) while k6 signed in.
+     */
+    async tokenFor(username, password, { storeId } = {}) {
+      const form = storeId ? { grant_type: "password", scope: "offline_access", username, password, storeId } : { grant_type: "password", username, password };
+      const res = await call({ method: "POST", path: "/connect/token", form }, { ok: [200, 400, 401], as: null });
       return res.status === 200 && res.json?.access_token ? res.json.access_token : null;
     },
 

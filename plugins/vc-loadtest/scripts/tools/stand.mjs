@@ -16,7 +16,7 @@
 // the trusted task's pin `host`. The passwords are read into local constants and removed from process.env BEFORE any
 // env layer is loaded (so no file layer can replace them and nothing later can print them).
 //
-// Where it acts: BACK_URL of the harness env — model.json environment.name with "-" read as "_" (the env loader
+// Where it acts: BACK_URL of the harness env — project-profile.json loadtest.env, else model.json environment.name with "-" read as "_" (the env loader
 // accepts [a-z0-9_] only, and /loadtest-init derived the pin from the same env), TEST_ENV only when the model names
 // none — loaded with ../lib/load-layered-env.mjs; refused unless https and its hostname equals the host pin. The admin LOGIN is LOADTEST_ADMIN_LOGIN, else ADMIN, from those env layers
 // (the plugin's admin account is not the read-only CI account, spec §2.4). The load model is the harness's own
@@ -244,7 +244,7 @@ export async function check(ctx) {
     for (const n of [g.accounts.from, g.accounts.to]) if (!ids.has(n)) missing.push(`${g.accounts.prefix}${n}`);
     for (const n of sampleNumbers(g.accounts)) {
       if (!ids.has(n)) continue;
-      const token = await ctx.api.tokenFor(accountLogin(g.accounts, n), ctx.accountPassword);
+      const token = await ctx.api.tokenFor(accountLogin(g.accounts, n), ctx.accountPassword, { storeId: env.storeId });
       if (!token) failedAccounts.push(`${g.accounts.prefix}${n}`);
       // The xAPI search runs as a pool account (the store may be private); a browsing group's account is preferred.
       else if (!xapiAccount || (xapiAccount.orders !== "none" && g.orders === "none")) xapiAccount = { token, userId: ids.get(n), orders: g.orders };
@@ -659,9 +659,11 @@ async function main() {
   const root = outputRoot();
   const model = readJson(harness.model(root));
   if (!model?.environment?.storeId || !(model.environment.name || process.env.TEST_ENV)) fail(`${harness.model(root)} is missing or has no environment.name / storeId`, EX.SETUP);
-  // The model's environment first — the env /loadtest-init derived the host pin from (scripts/init.mjs) — so a
-  // TEST_ENV the session happens to carry cannot switch the stand; TEST_ENV only when the model names none.
-  const testEnv = (model.environment.name || process.env.TEST_ENV).replace(/-/g, "_");
+  // The env /loadtest-init recorded (project-profile.json loadtest.env — the operator may name it, e.g. `lt`), else
+  // the model's environment, else TEST_ENV: a TEST_ENV the session happens to carry cannot switch the stand. Whatever
+  // the name, BACK_URL must be https on the pinned host (below), so the env file cannot move the stand either.
+  const profileEnv = readJson(join(root, "project-profile.json"))?.loadtest?.env;
+  const testEnv = (profileEnv || model.environment.name || process.env.TEST_ENV).replace(/-/g, "_");
   process.env.TEST_ENV = testEnv;
   const { loadLayeredEnv } = await import("../lib/load-layered-env.mjs");
   loadLayeredEnv(testEnv);
