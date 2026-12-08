@@ -12,6 +12,7 @@
 | F-03 | Смена пароля пула JmeterAccount (G-07) | отложено вместе с секретами | старый пароль лежит в git-истории vc-loadtests: сменить на стенде, обновить `LOADTEST_ACCOUNT_PASSWORD` (`gh secret set`) и `vc-secrets set loadtest-account-password` | вы |
 | F-04 | Подзадачи VCST-7216 → In review | 2026-12-08: «пока не надо» | после решения — переход «Go to review» для VCST-6059, 6073, 6072, 6065, 6070, 6061 | по вашей команде |
 | F-05 | Предупреждение GitHub: Node.js 20 deprecated в `actions/checkout@v4`, `setup-node@v4`, `upload-artifact@v4` | не блокирует, раннер сам поднимает Node 24 | обновить версии actions в `main.yml` и `es-export.yml` отдельным PR | мы |
+| F-06 | Тестовый режим плагина (запуск не с `main`, D-009) | 2026-12-08: не мержить PR #221 в `main`, пока проверяем флоу | после мержа PR #221 повторить `/loadtest-init apply` без `--ref` и `vc-secrets trust` (пин `ref` уйдёт); прогоны тестового режима в тренд не попадают — это ожидаемо | мы |
 
 ## Закрыто
 

@@ -356,7 +356,8 @@ function checkOnboard(args) {
 const RE = Object.freeze({
   profile: /^[a-z][a-z0-9-]{0,40}$/,
   runId: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
-  // §4.1 step 6: the debug smoke runs on loadtest/script-<sprint>; every official run is from main (§3).
+  // §4.1 step 6: the debug smoke runs on loadtest/script-<sprint>; every official run is from main (§3). `main`
+  // names the harness BASE branch: main, or the branch the trusted declaration pins (`--pin ref=`, test mode).
   ref: /^(main|loadtest\/script-[0-9]{2}-[0-9]{2})$/,
   sha: /^[0-9a-f]{40}$/,
   // Tightens only (0 < f <= 1): a run can be made to fail on purpose (§11a item 3), never loosened.
@@ -452,14 +453,18 @@ export const PIN_SHAPES = Object.freeze({
   workflow: /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.ya?ml$/,
   // A DNS name whose last label has a letter: never a bare IP address.
   host: /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
+  // The harness base branch (test mode: runs before the harness PR is merged; never official, §3). A plain git
+  // branch name: no "..", "//", "@{", trailing "/" or ".lock", and never a script-fix branch (loadtest/…).
+  ref: /^(?!loadtest\/)(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\.lock$)(?!.*\/$)[A-Za-z0-9][A-Za-z0-9._\/-]{0,199}$/,
 });
 /** The workflow pins, one per dispatch verb, so the operator trusts which file each verb runs. */
 export const WORKFLOW_ROLES = Object.freeze(["run", "export-es"]);
-const PINS_OF = Object.freeze({ "loadtest-dispatch": ["repo", ...WORKFLOW_ROLES.map((r) => `workflow.${r}`)], loadtest: ["host"], "loadtest-publish": [] });
+const PINS_OF = Object.freeze({ "loadtest-dispatch": ["repo", "ref", ...WORKFLOW_ROLES.map((r) => `workflow.${r}`)], loadtest: ["host"], "loadtest-publish": [] });
 
 /**
  * The pins a loadtest task declaration carries after `--inner <group>`: `--pin repo=<owner/name>`, `--pin
- * workflow.run=<file>.yml` and `--pin workflow.export-es=<file>.yml` (one per dispatch verb), `--pin host=<hostname>`. They exist only in the trusted declaration —
+ * workflow.run=<file>.yml` and `--pin workflow.export-es=<file>.yml` (one per dispatch verb), optionally `--pin
+ * ref=<branch>` (the harness base branch instead of main — test mode, never official), `--pin host=<hostname>`. They exist only in the trusted declaration —
  * the caller cannot reach this argv — and the inner side hands them to the script itself (VC_LOADTEST_PINS).
  * Any other group takes no argument here. Pure.
  * @returns {{ ok: true, pins: object|null } | { ok: false, reason: string }}
@@ -468,7 +473,7 @@ export function parsePins(group, rest = []) {
   if (!LOADTEST_GROUPS.includes(group)) {
     return rest.length ? no(`the ${group} task takes no argument after --inner ${group}`) : { ok: true, reason: "", pins: null };
   }
-  const pins = { repo: null, workflows: {}, host: null };
+  const pins = { repo: null, workflows: {}, host: null, ref: null };
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] !== "--pin") return no(`--inner ${group}: unexpected argument ${JSON.stringify(rest[i])}`);
     const v = rest[++i];

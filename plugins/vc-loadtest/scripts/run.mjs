@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ALLOWED_PREFIXES } from "./lib/branch-rules.mjs";
-import { Stop, cli, emit, harness, loadModel, newRunId, outputRoot, parseFlags, readJson, readState, updateState, vcRun, writeJson } from "./lib/core.mjs";
+import { Stop, cli, emit, harness, harnessBaseRef, loadModel, newRunId, outputRoot, parseFlags, readJson, readState, updateState, vcRun, writeJson } from "./lib/core.mjs";
 import { History, lineKey } from "./lib/history.mjs";
 
 export const POLL_MS = 5 * 60 * 1000; // §6: every 5 minutes, never `gh run watch`
@@ -131,7 +131,9 @@ async function start(flags) {
   // The script check keeps the PR in state.script (debug-gate.mjs); the chain's copy is a fallback.
   const pr = scriptPr(state);
   let mainChanges = [];
-  const mainSha = ghJson(["api", `repos/${repo}/commits/main`], root).sha;
+  // `main` here and below is the base branch: main, or the test-mode baseRef (/loadtest-init --ref).
+  const base = harnessBaseRef(root);
+  const mainSha = ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(base).replace(/%2F/g, "/")}`], root).sha;
   if (pr?.mergeCommit) {
     const cmp = ghJson(["api", `repos/${repo}/compare/${pr.mergeCommit}...${mainSha}`], root);
     mainChanges = (cmp.files || []).map((f) => f.filename).filter((n) => ALLOWED_PREFIXES.some((p) => n.startsWith(p)));
@@ -274,7 +276,8 @@ async function reconcile() {
   // Only runs from main: debug smokes on a fix branch share the run-name prefix and never enter the history; nor does
   // the script check's own smoke of main (state.script.mainSmoke).
   const scriptSmokes = new Set([state.script?.mainSmoke?.runId, ...(state.script?.attempts || []).map((a) => a.runId)].filter(Boolean));
-  const done = listRuns(repo, root, 100).filter((r) => r.status === "completed" && /^loadtest /.test(r.displayTitle) && r.headBranch === "main" && !scriptSmokes.has(r.displayTitle.slice("loadtest ".length)));
+  const base = harnessBaseRef(root);
+  const done = listRuns(repo, root, 100).filter((r) => r.status === "completed" && /^loadtest /.test(r.displayTitle) && r.headBranch === base && !scriptSmokes.has(r.displayTitle.slice("loadtest ".length)));
   const added = [];
   for (const r of done) {
     const runId = r.displayTitle.slice("loadtest ".length);

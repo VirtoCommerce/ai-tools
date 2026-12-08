@@ -57,6 +57,16 @@ export function readLoadtestProfile(root = outputRoot()) {
   return { profile, loadtest: profile.loadtest };
 }
 
+/**
+ * The harness base branch runs are dispatched from: `main`, or the profile's `loadtest.baseRef` (test mode — the
+ * harness PR not merged yet). Only a name: the dispatch tool runs from its trusted pin and refuses a sha that is not
+ * that branch's head, so a profile edited by hand cannot move a run to another branch. Never official (§3).
+ */
+export function harnessBaseRef(root = outputRoot()) {
+  const profile = readJson(process.env.PROJECT_PROFILE_PATH || join(root, "project-profile.json"));
+  return profile?.loadtest?.baseRef || "main";
+}
+
 /** The harness's own model helpers (canonical form, profile resolution) — one implementation, k6's. */
 export async function harnessModelLib(root = outputRoot()) {
   const lib = harness.modelLib(root);

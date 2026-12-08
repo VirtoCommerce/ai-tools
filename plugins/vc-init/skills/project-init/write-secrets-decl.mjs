@@ -62,7 +62,8 @@
  *   [--github-mcp <json>|none]     override the `servers.github` declaration (default: lib/github-mcp.mjs
  *                                  GITHUB_MCP_DECL, written only when github is a PAT axis); "none" removes it
  *   [--loadtest <json>|none]       vc-loadtest's three tasks with their pins: '{"repo":"owner/name","workflows":{"run":"a.yml","export-es":"b.yml"},
- *                                  "host":"stand.example.com"}'; "none" removes them; absent keeps them
+ *                                  "host":"stand.example.com"[,"ref":"<branch>"]}' (ref: the harness base branch
+ *                                  instead of main — test mode); "none" removes them; absent keeps them
  *   [--loadtest-golden on|off]     bind (or unbind) the golden ZIP's password to vc-init-loadtest — only once the ZIP
  *                                  exists (/loadtest-stand golden); absent keeps what the file declares
  *   [--out <path>]                 default <project>/.claude/vc-secrets.local.json
@@ -113,7 +114,7 @@ export const LOADTEST_TASKS = Object.freeze(["vc-init-loadtest-dispatch", "vc-in
  */
 export function checkLoadtestPins(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("--loadtest expects a JSON object { repo, workflows, host } or none");
-  const extra = Object.keys(v).filter((k) => !["repo", "workflows", "host"].includes(k));
+  const extra = Object.keys(v).filter((k) => !["repo", "workflows", "host", "ref"].includes(k));
   if (extra.length) throw new Error(`--loadtest: unknown key(s) ${extra.join(", ")}`);
   if (!PIN_SHAPES.repo.test(String(v.repo ?? ""))) throw new Error(`--loadtest: repo must be owner/name, got ${JSON.stringify(v.repo)}`);
   const wf = v.workflows;
@@ -121,7 +122,10 @@ export function checkLoadtestPins(v) {
   for (const k of Object.keys(wf)) if (!WORKFLOW_ROLES.includes(k)) throw new Error(`--loadtest: workflows.${k} is not a dispatch verb (${WORKFLOW_ROLES.join(", ")})`);
   for (const r of WORKFLOW_ROLES) if (!PIN_SHAPES.workflow.test(String(wf[r] ?? ""))) throw new Error(`--loadtest: workflows.${r} must be a workflow file name (*.yml), got ${JSON.stringify(wf[r])}`);
   if (!PIN_SHAPES.host.test(String(v.host ?? ""))) throw new Error(`--loadtest: host must be a bare lowercase hostname, got ${JSON.stringify(v.host)}`);
-  return { repo: v.repo, workflows: Object.fromEntries(WORKFLOW_ROLES.map((r) => [r, wf[r]])), host: v.host };
+  // ref is optional: absent or "main" ⇒ main, the official base (no pin written).
+  if (v.ref !== undefined && v.ref !== null && v.ref !== "main" && !PIN_SHAPES.ref.test(String(v.ref))) throw new Error(`--loadtest: ref must be a branch name (not loadtest/…), got ${JSON.stringify(v.ref)}`);
+  const ref = v.ref && v.ref !== "main" ? v.ref : null;
+  return { repo: v.repo, workflows: Object.fromEntries(WORKFLOW_ROLES.map((r) => [r, wf[r]])), host: v.host, ...(ref ? { ref } : {}) };
 }
 
 /** Task names this writer owns. */
@@ -222,7 +226,7 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
   } else if (loadtest !== null) {
     const pins = checkLoadtestPins(loadtest);
     const pinArgs = (group, list) => [shim, "--inner", group, ...list.flatMap((p) => ["--pin", p])];
-    if (pat.github) loadtestTasks["vc-init-loadtest-dispatch"] = { command: "node", args: pinArgs("loadtest-dispatch", [`repo=${pins.repo}`, ...WORKFLOW_ROLES.map((r) => `workflow.${r}=${pins.workflows[r]}`)]), env: env(["github"]) };
+    if (pat.github) loadtestTasks["vc-init-loadtest-dispatch"] = { command: "node", args: pinArgs("loadtest-dispatch", [`repo=${pins.repo}`, ...(pins.ref ? [`ref=${pins.ref}`] : []), ...WORKFLOW_ROLES.map((r) => `workflow.${r}=${pins.workflows[r]}`)]), env: env(["github"]) };
     // A backend the operator already chose for a stand secret is kept; a new one is local.
     for (const n of Object.values(LOADTEST_SECRETS)) loadtestSecrets[n] = secrets[n] && typeof secrets[n] === "object" ? secrets[n] : { backend: "local" };
     loadtestTasks["vc-init-loadtest"] = { command: "node", args: pinArgs("loadtest", [`host=${pins.host}`]), env: Object.fromEntries(Object.entries(LOADTEST_SECRETS).map(([e, n]) => [e, `secret:${n}`])) };

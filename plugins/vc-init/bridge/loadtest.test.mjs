@@ -109,9 +109,9 @@ test("stand and publish: their verbs; file arguments stay inside the working fol
 });
 
 test("pins: each loadtest group needs its own, well-formed, and takes no other", () => {
-  assert.deepEqual(parsePins("loadtest-dispatch", DISPATCH_PINS).pins, { repo: "VirtoCommerce/vc-loadtests", workflows: { run: "main.yml", "export-es": "es-export.yml" }, host: null });
+  assert.deepEqual(parsePins("loadtest-dispatch", DISPATCH_PINS).pins, { repo: "VirtoCommerce/vc-loadtests", workflows: { run: "main.yml", "export-es": "es-export.yml" }, host: null, ref: null });
   assert.equal(parsePins("loadtest", ["--pin", "host=stand.example.com"]).pins.host, "stand.example.com");
-  assert.deepEqual(parsePins("loadtest-publish", []).pins, { repo: null, workflows: {}, host: null });
+  assert.deepEqual(parsePins("loadtest-publish", []).pins, { repo: null, workflows: {}, host: null, ref: null });
   assert.equal(parsePins("github", []).pins, null);
   const no = (group, rest, re) => {
     const r = parsePins(group, rest);
@@ -123,6 +123,13 @@ test("pins: each loadtest group needs its own, well-formed, and takes no other",
   no("loadtest-dispatch", ["--pin", "workflow.run=m.yml", "--pin", "workflow.export-es=e.yml"], /repo/);
   no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=m.yml"], /does not belong/);
   no("loadtest", ["--pin", "host=169.254.169.254"], /malformed/);
+  // Test mode: the dispatch task may pin a base branch instead of main; no other group may, and never a script branch.
+  assert.equal(parsePins("loadtest-dispatch", [...DISPATCH_PINS, "--pin", "ref=feat/vcst-6059-harness"]).pins.ref, "feat/vcst-6059-harness");
+  no("loadtest", ["--pin", "host=stand.example.com", "--pin", "ref=feat/x"], /does not belong/);
+  for (const bad of ["loadtest/script-26-20", "a..b", "a//b", "feat/x.lock", "feat/", "-x", "a@{1}", "a b"]) no("loadtest-dispatch", [...DISPATCH_PINS, "--pin", `ref=${bad}`], /malformed/);
+  no("loadtest-dispatch", [...DISPATCH_PINS, "--pin", "ref=a", "--pin", "ref=b"], /twice/);
+  // The caller still cannot name a branch: --ref stays main | loadtest/script-NN-NN (main = the pinned base).
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "feat/vcst-6059-harness", "--sha", SHA], /--ref/);
   no("loadtest", [], /host/);
   no("loadtest", ["--pin", "host=https://stand.example.com"], /malformed/);
   no("loadtest", ["--pin", "host=stand.example.com:8443"], /malformed/);
@@ -205,6 +212,13 @@ test("declarations: three tasks carry the pins as args; stand secrets are new, t
   const kv = buildDeclarations({ secrets: { "loadtest-admin-password": { backend: "keyvault", vault: "v" } } }, { pat: { github: true }, shim: SHIM, projectId: "p", loadtest: PINS });
   assert.deepEqual(kv.secrets["loadtest-admin-password"], { backend: "keyvault", vault: "v" });
   assert.throws(() => checkLoadtestPins({ ...PINS, token: "x" }), /unknown key/);
+  // Test mode: ref becomes a --pin of the dispatch task only; "main" writes no pin; a script branch is refused.
+  const tm = buildDeclarations(null, { pat: { github: true }, shim: SHIM, projectId: "p", loadtest: { ...PINS, ref: "feat/vcst-6059-harness" } });
+  assert.ok(tm.tasks["vc-init-loadtest-dispatch"].args.includes("ref=feat/vcst-6059-harness"));
+  assert.equal(parsePins("loadtest-dispatch", tm.tasks["vc-init-loadtest-dispatch"].args.slice(3)).pins.ref, "feat/vcst-6059-harness");
+  assert.ok(!tm.tasks["vc-init-loadtest"].args.some((a) => a.startsWith("ref=")));
+  assert.equal(checkLoadtestPins({ ...PINS, ref: "main" }).ref, undefined);
+  assert.throws(() => checkLoadtestPins({ ...PINS, ref: "loadtest/script-26-20" }), /ref/);
 });
 
 test("golden ZIP password: optional for the stand task, bound only on request, kept across re-runs", () => {

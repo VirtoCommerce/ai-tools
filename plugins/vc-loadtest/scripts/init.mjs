@@ -3,6 +3,7 @@
 //
 //   node init.mjs propose                       what the pins and the profile block would be, read from the clone
 //   node init.mjs apply --repo <owner/name> --run-workflow <f.yml> --export-workflow <f.yml> --host <stand host>
+//                       [--ref <branch>]   test mode: runs dispatch from this harness branch, not main (never official)
 //                       --jira-project <KEY> [--env <name>]
 //                       writes the profile block through vc-init's profile-set.mjs and the three vc-secrets tasks
 //                       through vc-init's write-secrets-decl.mjs --loadtest (the operator confirmed the values first)
@@ -29,6 +30,13 @@ function vcInitRoot(root) {
 }
 
 /** The run workflow (inputs profile + runId) and the ES export workflow (run-name es-export …) in the clone. */
+/** The clone's checked-out branch (the test-mode base proposal); null when detached or unreadable. */
+function currentBranch(root) {
+  const r = spawnSync("git", ["-C", root, "rev-parse", "--abbrev-ref", "HEAD"], { encoding: "utf8" });
+  const b = r.status === 0 ? r.stdout.trim() : "";
+  return b && b !== "HEAD" ? b : null;
+}
+
 export function proposeWorkflows(root) {
   const dir = join(root, ".github", "workflows");
   const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.ya?ml$/.test(f)) : [];
@@ -66,11 +74,12 @@ async function propose() {
   }
   emit({
     status: "proposal",
-    pins: { repo: harnessRepo(root), workflows: proposeWorkflows(root), host },
+    pins: { repo: harnessRepo(root), workflows: proposeWorkflows(root), host, ref: currentBranch(root) },
     profileBlock: { harnessPath: root, env: envName, jiraProject: null },
     notes: [
       host ? null : `no BACK_URL for env ${envName} — run /project-init --add-env ${envName} in this clone first (the stand's env and the walk account)`,
       "confirm each value with the operator before apply; the pins are approved again at `vc-secrets trust`",
+      "ref: the clone's branch. Anything but main is TEST MODE — runs dispatch from that branch, are never official and stay out of the trend; apply without --ref (or --ref main) for real runs",
     ].filter(Boolean),
   });
 }
@@ -82,10 +91,11 @@ async function apply(f) {
   const { model } = await loadModel(root);
   const vcInit = vcInitRoot(root);
   const node = process.execPath;
-  const block = { harnessPath: root, env: f.env || model.environment?.name?.replace(/-/g, "_") || null, jiraProject: f.jiraProject };
+  const baseRef = f.ref && f.ref !== "main" ? f.ref : null;
+  const block = { harnessPath: root, env: f.env || model.environment?.name?.replace(/-/g, "_") || null, jiraProject: f.jiraProject, baseRef };
   const set = spawnSync(node, [join(vcInit, "skills", "project-init", "profile-set.mjs"), "--merge", `loadtest=${JSON.stringify(block)}`], { cwd: root, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: root } });
   if (set.status !== 0) throw new Stop(`profile-set refused: ${set.stdout || set.stderr}`, set.status === 2 ? 2 : 1);
-  const pins = { repo: f.repo, workflows: { run: f.runWorkflow, "export-es": f.exportWorkflow }, host: f.host };
+  const pins = { repo: f.repo, workflows: { run: f.runWorkflow, "export-es": f.exportWorkflow }, host: f.host, ...(baseRef ? { ref: baseRef } : {}) };
   const decl = spawnSync(node, [join(vcInit, "skills", "project-init", "write-secrets-decl.mjs"), "--from-profile", "--loadtest", JSON.stringify(pins)], { cwd: root, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: root } });
   if (decl.status !== 0) throw new Stop(`write-secrets-decl refused: ${decl.stderr || decl.stdout}`);
   const report = JSON.parse(decl.stdout);
@@ -98,8 +108,9 @@ async function apply(f) {
     operatorSteps: [
       "in a terminal: node \"$VC_SECRETS\" set loadtest-admin-password   (the stand's admin password)",
       "in a terminal: node \"$VC_SECRETS\" set loadtest-account-password (the JmeterAccount pool's password)",
-      report.trustNeeded ? "in a terminal: node \"$VC_SECRETS\" trust   (it prints the tasks with their --pin args: check repo, workflows and host)" : null,
+      report.trustNeeded ? `in a terminal: node "$VC_SECRETS" trust   (it prints the tasks with their --pin args: check repo, workflows and host${baseRef ? `, and ref=${baseRef} — TEST MODE` : ""})` : null,
     ].filter(Boolean),
+    testMode: baseRef ? `runs dispatch from ${baseRef}, not main: never official, out of the trend; /loadtest-script needs main. Re-apply without --ref once the harness PR is merged.` : null,
     warnings: (decl.stderr || "").split("\n").filter((l) => l.includes("vc-loadtest")),
   });
 }
@@ -135,6 +146,7 @@ async function check() {
   }
   const profile = readJson(join(root, "project-profile.json"));
   if (!profile?.loadtest?.jiraProject) problems.push("no loadtest block in project-profile.json — node init.mjs apply …");
+  if (profile?.loadtest?.baseRef) ok.push(`TEST MODE: runs dispatch from ${profile.loadtest.baseRef}, not main — never official; re-apply without --ref after the harness PR merges`);
   const decl = readJson(join(root, ".claude", "vc-secrets.local.json"));
   for (const t of ["vc-init-loadtest-dispatch", "vc-init-loadtest", "vc-init-loadtest-publish"]) {
     if (decl?.tasks?.[t]) ok.push(`${t} declared (${(Array.isArray(decl.tasks[t].args) ? decl.tasks[t].args.slice(3) : []).join(" ") || "no pins"})`);

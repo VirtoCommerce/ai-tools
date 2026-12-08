@@ -43,8 +43,14 @@ tasks live in. **Ask the operator to confirm each pin** — they are the securit
 
 ```bash
 node "$pluginRoot/scripts/init.mjs" apply --repo <owner/name> --run-workflow <file.yml> \
-  --export-workflow <file.yml> --host <stand host> --jira-project <KEY>
+  --export-workflow <file.yml> --host <stand host> --jira-project <KEY> [--ref <branch>]
 ```
+
+`--ref <branch>` is **test mode**: the harness PR is not merged yet, so runs and the ES export dispatch from that
+branch instead of `main`. It becomes the trusted pin `ref` of `vc-init-loadtest-dispatch` (the operator sees it at
+`vc-secrets trust`) and `loadtest.baseRef` in the profile. Such runs are never official and stay out of the trend
+(the verdict says "run from <branch>, not main"); `/loadtest-script` still needs `main`. Use it only when the
+operator asks for it, say so in the summary, and re-apply without `--ref` once the harness PR is merged.
 
 It writes the `loadtest` block (harness path, env, Jira project) through vc-init's `profile-set.mjs`, and the
 tasks `vc-init-loadtest-dispatch`, `vc-init-loadtest`, `vc-init-loadtest-publish` with their `--pin` args through

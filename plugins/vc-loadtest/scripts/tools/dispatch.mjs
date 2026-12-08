@@ -2,6 +2,7 @@
 // scripts/tools/dispatch.mjs — the `loadtest-dispatch` bridge tool (spec §2.4, §3, §6).
 //
 //   node "$VC_RUN" loadtest-dispatch run --profile <p> --run-id <id> --ref <main|loadtest/script-NN-NN> --sha <40 hex>
+//   (`main` = the harness BASE branch: main, or the trusted pin `ref` — test mode before the harness PR is merged)
 //        [--threshold-factor <0..1>] [--dump-requests]
 //   node "$VC_RUN" loadtest-dispatch export-es --run-id <id>
 //
@@ -18,6 +19,8 @@ import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
 const pins = requirePins("loadtest-dispatch");
 const { verb, flags } = parseArgs(process.argv.slice(2), ["--dump-requests", "--json"]);
 const repo = pins.repo;
+// The base branch: main, unless the operator trusted another (`--pin ref=`). Runs from it are never official (§3).
+const base = pins.ref || "main";
 
 function gh(args) {
   const r = spawnSync("gh", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -35,15 +38,15 @@ function dispatch(workflow, ref, inputs) {
 if (verb === "run") {
   const workflow = pins.workflows?.run;
   if (!workflow) fail("the trusted task pins no run workflow (workflow.run) — re-run /loadtest-init", EX.SETUP);
-  const ref = flags["--ref"];
+  const ref = flags["--ref"] === "main" ? base : flags["--ref"];
   const sha = flags["--sha"];
   // The bridge checked the shape already; checked again here, the tool being the boundary (spec §2.4).
-  if (ref !== "main" && !SCRIPT_BRANCH_RE.test(String(ref))) fail(`--ref must be main or loadtest/script-NN-NN, got ${JSON.stringify(ref)}`, EX.REFUSED);
+  if (ref !== base && !SCRIPT_BRANCH_RE.test(String(ref))) fail(`--ref must be main or loadtest/script-NN-NN, got ${JSON.stringify(ref)}`, EX.REFUSED);
   if (!/^[0-9a-f]{40}$/.test(String(sha))) fail("--sha must be a full commit sha", EX.REFUSED);
   const head = ghJson(`repos/${repo}/commits/${ref}`).sha;
   if (head !== sha) fail(`${ref} is at ${head}, not at the checked ${sha} — check the branch again and dispatch that sha`, EX.REFUSED, { head });
-  if (ref !== "main") {
-    const cmp = ghJson(`repos/${repo}/compare/main...${sha}`);
+  if (ref !== base) {
+    const cmp = ghJson(`repos/${repo}/compare/${base}...${sha}`);
     // The compare API lists at most 300 files: a diff that large cannot be fully checked, so it is refused.
     if ((cmp.files || []).length >= 300) fail("the branch changes 300 files or more — too large to check; a script fix touches only graphql/ and requests/", EX.REFUSED);
     const refusal = checkBranchDiff(cmp.files || []);
@@ -72,8 +75,8 @@ if (verb === "run") {
 } else if (verb === "export-es") {
   const workflow = pins.workflows?.["export-es"];
   if (!workflow) fail("the trusted task pins no export workflow (workflow.export-es) — re-run /loadtest-init", EX.SETUP);
-  dispatch(workflow, "main", { runId: flags["--run-id"], indexPrefix: flags["--index-prefix"] });
-  out({ status: "dispatched", repo, workflow, ref: "main", runId: flags["--run-id"], runName: `es-export ${flags["--run-id"]}` });
+  dispatch(workflow, base, { runId: flags["--run-id"], indexPrefix: flags["--index-prefix"] });
+  out({ status: "dispatched", repo, workflow, ref: base, runId: flags["--run-id"], runName: `es-export ${flags["--run-id"]}` });
 } else {
   fail(`unknown verb ${JSON.stringify(verb)}`, EX.REFUSED);
 }
