@@ -267,7 +267,7 @@ async function resume(flags) {
 }
 
 /** Harness runs launched without Claude (`loadtest gh-<id>`) or never registered: download and file them (§7.1). */
-async function reconcile() {
+async function reconcile(flags = {}) {
   const root = outputRoot();
   const repo = harnessRepo(root);
   const state = readState(root);
@@ -282,6 +282,8 @@ async function reconcile() {
   for (const r of done) {
     const runId = r.displayTitle.slice("loadtest ".length);
     if (state.runs[runId]?.registeredAt || history.find(runId)) continue;
+    // --dry-run (a /loadtest-report --dry-run): name what would be added; nothing registered, written or pushed.
+    if (flags.dryRun) { added.push(runId); continue; }
     // A run Claude dispatched keeps what it knew (the stand at the launch, the dispatched sha); only the gaps are filled.
     updateState((s) => { s.runs[runId] = { runId, repo, githubRunId: r.databaseId, sha: r.headSha, stand: null, ...(s.runs[runId] || {}), status: "completed", reconciled: true }; }, root);
     const reg = await registerRun(runId, readState(root).runs[runId], root);
@@ -289,6 +291,7 @@ async function reconcile() {
     if (folder) history.write(folder, { "run.json": folder, "summary.json": readJson(join(reg.dir, "summary.json")), "stand.json": readJson(join(reg.dir, "stand.json")) });
     added.push(runId);
   }
+  if (flags.dryRun) return emit({ status: "dry-run", wouldAdd: added, pushed: false });
   // Also pushes a commit an earlier push left behind.
   const pushed = history.commitAndPush(`reconcile: ${added.length} run(s) launched without the plugin`);
   emit({ status: "reconciled", added, pushed });
@@ -299,7 +302,7 @@ const invoked = process.argv[1] && import.meta.url === pathToFileURL(process.arg
 if (invoked) {
   cli(async () => {
     const [cmd, ...rest] = process.argv.slice(2);
-    const flags = parseFlags(rest, { bool: ["once"] });
+    const flags = parseFlags(rest, { bool: ["once", "dry-run"] });
     if (!COMMANDS[cmd]) throw new Stop(`usage: run.mjs <${Object.keys(COMMANDS).join("|")}> …`, 3);
     await COMMANDS[cmd](flags);
   });

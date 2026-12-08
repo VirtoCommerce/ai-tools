@@ -18,7 +18,8 @@ none ⇒ say so and point to `/loadtest-run --resume`. Before judging, pick up r
 Claude (§7.1):
 
 ```bash
-node "$pluginRoot/scripts/run.mjs" reconcile
+node "$pluginRoot/scripts/run.mjs" reconcile              # publishing report: registers them and pushes the history
+node "$pluginRoot/scripts/run.mjs" reconcile --dry-run    # with /loadtest-report --dry-run: only lists them, no push
 ```
 
 `test-results/<runId>/` must hold `run.json` (and, for a complete run, `summary.json` and `log.txt`) — `/loadtest-run`
