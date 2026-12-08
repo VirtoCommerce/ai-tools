@@ -11,7 +11,8 @@
  *     sign-in active; the overlay's earlier pick is kept while it qualifies; none qualifies = abort.
  *     No store is ever created or changed for it.
  *   3 Manager accounts, no contact (PK_BO_MANAGER, PK_BO_MANAGER_2 — our own role AGENT-TEST-PK-BackOffice, store:access + store:read;
- *     PK_OPERATOR — our own role AGENT-TEST-PK-Impersonator, platform:security:loginOnBehalf only)
+ *     PK_OPERATOR — our own role AGENT-TEST-PK-Impersonator, platform:security:loginOnBehalf only, scoped
+ *     StoreSelectedScope = STORE_ID (VCST-6608); the scope is read back and re-PUT when a create dropped it (VCST-7161))
  * All: lockoutEnabled, emailConfirmed, passwordExpired false, password {{DEFAULT_TEST_PASSWORD}}.
  *
  * RE-ARM: re-running on an existing account unlocks it, zeroes accessFailedCount, re-asserts every
@@ -29,8 +30,9 @@
  * --verify: read-back of every flag, a password grant per account (Customers with storeId; Managers
  * without; PK_FOREIGN_STORE with its OWN store, plus one grant on STORE_ID that must answer
  * user_cannot_login_in_store, and its store must still qualify), /currentuser permissions for the
- * Managers, the passkey count per account, and ONE
- * impersonate grant PK_OPERATOR → PK_BUYER. It changes nothing but the sign-in log.
+ * Managers, the passkey count per account, the operator role's store scope read back, and TWO
+ * impersonate grants: PK_OPERATOR → PK_BUYER (in scope, must mint PK_BUYER's token) and PK_OPERATOR →
+ * PK_FOREIGN_STORE (another store, must be refused 403). It changes nothing but the sign-in log.
  *
  * Safety: assertSafeTarget (ENV_RISK=production aborts). Teardown removes only agent-test-pk-* accounts,
  * contacts/orgs carrying our outerId marker (or our exact email/name), their memberships, and our two
@@ -46,8 +48,9 @@ import {
 import {
   SEED_PREFIX, PASSWORD_VAR, ACCOUNTS, ORGS, BUYER_ROLE_NAME, OWN_ROLES,
   orgBody, contactBody, accountBody, accountProblems, isSeededOuterId, seedOuterId, resolveStoreId,
-  FOREIGN_STORE_MARKER, pickForeignStore, foreignStoreRejection,
+  FOREIGN_STORE_MARKER, pickForeignStore, foreignStoreRejection, OPERATOR_ROLE, resolveScopeStores,
 } from './passkey-specs.mjs';
+import { permissionBody, putScopedRole, missingScopes, scopedStoresOf, assertScopeAvailable } from '../../lib/role-scopes.mjs';
 import { accountSet, accountUnset } from '../../lib/user-provision.mjs';
 
 const argv = process.argv.slice(2);
@@ -155,6 +158,26 @@ async function ensureOwnRole(spec) {
   let role = await getRole(spec.name);
   const want = spec.permissions;
   const have = (role?.permissions || []).map((p) => p.name);
+  const scopes = resolveScopeStores(spec, STORE_ID);
+  if (Object.keys(scopes).length) {
+    // VCST-6608: a store-scoped role. Reconciled when a permission OR a scope differs; the scope is read back.
+    const sameScopes = role && Object.keys(scopes).every((p) => {
+      const got = scopedStoresOf(role, p).map(lc).sort();
+      return JSON.stringify(got) === JSON.stringify(scopes[p].map(lc).sort());
+    });
+    if (role && sameScopes && !want.some((p) => !have.includes(p)) && have.length === want.length) {
+      verbose(`reuse role ${spec.name} [${have.join(', ')}] scoped ${JSON.stringify(scopes)}`);
+      return { id: role.id, name: role.name };
+    }
+    if (!DRY_RUN) {
+      const list = await api('GET', '/api/platform/security/permissions');
+      for (const p of Object.keys(scopes)) assertScopeAvailable(list, p);
+    }
+    const body = { id: role?.id || spec.id, name: spec.name, description: spec.description, permissions: want.map((name) => permissionBody(name, scopes[name] || [])) };
+    const { role: got, puts } = await putScopedRole(api, body, getRole, { dryRun: DRY_RUN, expectStatus: [200, 204] });
+    log(`  ${role ? '↻ reconcile' : '✓ create'} role ${spec.name} [${want.join(', ')}] scoped ${JSON.stringify(scopes)}${puts > 1 ? ' (scopes saved by the 2nd PUT — VCST-7161)' : ''}`);
+    return { id: got.id, name: got.name };
+  }
   if (!role || want.some((p) => !have.includes(p)) || have.length !== want.length) {
     await api('PUT', '/api/platform/security/roles', {
       id: spec.id, name: spec.name, description: spec.description,
@@ -406,14 +429,30 @@ async function verify(orgIdsByKey) {
     log(`${p.length ? '✗' : '✓'} ${spec.alias} = ${spec.email} {userType:${user?.userType}, admin:${user?.isAdministrator}, storeId:${user?.storeId || 'none'}, lockoutEnabled:${user?.lockoutEnabled}, emailConfirmed:${user?.emailConfirmed}, roles:[${(user?.roles || []).map((r) => r.name).join(', ')}], memberships:${rows.length}, token:${tokens[spec.alias] ? 'yes' : 'no'}${extra}}`);
     problems.push(...p);
   }
-  // The operator must be able to act as PK_BUYER — one impersonate grant, read back as the target.
+  if (!ONLY || ['PK_OPERATOR', 'OPERATOR'].includes(ONLY)) {
+    // VCST-6608: the operator role's loginOnBehalf must read back scoped to exactly the run store.
+    const role = await getRole(OPERATOR_ROLE.name);
+    const missing = role ? missingScopes(role, resolveScopeStores(OPERATOR_ROLE, STORE_ID)) : ['role not found'];
+    log(`${missing.length ? '✗' : '✓'} ${OPERATOR_ROLE.name} loginOnBehalf scoped to [${role ? scopedStoresOf(role, 'platform:security:loginOnBehalf').join(', ') : ''}]`);
+    missing.forEach((m) => problems.push(`${OPERATOR_ROLE.name}: ${m}`));
+  }
+  // The operator must be able to act as PK_BUYER (its store is in scope) and must NOT act as PK_FOREIGN_STORE
+  // (another store) — the pair is what makes the scope decidable; a 200 on both would be an unscoped grant.
   if (tokens.PK_OPERATOR && (!ONLY || ['PK_OPERATOR', 'OPERATOR'].includes(ONLY))) {
     const target = await findUser(ACCOUNTS.find((a) => a.alias === 'PK_BUYER').email);
     const im = target ? await token({ grant_type: 'impersonate', user_id: target.id, scope: 'offline_access' }, tokens.PK_OPERATOR) : { status: 0 };
     let ok = !tokenError(im);
     if (ok) ok = lc((await asUser(im.json.access_token, 'GET', '/api/platform/security/currentuser')).json?.userName) === lc(target.userName);
-    log(`${ok ? '✓' : '✗'} PK_OPERATOR impersonate grant → PK_BUYER ${ok ? '(token is PK_BUYER)' : tokenError(im) || 'token is not PK_BUYER'}`);
+    log(`${ok ? '✓' : '✗'} PK_OPERATOR impersonate grant → PK_BUYER (in scope) ${ok ? `${im.status} (token is PK_BUYER)` : tokenError(im) || 'token is not PK_BUYER'}`);
     if (!ok) problems.push('PK_OPERATOR cannot impersonate PK_BUYER');
+    const foreign = await findUser(ACCOUNTS.find((a) => a.storeId === FOREIGN_STORE_MARKER).email);
+    if (foreign) {
+      const out = await token({ grant_type: 'impersonate', user_id: foreign.id, scope: 'offline_access' }, tokens.PK_OPERATOR);
+      const refused = out.status === 403 && !out.json?.access_token;
+      log(`${refused ? '✓' : '✗'} PK_OPERATOR impersonate grant → PK_FOREIGN_STORE (out of scope, store ${foreign.storeId}) ${out.status}${out.json?.access_token ? ' — a token was MINTED' : ''}`);
+      if (!refused) problems.push(`PK_OPERATOR impersonating PK_FOREIGN_STORE answered ${out.status}, expected 403 — the loginOnBehalf scope is not enforced (or not set)`);
+    } else if (inScope(ACCOUNTS.find((a) => a.storeId === FOREIGN_STORE_MARKER))) problems.push('PK_FOREIGN_STORE missing — the out-of-scope impersonation cannot be checked');
+    else log(`- SKIP PK_OPERATOR impersonate grant → PK_FOREIGN_STORE: account not seeded and outside --only ${ONLY} — the out-of-scope refusal is unchecked`);
   }
   console.log('');
   problems.forEach((x) => log(`✗ ${x}`));

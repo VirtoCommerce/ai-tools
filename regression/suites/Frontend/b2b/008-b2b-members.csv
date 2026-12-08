@@ -61,24 +61,27 @@ Note: the invite form has NO first name or last name fields — email and role o
 [CONSOLE] no uncaught JS errors","Invitation fails with error; no success message; invited member not appearing in list; status badge reads anything other than 'Invited' (e.g. stale 'Pending' wording)","none","Coverage Gap Analysis; Synced: VCST-5281 PR#2399 (2026-07-29) — removed non-existent 'Pending' wording, exact label 'Invited' grounded in locales/en.json","Draft"
 "B2C-MBR-006","Invite Member - Email Notification Sent","B2C Features > Members","Medium","BL-B2B-005","","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 Org admin user; invitation just submitted","url={{FRONT_URL}},org_user={{ORG_USER_EMAIL}},org_password={{ORG_USER_PASSWORD}}","1. [NAV] Navigate to /company/members
-2. [ACT] Send invitation to a test email
-3. [ASSERT] Verify success confirmation
-4. [ASSERT] Check that invitation notification was triggered (via API or notification log)","[STATE] Email invitation triggered after submission {OBSERVED} (live 2026-07-30 REG-2026-07-30-1040: POST /api/notifications/journal top entry kind=EmailNotification, addressed to the exact invitee, sendAttemptCount=1, lastSendError=null)
+2. [CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the invitation is sent
+3. [ACT] Send invitation to a test email (<invite email>)
+4. [ASSERT] Verify success confirmation
+5. [ACT] Read the notification records raised for <invite email> (npm run email -- record --to <invite email> --after mailAfter): type, recipient and status are not redacted
+6. [ASSERT] Check that invitation notification was triggered (via API or notification log)","[STATE] Email invitation triggered after submission {OBSERVED} (live 2026-07-30 REG-2026-07-30-1040: POST /api/notifications/journal top entry kind=EmailNotification, addressed to the exact invitee, sendAttemptCount=1, lastSendError=null)
 [DOM] Success message references email being sent {OBSERVED} (live 2026-07-30 REG-2026-07-30-1040: toast 'The invite has been successfully sent')","[API] notification or email sending event triggered
-[CONSOLE] no uncaught JS errors","No email sent; invitation recorded but notification not triggered; email to wrong address","none","Coverage Gap Analysis","Draft"
+[CONSOLE] no uncaught JS errors","No email sent; invitation recorded but notification not triggered; email to wrong address","none",Coverage Gap Analysis | Synced: VCST-7087 (2026-12-02),"Draft"
 "B2C-MBR-007","Invite Member - New Member Sign-In via Invitation Link","B2C Features > Members","High","BL-B2B-005","","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 Invitation sent; invitation link/email available","url={{FRONT_URL}},invite_email=invite+$TS_SUFFIX@example.com,password={{USER_PASSWORD}}","1. [SETUP] Resolve $TS_SUFFIX from the invitation sent in MBR-005 (same epoch suffix)
-2. [NAV] Navigate to the invitation acceptance link (from email)
-3. [ASSERT] Verify registration or password setup form loads
-4. [ACT] Set password for the new account
-5. [ACT] Submit the form
-6. [ASSERT] Verify new member can sign in
-7. [NAV] Navigate to /company/members as the admin
-8. [ASSERT] Verify member status badge changed from 'Invited' to 'Active' (legal statuses are Invited|Approved|Rejected|Deleted — EffectiveStatus resolves to 'Approved' after acceptance, displayed as 'Active'; no 'Pending' state exists)
+2. [ACT] Read the invitation acceptance link for invite+$TS_SUFFIX@example.com (npm run email -- link --to invite+$TS_SUFFIX@example.com --type OrganizationInviteNewUserEmailNotification --match invitation): no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
+3. [NAV] Open the invitation acceptance link read above
+4. [ASSERT] Verify registration or password setup form loads
+5. [ACT] Set password for the new account
+6. [ACT] Submit the form
+7. [ASSERT] Verify new member can sign in
+8. [NAV] Navigate to /company/members as the admin
+9. [ASSERT] Verify member status badge changed from 'Invited' to 'Active' (legal statuses are Invited|Approved|Rejected|Deleted — EffectiveStatus resolves to 'Approved' after acceptance, displayed as 'Active'; no 'Pending' state exists)
 Note: this case exercises the NEW-USER (not-yet-registered) invite path, where confirm-invitation.vue reads userId/email/token from the invite link and completes registration — distinct from the existing-user-invited-to-a-2nd-org path, whose broken link is covered separately in COMP-E2E-026","[DOM] a password setup or registration form is visible after opening the invitation link (not a 404 or generic error page) {SPEC}
 [STATE] New member can sign in after setting password {SPEC}
 [DOM] Member status badge updates in members list from 'Invited' to 'Active' {DOC}","[API] member status updated after acceptance (effective status Approved)
-[CONSOLE] no uncaught JS errors","Invitation link expired or invalid; password setup fails; member status badge not updating to 'Active' (e.g. stuck on 'Invited' or showing stale 'Pending' wording)","delete test member","Coverage Gap Analysis; Synced: VCST-5281 PR#2399 (2026-07-29) — corrected 'Pending→Active' to real vocabulary 'Invited'→'Active'","Draft"
+[CONSOLE] no uncaught JS errors","Invitation link expired or invalid; password setup fails; member status badge not updating to 'Active' (e.g. stuck on 'Invited' or showing stale 'Pending' wording)","delete test member",Coverage Gap Analysis; Synced: VCST-5281 PR#2399 (2026-07-29) — corrected 'Pending→Active' to real vocabulary 'Invited'→'Active' | Synced: VCST-7087 (2026-12-02),"Draft"
 "B2C-MBR-008","Edit Member Role — Org-Scoped (VCST-5028)","B2C Features > Members","High","BL-B2B-005","","[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:TECHFLOW_ADMIN]
 TechFlow org admin logged in; member exists with Organization employee role; member is also a member of BuildRight org","url={{FRONT_URL}},org_user={{ORG_USER_EMAIL}},org_password={{ORG_USER_PASSWORD}}","1. [NAV] Navigate to {{FRONT_URL}}/sign-in
@@ -373,12 +376,14 @@ or action menus = a REGRESSION of the VCST-5028 fix (fail the case), not an expe
 [WAIT] Invite member dialog opens
 [ACT] Fill invite email field with AGENT-TEST-invite-5028@yopmail.com
 [ACT] Select role Organization employee (org-employee)
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the invite is sent
 [ACT] Click Invite / Send confirm button
 [WAIT] Success toast or dialog close
 [ASSERT] [DOM] Success toast shown; dialog closed
 [ASSERT] [DOM] Invited member email appears in members list row (pending or active)
 --- SCREEN: Invitee Accepts Invite ---
-[NAV] Resolve the invite link from the notification journal (POST {{BACK_URL}}/api/notifications/journal -- newest entry addressed to the invitee)
+[ACT] Read invite link for AGENT-TEST-invite-5028@yopmail.com (npm run email -- link --to AGENT-TEST-invite-5028@yopmail.com --type OrganizationInviteNewUserEmailNotification --match invitation --after mailAfter): no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
+[CAPTURE] inviteLink = the link of that JSON (its params: userId, email, token, organizationId)
 [NAV] Open the resolved {{FRONT_URL}}/confirm-invitation?userId&email&token&organizationId link
 [ACT] Fill ""First name""
 [ACT] Fill ""Last name"" using letters only -- digits are rejected by validation
@@ -439,7 +444,7 @@ or action menus = a REGRESSION of the VCST-5028 fix (fail the case), not an expe
 [API] After unblock: same search -> TechFlow membership isLocked=false
 [API] After delete: same search -> TechFlow membership of the invited member has status 'Deleted' (the row is still returned; it is not removed)","Invite button absent after TechFlow login (BUG-A: empty permissions[] regression -- BL-B2B-007 mid-journey signal); per-row action menus missing (BUG-A same cause); block action sets global ApplicationUser.LockoutEnd instead of org-scoped lock (BL-AUTH-012 violation -- critical); GET .../locked returns {locked: true} after block action (BL-AUTH-012 regression); unblock does not restore active state; the member row VANISHES after Delete although the user guide says it stays with an Inactive badge; the row shows any badge other than Inactive after Delete or does not survive a reload; the removed member keeps org access (their /company/members renders instead of redirecting to /account/dashboard); success toasts absent after any write action","[SAVE] If blocked: unblock invited AGENT-TEST- member via REST POST {{BACK_URL}}/api/customer/organization-memberships/{{membership_id}}/unlock
 [SAVE] Hard-delete the invited AGENT-TEST- member's TechFlow membership via REST (the storefront Delete only sets status Deleted): POST {{BACK_URL}}/api/customer/organization-memberships/search {userId} -> get membershipId -> DELETE {{BACK_URL}}/api/customer/organization-memberships/{id}
-[SAVE] Restore actor @td(MULTI_ORG_TF_BR.email) TechFlow role to org-maintainer if changed as side effect","VCST-5028; BA-2026-06-15; BL-B2B-005; BL-B2B-007; BL-AUTH-012; Technique: State Transition (invite>active>role-changed>blocked>unblocked>deleted/Inactive); VirtoOZ storefront user guide Company Members; Corrected: 2026-11-12 (row stays Inactive)","Draft"
+[SAVE] Restore actor @td(MULTI_ORG_TF_BR.email) TechFlow role to org-maintainer if changed as side effect",VCST-5028; BA-2026-06-15; BL-B2B-005; BL-B2B-007; BL-AUTH-012; Technique: State Transition (invite>active>role-changed>blocked>unblocked>deleted/Inactive); VirtoOZ storefront user guide Company Members; Corrected: 2026-11-12 (row stays Inactive) | Synced: VCST-7087 (2026-12-02),"Draft"
 "B2C-MBR-024","Members List Roles Column Shows Merged Org-Level, Membership, and Global Roles","B2C Features > Members > Roles Display","High","BL-B2B-005","","[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:TECHFLOW_ADMIN]
 TechFlow org admin logged in. @td(MULTI_ORG_TF_BR.email) is a TechFlow member holding an org-maintainer membership role. VCST-5239 (PR #2354, useOrganizationContacts.ts) merges rolesInOrganization + securityAccounts.roles into one comma-joined, deduped display.","url={{FRONT_URL}},org_user={{ORG_USER_EMAIL}},org_password={{ORG_USER_PASSWORD}},target_member_email=@td(MULTI_ORG_TF_BR.email)","1. [NAV] Navigate to {{FRONT_URL}}/sign-in

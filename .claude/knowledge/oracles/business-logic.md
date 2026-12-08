@@ -1468,8 +1468,8 @@ These invariants are extracted from BOPIS suite assertions (suites 036–038). T
 
 ### BL-NOTIF-001: Order confirmation email sent exactly once `[P1-data]`
 - **Rule:** When an order is successfully placed, exactly one order confirmation email is sent to the customer's email address. Duplicate emails (due to retries, webhooks, or event duplication) are a bug. If the email service is temporarily unavailable, the email must be queued for retry — not silently dropped. Failed notifications are visible in Admin → Notification activity feed.
-- **Verify:** Place order → check email inbox → exactly 1 confirmation received. Check Admin → Notification feed → sent status shown. Simulate email service failure → retry mechanism sends email after service recovery → still only 1 email total.
-- **Violation signal:** 0 or 2+ confirmation emails; email silently dropped on service failure; no retry mechanism; notification feed shows no record.
+- **Verify:** Place order → count the confirmation emails DELIVERED to the customer's address in the test mailbox (`npm run email -- record --to <email> --type OrderCreateEmailNotification --after <t0>`, `.claude/knowledge/execution/reading-email.md`) → exactly 1. Check Admin → Notification feed (or `POST api/notifications/journal`) → one row for the order with status Sent. The feed and journal carry metadata only (recipient, type, subject, status, dates) — they no longer carry the body (BL-NOTIF-008), so delivery is proved by the mailbox, not by the journal body. Simulate email service failure → retry mechanism sends email after service recovery → still only 1 email total.
+- **Violation signal:** 0 or 2+ confirmation emails delivered to the mailbox; email silently dropped on service failure; no retry mechanism; notification feed shows no record, or two Sent rows for one order.
 - **Agents:** qa-backend-expert, qa-testing-expert
 - **Docs:** platform/user-guide/docs/order-management/notifications.md (published) — customers receive automated email notifications on order creation and other lifecycle events
 - **Docs:** platform/user-guide/docs/notifications/notification-log.md (published) — sent notifications are recorded in the Notification activity feed
@@ -1479,8 +1479,8 @@ These invariants are extracted from BOPIS suite assertions (suites 036–038). T
 
 ### BL-NOTIF-002: Email content matches order data `[P1-data]`
 - **Rule:** Order confirmation email content must match the actual order: order number, item names, quantities, prices, subtotal, shipping cost, tax, and grand total. The email uses the same currency as the order. Personalization tokens (customer name, shipping address) must be resolved — no `{{customerName}}` or blank fields.
-- **Verify:** Place order → compare email content against Admin order detail → all values match. Check for unresolved tokens or placeholder text. Verify currency symbol matches order currency.
-- **Violation signal:** Email shows wrong order total; unresolved template tokens; prices in wrong currency; missing items in email; order number mismatch.
+- **Verify:** Place order → read the DELIVERED email from the test mailbox (`npm run email -- body --to <email> --type OrderCreateEmailNotification --after <t0>`, `.claude/knowledge/execution/reading-email.md`) → compare its content against Admin order detail → all values match. Check for unresolved tokens or placeholder text. Verify currency symbol matches order currency. Never read the content from the Notification feed or the journal: they keep metadata only and show `[REDACTED] content-ref:{id}` (BL-NOTIF-008); the journal is used only to find which message and whether it was Sent.
+- **Violation signal:** Email shows wrong order total; unresolved template tokens; prices in wrong currency; missing items in email; order number mismatch. A journal row's redacted body is not a violation of this rule.
 - **Agents:** qa-backend-expert, qa-testing-expert
 - **Trust:** INFERRED
 - **Lifecycle:** SUSPECT — [case] BSM-082 failed in REG-2026-10-08-0812
@@ -1538,6 +1538,16 @@ These invariants are extracted from BOPIS suite assertions (suites 036–038). T
 - **Source:** VCST-5612 (Cancelled) — full-screen hiding the invalid-JSON preview message kept without fix
 - **Trust:** DECLARED
 - **Lifecycle:** SUSPECT — VCST-5612 (Cancelled, 'keep it without fix') — the invalid sample-JSON diagnostic being hidden in full-screen mode was accepted, disputing the inline-diagnostic clause for that view of the authoring surface.
+
+### BL-NOTIF-008: A notification journal record exposes metadata only, never the message content `[P0-security]`
+- **Rule:** The notification journal (`POST api/notifications/journal`, `GET api/notifications/journal/{id}`, the admin Notification activity feed and every event, webhook or export fed from them) keeps the fact of a message, not its content. A record's `Body`/`Message` is the marker `[REDACTED] content-ref:{messageId}` and `isContentRedacted` is true; subject, recipient, type, status and dates stay readable. The rendered content (a reset link, an OTP or MFA code, an invitation link) exists only for the send: it is deleted once the message is delivered, and after a failed send it is kept no longer than its expiry (60 minutes for sensitive types, 24 hours otherwise) and is unreadable even then. `SearchInBody` is ignored — journal keyword search covers subject and recipient only. Resending a message whose content is gone (delivered, expired or deleted) is refused with `409 Conflict` and an explanation that the content expired or was deleted and the original action must be triggered again.
+- **Verify:** Trigger a reset-password email for a test account (take a timestamp before it). Read the journal row (`POST api/notifications/journal` with the recipient as keyword, then `GET api/notifications/journal/{id}`) → assert the body starts with `[REDACTED]`, `isContentRedacted` is true, and the reset link / token appears nowhere in either response (nor in the admin feed blade). Prove the mail itself was delivered through the mailbox (`npm run email -- link …`, `.claude/knowledge/execution/reading-email.md`), not through the journal. Search the journal with `searchInBody: true` and a phrase that only the email body contains → assert no row is returned for it. Resend the delivered row (`POST api/notifications/scheduleresend`) → assert `409` with an explanation that the content expired or was deleted. For the failed-send window (content kept until expiry, then unreadable) use a stand whose sender can be made to fail.
+- **Violation signal:** A code, link or token readable from a journal record, the admin feed, a journal search result, a webhook/event payload or a resend response; a journal `Body` that is not the `[REDACTED]` marker on a new message; `searchInBody` matching on body text; content still present after a successful send, or past its expiry after a failed one; resend of a message with no content answering 200 (or a 5xx) instead of 409.
+- **Agents:** qa-backend-expert, qa-testing-expert
+- **Docs:** vc-module-notification README (Notifications 3.1022.0 / 3.1018.3 notes) — `SearchInBody` is ignored; resend works while the content is kept, afterwards `POST api/notifications/scheduleresend` returns `409 Conflict`: trigger the original action again. (The published platform user guide does not yet describe this.)
+- **Source:** VCST-7087 (Done) — AC 1: after a password-reset email, journal search and GET return `Body` starting with `[REDACTED]` and the reset link appears nowhere in the response; AC 3-4: content removed after a successful send, kept until `ExpiresAt` (60 min sensitive, 24 h otherwise) after a failed one; AC 8: `SearchInBody` has no effect, keyword covers subject and recipient only; AC 9: resend after expiry returns `409` with a clear message; AC 16-17: the admin UIs have no body-search filter and no body preview.
+- **Source:** vc-module-notification `Core/Services/INotificationMessageContentService.cs` — rendered content kept outside the journal, encrypted, for the delivery path only; `Data/Services/NotificationMessageResendService.cs` copies content while it exists, else 409; `Data/BackgroundJobs/PurgeNotificationContentJob.cs` deletes expired content hourly.
+- **Trust:** DECLARED
 
 ---
 
@@ -2883,7 +2893,7 @@ ticket or a docs page disputes (`status`).
 | Search | BL-SRCH-001–007 | 7 | 0 | 5 | 2 | 6 | 3 |
 | Shipping & BOPIS | BL-SHIP-001–004 | 4 | 2 | 2 | 0 | 2 | 0 |
 | BOPIS-Specific Rules | BL-BOPIS-001–008 | 8 | 1 | 6 | 1 | 3 | 0 |
-| Notifications | BL-NOTIF-001–007 | 7 | 1 | 5 | 1 | 4 | 4 |
+| Notifications | BL-NOTIF-001–008 | 8 | 2 | 5 | 1 | 5 | 4 |
 | Import / Export | BL-IMPEX-001–004 | 4 | 0 | 4 | 0 | 1 | 0 |
 | SEO & URLs | BL-SEO-001–004 | 4 | 0 | 2 | 2 | 2 | 3 |
 | Profile & Member Data | BL-PROFILE-001 | 1 | 0 | 1 | 0 | 0 | 0 |
@@ -2903,4 +2913,4 @@ ticket or a docs page disputes (`status`).
 | Returns | — | 0 | 0 | 0 | 0 | 0 | 0 |
 | Punchout | BL-PUNCHOUT-001–009 | 9 | 5 | 3 | 1 | 9 | 0 |
 | Site Builder | BL-SB-001–006 | 6 | 3 | 3 | 0 | 6 | 1 |
-| **Total** | | **257** | **81** | **137** | **39** | **149** | **89** |
+| **Total** | | **258** | **82** | **137** | **39** | **150** | **89** |
