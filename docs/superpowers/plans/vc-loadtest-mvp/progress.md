@@ -285,3 +285,57 @@ reference cases are synthetic; the real ES export may differ in shape (D-002 fli
 do not exist yet: no sprint run starts and no verdict is judged until O-01. (4) `actions/upload-artifact`, `run-name` matching
 and the `gh run view --log` format are inferred, not observed. (5) A 502 storm that breaches an error threshold is a FAIL, not
 INCONCLUSIVE, as the spec reads (D-005 item 5) — the owner may want that changed.
+
+## Live bring-up on vcptcore-loadtest — 2026-12-08 (test mode, D-009)
+
+The first real runs against the stand, from the harness branch `feat/vcst-6059-harness` (nothing merged to main).
+Open items live in `followups.md`; owner decisions in `decisions.md` D-009…D-013.
+
+**Proven end to end.**
+- Harness alone: manual smokes 48037163530, 48040612559 (4/4 groups, 1 order after the smoke cart fix `1946994`).
+- Plugin run → report: `lt-smoke-20261208-122809Z-1cb3` (48059939855), INCONCLUSIVE as expected (no stand check yet).
+- Stand: `/loadtest-stand check --profile sprint-closed` → **GO** after the fixes below.
+- **The whole `/loadtest smoke` chain** (chain `chain-mxerzdc4`, session in the harness clone): script (main-smoke
+  `lt-smoke-20261208-141650Z-34d2`, browser walk of all 4 groups with HAR, schema valid, compare 60 mechanical /
+  42 needs-a-person / 73 notes, run on the current script by choice) → stand (cleanup of 3 post-baseline orders
+  after a yes in chat, 606 carts cleared, GO) → run `lt-smoke-20261208-144016Z-57bc` (48084179629, 1 order, 0 errors)
+  → report `--dry-run` PASS, `official: false`.
+
+**Architecture results (what the live runs taught).**
+- The bridge model holds: every stand/GitHub call went through `$VC_RUN` with pinned tasks; no password or token
+  entered a chat, a file or a log. The output redactor masks a secret even inside other text — which revealed that the
+  pool password is a prefix of the pool logins (F-03/F-12).
+- Test mode (D-009) works for dispatch/run/report, but every component that names `main` must read
+  `project-profile.json loadtest.baseRef` (`harnessBaseRef`) — three such places were missed in `/loadtest-script`
+  and found only live (below). A harness clone may be single-branch: always resolve the base through `FETCH_HEAD`.
+- Running the plugin unreleased: `claude --plugin-dir <vc-init> --plugin-dir <vc-loadtest>` plus
+  `--settings '{"enabledPlugins":{"vc-loadtest@inline":true}}'` (the plugin is `defaultEnabled: false`, F-07);
+  commands are namespaced `/vc-loadtest:<cmd>`. A `--plugin-dir` vc-init overrides the installed one.
+- The browser walk needs a Playwright lane that records HAR; vc-init adds `recordHar` only when the project has
+  `config/mcp-playwright-<lane>.config.json` (F-13) — the harness clone got one locally. The walk account must be in
+  the order-creating group's range (Group3), stored in the harness `test-accounts.local.json` (`WALK`, password by
+  reference `{ "use": "USER_PASSWORD" }`, name `WALK_PASSWORD_LT`).
+- Stand state is now modelled, not assumed: `stand.ordersBaselineAt` (D-010) makes the existing 7079 orders a zero
+  point (order search `startDate` filters on CreatedDate, verified live: 0 after the baseline); `stand.stockTarget`
+  9999 (D-011) replaces the unset `stockFloor`.
+- The storefront moved to 2.59.0 under the script: GetStore→InitializeApplication, Categories→GetCategory (3 documents),
+  AddItem→UpdateShortCartItemQuantity, ~10 new calls, checkout on the cart page (F-14). The current script still
+  completes every group, but a sprint run on it measures the old traffic model.
+
+**Bugs found live and fixed (ai-tools `feat/vc-loadtest-mvp`).**
+| Commit | Bug |
+|---|---|
+| `04c5926d` | stand check: pool sign-in without `storeId` → 20/20 SIGN_IN_FAILED (password grant needs `storeId` for store-bound customers, KB-0282419E); env taken from model.json instead of the profile's `loadtest.env` |
+| `e7442bb1` | no way to keep pre-existing orders out of ORDERS_LEFT / cleanup → `stand.ordersBaselineAt` |
+| `0669375b` | INDEX_NOT_READY that no reindex clears: an untracked product is `isInStock` with quantity 0 in xAPI and has no REST stock (KB-3CE92072) → only tracked products are compared; mismatch ids written to stand.json |
+| `dbd22f76` | `/loadtest-script` smoke-main dispatched with origin/main's sha in test mode (refused) |
+| `4cf6acdb` | single-branch clone: `origin/<base>` never exists → base sha, fix branch and merge-bases from `FETCH_HEAD` |
+| `3a74d9c5` | the test-mode main smoke was looked up under branch `main` → never found |
+| `cde67455` | `/loadtest-report --dry-run` ran a pushing `reconcile` (pushed manual smokes to `loadtest-history`, reverted `23aa371`) → `reconcile --dry-run` |
+
+Harness (`feat/vcst-6059-harness`): `1946994` smoke cart 3 lines, `f35930a` temporary k6 tar name (F-01), `3e303af`
+model.json stockTarget 9999 + ordersBaselineAt. Reference suite 77/77 after every change.
+
+**Stand state after the session.** GO for `sprint-closed`; stock 9999 on every tracked product; orders before
+2026-12-08T12:53:04Z kept as the baseline; Group4 959/978/985/1000 got one order each (CO261208-00003…00006);
+`loadtest-history` holds no runs.
