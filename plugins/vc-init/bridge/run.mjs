@@ -49,7 +49,8 @@ import { createRedactor } from "./redact.mjs";
 import { resolvePluginFile, resolvePluginRoot, selfRoot } from "./resolve-plugin.mjs";
 import { vcSecretsShim } from "./vc-secrets-path.mjs";
 import { checkRunnerFiles, findPlaywright, runnerCommand, runnerEnvAllowed } from "./runner.mjs";
-import { currentEnv, declaredPasswords, envFilePasswordValues, isPasswordName, laneServer, onboardTask, runnerTask, storePasswordValues } from "../skills/project-init/lib/passwords.mjs";
+import { currentEnv, declaredPasswords, envFilePasswordValues, isPasswordName, laneServer, laneServerAllEnvs, onboardTask, runnerTask, storePasswordValues } from "../skills/project-init/lib/passwords.mjs";
+import { launchFirst } from "./lane-launch.mjs";
 
 export const EX_REFUSED = 64;
 export const EX_UNAVAILABLE = 69;
@@ -465,8 +466,11 @@ async function outer(argv) {
 }
 
 /**
- * OUTER side of a Playwright lane: run the vc-secrets server `playwright-<lane>.<env>` of the current env.
- * stdio passes straight through (MCP), and nothing here holds a secret.
+ * OUTER side of a Playwright lane. Tries, in order (bridge/lane-launch.mjs): the every-env server
+ * `playwright-<lane>.all-envs` (each declared env's passwords as NAME_<ENV>, so a session may switch env with no
+ * restart), then the current env's `playwright-<lane>.<env>`. The first that answers is the lane; when none does —
+ * a password not set in vc-secrets, a declaration not trusted, none declared — the lane serves one tool,
+ * `lane_unavailable`, that says so, instead of a connection that just closes. Nothing here holds a secret.
  */
 async function playwrightLane(args) {
   const check = checkPlaywright(args);
@@ -477,19 +481,24 @@ async function playwrightLane(args) {
   const decls = findDeclarations(process.cwd());
   const envs = passwordEnvs(decls);
   const env = currentEnv(decls ? decls.root : process.cwd(), envs);
-  const server = laneServer(args[0], env);
-  if (!declared(decls, server, "servers")) {
-    say(envs.length
-      ? `no vc-secrets server ${server} — passwords are declared for ${envs.join(", ")} only; set TEST_ENV (or .env.test-env) to one of them, or add this env with /project-init --add-env, then restart Claude Code`
-      : `no vc-secrets server ${server} — this project keeps its passwords in .env.local; re-run gen-mcp.mjs (/project-init --check) to rewrite .mcp.json`);
-    return EX_UNAVAILABLE;
-  }
   const { path: shim, present } = vcSecretsShim();
-  if (!present) {
-    say("the vc-secrets shim is not installed — run /project-init --check, then restart Claude Code");
-    return EX_UNAVAILABLE;
+  const candidates = [];
+  const all = laneServerAllEnvs(args[0]);
+  if (declared(decls, all, "servers")) candidates.push({ label: all, command: process.execPath, args: [shim, "run", all] });
+  const server = laneServer(args[0], env);
+  if (declared(decls, server, "servers")) candidates.push({ label: server, command: process.execPath, args: [shim, "run", server] });
+  else {
+    candidates.push({ label: server, refused: envs.length
+      ? `not declared — passwords are declared for ${envs.join(", ")} only; set TEST_ENV (or .env.test-env) to one of them, or add this env with /project-init --add-env, then restart Claude Code`
+      : "not declared — this project keeps its passwords in .env.local; re-run gen-mcp.mjs (/project-init --check) to rewrite .mcp.json" });
   }
-  return runChild(process.execPath, [shim, "run", server]);
+  if (!present) {
+    for (const c of candidates) if (!c.refused) c.refused = "the vc-secrets shim is not installed — run /project-init --check, then restart Claude Code";
+  }
+  return launchFirst(candidates, {
+    say,
+    hint: "Fix it in a terminal (vc-secrets set <name> for a password not set; vc-secrets trust for a changed declaration; vc-secrets doctor to see all), then reconnect the lane in /mcp.",
+  });
 }
 
 /**

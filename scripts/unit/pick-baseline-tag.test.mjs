@@ -2,10 +2,6 @@
 // (plugins/vc-init/skills/project-init/discover-repos.mjs). Covers the PRIMARY
 // "append .0 + verify existence" rule and its fallbacks. Pure — no env, no network.
 // Run: `npm test` (tsx --test scripts/unit/**/*.test.mjs).
-//
-// NOTE: this imports the plugins/vc-fix copy on purpose — the .claude/ copy of
-// discover-repos.mjs is an older mirror that does not yet carry parseSemver/pickBaselineTag
-// (pre-existing tree drift, tracked separately). The distributed plugin is the copy under test.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {

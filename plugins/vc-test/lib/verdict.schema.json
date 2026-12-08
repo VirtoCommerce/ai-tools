@@ -1,7 +1,19 @@
 {
-  "description": "The round's machine record, written by the verdict agent beside verdict.md (P2-2, spec B3). Medium-or-worse bugs only: a Low finding is a line under Noticed, never a bug. Paths are POSIX-relative to outputRoot(); `key` is set by the verdict agent only for a prior bug, whose tracker key is already known (P6); a bug filed this round gets its key from `rounds.mjs filed` the moment it is filed (or `close --filed`). `round` is the round it closes: `close` refuses a verdict.json of another round.",
+  "description": "The round's machine record, written by the verdict agent beside verdict.md (P2-2, spec B3). Medium-or-worse bugs only: a Low finding is a line under Noticed, never a bug. Paths are POSIX-relative to outputRoot(); `key` is set by the verdict agent only for a prior bug, whose tracker key is already known (P6); a bug filed this round gets its key from `rounds.mjs filed` the moment it is filed (or `close --filed`). `round` is the round it closes: `close` refuses a verdict.json of another round. `acs` holds one entry per acceptance criterion of the bundle, each with its plain-text `title`, so no reader (a renderer, a tracker comment) ever has to show a bare internal id.",
   "$defs": {
     "path": { "type": ["string", "null"] },
+    "ac": {
+      "type": "object", "additionalProperties": false, "required": ["id", "title", "result"],
+      "description": "`title`: the criterion in plain words, as someone who has never seen its id understands it (the bundle's AC text, shortened) — never an id. `result`: NOT DELIVERED when every source of the AC is a PR the operator excluded from the stand (bundle `deploy.excluded[]`), with `excludedPr` and `reason` from that decision — never BLOCKED; NOT TESTED when the AC is out of scope or has no result row. `rows`: the checklist and scenario rows that decided it.",
+      "properties": {
+        "id": { "type": "string", "pattern": "^AC-[0-9]+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "result": { "enum": ["PASS", "FAIL", "BLOCKED", "NOT DELIVERED", "NOT TESTED"] },
+        "reason": { "type": ["string", "null"] },
+        "excludedPr": { "type": ["string", "null"], "pattern": "^[^/ ]+/[^/ #]+#[0-9]+$" },
+        "rows": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
     "bug": {
       "type": "object", "additionalProperties": false, "required": ["id", "severity", "scope", "title", "rows"],
       "properties": {
@@ -17,10 +29,11 @@
       }
     }
   },
-  "type": "object", "additionalProperties": false, "required": ["round", "verdict", "bugs"],
+  "type": "object", "additionalProperties": false, "required": ["round", "verdict", "acs", "bugs"],
   "properties": {
     "round": { "type": "integer", "minimum": 1 },
     "verdict": { "enum": ["PASS", "PASS WITH NOTES", "FAIL", "BLOCKED"] },
+    "acs": { "type": "array", "items": { "$ref": "#/$defs/ac" } },
     "bugs": { "type": "array", "items": { "$ref": "#/$defs/bug" } }
   }
 }

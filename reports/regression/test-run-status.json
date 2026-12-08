@@ -1,31 +1,35 @@
 {
-  "runId": "REG-2026-11-30-1804-R3",
+  "runId": "REG-2026-12-03-1651",
   "status": "completed",
-  "startedAt": "2026-11-30T17:04:39.000Z",
-  "selection": "121,122 --ids NXT-020,NXR-045 (VCST-7055 lifecycle fix round 2)",
+  "startedAt": "2026-12-03T15:51:42.358Z",
+  "selection": "110a,111 --ids MFASF-024,MFASF-025,MFASF-026,MFASF-028,MFA-082 --no-promote (qa-test-lifecycle VCST-6985 5a, window W3 CustomerChoice)",
   "env": "vcst",
-  "windowStart": "2026-11-30T17:04:39.000Z",
+  "windowStart": "2026-12-03T15:51:42.358Z",
   "suites": {
-    "121": {
+    "111": {
       "status": "done",
       "lane": "browser",
-      "cases": 1,
-      "description": "Next P0 Smoke (vc-frontend-next)",
+      "cases": 4,
+      "description": "Auth MFA Sign-In (storefront)",
       "browser": "playwright-chrome",
-      "pass": 1,
-      "fail": 0,
-      "blocked": 0
+      "startedAt": "2026-12-03T15:52:38.146Z",
+      "pass": 2,
+      "fail": 2,
+      "blocked": 0,
+      "finishedAt": "2026-12-03T16:01:03.657Z"
     },
-    "122": {
+    "110a": {
       "status": "done",
       "lane": "browser",
       "cases": 1,
-      "description": "Next Release-Merge Regression (vc-frontend-next)",
+      "description": "MFA modes: REST, xAPI and Backoffice",
       "browser": "playwright-chrome",
+      "startedAt": "2026-12-03T16:01:03.658Z",
       "pass": 1,
       "fail": 0,
-      "blocked": 0
+      "blocked": 0,
+      "finishedAt": "2026-12-03T16:03:24.128Z"
     }
   },
-  "finishedAt": "2026-11-30T17:14:13.847Z"
+  "finishedAt": "2026-12-03T16:03:45.367Z"
 }

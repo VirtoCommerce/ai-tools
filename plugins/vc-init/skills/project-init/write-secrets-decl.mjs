@@ -66,7 +66,7 @@ import { ensureProjectIgnores } from "./lib/gitignore.mjs";
 import { outputRoot } from "./lib/paths.mjs";
 import { GITHUB_MCP_DECL } from "./lib/github-mcp.mjs";
 import { standDownIfHostGoverned } from "./lib/governance.mjs";
-import { ENV_NAME_RE, ROLES, ROLE_PASSWORD, declaredLanes, declaredPasswords, isPasswordName, laneArgsForEnv, laneServer, onboardTask, passwordSecret, passwordSecretNames, runnerTask, vcSecretsRoles } from "./lib/passwords.mjs";
+import { ENV_NAME_RE, ROLES, ROLE_PASSWORD, declaredLanes, declaredPasswords, isPasswordName, laneArgsAllEnvs, laneArgsForEnv, laneServer, laneServerAllEnvs, onboardTask, passwordSecret, passwordSecretNames, runnerTask, vcSecretsRoles } from "./lib/passwords.mjs";
 import { laneCommands, readTemplateServers } from "./lib/playwright-lanes.mjs";
 import { readSecretUses, useEntries } from "./lib/secret-uses.mjs";
 
@@ -132,7 +132,7 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
   for (const n of passwordSecretNames(priorPasswords)) delete secrets[n];
   for (const e of Object.keys(priorPasswords)) delete tasks[onboardTask(e)];
   for (const name of Object.keys(tasks)) if (/^vc-init-runner\.[a-z0-9_]+$/.test(name)) delete tasks[name];
-  for (const name of Object.keys(servers)) if (/^playwright-[a-z0-9]+\.[a-z0-9_]+$/.test(name)) delete servers[name];
+  for (const name of Object.keys(servers)) if (/^playwright-[a-z0-9]+\.(?:[a-z0-9_]+|all-envs)$/.test(name)) delete servers[name];
 
   const axes = Object.keys(AXIS_SECRETS).filter((a) => pat[a]);
   const env = (list) => Object.fromEntries(list.flatMap((a) => AXIS_SECRETS[a].env.map((name) => [name, `secret:${AXIS_SECRETS[a].secret}`])));
@@ -155,6 +155,15 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
     envTasks[runnerTask(e)] = { ...task("runner", []), env: { ...bind, TEST_ENV: `literal:${e}` } };
     for (const lane of Object.keys(laneDefs).sort()) {
       laneServers[laneServer(lane, e)] = { command: laneDefs[lane].command, args: laneArgsForEnv(laneDefs[lane].args, e), env: { ...bind, npm_config_prefer_offline: "literal:true" } };
+    }
+  }
+  // Every env's passwords in one lane, as NAME_<ENV>: a session that switches env (env:use, a command's env argument)
+  // signs in on the new stand without a restart. The per-env servers above stay as its fallback — vc-secrets starts a
+  // server only when all its secrets are set, so one env's unset password must not take the others' lanes down.
+  if (Object.keys(pw).length > 1) {
+    const all = Object.fromEntries(Object.keys(pw).sort().flatMap((e) => pw[e].map((n) => [`${n}_${e.toUpperCase()}`, `secret:${passwordSecret(n, e)}`])));
+    for (const lane of Object.keys(laneDefs).sort()) {
+      laneServers[laneServerAllEnvs(lane)] = { command: laneDefs[lane].command, args: laneArgsAllEnvs(laneDefs[lane].args), env: { ...all, npm_config_prefer_offline: "literal:true" } };
     }
   }
   // Owned tasks first, in a fixed order; a person's own tasks after them, in their order.

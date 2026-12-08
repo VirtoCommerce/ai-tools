@@ -233,7 +233,7 @@ no client will do. The DIAG footer even printed that as a hint; a dead one.
 
 1. Run `deliver.mjs` in its **DRY** mode — local only, writes `DELIVERY-*.md`, sends nothing:
    ```bash
-   node "$pluginRoot/skills/vc-self-check/deliver.mjs" --json
+   node "$VC_RUN" deliver --json
    ```
 2. If the plan reports **`alreadyOffered: true`** → **stay silent**. The one-shot guard
    (`deliveryOffered` in the session state, deduped by finding fingerprint — the same pattern
@@ -316,8 +316,9 @@ Turning a confirmed DIAG into a scrubbed quality report to VirtoCommerce is
 > skill refused to run it at all, which made the default `ask` mode dead — see Step 6b.
 
 ```
-node "$pluginRoot/skills/vc-self-check/deliver.mjs" [--diag <path>] [--batch] [--confirm] [--as pr|fork-pr|issue|local] [--keep] [--purge]
+node "$VC_RUN" deliver [--diag <path>] [--batch] [--confirm] [--as pr|fork-pr|issue|local] [--keep] [--purge]
 ```
+Through `$VC_RUN` only: the GitHub token is in vc-secrets (VCST-6402).
 
 **`--batch`** consolidates ALL local `DIAG-*.md` into ONE contribution: findings are
 deduped across sessions (each annotated with an occurrence count), operator feedback is
@@ -335,7 +336,7 @@ a single run; `--batch --purge` clears all batched sessions without sending.
   action). Local capture + diagnosis never need consent — only this outbound step does.
 
 **Routes by the GitHub token's real rights** on `VirtoCommerce/ai-tools`
-(via `../project-init/probe-lib.mjs`): push/maintain/admin → **PR**; authenticated
+(`plugins/vc-fix/scripts/lib/probe-lib.mjs`): push/maintain/admin → **PR**; authenticated
 no-push → **fork-PR**; issues-only → **GitHub Issue**; no token → **local + auth
 instructions**.
 

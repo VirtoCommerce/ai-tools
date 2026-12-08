@@ -8,6 +8,85 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A kb write is never asked, and one that does not land is shown to the operator — `vc-test` `0.21.1` — 2026-12-07
+
+### Changed
+
+- **A `kb_capture` / `kb_confirm` / `kb_dispute` is done, never put to the user as a question.** In a `/qa-test`
+  close-out the agent asked "write to the kb?" because Stage 5 step 12 said neither ask nor don't. The rule is in
+  `CLAUDE.md` (Product context) and `kb-capture-contract.md` §A write is never asked; every component's write step
+  — the QA, BA and test-data agents, the commands and skills that bank observations, `authoring-standard.md` §5
+  and the `agent-dispatch.md` brief, and in
+  `vc-test` the `ui-ux-expert` agent and `qa-goal/research-loop.md` — now cites it instead of staying silent.
+
+### Added
+
+- **`kb-capture-contract.md` §Not written.** A write that does not land (refused after its retry, `disabled`, no
+  `kb` server, or queued but not publishable) is reported as a `⚠ kb NOT WRITTEN` / `⚠ kb NOT PUBLISHED` line in the
+  closing message and the run's report; a subagent's line is copied unchanged by whoever dispatched it.
+- **The tools say why a queued write cannot be published.** `publishBlock()` (`scripts/kb/core/via-secrets.mjs`)
+  names the reason: no token on the machine, a token that cannot write, a rate hold, a push that failed in the
+  last 6 h. The MCP reply and the CLI append `⚠ NOT PUBLISHED YET — <why>` to a queued write (before, only a
+  refused token was named; no token at all said "queued" and nothing else).
+- **The `Stop` hook shows it to the operator.** `kb-flush.mjs` prints the same reason as a `⚠` system message,
+  once per session per reason, while writes wait on the machine (log lines alone do not trigger it; reading
+  still needs no token). The refused-token notice it already printed is now marked `⚠` too.
+
+## Removed the in-repo copy of `/project-init`; the vc-init plugin's is the only one — 2026-12-03
+
+**Removed:** `.claude/skills/project-init/` (`SKILL.md` + 11 scripts). It was the onboarding skill
+from before the vc-init plugin (VCST-6402): it wrote tokens in plaintext to `.env.local` and
+`.mcp.json`, and in this repo a typed `/project-init` could resolve to it instead of
+`vc-init:project-init`. Onboarding is now only `/project-init` from vc-init, which stores every
+token in vc-secrets.
+
+### Changed
+
+- **`.claude/skills/vc-self-check/deliver.mjs` imports its GitHub probes from `.claude/scripts/lib/probe-lib.mjs`**,
+  a byte copy of `plugins/vc-fix/scripts/lib/probe-lib.mjs`; before, it found the older probes beside the
+  removed skill. Nothing runs that copy any more — the in-repo `/vc-self-check` goes through `$VC_RUN`
+  (below) and the unit tests import the plugin's — but it stays loadable. **The two `probe-lib.mjs`
+  copies must change together** — nothing checks it since `mirror:check` went.
+- **`vc-self-check/deliver.mjs` (both copies, still byte-identical):** the first-match import chain for
+  probe-lib is a plain static import — the same relative path now resolves in both homes. No change to
+  what the plugin loads.
+- `scripts/unit/discover-repos.test.mjs` tests the vc-init copy of the helpers (it tested the removed
+  one; vc-init's were reached only by the two-copy parity case, which is gone).
+- **The in-repo `/vc-self-check` runs `deliver` as `node "$VC_RUN" deliver`**, like the plugin's. Run
+  directly, it never saw a GitHub token stored in vc-secrets, so its "store a token in vc-secrets"
+  advice could not work. `$VC_RUN` runs vc-fix's installed `deliver.mjs` with the plugin's own
+  probe-lib — the same code as the in-repo copies only while the installed vc-fix matches this checkout.
+- `docs/teams-monitor-qa-fix-routine.md` runs the token probe as `node "$VC_RUN" onboard derive-context`;
+  it pointed at a vc-fix path that has not existed since VCST-6402.
+
+### Removed
+
+- `scripts/unit/gen-mcp-vcqa.test.mjs` — it tested the removed `gen-mcp.mjs`; vc-init's
+  `ensureNodeOptions` is covered by `gen-mcp-evidence.test.mjs`. The removed skill's
+  `scaffold-secrets.mjs` is dropped from `deliver-route.test.mjs`, and its entry from the prompt-size baseline.
+  Its "no `@latest` in the template" check goes with it: `playwright-lane-configs.test.mjs` still
+  requires one exact `@playwright/mcp` version there, but the template's other servers are no longer checked.
+
+**Kept:** `templates/.mcp.json.example`. No script reads it any more, but `README.md` and
+`docs/test-accounts-migration.md` point people at it and `playwright-lane-configs.test.mjs` checks its lanes.
+
+## vc-secrets lanes sign in, say why they did not start, and hold every env — `vc-init` `0.11.0` — 2026-12-02
+
+### Added
+
+- **vc-init: one lane for every env.** With more than one env, `write-secrets-decl` declares `playwright-<lane>.all-envs`, holding each env's vc-secrets passwords as `NAME_<ENV>` (`--vc-all-envs`), so a session that switches env (`env:use`, a command's env argument) signs in on the new stand without editing `.env.test-env` or restarting. The per-env servers stay as its fallback; a production env's (`ENV_RISK=production`) passwords are never held. **Migration:** `/project-init --check`, then `vc-secrets trust` in a terminal; until then the lanes run as before.
+- **vc-init: a lane says why it did not start.** `bridge/lane-launch.mjs`: the outer side tries the every-env server, then the current env's, replaying the client's first messages; when none answers, the lane serves one MCP tool, `lane_unavailable`, whose text is the reason (a secret not set, a locked gpg agent, a declaration not trusted, an env not declared) — before, every lane closed with CONNECTION_CLOSED and the reason was only in a log.
+- **qa-local-env `gen-manifest.mjs --at <date>` / `--ref <commit>`:** the baseline manifest as the deploy branch had it on that date or at that commit (forwarded by `resolve-task.mjs`) — an old bug's env without assembling it by hand.
+- **vc-init: the runner's setup is named.** `/project-init`'s closing table names it when the profile's `test.scriptRoots` is empty (`/vc-test:init`, or without vc-test one `profile-set.mjs --merge 'test=…'`), and the runner's refusals give the same command.
+
+### Fixed
+
+- **vc-init: a lane started through vc-secrets leaves a manifest** (`.vc-fix/lanes/<lane>-<pid>.json`: names + salted fingerprints, no value; the format of ai-tools' `scripts/lanes/playwright-lane.mjs`). Before, ai-tools' `enforce-secret-token` hook found none for a `node $VC_RUN playwright <lane>` lane and blocked every password name, so a project onboarded with vc-secrets could not sign in without removing the hook.
+- **vc-init: one name scheme on every lane.** A `--vc-env <env>` lane holds each password as `NAME_<ENV>` as well as the bare `NAME` — the form `vc-browser.md` tells the agent to type.
+- **ai-tools hook:** a bridge lane without a manifest (vc-init < 0.11.0) is let through with a warning instead of blocked; `{{NAME}}` placeholders are blocked on every lane; names a lane took from vc-secrets are not reported stale when the test-account store disagrees.
+- **vc-init `scaffold-env`:** a project key in `.env.defaults` is never written into an env file, and a key copied into a new `.env.<env>` from the team's git-tracked env files is announced by name.
+- **ai-tools `qa-local-env` on Linux:** the work dir defaults to the OS temp dir instead of a folder in the repo (an existing `.local-env-tmp` stack is still found); `stop` without its WorkDir warns and stops the compose containers instead of a ✅ that did nothing; PR modules pinned by `BlobName` alone are verified (`{Id}_{Version}.zip`); Linux prerequisites documented.
+
 ## The real-user hook stops blocking and only warns — `vc-fix` `0.20.0`, `vc-test` `0.19.3` — 2026-11-30
 
 ### Removed

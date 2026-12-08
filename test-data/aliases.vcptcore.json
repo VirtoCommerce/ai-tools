@@ -1832,6 +1832,36 @@
     "contact_V12C": "c77dd250-ceeb-481a-982d-5f0e9368a47e",
     "default_href": ""
   },
+  "PAY_NOPERM": {
+    "_inline": true,
+    "platform_id": "cc6815a7-d055-4fdd-91f0-1dc6c7df3fb8",
+    "user_id": "cc6815a7-d055-4fdd-91f0-1dc6c7df3fb8",
+    "id": "cc6815a7-d055-4fdd-91f0-1dc6c7df3fb8",
+    "userName": "AGENT-TEST-pay-noperm@test.virtocommerce.com",
+    "email": "AGENT-TEST-pay-noperm@test.virtocommerce.com",
+    "role_id": "AGENT-TEST-Payment-NoPerm",
+    "role_name": "AGENT-TEST-Payment-NoPerm"
+  },
+  "PAY_READONLY": {
+    "_inline": true,
+    "platform_id": "1dc1943f-8d6b-401f-8a50-3d855b12b3ab",
+    "user_id": "1dc1943f-8d6b-401f-8a50-3d855b12b3ab",
+    "id": "1dc1943f-8d6b-401f-8a50-3d855b12b3ab",
+    "userName": "AGENT-TEST-pay-readonly@test.virtocommerce.com",
+    "email": "AGENT-TEST-pay-readonly@test.virtocommerce.com",
+    "role_id": "AGENT-TEST-Payment-ReadOnly",
+    "role_name": "AGENT-TEST-Payment-ReadOnly"
+  },
+  "PAY_EDITOR": {
+    "_inline": true,
+    "platform_id": "a892ed6a-cf12-46c1-b002-f8bcdfa56dd2",
+    "user_id": "a892ed6a-cf12-46c1-b002-f8bcdfa56dd2",
+    "id": "a892ed6a-cf12-46c1-b002-f8bcdfa56dd2",
+    "userName": "AGENT-TEST-pay-editor@test.virtocommerce.com",
+    "email": "AGENT-TEST-pay-editor@test.virtocommerce.com",
+    "role_id": "AGENT-TEST-Payment-Editor",
+    "role_name": "AGENT-TEST-Payment-Editor"
+  },
   "MCP_OPERATOR": {
     "_inline": true,
     "platform_id": "6df1d316-d9ec-4675-9868-233b9aba03e1",

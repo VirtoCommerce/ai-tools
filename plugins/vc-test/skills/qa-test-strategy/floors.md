@@ -18,7 +18,7 @@ Source carries the token `floor:<id>`, and no risk carries two (test-model redes
 | F3 | a rendering file in the diff ([`visual-axis.md`](../qa-design/visual-axis.md) §1 source 1) — a lower bound, see below | visual lane |
 | F4 | a revenue-critical flow is touched (cart, checkout, payment, pricing, orders) | no risk on it below Medium |
 | F5 | the bundle's `known.cases_at_risk` is non-empty (`/vc-test:ticket-context` block 4 ran `regression:select` over the changed files; the strategy adds `npm run tc:scope -- --domain <slug> --observable <each observable the diff or an AC moves>` where path tokens miss (in this repository: `.claude/knowledge/execution/regression-selection.md`)); **or** none is at risk by path but the change has the refactor shape (`lib/route.mjs` `shapeOf`, a non-Bug ticket) — its regression is its test, so the `tc:scope --domain` widening is mandatory, and a refactor that still finds no suite names that missing regression in Out of scope, never a silent pass | coverage triage + a regression run over those cases, **after the staleness check below**. Under vc-test (`--change-map`) the requirement is the list, not the run: every suite at risk, their residual risk and `/qa-regression <suites>` in Out of scope, the row `SKIP` (gate 6h, vc-test U7); fired on doubt, Out of scope names the failed lookup instead of the suites |
-| F6 | a `NOT DEPLOYED:` line in the bundle's `blockers[]` — a counted PR whose build the stand does not carry. A `DEPLOYMENT UNKNOWN:` line (no live source for that layer, or not checked) does **not** fire it | **BLOCKED** before any browser opens. `UNKNOWN` is not blocked: the run proceeds and the verdict says "deployment unverified", quoting the line |
+| F6 | a `NOT DEPLOYED:` line in the bundle's `blockers[]` — a counted PR whose build the stand does not carry. A `DEPLOYMENT UNKNOWN:` line (no live source for that layer, or not checked) does **not** fire it, nor does a PR the operator excluded on purpose (`deploy.excluded[]`, EXCLUDED): that one is an Out of scope line, "not deployed on purpose — <reason>" (clause **6n**), and its ACs are NOT DELIVERED | **BLOCKED** before any browser opens. `UNKNOWN` is not blocked: the run proceeds and the verdict says "deployment unverified", quoting the line |
 | F7 | `Review task` — no ACs | oracles from the diff only; F5 on by default (the strategy's job: the script fires F7 but does not touch F5) |
 | F8 | the change IS the design system or the token layer (`ui-kit`, [`ui-kit-class.md`](../../knowledge/ui-kit-class.md)) | F3 + token audit + a risk whose technique names `PIXEL` when the change modifies an existing ui-kit file (§VISUAL); fails closed |
 | F9 | any doubt about a floor's signal | the floor applies (every floor except F8, which fails closed; F4, F6 and F14 read only what was read) |
@@ -138,7 +138,7 @@ The stale rows are listed in the strategy's Artifacts row with their reason and 
 In the strategy it is computed from the planned `RUN` rows; at close-out, from what ran. The label is for people reading reports. No rule, floor or gate reads it, so it cannot drift from what ran.
 It never appears in a risk row; a risk carries **effort** (`low` / `medium` / `high`, D12).
 
-## Clause 11 — every strategy; clauses 12–13 — vc-test runs; clause 15 — every strategy
+## Clause 11 — every strategy; clauses 12–13 — vc-test runs; clause 15 — every strategy; clause 16 — vc-test runs
 
 The script half of SKILL.md §Gate's clauses from 11 on. **Clause 11 runs on every strategy** — `/qa-test` and vc-test alike (U57 and U58 are general rules). It reads the `Project risks:` line; an item is a `P<n>` that starts the line or follows a `·` or a sentence end (`.` or `;`), so a `P95 2s` inside an item is not an item. 12 and 13 run only with a change map (a vc-test run). Each error names its item or hotspot, so a fix is aimed.
 
@@ -178,3 +178,19 @@ A vc-test run lists its scenarios in `### Scenarios` (columns `S | Class | What 
 The Approach table's `Lane · agent · account` cell: its last `·` segment is the account the risk is checked as — a test-user KEY (`ORG_USER`), `guest`, `deny:<permission> <KEY|P-n>` (that member, without the permission), `spec` for a committed .spec (it signs in itself), or `P-n` when the stand has none; several actors on one risk are joined by `+` (`ORG_USER + ORG_ADMIN`). **15a** every row names one in that form (a `SKIP` lane, a `BLOCKED` row and a `TBD — strategy agent` cell are exempt; clause 14 owns TBD, and `rounds.mjs append` gives a carried row with no account one; a `none · ac-checks` row is not exempt — the AC run calls as its account). **15b** F13 fired ⇒ a risk whose Source carries `floor:F13` has a `deny:` account; fired only on doubt (no permission is known), Out of scope naming F13 and the unread diff answers it instead. **15c** every `P-n` an account names is on the `Project risks:` line.
 
 **Choosing the KEY** (the model-owned half, re-derived by the verifier): by the **permissions** the account holds on the stand, never by a role name — a client project names and composes its roles its own way, so the same role name can carry other permissions there. The KEY per [`personas.md`](../qa-design/personas.md) §3 — a key name is a claim, so the account's permissions are checked on the stand at entry. A `deny:` KEY must **lack** the permission there (holds it ⇒ another KEY, or `P-n`), and the permission is the one the diff checks. **Two risks that can run in the same wave never share a KEY** when either writes what that account owns (cart, orders, lists, profile): `plan-run.mjs` keeps waves apart only by lane and settings, so give each its own KEY; a stand with one such account makes the second risk `P-n` — the pool exists for this ([`live-discovery.md`](../../knowledge/live-discovery.md) §Test isolation in parallel runs).
+
+### 16 — a state two users need is one shared fixture (vc-test)
+
+A vc-test run dispatches one agent per scenario, and an agent that needs a state builds it: two scenarios that each need
+"a rep serving 1001 customers" build two of them, and the AC run a third. So a state that two or more users need — `S-n`,
+`PB-n`, or `ac-checks` — is one row of `### Shared fixtures` (`| F | State | Provided by | Used by | Modified by |`,
+after `### Data`): `plan-run.mjs` makes it a `fixture:F-n` entry in the first wave, one agent provides it
+(`briefs/fixture.md`) and writes its ids to `<RUN_DIR>/fixtures/F-n.json`, every user waits for it and reuses it, and
+a user in Modified by never shares a wave with another user of that fixture. **The script half** (`check-strategy.mjs`,
+a table present): each F-n once and no two rows stating the same state; Provided by is `seeder <name>`, `live-discover`
+or `create once`; Used by names at least one user; every id it and Modified by name is a scenario, a prior bug or
+`ac-checks` of the round. **The judgment half is the verifier's:** whether two users need the same state that no F-n
+covers cannot be read deterministically — the scenarios' steps and the Data section say what each needs in prose — so
+the verifier (`vc-test:strategy-verifier`) reads them and REJECTs a strategy where two users would each build the same
+state, naming them and the F-n row to add. A state one user changes and another must see unchanged is two fixtures, or
+the second user in Modified by.

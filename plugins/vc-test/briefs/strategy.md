@@ -36,6 +36,14 @@ scenario cites a risk. The orchestrator asks the user; you never do. Dispatch de
    when there is none. The scenario agents find their steps by it.
    Artifacts: `Scenarios | RUN — S-1…S-n`, `Exploratory | RUN — S-k, the free class-3 scenario` (U47; the gate's
    6b and F1 read this row), `Test model | SKIP — scenarios cover the MODEL risks`.
+   **Then `### Shared fixtures`** (after `### Data`, gate clause 16): read what data state each scenario's steps and
+   the AC run need; every state two or more of them need is ONE row — `F-n`, the state in plain words (the size
+   too: "a rep serving 1001 customers"), Provided by (`seeder <name>` when a seeder makes it, `live-discover` when
+   the stand already has it, else `create once`), Used by, Modified by (the users that change it, else `—`). Each
+   such user's Data line says `F-n`, never "create". No shared state ⇒ no heading.
+   **A PR excluded on purpose** (the bundle's `deploy.excluded[]`) gets its Out of scope line
+   `<owner/repo#N> — not deployed on purpose — <reason> — residual risk <level>` (gate 6n); each AC only that PR
+   delivers is cited there as NOT DELIVERED, never a risk to test.
 3. Write the round with `Status: DRAFT`. Run the gate until it exits 0; when a risk is Critical, run the skill's
    verifier until it approves. Fix what they reject; never weaken a floor to pass.
    - **The verifier also checks the list (U64)** — add to its `gate_criteria`, with `SCENARIOS` in its
@@ -63,8 +71,8 @@ scenario cites a risk. The orchestrator asks the user; you never do. Dispatch de
   `S-n · <setting> → <value from its steps> · ≤ 120 s, announced in the team channel` (if
   `node <plugin>/lib/window.mjs check` exits 1 — it prints nothing; never read the variable yourself — say those
   scenarios will be BLOCKED: no channel to announce the window, U68);
-  each scenario that writes a store it does not create, with "name the store at approval or it is BLOCKED"; the
-  Out of scope list; the depth label.
+  each scenario that writes a store it does not create, with "name the store at approval or it is BLOCKED"; **the
+  shared fixtures**, one line each, `F-n · state · provided by · used by`; the Out of scope list; the depth label.
 
 Never paste the whole file. The orchestrator reads only this return.
 

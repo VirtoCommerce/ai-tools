@@ -28,7 +28,7 @@ Then close each list by its handle (`kb_show`/`kb_none`).
 On a scripted suite run, ask instead on each deviation (FAIL, BLOCKED, unexpected result, incidental
 observation) and before every capture.
 At close-out, for each platform behaviour you report: matched ⇒ `kb_confirm`, contradicted ⇒
-`kb_dispute`, nothing held ⇒ `kb_capture` (anchor = the route or request, never a label; contract: `.claude/knowledge/execution/kb-capture-contract.md`). List the entry ids in your output.
+`kb_dispute`, nothing held ⇒ `kb_capture` (anchor = the route or request, never a label; contract: `.claude/knowledge/execution/kb-capture-contract.md`). List the entry ids in your output. Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 
 **Evidence policy:** Follow `skills/qa-evidence/evidence-capture-policy.md`
 - Screenshots: failures only (plus what a bug report, a guide, a visual check or a UI-claim tracker comment needs) — never a passing step

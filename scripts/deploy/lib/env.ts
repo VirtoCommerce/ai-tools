@@ -28,6 +28,8 @@ export interface EnvCoords {
   /** The BACK_URL the key was resolved for. live.ts sends the key only there, so a caller that re-points backUrl
    *  (env-facts probeCoords, an ambient BACK_URL) never hands this stand's key to another host. */
   apiKeyFor?: string;
+  /** The env's OWN FRONT_URL (never an ambient one, which is another env's storefront); '' when unset. */
+  frontUrl?: string;
 }
 
 /**
@@ -122,6 +124,7 @@ export function resolveEnvCoords(env: string, passwordOverride?: string, ticket?
     themePath: e.DEPLOY_THEME_PATH || THEME_PATH_DEFAULT,
     storybookPath: e.DEPLOY_STORYBOOK_PATH || STORYBOOK_PATH_DEFAULT,
     backUrl, admin: own.credentials.ADMIN || e.ADMIN || 'admin', password,
+    frontUrl: (e.FRONT_URL || '').replace(/\/$/, ''),
     ...(apiKey && ownBackUrl ? { apiKey, apiKeyFor: ownBackUrl } : {}),
   };
 }
