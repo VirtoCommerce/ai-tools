@@ -447,7 +447,8 @@ function changedDocs(deps, changedOps, sha) {
 export function recomputeAt(deps, branch, head) {
   const f = deps.vcRun(["git-gh", "fetch", "origin", branch]);
   if (f.code !== 0) throw new Stop(`the branch moved to ${head}, and git-gh fetch origin ${branch} failed — fetch it and run gate again`);
-  const base = deps.git(["merge-base", `origin/${harnessBaseRef(deps.root)}`, head]);
+  const fb = deps.vcRun(["git-gh", "fetch", "origin", harnessBaseRef(deps.root)]);
+  const base = fb.code === 0 ? deps.git(["merge-base", "FETCH_HEAD", head]) : fb;
   const diff = base.code === 0 ? deps.git(["diff", "--name-only", base.stdout.trim(), head]) : base;
   if (diff.code !== 0) throw new Stop(`the branch moved to ${head} and its diff could not be read (${(diff.stderr || "").trim()}) — ask a person whether to go on`, 3);
   const names = diff.stdout.split("\n").filter(Boolean);
@@ -606,7 +607,8 @@ export async function runMainSmoke({ once = false, fresh = false, sprint = null,
     const base = harnessBaseRef(deps.root);
     const f = deps.vcRun(["git-gh", "fetch", "origin", base]);
     if (f.code !== 0) throw new Stop(`git-gh fetch origin ${base} failed: ${(f.stderr || "").trim().split("\n").pop()}`);
-    const sha = deps.git(["rev-parse", `origin/${base}`]).stdout.trim();
+    // FETCH_HEAD, not origin/<base>: a single-branch clone fetches another branch without a remote-tracking ref.
+    const sha = deps.git(["rev-parse", "FETCH_HEAD"]).stdout.trim();
     if (!/^[0-9a-f]{40}$/.test(sha)) throw new Stop(`cannot read origin/${base}'s sha in the harness clone`);
     const rec = dispatchSmoke(deps, { ref: "main", sha });
     const checkId = newRunId("script", deps.now());

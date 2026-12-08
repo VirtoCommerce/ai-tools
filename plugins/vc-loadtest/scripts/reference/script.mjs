@@ -219,7 +219,7 @@ export async function cases() {
     seedFixedState(root);
     const git = (args) => {
       const a = args.join(" ");
-      if (a.startsWith("merge-base origin/main")) return { code: 0, stdout: `${sha("0")}\n`, stderr: "" };
+      if (a.startsWith("merge-base origin/main") || a.startsWith("merge-base FETCH_HEAD")) return { code: 0, stdout: `${sha("0")}\n`, stderr: "" };
       if (a.startsWith("diff --name-only")) return { code: 0, stdout: "K6_Platform/load-tests/graphql/GetMe.graphql\nK6_Platform/load-tests/graphql/GetProduct.graphql\n", stderr: "" };
       return { code: 1, stdout: "", stderr: "not in the fake" }; // git show → the working tree's document
     };
@@ -263,7 +263,7 @@ export async function cases() {
     if (a.startsWith("diff --cached --name-only")) return { code: 0, stdout: "K6_Platform/load-tests/graphql/GetProduct.graphql\n", stderr: "" };
     if (a === "diff --cached --quiet") return { code: 1, stdout: "", stderr: "" };
     if (a === "rev-parse HEAD") return { code: 0, stdout: `${sha("e")}\n`, stderr: "" };
-    if (a === "rev-parse origin/main") return { code: 0, stdout: `${sha("f")}\n`, stderr: "" };
+    if (a === "rev-parse origin/main" || a === "rev-parse FETCH_HEAD") return { code: 0, stdout: `${sha("f")}\n`, stderr: "" };
     return { code: 0, stdout: "", stderr: "" };
   };
   const oldGate = { attempts: [1, 2, 3].map((n) => ({ n, sha: sha("a"), runId: `lt-old-${n}`, result: "fail", reasons: ["x"] })), pr: { number: 7, url: "u", repo: REPO }, handoff: "h.md", mergeCommit: sha("9") };

@@ -158,7 +158,9 @@ export function prepareBranch(sprint, deps) {
   if (f.code !== 0) throw new Stop(`git-gh fetch origin ${base} failed: ${(f.stderr || "").trim().split("\n").pop()}`);
   if (current !== branch) {
     const exists = deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).code === 0;
-    must(deps.git(exists ? ["checkout", branch] : ["checkout", "-b", branch, `origin/${base}`]), `git checkout ${branch}`);
+    // FETCH_HEAD: a single-branch clone fetches the base without an origin/<base> ref.
+    const baseSha = must(deps.git(["rev-parse", "FETCH_HEAD"]), "git rev-parse FETCH_HEAD");
+    must(deps.git(exists ? ["checkout", branch] : ["checkout", "-b", branch, baseSha]), `git checkout ${branch}`);
   }
   return { branch, returnTo: current === branch ? null : current };
 }
@@ -168,8 +170,11 @@ export function commitAndPush(sprint, message, deps) {
   const branch = branchFor(sprint);
   must(deps.git(["add", "--", ...ALLOWED_PREFIXES]), "git add");
   // Since the merge-base, not two-dot against origin/main: what main gained after the branch is not the branch's.
-  const baseRef = `origin/${harnessBaseRef(deps.root)}`;
-  const base = must(deps.git(["merge-base", baseRef, "HEAD"]), `git merge-base ${baseRef} HEAD`);
+  const baseName = harnessBaseRef(deps.root);
+  const fb = deps.vcRun(["git-gh", "fetch", "origin", baseName]);
+  if (fb.code !== 0) throw new Stop(`git-gh fetch origin ${baseName} failed: ${(fb.stderr || "").trim().split("\n").pop()}`);
+  const baseRef = `origin/${baseName}`;
+  const base = must(deps.git(["merge-base", "FETCH_HEAD", "HEAD"]), `git merge-base ${baseRef} HEAD`);
   const names = must(deps.git(["diff", "--cached", "--name-only", base]), "git diff").split("\n").filter(Boolean);
   const refusal = checkBranchDiff(names);
   if (refusal) throw new Stop(`not pushed: ${refusal}`, 3);
