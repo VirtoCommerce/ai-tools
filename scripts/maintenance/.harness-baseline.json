@@ -1,0 +1,14 @@
+{
+  "$comment": "Known harness gaps (npm run harness:check). May only shrink: fix a gap, then npm run harness:check -- --update-baseline. alwaysLoadedCeiling: the always-loaded tier may not grow past it while over target.",
+  "alwaysLoadedCeiling": 74265,
+  "known": [
+    "always-loaded-over-target",
+    "mirror-diverged:.claude/knowledge/diagnostics/skill-expectations.md",
+    "mirror-diverged:.claude/skills/vc-self-check/SKILL.md",
+    "no-evals:plugins/vc-frontend",
+    "no-evals:plugins/vc-init",
+    "no-evals:plugins/vc-perf",
+    "no-evals:plugins/vc-secrets",
+    "no-evals:plugins/vc-test"
+  ]
+}

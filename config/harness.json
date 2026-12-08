@@ -1,0 +1,29 @@
+{
+  "$comment": "Declarations read by scripts/maintenance/harness-check.mjs (npm run harness:check). The requirements themselves are .claude/knowledge/agents/harness-requirements.md; this file only names WHAT each check looks at. Known gaps live in scripts/maintenance/.harness-baseline.json and may only shrink.",
+  "alwaysLoaded": {
+    "files": ["CLAUDE.md"],
+    "dirs": [".claude/rules"],
+    "targetChars": 45000
+  },
+  "mirrors": [
+    { "source": "plugins/vc-fix/hooks/session-telemetry.mjs", "copy": ".claude/hooks/session-telemetry.mjs" },
+    { "source": "plugins/vc-fix/hooks/redact.mjs", "copy": ".claude/hooks/redact.mjs" },
+    { "source": "plugins/vc-fix/hooks/expected.mjs", "copy": ".claude/hooks/expected.mjs" },
+    { "source": "plugins/vc-fix/skills/vc-self-check/SKILL.md", "copy": ".claude/skills/vc-self-check/SKILL.md" },
+    { "source": "plugins/vc-fix/skills/vc-self-check/deliver.mjs", "copy": ".claude/skills/vc-self-check/deliver.mjs" },
+    { "source": "plugins/vc-fix/skills/vc-self-check/upstream-reduce.mjs", "copy": ".claude/skills/vc-self-check/upstream-reduce.mjs" },
+    { "source": "plugins/vc-fix/knowledge/diagnostics/skill-expectations.md", "copy": ".claude/knowledge/diagnostics/skill-expectations.md" }
+  ],
+  "doerReviewer": [
+    { "doer": "plugins/vc-fix/agents/fullstack-backend.md", "reviewer": "plugins/vc-fix/agents/backend-reviewer.md" },
+    { "doer": "plugins/vc-fix/agents/fullstack-frontend.md", "reviewer": "plugins/vc-fix/agents/frontend-reviewer.md" }
+  ],
+  "collector": {
+    "script": "session-telemetry.mjs",
+    "owner": "plugins/vc-fix/hooks/hooks.json"
+  },
+  "memory": {
+    "mcpServer": "kb",
+    "stopHook": "kb-flush.mjs"
+  }
+}

@@ -50,15 +50,28 @@ GEPA, arXiv 2507.19457 (reflective prompt evolution against a metric) · SICA 25
   ticket JSON, a fixture profile, a recorded telemetry `.jsonl`. Live evals are out of scope.
 - Each plugin versions and tags independently (`docs/release-process.md` §Step 1 + §Step 5a).
 
-## Decisions needed before work starts
+## Decisions
 
-| # | Decision | Recommended | Blocks |
+The owner asked (2026-12-08) for the system to conform to the harness approach; the recommended
+options below are therefore taken. D6 is still open.
+
+| # | Decision | Taken | Where it is recorded |
 |---|---|---|---|
-| D1 | Are eval cases (`evals/<case>/prompt.md` + graders + fixtures) committed? | **Yes**, as data owned by a gate (like suite CSVs), not as unit tests; record it in `when-to-write-a-test.md` | Phase 1 |
-| D2 | Who pays for eval runs, and when do they run? | Manual + before merging any PR that edits an evaluated prompt; nightly later. **Not** in `gates.yml` (cost, auth) | Phase 1 |
-| D3 | Restore a mirror gate? | **Yes**, a narrow one over the containment file list only | Phase 3 |
-| D4 | Telemetry default in this repo (vendor side) | **On** for the team's own `project-profile.json`; client default stays **off** | Phase 3 |
-| D5 | Target for the always-loaded tier | **≤ 45,000 chars**, cap lowered in the same PR | Phase 4 |
+| D1 | Eval cases are committed | **Yes** — committed data owned by HR-05, not unit tests | `when-to-write-a-test.md` §RULE 1 table |
+| D2 | When evals run | Manual + before merging a PR that edits an evaluated prompt. **Not** in `gates.yml` (cost, auth) | `harness-requirements.md` §Eval suites |
+| D3 | Mirror gate | **Restored** as `harness:check` HR-04 over `config/harness.json` `mirrors` | `CLAUDE.md` §Project Overview |
+| D4 | Telemetry default in this repo | On for the team's own profile; client default stays off | Phase 3.2 (rollout note) |
+| D5 | Always-loaded target | ≤ 45,000 chars; until then it may not grow (`alwaysLoadedCeiling`) | `config/harness.json`, HR-01 |
+| D6 | **Open:** the two `.claude/` copies that drifted from `plugins/vc-fix/` (`skills/vc-self-check/SKILL.md`, `knowledge/diagnostics/skill-expectations.md`) — re-sync them, or delete the `.claude/` self-diagnostics mirror as the developer-team duplicates were deleted on 2026-09-25 | Recommended: **delete** — the `.claude/` `vc-self-check` is an older design (it still writes `DIAG-*.md`) and is the one `/vc-self-check` resolves to in this repo | — |
+
+## Progress
+
+- **Done (2026-12-08):** the requirements (`.claude/knowledge/agents/harness-requirements.md`,
+  HR-01…HR-10) and their sensor `npm run harness:check` in `gates.yml`, with a shrink-only
+  baseline (8 known gaps); Phase 1.1 in a first form — `plugins/vc-fix/evals/` with four offline
+  `qa-risk` severity cases; Phase 3.3 (mirror gate). First eval run (`--runs 1`): 4/4 pass, the
+  no-plugin baseline 3/4 (Δ +0.25: without the plugin's framework the price-list case was
+  misclassified), $0.23, 37 s. A `--runs 3` baseline is still to be recorded.
 
 ## Metrics (baseline in Phase 0, re-read at every phase end)
 
@@ -80,7 +93,7 @@ GEPA, arXiv 2507.19457 (reflective prompt evolution against a metric) · SICA 25
 - [ ] List the prompts edited most often in the last 90 days (`git log --since=90.days --name-only -- '.claude/**/*.md' 'plugins/*/skills/**' 'plugins/*/agents/**'`) — the Phase 1 candidates.
 - [ ] Take decisions D1–D5.
 
-**Done when:** baseline numbers and D1–D5 are in the ticket.
+**Done when:** baseline numbers are in the ticket (D1–D5: taken, above).
 
 ## Phase 1 — The missing link: behavioural evals (the priority)
 
@@ -88,6 +101,7 @@ Tool: `claude plugin eval` (cases in `<plugin>/evals/<case>/prompt.md`, graders 
 `tool_used` / `tool_order` / `file_exists` / `llm` / `baseline`, `--json` → `aggregate-result.json`,
 exit 0 at threshold). Confirm flags with `claude plugin eval --help` on the team's build first.
 
+- [x] **1.1a First suite (done 2026-12-08):** `plugins/vc-fix/evals/qa-risk-severity-*` — the mechanism, cost and baseline arm are proven.
 - [ ] **1.1 Spike on a plugin skill with a deterministic answer:** `vc-fix` `qa-fix-routing` —
   fixture `project-profile.json` + a bug description → expected repo, kind and tracker. 3–5 cases,
   graders `regex` + `tool_order`. Outcome: the suite shape, cost per run, flakiness at `runs: 3`.
@@ -132,7 +146,7 @@ fix the case (fixture or grader) before adding more suites.
 - [ ] **3.2** D4: set `selfDiagnostics: true` in the team's `project-profile.json` (gitignored —
   a rollout note in `docs/onboarding.md`, not a commit of the profile). Keep the single-registration
   rule (VCST-5582 H): the plugin's `hooks.json` is the only collector.
-- [ ] **3.3** D3: restore a **narrow** `mirror:check` over the containment file list
+- [x] **3.3** (done as `harness:check` HR-04) D3: restore a **narrow** `mirror:check` over the containment file list
   (`session-telemetry.mjs`, `redact.mjs`, `expected.mjs`, the diagnostics knowledge files),
   run from `gates.yml`. First read why the general gate was removed 2026-09-19 so the narrow one
   does not bring the same cost back.

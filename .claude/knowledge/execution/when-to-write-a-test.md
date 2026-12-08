@@ -23,6 +23,7 @@ This repo is mostly **not code**. The default answer is therefore *no test*, and
 | Declarative fixture data — a CSV row, a JSON fixture, literals in a `*-specs.mjs` | **No** | `td:validate` + `td:validate:<domain>` (the per-domain drift guard) |
 | Docs — `docs/**`, `README.md`, `CHANGELOG.md`, a report under `reports/**` | **No** | nothing, correctly |
 | A workflow `.yml`, `.mcp.json`, an `.env.*` layer, an npm script wiring | **No** | the pipeline itself, on its next run |
+| A plugin eval case — `plugins/*/evals/<case>/prompt.md` + `graders/*.md` (committed data, not a unit test) | **No** | `harness:check` HR-05; the score is `claude plugin eval` ([`../agents/harness-requirements.md`](../agents/harness-requirements.md) §Eval suites) |
 | **A function whose output is computed** — parser, planner, classifier, reducer, builder, token resolution, arithmetic, routing, redaction, teardown/search semantics | **Temporary only** | a test you write, run and delete before commit. See RULE 2 |
 
 A test for anything in the **No** rows is not caution — it is a second, weaker copy of a gate that

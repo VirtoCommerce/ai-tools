@@ -166,6 +166,7 @@
     "env:sync:check": "node scripts/maintenance/sync-env-loader.mjs --check",
     "context:report": "node scripts/maintenance/lint-claude-docs.mjs --json",
     "context:check:baseline": "node scripts/maintenance/lint-claude-docs.mjs --update-baseline",
+    "harness:check": "node scripts/maintenance/harness-check.mjs",
     "knowledge:index": "node scripts/maintenance/gen-knowledge-index.mjs",
     "knowledge:index:check": "node scripts/maintenance/gen-knowledge-index.mjs --check",
     "docs:index": "node scripts/maintenance/gen-doc-indexes.mjs",
