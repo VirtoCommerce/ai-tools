@@ -397,7 +397,9 @@ export function followRun(deps, rec) {
   const r = { ...rec };
   const age = deps.now() - new Date(r.dispatchedAt);
   if (!r.ghRunId) {
-    const list = bridgeJson(deps, ["gh", "run", "list", "-R", r.repo, "--branch", r.ref, "--event", "workflow_dispatch", "--limit", "30", "--json", "databaseId,displayTitle,headSha,status,conclusion,url"], "gh run list") || [];
+    // `main` is dispatched on the pinned base in test mode (D-009): the run shows up under that branch.
+    const branch = r.ref === "main" ? harnessBaseRef(deps.root) : r.ref;
+    const list = bridgeJson(deps, ["gh", "run", "list", "-R", r.repo, "--branch", branch, "--event", "workflow_dispatch", "--limit", "30", "--json", "databaseId,displayTitle,headSha,status,conclusion,url"], "gh run list") || [];
     const hit = list.find((x) => x.displayTitle === `loadtest ${r.runId}`);
     if (!hit) {
       if (age > FIND_WAIT_MS) return { ...r, done: true, notFound: true };
