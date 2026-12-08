@@ -1,6 +1,6 @@
 # Post format — Virto's Release Notes | <Month YYYY>
 
-Derived from the posts of 2025–2026 (forum category *Release Notes*). The previous post, read in draft
+Derived from the posts of 2025–2026 (forum category *news digest*). The previous post, read in draft
 step 1, beats this file where they differ — follow the newest shape.
 
 ## What goes in

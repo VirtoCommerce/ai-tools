@@ -32,22 +32,31 @@ Every Stable diff is checked before its PR: no main-only version, no main-only i
 
 ## Making the commits
 
-Through the GitHub Git Data API with `GIT_TOKEN` (no local push needed, no token in a remote):
+In the working copy `{WORK}/vc-docs` (SKILL step 1) with plain local git; only the fetch of a branch,
+the push and the PR go through the bridge (SKILL step 1, GitHub). Nothing here runs before the step 8 yes.
 
-1. `GET /git/ref/heads/<base>` → base commit → its tree.
-2. For each file: read the **bytes** at the base (`/contents/<path>?ref=<base>`, raw); remember BOM and
-   CRLF; apply the edit to the text; write the same BOM/EOL back; `POST /git/blobs` (base64).
-3. Images: one blob each; reuse the `main` branch's blob sha for the Stable branches.
-4. Deleted images: tree entry with `sha: null`, only when no page on that branch references them.
-5. `POST /git/trees` (`base_tree`), `POST /git/commits` (one parent), `POST /git/refs`
-   `refs/heads/<branch>`.
+1. **Existing work first** (a re-run, e.g. for a hotfix that came later):
+   `node "$VC_RUN" gh pr list --repo VirtoCommerce/vc-docs --head <branch> --state all --json number,state,url`.
+   An open PR ⇒ this run updates it: fetch its branch, commit on top, push, and refresh its body with
+   `gh pr edit --body-file`. A merged or closed one ⇒ a new branch `<branch>-2` (then `-3`…). Never
+   reopen, never force-push.
+2. **The base.** `main`: `git switch -c <branch>` in the working copy as step 1 left it. A Stable line:
+   `node "$VC_RUN" git-gh fetch --depth 1 origin release/stableNN` (or the open PR's branch), then
+   `git switch -c <branch> FETCH_HEAD`.
+3. **Edit** on that branch, keeping each file's BOM and line endings ([`style.md`](style.md) §File
+   hygiene). Check with `git diff --stat`: a file shown as wholly rewritten had its BOM or EOL changed —
+   restore it.
+4. **Images:** `git add` the PNGs; `git rm` an image only when no page on that branch references it.
+5. `git commit` (message below), then `node "$VC_RUN" git-gh push origin <branch>`.
 
 Branch names: `<TICKET>-<slug>` for main, `<TICKET>-<slug>-stableNN` for each Stable line.
 Commit message: `<TICKET>: <what the docs now say>` (+ ` (Stable NN, Platform <version>)`).
 
 ## The PR
 
-One per target branch, `base` = that branch, **no reviewer, no assignee, not draft**, never merged here.
+One per target branch, `base` = that branch, **no reviewer, no assignee, not draft**, never merged here:
+`node "$VC_RUN" gh pr create --repo VirtoCommerce/vc-docs --base <base> --head <branch> --title "<title>"
+--body-file {WORK}/pr-<branch>.md`.
 
 Title: `<TICKET>: <change in the docs' words>` — Stable PRs add ` (Stable NN)`.
 

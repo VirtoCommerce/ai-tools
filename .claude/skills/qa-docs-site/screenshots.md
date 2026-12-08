@@ -24,14 +24,15 @@ Fails one ⇒ capture anew. Record the decision per frame in `docs-site.json`.
 ## 2. Capture
 
 - A Playwright lane per [`../../rules/vc-browser.md`](../../rules/vc-browser.md) (`playwright-edge` for the
-  back office by convention); one lane, never shared with a running agent.
+  back office, `playwright-chrome` for the storefront); one lane, never one a running agent holds — then
+  take another free lane.
 - A stand that runs **the released version** of the change (main: the newest; a Stable page: that
   line's stand, when one exists — otherwise main's frame if the screen is identical).
 - Viewport 1920×1080, browser zoom 100 %, the default theme and English UI.
 - Data: an account, user or entity named like real data (e.g. a "Mary Johnson" user, a "Store
   integration" key), created for the capture following [`../../rules/test-data.md`](../../rules/test-data.md)
-  (seed by `/qa-seed-data` when a whole set is needed) and deleted by id after the last frame. Write
-  the ids to `{WORK}/demo-data.json` until they are deleted.
+  (seed by `/qa-seed-data` when a whole set is needed). It carries no `AGENT-TEST-` prefix, so it is
+  tracked by id instead: the exception and its clean-up are the Demo data rule of [`SKILL.md`](SKILL.md) §Rules.
 - Capture the element or the blade group, not the whole desktop; crop to what the step talks about
   plus enough frame to find it.
 

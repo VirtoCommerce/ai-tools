@@ -7,8 +7,9 @@ disable-model-invocation: true
 
 # /qa-monthly-release-notes — the monthly release-notes post and its docs link
 
-The public release notes are a **forum post** on virtocommerce.org (category *Release Notes*), titled
-`Virto's Release Notes | <Month YYYY>`, published around the 1st for the month before. The docs site
+The public release notes are a **forum post** on virtocommerce.org (category *news digest*), titled
+`Virto's Release Notes | <Month YYYY>` by the month it is **published** in (around its 1st), and covering
+what was released since the previous post — the "November 2026" post went out on 2 November. The docs site
 links each post from a `release_notes` block. This skill does the two parts a machine can: it
 **drafts** the post, and after a person publishes it, it **adds the link** to the docs. It never posts on
 the forum.
@@ -24,20 +25,24 @@ steps ([`authoring-standard.md`](../../knowledge/agents/authoring-standard.md) �
 
 | Form | Does |
 |---|---|
-| `<YYYY-MM>` | draft the post for that month → `reports/ba/release-notes/<YYYY-MM>-forum-draft.md` |
+| `<YYYY-MM>` | draft the post titled with that month — the month it will be published in, not the month its releases came out → `reports/ba/release-notes/<YYYY-MM>-forum-draft.md` |
 | `<YYYY-MM> --since <date>` | same, with the window start given instead of derived |
 | `link <YYYY-MM> <forum-url>` | open the vc-docs PR that adds the published post to the four `release_notes` blocks |
 
 ## Draft
 
 1. **Window.** Start = the date of the newest entry in the `release_notes` block of `vc-docs`
-   `mkdocs.yml` on `main` (the previous post), unless `--since`; end = the last day of `<YYYY-MM>`.
-   Read the previous post itself (its forum URL from that entry) — it is the template for tone and
+   `mkdocs.yml` on `main` (the previous post), unless `--since`; end = the day of the run (what ships
+   after it belongs to the next post). That newest entry already titled `<Month YYYY>` of `<YYYY-MM>`, or
+   a later month ⇒ the post exists: stop and say so. Read the previous post itself (its forum URL from that entry) — it is the template for tone and
    order, and anything it already announced is not announced again.
 
-2. **Collect releases** in the window — GitHub `GET /repos/VirtoCommerce/{repo}/releases` with
-   `GIT_TOKEN` (`loadEnv()`), for `vc-platform`, every `vc-module-*`, `vc-frontend`, and the repos the
-   previous post had sections for. Keep: published (not draft, not pre-release) in the window. Drop
+2. **Collect releases** in the window, read through the bridge as in
+   [`../qa-docs-site/SKILL.md`](../qa-docs-site/SKILL.md) step 1 (GitHub): the repos from
+   `node "$VC_RUN" gh api "orgs/VirtoCommerce/repos?per_page=100&page=<n>"`, page by page until an empty
+   one, archived repos and forks skipped — `vc-platform`, every `vc-module-*`, `vc-frontend`, and the
+   repos the previous post had sections for; then per repo `repos/VirtoCommerce/<repo>/releases?per_page=100`
+   (the next page only while the last entry of a full page is still in the window). Keep: published (not draft, not pre-release) in the window. Drop
    what [`post-format.md`](post-format.md) §What is left out drops (version-alignment-only releases,
    dependency bumps, CI). A new Stable bundle in the window = a new versions page in vc-docs
    (`platform/user-guide/docs/versions/`) or a new `vc-modules` `bundles/vN`.
@@ -48,7 +53,8 @@ steps ([`authoring-standard.md`](../../knowledge/agents/authoring-standard.md) �
    - **Ask the base for this run's coordinates** — for each feature's route / GraphQL operation / page
      path: `mcp__kb__kb_ask` (CLI: `npm run kb -- ask "<coordinate> <question>"`). Record hit ids; close
      each list by its handle (`kb_show`/`kb_none`); a miss is not a blocker. Rule: `CLAUDE.md`
-     §Essential Rules → *Product context*.
+     §Essential Rules → *Product context*. The `kb` tools are deferred: load them first with `ToolSearch` →
+     `select:mcp__kb__kb_ask,mcp__kb__kb_show,mcp__kb__kb_none,mcp__kb__kb_capture,mcp__kb__kb_confirm,mcp__kb__kb_dispute`.
    - VirtoOZ and the docs site for the page each entry links to; an entry whose feature has no page yet
      says so in the draft's notes, and `/qa-docs-site <TICKET>` is the way to make one.
 
@@ -66,6 +72,7 @@ steps ([`authoring-standard.md`](../../knowledge/agents/authoring-standard.md) �
    `mcp__kb__kb_confirm`, contradicted ⇒ `kb_dispute`, base held nothing ⇒ `kb_capture` (CLI:
    `npm run kb -- capture`). Anchor = the route or request, never a label; contract:
    `.claude/knowledge/execution/kb-capture-contract.md`. Public base. List the ids in your output.
+   Never asked; a write that does not land is listed as its `⚠ kb` line (same file, §Not written).
 
 7. **Report**: the draft path, the window, the counts (releases read, kept, features), the open
    questions, and the next step for a person — review, publish on the forum, then
@@ -88,16 +95,18 @@ steps ([`authoring-standard.md`](../../knowledge/agents/authoring-standard.md) �
 
    Same indentation as the existing entries; preserve each file's BOM and line endings. An entry for
    that month already present ⇒ stop and report it.
-3. One commit `Links to the <Month YYYY> release notes`, branch `release-notes-<YYYY-MM>`, PR into
-   `main` through the Git Data API as in
-   [`../qa-docs-site/branches-and-prs.md`](../qa-docs-site/branches-and-prs.md) — no reviewer, never
-   merged here. Stable branches are not touched.
-4. Report the PR link.
+3. **Ask once**: show the person the diff of the files, then ask whether to open the PR; nothing is
+   committed or pushed before the yes, and a no or no answer stops here. Invoking `link` is not the
+   yes: it names the post, not this diff.
+4. One commit `Links to the <Month YYYY> release notes`, branch `release-notes-<YYYY-MM>`, PR into
+   `main`, made in a working copy of `vc-docs` and opened exactly as in
+   [`../qa-docs-site/branches-and-prs.md`](../qa-docs-site/branches-and-prs.md) §Making the commits and
+   §The PR — no reviewer, never merged here. Stable branches are not touched.
+5. Report the PR link.
 
 ## Rules
 
 - **The forum is a person's.** This skill never posts, edits or replies on virtocommerce.org.
-- **External writes are the one vc-docs PR** of `link`. No Jira comment, no merge.
-- **Nothing private in the draft** — it becomes a public post
-  ([`../qa-evidence/evidence-capture-policy.md`](../qa-evidence/evidence-capture-policy.md)).
+- **External writes are the one vc-docs PR** of `link`, after its step 3 yes. No Jira comment, no merge.
+- **Nothing private in the draft** — it becomes a public post (draft step 5 lists what to look for).
 - The draft is a report file under `reports/ba/release-notes/` ([`../../rules/reports.md`](../../rules/reports.md) §1).
