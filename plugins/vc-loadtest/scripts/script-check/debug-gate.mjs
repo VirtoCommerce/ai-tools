@@ -45,7 +45,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { harness, newRunId, outputRoot, pluginRoot, readJson, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
+import { harness, harnessBaseRef, newRunId, outputRoot, pluginRoot, readJson, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { checkBranchDiff } from "../lib/branch-rules.mjs";
 import { parseDumpLog, parseErrorLines } from "./dump.mjs";
 import { opsOfFiles } from "./fix.mjs";
@@ -447,7 +447,7 @@ function changedDocs(deps, changedOps, sha) {
 export function recomputeAt(deps, branch, head) {
   const f = deps.vcRun(["git-gh", "fetch", "origin", branch]);
   if (f.code !== 0) throw new Stop(`the branch moved to ${head}, and git-gh fetch origin ${branch} failed — fetch it and run gate again`);
-  const base = deps.git(["merge-base", "origin/main", head]);
+  const base = deps.git(["merge-base", `origin/${harnessBaseRef(deps.root)}`, head]);
   const diff = base.code === 0 ? deps.git(["diff", "--name-only", base.stdout.trim(), head]) : base;
   if (diff.code !== 0) throw new Stop(`the branch moved to ${head} and its diff could not be read (${(diff.stderr || "").trim()}) — ask a person whether to go on`, 3);
   const names = diff.stdout.split("\n").filter(Boolean);
@@ -498,7 +498,7 @@ function openPr(deps, s, att) {
   const existing = bridgeJson(deps, ["gh", "pr", "list", "-R", att.repo, "--head", s.branch, "--state", "open", "--json", "number,url"], "gh pr list") || [];
   if (existing.length) return { number: existing[0].number, url: existing[0].url, body: bodyRel, reused: true };
   const title = `loadtest-script ${s.sprint}: ${(s.changedOps || []).length} operation(s) brought up to date (debug run passed)`;
-  const r = deps.vcRun(["gh", "pr", "create", "-R", att.repo, "--head", s.branch, "--base", "main", "--title", title, "--body-file", bodyRel]);
+  const r = deps.vcRun(["gh", "pr", "create", "-R", att.repo, "--head", s.branch, "--base", harnessBaseRef(deps.root), "--title", title, "--body-file", bodyRel]);
   if (r.code !== 0) throw new Stop(`gh pr create failed: ${(r.stderr || "").trim().split("\n").pop()}`);
   const url = (r.stdout.match(/https:\/\/\S+\/pull\/\d+/) || [""])[0];
   const number = Number((url.match(/\/pull\/(\d+)/) || [])[1]);
@@ -601,10 +601,13 @@ export async function runMainSmoke({ once = false, fresh = false, sprint = null,
   if (s && s.phase === "waiting-for-pr" && !fresh && !otherSprint) throw new Stop(`a script PR (#${s.pr.number}) is waiting for its merge — run gate --resume first`, 3);
   if (finished || !s.mainSmoke) {
     assertSmokeProfile(deps.model());
-    const f = deps.vcRun(["git-gh", "fetch", "origin", "main"]);
-    if (f.code !== 0) throw new Stop(`git-gh fetch origin main failed: ${(f.stderr || "").trim().split("\n").pop()}`);
-    const sha = deps.git(["rev-parse", "origin/main"]).stdout.trim();
-    if (!/^[0-9a-f]{40}$/.test(sha)) throw new Stop("cannot read origin/main's sha in the harness clone");
+    // The script's base: main, or project-profile.json loadtest.baseRef in test mode (D-009). `--ref main` is what the
+    // dispatch tool maps to its pinned base, so the sha must be the base's head, not origin/main's.
+    const base = harnessBaseRef(deps.root);
+    const f = deps.vcRun(["git-gh", "fetch", "origin", base]);
+    if (f.code !== 0) throw new Stop(`git-gh fetch origin ${base} failed: ${(f.stderr || "").trim().split("\n").pop()}`);
+    const sha = deps.git(["rev-parse", `origin/${base}`]).stdout.trim();
+    if (!/^[0-9a-f]{40}$/.test(sha)) throw new Stop(`cannot read origin/${base}'s sha in the harness clone`);
     const rec = dispatchSmoke(deps, { ref: "main", sha });
     const checkId = newRunId("script", deps.now());
     s = updateState((st) => { st.script = { checkId, ...(sprint ? { sprint } : {}), phase: "main-smoke", mainSmoke: rec, startedAt: deps.now().toISOString() }; }, deps.root).script;

@@ -19,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { ALLOWED_PREFIXES, checkBranchDiff, SCRIPT_BRANCH_RE } from "../lib/branch-rules.mjs";
-import { harness, outputRoot, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
+import { harness, harnessBaseRef, outputRoot, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { requestClassFile } from "./dump.mjs";
 
 export const branchFor = (sprint) => `loadtest/script-${sprint}`;
@@ -153,11 +153,12 @@ export function prepareBranch(sprint, deps) {
   const current = must(deps.git(["rev-parse", "--abbrev-ref", "HEAD"]), "git rev-parse");
   const dirty = must(deps.git(["status", "--porcelain", "--untracked-files=no"]), "git status");
   if (dirty && current !== branch) throw new Stop(`the harness clone has uncommitted changes on ${current} — commit or stash them before /loadtest-script makes its branch`, 3);
-  const f = deps.vcRun(["git-gh", "fetch", "origin", "main"]);
-  if (f.code !== 0) throw new Stop(`git-gh fetch origin main failed: ${(f.stderr || "").trim().split("\n").pop()}`);
+  const base = harnessBaseRef(deps.root); // main, or loadtest.baseRef in test mode (D-009)
+  const f = deps.vcRun(["git-gh", "fetch", "origin", base]);
+  if (f.code !== 0) throw new Stop(`git-gh fetch origin ${base} failed: ${(f.stderr || "").trim().split("\n").pop()}`);
   if (current !== branch) {
     const exists = deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).code === 0;
-    must(deps.git(exists ? ["checkout", branch] : ["checkout", "-b", branch, "origin/main"]), `git checkout ${branch}`);
+    must(deps.git(exists ? ["checkout", branch] : ["checkout", "-b", branch, `origin/${base}`]), `git checkout ${branch}`);
   }
   return { branch, returnTo: current === branch ? null : current };
 }
@@ -167,11 +168,12 @@ export function commitAndPush(sprint, message, deps) {
   const branch = branchFor(sprint);
   must(deps.git(["add", "--", ...ALLOWED_PREFIXES]), "git add");
   // Since the merge-base, not two-dot against origin/main: what main gained after the branch is not the branch's.
-  const base = must(deps.git(["merge-base", "origin/main", "HEAD"]), "git merge-base origin/main HEAD");
+  const baseRef = `origin/${harnessBaseRef(deps.root)}`;
+  const base = must(deps.git(["merge-base", baseRef, "HEAD"]), `git merge-base ${baseRef} HEAD`);
   const names = must(deps.git(["diff", "--cached", "--name-only", base]), "git diff").split("\n").filter(Boolean);
   const refusal = checkBranchDiff(names);
   if (refusal) throw new Stop(`not pushed: ${refusal}`, 3);
-  if (!names.length) throw new Stop(`${branch} has no change against origin/main — nothing to push`, 3);
+  if (!names.length) throw new Stop(`${branch} has no change against ${baseRef} — nothing to push`, 3);
   if (deps.git(["diff", "--cached", "--quiet"]).code !== 0) must(deps.git(["commit", "-m", message]), "git commit");
   const p = deps.vcRun(["git-gh", "push", "origin", branch]);
   if (p.code !== 0) throw new Stop(`git-gh push origin ${branch} failed: ${(p.stderr || "").trim().split("\n").pop()}`);
