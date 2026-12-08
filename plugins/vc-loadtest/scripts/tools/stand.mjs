@@ -196,6 +196,9 @@ function busyRefusal(ctx) {
   return r;
 }
 /** A model whose groups contradict each other (stand-decision.mjs poolGroups) is a NO-GO before any stand call. */
+/** Orders of the creating group placed before model.json stand.ordersBaselineAt are the stand's zero point: never counted, never deleted. */
+const ordersSince = (model) => ({ since: model?.stand?.ordersBaselineAt || null });
+
 function modelRefusal(ctx) {
   const { errors } = poolGroups(ctx.model);
   return errors.length ? { status: "ok", decision: "NO-GO", reasons: [{ code: "MODEL_INVALID", message: `model.json: ${errors.join("; ")}`, fixable: false }] } : null;
@@ -253,7 +256,7 @@ export async function check(ctx) {
 
   // orders: the creating group has none, every reading account has one
   const creatorIds = [...pool.group(pool.creates).values()];
-  const creators = creatorIds.length ? await ctx.api.countOrders(env.storeId, creatorIds) : 0;
+  const creators = creatorIds.length ? await ctx.api.countOrders(env.storeId, creatorIds, ordersSince(m)) : 0;
   const readersMissing = [];
   for (const r of pool.readers) {
     const ids = pool.group(r);
@@ -315,7 +318,7 @@ export async function check(ctx) {
 
   const decision = decide({
     signIn: { admin: true, failedAccounts }, accounts: { missing },
-    orders: { creators, creatorGroup: pool.creates.name, readersMissing, readerGroup: pool.readers.map((r) => r.name).join("/") || "reading group" },
+    orders: { creators, since: ordersSince(m).since, creatorGroup: pool.creates.name, readersMissing, readerGroup: pool.readers.map((r) => r.name).join("/") || "reading group" },
     // A refused cleanup of this round still stands while its orders are on the stand.
     stock, index, restore, extra: [...goldenBlocked, ...(creators > 0 ? round.cleanupRefused || [] : [])],
   });
@@ -346,7 +349,7 @@ export async function sales(ctx) {
   if (invalid) return invalid;
   if (!(await signInAdmin(ctx))) return adminRefused(ctx);
   const pool = await poolUsers(ctx);
-  const orders = await ctx.api.listOrders(ctx.model.environment.storeId, [...pool.group(pool.creates).values()]);
+  const orders = await ctx.api.listOrders(ctx.model.environment.storeId, [...pool.group(pool.creates).values()], ordersSince(ctx.model));
   // Merged by order id, in the round and in the run folder's file: a repeat after a partial cleanup keeps the sales of
   // the orders already deleted.
   const perSku = updateRound(ctx, (r) => { mergeSales(r, orders); }).salesPerSku;
@@ -372,7 +375,7 @@ export async function cleanup(ctx) {
   const pool = await poolUsers(ctx);
   const creatorMap = pool.group(pool.creates);
   const creatorIds = new Map([...creatorMap].map(([n, id]) => [id, n]));
-  const orders = await ctx.api.listOrders(env.storeId, [...creatorMap.values()]);
+  const orders = await ctx.api.listOrders(env.storeId, [...creatorMap.values()], ordersSince(ctx.model));
   const round0 = readRound(ctx);
   const perm = cleanupPermission({
     model: ctx.model, environment: ctx.environment, orders, creatorIds,

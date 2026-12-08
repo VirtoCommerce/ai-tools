@@ -90,6 +90,8 @@ export function poolGroups(model) {
   const creates = creators[0] || null;
   const del = model?.stand?.deleteOrdersOf;
   if (creates && del && del !== creates.name) errors.push(`stand.deleteOrdersOf is ${del}, but the group that creates orders is ${creates.name}`);
+  const since = model?.stand?.ordersBaselineAt;
+  if (since != null && (typeof since !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(since) || Number.isNaN(Date.parse(since)))) errors.push(`stand.ordersBaselineAt is ${JSON.stringify(since)}, not an ISO time`);
   const keep = model?.stand?.keepOrdersOf;
   if (keep && !readers.some((g) => g.name === keep)) errors.push(`stand.keepOrdersOf is ${keep}, which is not a group whose orders are "reads"`);
   // A creating range that overlaps a reading range of the same accounts would put the reading group's orders in the
@@ -268,7 +270,7 @@ export function decide(o) {
   if (o.signIn?.failedAccounts?.length) reasons.push(reason("SIGN_IN_FAILED", `${o.signIn.failedAccounts.length} sampled test accounts cannot sign in (${o.signIn.failedAccounts.slice(0, 5).join(", ")}) — check the vc-secrets entry loadtest-account-password`, false));
   if (o.accounts?.missing?.length) reasons.push(reason("ACCOUNTS_MISSING", `${o.accounts.missing.length} edge accounts of the groups do not exist: ${o.accounts.missing.slice(0, 6).join(", ")}`, false));
   if (o.orders) {
-    if (o.orders.creators > 0) reasons.push(reason("ORDERS_LEFT", `${o.orders.creators} orders of ${o.orders.creatorGroup} left over from the previous run`, true));
+    if (o.orders.creators > 0) reasons.push(reason("ORDERS_LEFT", `${o.orders.creators} orders of ${o.orders.creatorGroup} left over from the previous run${o.orders.since ? ` (counted from stand.ordersBaselineAt ${o.orders.since})` : ""}`, true));
     if (o.orders.readersMissing?.length) reasons.push(reason("GROUP4_NO_ORDERS", `${o.orders.readersMissing.length} ${o.orders.readerGroup} accounts have no order (${o.orders.readersMissing.slice(0, 5).join(", ")}) — the reorder group would silently do nothing; the plugin does not create them`, false));
   }
   if (o.stock) {

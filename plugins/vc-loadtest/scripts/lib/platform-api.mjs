@@ -173,20 +173,22 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
      * UNCONFIRMED: responseGroup "WithItems" returns line items with productId + quantity (the order module's
      * CustomerOrderResponseGroup); without it the orders would come back with no items — cleanup refuses that (ORDER_ITEMS_MISSING)
      * rather than skip the stock wait and call an empty release complete.
+     * `since` (ISO time, model.json stand.ordersBaselineAt) keeps only orders created at or after it — criteria
+     * startDate, which the order search applies to CreatedDate (checked live 2026-12-08: 0 of 7079 after "now").
      */
-    async countOrders(storeId, customerIds) {
+    async countOrders(storeId, customerIds, { since = null } = {}) {
       let total = 0;
       for (const ids of chunks(customerIds, batch)) {
-        const { json } = await call({ method: "POST", path: "/api/order/customerOrders/search", json: { storeIds: [storeId], customerIds: ids, take: 0, skip: 0 } });
+        const { json } = await call({ method: "POST", path: "/api/order/customerOrders/search", json: { storeIds: [storeId], customerIds: ids, take: 0, skip: 0, ...(since ? { startDate: since } : {}) } });
         total += json?.totalCount ?? 0;
       }
       return total;
     },
-    async listOrders(storeId, customerIds) {
+    async listOrders(storeId, customerIds, { since = null } = {}) {
       const orders = [];
       for (const ids of chunks(customerIds, batch)) {
         for (let skip = 0; ; skip += pageSize) {
-          const { json } = await call({ method: "POST", path: "/api/order/customerOrders/search", json: { storeIds: [storeId], customerIds: ids, take: pageSize, skip, responseGroup: "WithItems" } });
+          const { json } = await call({ method: "POST", path: "/api/order/customerOrders/search", json: { storeIds: [storeId], customerIds: ids, take: pageSize, skip, responseGroup: "WithItems", ...(since ? { startDate: since } : {}) } });
           const page = json?.results ?? [];
           for (const o of page) {
             orders.push({
