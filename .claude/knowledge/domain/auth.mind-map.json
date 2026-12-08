@@ -7,8 +7,8 @@
   "amended": "2026-12-08",
   "metadata": {
     "scope": "Storefront and Admin sign-in (password, emailed code, MFA second factor, passkeys, external IdP, punchout as a method), organization resolution at sign-in, lockout, Admin entry restriction, API challenge, impersonation, managing one's own sign-in methods (passkey keys, password), sign-out and session termination, password reset, sign-in log. Registration, password policy and org membership mechanics are out, as in the domain map.",
-    "built_from": "auth.md rev 2 (§1-§6), BL-AUTH-001..017 (bl:extract --domain auth), suites 031/032/033/082/101/104/105 titles + References + Automation_Status, test models VCST-5748-2026-09-29 and VCST-6132-2026-10-20 Part 0, scripts/seed-data/auth/otp-signin-specs.mjs header, vc-module-mfa#1 / vc-module-otp#3 / vc-frontend#2570 as read for the domain map · UPDATE 2026-10-28 from auth.md rev 3 (Changed since rev 2, §1 links 1-9, §2, §3 D5-D25, §5 G10-G28), suites 110/111 Automated rows with their promoting runs (REG-2026-10-26-1422/1503/1652/1715/1726, all vcst), VCST-5904 round 1 verdict + round 2 checklist/summary + BUG VCST-6506, VCST-6121 vcptcore test-model.md (incl. 3x amendments) + exploratory/SBTM-VCST-6121-2026-10-28.md (run in progress) · UPDATE 2026-11-04 from auth.md rev 4 (Changed since rev 3, §1 links 10-13, §2, §3 D26-D36, §5 G29-G41), VCST-6597 description + comments 112561/112608/112620, vc-module-mfa#3 at 1a0f481 (README.md, MfaRequirementService.cs, MfaSelfService.cs), vc-frontend#2622 as read for the domain map; vcst runs MFA 3.1002.0-pr-3-1a0f with global MFA off and no store in AdminManaged/CustomerChoice, so every write path is UNVERIFIED · UPDATE 2026-12-02 for VCST-7072: auth.lockout.temporary.basic-auth from the ticket, vc-platform#3180, kb KB-4546D567 and suite 049 API-057 (REG-2026-12-02-1641-R4, vcptcore_qa1)",
-    "kb_read": "2026-10-21 - impersonate grant self/nested: miss; sign-out /connect/logout: hit KB-761B2013; plus the domain-map pass hits KB-06FE6C8D KB-08CC76A3 KB-3CBA0D5F KB-9AF5645D KB-0080ED6D KB-4E1FD1E8 KB-83483C4E KB-262ADDFB KB-8646A9CB KB-C196A782 KB-CC18E96D KB-3466E783 KB-1D5CC609 KB-D42D6CAA KB-6B10CB0E KB-A3E16349 KB-12E99BF8 KB-EF3CB7FB KB-7A4C260E KB-444EF3F4 KB-CA2AE929 KB-675F86C2 KB-9D80EE6B KB-33B89BDD · 2026-10-28 update: opened KB-7EFFA0AD KB-3BF84A5E KB-12E99BF8 KB-CD356AF4 KB-CA7DBAD0 KB-4E12E506 (verify reads, no capture — no live observation in this pass) · 2026-11-04 update: asked \"StoreMode AdminManaged CustomerChoice … mfaSettings\" (kb_none); the domain-map pass captured KB-621637B5 KB-69D90CC1 KB-985D3EED KB-C59DA55D and confirmed KB-12E99BF8 KB-2338B876 on vcst_qa",
+    "built_from": "auth.md rev 2 (§1-§6), BL-AUTH-001..017 (bl:extract --domain auth), suites 031/032/033/082/101/104/105 titles + References + Automation_Status, test models VCST-5748-2026-09-29 and VCST-6132-2026-10-20 Part 0, scripts/seed-data/auth/otp-signin-specs.mjs header, vc-module-mfa#1 / vc-module-otp#3 / vc-frontend#2570 as read for the domain map · UPDATE 2026-10-28 from auth.md rev 3 (Changed since rev 2, §1 links 1-9, §2, §3 D5-D25, §5 G10-G28), suites 110/111 Automated rows with their promoting runs (REG-2026-10-26-1422/1503/1652/1715/1726, all vcst), VCST-5904 round 1 verdict + round 2 checklist/summary + BUG VCST-6506, VCST-6121 vcptcore test-model.md (incl. 3x amendments) + exploratory/SBTM-VCST-6121-2026-10-28.md (run in progress) · UPDATE 2026-11-04 from auth.md rev 4 (Changed since rev 3, §1 links 10-13, §2, §3 D26-D36, §5 G29-G41), VCST-6597 description + comments 112561/112608/112620, vc-module-mfa#3 at 1a0f481 (README.md, MfaRequirementService.cs, MfaSelfService.cs), vc-frontend#2622 as read for the domain map; vcst runs MFA 3.1002.0-pr-3-1a0f with global MFA off and no store in AdminManaged/CustomerChoice, so every write path is UNVERIFIED · UPDATE 2026-11-29 from VCST-7080 (ACs AC-1..AC-8, vc-platform#3184 diff summary, test-strategy risks R1-R8, auth.md rev 4 §2 Permissions); nothing observed live · UPDATE 2026-12-01: OAuth-application nodes CONFIRMED from live evidence — /qa-test VCST-7080 on vcptcore (2026-11-29) and the promoting run REG-2026-12-01-2325 (PLAT-147..151, API-053 PASS) · UPDATE 2026-12-02 for VCST-7072: auth.lockout.temporary.basic-auth from the ticket, vc-platform#3180, kb KB-4546D567 and suite 049 API-057 (REG-2026-12-02-1641-R4, vcptcore_qa1)",
+    "kb_read": "2026-10-21 - impersonate grant self/nested: miss; sign-out /connect/logout: hit KB-761B2013; plus the domain-map pass hits KB-06FE6C8D KB-08CC76A3 KB-3CBA0D5F KB-9AF5645D KB-0080ED6D KB-4E1FD1E8 KB-83483C4E KB-262ADDFB KB-8646A9CB KB-C196A782 KB-CC18E96D KB-3466E783 KB-1D5CC609 KB-D42D6CAA KB-6B10CB0E KB-A3E16349 KB-12E99BF8 KB-EF3CB7FB KB-7A4C260E KB-444EF3F4 KB-CA2AE929 KB-675F86C2 KB-9D80EE6B KB-33B89BDD · 2026-10-28 update: opened KB-7EFFA0AD KB-3BF84A5E KB-12E99BF8 KB-CD356AF4 KB-CA7DBAD0 KB-4E12E506 (verify reads, no capture — no live observation in this pass) · 2026-11-04 update: asked \"StoreMode AdminManaged CustomerChoice … mfaSettings\" (kb_none); the domain-map pass captured KB-621637B5 KB-69D90CC1 KB-985D3EED KB-C59DA55D and confirmed KB-12E99BF8 KB-2338B876 on vcst_qa · 2026-11-29 update: asked \"POST /api/platform/oauthapps save rules\" and \"POST /connect/token client_credentials role claim\" (kb_none both; KB-7BA7FEC6 and KB-4E1FD1E8 listed, neither states the fact)",
     "not_modelled": "No auth data model exists yet, so requires/produces are omitted; the requirement ids are listed in the build result for /qa-test-data-model build. Suite 101 rows are Draft and decide sign-in-log details below the behaviour level; only rows that decide a node are stamped."
   },
   "nodes": [
@@ -5444,6 +5444,447 @@
         "data.auth.store.mfa-admin-managed",
         "data.auth.account.mfa-run-store-customer"
       ]
+    },
+    {
+      "id": "auth.oauthapp",
+      "type": "capability",
+      "name": "Managing OAuth applications in the back office",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "actors": [
+        "back-office user with oauth_applications permissions",
+        "administrator"
+      ],
+      "description": "Security > OAuth applications (Classic Manager and Admin Shell) over /api/platform/oauthapps: search, open the new-app template (GET oauthapps/new), save (POST oauthapps), delete. Saving an app with the client_credentials grant is reserved for administrators.",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080",
+          "note": "description and fix comment: the OAuth-apps permissions are not administrator rights unless the app has the client_credentials grant",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "DOC",
+          "ref": "vc-platform#3184 src/VirtoCommerce.Platform.Web/Controllers/Api/OAuthAppsController.cs",
+          "note": "SaveAsync, RequiresAdministrator hook",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 PLAT-147..151 + API-053 PASS",
+          "note": "promoting run, Platform 3.1106.0",
+          "date": "2026-12-01"
+        }
+      ],
+      "notes": "Not in the auth domain map at rev 4 beyond the permission list and the OAuth-for-agents boundary (domain-map:auth@rev4 §2 Permissions); integrates with: ucp — OAuth for agents (ucp.md). Nothing observed live."
+    },
+    {
+      "id": "auth.oauthapp.save",
+      "type": "behavior",
+      "name": "Saving an OAuth application is gated by permission and, for the client_credentials grant, by the Administrator role",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "actors": [
+        "back-office user with oauth_applications permissions",
+        "administrator"
+      ],
+      "description": "POST /api/platform/oauthapps (OAuthAppsController.SaveAsync): a new application needs platform:security:oauth_applications:create, an existing one oauth_applications:update; an application whose new or stored permissions include gt:client_credentials can be saved only by a caller in the Administrator role, else 403 with a SecurityResult message. The check runs after _rules.Normalize, so it sees normalised permissions.",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080 AC-1, AC-2, AC-4",
+          "note": "vc-platform#3184 merged, released in 3.1106.0",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "DOC",
+          "ref": "src/VirtoCommerce.Platform.Web/Controllers/Api/OAuthAppsController.cs:133,149,231",
+          "note": "create check :133, Administrator check :149, RequiresAdministrator :231 (PR diff summary in the context bundle)",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "BL",
+          "ref": "BL-AUTH-005",
+          "note": "missing permission -> 403",
+          "date": "2026-10-21"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 PLAT-147..151 + API-053 PASS",
+          "note": "promoting run, Platform 3.1106.0",
+          "date": "2026-12-01"
+        }
+      ],
+      "oracle_refs": [
+        "BL-AUTH-005"
+      ],
+      "notes": "Release note: scripts that create apps with only oauth_applications:update now need oauth_applications:create (VCST-7080 comment). Sibling path unchanged: GET oauthapps/new already required create."
+    },
+    {
+      "id": "auth.oauthapp.save.create-permission",
+      "type": "branch",
+      "name": "A new application is refused without oauth_applications:create, an existing one saves with update only",
+      "branch_kind": "permission",
+      "technique": "DT",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "rest"
+      ],
+      "oracle_refs": [
+        "BL-AUTH-005"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080 AC-2",
+          "note": "vc-platform#3184: tests Save_NewApp_WithoutCreatePermission_IsForbidden, Save_ExistingApp_WithUpdatePermissionOnly_IsSaved",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "DOC",
+          "ref": "src/VirtoCommerce.Platform.Web/Controllers/Api/OAuthAppsController.cs:133",
+          "note": "bare Forbid() without a SecurityResult body",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 PLAT-148 PASS",
+          "note": "VCST-7080 /qa-test run vcptcore A4 A5",
+          "date": "2026-12-01"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "VCST-7080 /qa-test run vcptcore A4 A5",
+          "note": "Platform 3.1106.0",
+          "date": "2026-11-29"
+        }
+      ],
+      "notes": "Hotspot: a blank ClientId counts as new (ClientId lookup), so update-only plus a blank id must be 403. This refusal is a bare 403, unlike the client_credentials refusal (message body)."
+    },
+    {
+      "id": "auth.oauthapp.save.client-credentials-non-admin",
+      "type": "branch",
+      "name": "A non-administrator cannot create, add the grant to, remove it from or edit an application with client_credentials",
+      "branch_kind": "permission",
+      "technique": "DT",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080 AC-1, AC-4",
+          "note": "vc-platform#3184: four Save_*ByNonAdministrator_IsForbidden tests (new, add grant, remove grant, edit existing)",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "DOC",
+          "ref": "src/VirtoCommerce.Platform.Web/Controllers/Api/OAuthAppsController.cs:149,231",
+          "note": "RequiresAdministrator keys on the gt:client_credentials string, stored or submitted",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 PLAT-147 PASS",
+          "note": "VCST-7080 /qa-test run vcptcore A1 A3 A9 A10 A12 A13 + 13 exploratory probes refused",
+          "date": "2026-12-01"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "VCST-7080 /qa-test run vcptcore A1 A3 A9 A10 A12 A13 + 13 exploratory probes refused",
+          "note": "Platform 3.1106.0",
+          "date": "2026-11-29"
+        }
+      ],
+      "notes": "Decision space: caller (update-only / create+update / all permissions without the role / IsAdministrator flag without the role / Administrator) x app state (new / stored cc / stored non-cc) x submitted grant (adds / removes / keeps / none). After every refusal the stored app must be unchanged."
+    },
+    {
+      "id": "auth.oauthapp.save.refusal-message",
+      "type": "branch",
+      "name": "The 403 carries the rule's message and both admin UIs show it",
+      "branch_kind": "integration",
+      "technique": "EP",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080 AC-5",
+          "note": "message: \"Only an administrator can save an application with the client credentials grant: its tokens act as an administrator.\"; the PR body says both admin UIs show it, no UI file changed and no test covers it",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 PLAT-151 PASS (Admin Shell toast)",
+          "note": "VCST-7080 /qa-test run vcptcore A17",
+          "date": "2026-12-01"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "VCST-7080 /qa-test run vcptcore A17",
+          "note": "Platform 3.1106.0",
+          "date": "2026-11-29"
+        }
+      ],
+      "notes": "Exact text is {SPEC} until seen on screen; the create-permission refusal has no message."
+    },
+    {
+      "id": "auth.oauthapp.save.administrator-saves",
+      "type": "branch",
+      "name": "An administrator can create and edit a client_credentials application, including one a non-administrator created",
+      "branch_kind": "happy",
+      "technique": "FLOW",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "rest"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080 AC-3, AC-7",
+          "note": "vc-platform#3184: Save_ClientCredentialsApp_ByAdministrator_IsSaved",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 API-053 PASS",
+          "note": "VCST-7080 /qa-test run vcptcore A2 A11",
+          "date": "2026-12-01"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "VCST-7080 /qa-test run vcptcore A2 A11",
+          "note": "Platform 3.1106.0",
+          "date": "2026-11-29"
+        }
+      ]
+    },
+    {
+      "id": "auth.oauthapp.save.user-sign-in-apps-non-admin",
+      "type": "branch",
+      "name": "A non-administrator can still manage AI-agent clients and confidential authorization-code apps",
+      "branch_kind": "happy",
+      "technique": "EP",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080 AC-6",
+          "note": "vc-platform#3184: Save_UserSignInApp_ByNonAdministratorWithPermissions_IsSaved",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 PLAT-149 PASS",
+          "note": "VCST-7080 /qa-test run vcptcore A7 A14",
+          "date": "2026-12-01"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "VCST-7080 /qa-test run vcptcore A7 A14",
+          "note": "Platform 3.1106.0",
+          "date": "2026-11-29"
+        }
+      ],
+      "notes": "AC-6: create, rename, delete a public auth-code + PKCE MCP-resource client; create a confidential auth-code app; read, search, open the new-app template. Delete is not gated by the grant. Integrates with: ucp — agent clients."
+    },
+    {
+      "id": "auth.oauthapp.save.administrator-by-role",
+      "type": "branch",
+      "name": "Who counts as administrator is role membership, not the IsAdministrator flag or a full permission set",
+      "branch_kind": "boundary",
+      "technique": "EG",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "rest"
+      ],
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "src/VirtoCommerce.Platform.Web/Controllers/Api/OAuthAppsController.cs:231",
+          "note": "check uses IsInRole(Administrator)",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "HYPOTHESIS",
+          "ref": "VCST-7080 R7 (test-strategy)",
+          "note": "IsAdministrator flag without the role: refused or accepted is stated by no source",
+          "date": "2026-11-29"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "VCST-7080 /qa-test run vcptcore X2: an IsAdministrator user with no roles gets role __administrator and may save client_credentials apps; operator confirmed this is the existing behaviour (2026-11-29)",
+          "note": "promoting run, Platform 3.1106.0",
+          "date": "2026-11-29"
+        }
+      ],
+      "notes": "A user holding every permission but not the role must be refused (hotspot :231). The flag-only cell is a charter, never PASS/FAIL."
+    },
+    {
+      "id": "auth.oauthapp.save.grant-via-defaults",
+      "type": "branch",
+      "name": "The client_credentials grant cannot reach an application through Normalize defaults unseen by the check",
+      "branch_kind": "boundary",
+      "technique": "EG",
+      "status": "CONFIRMED",
+      "maturity": "new",
+      "interfaces": [
+        "rest"
+      ],
+      "evidence": [
+        {
+          "class": "HYPOTHESIS",
+          "ref": "VCST-7080 hotspot OAuthAppsController.cs:149",
+          "note": "the gate runs after _rules.Normalize; an app naming no grant type gets platform defaults",
+          "date": "2026-11-29"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 PLAT-150 PASS",
+          "note": "VCST-7080 /qa-test run vcptcore A6",
+          "date": "2026-12-01"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "VCST-7080 /qa-test run vcptcore A6",
+          "note": "Platform 3.1106.0",
+          "date": "2026-11-29"
+        }
+      ]
+    },
+    {
+      "id": "auth.token.client-credentials",
+      "type": "behavior",
+      "name": "A client_credentials token carries the Administrator role",
+      "status": "CONFIRMED",
+      "interfaces": [
+        "rest"
+      ],
+      "actors": [
+        "integration (client application)"
+      ],
+      "description": "POST /connect/token grant_type=client_credentials: the token carries the Administrator role, as documented (\"all OAuth clients will have admin permissions\"). #3184 leaves the token unchanged; it governs who may save an application with this grant.",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "src/VirtoCommerce.Platform.Web/Controllers/Api/AuthorizationController.cs:1295",
+          "note": "comment: all clients act as administrator",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "DOC",
+          "ref": "docs/techniques/implementing-authorization-mechanism-using-jwt.md",
+          "note": "\"all OAuth clients will have admin permissions\" (page named by the VCST-7080 strategy; the PR also edited it)",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080 AC-3",
+          "note": "role grant kept so existing client_credentials integrations keep working",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 API-053 PASS",
+          "note": "promoting run, Platform 3.1106.0",
+          "date": "2026-12-01"
+        }
+      ],
+      "notes": "Self-registered clients (DCR / client ID metadata documents) are fixed to authorization_code + refresh_token and never get the grant (AC-8, unchanged by #3184, outside the strategy's scope). Related, tracked separately: PUT /api/platform/security/users (platform:security:update) does not restore IsAdministrator."
+    },
+    {
+      "id": "auth.token.client-credentials.admin-api",
+      "type": "branch",
+      "name": "The token acts as administrator on admin-only APIs",
+      "branch_kind": "happy",
+      "technique": "FLOW",
+      "status": "CONFIRMED",
+      "interfaces": [
+        "rest"
+      ],
+      "oracle_refs": [
+        "BL-AUTH-005"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080 AC-7",
+          "note": "an admin can create a cc app, get a token and call admin APIs",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "BL",
+          "ref": "BL-AUTH-005",
+          "note": "documented: all OAuth clients have admin permissions",
+          "date": "2026-10-21"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 API-053 PASS",
+          "note": "VCST-7080 /qa-test run vcptcore A2 A11",
+          "date": "2026-12-01"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "VCST-7080 /qa-test run vcptcore A2 A11",
+          "note": "Platform 3.1106.0",
+          "date": "2026-11-29"
+        }
+      ]
+    },
+    {
+      "id": "auth.token.client-credentials.refused-app",
+      "type": "branch",
+      "name": "No token can be issued for an application whose save was refused",
+      "branch_kind": "negative",
+      "technique": "FLOW",
+      "status": "CONFIRMED",
+      "interfaces": [
+        "rest"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7080 AC-1 + comment 113649",
+          "note": "author: after the 403 no token could be issued for the client id",
+          "date": "2026-11-28"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "REG-2026-12-01-2325 PLAT-147 PASS",
+          "note": "VCST-7080 /qa-test run vcptcore A1 A15",
+          "date": "2026-12-01"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "VCST-7080 /qa-test run vcptcore A1 A15",
+          "note": "Platform 3.1106.0",
+          "date": "2026-11-29"
+        }
+      ]
     }
   ],
   "edges": [
@@ -6641,6 +7082,77 @@
       "to": "auth.impersonate",
       "type": "depends_on",
       "note": "the impersonated session"
+    },
+    {
+      "from": "auth.access",
+      "to": "auth.oauthapp",
+      "type": "contains"
+    },
+    {
+      "from": "auth.oauthapp",
+      "to": "auth.oauthapp.save",
+      "type": "contains"
+    },
+    {
+      "from": "auth.oauthapp",
+      "to": "auth.token.client-credentials",
+      "type": "contains"
+    },
+    {
+      "from": "auth.oauthapp.save",
+      "to": "auth.oauthapp.save.create-permission",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.oauthapp.save",
+      "to": "auth.oauthapp.save.client-credentials-non-admin",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.oauthapp.save",
+      "to": "auth.oauthapp.save.refusal-message",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.oauthapp.save",
+      "to": "auth.oauthapp.save.administrator-saves",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.oauthapp.save",
+      "to": "auth.oauthapp.save.user-sign-in-apps-non-admin",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.oauthapp.save",
+      "to": "auth.oauthapp.save.administrator-by-role",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.oauthapp.save",
+      "to": "auth.oauthapp.save.grant-via-defaults",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.token.client-credentials",
+      "to": "auth.token.client-credentials.admin-api",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.token.client-credentials",
+      "to": "auth.token.client-credentials.refused-app",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.token.client-credentials",
+      "to": "auth.oauthapp.save",
+      "type": "affected_by",
+      "note": "the save rule decides who may give an app this grant"
+    },
+    {
+      "from": "auth.token.client-credentials.refused-app",
+      "to": "auth.oauthapp.save.client-credentials-non-admin",
+      "type": "depends_on"
     }
   ]
 }

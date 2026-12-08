@@ -3,8 +3,8 @@
   "_meta": {
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
-    "generated": "2026-12-03",
-    "totalSuites": 190,
+    "generated": "2026-12-08",
+    "totalSuites": 191,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
       "purchase-flow",
@@ -608,6 +608,27 @@
         "platform",
         "settings",
         "admin-shell",
+        "sprint"
+      ],
+      "envRiskGate": "staging",
+      "customerApplicability": "universal",
+      "clickDriven": true
+    },
+    {
+      "id": "020c",
+      "name": "Platform OAuth Applications",
+      "file": "regression/suites/Backend/platform/020c-platform-oauth-applications.csv",
+      "domain": "platform-config",
+      "layer": "backend",
+      "concern": "admin",
+      "priority": "P1",
+      "testCount": 5,
+      "estimatedMinutes": 5,
+      "agent": "qa-backend-expert",
+      "tags": [
+        "platform",
+        "oauth",
+        "security",
         "sprint"
       ],
       "envRiskGate": "staging",
@@ -1358,7 +1379,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P0",
-      "testCount": 59,
+      "testCount": 60,
       "estimatedMinutes": 23,
       "agent": "qa-backend-expert",
       "tags": [
@@ -4853,6 +4874,7 @@
       "include": [
         "020",
         "020b",
+        "020c",
         "021",
         "063",
         "101"
