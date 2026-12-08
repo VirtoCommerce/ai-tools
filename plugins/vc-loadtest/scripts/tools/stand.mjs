@@ -305,8 +305,13 @@ export async function check(ctx) {
     }
     const sum = sampled.length ? stockByProduct(await ctx.api.inventories(sampled.map((s) => s.id))) : {};
     // UNCONFIRMED: xAPI isInStock covers the store's warehouses, REST sums all of the product's — compared as in/out of stock.
-    const availabilityMismatch = sampled.filter((s) => s.isInStock !== ((sum[s.id] || 0) > 0)).map((s) => s.id);
-    index = { emptyKeywords, availabilityMismatch };
+    // A product that does not track inventory has no stock to compare: xAPI calls it in stock with availableQuantity 0
+    // and REST has no record (vcptcore-loadtest 2026-12-08, after a reindex) — left out, never a reason to reindex.
+    const differs = sampled.filter((s) => s.isInStock !== ((sum[s.id] || 0) > 0)).map((s) => s.id);
+    const tracked = differs.length ? await ctx.api.trackedAmong(differs) : new Set();
+    const availabilityMismatch = differs.filter((id) => tracked.has(id));
+    const mismatchDetail = availabilityMismatch.map((id) => { const s = sampled.find((x) => x.id === id); return { productId: id, xapiInStock: s.isInStock, xapiQuantity: s.availableQuantity, restStock: sum[id] || 0 }; });
+    index = { emptyKeywords, availabilityMismatch, mismatchDetail, untrackedSkipped: differs.filter((id) => !tracked.has(id)) };
   }
 
   // restore: the last one in this round finished cleanly
@@ -326,6 +331,7 @@ export async function check(ctx) {
     ...base, ...decision,
     platform: { version: sys.platformVersion, modules: sys.modules }, settings,
     deletions: [...round.deletions, ...(round.cleanupProgress ? [{ ...round.cleanupProgress.deletion, count: round.cleanupProgress.ids.length, interrupted: true }] : [])],
+    index,
     salesPerSku: round.salesPerSku, stockReturned: round.stockReturned || null, notes: round.notes,
     round: { startedAt: round.startedAt, cartsCleared: round.cartsCleared ?? null, restore: round.restore ?? null, restock: round.restock ?? null, reindex: round.reindex ?? (ctx.stateDir === defaultStateDir(ctx) ? null : readRound(ctx, defaultStateDir(ctx)).reindex ?? null) },
     counts: { ordersLeft: creators, readersMissing: readersMissing.length, stockEmpty: stock.empty.length, stockDrift: stock.drift?.length ?? null, stockLow: stock.low?.length ?? null, accountsSampleFailed: failedAccounts.length },

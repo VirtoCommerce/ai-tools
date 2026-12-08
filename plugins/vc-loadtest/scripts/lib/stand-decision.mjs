@@ -281,7 +281,7 @@ export function decide(o) {
   }
   if (o.index) {
     if (o.index.emptyKeywords?.length) reasons.push(reason("INDEX_NOT_READY", `the search returns no in-stock product for: ${o.index.emptyKeywords.join(", ")}`, true));
-    if (o.index.availabilityMismatch?.length) reasons.push(reason("INDEX_NOT_READY", `xAPI availability disagrees with REST stock for ${o.index.availabilityMismatch.length} sampled products`, true));
+    if (o.index.availabilityMismatch?.length) reasons.push(reason("INDEX_NOT_READY", `xAPI availability disagrees with REST stock for ${o.index.availabilityMismatch.length} sampled products (${o.index.availabilityMismatch.slice(0, 5).join(", ")})`, true));
   }
   if (o.restore && (o.restore.errors > 0 || o.restore.zipLeft)) reasons.push(reason("RESTORE_ERRORS", o.restore.errors > 0 ? `the last Inventory restore finished with ${o.restore.errors} errors` : "the last Inventory restore was not confirmed clean (its ZIP is still in backups/, or nothing could confirm it)", true));
   // fixable: a fresh `restore` replaces this round's restore record — only its own confirmation clears the reason.
