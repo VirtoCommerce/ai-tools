@@ -1,0 +1,150 @@
+{
+ "release": "sprint-26-24",
+ "ticket": "VCST-7097",
+ "baseline": "sprint-26-23",
+ "sprint": {
+  "label": "Sprint26-24",
+  "startDate": "2026-11-30",
+  "endDate": "2026-12-14",
+  "plan": "docs/Sprint plans/sprint-26-24-test-plan.md"
+ },
+ "env": {
+  "testEnv": "vcst",
+  "platform": "3.1111.0",
+  "theme": "2.64.0-alpha.2728",
+  "themeCommit": "01657d29",
+  "note": "Pinned 2026-12-09 after vc-deploy-dev#7245 settled (preflight: no drift). Theme = vc-frontend dev @ 01657d29. Six modules run Subscriptions PR builds: orders 3.1025.0-pr-516-4640, productsubscription 3.1000.0-pr-1-3aaa, xcart 3.1050.0-pr-152-7908, payment 3.1016.0-pr-81-7937, xorder 3.1020.0-pr-56-8568, authorizenetpayment 3.1006.0-pr-16-24cd"
+ },
+ "waves": [
+  {
+   "id": "W0",
+   "title": "Smoke gate",
+   "suites": [
+    "042"
+   ],
+   "personaSet": "S1",
+   "note": "Runs first and alone; a red W0 stops every wave. Seed the persona clones before it (npm run seed:wave-personas -- --fixtures)",
+   "subtask": "VCST-7255"
+  },
+  {
+   "id": "W1",
+   "title": "Security, sign-in & session",
+   "suites": [
+    "044",
+    "031",
+    "032",
+    "033"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S1",
+   "note": "Denials as divergent pairs. Dead session lands on Sign In (6741), no /403 loop without search-history access (7150), sign-up InvalidEmail message (7165), MFA status text (7102), account menu in the new header (6236), org switch then selected address (6525). MFA setting stays at its default: 111 is in WX",
+   "subtask": "VCST-7256"
+  },
+  {
+   "id": "W2",
+   "title": "Cart, checkout & payments",
+   "suites": [
+    "028",
+    "029",
+    "011",
+    "040a",
+    "040b",
+    "040c",
+    "041"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S2",
+   "note": "Pack-size multiples (6485) and the payment-module hardening of VCST-7207 / 7086 on every processor. Subscription lines in cart and checkout have no suite (§5.2)",
+   "subtask": "VCST-7257"
+  },
+  {
+   "id": "W3",
+   "title": "Orders & quotes",
+   "suites": [
+    "014",
+    "015"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S3",
+   "note": "Order status cannot be set from a guest order id (7107); a quote is approved only by its owner (7112) — each as a refused/accepted pair",
+   "subtask": "VCST-7258"
+  },
+  {
+   "id": "W4",
+   "title": "Catalog, search & product page",
+   "suites": [
+    "001",
+    "002",
+    "003",
+    "004",
+    "005",
+    "009"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S4",
+   "note": "Search, facets and listing after the Take=int.MaxValue removal (7158); VcVariantPicker cards on variations (7089); mobile menu link order (7176)",
+   "subtask": "VCST-7259"
+  },
+  {
+   "id": "W5",
+   "title": "Company, members, lists & storefront plugins",
+   "suites": [
+    "006",
+    "007",
+    "008",
+    "081",
+    "093b"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "note": "No personaSet: the organization domain and the Sales Rep hub plugin run on the originals. Share-list scope switcher (6118), VcTable sort direction in the address popup (6606), versioned plugin remoteEntry.js (6676)",
+   "subtask": "VCST-7260"
+  },
+  {
+   "id": "W6",
+   "title": "Header, footer, UI kit, a11y & i18n",
+   "suites": [
+    "045",
+    "046",
+    "048c",
+    "070",
+    "071"
+   ],
+   "dependsOn": [
+    "W0"
+   ],
+   "personaSet": "S5",
+   "note": "Bridge desktop header and footer (vc-frontend#2701, #2768), VcSwitch state (6684), tonal badges/chips (6583), presets moved into ui-kit (6881–6884, 6925)",
+   "subtask": "VCST-7261"
+  },
+  {
+   "id": "WX",
+   "title": "Exclusive window — MFA setting + env-wide cases",
+   "suites": [
+    "111"
+   ],
+   "dependsOn": [
+    "W1",
+    "W2",
+    "W3",
+    "W4",
+    "W5",
+    "W6"
+   ],
+   "exclusive": [
+    "111"
+   ],
+   "note": "Whole suite 111 (platform setting MultiFactorAuthentication; VCST-7102 MFA by default for new users, 6506 attempt limiter). Plus the 37 [EXCLUSIVE] cases the domain waves skip (regression:plan --exclusive over the W1–W6 suites). One owner, alone, every setting restored in Cleanup",
+   "subtask": "VCST-7262"
+  }
+ ]
+}

@@ -1,0 +1,230 @@
+{
+  "sprint": "Sprint26-24",
+  "startDate": "2026-11-30",
+  "endDate": "2026-12-14",
+  "doneCounts": {
+    "stories": 8,
+    "bugs": 34,
+    "tasks": 28,
+    "spikes": 0,
+    "total": 70
+  },
+  "testRelevantCount": 52,
+  "mergedFrontendPRs": 55,
+  "mergedModulePRs": 173,
+  "domains": [
+    {
+      "name": "Platform & REST API security",
+      "score": 25,
+      "level": "Critical"
+    },
+    {
+      "name": "Authentication, session & MFA",
+      "score": 25,
+      "level": "Critical"
+    },
+    {
+      "name": "Storefront authorization via xAPI",
+      "score": 20,
+      "level": "Critical"
+    },
+    {
+      "name": "Storefront shell — Bridge header & footer, UI kit, a11y",
+      "score": 20,
+      "level": "Critical"
+    },
+    {
+      "name": "Cart quantity rules & module search limits",
+      "score": 20,
+      "level": "Critical"
+    },
+    {
+      "name": "Product Subscriptions storefront",
+      "score": 20,
+      "level": "Critical"
+    },
+    {
+      "name": "Storefront plugins (Module Federation)",
+      "score": 12,
+      "level": "High"
+    },
+    {
+      "name": "vc-frontend-next",
+      "score": 9,
+      "level": "Medium"
+    }
+  ],
+  "suitesActivated": [
+    "001",
+    "002",
+    "003",
+    "004",
+    "005",
+    "006",
+    "007",
+    "008",
+    "009",
+    "011",
+    "014",
+    "015",
+    "028",
+    "029",
+    "031",
+    "032",
+    "033",
+    "040a",
+    "040b",
+    "040c",
+    "041",
+    "042",
+    "044",
+    "045",
+    "046",
+    "048c",
+    "070",
+    "071",
+    "081",
+    "093b",
+    "111",
+    "121",
+    "122",
+    "017",
+    "018",
+    "020",
+    "020b",
+    "020c",
+    "020d",
+    "026",
+    "027",
+    "034",
+    "049",
+    "050a",
+    "050b1",
+    "050b5",
+    "050c",
+    "050d",
+    "057",
+    "058",
+    "062",
+    "073",
+    "078",
+    "078b",
+    "078c",
+    "078d",
+    "095",
+    "101",
+    "105",
+    "110",
+    "110a"
+  ],
+  "newCasesEstimate": "86-112",
+  "exploratoryCharters": [
+    {
+      "id": "EXP-01",
+      "domain": "Platform & REST API security",
+      "signals": [
+        "C1",
+        "C2"
+      ],
+      "mission": "Discover other places where entity-derived text runs as a template or an endpoint leaks fields, beyond the three fixed surfaces (blade titles, customer name, SQL Queries aliases). SQL Queries has no suite (GAP-05); 020b and 049 assert only the known surfaces.",
+      "candidateScenarios": [
+        "Create a store, a role, a price list and an organization whose names hold a template probe with a visible arithmetic result; open every blade title, grid, widget and breadcrumb: an evaluated result is a defect (GAP-06)",
+        "A saved SQL report with a write statement, a duplicate name sent by POST and an alias probe, then the same report opened by a read-only user (GAP-05)",
+        "Anonymous and low-permission tokens against list and search endpoints next to the fixed member endpoint: compare returned fields with the fields the grid shows (GAP-06)"
+      ],
+      "technique": "Saboteur + Error guessing",
+      "lane": "playwright-edge",
+      "timeboxMin": 30
+    },
+    {
+      "id": "EXP-02",
+      "domain": "Product Subscriptions — storefront",
+      "signals": [
+        "C1",
+        "C2"
+      ],
+      "mission": "Discover what breaks when the reworked VcVariantPicker cards carry subscription plans: no subscription suite exists (GAP-23) and 009 and 045 see only variation cards. Scope is VCST-7090 and VCST-7089 only.",
+      "candidateScenarios": [
+        "On a product with variants and a plan, pick the variant, then the plan, then change the variant: plan stays, resets visibly or silently drops; add to cart and read the line (GAP-23)",
+        "Keyboard only and a screen-reader pass over the card group in light and dark and at a narrow width (GAP-23, GAP-19)",
+        "Guest, signed-in, and a store without subscriptions enabled: cards shown or hidden, no half-rendered plan area, no raw string keys in a non-English language (GAP-23)"
+      ],
+      "technique": "Feature-pair matrix + Boundary-of-features",
+      "lane": "playwright-chrome",
+      "timeboxMin": 30
+    },
+    {
+      "id": "EXP-03",
+      "domain": "Authentication — session, MFA, search history",
+      "signals": [
+        "C2",
+        "C3"
+      ],
+      "mission": "Discover seams between session death, the new MFA-by-default store setting, the wrong-code cap and the search-history 403 fix: 031, 032, 111, 110 and 110a each hold one link. MFA is env-wide: run only when no wave is active and restore the settings.",
+      "candidateScenarios": [
+        "A new user registers in a CustomerChoice store with the default on: code at first sign-in, turn MFA off in the profile, sign out, sign in again; then a user made before the change and a user of another store (GAP-13)",
+        "The session dies on the cart, a profile page and a page needing search history, as a user with and without that permission: always /sign-in, never /403, never a loop (GAP-17, GAP-18)",
+        "Three wrong codes then the right one, in two tabs at once: does the cap hold across tabs (GAP-13)"
+      ],
+      "technique": "State transition + Soap opera",
+      "lane": "playwright-firefox",
+      "timeboxMin": 30
+    },
+    {
+      "id": "EXP-04",
+      "domain": "Cart quantity rules & module search limits",
+      "signals": [
+        "C2",
+        "C3"
+      ],
+      "mission": "Discover what breaks where pack-size enforcement and the paged reads meet on the buy path: one ticket touched about a dozen modules; 028, 050b1, 003, 005 and 011 each assert one link. First check whether the stand sets a finite Crud:MaxResultWindow.",
+      "candidateScenarios": [
+        "A pack-of-6 product: type 7, paste 13, 0, -6 and a very large number in the cart field, the stepper, quick add on listing and PDP; reload, sign out, sign in (GAP-14)",
+        "A dictionary property with more values than one page: facets on listing and search, and the shipping and payment method lists at checkout: nothing missing, nothing twice at the page border (GAP-15)",
+        "A guest cart with an off-pack quantity merged on sign-in: what the merge stores (GAP-14)"
+      ],
+      "technique": "Boundary-of-features + BVA",
+      "lane": "playwright-chrome",
+      "timeboxMin": 30
+    },
+    {
+      "id": "EXP-05",
+      "domain": "Storefront shell — footer and UI kit",
+      "signals": [
+        "C2"
+      ],
+      "mission": "Discover what breaks where the rebuilt footer, VcSelect Select all, VcSortable, VcAlert and tonal badges meet across widths and in dark mode; 048c, 045 and 070 each see one component. The header is out (D3, charted 2026-12-08).",
+      "candidateScenarios": [
+        "The footer at 360, 768, 1024, 1280 and 1440 px, with a long group name, many links, whitelabel footer links and a non-English language: nothing clipped (GAP-21)",
+        "A members or lists page: Select all, load more, Select all again, deselect one, then keyboard only with a switch on the same page (GAP-19, GAP-20)",
+        "A page with an alert and tonal badges in light, dark and after a whitelabel preset change: read the text contrast (GAP-22)"
+      ],
+      "technique": "Feature-pair matrix + Galumphing",
+      "lane": "playwright-edge",
+      "timeboxMin": 30
+    }
+  ],
+  "criticalTickets": [
+    "VCST-7207",
+    "VCST-7116",
+    "VCST-7115",
+    "VCST-7106",
+    "VCST-7086",
+    "VCST-7072",
+    "VCST-7069",
+    "VCST-7048",
+    "VCST-7039",
+    "VCST-7112",
+    "VCST-7107",
+    "VCST-7102",
+    "VCST-6506",
+    "VCST-6741",
+    "VCST-7150",
+    "VCST-6485",
+    "VCST-7158",
+    "VCST-7090"
+  ],
+  "outOfScopeCount": 18,
+  "artifacts": "docs/Sprint plans/",
+  "release": "sprint-26-24"
+}
