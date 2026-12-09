@@ -45,7 +45,7 @@ two-role storefront case was inexpressible.
 
 | Tag | Action |
 |-----|--------|
-| `[PRE:DISPOSABLE_CUSTOMER:<kind>]` | Create a customer for THIS case only (`personal`, or `orgMember` in its own new organization) with `npm run td:customer -- create --kind <kind>`; delete it at Cleanup (`-- delete --email <email>`). Does not sign in. Use it instead of a shared account whenever the case does not depend on that account's data |
+| `[PRE:DISPOSABLE_CUSTOMER:<kind>]` | Create a customer for THIS case only (`personal`; `orgMember` in its own new organization, or joining an existing one with `--org`; `multiOrg`, one buyer in two new organizations) with `npm run td:customer -- create --kind <kind> [flags]` — flags after the kind in the tag go to the CLI (test-execution-preflight.md §DISPOSABLE_CUSTOMER); delete it at Cleanup (`-- delete --email <email>`). Does not sign in. Use it instead of a shared account whenever the case does not depend on that account's data |
 | `[PRE:SIGNOUT]` | Sign out via account-menu popup if currently signed in |
 | `[PRE:SIGNIN_AS:<alias>]` | Sign in as the user resolved from `<alias>` (e.g., `TECHFLOW_ADMIN`, `USER2`, `USER_DEFAULT`); sign out first if different user is active. The reserved alias `DISPOSABLE_CUSTOMER` is the account `[PRE:DISPOSABLE_CUSTOMER]` created |
 | `[PRE:SWITCH_ORG:<alias>]` | Switch to the org identified by `<alias>` via org-switcher UI; execute after sign-in |

@@ -1,0 +1,19 @@
+{
+  "//": "Static members every persona set's copy of an organization gets (npm run seed:wave-personas — scripts/seed-data/b2b/seed-wave-personas.mjs loadOrgMembers reads and checks this file). Keyed by the org ALIAS (test-data/aliases.json) of the ORIGINAL organization; a set copies it only when a listed account belongs to it. Each member is a full account in the copy: a contact (status Approved, so /company/members renders its name - a null status renders 'Invite sent', KB-D8FDFA6F), a security account (login agent-test-wave-<set>-member-<key>@test-agent.com, password DEFAULT_TEST_PASSWORD, recorded under that name) and an Approved OrganizationMembership with the role. Names are letters only (the storefront name pattern refuses a digit, KB-7339F16F). Divergence the roster cases need (SECOND RULE; checked by loadOrgMembers before any write): keys unique across orgs; within an org no two members share the 3-letter prefix of a first or last name, and no such prefix occurs in another member's name or login, so a 3-letter search narrows to one row. After seeding, the seeder reads each copy's live roster and says whether it holds an employee AND a maintainer (the cloned admin counts) and whether a member's prefix clashes with a row it did not create. Never a blocked or locked member: a block is a state a case creates and undoes itself (FIFTH RULE). --teardown removes exactly these logins.",
+  "orgs": {
+    "ORG_TECHFLOW": [
+      { "key": "priya", "firstName": "Priya", "lastName": "Okafor", "role": "Organization employee" },
+      { "key": "marcus", "firstName": "Marcus", "lastName": "Lindqvist", "role": "Organization employee" },
+      { "key": "yuki", "firstName": "Yuki", "lastName": "Fernandez", "role": "Organization maintainer" },
+      { "key": "olga", "firstName": "Olga", "lastName": "Hartmann", "role": "Organization employee" },
+      { "key": "rafael", "firstName": "Rafael", "lastName": "Ubaldi", "role": "Organization employee" }
+    ],
+    "ORG_BUILDRIGHT": [
+      { "key": "nadia", "firstName": "Nadia", "lastName": "Petrova", "role": "Organization employee" },
+      { "key": "tobias", "firstName": "Tobias", "lastName": "Quinlan", "role": "Organization employee" }
+    ],
+    "ORG_ACME": [
+      { "key": "mike", "firstName": "Mike", "lastName": "Delgado", "role": "Organization employee" }
+    ]
+  }
+}
