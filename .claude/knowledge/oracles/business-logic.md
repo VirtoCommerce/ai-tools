@@ -1977,7 +1977,6 @@ Transport-layer invariants for the xAPI GraphQL endpoint at `{BACK_URL}/graphql`
 - **Agents:** qa-frontend-expert, qa-backend-expert
 - **Source:** suite 040b PAY-AN-014 (+ deprecated 004/005 admin transaction-record shape); VCST-5162; backend transaction-record change (Status=short enum, ResponseCode=TransactionResponseCode). See BL-ORD-006 (payment state machine).
 - **Trust:** INFERRED
-- **Lifecycle:** SUSPECT — [case] SMK-034 failed in REG-2026-12-09-W0-1809
 
 ### BL-PAY-004: AllowCartPayment renders the card form inline on /cart in single-step checkout only; multistep checkout redirects to the payment page `[P0-revenue]`
 - **Rule:** When a payment method has `allowCartPayment=true`, its card form renders inline on `/cart` (no redirect to `/checkout/payment`) **in single-step checkout only**, and initialization uses the cart-context mutation `initializeCartPayment` (not `initializePayment`). The shared cart payment processor is registered only after a successful init and only while the component is mounted, and `finalizePayment` runs it only when the selected method's `allowCartPayment === true`. Switching to a non-cart-payment method must not charge the card. **In multistep checkout (`checkout_multistep_enabled=true`) the inline-on-`/cart` form does NOT apply: selecting an `allowCartPayment` method must route the flow to the dedicated payment page (`/checkout/payment`) for card entry, and "Place order" on Review must stay reachable — it must never be blocked by a cart-inline processor state that does not exist on the multistep path.** **Both modes describe AUTHENTICATED sessions.** For a guest neither payment surface is presented: the cart-inline form does not render and no `/checkout/payment` redirect is scheduled either — the guest places an unpaid `Payment required` order and settles payment afterwards. The absence of both surfaces for a guest is by design, not a leak or a missing redirect. The GA4 `purchase` event fires exactly once (from `useCheckout`, not the payment component).
@@ -2903,7 +2902,7 @@ ticket or a docs page disputes (`status`).
 | UI Display & Layout Stability | BL-UI-001–007 | 7 | 0 | 2 | 5 | 5 | 5 |
 | GraphQL xAPI Contract | BL-GQL-001–005 | 5 | 2 | 2 | 1 | 3 | 5 |
 | Loyalty & Mixed Cart | BL-LOY-001–020 | 19 | 10 | 7 | 2 | 10 | 0 |
-| Payment Processors | BL-PAY-001–005 | 4 | 4 | 0 | 0 | 3 | 1 |
+| Payment Processors | BL-PAY-001–005 | 4 | 4 | 0 | 0 | 3 | 0 |
 | White Labeling | BL-WL-001–006 | 6 | 0 | 2 | 4 | 4 | 1 |
 | Sales Rep | BL-SR-001–032 | 32 | 3 | 18 | 11 | 6 | 11 |
 | Accessibility | BL-A11Y-001–004 | 4 | 0 | 4 | 0 | 4 | 4 |
@@ -2916,4 +2915,4 @@ ticket or a docs page disputes (`status`).
 | Returns | — | 0 | 0 | 0 | 0 | 0 | 0 |
 | Punchout | BL-PUNCHOUT-001–009 | 9 | 5 | 3 | 1 | 9 | 0 |
 | Site Builder | BL-SB-001–006 | 6 | 3 | 3 | 0 | 6 | 1 |
-| **Total** | | **258** | **82** | **137** | **39** | **150** | **90** |
+| **Total** | | **258** | **82** | **137** | **39** | **150** | **89** |
