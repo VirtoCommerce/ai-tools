@@ -12,8 +12,8 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W1 | Security, sign-in & session | Elena Mutykova | TRIAGED | 123 | 123 | 68 | 7 | 24 | 0 | 55 | REG-2026-12-09-W1-1839 |
 | W2 | Cart, checkout & payments | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W4 | Catalog, search & product page | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W5 | Company, members, lists & storefront plugins | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
+| W4 | Catalog, search & product page | Elena Mutykova | CLAIMED | — | — | — | — | — | — | 0 | — |
+| W5 | Company, members, lists & storefront plugins | Elena Mutykova | CLAIMED | — | — | — | — | — | — | 0 | — |
 | W6 | Header, footer, UI kit, a11y & i18n | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | WX | Exclusive window — MFA setting + env-wide cases | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 
