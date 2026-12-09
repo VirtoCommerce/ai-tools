@@ -29,8 +29,8 @@
  *
  * Repos come from `config/module-repo-map.json` (the same map `bundle:check` uses), read next to this script —
  * it is the script's own data. The project (env files, the suite manifest) is QA_RUN_HOME, else the working
- * directory, as in `release:status`. Token: GIT_TOKEN / GITHUB_TOKEN (scripts/lib/github-token.ts); without one
- * GitHub allows 60 calls an hour, which a full diff exceeds.
+ * directory, as in `release:status`. GitHub reads go through vc-secrets ($VC_RUN); without the bridge, GIT_TOKEN /
+ * GITHUB_TOKEN (scripts/lib/github-token.ts); without either GitHub allows 60 calls an hour, which a full diff exceeds.
  *
  * Exit codes: 0 diff produced · 1 bad usage · 2 a bundle could not be read, or GitHub's rate limit ran out. Any
  * other refusal of one compare (a 403 on a private repo, a missing tag) makes that component UNRESOLVED.
@@ -42,6 +42,7 @@ import "../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lo
 import { firefoxClickOk, loadManifest, MANIFEST_PATH } from "../../ci/lib/suite-manifest.js";
 import { selectSuites } from "../lib/suite-selection.js";
 import { loadGithubToken } from "../lib/github-token.js";
+import { ghJson, setToken } from "../deploy/lib/github.ts";
 import { CONCURRENCY, selectableSuites, suiteReposOf } from "./select-suites.js";
 
 const OWNER = "VirtoCommerce";
@@ -107,28 +108,27 @@ function parseArgs(argv: readonly string[]): Args {
 }
 
 // config.js is not imported: its validator exits on test-only variables this script does not need.
-const TOKEN = loadGithubToken(PROJECT_ROOT);
-function headers(accept = "application/vnd.github+json"): Record<string, string> {
-  const h: Record<string, string> = { Accept: accept, "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "vc-release-diff" };
-  if (TOKEN) h.Authorization = `Bearer ${TOKEN}`;
-  return h;
-}
+// GitHub reads: scripts/deploy/lib/github.ts — vc-secrets via $VC_RUN, else this token from the env.
+setToken(loadGithubToken(PROJECT_ROOT));
 
 async function getJson(url: string): Promise<{ status: number; body: any }> {
-  const res = await fetch(url, { headers: headers() });
-  // Only an exhausted rate limit stops the whole diff — every later call would fail the same way. Any other 403
-  // (a private repo, a token without access) is about ONE repo and comes back as that component's UNRESOLVED.
-  if (res.status === 429 || (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0")) {
-    throw new Error(`GitHub refused (HTTP ${res.status}, remaining=${res.headers.get("x-ratelimit-remaining")})${TOKEN ? "" : " — set GIT_TOKEN in .env.local"}`);
+  try {
+    const body = await ghJson(url);
+    return { status: body === null ? 404 : 200, body };
+  } catch (e: any) {
+    const msg = String(e?.message ?? e);
+    // Only an exhausted rate limit stops the whole diff — every later call would fail the same way. Any other
+    // refusal (a private repo, a token without access) is about ONE repo and comes back as that component's UNRESOLVED.
+    if (/rate.?limit|HTTP 429/i.test(msg)) throw new Error(`GitHub refused: ${msg}`);
+    return { status: Number(/(?:HTTP|error) (\d{3})/.exec(msg)?.[1] ?? 0), body: null };
   }
-  return { status: res.status, body: res.status === 200 ? await res.json() : null };
 }
 
 async function readBundle(folder: string, ref: string): Promise<any> {
   const url = `https://api.github.com/repos/${OWNER}/${BUNDLE_REPO}/contents/bundles/${folder}/package.json?ref=${encodeURIComponent(ref)}`;
-  const res = await fetch(url, { headers: headers("application/vnd.github.raw") });
-  if (res.status !== 200) throw new Error(`bundles/${folder}/package.json @ ${ref}: HTTP ${res.status}`);
-  return JSON.parse(await res.text());
+  const { status, body } = await getJson(url);
+  if (status !== 200 || typeof body?.content !== "string") throw new Error(`bundles/${folder}/package.json @ ${ref}: HTTP ${status}`);
+  return JSON.parse(Buffer.from(body.content, "base64").toString("utf8"));
 }
 
 interface RepoMap { platformRepo: string; themeRepo: string; modules: Record<string, string> }

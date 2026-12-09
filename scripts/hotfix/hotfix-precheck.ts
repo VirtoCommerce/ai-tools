@@ -37,8 +37,9 @@
  *   1  at least one gate is blocked (PR open / not released / no support branch / not in bundle)
  *   2  tool error: task/repo unresolved, GitHub auth/rate-limit failure
  *
- * Auth: reads GIT_TOKEN (fallback GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) from the process env, then
- * .env.local, then .env.defaults (first found wins).
+ * Auth: GitHub and Jira reads go through vc-secrets ($VC_RUN — the PAT never enters this process); without the
+ * bridge, or when a call through it fails, GIT_TOKEN (fallback GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) and
+ * JIRA_EMAIL + JIRA_API_TOKEN from the process env, then .env.local, then .env.defaults (first found wins).
  */
 
 import "../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lose its tail to process.exit()
@@ -46,6 +47,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { applyOperatorSecrets } from '../lib/github-token.js';
+import { ghJson as ghRead, getToken, hasBridge, setToken } from '../deploy/lib/github.ts';
+import { jiraGet, canReadJira } from '../deploy/lib/jira.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
@@ -53,8 +56,6 @@ const OWNER = 'VirtoCommerce';
 const MAX_PATCH_PROBE = 40;
 const MAX_RELEASES_SCAN = 20; // how many recent releases to scan for "fix already shipped"
 const BUNDLES_BASE = `https://github.com/VirtoCommerce/vc-modules/blob/${process.env.BUNDLE_REF || 'master'}/bundles`;
-// Read at use, not at import: loadToken() fills JIRA_BASE_URL from .env.local after the module has loaded.
-const jiraBase = () => (process.env.JIRA_BASE_URL || 'https://virtocommerce.atlassian.net').replace(/\/$/, '');
 // A fixable / hotfixable product repo: a module (incl. x-api split), the platform, or the theme.
 const PRODUCT_REPO_RE = /^vc-module(-x)?-[a-z0-9.-]+$/i;
 const isProductRepo = (n: string) => n === 'vc-platform' || n === 'vc-frontend' || PRODUCT_REPO_RE.test(n);
@@ -107,16 +108,6 @@ function loadToken(): string | undefined {
   applyOperatorSecrets(REPO_ROOT, ["GIT_TOKEN", "GITHUB_TOKEN", "GITHUB_PERSONAL_ACCESS_TOKEN", "JIRA_EMAIL", "JIRA_API_TOKEN", "JIRA_BASE_URL"], null); // no _<ENV> pin: the session's env is not the stand a hotfix delivers to
   return process.env.GIT_TOKEN || process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN;
 }
-let TOKEN: string | undefined;
-function ghHeaders(): Record<string, string> {
-  const h: Record<string, string> = {
-    Accept: 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'vc-hotfix-precheck',
-  };
-  if (TOKEN) h.Authorization = `Bearer ${TOKEN}`;
-  return h;
-}
 
 // ── version parsing ──────────────────────────────────────────────────────────
 function parseSemVer(v: string): SemVer | null {
@@ -127,28 +118,11 @@ const lineOf = (s: SemVer) => `${s.major}.${s.minor}`;
 const tagOf = (s: SemVer, patch: number) => `${s.major}.${s.minor}.${patch}`;
 
 // ── GitHub API ───────────────────────────────────────────────────────────────
-/** A rate limit is not "absent" — reading it as absent turns every check that follows into a silent pass. */
-function throwIfRateLimited(res: Response, what: string): void {
-  if (res.status !== 403 && res.status !== 429) return;
-  const remaining = res.headers.get('x-ratelimit-remaining');
-  throw new Error(
-    `GitHub rate-limited (HTTP ${res.status}, remaining=${remaining}) reading ${what}. ` +
-      (TOKEN ? 'Wait for reset.' : 'Set GIT_TOKEN in .env.local to raise the limit to 5000/h.')
-  );
-}
-async function ghJson(url: string): Promise<any | null> {
-  const res = await fetch(url, { headers: ghHeaders() });
-  if (res.status === 404) return null;
-  throwIfRateLimited(res, url);
-  if (!res.ok) throw new Error(`GitHub API error ${res.status} for ${url}`);
-  return res.json();
-}
+// Reads go through scripts/deploy/lib/github.ts: vc-secrets via $VC_RUN, else the env token (null on 404;
+// a rate limit or any other error throws — never read as "absent").
+const ghJson = (url: string): Promise<any | null> => ghRead(url);
 async function refExists(repo: string, type: 'tags' | 'heads', name: string): Promise<boolean> {
-  const res = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/git/ref/${type}/${encodeURIComponent(name)}`, { headers: ghHeaders() });
-  if (res.status === 200) return true;
-  if (res.status === 404) return false;
-  if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate-limited (HTTP ${res.status})`);
-  throw new Error(`GitHub API error ${res.status} for ${type}/${name} in ${repo}`);
+  return (await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/git/ref/${type}/${encodeURIComponent(name)}`)) !== null;
 }
 const tagExists = (repo: string, tag: string) => refExists(repo, 'tags', tag);
 const branchExists = (repo: string, br: string) => refExists(repo, 'heads', br);
@@ -240,11 +214,7 @@ function analyzeFixShape(files: { path: string; status: string; prev?: string; p
 }
 /** True if a path exists on the given ref (branch/tag). */
 async function pathExistsOnRef(repo: string, path: string, ref: string): Promise<boolean> {
-  const res = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, { headers: ghHeaders() });
-  if (res.status === 200) return true;
-  if (res.status === 404) return false;
-  if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate-limited (HTTP ${res.status})`);
-  return false;
+  return (await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`)) !== null;
 }
 /** Code-level applicability signal (no clone): every file the fix MODIFIES/REMOVES/RENAMES must
  * exist on the support branch, else the line diverged there and the cherry-pick will likely
@@ -258,9 +228,8 @@ async function codeApplyCheck(repo: string, files: { path: string; status: strin
 
 /** Read a file's raw text on a ref, or null if absent. */
 async function rawFile(repo: string, path: string, ref: string): Promise<string | null> {
-  const res = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`, { headers: { ...ghHeaders(), Accept: 'application/vnd.github.raw' } });
-  throwIfRateLimited(res, `${path}@${ref}`);
-  return res.status === 200 ? res.text() : null;
+  const j = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`);
+  return typeof j?.content === 'string' ? Buffer.from(j.content, 'base64').toString('utf8') : null;
 }
 /** Locate the module's manifest (prefer src/**.Web/module.manifest, skip samples/tests). */
 async function findManifestPath(repo: string, ref: string): Promise<string | null> {
@@ -450,15 +419,12 @@ async function resolvePrsForTask(task: string): Promise<PrInfo[]> {
 }
 
 /** FALLBACK only: when no PR references the task on GitHub, parse the PR link out of the JIRA
- * issue description. Needs JIRA_EMAIL + JIRA_API_TOKEN in .env.local; returns null (with a hint)
- * if they're absent. */
+ * issue description (vc-secrets via $VC_RUN, else JIRA_EMAIL + JIRA_API_TOKEN); null (with a hint) without one. */
 async function prFromJiraDescription(task: string): Promise<{ repo: string; number: number } | null> {
-  const email = process.env.JIRA_EMAIL, token = process.env.JIRA_API_TOKEN;
-  if (!email || !token) { console.error(`[hotfix-precheck] no GitHub PR found for ${task}; JIRA description fallback needs JIRA_EMAIL + JIRA_API_TOKEN in .env.local`); return null; }
-  const auth = Buffer.from(`${email}:${token}`).toString('base64');
-  const res = await fetch(`${jiraBase()}/rest/api/3/issue/${encodeURIComponent(task)}?fields=description`, { headers: { Authorization: `Basic ${auth}`, Accept: 'application/json', 'User-Agent': 'vc-hotfix-precheck' } });
-  if (!res.ok) { console.error(`[hotfix-precheck] JIRA fetch for ${task} failed (HTTP ${res.status})`); return null; }
-  const j = await res.json();
+  if (!canReadJira()) { console.error(`[hotfix-precheck] no GitHub PR found for ${task}; JIRA description fallback needs the Jira token in vc-secrets (/project-init) or JIRA_EMAIL + JIRA_API_TOKEN in .env.local`); return null; }
+  let j: any;
+  try { j = await jiraGet(`/rest/api/3/issue/${encodeURIComponent(task)}?fields=description`); }
+  catch (e: any) { console.error(`[hotfix-precheck] JIRA fetch for ${task} failed (${String(e?.message ?? e).slice(0, 200)})`); return null; }
   // description is ADF (JSON) — the PR href lives in a link mark; stringify + regex finds it.
   const blob = JSON.stringify(j?.fields?.description ?? '');
   const m = /github\.com\/[^/"\\]+\/([a-z0-9._-]+)\/pull\/(\d+)/i.exec(blob);
@@ -490,7 +456,9 @@ function bundleUrlOf(name: string): string {
   return /^https?:\/\//i.test(name) ? name : `${BUNDLES_BASE}/${name.replace(/^\/+|\/+$/g, '')}/package.json`;
 }
 async function fetchBundle(url: string): Promise<any> {
-  const res = await fetch(toRawUrl(url), { headers: { 'User-Agent': 'vc-hotfix-precheck', ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}) } });
+  // vc-modules is public: read it anonymously — a stale env token turns a public file into a 404.
+  let res = await fetch(toRawUrl(url), { headers: { 'User-Agent': 'vc-hotfix-precheck' } });
+  if (res.status === 404 && getToken()) res = await fetch(toRawUrl(url), { headers: { 'User-Agent': 'vc-hotfix-precheck', Authorization: `Bearer ${getToken()}` } });
   if (!res.ok) throw new Error(`HTTP ${res.status} fetching bundle ${url}`);
   return res.json();
 }
@@ -551,8 +519,8 @@ async function main() {
   // --bundles is OPTIONAL: omitted → run the gate phase only (PR → merged → released) and stop,
   // so the orchestrator can ASK which bundles are the latest stable before the per-bundle analysis.
 
-  TOKEN = loadToken();
-  if (!asJson) console.error(`[hotfix-precheck] auth: ${TOKEN ? 'GIT_TOKEN found' : 'NONE (60 req/h — set GIT_TOKEN in .env.local)'}`);
+  setToken(loadToken());
+  if (!asJson) console.error(`[hotfix-precheck] auth: ${hasBridge() ? 'vc-secrets via $VC_RUN' : getToken() ? 'GIT_TOKEN (env)' : 'NONE (60 req/h — store the GitHub PAT in vc-secrets with /project-init, or set GIT_TOKEN in .env.local)'}`);
   const map = loadRepoMap();
 
   // ── 1. task → PR → repo + fix commit ──
