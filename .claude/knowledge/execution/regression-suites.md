@@ -159,6 +159,22 @@ The measured losses behind every line above:
 [`docs/decisions/regression-history.md`](../../../docs/decisions/regression-history.md)
 §Shared-tree losses.
 
+## Stale notes (`STALE-*`)
+
+A case collects notes — "known bug", "FAILS until VCST-1234 is fixed", `[EXCLUSIVE:appsettings X=true — a deploy and a restart]` — that nobody re-reads once the bug is fixed or the setting is deployed. `scripts/test-cases/stale-notes.ts` checks them; the offline half runs inside `npm run suites:lint` (so on every PR), the full run is `npm run suites:stale-notes`.
+
+| Rule | Flags | Needs |
+|---|---|---|
+| `STALE-A1` | a note saying a defect is open whose nearest `VCST-` key is Done / Cancelled in Jira (a release or epic key is ignored) | Jira credentials |
+| `STALE-A2` | a note saying a defect is open with no `VCST-` key in its cell | nothing |
+| `STALE-B1` | `[EXCLUSIVE:appsettings <Setting> …]` for a setting `config/suite-requirements.json` already declares as a `deployConfig` of that suite — the pre-flight owns that check | nothing |
+| `STALE-B2` | a B1 whose requirement the default stand's vc-deploy-dev manifest already meets (reuses `readDeployYml` / `meets` of `scripts/regression/requirements.ts`) | GitHub token |
+
+- **Ratchet, not a fix:** `scripts/test-cases/.stale-notes-baseline.json` lists what existed when the rule landed. Only a NEW finding fails; the file only shrinks (`npm run suites:stale-notes -- --update-baseline` drops entries that are gone and never adds one; `--init` refuses to overwrite). The key is `<caseId>|<rule>[:<ticket|setting>]`, so a second note on an already-listed case is not seen — the first fix on a case clears its entry.
+- **Fixing a hit is a case edit** (one author per suite CSV): re-check the claim against the build, then delete the note, restate it without the ticket, or add the key. Never add the finding to the baseline.
+- **Without credentials the live rules are skipped with a line saying so** and their baseline entries are neither judged nor called gone; the offline rules always run. `--offline` skips the live ones on purpose.
+- **Precision over recall.** A note is a handful of phrases that assert "this is open" (`known bug`, `currently fails`, `EXPECTED TO FAIL`, `until … fixed`, …), not every "workaround". A window that already says closed / fixed in / works as designed, a negative test ("is expected to fail"), a ticket cited only as the author of a change (`Corrected: VCST-5707`) or as a `{SPEC} (VCST-…)` source are not notes.
+
 ## Executable specs beside a suite
 
 A case that passed deterministically, or a bug's reproduction, has a Playwright `.spec` beside its row. The decisions
