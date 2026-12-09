@@ -10,6 +10,9 @@
  * Ref:         dev
  * Commit:      01657d299f64283f0926cc2d24f08446ca3598f6
  * Subtree:     client-app/
+ * Plugin:      VirtoCommerce/vc-module-passkeys@dev src/VirtoCommerce.Passkeys.Web/StorefrontApp/src/ @ b6c2a24c7faf03887557ae19dd417c94a117ce39
+ * Plugin:      VirtoCommerce/vc-module-product-comparison@dev src/VirtoCommerce.ProductComparison.Web/StorefrontApp/src/ @ 8a9261847bc9e6e14e11634be906dd057cd88cf5
+ * Plugin:      VirtoCommerce/vc-module-sales-rep@dev src/VirtoCommerce.SalesRep.Web/StorefrontApp/src/ @ e5dff23d9ecc19e09df1afe5e104304f691afe17
  * Regenerate:  npm run selectors:sync
  * Drift-guard: npm run selectors:check   (CI gate)
  */
@@ -24,6 +27,13 @@ export const TEST_ID_ATTRIBUTE = "data-test-id" as const;
 export const STATIC_SELECTORS: readonly string[] = [
   "account-button",
   "account-menu",
+  "activities-caveat-label",
+  "activities-incomplete-label",
+  "activities-skeleton",
+  "activity-row-count-label",
+  "activity-row-time-label",
+  "activity-top-list-rank-label",
+  "activity-top-list-row",
   "add-all-to-cart-button",
   "add-shipping-address-button",
   "add-to-cart-button",
@@ -68,6 +78,9 @@ export const STATIC_SELECTORS: readonly string[] = [
   "city-input",
   "clear-cart-button",
   "close-button",
+  "compare-empty-heading",
+  "compare-error-state",
+  "compare-loading-state",
   "configuration-checklist",
   "configuration-checklist-item",
   "configuration-checklist-label",
@@ -87,8 +100,23 @@ export const STATIC_SELECTORS: readonly string[] = [
   "custom-input",
   "custom-input-radio",
   "custom-loader",
+  "customer-activity-all-link",
+  "customer-activity-date-label",
+  "customer-activity-row",
+  "customer-activity-skeleton",
+  "customer-activity-summary-section",
+  "customer-activity-unavailable-label",
+  "customer-browse-history-meta-label",
+  "customer-browse-history-row",
+  "customer-browse-history-sku-label",
+  "customer-communication-customers",
   "customer-email-label",
+  "customer-insights-panel-caveat-label",
+  "customer-insights-panel-period-label",
+  "customer-insights-panel-skeleton",
   "customer-name-label",
+  "customer-search-history-count-label",
+  "customer-search-history-row",
   "dashboard-link",
   "delete-button",
   "description-input",
@@ -139,6 +167,9 @@ export const STATIC_SELECTORS: readonly string[] = [
   "mobile-account-menu-logout-row",
   "mobile-back-to-operator-button",
   "mobile-back-to-operator-loader",
+  "my-activity-incomplete-label",
+  "my-activity-skeleton",
+  "my-customers-send-message-button",
   "no-button",
   "none-option",
   "order-mission-modal-progress-track",
@@ -211,6 +242,9 @@ export const STATIC_SELECTORS: readonly string[] = [
   "reset-filters-mobile-button",
   "reset-search-button",
   "router-link",
+  "row",
+  "sales-rep-reporting-customer-select",
+  "sales-rep-reporting-table-section",
   "sales-report-empty-section",
   "save-for-later-button",
   "search-button",
@@ -299,9 +333,17 @@ export const STATIC_SELECTORS: readonly string[] = [
   "wishlist-name-input",
   "wishlist-settings-cancel-button",
   "wishlist-settings-save-button",
+  "wishlist-share-customer-select",
+  "wishlist-share-message-input",
   "wishlist-sharing-cancel-button",
+  "wishlist-sharing-clear-recipients-button",
   "wishlist-sharing-copy-link-button",
+  "wishlist-sharing-recipient-location",
+  "wishlist-sharing-recipient-row",
+  "wishlist-sharing-recipients",
+  "wishlist-sharing-restore-recipients-button",
   "wishlist-sharing-save-button",
+  "wishlist-sharing-toggle-recipients-button",
   "yes-button",
 ] as const;
 
@@ -322,6 +364,7 @@ export const SELECTOR_PATTERNS: readonly { readonly prefix: string; readonly tem
   { prefix: "ship-to-favorite-icon-", template: "`ship-to-favorite-icon-${address.id}`" },
   { prefix: "sign-up-error-", template: "`sign-up-error-${error}-alert`" },
   { prefix: "variations-", template: "`variations-${product.code}-button`" },
+  { prefix: "wishlist-sharing-remove-recipient-", template: "`wishlist-sharing-remove-recipient-${recipient.organizationId}`" },
   { prefix: "wishlist-sharing-scope-", template: "`wishlist-sharing-scope-${scope.id}`" },
 ] as const;
 
@@ -381,6 +424,9 @@ export const UNRESOLVED_BINDINGS: readonly { readonly expr: string; readonly fil
   { expr: "sideAttr(dataTestId, 'start')", file: "client-app/ui-kit/components/organisms/date-range-picker/vc-date-range-picker.vue", reason: "value is a bare expression" },
   { expr: "testId", file: "client-app/ui-kit/components/organisms/modal/vc-modal.vue", reason: "value is a bare expression" },
   { expr: "dataTestId", file: "client-app/ui-kit/components/organisms/product-button/vc-product-button.vue", reason: "value is a bare expression" },
+  { expr: "testIdDropdown", file: "vc-module-sales-rep:src/VirtoCommerce.SalesRep.Web/StorefrontApp/src/components/customer-picker.vue", reason: "value is a bare expression" },
+  { expr: "`${testId}-plot`", file: "vc-module-sales-rep:src/VirtoCommerce.SalesRep.Web/StorefrontApp/src/components/reporting-chart.vue", reason: "template with an empty static prefix" },
+  { expr: "testId", file: "vc-module-sales-rep:src/VirtoCommerce.SalesRep.Web/StorefrontApp/src/components/reporting-kpi-tile.vue", reason: "value is a bare expression" },
 ] as const;
 
 /** CSS selector for a test id, in the one spelling that exists. */
@@ -403,7 +449,12 @@ export const SOURCE = {
   ref: "dev",
   commit: "01657d299f64283f0926cc2d24f08446ca3598f6",
   sourcedFrom: "https://github.com/VirtoCommerce/vc-frontend@dev",
-  staticCount: 281,
-  patternCount: 12,
-  unresolvedCount: 49,
+  plugins: [
+    { repo: "VirtoCommerce/vc-module-passkeys", ref: "dev", subtree: "src/VirtoCommerce.Passkeys.Web/StorefrontApp/src" },
+    { repo: "VirtoCommerce/vc-module-product-comparison", ref: "dev", subtree: "src/VirtoCommerce.ProductComparison.Web/StorefrontApp/src" },
+    { repo: "VirtoCommerce/vc-module-sales-rep", ref: "dev", subtree: "src/VirtoCommerce.SalesRep.Web/StorefrontApp/src" },
+  ],
+  staticCount: 320,
+  patternCount: 13,
+  unresolvedCount: 52,
 } as const;
