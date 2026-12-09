@@ -49,17 +49,20 @@ test("tools map to their own groups; a loadtest tool never runs in a token axis'
   assert.equal(toolInGroup("loadtest-stand", "loadtest"), true);
 });
 
-test("dispatch: run and export-es with their flags; the ref is main or loadtest/script-<sprint>", () => {
+test("dispatch: run and export-es with their flags; the ref is main or loadtest/sprint-<NN-NN>", () => {
   allowed("loadtest-dispatch", ["run", "--profile", "sprint-closed", "--run-id", "lt-26-20-1", "--ref", "main", "--sha", SHA]);
-  allowed("loadtest-dispatch", ["run", "--profile=smoke", "--run-id=dbg-1", "--ref=loadtest/script-26-20", `--sha=${SHA}`, "--dump-requests", "--threshold-factor", "0.01"]);
+  allowed("loadtest-dispatch", ["run", "--profile=smoke", "--run-id=dbg-1", "--ref=loadtest/sprint-26-20", `--sha=${SHA}`, "--dump-requests", "--threshold-factor", "0.01"]);
   allowed("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "t99", "--ref", "main", "--sha", SHA, "--threshold-factor", "0.001"]);
   // A factor only tightens, and only a smoke: an official run's thresholds cannot be loosened from the command line.
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "2"], /--threshold-factor/);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "0"], /--threshold-factor/);
   refused("loadtest-dispatch", ["run", "--profile", "sprint-closed", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "0.5"], /only with --profile smoke/);
-  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "loadtest/script-a..b", "--sha", SHA], /--ref/);
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "loadtest/sprint-a..b", "--sha", SHA], /--ref/);
   allowed("loadtest-dispatch", ["export-es", "--run-id", "es-1"]);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "feature/x", "--sha", SHA], /--ref/);
+  // D-014: the script-fix branch of the earlier design is gone; the sprint branch is the only non-base ref.
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "loadtest/script-26-20", "--sha", SHA], /--ref/);
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "loadtest/sprint-2620", "--sha", SHA], /--ref/);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main"], /--sha is required/);
   refused("loadtest-dispatch", ["run", "--profile", "Smoke;rm", "--run-id", "r", "--ref", "main", "--sha", SHA], /--profile/);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--profile", "x", "--run-id", "r", "--ref", "main", "--sha", SHA], /twice/);
@@ -126,9 +129,9 @@ test("pins: each loadtest group needs its own, well-formed, and takes no other",
   // Test mode: the dispatch task may pin a base branch instead of main; no other group may, and never a script branch.
   assert.equal(parsePins("loadtest-dispatch", [...DISPATCH_PINS, "--pin", "ref=feat/vcst-6059-harness"]).pins.ref, "feat/vcst-6059-harness");
   no("loadtest", ["--pin", "host=stand.example.com", "--pin", "ref=feat/x"], /does not belong/);
-  for (const bad of ["loadtest/script-26-20", "a..b", "a//b", "feat/x.lock", "feat/", "-x", "a@{1}", "a b"]) no("loadtest-dispatch", [...DISPATCH_PINS, "--pin", `ref=${bad}`], /malformed/);
+  for (const bad of ["loadtest/script-26-20", "loadtest/sprint-26-20", "a..b", "a//b", "feat/x.lock", "feat/", "-x", "a@{1}", "a b"]) no("loadtest-dispatch", [...DISPATCH_PINS, "--pin", `ref=${bad}`], /malformed/);
   no("loadtest-dispatch", [...DISPATCH_PINS, "--pin", "ref=a", "--pin", "ref=b"], /twice/);
-  // The caller still cannot name a branch: --ref stays main | loadtest/script-NN-NN (main = the pinned base).
+  // The caller still cannot name a branch: --ref stays main | loadtest/sprint-NN-NN (main = the pinned base).
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "feat/vcst-6059-harness", "--sha", SHA], /--ref/);
   no("loadtest", [], /host/);
   no("loadtest", ["--pin", "host=https://stand.example.com"], /malformed/);

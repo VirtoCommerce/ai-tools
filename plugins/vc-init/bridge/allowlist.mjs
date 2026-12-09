@@ -356,9 +356,10 @@ function checkOnboard(args) {
 const RE = Object.freeze({
   profile: /^[a-z][a-z0-9-]{0,40}$/,
   runId: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
-  // §4.1 step 6: the debug smoke runs on loadtest/script-<sprint>; every official run is from main (§3). `main`
-  // names the harness BASE branch: main, or the branch the trusted declaration pins (`--pin ref=`, test mode).
-  ref: /^(main|loadtest\/script-[0-9]{2}-[0-9]{2})$/,
+  // §3a (D-014): the whole sprint cycle — the debug smokes and the full run — runs on loadtest/sprint-<NN-NN>, and a
+  // valid run reaches main only through the harness's loadtest-gate. `main` names the harness BASE branch: main, or
+  // the branch the trusted declaration pins (`--pin ref=`, test mode).
+  ref: /^(main|loadtest\/sprint-[0-9]{2}-[0-9]{2})$/,
   sha: /^[0-9a-f]{40}$/,
   // Tightens only (0 < f <= 1): a run can be made to fail on purpose (§11a item 3), never loosened.
   factor: /^(0\.(?=\d*[1-9])\d{1,4}|1(\.0{1,4})?)$/,

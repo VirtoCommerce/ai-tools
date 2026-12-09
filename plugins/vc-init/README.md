@@ -194,7 +194,7 @@ workflows it may dispatch, the stand host — are `--pin` arguments of those tas
 `/loadtest-init` through `write-secrets-decl.mjs --loadtest '{"repo":…,"workflows":{"run":…,"export-es":…},"host":…}'` and shown
 by `vc-secrets trust`; the inner side hands them to the script as `VC_LOADTEST_PINS`, and a caller's command
 line can name none of them (no `--repo`, `--workflow`, `--host` or URL; `--ref` only `main` or
-`loadtest/script-<sprint>`; files only under `test-results/` or `.vc-loadtest/`). They are never in `project-profile.json`, whose `loadtest` block (`profile-set.mjs
+`loadtest/sprint-<NN-NN>`, the sprint branch of the autonomous cycle; files only under `test-results/` or `.vc-loadtest/`). They are never in `project-profile.json`, whose `loadtest` block (`profile-set.mjs
 --merge loadtest=…`) holds only the harness path and the Jira project.
 
 **Scope.** Like vc-secrets itself, this reduces accidental and prompt-injection leaks — a token printed, a

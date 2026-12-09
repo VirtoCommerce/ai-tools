@@ -339,3 +339,20 @@ model.json stockTarget 9999 + ordersBaselineAt. Reference suite 77/77 after ever
 **Stand state after the session.** GO for `sprint-closed`; stock 9999 on every tracked product; orders before
 2026-12-08T12:53:04Z kept as the baseline; Group4 959/978/985/1000 got one order each (CO261208-00003…00006);
 `loadtest-history` holds no runs.
+
+## F-17 — the autonomous sprint cycle (spec §3a, §4.1a, §6.1a, §7.1/§7.2/§7.4; D-014…D-018) — in progress
+
+Started 2026-12-09. Closes F-17 and F-14 (F-14's 42 "needs a person" items are no longer asked: the cycle sorts them).
+
+**Plan.**
+| # | Piece | Where | Done when |
+|---|---|---|---|
+| 1 | `--ref` = `main` or `loadtest/sprint-NN-NN` (D-014 supersedes D-001's `loadtest/script-…`) | vc-init `bridge/allowlist.mjs` + `loadtest.test.mjs`, README | bridge tests green |
+| 2 | Sprint branch rules: allow `graphql/`, `requests/`, `reports/<NN-NN>/`, `reports/epochs.json`; refuse a removed/changed `check()` against main | plugin `lib/branch-rules.mjs`, `tools/dispatch.mjs` | reference cases (item 5) |
+| 3 | Triage follow / finding / noise with E1–E5, S1–S9 over two walks; journal `decisions.json`; `script.accepted`; "seen since" | plugin `script-check/triage.mjs`, `lib/decisions.mjs`, `har.mjs` (responses), `script-check.mjs` (`mark`, `triage`) | reference cases (item 9) |
+| 4 | Fix on `loadtest/sprint-NN-NN`, debug loop on smoke ≤ 3, no PR: passed ⇒ chain goes on at that sha; ran out ⇒ blocked | plugin `fix.mjs`, `debug-gate.mjs`, `chain.mjs`, `run.mjs` | reference cases (item 5) |
+| 5 | Epochs per user action (`reports/epochs.json`), fingerprints, "not comparable" aggregates; step Trend read from summary | plugin `lib/epochs.mjs`, `lib/summary.mjs`, `lib/verdict.mjs` | reference cases |
+| 6 | History in `load-tests/reports/` (lines from run.json), legacy in `reports/legacy/<index>/`, `loadtest-history` retired, migration verb | plugin `lib/history.mjs`, `report.mjs` | reference cases |
+| 7 | `report.html` built by a script (first page: verdict, official?, compared with, pluses/minuses, findings, script changes, conditions), `report.md` = first page | plugin `lib/report-html.mjs`, `report.mjs` | same folder ⇒ same bytes (reference) |
+| 8 | Harness: `Trend` per journey step; `loadtest-gate` workflow (squash-merge on the §3a conditions); ruleset for `main` | vc-loadtests `lib/steps.js`, `pipeline/loadtest-gate.mjs`, `.github/workflows/loadtest-gate.yml`, `.github/rulesets/main.json` | gate cases in the plugin's reference run against the harness's real gate |
+| 9 | Commands/README/knowledge, ledger, followups F-17 + F-14 closed | plugin `commands/*.md` | `context:check` green |
