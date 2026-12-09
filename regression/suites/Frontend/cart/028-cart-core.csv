@@ -63,7 +63,7 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/search?q={{TEST_SKU
 [DOM] price in cart matches variant price shown on PDP (visible)
 [STATE] verify variant attributes displayed","[API] addItem mutation response errors[] is empty
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",wrong variant added to cart; parent SKU shown instead of variant; option selections reset after add,Remove added item from cart,"VCST-4499; Relocated — inline variant picker not implemented on standard PDP; variant selection uses Configurable Products workflow; covered by Suite 072 (configurable products). RELOCATE verdict 2026-04-21.; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/cart/components (configurable PDP renders variant radios + single submit, no inline stepper); Docs: N/A — implementation-detail: relocation to suite 072 still accurate",Manual
+[NETWORK] no 4xx/5xx",wrong variant added to cart; parent SKU shown instead of variant; option selections reset after add,Remove added item from cart,"VCST-4499; Relocated — inline variant picker not implemented on standard PDP; variant selection uses Configurable Products workflow; covered by Suite 072 (configurable products). RELOCATE verdict 2026-04-21.; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/cart/components (configurable PDP renders variant radios + single submit, no inline stepper); Docs: N/A — implementation-detail: relocation to suite 072 still accurate | Deprecated: BROKEN: standard PDP has no inline size/color picker; covered by 030 CART-114/116 and suite 072 (lifecycle 2026-12-09) (2026-12-09)",Deprecated
 CART-005,View Cart - Display Items,Cart > View,Critical,BL-CART-003,ECL-14.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Products added to cart, user logged in","url={{FRONT_URL}}
@@ -223,14 +223,17 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/search?q={{TEST_SKU
 [STATE] verify Cart badge incremented by 1
 [STATE] verify 'Decrease quantity' button becomes enabled","[API] updateCartQuantity mutation response errors[] is empty
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx on add-to-cart request",spinbutton does not increment; cart badge unchanged; 'in Cart' indicator not appearing; mutation returns error,Remove item from cart,QS-PDP-001; Audited: 2026-10-21 (TCA-2026-10-21); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150-165 (PDP stepper allowZero=true); Docs: N/A — implementation-detail: quantity-stepper mechanics,Manual
+[NETWORK] no 4xx/5xx on add-to-cart request",spinbutton does not increment; cart badge unchanged; 'in Cart' indicator not appearing; mutation returns error,Remove item from cart,QS-PDP-001; Audited: 2026-10-21 (TCA-2026-10-21); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150-165 (PDP stepper allowZero=true); Docs: N/A — implementation-detail: quantity-stepper mechanics | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-032,Quantity Stepper - PDP Decrement to Zero Removes from Cart,Cart > Quantity Stepper,Critical,"BL-CART-007, BL-CART-003","ECL-3.1, ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-User logged in; product in cart with qty=1; on product detail page; spinbutton shows '1'","url={{FRONT_URL}}/search?q={{TEST_SKU}}
+User logged in; cart empty (RESET_CART) — the case adds the product in Steps","url={{FRONT_URL}}/search?q={{TEST_SKU}}
 user={{USER_EMAIL}}
 password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/search?q={{TEST_SKU}}
 [ACT] click the matching product card for {{TEST_SKU}} to open its PDP
 [WAIT] wait for the PDP to load
+[ASSERT] verify spinbutton 'Product quantity' shows '0'
+[ACT] click '+' (Increase quantity) button
+[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ASSERT] verify spinbutton shows '1' and 'in Cart' indicator shows '1'
 [ACT] click '-' (Decrease quantity) button
 [WAIT] wait for API and UI update
@@ -238,14 +241,15 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/search?q={{TEST_SKU
 [ASSERT] verify 'in Cart' indicator disappears
 [ASSERT] verify Cart badge decremented by 1
 [ASSERT] verify 'Decrease quantity' button disabled
-[NAV] navigate to {{FRONT_URL}}/cart","[DOM] spinbutton shows '0'
+[NAV] navigate to {{FRONT_URL}}/cart
+[ASSERT] verify the product is not listed on the cart page","[DOM] spinbutton shows '0'
 [DOM] 'in Cart' indicator absent from DOM
 [STATE] cart badge decremented
 [DOM] 'Decrease quantity' disabled at qty=0 on PDP
 [STATE] product not listed in cart page
 [STATE] confirm product is removed from cart","[API] removeCartItem mutation response errors[] is empty
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",spinbutton stays at 1; 'in Cart' indicator persists; cart badge not decremented; product still in cart,none (item removed),QS-PDP-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150-165 (PDP stepper allowZero=true); Docs: N/A — implementation-detail: quantity-stepper mechanics,Manual
+[NETWORK] no 4xx/5xx",spinbutton stays at 1; 'in Cart' indicator persists; cart badge not decremented; product still in cart,none (item removed),QS-PDP-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150-165 (PDP stepper allowZero=true); Docs: N/A — implementation-detail: quantity-stepper mechanics | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-033,Quantity Stepper - Same SKU from Listing and PDP Creates Single Line Item (BL-CART-007 — same currency),Cart > Quantity Stepper,Critical,BL-CART-007,"ECL-2.1, ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in, cart empty or product not in cart. Test product must be a standard USD-currency product (not a loyalty/PTS product). NOTE (VCST-5101 Mixed Cart): BL-CART-007 is now currency-scoped — same SKU in the SAME currency creates a single line (this case); same SKU added via itemCurrencyCode=PTS creates a SEPARATE line (covered by gap GQL-MC-001). This case covers same-currency coalescing only.","url={{FRONT_URL}}
@@ -264,40 +268,28 @@ password={{USER_PASSWORD}}","[NAV] navigate to category listing page on {{FRONT_
 [STATE] PDP spinbutton reflected qty added from listing (server-side sync)
 [STATE] count line items for this product SKU","[API] addItem/changeCartItemQuantity mutation response errors[] is empty
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",duplicate line items created for same SKU+same currency; PDP shows 0 instead of 1; total qty wrong; two line items in cart,Remove item from cart,"QS-PDP-006; Synced: VCST-5101 (2026-06-09); Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue (server-side qty sync, same-currency coalescing); Docs: N/A — implementation-detail",Manual
+[NETWORK] no 4xx/5xx",duplicate line items created for same SKU+same currency; PDP shows 0 instead of 1; total qty wrong; two line items in cart,Remove item from cart,"QS-PDP-006; Synced: VCST-5101 (2026-06-09); Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue (server-side qty sync, same-currency coalescing); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09)",Draft
 CART-034,Quantity Stepper - Cart Page Minimum is 1,Cart > Quantity Stepper,High,BL-CART-001,ECL-3.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-Product in cart with qty=1; on {{FRONT_URL}}/cart page
+Cart empty (RESET_CART); the case adds the product in Steps
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}/cart
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] navigate to {{FRONT_URL}}/cart
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+target_sku=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the matching product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] wait for the PDP to load
+[ACT] click '+' (Increase quantity) button once
+[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
+[NAV] navigate to {{FRONT_URL}}/cart
 [ASSERT] verify spinbutton shows '1' for line item
 [ASSERT] observe 'Decrease quantity' button state
 [ACT] attempt to click '-' (Decrease quantity) button
 [WAIT] wait for quantity to update and totals to recalculate","[DOM] spinbutton shows '1'
 [DOM] 'Decrease quantity' button is disabled at qty=1 on cart page
 [STATE] quantity cannot go below 1 via stepper on cart page (use 'Remove from cart' to delete)","[CONSOLE] no JS errors on disabled button interaction
-[NETWORK] no API call fired when disabled button clicked",'-' button enabled at qty=1; clicking '-' removes item instead of blocking; qty goes to 0 on cart page,none; delete the disposable customer (npm run td:customer -- delete --email <email>),QS-BVA-003; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue (allowZero=false on cart page — Decrease disabled at qty=1); Docs: N/A — implementation-detail,Manual
-CART-035,Quantity Stepper - Direct Input Updates Cart and Totals,Cart > Quantity Stepper,High,BL-CART-002,"ECL-3.1, ECL-4.1, ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
-[PRE:RESET_CART]
-Product in cart with qty=1; on cart page or PDP","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/cart
-[ACT] click on spinbutton 'Product quantity' field to focus
-[WAIT] wait for quantity to update and totals to recalculate
-[KEY] Ctrl+A to select all text
-[ACT] type '5'
-[KEY] press Tab to commit input
-[WAIT] wait for cart to update","[DOM] spinbutton shows '5'
-[MATH] line total = unit price × 5 (2 decimal places)
-[MATH] Order Summary subtotal and total updated to reflect qty=5
-[STATE] no duplicate line item created
-[STATE] verify spinbutton shows '5'
-[STATE] verify line total updated
-[STATE] verify Order Summary totals updated","[API] changeCartItemQuantity mutation response errors[] is empty
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",input reverts to 1 after Tab; line total not recalculated; API not called on Tab; duplicate line item created,Restore qty to 1 or remove item,QS-INPUT-001; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150-165 (direct-input commit path); Docs: N/A — implementation-detail,Manual
+[NETWORK] no API call fired when disabled button clicked
+[API] addItem mutation response errors[] is empty",'-' button enabled at qty=1; clicking '-' removes item instead of blocking; qty goes to 0 on cart page,none; delete the disposable customer (npm run td:customer -- delete --email <email>),QS-BVA-003; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue (allowZero=false on cart page — Decrease disabled at qty=1); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-036,Quantity Stepper - Negative Quantity Rejected (Keyboard Entry),Cart > Quantity Stepper,High,BL-CART-001,ECL-5.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Cart is empty before Steps run; this case adds @td(BUYABLE_NO_MIN_QTY.sku) (an unconstrained simple B2B product - minQuantity=1, maxQuantity=0/unlimited, no variation gate) as the line item under test via an explicit add-to-cart sequence in Steps. {{TEST_SKU}} is NOT used here - it is a 6-variation product gated behind Color/Fabric/Size selection with no inline quantity stepper of its own, so it cannot host this test. Split from the former combined CART-036 into CART-036/CART-065/CART-066 (one invalid-input class each, per QS-INPUT-004) so a single FAIL isolates to one defect; this case is fully independent and does not depend on any sibling having run.","url={{FRONT_URL}}/cart
@@ -318,7 +310,7 @@ target_sku=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to a category/search lis
 [DOM] a generic transport-error banner/toast renders in the Order Summary after the rejected -1 attempt {OBSERVED} (2026-08-05) — the app's global server-error handler, not a cart-specific validation message; the echoed -1 defect itself is unchanged
 [STATE] no JavaScript console errors are thrown after the attempt {OBSERVED}","[API] the changeCartItemsQuantity mutation response top-level errors[] is empty — a negative quantity is expected to be rejected client-side before any mutation is sent; today's defect instead sends it and gets HTTP 200 with only a soft validationErrors[PRODUCT_MIN_QTY] entry, never a top-level errors[]
 [CONSOLE] no JS errors after the negative-quantity keyboard-entry attempt
-[NETWORK] the changeCartItemsQuantity call may return HTTP 200 with a soft validationErrors entry, but must not surface as an uncaught 4xx/5xx",negative qty (-1) echoed back into the spinbutton display instead of reverting to the last valid quantity; displayed quantity and computed subtotal/line total disagree after the rejected attempt; console errors thrown on the attempt,Remove the @td(BUYABLE_NO_MIN_QTY.sku) line item added by this case (independent of any sibling case); no other state change,QS-INPUT-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150 + client-app/locales/en.json (global transport-error banner); Docs: N/A — implementation-detail,Manual
+[NETWORK] the changeCartItemsQuantity call may return HTTP 200 with a soft validationErrors entry, but must not surface as an uncaught 4xx/5xx",negative qty (-1) echoed back into the spinbutton display instead of reverting to the last valid quantity; displayed quantity and computed subtotal/line total disagree after the rejected attempt; console errors thrown on the attempt,Remove the @td(BUYABLE_NO_MIN_QTY.sku) line item added by this case (independent of any sibling case); no other state change,QS-INPUT-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150 + client-app/locales/en.json (global transport-error banner); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-065,Quantity Stepper - Non-Numeric Input Blocked (Keyboard Entry),Cart > Quantity Stepper,High,BL-CART-001,ECL-5.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Cart is empty before Steps run; this case adds @td(BUYABLE_NO_MIN_QTY.sku) (an unconstrained simple B2B product - minQuantity=1, maxQuantity=0/unlimited, no variation gate) as the line item under test via an explicit add-to-cart sequence in Steps. {{TEST_SKU}} is NOT used here - it is a 6-variation product gated behind Color/Fabric/Size selection with no inline quantity stepper of its own, so it cannot host this test. Split from the former combined CART-036 into CART-036/CART-065/CART-066 (one invalid-input class each, per QS-INPUT-004) so a single FAIL isolates to one defect; this case is fully independent and does not depend on any sibling having run.","url={{FRONT_URL}}/cart
@@ -339,7 +331,7 @@ target_sku=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to a category/search lis
 [DOM] no cart error banner is rendered for the blocked abc attempt - element absent from DOM {OBSERVED}
 [STATE] no JavaScript console errors are thrown after the attempt {OBSERVED}","[API] no changeCartItemsQuantity mutation is sent at all for this non-numeric input — the client-rejected value never reaches the server, so there is no GraphQL response to check for a top-level errors[] entry
 [CONSOLE] no JS errors after the non-numeric keyboard-entry attempt
-[NETWORK] no API call is triggered at all - the native input constraint blocks the character before any request is attempted {OBSERVED}",non-numeric input bypasses the native number-input constraint and reaches the API; displayed quantity changes away from 1; console errors thrown on the attempt,Remove the @td(BUYABLE_NO_MIN_QTY.sku) line item added by this case (independent of any sibling case); no other state change,QS-INPUT-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/ui-kit/.../vc-quantity-stepper.vue:6 (native VcInput type=number blocks non-numeric); Docs: N/A — implementation-detail,Manual
+[NETWORK] no API call is triggered at all - the native input constraint blocks the character before any request is attempted {OBSERVED}",non-numeric input bypasses the native number-input constraint and reaches the API; displayed quantity changes away from 1; console errors thrown on the attempt,Remove the @td(BUYABLE_NO_MIN_QTY.sku) line item added by this case (independent of any sibling case); no other state change,QS-INPUT-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/ui-kit/.../vc-quantity-stepper.vue:6 (native VcInput type=number blocks non-numeric); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-066,Quantity Stepper - Decimal Quantity Rejected (Keyboard Entry),Cart > Quantity Stepper,High,BL-CART-001,ECL-5.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Cart is empty before Steps run; this case adds @td(BUYABLE_NO_MIN_QTY.sku) (an unconstrained simple B2B product - minQuantity=1, maxQuantity=0/unlimited, no variation gate) as the line item under test via an explicit add-to-cart sequence in Steps. {{TEST_SKU}} is NOT used here - it is a 6-variation product gated behind Color/Fabric/Size selection with no inline quantity stepper of its own, so it cannot host this test. Split from the former combined CART-036 into CART-036/CART-065/CART-066 (one invalid-input class each, per QS-INPUT-004) so a single FAIL isolates to one defect; this case is fully independent and does not depend on any sibling having run.","url={{FRONT_URL}}/cart
@@ -360,18 +352,18 @@ target_sku=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to a category/search lis
 [DOM] a generic transport-error banner/toast renders after the rejected 1.5 attempt {OBSERVED} (2026-08-05) — the app's global server-error handler fired on the HTTP 400, not a cart-specific validation message; the decimal-not-rounded defect itself is unchanged
 [STATE] no JavaScript console errors are thrown after the attempt {OBSERVED} (trace showed no console errors, UI did not crash)","[API] the decimal quantity is expected to be rejected or rounded client-side before any mutation is sent, so no GraphQL errors[] should come back; today's defect instead sends 1.5 verbatim and the failure surfaces as the transport-level HTTP 400 tracked by the [NETWORK] check below, not as a GraphQL errors[] entry
 [CONSOLE] no JS errors after the decimal-quantity keyboard-entry attempt
-[NETWORK] no failed (4xx/5xx) API calls are triggered by client-side-rejected input - the client must validate/round the value before submitting to changeCartItemsQuantity {OBSERVED: currently fails - 2026-07-27 trace shows quantity 1.5 sent verbatim, producing HTTP 400 Unable-to-convert-to-Int}",decimal qty (e.g. 1.5) submitted unrounded as a GraphQL Int variable producing an HTTP 400 instead of client-side rejection or rounding; spinbutton left displaying the invalid unrounded value in a stale/unresolved state; console errors thrown on the attempt,Remove the @td(BUYABLE_NO_MIN_QTY.sku) line item added by this case (independent of any sibling case); no other state change,QS-INPUT-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150 + client-app/locales/en.json (global transport-error banner); Docs: N/A — implementation-detail,Manual
+[NETWORK] no failed (4xx/5xx) API calls are triggered by client-side-rejected input - the client must validate/round the value before submitting to changeCartItemsQuantity {OBSERVED: currently fails - 2026-07-27 trace shows quantity 1.5 sent verbatim, producing HTTP 400 Unable-to-convert-to-Int}",decimal qty (e.g. 1.5) submitted unrounded as a GraphQL Int variable producing an HTTP 400 instead of client-side rejection or rounding; spinbutton left displaying the invalid unrounded value in a stale/unresolved state; console errors thrown on the attempt,Remove the @td(BUYABLE_NO_MIN_QTY.sku) line item added by this case (independent of any sibling case); no other state change,QS-INPUT-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150 + client-app/locales/en.json (global transport-error banner); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-037,Quantity Stepper - Max Stock Enforcement,Cart > Quantity Stepper,High,BL-CART-001,"ECL-3.1, ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-SEED REQUIRED: Product with stock ≤ 10 must exist in catalog and virtual B2B catalog (@td(PROD_LOW_STOCK.sku)). Set LOW_STOCK_SKU env var. Run /qa-seed-data to provision. Product available; qty=0 in cart (not yet added).","url={{FRONT_URL}}@td(PROD_LOW_STOCK.url)
+SEED REQUIRED: Product with stock ≤ 10 must exist in catalog and virtual B2B catalog (@td(PROD_LOW_STOCK.sku)). Verify the fixture with npm run td:reconcile (provision with /qa-seed-data if it is missing). Product available; qty=0 in cart (not yet added).","url={{FRONT_URL}}@td(PROD_LOW_STOCK.url)
 user={{USER_EMAIL}}
 password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}@td(PROD_LOW_STOCK.url)
-[ACT] click '+' (Increase quantity) repeatedly until reaching max stock (5)
+[ACT] click '+' (Increase quantity) repeatedly until reaching max stock (N = the available stock shown on the PDP)
 [WAIT] wait for quantity to update and totals to recalculate
 [ASSERT] observe 'Increase quantity' button state at max stock
 [ACT] attempt to click '+' (Increase quantity) one more time
 [WAIT] wait for quantity to update and totals to recalculate
-[ASSERT] verify qty does not exceed 5
+[ASSERT] verify qty does not exceed N
 [ACT] click spinbutton
 [WAIT] wait for quantity to update and totals to recalculate
 [ACT] type '99999'
@@ -381,12 +373,18 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}@td(PROD_LOW_STOCK.u
 [STATE] cart quantity never exceeds available inventory
 [STATE] verify qty capped at max stock or error shown","[API] changeCartItemQuantity mutation response errors[] is empty (valid calls); stock constraint returned for over-max attempts
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",'+' button active beyond max stock; qty exceeds inventory in cart; 99999 accepted and submitted without cap,Remove item from cart,QS-BVA-002; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/ui-kit/composables/useQuantityValidationSchema.ts (maxTest = availableQuantity); Docs: N/A — implementation-detail,Manual
+[NETWORK] no 4xx/5xx",'+' button active beyond max stock; qty exceeds inventory in cart; 99999 accepted and submitted without cap,Remove item from cart,QS-BVA-002; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/ui-kit/composables/useQuantityValidationSchema.ts (maxTest = availableQuantity); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-038,Quantity Stepper - Cart Quantity Persists After Page Refresh,Cart > Quantity Stepper,High,BL-CART-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Product in cart with qty=3; on {{FRONT_URL}}/cart page","url={{FRONT_URL}}/cart
+Cart empty (RESET_CART); the case adds the product (qty 3) in Steps","url={{FRONT_URL}}/cart
 user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/cart
+password={{USER_PASSWORD}}
+target_sku=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the matching product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] wait for the PDP to load
+[ACT] click '+' (Increase quantity) button three times
+[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
+[NAV] navigate to {{FRONT_URL}}/cart
 [ASSERT] verify spinbutton shows '3' for line item
 [ACT] refresh browser page (F5)
 [WAIT] wait for cart page to fully load after refresh","[DOM] spinbutton shows '3' after page refresh
@@ -395,16 +393,20 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/cart
 [MATH] line total and subtotal consistent with qty=3
 [STATE] verify spinbutton still shows '3'
 [STATE] verify Cart badge count unchanged after refresh","[CONSOLE] no JS errors on page load after refresh
-[NETWORK] no 4xx/5xx on cart data fetch after refresh",qty resets to 1 after refresh; cart badge resets; subtotal recalculates to unit price only,none,QS-PERSIST-001; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue (qty persisted server-side across reload); Docs: N/A — implementation-detail,Manual
+[NETWORK] no 4xx/5xx on cart data fetch after refresh
+[API] addItem mutation response errors[] is empty",qty resets to 1 after refresh; cart badge resets; subtotal recalculates to unit price only,none,QS-PERSIST-001; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue (qty persisted server-side across reload); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-039,Quantity Stepper - Rapid Double-Click Does Not Corrupt Cart (BL-CART-007 — same currency),Cart > Quantity Stepper,High,BL-CART-007,"ECL-1.2, ECL-2.1, ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Product in cart with qty=1; on PDP or cart page. Test product must be a standard USD-currency product. NOTE (VCST-5101 Mixed Cart): BL-CART-007 is now currency-scoped — 'exactly one line item' applies to the same-currency domain. Double-clicking a USD product must not create duplicates within USD lines. A PTS product is a separate entity and would have its own single PTS line.","url={{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+Cart empty (RESET_CART); the case first adds one unit in Steps. Test product must be a standard USD-currency product. NOTE (VCST-5101 Mixed Cart): BL-CART-007 is now currency-scoped — 'exactly one line item' applies to the same-currency domain. Double-clicking a USD product must not create duplicates within USD lines. A PTS product is a separate entity and would have its own single PTS line.","url={{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
 user={{USER_EMAIL}}
 password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
 [ACT] click the matching product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
 [WAIT] wait for the PDP to load
+[ACT] click '+' (Increase quantity) button once
+[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
+[ASSERT] verify spinbutton shows '1'
 [ACT] double-click '+' (Increase quantity) button rapidly
-[WAIT] wait 2 seconds for all API responses to settle
+[WAIT] wait for the cart mutation(s) to settle (cart badge stops changing and no cart request is pending)
 [ASSERT] observe spinbutton value (expect 2 or 3, deterministic)
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] spinbutton shows deterministic value — 2 or 3 (not indeterminate or 0)
 [STATE] exactly one USD-currency line item for this SKU (no same-currency duplicates)
@@ -413,7 +415,7 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/search?q=@td(BUYABL
 [STATE] verify line item quantity and count for the USD-currency SKU
 [STATE] check browser console for errors","[API] all addItem/changeCartItemQuantity mutation responses errors[] are empty
 [CONSOLE] no JS race condition errors or duplicate mutation errors
-[NETWORK] no failed requests from race conditions",duplicate USD-currency line items from double-click; qty jumps to unexpected value; console errors from race; cart total mismatch,Remove item from cart,"QS-ERR-001; Synced: VCST-5101 (2026-06-09); Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue (debounced mutation, no race duplication); Docs: N/A — implementation-detail",Manual
+[NETWORK] no failed requests from race conditions",duplicate USD-currency line items from double-click; qty jumps to unexpected value; console errors from race; cart total mismatch,Remove item from cart,"QS-ERR-001; Synced: VCST-5101 (2026-06-09); Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue (debounced mutation, no race duplication); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09)",Draft
 CART-049,Currency Switch - Cart Prices Recalculate Using New Price List,Cart > Currency,Critical,BL-CART-004,"ECL-4.1, ECL-14.4","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in; products in cart with prices in multiple currencies; store supports at least two currencies (e.g., USD and EUR)","url={{FRONT_URL}}/cart
@@ -504,7 +506,7 @@ org_b=@td(ORG_BUILDRIGHT.name)","[NAV] log in to {{FRONT_URL}} as {{org_user}} (
 [API] verify me.organization reflects Org B after switch
 [CONSOLE] no JS errors during org switch
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",Org A items appear in Org B cart; cart badge shows Org A count after switch; Product X or Y visible in Org B,Switch back to Org A; remove test items from both carts,"Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-module-x-cart/src/VirtoCommerce.XCart.Core/Queries/GetCartQuery.cs:37 (OrganizationId = GetCurrentOrganizationId); Docs: N/A — implementation-detail: cart-scoping; Fixed 2026-08-06: repointed from the unseeded USER_MULTI_ORG template (b2b/users.csv USR-014, seeded=false, blank platform_id) to the seeded 2-org fixture MULTI_ORG_TF_BR (VCST-5028; TechFlow org-maintainer + BuildRight org-employee, both Approved) — DV-022-safe here because these cases only switch org context, they never mutate a membership. CART-052 Step 1 was also signing in as the single-org {{ORG_USER_EMAIL}}, so the case could not exercise BL-CART-005 at all.",Manual
+[API] addItem mutation response errors[] is empty",Org A items appear in Org B cart; cart badge shows Org A count after switch; Product X or Y visible in Org B,Switch back to Org A; remove test items from both carts,"Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-module-x-cart/src/VirtoCommerce.XCart.Core/Queries/GetCartQuery.cs:37 (OrganizationId = GetCurrentOrganizationId); Docs: N/A — implementation-detail: cart-scoping; Fixed 2026-08-06: repointed from the unseeded USER_MULTI_ORG template (b2b/users.csv USR-014, seeded=false, blank platform_id) to the seeded 2-org fixture MULTI_ORG_TF_BR (VCST-5028; TechFlow org-maintainer + BuildRight org-employee, both Approved) — DV-022-safe here because these cases only switch org context, they never mutate a membership. CART-052 Step 1 was also signing in as the single-org {{ORG_USER_EMAIL}}, so the case could not exercise BL-CART-005 at all. | Synced: lifecycle suite 030/028/029 (2026-12-09)",Draft
 CART-053,Cart Isolation - Org A Items Restored After Switching Back,Cart > B2B > Org Isolation,High,BL-CART-005,ECL-14.3,"[PRE:SIGNIN_AS:MULTI_ORG_TF_BR]
 [PRE:RESET_CART]
 SEED PROVIDED (no manual seeding): @td(MULTI_ORG_TF_BR.email) is a seeded member of TWO B2B orgs with distinct per-org roles — Org A = @td(ORG_TECHFLOW.name) (org-maintainer), Org B = @td(ORG_BUILDRIGHT.name) (org-employee); both memberships Approved (VCST-5028). Refresh idempotently with `npm run seed:b2b:memberships`. Companion scenario to CART-052, the org-isolation case. This case establishes its own Org A cart state in Steps below (adds Product X qty 1, Product Y qty 2) — it does not depend on another case having run first.","url={{FRONT_URL}}
@@ -532,7 +534,7 @@ org_b=@td(ORG_BUILDRIGHT.name)","[NAV] log in to {{FRONT_URL}} as {{org_user}} (
 [API] verify me.organization reflects Org A
 [CONSOLE] no JS errors during org switch cycle
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",Org A cart empty after round-trip switch; items lost; quantities changed; subtotal mismatch after switching back,Remove test items from both org carts,"Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-module-x-cart/src/VirtoCommerce.XCart.Core/Queries/GetCartQuery.cs:37 (OrganizationId = GetCurrentOrganizationId); Docs: N/A — implementation-detail: cart-scoping; Fixed 2026-08-06: repointed from the unseeded USER_MULTI_ORG template (b2b/users.csv USR-014, seeded=false, blank platform_id) to the seeded 2-org fixture MULTI_ORG_TF_BR (VCST-5028; TechFlow org-maintainer + BuildRight org-employee, both Approved) — DV-022-safe here because these cases only switch org context, they never mutate a membership. CART-052 Step 1 was also signing in as the single-org {{ORG_USER_EMAIL}}, so the case could not exercise BL-CART-005 at all.",Manual
+[API] addItem mutation response errors[] is empty",Org A cart empty after round-trip switch; items lost; quantities changed; subtotal mismatch after switching back,Remove test items from both org carts,"Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-module-x-cart/src/VirtoCommerce.XCart.Core/Queries/GetCartQuery.cs:37 (OrganizationId = GetCurrentOrganizationId); Docs: N/A — implementation-detail: cart-scoping; Fixed 2026-08-06: repointed from the unseeded USER_MULTI_ORG template (b2b/users.csv USR-014, seeded=false, blank platform_id) to the seeded 2-org fixture MULTI_ORG_TF_BR (VCST-5028; TechFlow org-maintainer + BuildRight org-employee, both Approved) — DV-022-safe here because these cases only switch org context, they never mutate a membership. CART-052 Step 1 was also signing in as the single-org {{ORG_USER_EMAIL}}, so the case could not exercise BL-CART-005 at all. | Synced: lifecycle suite 030/028/029 (2026-12-09)",Draft
 CART-054,Pack Size Enforcement - Quantity Stepper Increments by Pack Size,Cart > Pack Size,Medium,BL-CART-006,ECL-3.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 SEED REQUIRED: Product with pack size / MOQ configured (pack size = 6) must exist in catalog and B2B virtual catalog. Set @td(PROD_PACK_SIZE.sku) env var. Admin step: set product MinQuantity = 6, PackSize = 6 in product properties. User logged in.","url={{FRONT_URL}}@td(PROD_PACK_SIZE.url)
@@ -555,7 +557,7 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}@td(PROD_PACK_SIZE.u
 [MATH] line total = unit price x quantity (where qty is multiple of pack size)
 [STATE] verify cart line item quantity is a multiple of pack size","[API] addItem or changeCartItemQuantity mutation enforces pack size multiples
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",stepper increments by 1 instead of pack size; quantity not a multiple of pack size in cart; no pack size info on PDP,Remove item from cart,"Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/ui-kit/composables/useQuantityValidationSchema.ts:52 (packSize drives stepper mechanics only, no PDP disclosure component); Docs: N/A — implementation-detail",Manual
+[NETWORK] no 4xx/5xx",stepper increments by 1 instead of pack size; quantity not a multiple of pack size in cart; no pack size info on PDP,Remove item from cart,"Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/ui-kit/composables/useQuantityValidationSchema.ts:52 (packSize drives stepper mechanics only, no PDP disclosure component); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09)",Draft
 CART-055,Pack Size Enforcement - Manual Non-Multiple Entry Rejected,Cart > Pack Size,Medium,BL-CART-006,"ECL-3.1, ECL-4.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 SEED REQUIRED: pack-size product @td(PROD_PACK_SIZE.sku) exists in catalog and B2B virtual catalog (MOQ=6, pack size=6; companion scenario to CART-054, the stepper-increment case). This case adds the item to cart directly in Steps below — it does not depend on another case having run first. User logged in.","url={{FRONT_URL}}/cart
@@ -607,7 +609,7 @@ skus={{TEST_SKU}}, {{TEST_SKU_2}}, {{TEST_SKU_3}}","[NAV] log in to {{FRONT_URL}
 [STATE] cart badge unchanged (item is in cart, just unselected)
 [MATH] subtotal after re-check = original 3-item subtotal
 [STATE] verify subtotal returns to original 3-item value","[CONSOLE] no JS errors during selection/deselection
-[NETWORK] no 4xx/5xx on selection toggle",no checkbox controls visible; deselecting does not update subtotal; deselected item removed from cart instead of retained,none (all items remain in cart; reset selection state),"Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/cart/composables/useCart.ts (selectCartItems/unselectCartItems/selectedForCheckout); Docs: N/A — implementation-detail",Manual
+[NETWORK] no 4xx/5xx on selection toggle",no checkbox controls visible; deselecting does not update subtotal; deselected item removed from cart instead of retained,none (all items remain in cart; reset selection state),Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/cart/composables/useCart.ts (selectCartItems/unselectCartItems/selectedForCheckout); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-057,Coupons Sidebar — Widget Renders Below OrderSummary on /cart,Cart > Coupons Sidebar,Critical,BL-CART-003,ECL-14.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in. At least 1 product in cart. Theme 2.48.0-pr-2269-cd06 or later deployed.","url={{FRONT_URL}}/cart

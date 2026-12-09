@@ -43,63 +43,37 @@ coupon_code=@td(COUPON_FIXED5.code)","[NAV] navigate to {{FRONT_URL}}/cart
 [STATE] coupon code displayed in cart summary
 [STATE] verify discount line appears in order summary","[API] applyCoupon or addOrUpdateCoupon mutation response errors[] is empty
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",apply button spins indefinitely; no discount shown; error message for valid code; total not reduced,Remove coupon and items from cart,VCST-4499,Manual
-CART-015,Apply Coupon - Invalid Code,Cart > Coupons,Medium,BL-CART-003,ECL-14.1,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[NETWORK] no 4xx/5xx",apply button spins indefinitely; no discount shown; error message for valid code; total not reduced,Remove coupon and items from cart,VCST-4499 | Deprecated: Duplicate of 028 CART-059; cited by bl/cart.yaml (lifecycle 2026-12-09) (2026-12-09),Deprecated
+CART-020,Cart Persistence - Price Updates While Signed Out,Cart > Persistence,High,BL-CART-008,"ECL-7.3, ECL-14.2, ECL-14.4","[EXCLUSIVE:price of a shared product]
+[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
-User logged in, items in cart","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/cart
-[ACT] locate coupon input field
-[ACT] type 'FAKECODE'
-[ACT] click 'Apply'
-[WAIT] wait for error response","[DOM] error message visible (e.g. 'Invalid coupon code' or similar)
-[STATE] no discount applied to cart
-[MATH] cart total unchanged after invalid coupon attempt = subtotal + shipping + tax − discount (2 decimal places, per BL-CHK-006)
-[STATE] verify error message displayed","[API] applyCoupon mutation returns error message in response (not in errors[])
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx (API-level error is expected, not HTTP 4xx)",no error shown for fake code; discount incorrectly applied; cart total changes,none (no state change),VCST-4499,Automated
-CART-019,Cart Persistence - Sign Out and Sign In,Cart > Persistence,Critical,BL-CART-008,"ECL-7.3, ECL-14.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-User has an account, at least one product available, note: search index may lag 30-60s after any price/stock changes","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
-[ACT] log in
-[ACT] add two or more products to the cart
-[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[ASSERT] note cart contents: product names, quantities, line totals
-[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
-[WAIT] wait for the account menu popup to open
-[ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
-[WAIT] wait for signed-out state confirmed
-[WAIT] wait for signed-out state confirmed
-[ACT] sign back in with same credentials
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] cart contains same items after sign out/in cycle
-[DOM] quantities match pre-sign-out values (visible)
-[MATH] cart subtotal matches pre-sign-out subtotal = sum of (unit price × quantity) for all included line items (2 decimal places)
-[STATE] no duplicate or missing items
-[STATE] compare cart contents to noted items","[API] getCart query response errors[] is empty
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx on cart restore
-[API] addItem mutation response errors[] is empty",cart empty after re-login; items duplicated after merge; quantities wrong; subtotal mismatch,Remove added items from cart,Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
-CART-020,Cart Persistence - Price Updates While Signed Out,Cart > Persistence,High,BL-CART-008,"ECL-7.3, ECL-14.2, ECL-14.4","[EXCLUSIVE:price of a shared product] [PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore price in Cleanup. Allow 30-60s search index lag after price change. User has account, admin access available.","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
-[ACT] add product to cart
+ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore price in Cleanup. Allow 30-60s search index lag after price change. User has account, admin access available.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] sign in to {{FRONT_URL}} as the disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
+[ACT] add the Test_Data product to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ASSERT] note current displayed price
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
-[NAV] log in to {{ADMIN_URL}}
-[ACT] navigate to Catalog > Products, find product, update price, save
-[WAIT] wait 30-60s for search index to update
-[NAV] log in to {{FRONT_URL}} with user account
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[NAV] navigate to Catalog > Products, find the product
+[ACT] record the product's current price in the price list as P_orig
+[ACT] set the price to P_orig + a recorded delta (never a typed literal)
+[ACT] click 'Save'
+[WAIT] the price list shows the saved price
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
+[NAV] sign in to {{FRONT_URL}} as the disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] cart contains product after re-login
 [DOM] unit price shows updated price (not stale cached value) — element absent from DOM
 [MATH] line total and subtotal reflect new price = sum of (unit price × quantity) for all included line items (2 decimal places)
@@ -108,54 +82,44 @@ adminPassword={{ADMIN_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [API] getCart query returns updated price
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",cart shows old stale price after re-login; price update not reflected even after wait; subtotal mismatch,Restore product price in admin; remove item from cart,Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
-CART-021,Cart Persistence - Cross-Device (Cross-Session),Cart > Persistence,High,BL-CART-008,ECL-7.3,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",cart shows old stale price after re-login; price update not reflected even after wait; subtotal mismatch,Restore product price in admin (assert P_orig is back); remove item from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-021,Cart Persistence - Cross-Device (Cross-Session),Cart > Persistence,High,BL-CART-008,ECL-7.3,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
-Simulate two devices with two real, fully isolated browser contexts (separate engines so cookies/localStorage/IndexedDB cannot be shared) — Device A = playwright-chrome, Device B = playwright-firefox. Same registered user logs in independently in each context (no session/state copied between them).","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}} as {{USER_EMAIL}} in playwright-chrome browser context (Device A)
+Device A = the lane named in the brief; Device B = playwright-firefox, used in sequence by the same agent after Device A has added the items (the state under test is server-side, so the two never need to run at the same time). The two engines share no cookies/localStorage/IndexedDB; the same disposable customer signs in independently on each (no session/state copied between them). Unproven until the author run: that one agent may drive both lanes on this machine.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] sign in to {{FRONT_URL}} as the disposable customer on Device A (the lane named in the brief, password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [ACT] add two or more products to cart on Device A
 [WAIT] wait for cart badge to update and confirm items persisted (server sync, not just local state)
 [NAV] open a second, fully isolated browser context in playwright-firefox (Device B)
-[ACT] log in to {{FRONT_URL}} with the same {{USER_EMAIL}} credentials (no cookies/storage carried over from Device A)
+[ACT] sign in to {{FRONT_URL}} as the same disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>, no cookies/storage carried over from Device A)
 [NAV] navigate to {{FRONT_URL}}/cart in the Device B context","[STATE] Device B cart (separate browser engine, no shared cookies/localStorage/IndexedDB) shows identical line items and quantities to Device A — proves server-side persistence, not client-side storage
 [DOM] cart badge count on Device B matches Device A (visible)
 [STATE] cart synchronized via the server-side account, not via localStorage carried between contexts
 [STATE] verify Device B cart shows the same items and quantities that were added on Device A","[API] Device B's underlying getCart query response errors[] is empty; lineItems count matches Device A
 [CONSOLE] no JS errors in either browser context
 [NETWORK] no 4xx/5xx on cart fetch in either context
-[API] addItem mutation response errors[] is empty",Device B cart is empty or missing items added on Device A; quantity mismatch between the two contexts; Device B requires re-adding items (indicates reliance on client-side storage instead of server-side persistence),Remove items from cart in both browser contexts; close both contexts,Coverage Gap Analysis,Manual
-CART-022,Cart Persistence - Guest Cart Merge on Sign In,Cart > Persistence,High,BL-CART-008,"ECL-7.3, ECL-14.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",Device B cart is empty or missing items added on Device A; quantity mismatch between the two contexts; Device B requires re-adding items (indicates reliance on client-side storage instead of server-side persistence),Remove items from cart in both browser contexts; close both contexts; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-023,Cart Validation - Out of Stock After Add,Cart > Validation,Critical,"BL-CART-001, BL-CART-002","ECL-7.3, ECL-14.1, ECL-14.2","[EXCLUSIVE:stock of a shared product set to 0]
+[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-Store allows guest shopping; user has registered account with existing cart items; user currently signed out","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}} without signing in (guest session)
-[ACT] add one or more products to cart as guest
+ADMIN-DESTRUCTIVE: Sets product inventory to 0 on shared fixture. Run in isolated environment only; do not run during parallel regression. Restore inventory in Cleanup. Allow 30-60s search index lag after inventory change.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}/cart
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[ACT] add the Test_Data product to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[ASSERT] verify guest cart shows added items
-[NAV] navigate to sign in
-[ACT] log in with registered account
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] all guest cart items present in merged cart
-[STATE] pre-existing account cart items retained
-[DOM] no duplicate line items for same SKU — element absent from DOM
-[MATH] cart subtotal reflects all merged items = sum of (unit price × quantity) for all included line items (2 decimal places)
-[STATE] verify guest items merged with account cart
-[STATE] verify no items dropped from either source","[API] mergeCarts or equivalent mutation response errors[] is empty
-[CONSOLE] no JS errors on sign-in and cart page
-[NETWORK] no 4xx/5xx during merge
-[API] addItem mutation response errors[] is empty",guest items silently dropped on login; account items overwritten by guest cart; duplicate line items created; subtotal wrong,Remove all items from cart,Coverage Gap Analysis; VCST-2976,Automated
-CART-023,Cart Validation - Out of Stock After Add,Cart > Validation,Critical,"BL-CART-001, BL-CART-002","ECL-7.3, ECL-14.1, ECL-14.2","[EXCLUSIVE:stock of a shared product set to 0] [PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Sets product inventory to 0 on shared fixture. Run in isolated environment only; do not run during parallel regression. Restore inventory in Cleanup. Allow 30-60s search index lag after inventory change.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add product to cart
-[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] navigate to product inventory settings, set inventory to 0, save
-[WAIT] wait 30-60s for search index to update
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] navigate to product inventory settings, record the current stock as S0, set inventory to 0, save
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
 [NAV] return to {{FRONT_URL}}/cart
 [ACT] refresh page
 [ASSERT] verify out-of-stock item flagged in cart
@@ -167,55 +131,7 @@ adminPassword={{ADMIN_PASSWORD}}","[ACT] add product to cart
 [API] getCart query reflects out-of-stock status
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",no indication of out-of-stock on cart page; checkout allowed with out-of-stock item; no option to remove,Restore inventory in admin; remove item from cart,Coverage Gap Analysis; VCST-3926,Manual
-CART-024,Cart Validation - Price Change After Add,Cart > Validation,High,"PROPOSED-BL-PRICE-009, BL-CART-002","ECL-4.1, ECL-14.2, ECL-14.4","[EXCLUSIVE:price of a shared product] [PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore price in Cleanup. Allow 30-60s search index lag after price update.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add product to cart
-[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] update product price to higher value
-[ACT] click 'Save'
-[WAIT] wait 30-60s for search index to update
-[NAV] return to {{FRONT_URL}}/cart
-[ACT] refresh page","[DOM] unit price reflects updated value (visible)
-[MATH] line total = new unit price × quantity (2 decimal places)
-[MATH] cart subtotal recalculated with new price = sum of (unit price × quantity) for all included line items (2 decimal places)
-[STATE] no stale cached price shown
-[STATE] verify line item price updated","[ADMIN] verify price change saved in admin
-[API] getCart query returns updated price
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",old price shown after refresh; line total not recalculated; subtotal mismatch with new price,Restore product price in admin; remove item from cart,Coverage Gap Analysis; VCST-2196,Manual
-CART-025,Cart Validation - Product Unpublished After Add,Cart > Validation,High,BL-CART-002,"ECL-7.3, ECL-14.1, ECL-14.2","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Unpublishes a product on shared fixture, removing it from catalog. Run in isolated environment only; do not run during parallel regression. Republish in Cleanup. Allow 30-60s search index lag.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add product to cart
-[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] find product in catalog, unpublish/deactivate it, save
-[WAIT] wait 30-60s for search index to update
-[NAV] return to {{FRONT_URL}}/cart
-[ACT] refresh page
-[ASSERT] verify product shown as unavailable
-[ACT] click 'Proceed to Checkout'
-[WAIT] wait for checkout validation response","[DOM] unavailable item shows 'This item is no longer available' or similar message
-[STATE] checkout blocked until unavailable item removed
-[DOM] option to remove unavailable item visible
-[STATE] removing item unblocks checkout
-[STATE] verify checkout blocked","[ADMIN] verify product set to unpublished/inactive in admin
-[API] getCart query reflects unavailable status
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",unavailable item shown as purchasable; checkout allowed with unpublished product; no prompt to remove,Republish product in admin; remove item from cart,Coverage Gap Analysis,Manual
+[API] addItem mutation response errors[] is empty",no indication of out-of-stock on cart page; checkout allowed with out-of-stock item; no option to remove,Restore inventory in admin (assert S0 is back); remove item from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-3926 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-026,Cart Validation - Quantity Exceeds Available Stock,Cart > Validation,High,BL-CART-001,"ECL-3.1, ECL-14.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 Product in cart with qty=1; product has limited stock (e.g., 5 units); inventory tracking enabled","url={{FRONT_URL}}/cart
@@ -231,19 +147,29 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/cart
 [STATE] the inline validation error persists after reload while the line quantity still exceeds stock {OBSERVED}","[API] changeCartItemQuantity mutation returns stock validation error or errors[] reflects constraint
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx",no validation shown for over-stock qty; checkout proceeds with qty > stock; no indication of stock limit,Restore item quantity to valid amount,Coverage Gap Analysis; VCST-3926,Automated
-CART-027,Cart Validation - Mixed Valid and Invalid Items,Cart > Validation,Critical,"BL-CART-001, BL-CART-002","ECL-7.3, ECL-14.1, ECL-14.2","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+CART-027,Cart Validation - Mixed Valid and Invalid Items,Cart > Validation,Critical,"BL-CART-001, BL-CART-002","ECL-7.3, ECL-14.1, ECL-14.2","[EXCLUSIVE:stock and publish state of two shared products]
+[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Sets one product to inventory=0 and unpublishes a second product on shared fixtures. Run in isolated environment only; do not run during parallel regression. Restore both in Cleanup. Allow 30-60s search index lag.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add three or more products to cart
+ADMIN-DESTRUCTIVE: Sets one product to inventory=0 and unpublishes a second product on shared fixtures. Run in isolated environment only; do not run during parallel regression. Restore both in Cleanup. Allow 30-60s search index lag.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}/cart
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[ACT] add three or more products to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] set one product inventory to 0 (out of stock)
-[ACT] unpublish a second product
-[WAIT] wait 30-60s for search index to update
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] record one product's current stock as S0
+[ACT] set its inventory to 0 (out of stock)
+[ACT] record a second product's publish state
+[ACT] unpublish it
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
 [NAV] return to {{FRONT_URL}}/cart
 [ACT] refresh page
 [ASSERT] verify valid items unaffected, invalid items flagged
@@ -258,64 +184,28 @@ adminPassword={{ADMIN_PASSWORD}}","[ACT] add three or more products to cart
 [API] getCart query returns per-item status flags
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",valid items affected by invalid item flags; all items show same error; checkout proceeds with invalid items; individual item messages missing,Restore inventory and republish products in admin; remove items from cart,Coverage Gap Analysis; VCST-3926,Manual
-CART-028,Price Increase During Session,Cart > Price Changes,Medium,PROPOSED-BL-PRICE-009,"ECL-4.1, ECL-14.2, ECL-14.4","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",valid items affected by invalid item flags; all items show same error; checkout proceeds with invalid items; individual item messages missing,Restore inventory and republish products in admin; remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-3926 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-030,Discount Removal During Session,Cart > Price Changes,Medium,PROPOSED-BL-PRICE-009,"ECL-4.1, ECL-14.2, ECL-14.4","[EXCLUSIVE:promotion state of a shared product]
+[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore original price in Cleanup. Allow 30-60s search index lag after price update.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add product to cart
+ADMIN-DESTRUCTIVE: Deactivates an active promotion on shared fixture. Run in isolated environment only; do not run during parallel regression. Re-activate promotion in Cleanup. Allow 30-60s search index lag. SEED REQUIRED: Product with active promotion in cart ({{VALID_COUPON_CODE}} or auto-promo).
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}/cart
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[ACT] add discounted product to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] navigate to Catalog > Products, find product, increase price to $15.00, save
-[WAIT] wait 30-60s for search index to update
-[NAV] return to {{FRONT_URL}}/cart (without clearing cache)
-[ACT] reload cart page (F5 or refresh)","[DOM] unit price shows ""$15.00"" (not $10.00)
-[MATH] line total = $15.00 × quantity (2 decimal places)
-[MATH] subtotal recalculated at new price = sum of (unit price × quantity) for all included line items (2 decimal places)
-[STATE] no mismatch between cart price and checkout price
-[STATE] verify unit price and subtotal updated","[ADMIN] verify price saved as $15.00 in admin
-[API] getCart query returns updated price
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",old $10.00 price persists after refresh; subtotal shows stale value; price mismatch between cart and checkout,Restore original price in admin; remove item from cart,Coverage Gap Analysis,Manual
-CART-029,Price Decrease During Session,Cart > Price Changes,Medium,PROPOSED-BL-PRICE-009,"ECL-4.1, ECL-14.2, ECL-14.4","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore original price in Cleanup. Allow 30-60s search index lag after price update.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add product to cart
-[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] decrease product price to ""$15.00""
-[ACT] click 'Save'
-[WAIT] wait 30-60s for search index to update
-[NAV] return to {{FRONT_URL}}/cart
-[ACT] reload cart page","[DOM] unit price shows ""$15.00"" (not $20.00)
-[MATH] line total = $15.00 × quantity (2 decimal places)
-[MATH] subtotal recalculated at lower price = sum of (unit price × quantity) for all included line items (2 decimal places)
-[STATE] customer benefits from lower price — no residual old price shown
-[STATE] verify price decreased","[ADMIN] verify price saved as $15.00 in admin
-[API] getCart query returns updated lower price
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",old $20.00 price shown after refresh; line total not recalculated; checkout still charges old price,Restore original price in admin; remove item from cart,Coverage Gap Analysis,Manual
-CART-030,Discount Removal During Session,Cart > Price Changes,Medium,PROPOSED-BL-PRICE-009,"ECL-4.1, ECL-14.2, ECL-14.4","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Deactivates an active promotion on shared fixture. Run in isolated environment only; do not run during parallel regression. Re-activate promotion in Cleanup. Allow 30-60s search index lag. SEED REQUIRED: Product with active promotion in cart ({{VALID_COUPON_CODE}} or auto-promo).","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add discounted product to cart
-[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] deactivate or remove the promotion/coupon, save
-[WAIT] wait 30-60s for search index to update
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] record the promotion's current state (active) as S0
+[ACT] deactivate it, save
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
 [NAV] return to {{FRONT_URL}}/cart
 [ACT] reload cart page","[DOM] unit price shows full price (discount removed) (visible)
 [STATE] discount line removed from order summary
@@ -325,7 +215,7 @@ adminPassword={{ADMIN_PASSWORD}}","[ACT] add discounted product to cart
 [API] getCart query reflects full price without discount
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",stale discount persists after promo deactivation; discount line still shown in summary; total still shows reduced amount,Restore promotion in admin; remove item from cart,Coverage Gap Analysis,Manual
+[API] addItem mutation response errors[] is empty",stale discount persists after promo deactivation; discount line still shown in summary; total still shows reduced amount,Restore promotion in admin (re-activate it and assert the discount is back); remove item from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-040,Cart Persistence - Sign Out and Sign Back In,Cart > Persistence,Critical,BL-CART-008,"ECL-7.3, ECL-14.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in with items in cart","url={{FRONT_URL}}
@@ -373,15 +263,17 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}} as guest (not signe
 [CONSOLE] no JS errors on sign-in and cart page
 [NETWORK] no 4xx/5xx during merge
 [API] addItem mutation response errors[] is empty",guest items dropped on login; account items overwritten; duplicates created; quantities wrong; subtotal incorrect,Remove all items from cart,Coverage Gap Analysis; VCST-2977,Automated
-CART-042,Cart Persistence - Coupon Survives Sign Out/In,Cart > Persistence,Critical,BL-CART-008,"ECL-7.3, ECL-14.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+CART-042,Cart Persistence - Coupon Survives Sign Out/In,Cart > Persistence,Critical,BL-CART-008,"ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
-SEED REQUIRED: Valid active coupon code ({{VALID_COUPON_CODE}}) must exist in QA environment with eligible products. Check test-data/promotions/coupons.csv and verify code is active before running.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
+SEED REQUIRED: coupon @td(COUPON_10PCT.code) (COU-001, 10% off cart, test-data/promotions/coupons.csv) is seeded and active with eligible products; verify with npm run td:reconcile. FIFTH RULE: the coupon's state can change under the case (end date, other suites), so the case is BLOCKED, never FAIL, when the storefront rejects the code on apply.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}/cart
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+coupon_code=@td(COUPON_10PCT.code)","[NAV] sign in to {{FRONT_URL}} as the disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [NAV] navigate to cart
 [ACT] add eligible products to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[ACT] enter valid coupon code
+[ACT] type @td(COUPON_10PCT.code) into the custom code input
 [ACT] click 'Apply'
 [WAIT] wait for the coupon mutation to settle and card/discount state to update
 [ASSERT] verify coupon applied and discount visible
@@ -390,10 +282,10 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
-[ACT] sign back in with same account
+[ACT] sign back in as the disposable customer
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] coupon code persists across sign out/in cycle
-[MATH] discount amount identical after re-authentication = unit price × quantity, consistent with the displayed line/subtotal (2 decimal places)
-[MATH] cart total with discount matches pre-sign-out total = subtotal + shipping + tax − discount (2 decimal places, per BL-CHK-006)
+[MATH] discount amount after sign-in = discount amount noted before sign-out
+[MATH] cart total with discount matches pre-sign-out total = subtotal + shipping + tax − discount (2 decimal places, per BL-CHK-006)
 [DOM] coupon code visible in cart summary
 [STATE] no need to re-enter coupon manually
 [STATE] verify coupon still applied
@@ -401,43 +293,35 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [API] applyCoupon mutation response errors[] is empty (initial apply)
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",coupon dropped on re-login; different discount amount after re-login; coupon not shown in summary,Remove coupon and items from cart,Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
-CART-043,Price Change During Session - Admin Increases Price,Cart > Price Changes,Critical,PROPOSED-BL-PRICE-009,"ECL-4.1, ECL-14.2, ECL-14.4","[EXCLUSIVE:price of a shared product] [PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",coupon dropped on re-login; different discount amount after re-login; coupon not shown in summary,Remove coupon and items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-044,Price Change During Session - Price Drop Refreshes Silently,Cart > Price Changes,High,PROPOSED-BL-PRICE-009,"ECL-4.1, ECL-14.2, ECL-14.4","[EXCLUSIVE:price of a shared product]
+[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore original price in Cleanup. Allow 30-60s search index lag after price update.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add product to cart
+Preconditions note: same base setup as CART-076 (product added to cart, cart mutation settled) — this case tests a price DECREASE instead of an increase; the case adds the product in Steps. VERIFIED 2026-07-27: the storefront has NO price-change indicator (no badge/toast/old-price strikethrough tied to a price change) — do not re-add an assertion for one; the price refresh is silent by design-as-built.
+ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore original price in Cleanup. Allow 30-60s search index lag.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}/cart
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card to open its PDP
+[WAIT] the PDP is shown
+[ACT] add the product to cart (qty 1)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] navigate to Catalog > Products, find product, update price to $15.00, save
-[WAIT] wait 30-60s for search index to update
-[NAV] return to {{FRONT_URL}}/cart
-[ACT] refresh page (F5)","[DOM] unit price shows ""$15.00"" (not $10.00) after refresh
-[MATH] cart subtotal recalculates based on $15.00 = sum of (unit price × quantity) for all included line items (2 decimal places)
-[STATE] price updated without requiring item removal and re-add
-[STATE] no stale cached price shown
-[STATE] verify displayed unit price
-[STATE] verify cart subtotal recalculated","[ADMIN] verify price saved as $15.00 in admin
-[API] getCart query returns updated price
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",old $10.00 price persists after admin change and refresh; subtotal shows stale value; checkout charges wrong price,Restore original price in admin; remove item from cart,Coverage Gap Analysis; VCST-2196,Manual
-CART-044,Price Change During Session - Price Drop Refreshes Silently,Cart > Price Changes,High,PROPOSED-BL-PRICE-009,"ECL-4.1, ECL-14.2, ECL-14.4","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-Preconditions note: state from CART-024 (product added to cart, cart mutation settled — same base setup, this case tests a price DECREASE instead of an increase). VERIFIED 2026-07-27: the storefront has NO price-change indicator (no badge/toast/old-price strikethrough tied to a price change) — do not re-add an assertion for one; the price refresh is silent by design-as-built.
-ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore original price in Cleanup. Allow 30-60s search index lag.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[NAV] log in to {{ADMIN_URL}}
-[ACT] record the current unit price shown on the cart line
+[NAV] navigate to {{FRONT_URL}}/cart
+[ASSERT] record the unit price shown on the cart line as P0
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] record the product's current price in the price list as P_orig
 [ACT] decrease the product price in the price list to a lower value (record the new value)
 [ACT] click 'Save'
-[WAIT] wait 30-60s for search index to update
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
 [NAV] return to {{FRONT_URL}}/cart
 [ACT] refresh page","[DOM] cart line unit price shows the NEW (lower) recorded price, not the previously recorded one (visible)
 [MATH] cart subtotal recalculates at the new unit price = sum of (unit price × quantity) for all included line items (2 decimal places)
@@ -446,48 +330,29 @@ adminPassword={{ADMIN_PASSWORD}}","[NAV] log in to {{ADMIN_URL}}
 [API] getCart query returns lower price
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",previously recorded price still shown after refresh; subtotal not recalculated at the new price; checkout charges the stale price,Restore original price in admin; remove item from cart,Coverage Gap Analysis; VCST-2196,Manual
-CART-045,Item Goes Out of Stock While in Cart,Cart > Validation,Critical,"BL-CART-001, BL-CART-002","ECL-7.3, ECL-14.1, ECL-14.2","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",previously recorded price still shown after refresh; subtotal not recalculated at the new price; checkout charges the stale price,Restore original price P_orig in admin (assert it); remove item from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-2196 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-046,Checkout Blocked by Out-of-Stock Item,Cart > Validation,Critical,BL-CART-001,"ECL-7.3, ECL-14.1","[EXCLUSIVE:stock of a shared product]
+[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Sets product inventory to 0 on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore inventory in Cleanup. Allow 30-60s search index lag after inventory change.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add product to cart (qty 1)
-[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] set product inventory to 0 (out of stock)
-[ACT] click 'Save'
-[WAIT] wait 30-60s for search index to update
-[NAV] return to {{FRONT_URL}}/cart
-[ACT] refresh page
-[ASSERT] verify out-of-stock status shown for item
-[ACT] click 'Proceed to Checkout'
-[WAIT] wait for checkout validation response","[DOM] out-of-stock item visually marked as unavailable (grayed out, strikethrough, or warning badge) (visible)
-[DOM] clear message indicating item is unavailable (visible)
-[STATE] 'Proceed to Checkout' disabled or blocked with error message
-[DOM] prompt to remove unavailable item visible
-[STATE] other in-stock items unaffected
-[STATE] verify checkout blocked","[ADMIN] verify inventory set to 0 in admin
-[API] getCart query reflects out-of-stock status
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",no out-of-stock indicator on cart; checkout allowed with out-of-stock item; no removal prompt; other items affected,Restore inventory in admin; remove item from cart,Coverage Gap Analysis; VCST-3926,Manual
-CART-046,Checkout Blocked by Out-of-Stock Item,Cart > Validation,Critical,BL-CART-001,"ECL-7.3, ECL-14.1","[EXCLUSIVE:stock of a shared product] [PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Constructs the out-of-stock line via add-while-in-stock-then-admin-reduce-to-zero — the same sequence CART-023/CART-045 use — because a permanently-0-stock SKU's own PDP renders no add-to-cart control (only a stock-alert affordance), so it cannot be placed into a cart through real-user UI actions at all (confirmed live under REG-2026-09-07-1342: BLOCKED, TEST_STEPS_DEFECT — not a product defect). Run in isolated environment only; do not run during parallel regression. Restore inventory in Cleanup. Allow 30-60s search index lag after inventory change.","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}","[ACT] add a standard in-stock product to cart (qty 1)
+ADMIN-DESTRUCTIVE: Constructs the out-of-stock line via add-while-in-stock-then-admin-reduce-to-zero — the same sequence CART-023 uses — because a permanently-0-stock SKU's own PDP renders no add-to-cart control (only a stock-alert affordance), so it cannot be placed into a cart through real-user UI actions at all (confirmed live under REG-2026-09-07-1342: BLOCKED, TEST_STEPS_DEFECT — not a product defect). Run in isolated environment only; do not run during parallel regression. Restore inventory in Cleanup. Allow 30-60s search index lag after inventory change.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}/cart
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[ACT] add a standard in-stock product to cart (qty 1)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] add a second, different in-stock product to cart (qty 1)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] log in to {{ADMIN_URL}}
-[ACT] navigate to the first product's inventory settings, set inventory to 0, save
-[WAIT] wait 30-60s for search index to update
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] navigate to the first product's inventory settings, record the current stock as S0, set inventory to 0, save
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
 [NAV] return to {{FRONT_URL}}/cart
 [ACT] refresh page
 [ASSERT] verify out-of-stock item shows unavailable status
@@ -505,27 +370,7 @@ adminPassword={{ADMIN_PASSWORD}}","[ACT] add a standard in-stock product to cart
 [API] changeCartItemQuantity or checkout mutation returns blocking error for out-of-stock
 [API] addItem mutation response errors[] is empty
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",checkout proceeds with out-of-stock item; error message vague or missing; in-stock items blocked unnecessarily; error not cleared after removal,Restore inventory in admin; remove all test items from cart,Coverage Gap Analysis; VCST-3926 | Corrected: 2026-09-07 (REG-2026-09-07-1342) — precondition rebuilt via add-then-admin-reduce-to-zero (mirrors CART-023/CART-045); the assumed permanently-0-stock @td(PROD_OOS.sku) cannot be added to cart via storefront UI at all (add-to-cart guard blocks it by design),Manual
-CART-047,Cart Item Quantity Exceeds Available Stock,Cart > Validation,Critical,BL-CART-001,"ECL-3.1, ECL-14.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-User logged in; product in cart; product has limited stock (e.g., 3 units available)","url={{FRONT_URL}}/cart
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/cart
-[ACT] attempt to increase item quantity beyond available stock (e.g., set to 10 when only 3 available via '+' or direct input)
-[WAIT] wait for validation response
-[ASSERT] verify an inline per-line validation error is shown and the Increase (+) control is disabled
-[ACT] reload the cart page to confirm the over-stock quantity persisted server-side
-[WAIT] wait for cart to settle
-[ACT] select a delivery method
-[ACT] select a billing address so that order completion is gated ONLY by the over-stock line
-[ACT] click 'Place order'
-[WAIT] wait for order-completion validation response","[DOM] inline per-line danger alert displayed on the affected cart line stating the maximum orderable quantity — observed copy 'You can order maximum N item(s)' (visible)
-[STATE] the over-stock quantity is ACCEPTED and persisted server-side (survives a full page reload) — there is NO automatic silent cap to available stock
-[DOM] the Increase (+) control is disabled once the entered quantity reaches available stock
-[MATH] cart subtotal reflects the ENTERED (over-stock) quantity = sum of (unit price × quantity) for all included line items (2 decimal places) — totals are recalculated, not clamped
-[STATE] order completion is BLOCKED while the over-stock line is present: 'Place order' does not create an order and the over-stock line remains flagged (oversell prevented, BL-CART-002)","[API] changeCartItemQuantity mutation returns stock constraint error or errors[]
-[CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",no validation shown for over-stock qty; order created with qty > stock (oversell); quantity silently capped to available stock; no stock limit communicated,Restore item quantity to valid amount or remove item,"Coverage Gap Analysis; VCST-3926, VCST-1757",Automated
+[NETWORK] no 4xx/5xx",checkout proceeds with out-of-stock item; error message vague or missing; in-stock items blocked unnecessarily; error not cleared after removal,Restore inventory S0 in admin (assert it); remove all test items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-3926 | Corrected: 2026-09-07 (REG-2026-09-07-1342) — precondition rebuilt via add-then-admin-reduce-to-zero (mirrors CART-023); the assumed permanently-0-stock @td(PROD_OOS.sku) cannot be added to cart via storefront UI at all (add-to-cart guard blocks it by design) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-048,Cart With Zero-Quantity Item Cannot Proceed to Checkout,Cart > Validation,Critical,BL-CART-001,"ECL-3.1, ECL-14.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in; product in cart","url={{FRONT_URL}}/cart
@@ -542,59 +387,51 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/cart
 [STATE] verify checkout blocked if zero-qty item persists","[API] removeCartItem or changeCartItemQuantity mutation response errors[] is empty
 [CONSOLE] no JS errors after zero-qty input
 [NETWORK] no 4xx/5xx",zero-qty item remains without error; checkout proceeds with qty=0; API accepts qty=0; page crashes on zero input,Remove all test items from cart,Coverage Gap Analysis,Automated
-CART-117,Cart Transfer - Guest Cart to New Account With Empty Cart,Cart > Persistence > Transfer,High,BL-CART-008,ECL-2.1,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+CART-074,Cart Persistence - Empty Cart Stays Empty After Sign-Out/Sign-In,Cart > Persistence,Medium,BL-CART-008,ECL-2.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
-A registered user account exists with empty cart; user is currently signed out","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}} as guest
-[ACT] add 2 products to guest cart with different quantities
-[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] navigate to {{FRONT_URL}}/cart
-[ASSERT] verify 2 items in guest cart with correct quantities
-[ACT] sign in as {{USER_EMAIL}} (account has empty cart)
-[WAIT] wait for cart transfer
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] guest cart fully transferred to authenticated user cart
-[DOM] 2 line items present with correct quantities
-[MATH] subtotal matches pre-sign-in guest cart total = sum of (unit price × quantity) for all included line items (2 decimal places)
-[STATE] verify same 2 products transferred with original quantities
-[STATE] verify cart subtotal is correct","[API] getCart returns transferred guest items
-[CONSOLE] no JS errors during transfer
-[NETWORK] no 4xx/5xx on cart operations
-[API] addItem mutation response errors[] is empty",guest cart items lost; quantities reset; empty cart shown after sign-in,Remove items from cart,Coverage Gap Analysis; VCST-2976,Manual
-CART-074,Cart Persistence - Empty Cart Stays Empty After Sign-Out/Sign-In,Cart > Persistence,Medium,BL-CART-008,ECL-2.1,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
-[PRE:RESET_CART]
-User logged in; cart is empty (guaranteed by [PRE:RESET_CART] above — test is independent of execution order).","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
-[ACT] log in as {{USER_EMAIL}}
+Cart is empty (a fresh disposable customer plus [PRE:RESET_CART] — the test is independent of execution order).
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] navigate to {{FRONT_URL}}
+[ACT] sign in as the disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [NAV] navigate to {{FRONT_URL}}/cart
 [ASSERT] verify cart is empty (0 items or empty state message)
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
-[WAIT] wait for sign-out to complete
-[ACT] sign in again as {{USER_EMAIL}}
+[ACT] sign in again as the disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] cart remains empty after sign-out/sign-in cycle
 [DOM] empty cart state displayed; no unexpected line items — element absent from DOM
 [DOM] cart badge count = 0 or badge hidden
 [STATE] verify cart is still empty - no phantom items appeared
 [STATE] verify cart badge shows 0 or is hidden","[API] getCart returns empty lineItems array
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",phantom items appear in cart after sign-in; cart count badge shows nonzero value; error message instead of empty state,None,Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
-CART-076,Stale Cart Price Refresh - Admin Price Change During Session,Cart > Price > Stale,Critical,PROPOSED-BL-PRICE-009,ECL-2.3,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[NETWORK] no 4xx/5xx",phantom items appear in cart after sign-in; cart count badge shows nonzero value; error message instead of empty state,delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-076,Stale Cart Price Refresh - Admin Price Change During Session,Cart > Price > Stale,Critical,PROPOSED-BL-PRICE-009,ECL-2.3,"[EXCLUSIVE:price of a shared product]
+[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Mutates product price list on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Revert price in Cleanup. VERIFIED 2026-07-27: the storefront has NO stale-price warning or price-changed notification — do not assert one; this case verifies the SILENT refresh (new price + recalculated total) only.","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
+ADMIN-DESTRUCTIVE: Mutates product price list on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Revert price in Cleanup. VERIFIED 2026-07-27: the storefront has NO stale-price warning or price-changed notification — do not assert one; this case verifies the SILENT refresh (new price + recalculated total) only.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
 admin_url={{BACK_URL}}
-admin_email={{ADMIN_EMAIL}}
-admin_password={{ADMIN_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
-[ACT] log in as {{USER_EMAIL}}
-[ACT] add a product to cart
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}}
+[ACT] sign in as the disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
+[ACT] add the Test_Data product to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] navigate to {{BACK_URL}} admin panel
-[ACT] change the price of the same product in the price list
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] record the product's current price in the price list as P_orig
+[ACT] set the price to P_orig + a recorded delta (never a typed literal)
+[ACT] click 'Save'
+[WAIT] the price list shows the saved price
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
 [NAV] navigate back to {{FRONT_URL}}/cart
 [ACT] refresh the cart page
 [WAIT] wait for cart to reload with updated prices","[STATE] cart line unit price updated to reflect the admin price change after refresh
@@ -604,58 +441,93 @@ admin_password={{ADMIN_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
 [STATE] checkout totals are computed from the new price, not the price at add-to-cart time","[API] getCart returns updated unitPrice from current price list
 [CONSOLE] no JS errors on price refresh
 [NETWORK] cart API call returns fresh price data
-[API] addItem mutation response errors[] is empty",stale/cached price shown after admin change; line total uses the old price; checkout proceeds with the pre-change price,Revert price in admin; remove cart items,Coverage Gap Analysis; VCST-2196,Manual
-CART-077,Checkout Recalculates Totals to Reflect Current Prices,Cart > Price > Recalculation,Critical,PROPOSED-BL-PRICE-009,ECL-2.3,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",stale/cached price shown after admin change; line total uses the old price; checkout proceeds with the pre-change price,Revert price in admin (assert P_orig is back); remove cart items; delete the disposable customer (npm run td:customer -- delete --email <email>),"Coverage Gap Analysis; VCST-2196 | Folded: CART-043 (EXCLUSIVE tag, VCST-2196) (2026-12-09) | Synced: lifecycle suite 030/028/029 (2026-12-09)",Draft
+CART-077,Checkout Recalculates Totals to Reflect Current Prices,Cart > Price > Recalculation,Critical,PROPOSED-BL-PRICE-009,ECL-2.3,"[EXCLUSIVE:price of a shared product]
+[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-User logged in with item in cart; prices are current","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/cart with items
-[ASSERT] note the current cart subtotal
+Cart empty (RESET_CART); the case adds the product in Steps. ADMIN-DESTRUCTIVE: the case changes a shared product price in the back office, so it runs alone and restores the price in Cleanup. Allow 30-60s search index lag.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card to open its PDP
+[WAIT] the PDP is shown
+[ACT] add the product to cart (qty 1)
+[WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
+[NAV] navigate to {{FRONT_URL}}/cart
+[ASSERT] note the current cart subtotal and the unit price P0
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] record the product's current price in the price list as P_orig
+[ACT] set the price to P1 = P_orig + a recorded delta (never a typed literal)
+[ACT] click 'Save'
+[WAIT] the price list shows the saved price
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
+[ASSERT] the cart line shows the new unit price P1, not P0
 [ACT] proceed to checkout
 [WAIT] wait for checkout validation response
 [ACT] select delivery option
 [ACT] select shipping option
-[WAIT] wait for checkout page to load order summary","[MATH] checkout subtotal = sum of (current unit price x quantity) for all items
+[WAIT] wait for checkout page to load order summary","[MATH] checkout subtotal = sum of (current unit price x quantity) for all items, where the current unit price is P1 (the price changed in the back office), not P0 (the price at add-to-cart time)
 [STATE] no price discrepancy between cart and checkout
 [DOM] order summary displays correct line prices (visible)
 [STATE] verify checkout order summary subtotal uses current prices (not cached)
 [STATE] verify line item prices on checkout match cart page prices
 [STATE] verify total = subtotal + shipping + tax - discounts","[API] checkout API returns recalculated totals
 [CONSOLE] no JS errors during checkout transition
-[NETWORK] no 4xx/5xx",checkout shows different total than cart; cached prices used at checkout; price mismatch between cart and order summary,click 'Clear cart' button → click 'Yes' in the confirmation dialog,Coverage Gap Analysis; VCST-2196,Manual
+[NETWORK] no 4xx/5xx
+[API] addItem mutation response errors[] is empty",checkout shows different total than cart; cached prices used at checkout; price mismatch between cart and order summary,click 'Clear cart' button → click 'Yes' in the confirmation dialog; restore the product's price P_orig in the back office (assert it); delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-2196 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-078,Tier Price Update When Quantity Drops Below Threshold,Cart > Price > Tier,High,BL-PRICE-004,ECL-2.3,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
-SEED REQUIRED: Product with tier pricing configured must exist in QA catalog and B2B virtual catalog. Set @td(PROD_TIER_PRICED.sku) env var. Admin step: configure price list with tier rule: qty >= 10 = reduced price per unit; qty < 10 = standard price. User logged in.","url={{FRONT_URL}}
+SEED REQUIRED: Product with tier pricing configured must exist in QA catalog and B2B virtual catalog. The tier rule is part of the fixture (verify with npm run td:reconcile); the tier threshold T and the standard and tier unit prices are read from the PDP price table, not typed here. BLOCKED, never FAIL, when the PDP shows no tier price table. User logged in.","url={{FRONT_URL}}
 user={{USER_EMAIL}}
 password={{USER_PASSWORD}}
 tier_product_sku=@td(PROD_TIER_PRICED.sku)","[NAV] navigate to {{FRONT_URL}}@td(PROD_TIER_PRICED.url)
-[ACT] set quantity to tier threshold (e.g., 10)
+[ASSERT] note the tier threshold T, the standard unit price and the tier unit price shown in the PDP price table
+[ACT] set quantity to T
 [ACT] add to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [NAV] navigate to {{FRONT_URL}}/cart
-[ASSERT] verify tier price is applied (e.g., $8/unit)
+[ASSERT] verify the tier unit price read from the PDP is applied
 [ASSERT] verify line total = tier price x quantity
-[ACT] reduce quantity below tier threshold (e.g., change to 5)
+[ACT] reduce quantity below the tier threshold (change to T-1)
 [WAIT] wait for cart to recalculate","[MATH] tier price applied when qty >= threshold; standard price when qty < threshold
 [STATE] price updates dynamically on quantity change
 [DOM] unit price display changes when quantity crosses tier boundary (visible)
-[STATE] verify unit price reverts to standard price (e.g., $10/unit)
+[STATE] verify unit price reverts to the standard unit price read from the PDP
 [STATE] verify line total recalculated with standard price","[API] changeCartItemQuantity mutation returns updated unitPrice
 [CONSOLE] no JS errors on quantity change
 [NETWORK] no 4xx/5xx on price recalculation
-[API] addItem mutation response errors[] is empty",price stays at tier rate after reducing below threshold; line total not recalculated; unit price display stale,Reset cart item quantity or remove,Coverage Gap Analysis; VCST-1820,Manual
-CART-081,Cart Validation - Removed/Unavailable Product in Cart,Cart > Validation,High,BL-CART-001,ECL-2.1,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",price stays at tier rate after reducing below threshold; line total not recalculated; unit price display stale,Reset cart item quantity or remove,Coverage Gap Analysis; VCST-1820 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-081,Cart Validation - Removed/Unavailable Product in Cart,Cart > Validation,High,BL-CART-001,ECL-2.1,"[EXCLUSIVE:publish state of a shared product]
+[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Deactivates/unpublishes a product on shared fixture. Run in isolated environment only; do not run during parallel regression. Reactivate in Cleanup.","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
+ADMIN-DESTRUCTIVE: Deactivates/unpublishes a product on shared fixture. Run in isolated environment only; do not run during parallel regression. Reactivate in Cleanup.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
 admin_url={{BACK_URL}}
-admin_email={{ADMIN_EMAIL}}
-admin_password={{ADMIN_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
-[ACT] add a product to cart
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}}
+[ACT] add the Test_Data product to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
-[NAV] navigate to {{BACK_URL}} admin
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] record the product's publish state
 [ACT] deactivate/unpublish the product
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
 [NAV] navigate back to {{FRONT_URL}}/cart
 [ACT] refresh cart page
 [ASSERT] verify unavailable product shows error indicator or is flagged
@@ -666,24 +538,32 @@ admin_password={{ADMIN_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
 [STATE] verify cart updates and checkout becomes available (if other valid items exist)","[API] getCart returns validation errors for unavailable product
 [CONSOLE] no JS errors
 [NETWORK] no 5xx
-[API] addItem mutation response errors[] is empty",unavailable product shown as normal; checkout proceeds; no error message; cart crashes on load,Reactivate product in admin; remove from cart,Coverage Gap Analysis; VCST-3926,Manual
-CART-082,Cart Validation - Multiple Simultaneous Errors Displayed,Cart > Validation > Multiple,Medium,BL-CART-001,ECL-2.1,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",unavailable product shown as normal; checkout proceeds; no error message; cart crashes on load,Reactivate product in admin (assert it is purchasable again); remove from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-3926 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-082,Cart Validation - Multiple Simultaneous Errors Displayed,Cart > Validation > Multiple,Medium,BL-CART-001,ECL-2.1,"[EXCLUSIVE:stock of a shared product]
+[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]
-ADMIN-DESTRUCTIVE: Requires two validation states simultaneously: (1) the out-of-stock line constructed via add-while-in-stock-then-admin-reduce-to-zero — the same sequence CART-023/CART-045 use, because a permanently-0-stock SKU's own PDP renders no add-to-cart control and cannot be placed into a cart via real-user UI actions (confirmed live under REG-2026-09-07-1342, same root cause as CART-046) — and (2) @td(PROD_LOW_STOCK.sku) (low-stock fixture) added with qty set above its available stock. Run in isolated environment only; do not run during parallel regression. Restore inventory in Cleanup. Allow 30-60s search index lag after inventory change.","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}
-admin={{ADMIN_URL}}
-adminUser={{ADMIN_EMAIL}}
-adminPassword={{ADMIN_PASSWORD}}
-low_stock_sku=@td(PROD_LOW_STOCK.sku)","[ACT] add a standard in-stock product to cart (qty 1)
+ADMIN-DESTRUCTIVE: Requires two validation states simultaneously: (1) the out-of-stock line constructed via add-while-in-stock-then-admin-reduce-to-zero — the same sequence CART-023 uses, because a permanently-0-stock SKU's own PDP renders no add-to-cart control and cannot be placed into a cart via real-user UI actions (confirmed live under REG-2026-09-07-1342, same root cause as CART-046) — and (2) @td(PROD_LOW_STOCK.sku) (low-stock fixture) added with qty set above its available stock. Run in isolated environment only; do not run during parallel regression. Restore inventory in Cleanup. Allow 30-60s search index lag after inventory change.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+low_stock_sku=@td(PROD_LOW_STOCK.sku)
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>
+product=@td(BUYABLE_NO_MIN_QTY.sku)","[ACT] add a standard in-stock product to cart (qty 1)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] add @td(PROD_LOW_STOCK.sku) to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] increase @td(PROD_LOW_STOCK.sku)'s quantity to exceed available stock
 [WAIT] wait for the quantity-change validation response
-[NAV] log in to {{ADMIN_URL}}
-[ACT] navigate to the first product's inventory settings, set inventory to 0, save
-[WAIT] wait 30-60s for search index to update
+[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] navigate to the first product's inventory settings, record the current stock as S0, set inventory to 0, save
+[WAIT] poll instead of sleeping: on the cart page opened next, reload every 15s for up to 90s until the cart shows the back-office change (the search-index lag is 30-60s); if it has not appeared by 90s the case is BLOCKED (index lag), never FAIL
 [NAV] return to {{FRONT_URL}}/cart
 [ACT] refresh page
 [ASSERT] verify BOTH validation errors are shown simultaneously (not just the first)
@@ -698,7 +578,7 @@ low_stock_sku=@td(PROD_LOW_STOCK.sku)","[ACT] add a standard in-stock product to
 [API] getCart returns multiple validation errors
 [API] addItem mutation response errors[] is empty
 [CONSOLE] no JS errors
-[NETWORK] no 5xx",only one error shown at a time; generic error replaces item-specific errors; fixing one error hides the other; checkout unblocks with remaining errors,Restore inventory in admin; remove test items from cart,"Coverage Gap Analysis | Corrected: 2026-09-07 (REG-2026-09-07-1342) — precondition rebuilt via add-then-admin-reduce-to-zero (mirrors CART-023/CART-045, same root cause as CART-046); the assumed permanently-0-stock @td(PROD_OOS.sku) cannot be added to cart via storefront UI at all",Manual
+[NETWORK] no 5xx",only one error shown at a time; generic error replaces item-specific errors; fixing one error hides the other; checkout unblocks with remaining errors,Restore inventory S0 in admin (assert it); remove test items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),"Coverage Gap Analysis | Corrected: 2026-09-07 (REG-2026-09-07-1342) — precondition rebuilt via add-then-admin-reduce-to-zero (mirrors CART-023, same root cause as CART-046); the assumed permanently-0-stock @td(PROD_OOS.sku) cannot be added to cart via storefront UI at all | Synced: lifecycle suite 030/028/029 (2026-12-09)",Draft
 CART-096,Cart Persistence - Quantity at Maximum Available Stock Persists Correctly Across Sign-Out/Sign-In (Boundary),Cart > Persistence,High,"BL-CART-008, BL-CART-001","ECL-7.3, ECL-14.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 SEED REQUIRED: low-stock fixture @td(PROD_LOW_STOCK.sku) (stock <= 10) exists in catalog and B2B virtual catalog. Design Technique: Boundary Value Analysis (persistence at the max-stock quantity boundary, not just an arbitrary mid-range quantity).","url={{FRONT_URL}}

@@ -86,6 +86,9 @@ rules:
       ref: Add 9 units → price = $10/unit. Add 1 more (qty=10) → price drops to $8/unit for ALL 10 units. Line total = $80, not $90+$8.
     violation_signal: "\"From $X\" label on listing doesn't match lowest tier; adding 1 unit at threshold doesn't change all units; split pricing applied."
     status: ACTIVE
+    verified:
+      date: 2026-12-09
+      by: REG-2026-12-09-1615
   - id: BL-PRICE-005
     title: Currency-specific price lists
     rule: Each currency has its own price list. Switching currency activates the corresponding price list — prices are NOT converted by exchange rate. If no price list exists for the selected currency, the product shows as unavailable.

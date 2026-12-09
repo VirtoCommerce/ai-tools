@@ -7680,5 +7680,21 @@
     "pass_rate": 100,
     "duration_minutes": 0.98,
     "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-09-1615",
+    "date": "2026-12-09",
+    "suiteId": "030",
+    "suiteName": "Cart Merge",
+    "environment": "vcst",
+    "browser": "playwright-chrome",
+    "total": 6,
+    "passed": 5,
+    "failed": 0,
+    "blocked": 1,
+    "skipped": 0,
+    "pass_rate": 100,
+    "duration_minutes": 13.47,
+    "mode": "interactive"
   }
 ]
