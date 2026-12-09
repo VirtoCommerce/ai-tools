@@ -86,10 +86,22 @@ export function reportModel({ sprint, folder, epochs, earlier = [] }) {
   const newEpochs = ((epochs && epochs.epochs) || []).filter((e) => e.since === sprint).sort((a, b) => a.action.localeCompare(b.action));
   const comparable = aggregatesComparable(epochs || { epochs: [] }, sprint, steps);
   const entries = (decisions && decisions.entries) || [];
-  const findings = entries.filter((e) => e.bin === "finding");
+  const isObs = (e) => /^O[0-9]/.test(String(e.detector || ""));
+  const findings = entries.filter((e) => e.bin === "finding" && !isObs(e));
+  // Observations (O1–O3, D-027/D-028): context, never a blocker — one line per detector and operation, with counts.
+  const obsMap = new Map();
+  for (const e of entries.filter((x) => x.bin === "finding" && isObs(x))) {
+    const k = `${e.detector}|${e.op || ""}`;
+    const o = obsMap.get(k) || { detector: e.detector, op: e.op || null, count: 0, ids: [], actions: new Set(), message: e.message, seenSince: e.seenSince || null };
+    o.count++;
+    o.ids.push(e.id);
+    o.actions.add(`${e.group || "*"}/${e.step || "*"}`);
+    obsMap.set(k, o);
+  }
+  const observations = [...obsMap.values()].map((o) => ({ ...o, actions: [...o.actions].sort() })).sort((a, b) => a.detector.localeCompare(b.detector) || String(a.op).localeCompare(String(b.op)));
   const changes = entries.filter((e) => e.bin === "follow");
   const trend = [...withRun.slice(-(TREND_RUNS - 1)), ...(run ? [{ sprint, run, summary: folder.summary, verdict: v }] : [])].map((e) => ({ sprint: e.sprint, runId: e.run.runId, verdict: e.verdict && e.verdict.verdict, steps: (judged(e.summary) || {}).steps || {} }));
-  return { sprint, run, summary, stand, verdict: v, signatures, decisions, outcome, head, official, whyNot, base, actions, worst, best, ordersPerMin: opm(summary), baseOrdersPerMin: opm(baseSummary), newEpochs, comparable, findings, changes, trend, epochs };
+  return { sprint, run, summary, stand, verdict: v, signatures, decisions, outcome, head, official, whyNot, base, actions, worst, best, ordersPerMin: opm(summary), baseOrdersPerMin: opm(baseSummary), newEpochs, comparable, findings, observations, changes, trend, epochs };
 }
 
 // ── the first page ──
@@ -128,8 +140,21 @@ export function firstPage(m) {
   }
   L.push(`**Findings: ${m.findings.length}**${m.findings.some((f) => f.stopsJourney) ? " (a journey stopped)" : ""}`, "");
   L.push(...m.findings.map((f) => `- ${f.id} ${f.detector || ""} ${f.group || ""}/${f.step || "*"}${f.op ? ` ${f.op}` : ""}: ${f.message}${f.stopsJourney ? " — stops the journey" : ""}${f.seenSince ? ` (seen since ${f.seenSince})` : ""}`), ...(m.findings.length ? [""] : []));
+  if (m.observations.length) {
+    L.push(`**Observations (context, not blockers): ${m.observations.reduce((a, o) => a + o.count, 0)}**`, "");
+    L.push(...m.observations.map((o) => `- ${o.detector} ${o.op || "*"} ×${o.count} in ${o.actions.length} action(s): ${o.message.replace(/^[^:]*: /, "")}${o.seenSince ? ` (seen since ${o.seenSince})` : ""}`), "");
+  }
   L.push(`**Script changes: ${m.changes.length}**, new epochs: ${m.newEpochs.length}`, "");
-  L.push(...m.changes.map((c) => `- ${c.id} ${c.kind || c.detector || ""} ${c.group || ""}/${c.step || "*"}${c.op ? ` ${c.op}` : ""}: ${c.applied === true ? "applied" : c.applied === false ? `not applied (${(c.change && c.change.reason) || "—"})` : "pending"}`));
+  // The first page sums the changes up; every change, with its reason, is in report.html §Script changes.
+  const applied = m.changes.filter((c) => c.applied === true);
+  const ops = [...new Set(applied.map((c) => c.op).filter(Boolean))].sort();
+  if (applied.length) L.push(`- applied ${applied.length}: ${ops.join(", ")}`);
+  const notWhy = new Map();
+  for (const c of m.changes.filter((x) => x.applied !== true)) {
+    const r = c.applied === false ? String((c.change && c.change.reason) || "—").replace(/\b[A-Z][A-Za-z]+(?=[ :'"]|$)/g, "<op>").replace(/\(Group[^)]*\)/g, "").replace(/\s+/g, " ").slice(0, 120) : "pending";
+    notWhy.set(r, (notWhy.get(r) || 0) + 1);
+  }
+  L.push(...[...notWhy.entries()].sort((a, b) => b[1] - a[1]).map(([r, n]) => `- not applied ${n}: ${r}`));
   L.push(...m.newEpochs.map((e) => `- new epoch ${e.action}: ${e.reason}${e.decisions.length ? ` (${e.decisions.join(", ")})` : ""}`), ...(m.changes.length || m.newEpochs.length ? [""] : []));
   L.push(`Conditions: ${conditionsLine(m)}.`);
   return L;
@@ -195,6 +220,8 @@ export function renderReport(input) {
   }
   H.push("<h2>11. Findings</h2>");
   H.push(m.findings.length ? table(["Id", "Detector", "Action", "Operation", "What", "Stops", "Evidence", "Seen since"], m.findings.map((f) => [esc(f.id), esc(f.detector), esc(`${f.group || "*"}/${f.step || "*"}`), esc(f.op), esc(f.message), esc(f.stopsJourney ? "yes" : "no"), esc(((f.evidence && f.evidence.harEntries) || []).join(", ")), esc(f.seenSince)])) : "<p>None.</p>");
+  H.push("<h3>Observations — context, not blockers (O1 null root without errors, O2 empty-cart state, O3 cancelled by the page)</h3>");
+  H.push(m.observations.length ? table(["Detector", "Operation", "Count", "Actions", "Example", "Journal ids", "Seen since"], m.observations.map((o) => [esc(o.detector), esc(o.op), esc(String(o.count)), esc(o.actions.join(", ")), esc(o.message), esc(o.ids.join(", ")), esc(o.seenSince)])) : "<p>None.</p>");
   H.push("<h2>12. Journal</h2>");
   H.push(m.changes.length ? table(["Id", "Kind", "Action", "Operation", "Applied", "Change"], m.changes.map((c) => [esc(c.id), esc(c.kind || c.detector), esc(`${c.group || "*"}/${c.step || "*"}`), esc(c.op), esc(c.applied === true ? "yes" : c.applied === false ? "no" : "pending"), esc(c.change ? (c.change.files || []).map((f) => `${f.path}:${(f.lines || []).join("-")}`).join(", ") || c.change.reason : "—")])) : "<p>No script change.</p>");
   const att = (m.decisions && m.decisions.debug && m.decisions.debug.attempts) || [];

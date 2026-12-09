@@ -34,6 +34,11 @@
 //     class table does not mark known ⇒ FAIL, k6 exit 99 ⇒ FAIL; never clean, never official.
 //   - Missing verdict parameters or thresholds on a judged profile ⇒ INCONCLUSIVE "verdict parameters not derived"
 //     (test-data.md GOLDEN RULE: a null is never replaced by a guess). The tables are still computed for the report.
+import { SPRINT_BRANCH_RE } from "./branch-rules.mjs";
+
+/** An official run runs on main or on the sprint branch loadtest/sprint-NN-NN (§3a, D-014). */
+const officialRef = (ref) => { const r = String(ref).replace(/^refs\/heads\//, ""); return r === "main" || SPRINT_BRANCH_RE.test(r); };
+
 export const VERDICT_SCHEMA_VERSION = 1;
 export const KNOWN_RUN_VERSIONS = Object.freeze([1]);
 export const PARAM_KEYS = Object.freeze(["minEffectPct", "minEffectMs", "minSamples", "standErrorLimit", "cleanErrorLimit", "minOrdersPct"]);
@@ -153,7 +158,7 @@ export function judge({ run, summary, summaryError = null, signatures, stand = n
   if (!signatures) caveats.push("no job log: error classes unknown, nothing could be subtracted");
   if (by.script > 0) inconclusive.push({ code: "SCRIPT_ERRORS", message: `${by.script} script error(s): the script calls what the deployed schema does not have` });
   if (factor !== 1) caveats.push(`threshold factor ${factor}: not an official run, never clean`);
-  if (run?.github?.ref && run.github.ref !== "main") caveats.push(`run from ${run.github.ref}, not main: not official`);
+  if (run?.github?.ref && !officialRef(run.github.ref)) caveats.push(`run from ${run.github.ref}, not main or a sprint branch: not official`);
   if (run?.generator?.location) caveats.push(`load generator: ${run.generator.location}${run.generator.runner ? ` (${run.generator.runner})` : ""} — closed model on a shared runner`);
 
   const p = params || {};
@@ -265,7 +270,7 @@ export function judge({ run, summary, summaryError = null, signatures, stand = n
     reasons,
     clean: cc.clean,
     cleanReasons: cc.reasons,
-    official: factor === 1 && judged && !legacy && (!run?.github?.ref || run.github.ref === "main"),
+    official: factor === 1 && judged && !legacy && (!run?.github?.ref || officialRef(run.github.ref)),
     judged,
     line: run?.line ?? null,
     comparedWith: { baseline: base.baseline?.run?.runId ?? null, pinned: base.pinned, recentClean: medianSet.map((e) => e.run.runId), historyRuns: history.length, cleanRuns: base.cleanCount },

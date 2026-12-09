@@ -376,3 +376,21 @@ Started 2026-12-09. Closes F-17 and F-14 (F-14's 42 "needs a person" items are n
   Bridge 142/0. `context:check` exit 0.
 - Not run: anything live (no k6 on the stand, no workflow, no push, no Jira). Person's gates: G-09, G-14…G-17;
   F-18 (requestMap ambiguity, O-04).
+
+### 2026-12-09 — local end-to-end of the sprint cycle on the real 12-08 walk (no stand, no workflow, no Jira)
+
+- Bed: a bare clone of vc-loadtests as `origin` (main = the harness branch), the real HARs of `lt-script-20261208-141653Z-314f`,
+  a fake bridge (git-gh → plain git; dispatch / run list / download answered from real run folders).
+- Triage on the real walk first gave 41 false stops. Fixed by D-027 (E2 = non-empty `errors` or whole `data` null; O1)
+  and D-028 (O2 empty cart, O3 cancelled, sign-out session window, GUID-only S4, WebSocket and `/cdn-cgi/` noise).
+  Result: 0 stops; 93 follows; findings S1/S2/S6; observations O1–O3 shown apart in the report.
+- fix applied 15 changes at first, three of them wrong for a shared request class (Categories renamed onto an existing
+  GetCategory, variables the document still declares, a document only one group showed). D-029: 10 applied, the rest
+  journaled `applied:false` with the reason; `changedOps` reads `super('…')`.
+- Debug gate: the old smoke log fails ("InitializeApplication was never called") → needs-fix; a commit + a smoke of the
+  renamed script → passed at its sha. preflight: GO at that sha (thresholds set only in the bed).
+- Report + harness `judgeGate`: PASS and FAIL merge, INCONCLUSIVE (real model.json, not derived) does not; a loosened
+  `check()` + model.json refused by the plugin and by the gate; a blocked sprint gets its report and is not merged.
+  Found and fixed: a sprint-branch run was "not official" (D-030); the first page now sums changes by reason (75 lines).
+- Reference 89/89 (new: cycle-9-observations, cycle-9-shared-class, cycle-9-rename-onto-class). Bridge 142/0.
+  `context:check` exit 0.

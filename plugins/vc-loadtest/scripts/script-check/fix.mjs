@@ -114,15 +114,26 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
   const applied = [];
   const docTexts = new Map();
   const diffs = compare.differences || [];
-  const mech = diffs.filter((d) => d.fixability === "mechanical" && d.fix);
+  // Documents first: a variable is removed only when the operation's FINAL document no longer declares it.
+  const mech = diffs.filter((d) => d.fixability === "mechanical" && d.fix).sort((a, b) => (a.fix.type === "document" ? 0 : 1) - (b.fix.type === "document" ? 0 : 1));
   const fileOf = (path) => files.get(path) || { path, ops: new Set(), kinds: new Set(), before: deps.exists(path) ? deps.readFile(path) : null, after: deps.exists(path) ? deps.readFile(path) : null };
   // An operation that also has a wiring difference (a new or retyped variable) keeps its old document until the
   // agent wires the value: a new document whose variables the request class cannot fill would only fail the smoke.
   const wiringOps = new Map();
   for (const d of diffs) if (d.fixability === "wiring" && d.op && !wiringOps.has(d.op)) wiringOps.set(d.op, d.kind);
   const droppedDoc = new Set();
+  // One request class serves every group whose script calls it: a change is applied only when EVERY such group
+  // followed it, and never to an operation some group did not follow (different documents, a finding on it).
+  const callers = compare.callers || null;
+  const held = new Set(compare.held || []);
+  const followedBy = (op, pred) => new Set(mech.filter((x) => (x.fix.operationName || x.op) === op && pred(x)).map((x) => x.group));
+  const everyCaller = (op, pred) => !callers || !callers[op] || callers[op].every((g) => followedBy(op, pred).has(g));
+  const refuse = (d, op, reason) => notApplied.push({ op, kind: d.kind, group: d.group, reason });
   for (const d of mech) {
     const opName = d.fix.operationName || d.op;
+    const scriptOp = d.fix.type === "rename" ? d.fix.from : d.fix.type === "remove-variables" ? d.fix.op : opName;
+    if (held.has(scriptOp) || held.has(opName)) { refuse(d, opName, `another group's walk of ${scriptOp} was not followed (a finding or different documents) — the shared request class keeps its form`); continue; }
+    if (d.fix.type === "document" && !everyCaller(opName, (x) => x.fix.type === "document" && x.fix.text === d.fix.text)) { refuse(d, opName, `not every group whose script calls ${opName} (${(callers[opName] || []).join(", ")}) shows this document — one class serves them all`); continue; }
     if (d.fix.type === "document" && wiringOps.has(opName)) {
       if (!droppedDoc.has(opName)) {
         droppedDoc.add(opName);
@@ -137,6 +148,9 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
         docTexts.set(opName, null);
       } else if (prev === undefined) docTexts.set(opName, { text: d.fix.text, kind: d.kind, group: d.group });
     } else if (d.fix.type === "rename") {
+      const done = applied.find((a) => a.kind === "renamed" && a.op === d.fix.operationName && a.from === d.fix.from);
+      if (done) { done.groups.push(d.group); continue; } // the same rename, seen by another group: applied once
+      if (requestClassFile(loadTests, d.fix.operationName) || (callers && callers[d.fix.operationName])) { refuse(d, d.fix.operationName, `the script already has a request class for ${d.fix.operationName} — renaming ${d.fix.from} onto it would put two classes under one name (wiring)`); continue; }
       const path = requestClassFile(loadTests, d.fix.from);
       if (!path) { notApplied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, reason: `no requests/${d.fix.from}.js to rename` }); continue; }
       const cur = fileOf(path);
@@ -152,14 +166,17 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
       doc.ops.add(d.fix.operationName);
       doc.kinds.add(d.kind);
       files.set(docPath, doc);
-      applied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, files: [path, docPath] });
+      applied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, from: d.fix.from, groups: [d.group], files: [path, docPath] });
     } else if (d.fix.type === "remove-variables") {
       const path = requestClassFile(loadTests, d.fix.op);
       if (!path) { notApplied.push({ op: d.fix.op, kind: d.kind, group: d.group, reason: `no requests/${d.fix.op}.js` }); continue; }
       const cur = fileOf(path);
       let text = cur.after;
       let done = 0;
+      const finalDoc = docTexts.get(d.fix.op)?.text ?? (deps.exists(join(loadTests, "graphql", `${d.fix.op}.graphql`)) ? deps.readFile(join(loadTests, "graphql", `${d.fix.op}.graphql`)) : "");
       for (const key of d.fix.keys) {
+        if (new RegExp(`\\$${key.replace(/[^A-Za-z0-9_]/g, "")}\\b`).test(finalDoc || "")) { refuse(d, d.fix.op, `the document of ${d.fix.op} still declares $${key} — the variable stays`); continue; }
+        if (!everyCaller(d.fix.op, (x) => x.fix.type === "remove-variables" && x.fix.keys.includes(key))) { refuse(d, d.fix.op, `"${key}": not every group whose script calls ${d.fix.op} (${(callers[d.fix.op] || []).join(", ")}) stopped sending it — one class serves them all`); continue; }
         const next = removeVarLine(text, key);
         if (next === null) notApplied.push({ op: d.fix.op, kind: d.kind, group: d.group, reason: `"${key}" is not one complete line of getVars in ${toRel(root, path)} — wired by hand in the debug loop or left` });
         else { text = next; done++; }
@@ -192,12 +209,20 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
   return { edits, notApplied, applied, changedOps: [...new Set(edits.flatMap((e) => e.ops))].sort() };
 }
 
-/** The operations a branch diff touches: graphql/X.graphql → X, requests/X.js → X. */
-export function opsOfFiles(names) {
+/**
+ * The operations a branch diff touches: graphql/X.graphql → X; requests/X.js → the operation the class SENDS, read
+ * from its super('…') when `textOf(path)` can read the file (after a rename, GetStore.js sends InitializeApplication),
+ * else X.
+ */
+export function opsOfFiles(names, textOf = null) {
   const ops = new Set();
   for (const n of names) {
     const m = /load-tests\/(?:graphql\/(.+)\.graphql|requests\/(.+)\.js)$/.exec(n);
-    if (m && !(m[2] || "").startsWith("_")) ops.add(m[1] || m[2]);
+    if (!m || (m[2] || "").startsWith("_")) continue;
+    if (m[1]) { ops.add(m[1]); continue; }
+    const text = textOf ? textOf(n) : null;
+    const sent = text ? /super\(\s*['"]([^'"]+)['"]\s*\)/.exec(text) : null;
+    ops.add(sent ? sent[1] : m[2]);
   }
   return [...ops].sort();
 }
@@ -208,7 +233,7 @@ export function opsOfFiles(names) {
  */
 export function journalFix(decisions, plan, root) {
   if (!decisions) return decisions;
-  const match = (e, x) => e.bin === "follow" && e.op === x.op && (!e.group || !x.group || e.group === x.group);
+  const match = (e, x) => e.bin === "follow" && e.op === x.op && (!e.group || (x.groups ? x.groups.includes(e.group) : !x.group || e.group === x.group));
   const lines = new Map(plan.edits.map((e) => [e.path, changedLines(e.before, e.after)]));
   for (const x of plan.applied || []) {
     for (const e of decisions.entries.filter((en) => match(en, x))) {
@@ -309,7 +334,8 @@ export function commitAndPush(sprint, message, deps, { allowEmpty = false } = {}
   const p = deps.vcRun(["git-gh", "push", "origin", branch]);
   if (p.code !== 0) throw new Stop(`git-gh push origin ${branch} failed: ${(p.stderr || "").trim().split("\n").pop()}`);
   const sha = must(deps.git(["rev-parse", "HEAD"]), "git rev-parse HEAD");
-  return { branch, sha, files: names, changedOps: opsOfFiles(names) };
+  const textAt = (n) => { const r = deps.git(["show", `HEAD:${n}`]); return r.code === 0 ? r.stdout : null; };
+  return { branch, sha, files: names, changedOps: opsOfFiles(names, textAt) };
 }
 
 /**

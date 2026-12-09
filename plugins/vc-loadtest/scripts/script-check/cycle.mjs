@@ -115,6 +115,11 @@ export function runTriage({ root, checkId, sprint, model, harDir, dumpLogText, i
   const followed = t.entries.filter((e) => e.bin === "follow" && e.difference).map((e) => e.difference);
   const compare = compareScriptToWalk({});
   compare.differences = followed;
+  // What a shared request class needs before fix.mjs may change it (one class serves every group that calls it):
+  // the groups whose script calls each operation, and the operations some group did NOT follow.
+  compare.callers = {};
+  for (const [g, list] of Object.entries(dump.groups)) for (const c of list) (compare.callers[c.operationName] = compare.callers[c.operationName] || []).includes(g) || compare.callers[c.operationName].push(g);
+  compare.held = [...new Set(t.entries.filter((e) => e.bin === "finding" && e.difference).flatMap((e) => [e.op, e.difference.from].filter(Boolean)))].sort();
   compare.summary = { mechanical: followed.filter((d) => d.fixability === "mechanical").length, wiring: followed.filter((d) => d.fixability === "wiring").length, notes: 0 };
   compare.summary.change = compare.summary.wiring ? "wiring" : compare.summary.mechanical ? "mechanical" : "none";
   const dir = join(harness.runs(root), checkId);

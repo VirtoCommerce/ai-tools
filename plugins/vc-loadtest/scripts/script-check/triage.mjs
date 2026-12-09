@@ -12,15 +12,23 @@
 //   noise    images, fonts, statics, third-party hosts, CORS preflight — counted (walk.mjs), never judged
 //
 // Detectors (limits: DEFAULT_FINDING_LIMITS, overridden by model.json `script.findings`, a person's change):
-//   E1 a first-party call answers outside 2xx/304        E2 GraphQL `errors`, `data` null, or a requested root null
-//   E3 a cart/checkout answer carries validationErrors / errorCode                     E4 a network failure
+//   E1 a first-party call answers outside 2xx/304        E2 a non-empty GraphQL `errors`, or the whole `data` null
+//   E3 a cart/checkout answer carries validationErrors / errorCode (not the empty-cart state, O2)
+//   E4 a network failure: no answer WITH a network failure text
 //   E5 a console error the walk recorded in the action, tied to one of its calls (its URL, or the operation named)
 //   S1 one action sends one operation with identical variables more than once           S2 a call storm vs the script
-//   S3 the action's business effect is absent           S4 a mutation uses an id the journey never received
+//   S3 the action's business effect is absent           S4 a mutation uses a platform id (GUID) the journey never received
 //   S5 two answers disagree (itemsQuantity ≠ Σ line quantities — KB-38EBF91E; mini-cart ≠ cart in one action)
 //   S6 the frontend's document fails the stand's schema or uses a @deprecated field
 //   S7 the user's token goes to another host, or a mutation goes without authorization after sign-in
 //   S8 a performed journey step sends no call            S9 a difference seen in one walk and not the other
+// Observations (D-027, D-028) — reported with their context, never stop anything, never bar "follow":
+//   O1 a requested root null with no `errors` (GraphQL's "no such object": an unconfigured menu, no cart yet)
+//   O2 a cart-level validation error in `emptyCartCodes` on a cart the same answer shows with no lines (the
+//      empty cart's state; a failed add-to-cart is S3)
+//   O3 a call the page cancelled: no answer, no failure text or the browser's own abort text
+// S4 and S7's "mutation without authorization" judge the user's session only: from sign-in to the start of the
+// sign-out step; later calls are teardown (S7's foreign-host check still applies).
 // A finding stops the user action (and the cycle, before the full run) when it is E1–E5 on a call the action needs
 // (not in `optionalOps`), or S3, S4, S5, S7, S8. A finding listed in model.json `script.accepted` (a person's) is
 // followed instead and never stops. Highlighted, not a finding: a followed operation whose selection set grew by more
@@ -34,15 +42,17 @@ export const DEFAULT_FINDING_LIMITS = Object.freeze({
   slowMinMs: 2000,
   // Calls a user action does not need: an error there is a finding that does not stop the journey (§4.1a).
   optionalOps: ["GetProductRecommendations", "GetCustomerReviews", "CanLeaveFeedback", "GetRecentlyBrowsed", "GetSavedForLater", "GetPushMessages", "PushHistoricalEvent", "GetSearchHistory", "SaveSearchQuery", "WhiteLabelingSettings"],
-  // Root fields a working application answers with null (E2 does not fire on them); empty until a person lists one.
-  nullableRoots: [],
+  // Cart-level validation codes that describe an EMPTY cart (O2, D-028) — walk 2026-12-08, vcptcore-loadtest.
+  emptyCartCodes: ["ALL_LINE_ITEMS_UNSELECTED"],
   // Variable keys whose ids come from configuration, not from an earlier answer (S4 skips them).
   correlationIgnore: ["storeId", "catalogId", "cultureName", "currencyCode", "currency", "language"],
 });
 
 export const STOPPING = Object.freeze(["S3", "S4", "S5", "S7", "S8"]);
 export const ERRORS = Object.freeze(["E1", "E2", "E3", "E4", "E5"]);
+export const OBSERVATIONS = Object.freeze(["O1", "O2", "O3"]);
 const CART_OP = /cart|checkout|order|shipment|payment|lineitem|item/i;
+const PLATFORM_ID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 
 /** The limits in force: the plugin's defaults, then model.json script.findings. */
 export function findingLimits(model) {
@@ -124,7 +134,7 @@ const isFirstParty = (c, hosts) => hosts.has(c.host);
  */
 export function detectWalk(walk, { model, limits, firstPartyHosts, scriptCounts = {}, orderFound = null }) {
   const hosts = new Set(firstPartyHosts.map((h) => String(h).toLowerCase()));
-  const nullable = new Set(limits.nullableRoots || []);
+  const emptyCodes = new Set(limits.emptyCartCodes || []);
   const ignore = new Set(limits.correlationIgnore || []);
   const out = [];
   const add = (detector, step, call, message, extra = {}) => out.push({ detector, group: walk.group, walk: walk.walk, step, op: (call && call.operationName) || null, message, evidence: call ? [call.id] : [], ...extra });
@@ -138,6 +148,7 @@ export function detectWalk(walk, { model, limits, firstPartyHosts, scriptCounts 
   const seenIds = new Set();
   let signedIn = false;
   const before = { cart: 0 };
+  const signOutAt = walk.steps.findIndex((s) => /sign-?out|log ?out/i.test(s.step));
   for (let i = 0; i < Math.max(walk.steps.length, 1); i++) {
     const step = stepName(i);
     const mark = walk.steps[i] || {};
@@ -148,20 +159,30 @@ export function detectWalk(walk, { model, limits, firstPartyHosts, scriptCounts 
       const expected = ((model.groups[walk.group] || {}).requestMap || {})[step] || [];
       if (expected.some((op) => !/^(Token|Logout)$/.test(op))) add("S8", step, null, `${step}: the step was done in the UI but sent no GraphQL call (the script sends ${expected.length})`);
     }
+    const inSession = signOutAt < 0 || i < signOutAt;
     for (const c of calls) {
       if (!isFirstParty(c, hosts)) {
         if (c.hasAuth) add("S7", step, c, `the user's token goes to ${c.host}`);
         continue;
       }
-      if (c.transportError || c.status === 0) add("E4", step, c, `${c.operationName || c.url}: ${c.transportError || "no response"}`);
+      if (c.cancelled) { add("O3", step, c, `${c.operationName || c.url}: cancelled by the page (no answer)`); continue; }
+      if (c.transportError) add("E4", step, c, `${c.operationName || c.url}: ${c.transportError}`);
       else if (c.status !== null && !(c.status >= 200 && c.status < 300) && c.status !== 304) add("E1", step, c, `${c.operationName || c.url} answered ${c.status}`);
       if (c.graphql) {
-        const realNull = (c.nullRoots || []).filter((r) => !nullable.has(r));
-        if ((c.errors || []).length || c.dataNull || realNull.length) add("E2", step, c, `${c.operationName}: ${(c.errors || []).length ? `GraphQL errors ${[...new Set(c.errors)].join(", ")}` : c.dataNull ? "data is null" : `null ${realNull.join(", ")}`}`);
-        if (CART_OP.test(c.operationName || "") && ((c.validationErrors || 0) > 0 || (c.errorCodes || []).length)) add("E3", step, c, `${c.operationName}: ${c.validationErrors || 0} validation error(s)${(c.errorCodes || []).length ? ` (${[...new Set(c.errorCodes)].join(", ")})` : ""}`);
-        if (c.opType === "mutation" && signedIn && !c.hasAuth) add("S7", step, c, `${c.operationName}: a mutation without authorization after sign-in`);
-        if (c.opType === "mutation") {
-          const missing = (c.idsUsed || []).filter((v) => !seenIds.has(v));
+        if ((c.errors || []).length || c.dataNull) add("E2", step, c, `${c.operationName}: ${(c.errors || []).length ? `GraphQL errors ${[...new Set(c.errors)].join(", ")}` : "data is null"}`);
+        else if ((c.nullRoots || []).length) add("O1", step, c, `${c.operationName}: ${c.nullRoots.join(", ")} null, no errors`);
+        if (CART_OP.test(c.operationName || "") && ((c.validationErrors || 0) > 0 || (c.errorCodes || []).length)) {
+          const empty = c.data ? cartSize(c.data) === 0 : false;
+          const state = (c.validations || []).filter((v) => empty && v.objectType === "ShoppingCart" && emptyCodes.has(v.code));
+          const real = (c.validations ? c.validations.length : c.validationErrors || 0) - state.length;
+          if (state.length) add("O2", step, c, `${c.operationName}: an empty cart answers ${[...new Set(state.map((v) => v.code))].join(", ")}`);
+          if (real > 0 || (c.errorCodes || []).length) add("E3", step, c, `${c.operationName}: ${real} validation error(s)${(c.errorCodes || []).length ? ` (${[...new Set(c.errorCodes)].join(", ")})` : ""}`);
+        }
+        if (c.opType === "mutation" && signedIn && inSession && !c.hasAuth) add("S7", step, c, `${c.operationName}: a mutation without authorization after sign-in`);
+        if (c.opType === "mutation" && inSession) {
+          // Only platform ids (GUIDs, with or without dashes) correlate: a region or country code ("AK") comes from a
+          // dictionary, not from an answer of the journey.
+          const missing = (c.idsUsed || []).filter((v) => PLATFORM_ID.test(v) && !seenIds.has(v));
           const keys = Object.keys(c.variables || {});
           if (missing.length && !keys.every((k) => ignore.has(k))) add("S4", step, c, `${c.operationName}: uses ${missing.length} id(s) no earlier answer of the journey carried`);
         }
@@ -276,7 +297,7 @@ export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = []
     if (groupWalks.length >= 2 && seen.size < 2) { entries.push({ ...base, bin: "finding", detector: "S9", message: `${d.message} — seen in walk ${[...seen].join(", ")} only, not reproduced`, stopsJourney: false }); continue; }
     if (groupWalks.length < 2) { entries.push({ ...base, bin: "finding", detector: "S9", message: `${d.message} — only one walk of ${d.group}; a change is followed only when two walks show it`, stopsJourney: false }); continue; }
     // The bar: no error in the action's calls, its effect observed, no detector on the operation.
-    const blockers = findingList.filter((f) => f.group === d.group && (steps.includes(f.step) && (ERRORS.includes(f.detector) || f.detector === "S3") || (f.op && (f.op === op || f.op === d.from))));
+    const blockers = findingList.filter((f) => !OBSERVATIONS.includes(f.detector) && f.group === d.group && (steps.includes(f.step) && (ERRORS.includes(f.detector) || f.detector === "S3") || (f.op && (f.op === op || f.op === d.from))));
     const unaccepted = blockers.filter((f) => !acceptedBy(model, f));
     if (unaccepted.length) { entries.push({ ...base, bin: "finding", detector: unaccepted[0].detector, message: `not followed: ${d.message} — ${unaccepted.map((f) => `${f.detector} ${f.message}`).join("; ")}`, stopsJourney: false }); continue; }
     entries.push({ ...base, bin: "follow", detector: null, stopsJourney: false });

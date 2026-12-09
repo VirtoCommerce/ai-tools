@@ -62,7 +62,7 @@ export function rootFieldsOf(query) {
 
 /** Facts of a GraphQL answer the detectors read. */
 export function answerFacts(body, roots) {
-  const facts = { json: false, errors: [], dataNull: false, nullRoots: [], validationErrors: 0, errorCodes: [] };
+  const facts = { json: false, errors: [], dataNull: false, nullRoots: [], validationErrors: 0, errorCodes: [], validations: [] };
   let j;
   try { j = typeof body === "string" && body ? JSON.parse(body) : null; } catch { j = null; }
   if (!j || typeof j !== "object") return facts;
@@ -74,7 +74,10 @@ export function answerFacts(body, roots) {
     if (Array.isArray(v)) return v.forEach(walk);
     if (!v || typeof v !== "object") return;
     for (const [k, x] of Object.entries(v)) {
-      if (k === "validationErrors" && Array.isArray(x)) facts.validationErrors += x.length;
+      if (k === "validationErrors" && Array.isArray(x)) {
+        facts.validationErrors += x.length;
+        for (const ve of x) facts.validations.push({ code: String((ve && ve.errorCode) || ""), objectType: String((ve && ve.objectType) || "") });
+      }
       else if (k === "errorCode" && x) facts.errorCodes.push(String(x));
       else walk(x);
     }
@@ -94,6 +97,10 @@ export function noiseKind(entry, firstParty) {
   const url = String(req.url || "");
   const host = hostOf(url);
   if (req.method === "OPTIONS") return "cors-preflight";
+  // The CDN's own analytics beacon on the storefront host (Cloudflare RUM): not the application's call.
+  if (/\/cdn-cgi\//i.test(url)) return "cdn-analytics";
+  // The GraphQL subscriptions' WebSocket (wss://…/graphql, 101 Switching Protocols): outside the script (§4.1).
+  if (/^wss?:/i.test(url) || (entry.response && entry.response.status === 101)) return "websocket";
   if (/^(data|blob|chrome-extension):/i.test(url)) return "inline";
   if (host && !firstParty.has(host)) return "third-party";
   const mime = String((entry.response && entry.response.content && entry.response.content.mimeType) || "");
@@ -114,7 +121,8 @@ export function readWalkCalls({ har, marks = [], console: consoleErrors = [], fi
   const steps = [...marks].sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const stepAt = (t) => {
     let idx = 0;
-    for (let k = 0; k < steps.length; k++) if (String(steps[k].at) <= String(t)) idx = k;
+    // A step marked missing (its control was not on the page) owns no call: they stay with the step before it.
+    for (let k = 0; k < steps.length; k++) if (!steps[k].missing && String(steps[k].at) <= String(t)) idx = k;
     return steps.length ? idx : -1;
   };
   const noise = {};
@@ -130,10 +138,15 @@ export function readWalkCalls({ har, marks = [], console: consoleErrors = [], fi
     const headers = cleanHeaders(req.headers);
     const hasAuth = (req.headers || []).some((h) => String(h.name || "").toLowerCase() === "authorization" && h.value);
     const status = typeof res.status === "number" ? res.status : null;
-    const transport = res._error || e._error || (status === 0 ? "no response" : null);
+    // No answer (status ≤ 0): a network failure text means the network failed (E4); no text, or the browser's own
+    // cancellation text, means the page cancelled the call — navigation, sign-out, closing the context (D-028).
+    const failure = String(res._failureText || e._failureText || res._error || e._error || "");
+    const noAnswer = status === null || status <= 0;
+    const cancelled = noAnswer && (!failure || /ERR_ABORTED|NS_BINDING_ABORTED/i.test(failure));
+    const transport = noAnswer && !cancelled ? failure : null;
     const base = {
       id: `${group}.walk${walk}#${i}`, entry: i, seq: ++seq, group, walk, url: url.replace(/\?.*$/, ""), host, method: req.method,
-      status, transportError: transport || null, timeMs: typeof e.time === "number" ? e.time : null, at: e.startedDateTime || null,
+      status, transportError: transport || null, cancelled, timeMs: typeof e.time === "number" ? e.time : null, at: e.startedDateTime || null,
       stepIndex: stepAt(e.startedDateTime || ""), hasAuth, headers,
       responseBytes: res.content && typeof res.content.size === "number" ? res.content.size : res.bodySize ?? null,
     };

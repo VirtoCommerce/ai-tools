@@ -32,7 +32,7 @@ let clock = Date.parse("2026-12-08T10:00:00Z");
 const tick = () => new Date((clock += 1000)).toISOString();
 
 /** One GraphQL call as a HAR entry. */
-const call = (operationName, query, variables, { status = 200, data = {}, errors = null, auth = true } = {}) => ({ operationName, query, variables, status, data, errors, auth });
+const call = (operationName, query, variables, { status = 200, data = {}, errors = null, auth = true, failure = undefined } = {}) => ({ operationName, query, variables, status, data, errors, auth, failure });
 
 /**
  * A walk: [{ step, calls: [call] }] → { har, marks } with increasing timestamps, the mark before its calls.
@@ -48,7 +48,9 @@ function walkOf(steps) {
         startedDateTime: tick(),
         time: 120,
         request: { method: "POST", url: `${SF}/graphql`, headers: [{ name: "content-type", value: "application/json" }, ...(c.auth ? [{ name: "authorization", value: "Bearer reference" }] : [])], postData: { text: JSON.stringify({ operationName: c.operationName, query: c.query, variables: c.variables }) } },
-        response: { status: c.status, content: { mimeType: "application/json", text: JSON.stringify(body), size: 100 } },
+        response: c.status > 0
+          ? { status: c.status, content: { mimeType: "application/json", text: JSON.stringify(body), size: 100 } }
+          : { status: 0, ...(c.failure ? { _failureText: c.failure } : {}), content: { size: 0 } },
       });
     }
   }
@@ -135,7 +137,7 @@ function reportFolder() {
       stand: { decision: "GO" },
       verdict: { verdict: "PASS", official: true, clean: true, reasons: [], comparedWith: { baseline: "lt-sprint-1" }, operations: [], thresholds: [], caveats: [], params: { minEffectPct: 10, minEffectMs: 50 }, plateauMs: 600000 },
       signatures: { signatures: [], byClass: {} },
-      decisions: { kind: "vc-loadtest-decisions", sprint: "26-20", outcome: "ready-for-run", entries: [{ id: "D1", bin: "follow", kind: "selection-set-changed", group: "Group1", step: "home", op: "GetMenu", applied: true, change: { files: [{ path: `${LT}graphql/GetMenu.graphql`, lines: [1, 3] }] } }, { id: "D2", bin: "finding", detector: "S1", group: "Group1", step: "home", op: "GetMenu", message: "GetMenu sent 2× with identical variables in one action", stopsJourney: false }], debug: { attempts: [{ n: 1, sha: sha("b"), result: "pass", runId: "lt-smoke-1", reasons: [] }] } },
+      decisions: { kind: "vc-loadtest-decisions", sprint: "26-20", outcome: "ready-for-run", entries: [{ id: "D1", bin: "follow", kind: "selection-set-changed", group: "Group1", step: "home", op: "GetMenu", applied: true, change: { files: [{ path: `${LT}graphql/GetMenu.graphql`, lines: [1, 3] }] } }, { id: "D2", bin: "finding", detector: "S1", group: "Group1", step: "home", op: "GetMenu", message: "GetMenu sent 2× with identical variables in one action", stopsJourney: false }, { id: "D3", bin: "finding", detector: "O1", group: "Group1", step: "home", op: "GetMenu", message: "GetMenu: menu null, no errors", stopsJourney: false }], debug: { attempts: [{ n: 1, sha: sha("b"), result: "pass", runId: "lt-smoke-1", reasons: [] }] } },
     },
     epochs: { schemaVersion: 1, kind: "vc-loadtest-epochs", epochs: [] },
     earlier: [{ sprint: "26-19", run: { runId: "lt-sprint-1", profile: "sprint-closed" }, summary: summary(1000), verdict: { verdict: "PASS" } }],
@@ -166,6 +168,24 @@ export async function cases() {
     { e1: [{ bin: "finding", step: "place order", op: "CreateOrderFromCart", stops: true }], stops: true, control: [] },
     { e1: pick(e1, "E1"), stops: e1.stops, control: pick(s1c, "E1") });
 
+  // D-027/D-028: only a non-empty errors (or the whole data null) is E2; a null root without errors is O1, an empty
+  // cart's ALL_LINE_ITEMS_UNSELECTED is O2, a call the page cancelled is O3 — context, never a stop.
+  const Qc = "query GetShortCart { cart { id itemsQuantity validationErrors { errorCode objectType } } }";
+  const shortCart = (q, code) => call("GetShortCart", Qc, {}, { data: { cart: { id: "c1", itemsQuantity: q, validationErrors: [{ errorCode: code, objectType: "ShoppingCart" }] } } });
+  const homeWith = (...extra) => ({ home: [call("GetMenu", Q.menu, {}, { data: { menu: { id: "m1", name: "Main" } } }), products, ...extra] });
+  const obs = (extra) => { const t = triageOf(twoWalks([homeWith(...extra), homeWith(...extra)])); return { dets: [...new Set(t.entries.filter((e) => e.bin === "finding").map((e) => e.detector))].sort(), stops: t.stops }; };
+  add("cycle-9-observations", "§4.1a", "a null root without errors is O1, an empty cart's ALL_LINE_ITEMS_UNSELECTED is O2, a cancelled call is O3 — none stops; a non-empty errors is E2, any other validation code is E3, a network failure is E4 — they stop",
+    { o1: { dets: ["O1"], stops: false }, o2: { dets: ["O2"], stops: false }, o3: { dets: ["O3"], stops: false }, e2: { dets: ["E2"], stops: true }, e3: { dets: ["E3"], stops: true }, e4: { dets: ["E4"], stops: true }, control: { dets: [], stops: false } },
+    {
+      o1: obs([call("GetMenu", Q.menu, { name: "footer" }, { data: { menu: null } })]),
+      o2: obs([shortCart(0, "ALL_LINE_ITEMS_UNSELECTED")]),
+      o3: obs([call("GetMenu", Q.menu, { name: "footer" }, { status: 0, failure: "net::ERR_ABORTED" })]),
+      e2: obs([call("GetMenu", Q.menu, { name: "footer" }, { data: { menu: null }, errors: [{ message: "boom" }] })]),
+      e3: obs([shortCart(0, "PRODUCT_UNAVAILABLE")]),
+      e4: obs([call("GetMenu", Q.menu, { name: "footer" }, { status: 0, failure: "net::ERR_CONNECTION_RESET" })]),
+      control: obs([]),
+    });
+
   const scriptOld = reqs(twoWalks()[0]).map((c) => (c.operationName === "GetMenu" ? { ...c, op: "GetMenuOld", operationName: "GetMenuOld", query: Q.menuOld } : c));
   const docs = { GetMenuOld: Q.menuOld, GetProducts: Q.products, AddItem: Q.add, CreateOrderFromCart: Q.order };
   const both = triageOf(twoWalks(), { script: scriptOld, scriptDocs: docs });
@@ -192,6 +212,42 @@ export async function cases() {
       add("cycle-9-rename-applied", "§11a-9", "the followed rename is applied in requests/ and graphql/ and journaled applied:true with its files and lines",
         { files: ["K6_Platform/load-tests/graphql/GetMenu.graphql", "K6_Platform/load-tests/requests/GetMenuOld.js"], superNew: true, applied: true, lines: [[3, 3], [1, 6]] },
         { files: plan.edits.map((e) => e.rel).sort(), superNew: !!cls && cls.after.includes("super('GetMenu')"), applied: journal.entries[0].applied, lines: (journal.entries[0].change?.files || []).map((f) => f.lines) });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  // One request class serves every group: fix refuses a rename onto a class that exists, a document only some
+  // calling groups show, an operation another group holds, and a variable the final document still declares.
+  {
+    const root = mkdtempSync(join(tmpdir(), "vc-loadtest-ref-shared-"));
+    try {
+      const lt = join(root, "K6_Platform", "load-tests");
+      mkdirSync(join(lt, "requests"), { recursive: true });
+      mkdirSync(join(lt, "graphql"), { recursive: true });
+      const cls = (n, vars = "") => `export class ${n} extends Request {\n    constructor() {\n        super('${n}')\n    }\n    getVars(ctx){\n        return {\n${vars}        }\n    }\n}\n`;
+      for (const n of ["Categories", "GetCategory", "GetMenu", "GetProducts"]) writeFileSync(join(lt, "requests", `${n}.js`), cls(n, n === "GetProducts" ? "            sort: ctx.sort,\n            query: ctx.query,\n" : ""));
+      for (const n of ["Categories", "GetCategory", "GetMenu", "GetProducts"]) writeFileSync(join(lt, "graphql", `${n}.graphql`), `query ${n}($sort: String) { x }\n`);
+      const deps = { root, readFile: (f) => readFileSync(f, "utf8"), exists: existsSync };
+      const d = (group, fix, op) => ({ group, kind: fix.type === "rename" ? "renamed" : fix.type === "document" ? "selection-set-changed" : "variables-changed", fixability: "mechanical", op, fix });
+      const plan = planFix({
+        callers: { Categories: ["Group1"], GetCategory: ["Group1", "Group2"], GetMenu: ["Group1", "Group2"], GetProducts: ["Group1"] },
+        held: ["GetCategory"],
+        differences: [
+          d("Group1", { type: "rename", from: "Categories", operationName: "GetCategory", text: "query GetCategory { y }" }, "GetCategory"),
+          d("Group1", { type: "document", operationName: "GetMenu", text: "query GetMenu { z }" }, "GetMenu"),
+          d("Group1", { type: "remove-variables", op: "GetProducts", keys: ["sort", "query"] }, "GetProducts"),
+        ],
+      }, { root, deps });
+      const why = (op) => plan.notApplied.filter((n) => n.op === op).map((n) => /held|not followed/.test(n.reason) ? "held" : /already has a request class/.test(n.reason) ? "class-exists" : /not every group/.test(n.reason) ? "not-every-group" : /still declares/.test(n.reason) ? "still-declared" : n.reason);
+      const prodEdit = plan.edits.find((e) => e.rel.endsWith("requests/GetProducts.js"));
+      add("cycle-9-shared-class", "§11a-9", "a shared request class changes only when every calling group followed it: a held operation, a rename onto an existing class, a document one group of two shows, a variable the document still declares — not applied; an undeclared variable is removed",
+        { GetCategory: ["held"], GetMenu: ["not-every-group"], GetProducts: ["still-declared"], removedQuery: true, keptSort: true },
+        { GetCategory: why("GetCategory"), GetMenu: why("GetMenu"), GetProducts: why("GetProducts"), removedQuery: !!prodEdit && !prodEdit.after.includes("query: ctx.query"), keptSort: !!prodEdit && prodEdit.after.includes("sort: ctx.sort") });
+      const plan2 = planFix({ callers: { Categories: ["Group1"], GetCategory: ["Group2"] }, held: [], differences: [d("Group1", { type: "rename", from: "Categories", operationName: "GetCategory", text: "query GetCategory { y }" }, "GetCategory")] }, { root, deps });
+      add("cycle-9-rename-onto-class", "§11a-9", "a rename onto an operation the script already has a class for is wiring, not applied",
+        { why: ["class-exists"], edits: 0 },
+        { why: plan2.notApplied.map((n) => (/already has a request class/.test(n.reason) ? "class-exists" : n.reason)), edits: plan2.edits.length });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -238,9 +294,9 @@ export async function cases() {
   const b = renderReport(reportFolder());
   const firstH2 = a.html.indexOf("<h2>");
   const top = a.html.slice(0, firstH2);
-  add("cycle-report", "§7.4", "report.html is the same bytes from the same folder; the first page leads with the verdict, the best action, the finding and the change",
-    { sameBytes: true, verdictFirst: true, best: true, finding: true, change: true, mdIsFirstPage: true },
-    { sameBytes: a.html === b.html && a.md === b.md, verdictFirst: top.includes('class="v PASS"'), best: /Group1\/home: p95 800 ms \(-20\.0 % vs 1,000 ms\)/.test(top), finding: top.includes("D2 S1"), change: top.includes("D1 selection-set-changed"), mdIsFirstPage: a.md.startsWith("# Load test 26-20: PASS") && !a.md.includes("<h2>") });
+  add("cycle-report", "§7.4", "report.html is the same bytes from the same folder; the first page leads with the verdict, the best action, the finding and the change; an observation (O1) is listed apart from the findings, grouped",
+    { sameBytes: true, verdictFirst: true, best: true, finding: true, change: true, observationApart: true, mdIsFirstPage: true },
+    { sameBytes: a.html === b.html && a.md === b.md, verdictFirst: top.includes('class="v PASS"'), best: /Group1\/home: p95 800 ms \(-20\.0 % vs 1,000 ms\)/.test(top), finding: top.includes("D2 S1"), change: top.includes("applied 1: GetMenu"), observationApart: /Findings: 1\b/.test(a.md) && /Observations \(context, not blockers\): 1/.test(a.md) && a.md.includes("O1 GetMenu ×1") && !a.md.includes("D3 O1"), mdIsFirstPage: a.md.startsWith("# Load test 26-20: PASS") && !a.md.includes("<h2>") });
 
   // ── item 1 offline: nothing in the cycle asks; a blocked sprint has a report and no run ──
   const blocked = renderReport({ sprint: "26-21", folder: { decisions: { kind: "vc-loadtest-decisions", sprint: "26-21", outcome: "blocked-product", entries: [{ id: "D1", bin: "finding", detector: "E1", group: "Group1", step: "place order", op: "CreateOrderFromCart", message: "CreateOrderFromCart answered 500", stopsJourney: true }], debug: { attempts: [] } } }, epochs: { epochs: [] }, earlier: [] });

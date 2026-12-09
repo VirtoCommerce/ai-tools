@@ -409,7 +409,7 @@ export function recomputeAt(deps, branch, head, sprint = null) {
   const names = diff.stdout.split("\n").filter(Boolean);
   const refusal = checkBranchDiff(names, sprint);
   if (refusal) throw new Stop(`the branch moved to ${head}: ${refusal}`, 3);
-  return opsOfFiles(names);
+  return opsOfFiles(names, (n) => { const r = deps.git(["show", `${head}:${n}`]); return r.code === 0 ? r.stdout : null; });
 }
 
 const counted = (attempts) => (attempts || []).filter((a) => a.result !== "discarded");

@@ -429,9 +429,9 @@ override a limit, a person's change like any methodology change.
 | Id | Kind | Fires when |
 |---|---|---|
 | E1 | error | a first-party call answers outside 2xx/304 |
-| E2 | error | a GraphQL response carries `errors`, or `data` is null for a requested root field |
-| E3 | error | a cart or checkout response carries a validation error (`validationErrors`, `errorCode`) the user did not cause |
-| E4 | error | a call fails on the network: timeout, reset, aborted |
+| E2 | error | a GraphQL response carries a non-empty `errors`, or the whole `data` is null (D-027) |
+| E3 | error | a cart or checkout response carries a validation error (`validationErrors`, `errorCode`) the user did not cause — not the empty-cart state of O2 |
+| E4 | error | a call fails on the network with a failure text: timeout, reset, refused — not a call the page itself cancelled (O3) |
 | E5 | error | the page logs a console error tied to the call |
 | S1 | duplicate | one user action sends the same operation with identical variables more than once, with no user input between |
 | S2 | call storm | an operation's count per user action is more than twice the script's (and at least 2 calls more), or a call repeats in a loop the journey does not need |
@@ -442,6 +442,14 @@ override a limit, a person's change like any methodology change.
 | S7 | unexpected surface | the user's token goes to an unexpected host, a mutation goes without authorization, or (Post-MVP, with step 1) a first-party operation the frontend's sources do not have |
 | S8 | lost action | a journey step of `model.json` sends no calls any more while its page and control still exist in the UI |
 | S9 | unreproducible | the difference is seen in one walk and not in the other |
+| O1 | observation | a requested root field is null while `errors` is empty (an undefined menu, no cart yet) — context, never a blocker (D-027) |
+| O2 | observation | an empty cart answers one of `script.findings.emptyCartCodes` (default `ALL_LINE_ITEMS_UNSELECTED`) on `ShoppingCart` — context, never a blocker (D-028) |
+| O3 | observation | the page cancelled a call before its answer (no status, no failure text or `ERR_ABORTED`) — context, never a blocker (D-028) |
+
+Observations are listed in the report apart from the findings, grouped by detector and operation with their counts
+and actions; they never stop a journey and never hold a change back. S4 and S7's "mutation without authorization"
+look only inside the signed-in session — before the journey's sign-out step — and S4 counts only platform-id-shaped
+values (a GUID); the storefront's WebSocket and the CDN's own `/cdn-cgi/` beacon are noise (D-028).
 
 Not a finding, but highlighted on the report's first page: a followed operation whose response or selection set grew
 by more than half (the action became heavier), and a call that takes more than three times its line's p95 (and over
