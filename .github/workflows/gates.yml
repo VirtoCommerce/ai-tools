@@ -140,6 +140,9 @@ jobs:
       - name: presets:check — theme preset names vs vc-frontend
         run: npm run presets:check
         continue-on-error: true
+        env:
+          # The contents API answers 403 to an anonymous hosted runner (shared per-IP limit).
+          GITHUB_TOKEN: ${{ github.token }}
       - name: schema:check — GraphQL introspection reachable
         run: npm run schema:check
         continue-on-error: true
