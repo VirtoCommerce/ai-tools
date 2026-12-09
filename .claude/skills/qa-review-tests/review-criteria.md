@@ -705,12 +705,12 @@ A case's note that says a defect is open, or a `[EXCLUSIVE:appsettings …]` tag
 |------|---------|----------|--------------|
 | STALE-A1 | A note says a defect is open; its ticket is Done/Cancelled in Jira | High | No |
 | STALE-A2 | A note says a defect is open and carries no `VCST-` key | Medium | No |
-| STALE-B1 | `[EXCLUSIVE:appsettings X]` restates a `deployConfig` requirement the pre-flight already checks | Medium | No |
-| STALE-B2 | The same, and the default stand already meets it | Medium | No |
+| STALE-B1 | `[EXCLUSIVE:appsettings X]` restates a `deployConfig` requirement the pre-flight already checks | Medium | No — dropping the tag also takes the case out of the exclusive wave, so on a stand that lacks the setting it is a decision |
+| STALE-B2 | The same, and the default stand already meets it | Medium | **Yes** — `npm run suites:stale-notes -- --fix` |
 
 - **Report only NEW findings** (the ones `suites:stale-notes` exits 1 for). The baselined ones are a known backlog, not a finding of this review. If a reviewed case is in the baseline, say so and leave it.
-- **Never "fix" a note by deleting it unchecked.** An A1 note is stale only if the fix is on the build under test: re-check the claim (VirtoOZ, the ticket, the PR) first. The safe rewrite when you cannot re-check is the claim-neutral one: *"VCST-N fixed <date>; a red on a build that carries the fix is a regression."* For A2, add the open ticket's key (search Jira) or record that none exists. For B1/B2, drop the tag and add the case to the requirement's `cases[]` in `config/suite-requirements.json`.
-- **Never edit an expectation, step or assertion to make a hit go away** — only the note. `--fix` does not touch notes.
+- **Never "fix" a note by deleting it unchecked.** An A1 note is stale only if the fix is on the build under test: re-check the claim (VirtoOZ, the ticket, the PR) first. The safe rewrite when you cannot re-check is the claim-neutral one: *"VCST-N fixed <date>; a red on a build that carries the fix is a regression."* For A2, add the open ticket's key (search Jira) or record that none exists. For B2, `--fix` does it: it drops the tag and adds the case to the requirement's `cases[]` in `config/suite-requirements.json`.
+- **Never edit an expectation, step or assertion to make a hit go away** — only the note. `--fix` (`npm run suites:stale-notes -- --fix`, `--dry-run` first) repairs STALE-B2 only; it needs the GitHub token, edits raw text so the rest of the CSV is unchanged, re-parses every suite it writes and leaves a case alone whose tag also sits outside Preconditions. A1, A2 and a B1 without B2 are never auto-fixed. `/qa-review-tests --fix` runs it.
 - After a fix, `npm run suites:stale-notes -- --update-baseline` drops the entry; it never adds one.
 
 ---
