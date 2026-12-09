@@ -4,7 +4,7 @@
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
     "generated": "2026-12-09",
-    "totalSuites": 191,
+    "totalSuites": 192,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
       "purchase-flow",
@@ -634,6 +634,33 @@
       "envRiskGate": "staging",
       "customerApplicability": "universal",
       "clickDriven": true
+    },
+    {
+      "id": "020d",
+      "name": "Platform Scoped User Administration — role-management permissions (VCST-7205)",
+      "file": "regression/suites/Backend/platform/020d-platform-scoped-user-administration.csv",
+      "domain": "platform-config",
+      "layer": "backend",
+      "concern": "admin",
+      "priority": "P1",
+      "testCount": 21,
+      "estimatedMinutes": 15,
+      "agent": "qa-backend-expert",
+      "tags": [
+        "platform",
+        "users",
+        "roles",
+        "security",
+        "sprint"
+      ],
+      "envRiskGate": "staging",
+      "customerApplicability": "universal",
+      "clickDriven": true,
+      "lanes": {
+        "machine": 15,
+        "browser": 6,
+        "manual": 0
+      }
     },
     {
       "id": "021",
@@ -1577,7 +1604,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 60,
+      "testCount": 61,
       "estimatedMinutes": 14,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1589,7 +1616,7 @@
       ],
       "customerApplicability": "universal",
       "lanes": {
-        "machine": 48,
+        "machine": 49,
         "browser": 12,
         "manual": 0
       }
@@ -4876,6 +4903,7 @@
         "020",
         "020b",
         "020c",
+        "020d",
         "021",
         "063",
         "101"

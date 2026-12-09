@@ -1980,3 +1980,65 @@ V2 lands IsCurrentlyLocked true on the NON-active organization and the membershi
 [EVIDENCE] HOW THE AGREEMENT IS MEASURED WITHOUT NAMING A DIRECTION: each read is reduced to the organization identity it exposes — id and name from the direct read, the first order’s organizationId and organizationName from the order read — and a refused read exposes neither, so its capture is the empty string. Both refusing compares empty to empty and passes. Both serving compares the same organization to itself and passes. One of each fails. That is the whole verdict, and it stays correct whichever side is eventually changed.
 [EVIDENCE] the guard on orders_locked is what stops a SERVED-but-empty order page from being read as a refusal: a non-zero totalCount must come with an item whose organizationId is readable, otherwise the identity capture would be empty for a reason that has nothing to do with access.
 [EVIDENCE] the direct read of the locked organization deliberately carries NO errors assertion of its own. Asserting errors[] empty there would demand the organization be served; asserting errors[] non-empty would enshrine the current Forbidden as the expected answer. Either one picks a direction the specification does not.","the two locked-organization reads disagree — one exposes the organization identity and the other does not (the finding this row exists for: an organization the principal is refused by name is still served through its order history, or the inverse); the unlocked control pair does not both serve (either that leg is not at the resting state, or org-scoped reads are denied wholesale to this principal, which would make the locked result meaningless — BLOCKED not FAIL); ctx reports the active organization as the LOCKED one (the token carried an organization claim after all, the discriminator is gone and the run must be discarded); ctx reports the locked membership isLockedForCurrentUser false (the seeder never reached V2 — BLOCKED not FAIL); orders_locked reports a non-zero totalCount with no readable item (the identity capture reads empty from a SERVED response and would agree with a refusal for the wrong reason — the guard assertion catches this); either read answers a schema error on organizationOrders (the query drifted against the live schema — harness problem, BLOCKED not FAIL)","MANDATORY teardown symmetry (every case that locks must unlock, or the next case reads a poisoned fixture): `npm run seed:membership-lock -- --lane backend --teardown`, then `npm run seed:membership-lock -- --lane backend --verify` — it must exit 0 and report the lane back at the V1 resting state, or lock residue was left behind and the suite is no longer re-runnable.",VCST-5317 · Archetype:SCOPE · Technique:EG,Draft
+PRF-GQL-098,"xProfile updateRole - A User With Only platform:security:update Cannot Change A Role: Same Refusal As REST roles:update, Role Unchanged",GraphQL xProfile > Roles > Authorization,High,BL-AUTH-005,ECL-14.1,"Admin (ADMIN_DEFAULT) signed in to {{BACK_URL}} on a platform build with vc-platform#3197 (scoped security permissions); every role, user and API key this case uses is created by its own steps (FIFTH RULE); actors call the API through their own key (?api_key=), the runner sends only the admin Bearer; the mutation is sent as a raw POST /graphql with the actor's key because the GraphQL runner's [AUTH role=] has no per-run actor",rTg=AGENT-TEST-target-{{RUN_ID}}; rSp=AGENT-TEST-userseditor-{{RUN_ID}}; uSp=AGENT-TEST-userseditor-{{RUN_ID}}; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
+[REST-OP mk_tg]
+PUT {{BACK_URL}}/api/platform/security/roles
+Content-Type: application/json
+Body: {""name"":""{{rTg}}"",""permissions"":[{""name"":""catalog:read"",""assignedScopes"":[]}]}
+[REST-EXEC mk_tg]
+[REST-OP fr_tg]
+POST {{BACK_URL}}/api/platform/security/roles/search
+Content-Type: application/json
+Body: {""keyword"":""{{rTg}}"",""take"":5}
+[REST-EXEC fr_tg]
+[REST-CAPTURE fr_tg.body.results[?name={{rTg}}].id → rid_tg]
+[REST-OP mk_sp]
+PUT {{BACK_URL}}/api/platform/security/roles
+Content-Type: application/json
+Body: {""name"":""{{rSp}}"",""permissions"":[{""name"":""platform:security:access"",""assignedScopes"":[]},{""name"":""platform:security:read"",""assignedScopes"":[]},{""name"":""platform:security:update"",""assignedScopes"":[]}]}
+[REST-EXEC mk_sp]
+[REST-OP fr_sp]
+POST {{BACK_URL}}/api/platform/security/roles/search
+Content-Type: application/json
+Body: {""keyword"":""{{rSp}}"",""take"":5}
+[REST-EXEC fr_sp]
+[REST-CAPTURE fr_sp.body.results[?name={{rSp}}].id → rid_sp]
+[REST-OP mku_sp]
+POST {{BACK_URL}}/api/platform/security/users/create
+Content-Type: application/json
+Body: {""userName"":""{{uSp}}"",""email"":""{{uSp}}@test.virtocommerce.com"",""password"":""{{DEFAULT_TEST_PASSWORD}}"",""userType"":""Manager"",""isAdministrator"":false,""roles"":[{""id"":""{{rid_sp}}"",""name"":""{{rSp}}""}]}
+[REST-EXEC mku_sp]
+[REST-OP gu_sp]
+GET {{BACK_URL}}/api/platform/security/users/{{uSp}}
+[REST-EXEC gu_sp]
+[REST-CAPTURE gu_sp.body.id → uid_sp]
+[REST-OP mkk_sp]
+POST {{BACK_URL}}/api/platform/security/users/apikeys
+Content-Type: application/json
+Body: {""userId"":""{{uid_sp}}"",""isActive"":true}
+[REST-EXEC mkk_sp]
+[REST-CAPTURE mkk_sp.body.[0].apiKey → k_sp]
+[AUTH role=ANONYMOUS]
+[REST-OP restput]
+PUT {{BACK_URL}}/api/platform/security/roles?api_key={{k_sp}}
+Content-Type: application/json
+Body: {""id"":""{{rid_tg}}"",""name"":""{{rTg}}"",""permissions"":[{""name"":""catalog:read"",""assignedScopes"":[]},{""name"":""catalog:update"",""assignedScopes"":[]}]}
+[REST-EXEC restput]
+[REST-OP gqlput]
+POST {{BACK_URL}}/graphql?api_key={{k_sp}}
+Content-Type: application/json
+Body: {""query"":""mutation($command: InputUpdateRoleType!){ updateRole(command:$command){ succeeded errors{ code description } } }"",""variables"":{""command"":{""role"":{""id"":""{{rid_tg}}"",""name"":""{{rTg}}"",""permissions"":[{""name"":""catalog:read"",""assignedScopes"":[]},{""name"":""catalog:update"",""assignedScopes"":[]}]}}}}
+[REST-EXEC gqlput]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP rtg]
+GET {{BACK_URL}}/api/platform/security/roles/{{rTg}}
+[REST-EXEC rtg]","[ERRORS label=restput] HTTP 403 {OBSERVED}
+[DATA label=restput] body.succeeded = false {OBSERVED}
+[DATA label=restput] body.errors.0 matches /roles:update/ {OBSERVED}
+[ERRORS label=gqlput] HTTP 200 {SPEC}
+[DATA label=gqlput] body.data.updateRole.succeeded = false {SPEC}
+[DATA label=gqlput] body.data.updateRole.errors.0.code is non-null {SPEC}
+[COUNT label=rtg] body.permissions.length = 1 {SPEC}",[NETWORK] no 500; the mutation does not return succeeded:true,updateRole answers succeeded:true for a user without roles:update (VCST-7252: bypass of the role-management permissions; the same call can give the user's own role update:administrator); the target role gains catalog:update,"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/platform/security/users?names={{uSp}}]
+[REST DELETE /api/platform/security/roles?ids={{rid_tg}}]
+[REST DELETE /api/platform/security/roles?ids={{rid_sp}}]","VCST-7205; VCST-7252; Archetype:PARITY; Technique:SEC; Probe:SEC-AUTHZ; Behavior:auth.useradmin.role-crud.without-permission; Catches:VCST-7252 (xProfile updateRole bypasses roles:create/update, REST refuses the same change 403). Expectation is the CORRECT behaviour: this case FAILS on b591 until the Profile Experience API is fixed - do not invert. Validated against the schema snapshot: updateRole(command: InputUpdateRoleType!) {succeeded errors{code description}}; proof run must confirm ?api_key= is accepted on /graphql, else take a bearer token through /connect/token.",Draft
