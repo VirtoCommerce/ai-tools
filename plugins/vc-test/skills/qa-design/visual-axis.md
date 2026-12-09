@@ -139,7 +139,7 @@ stops before the committing step).
 
 ---
 
-## 2a. The four instruments — which one a visual risk takes
+## 2a. The five instruments — which one a visual risk takes
 
 **This section is the single source for the choice.** The strategy's `VISUAL` technique, the
 checklist's visual rows and `/qa-visual-regression` cite it. A visual row with no instrument means
@@ -151,6 +151,7 @@ checklist's visual rows and `/qa-visual-regression` cite it. A visual row with n
 | `DESIGN` | Does it match its reference? | §2 table: design-system + `vs. DESIGN` (`vc-test:ui-ux-expert`); rendered component vs its reference (prod vs Storybook, a fork's theme): `visual:design`, [`component-acceptance.md`](component-acceptance.md) | new or redesigned UI with a design link · a customer theme |
 | `PROBE` | Does layout hold on hard data? | `layout-runner` / `048c` probes (in this repository: `scripts/layout/layout-runner.ts`, suite `048c`; §5) | any rendered change; the data that breaks it: locale × text length × width × theme |
 | `CONTENT` | Is the rendered text right? | `layout-runner` `[PROBE:CONTENT]` (in this repository) → `[CONTENT] rawKeys / guids / brokenImages / placeholders / midWrap == 0` (`node <plugin>/lib/design/snippet.mjs contentAuditSnippet`, the same snippet in a browser lane's `evaluate`; in this repository the TypeScript at `scripts/lib/measure-layout.ts` is canonical; the plugin file is generated from it), plus checklist text assertions for what a pattern cannot know (a wrong label, a wrong price) | a changed label, format, empty state or i18n key |
+| `USER` | Can a user do the task? | §2 table: the `vs. USER` axis (`vc-test:ui-ux-expert`) — 1–3 tasks from the ACs, each done as its persona from the user's own entry point, with its account ([`ux-task-walkthrough.md`](ux-task-walkthrough.md), [`personas.md`](personas.md)) | a change to what a user can do or must do on the storefront, rendering file or not — the strategy's floor F15 (a GraphQL operation in the diff) asks for it |
 
 - **One risk can take several instruments.** A token change takes `PIXEL` for the blast radius and
   `DESIGN` for conformance. The strategy writes them as one technique token, comma-separated:
@@ -306,7 +307,7 @@ In this repository's `/qa-test`, **the checklist is the run's only durable recor
 it as a row with a verdict, exactly like every other condition. **An uncovered visual condition is listed,
 never omitted** — dropping the row is what makes a checklist look complete when it is not.
 
-**Every visual row names its instrument** as its first tag: `[PIXEL]`, `[DESIGN]`, `[PROBE]` or `[CONTENT]`
+**Every visual row names its instrument** as its first tag: `[PIXEL]`, `[DESIGN]`, `[PROBE]`, `[CONTENT]` or `[USER]`
 (§2a). The rows are derived after the ticket analysis, never written as "check the page":
 
 - `PIXEL` rows: one per component group `visual:affected` puts in scope, in the row format of
@@ -314,6 +315,8 @@ never omitted** — dropping the row is what makes a checklist look complete whe
 - Every `uncovered[]` file becomes a row on the pages source or on another instrument.
 - `DESIGN` rows: one per design-specified surface. `PROBE` rows: one per breaking dimension (locale, length,
   width, theme). `CONTENT` rows: one per changed label, format or empty state.
+- `USER` rows: one per user task, naming its persona and account; the verdict is completed / completed with
+  friction / not completed ([`ux-task-walkthrough.md`](ux-task-walkthrough.md) §4).
 
 A visual row without an instrument decides nothing, and it is the shape a by-eye check takes.
 

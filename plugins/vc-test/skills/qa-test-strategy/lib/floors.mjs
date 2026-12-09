@@ -1,4 +1,4 @@
-// plugins/vc-test/skills/qa-test-strategy/lib/floors.mjs — the floors F1–F14, computed from the /ticket-context bundle.
+// plugins/vc-test/skills/qa-test-strategy/lib/floors.mjs — the floors F1–F15, computed from the /ticket-context bundle.
 // R2 of the /qa-test redesign: a floor is a gate rule, never a model judgment. This script reads signals; it
 // never chooses a risk. F9 (doubt ⇒ the floor applies) is built in: a signal that cannot be read fires its floor.
 import { existsSync, readFileSync } from "node:fs";
@@ -48,6 +48,10 @@ const SECURITY_LABEL = /^security$/i;
 const SECURITY_TITLE = /^\s*\[?security\b/i;
 export const SINK = /\bFromSqlRaw\b|\bExecuteSqlRaw\w*|\bSqlQueryRaw\b|\bSqlCommand\b|\bPath\.Combine\b|\bFile\.(?:Open|Read)\w*|\bProcess\.Start\b|wkhtmltopdf|\bHtmlToPdf\w*|\$compile\b|\$interpolate\b|\$parse\(|\bv-html\b|\binnerHTML\b|\bRequest\.Host\b|X-Forwarded-Host|\breturnUrl\b/;
 const F14_REQUIRES = ["a risk with technique SEC, Source carrying floor:F14 — its cases picked by security-abuse-cases.md's four questions"];
+// F15 — the change moves what a storefront user can do through a GraphQL (xAPI) operation, rendering file or not. A
+// backend-only rule change (which payment methods are offered, who may order) changes the user's task as surely as a
+// .vue edit, and F3 sees only rendering files. Reads only what was read, like F14: an unread diff fires F3 on doubt.
+const F15_REQUIRES = ["visual lane", "a risk with technique VISUAL:USER, Source carrying floor:F15 — one user task from the ACs, done as its persona with its account (qa-design/visual-axis.md §2a)"];
 // An entry that says nothing changed ("No feature flags added or changed") is never a signal, for any floor.
 const NEGATIVE = /^\s*no\s/i;
 
@@ -60,7 +64,7 @@ const floor = (id, fired, signal, requires = []) => ({ id, fired, signal, requir
 
 // The Artifacts rows a fired floor needs RUN (check-strategy clause 6), and the capability each row needs in this
 // install (vc-test spec §5.2: what the install cannot run is a named SKIP, never a doubt).
-export const ARTIFACTS_FOR = { F1: ["Exploratory"], F2: ["Exploratory"], F3: ["Visual lane"], F8: ["Visual lane"],
+export const ARTIFACTS_FOR = { F1: ["Exploratory"], F2: ["Exploratory"], F3: ["Visual lane"], F8: ["Visual lane"], F15: ["Visual lane"],
   F5: ["Coverage triage + regression"], F12: ["Exploratory"] };
 // Only a probe that ran says a tool is missing: the MCP list capabilities.mjs was given (`mcp`; a 0.4.0 file has only
 // its `mcp:<name>` keys), else null — unprobed reads as available, so the row stays required.
@@ -243,8 +247,12 @@ function baseFloors(bundle, { domainMapText, p01Names, changeMap }) {
   const f14 = floor("F14", !!(secLabel || secTitle || sink), secLabel ? `label: ${secLabel}` : secTitle ? "summary opens with Security"
     : sink ? `sink in the diff: ${sink[0]}` : "no security label or title, no sink in the read diff", F14_REQUIRES);
 
+  const ops = [...new Set(prs.flatMap((p) => (p.operations ?? []).filter((o) => typeof o === "string")))];
+  const f15 = floor("F15", ops.length > 0, ops.length ? `storefront operation(s): ${ops.slice(0, 3).join(", ")}`
+    : "no GraphQL operation in the read diff", F15_REQUIRES);
+
   return { product_prs: prs.length, floors: [f1, f2, f3, f4, f5, f6, f7, f8,
-    floor("F9", false, "doubt rule — applied inside every floor above"), f10, f11, f12, f13, f14] };
+    floor("F9", false, "doubt rule — applied inside every floor above"), f10, f11, f12, f13, f14, f15] };
 }
 
 /** A JSON file, or one line naming the file and the reason, then exit 2 — never a stack trace. */
