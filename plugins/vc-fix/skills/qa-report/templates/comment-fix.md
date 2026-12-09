@@ -25,7 +25,7 @@ No before/after pair recorded.
 {{/BEFORE_AFTER}}
 
 {{#SHOTS}}
-!{{.}}|width=700!
+!{{name}}|width={{width}}!
 {{/SHOTS}}
 
 ### Regressions / side effects
