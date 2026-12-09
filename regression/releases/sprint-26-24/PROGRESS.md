@@ -4,11 +4,11 @@
 
 Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: sprint-26-23 · Env: vcst · 3.1111.0 · 2.64.0-alpha.2728 · 01657d29 · Pinned 2026-12-09 after vc-deploy-dev#7245 settled (preflight: no drift). Theme = vc-frontend dev @ 01657d29. Six modules run Subscriptions PR builds: orders 3.1025.0-pr-516-4640, productsubscription 3.1000.0-pr-1-3aaa, xcart 3.1050.0-pr-152-7908, payment 3.1016.0-pr-81-7937, xorder 3.1020.0-pr-56-8568, authorizenetpayment 3.1006.0-pr-16-24cd
 
-**Executed 0 · PASS 0 · FAIL 0 · BLOCKED 0** · ledger 0 rows
+**Executed 34 · PASS 28 · FAIL 1 · BLOCKED 0** · ledger 10 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| W0 | Smoke gate | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
+| W0 | Smoke gate | Elena Mutykova | TRIAGED | 34 | 34 | 28 | 1 | 0 | 0 | 10 | REG-2026-12-09-W0-1809 |
 | W1 | Security, sign-in & session | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W2 | Cart, checkout & payments | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
@@ -21,5 +21,22 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Verdict | Rows |
 |---|---|
+| REAL_BUG | 1 |
+| BY_DESIGN | 5 |
+| TEST_DEFECT | 2 |
+| DATA | 1 |
+| PENDING_DECISION | 1 |
+
+## Real bugs awaiting filing
+
+| Wave | Case | Summary | New in release | Note |
+|---|---|---|---|---|
+| W0 | SMK-034 | Saved Skyflow card + CVV + Place order stays on /checkout/payment, order left in Payment required | unknown |  |
+
+## Decisions pending
+
+| Wave | Case | Question | Who decides |
+|---|---|---|---|
+| W0 | OBS-042-003 | Profile form ignored edits after a successful Update until reload (SMK-025) | triage · Elena Mutykova |
 
 Per-wave detail: `waves/<wave>/report.md` · verdicts: `waves/<wave>/ledger.csv` · contract: `.claude/skills/qa-run/release-folder.md`.
