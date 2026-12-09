@@ -100,10 +100,11 @@ for (const r of rows) {
 if (!leaks) ok(`${rows.length} row(s) carry business keys only`);
 
 console.log(`\n[5] the V6 prohibition is still declared, with its reason`);
-if (!V6_IS_READ_ONLY.membershipId || !GUID_RE.test(V6_IS_READ_ONLY.membershipId)) fail('V6_IS_READ_ONLY.membershipId is not a membership id — the named refusal in assertWritable() cannot fire');
+if (Object.values(V6_IS_READ_ONLY).some((v) => GUID_RE.test(String(v ?? '').trim()))) fail('V6_IS_READ_ONLY holds a GUID — its ids are resolved live from aliases.<env>.json, never transcribed (a stale id silences the named refusal)');
+else if (!aliases[V6_IS_READ_ONLY.alias]) fail(`V6_IS_READ_ONLY.alias ${V6_IS_READ_ONLY.alias} is not an alias in test-data/aliases.json — the named refusal in assertWritable() cannot resolve its ids`);
 else if (!String(V6_IS_READ_ONLY.dependedOnBy || '').trim()) fail('V6_IS_READ_ONLY declares no dependedOnBy — a refusal that does not say WHAT it protects gets overridden');
 else if (!isCurrentlyLocked(V6_IS_READ_ONLY.observed)) fail(`V6_IS_READ_ONLY.observed is not a locked state (${JSON.stringify(V6_IS_READ_ONLY.observed)}) — it is documented as the V6 (all-locked, single-org) variant at rest`);
-else ok(`${V6_IS_READ_ONLY.alias} ${V6_IS_READ_ONLY.membershipId} is declared read-only, protecting ${V6_IS_READ_ONLY.dependedOnBy}`);
+else ok(`${V6_IS_READ_ONLY.alias} is declared read-only, protecting ${V6_IS_READ_ONLY.dependedOnBy}`);
 if (Object.keys(LOCK_STATES).includes('V6')) fail('LOCK_STATES declares a V6 state — V6 must stay READ-ONLY (it is IMPERSONATE_TARGET_BLOCKED, which suite 082 depends on), never provisionable');
 else ok('LOCK_STATES declares no V6 — it is consumed read-only, never written');
 

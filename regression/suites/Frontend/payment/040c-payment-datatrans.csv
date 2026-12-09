@@ -96,7 +96,7 @@
 - Store has Datatrans payment method enabled
 - Storefront locale set to French (fr)
 - At least one product in cart","lang_code: fr
-store_url: {{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}} and switch language to French via language selector
+store_url: {{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}} and switch language to French via Preferences menu (header pill) > Language group
 [ASSERT] Verify storefront header/UI labels are in French
 [ACT] Add a product to cart and proceed to checkout
 [NAV] Navigate to /checkout/payment page
@@ -107,14 +107,14 @@ store_url: {{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}} and switch language t
 [DOM] Datatrans lightbox labels are French (not English)
 [DOM] No English label leakage inside lightbox
 [STATE] storefront locale is fr","[NETWORK] POST /graphql (initializeCartPayment) request includes cultureName: 'fr'
-[CONSOLE] No JS errors during lightbox load","Pay Now button still in English; lightbox shows English labels; cultureName not sent in API call","Close tab; restore locale to English","VCST-4893","Automated"
+[CONSOLE] No JS errors during lightbox load","Pay Now button still in English; lightbox shows English labels; cultureName not sent in API call","Close tab; restore locale to English",VCST-4893 | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),"Automated"
 "PAY-DT-007","Datatrans Lightbox - German locale renders German labels","Datatrans > Localization","High","","ECL-7.2","[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 - Store has Datatrans payment method enabled
 - Storefront locale set to German (de)
 - At least one product in cart","lang_code: de
-store_url: {{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}} and switch language to German via language selector
+store_url: {{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}} and switch language to German via Preferences menu (header pill) > Language group
 [ASSERT] Verify storefront UI labels are in German
 [ACT] Add a product to cart and proceed to checkout
 [NAV] Navigate to /checkout/payment page
@@ -124,7 +124,7 @@ store_url: {{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}} and switch language t
 [ASSERT] Verify no English labels appear inside lightbox","[DOM] German 'Jetzt bezahlen' or equivalent visible on Pay Now button
 [DOM] Datatrans lightbox labels are German
 [STATE] storefront locale is de","[NETWORK] POST /graphql (initializeCartPayment) request includes cultureName: 'de'
-[CONSOLE] No JS errors during lightbox load","Pay Now button in English; lightbox in English; cultureName missing from API call","Close tab; restore locale to English","VCST-4893","Automated"
+[CONSOLE] No JS errors during lightbox load","Pay Now button in English; lightbox in English; cultureName missing from API call","Close tab; restore locale to English",VCST-4893 | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),"Automated"
 "PAY-DT-008","Datatrans Lightbox - English locale (default) renders English labels","Datatrans > Localization","Medium","","","[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]

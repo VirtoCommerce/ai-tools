@@ -423,7 +423,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [NAV] navigate to {{FRONT_URL}}/cart
 [ASSERT] note all unit prices, line totals, subtotal, shipping, and tax in current currency (e.g., USD)
-[ACT] locate currency selector (header or footer)
+[ACT] locate Preferences menu (header pill) > Currency group
 [ACT] switch currency to EUR (or second supported currency)
 [WAIT] wait for cart page to reload/recalculate","[DOM] currency symbol changes from $ to EUR/other on all price elements (visible)
 [MATH] each line total = new currency unit price x quantity (2 decimal places)
@@ -435,7 +435,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [STATE] verify subtotal, shipping, and tax all display in EUR","[API] getCart query returns prices in new currency after switch
 [NETWORK] no 4xx/5xx on currency switch request
 [CONSOLE] no JS errors during currency recalculation
-[API] changeCartCurrency mutation response errors[] is empty",prices still show old currency after switch; line totals not recalculated; subtotal mismatch; currency symbol not updated; shipping/tax still in old currency,Switch currency back to original; remove items from cart,Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/core/api/graphql/cart/mutations/changeCartCurrency/changeCartCurrencyMutation.graphql; Docs: N/A — implementation-detail: currency-switch/price-list mechanics,Draft
+[API] changeCartCurrency mutation response errors[] is empty",prices still show old currency after switch; line totals not recalculated; subtotal mismatch; currency symbol not updated; shipping/tax still in old currency,Switch currency back to original; remove items from cart,Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/core/api/graphql/cart/mutations/changeCartCurrency/changeCartCurrencyMutation.graphql; Docs: N/A — implementation-detail: currency-switch/price-list mechanics | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Draft
 CART-050,Currency Switch - Product Without Price in New Currency Flagged,Cart > Currency,Critical,BL-CART-004,"ECL-4.1, ECL-7.3, ECL-14.4","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in; cart contains at least one product that has no price defined in the target currency; store supports multiple currencies","url={{FRONT_URL}}/cart
@@ -951,13 +951,13 @@ User logged in; cart is empty (guaranteed by [PRE:RESET_CART]); store supports a
 user={{USER_EMAIL}}
 password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/cart
 [ASSERT] verify cart is empty (0 items or empty-state message)
-[ACT] locate the currency selector (header or footer)
+[ACT] locate the Preferences menu (header pill) > Currency group
 [ACT] switch currency to the second supported currency
 [WAIT] wait for the page to reload/recalculate","[STATE] cart remains in the empty state after a currency switch with zero items — no recalculation error {OBSERVED}
 [DOM] no error banner or console-visible failure appears from switching currency on an empty cart {OBSERVED}
-[STATE] the new currency selection (""Currency: EUR"") persists for the next add-to-cart {OBSERVED}; whether subsequent adds actually price in EUR is NOT verified here — every AGENT-TEST/{{TEST_SKU}} fixture is USD-only and has no EUR price list, so this sub-claim remains {HYPOTHESIS} pending a multi-currency-priced fixture (see test-data findings)","[API] getCart (or cart-creation) query for the empty cart in the new currency returns errors[] empty
+[STATE] the new currency selection (the Preferences pill reads ""EUR · …"" and the EUR row is the current one) persists for the next add-to-cart {OBSERVED}; whether subsequent adds actually price in EUR is NOT verified here — every AGENT-TEST/{{TEST_SKU}} fixture is USD-only and has no EUR price list, so this sub-claim remains {HYPOTHESIS} pending a multi-currency-priced fixture (see test-data findings)","[API] getCart (or cart-creation) query for the empty cart in the new currency returns errors[] empty
 [CONSOLE] no unexpected JS errors during the switch (a transient 'ApolloError: NetworkError when attempting to fetch resource' that self-recovers on retry is a known intermittent platform issue, not a case failure)
-[NETWORK] no 4xx/5xx",switching currency on an empty cart throws a JS error or blank/broken page; empty-cart message disappears without a proper empty state; currency selection reverts after the switch,Switch currency back to original,Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/core/api/graphql/cart/mutations/changeCartCurrency/changeCartCurrencyMutation.graphql (empty-cart switch); Docs: N/A — implementation-detail,Draft
+[NETWORK] no 4xx/5xx",switching currency on an empty cart throws a JS error or blank/broken page; empty-cart message disappears without a proper empty state; currency selection reverts after the switch,Switch currency back to original,Coverage Gap Analysis; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/core/api/graphql/cart/mutations/changeCartCurrency/changeCartCurrencyMutation.graphql (empty-cart switch); Docs: N/A — implementation-detail | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Draft
 CART-095,"Coupons Sidebar - Minimum-Order Threshold Coupon Rejected Below Threshold, Applies At/Above It (Boundary)",Cart > Coupons Sidebar,Critical,BL-CART-003,"ECL-4.1, ECL-14.1, ECL-2.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in. Threshold coupon @td(COUPON_THRESH50.code) exists and is active — 10% off cart when subtotal >= $50 (test-data/promotions/coupons.csv COU-021). Theme 2.48.0-pr-2269-cd06 or later deployed. Design Technique: Boundary Value Analysis (subtotal at, just below, and above the $50 threshold).","url={{FRONT_URL}}/cart

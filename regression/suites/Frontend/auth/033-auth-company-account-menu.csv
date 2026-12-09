@@ -371,3 +371,193 @@ Build under test: vc-frontend theme 2.63.0 with the Product Comparison module 3.
 [KEY] record the submenu title as TITLE and its entries as ENTRIES","[REL] TITLE is 'Catalog' and ENTRIES lists the category's catalog tree {OBSERVED} (vcptcore 2026-11-19, theme 2.63.0-pr-2635)
 [STATE] 'Compare' is not the highlighted entry of the Catalog submenu {OBSERVED}","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql","A guest on a category page lands in the main menu or in the account submenu, the category's own entries missing from the submenu",Restore the desktop viewport (1920x1080),VCST-5918 · Archetype:SCOPE · Technique:DT | Promoted: REG-2026-11-20-1202 (2026-11-22),Automated
+AUTH-086,"Account menu - the account avatar opens a panel whose head names the buyer and the organization, and names the email for a buyer with no organization",Authentication > Account Menu,High,,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
+Two partitions: an ORGANIZATION buyer {{ORG_USER_EMAIL}} and a PERSONAL buyer with no organization (@td(PERSONAL_NON_ORG_USER.email)). The panel is rendered lazily, so it does not exist in the DOM before the first open.","front_url={{FRONT_URL}}, org_email={{ORG_USER_EMAIL}}, org_password={{ORG_USER_PASSWORD}}, personal_email=@td(PERSONAL_NON_ORG_USER.email), personal_password=@td(PERSONAL_NON_ORG_USER.password)","[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': {{ORG_USER_EMAIL}}
+[ACT] fill 'Password': {{ORG_USER_PASSWORD}}
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[ASSERT] record the account avatar (data-test-id=""account-button""): its visible text and its accessible name
+[HTTP] POST {{FRONT_URL}}/graphql with query { me { id email contact { fullName organizationId organizations { items { id name } } } } }; record fullName and the name of the organization whose id equals contact.organizationId as org_name; errors[] must be empty
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel (data-test-id=""account-menu"") is visible
+[ASSERT] record data-test-id=""customer-name-label"" and data-test-id=""organization-name-label"" inside the head link (data-test-id=""dashboard-link"")
+[KEY] Escape
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel (data-test-id=""account-menu"") is visible
+[ACT] click 'Logout' (data-test-id=""sign-out-button"")
+[WAIT] the path is /sign-in
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': @td(PERSONAL_NON_ORG_USER.email)
+[ACT] fill 'Password': @td(PERSONAL_NON_ORG_USER.password)
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[HTTP] POST {{FRONT_URL}}/graphql with query { me { email } }; record the email
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel (data-test-id=""account-menu"") is visible
+[ASSERT] record whether data-test-id=""organization-name-label"" exists and the text of data-test-id=""customer-email-label""","[DOM] the avatar shows the buyer's initials only (no name text) and its accessible name reads 'Account menu: <full name>' {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08: initials 'EJ', 'Account menu: Emily Johnson')
+[REL] organization buyer: customer-name-label equals me.contact.fullName and organization-name-label equals org_name {SPEC} (VCST-6236, VCST-6239: the organization name lives in the panel head) {OBSERVED} (vcst, 2026-12-08)
+[DOM] personal buyer: no [data-test-id=""organization-name-label""] is rendered and [data-test-id=""customer-email-label""] equals the email of the me query {SPEC} (VCST-6236) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08: coordinator evidence)","[GQL] both me queries return errors[] empty
+[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the head names another organization or none for the organization buyer; the personal buyer sees an organization name or an empty head; the avatar shows the full name instead of initials; the panel never opens; JS exception on open,"Sign out through 'Logout' (data-test-id=""sign-out-button"") if the personal session is still open","VCST-6236 · VCST-6239 · PR vc-frontend#2701 · Archetype:PARITY · Technique:EP · Catches:VCST-6239 (the organization name missing from, or wrong in, the account menu panel head after it left the header); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08)",Automated
+AUTH-087,"Account menu - the head link opens /account/dashboard and closes the panel, also when the buyer is already on the dashboard",Authentication > Account Menu,High,,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
+Signed-in personal buyer {{USER_EMAIL}}. Two start states: a page other than the dashboard, and the dashboard itself.","front_url={{FRONT_URL}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': {{USER_EMAIL}}
+[ACT] fill 'Password': {{USER_PASSWORD}}
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[ACT] click the 'Orders' link in the header
+[WAIT] the path is /account/orders
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel (data-test-id=""account-menu"") is visible
+[ACT] click the head link (data-test-id=""dashboard-link"")
+[WAIT] the page settles
+[ASSERT] record the URL path and aria-expanded on the avatar
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel (data-test-id=""account-menu"") is visible
+[ACT] click the head link (data-test-id=""dashboard-link"") while already on /account/dashboard
+[WAIT] the page settles
+[ASSERT] record the URL path and aria-expanded on the avatar","[STATE] after the first click the path is /account/dashboard and the avatar has aria-expanded=false {SPEC} (VCST-6236: the panel closes when a row is chosen) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08)
+[STATE] clicking the head link on the dashboard keeps the path /account/dashboard AND closes the panel (aria-expanded=false): a link to the current page is not a no-op that leaves the panel open {SPEC} (VCST-6236) {OBSERVED} (vcst 2026-12-08, REG-2026-12-08-1842)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the head link leads anywhere other than /account/dashboard; the panel stays open after the click; the click on the current page's link leaves the panel open or reloads into /sign-in,Sign out through the account avatar and 'Logout',VCST-6236 · PR vc-frontend#2701 · Archetype:LIFECYCLE · Technique:ST · Catches:VCST-6236 (a row that targets the current page leaves the account panel open); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08),Automated
+AUTH-088,"Account menu - the sections render in two columns (Purchasing first, then the other groups) and the rows keep their old dropdown destinations",Authentication > Account Menu,High,"BL-B2B-005, BL-UI-005",,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
+Signed-in organization buyer {{ORG_USER_EMAIL}}. The groups shown depend on the buyer's role and the installed modules (BL-B2B-005), so the case asserts the stable core only: Purchasing holds Dashboard, Orders and Lists; User holds Profile and Change password.","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}, password={{ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': {{ORG_USER_EMAIL}}
+[ACT] fill 'Password': {{ORG_USER_PASSWORD}}
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the menu 'Account sections' inside data-test-id=""account-menu"" is visible
+[ASSERT] record the groups (role=group) and their menu items, and the left edge (x) of every menu item
+[ACT] click the row 'Orders' in the Purchasing group
+[WAIT] the page settles
+[ASSERT] record the URL path
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the menu 'Account sections' is visible
+[ACT] click the row 'Lists' in the Purchasing group
+[WAIT] the page settles
+[ASSERT] record the URL path","[DOM] the Purchasing group holds the rows 'Dashboard', 'Orders' and 'Lists', and the User group holds 'Profile' and 'Change password' {SPEC} (VCST-6236: every old dropdown link stays reachable) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08)
+[REL] all Purchasing rows share ONE left edge and every row of the other groups shares a SECOND, greater left edge: the sections sit in two columns {SPEC} (VCST-6236) {OBSERVED} (vcst, 2026-12-08)
+[STATE] the row 'Orders' opens /account/orders and the row 'Lists' opens /account/lists, each closing the panel {OBSERVED} (vcst, 2026-12-08)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",a core row is missing from the panel (an old dropdown link became unreachable); all rows stack in one column; a row opens the wrong page or leaves the panel open; the panel shows sections the buyer's role does not allow,Sign out through the account avatar and 'Logout',VCST-6236 · PR vc-frontend#2701 · Archetype:PARITY · Technique:EP · Catches:VCST-6236 (an old account dropdown link dropped or mis-routed when the sections moved into the two-column panel); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08),Automated
+AUTH-089,Account menu - 'Logout' in the panel footer ends the session and lands on /sign-in with the page the buyer left as returnUrl,Authentication > Account Menu,High,,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
+Signed-in personal buyer {{USER_EMAIL}}. The footer control is labelled 'Logout' (data-test-id=""sign-out-button""), KB-9B012F84.","front_url={{FRONT_URL}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': {{USER_EMAIL}}
+[ACT] fill 'Password': {{USER_PASSWORD}}
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[ACT] click the 'Orders' link in the header
+[WAIT] the path is /account/orders
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel footer shows 'Logout' (data-test-id=""sign-out-button"")
+[ACT] click 'Logout'
+[WAIT] the page settles
+[ASSERT] record the URL (path and returnUrl query), whether data-test-id=""account-button"" exists and whether data-test-id=""sign-in-link"" exists","[STATE] the session is closed: the bottom header shows 'Sign in' (data-test-id=""sign-in-link"") and renders no account avatar {SPEC} (VCST-6236) {OBSERVED} (vcst 2026-12-08, REG-2026-12-08-1842)
+[STATE] the URL is /sign-in with returnUrl naming /account/orders, the page the buyer left {OBSERVED} (vcst, KB-9B012F84)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the click on 'Logout' leaves the buyer signed in; the account avatar is still rendered after the redirect; the landing page is not /sign-in or drops the returnUrl; the footer label differs ('Sign out') from the label the rest of the suite targets,none: the session is closed by the case,VCST-6236 · PR vc-frontend#2701 · Archetype:LIFECYCLE · Technique:ST · Catches:VCST-6236 (the sign-out control moved into the panel footer but leaves the session alive or loses the returnUrl); Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08),Automated
+AUTH-090,Header plate - the organization name is not shown in the header or beside the logo; it appears only in the account menu panel head,Authentication > Account Menu,High,,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
+Signed-in single-organization buyer {{ORG_USER_EMAIL}}. Before the first open the panel is not in the DOM (rendered lazily), so any organization name visible in the closed header is a leftover of the old plate.","front_url={{FRONT_URL}}, email={{ORG_USER_EMAIL}}, password={{ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': {{ORG_USER_EMAIL}}
+[ACT] fill 'Password': {{ORG_USER_PASSWORD}}
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[HTTP] POST {{FRONT_URL}}/graphql with query { me { contact { organizationId organizations { items { id name } } } } }; record the name of the organization whose id equals contact.organizationId as org_name; errors[] must be empty
+[ASSERT] with the panel never opened, record whether data-test-id=""organization-name-label"" exists and whether org_name appears as visible text in the banner (top header) or the main navigation (bottom header, logo included)
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel (data-test-id=""account-menu"") is visible
+[ASSERT] record the text of data-test-id=""organization-name-label"" and whether data-test-id=""organizations-button"" exists
+[KEY] Escape","[STATE] before the panel is opened no organization-name-label exists and org_name is not visible text in the top header, beside the logo or on the avatar {SPEC} (VCST-6239: the organization name moved out of the header) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08)
+[REL] after the open the panel head's organization-name-label equals org_name {SPEC} (VCST-6239) {OBSERVED} (vcst, 2026-12-08)
+[COUNT] a single-organization buyer has no Organizations control (data-test-id=""organizations-button"" absent) {SPEC} (VCST-6237 AC-3) {OBSERVED} (vcst, 2026-12-08)","[GQL] the me query returns errors[] empty
+[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the organization name is still visible beside the logo or in the top header; it appears in two places at once; the panel head shows no organization or another one; a single-organization buyer sees the Organizations control,Sign out through the account avatar and 'Logout',VCST-6239 · PR vc-frontend#2701 · Archetype:PARITY · Technique:EP · Catches:VCST-6239 (the organization name left on the old header plate in addition to the panel head); Synced: vc-frontend#2701 VCST-6239 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08),Automated
+AUTH-091,Header plate - the Organizations control's accessible name and the account panel head both name the current organization and follow an organization switch,Authentication > Account Menu,High,BL-B2B-001,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
+Signed-in multi-organization buyer {{MULTI_ORG_USER_EMAIL}} (belongs to at least two Approved organizations, so the two names DIFFER). The case switches organization once and switches back, so the shared persona leaves in its starting organization.","front_url={{FRONT_URL}}, email={{MULTI_ORG_USER_EMAIL}}, password={{MULTI_ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': {{MULTI_ORG_USER_EMAIL}}
+[ACT] fill 'Password': {{MULTI_ORG_USER_PASSWORD}}
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[HTTP] POST {{FRONT_URL}}/graphql with query { me { contact { organizationId organizations { items { id name } } } } }; record the current organization name as org_a and the name of another organization as org_b; errors[] must be empty
+[ASSERT] record the accessible name of the Organizations control (data-test-id=""organizations-button"")
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel (data-test-id=""account-menu"") is visible
+[ASSERT] record the text of data-test-id=""organization-name-label""
+[KEY] Escape
+[ACT] click the Organizations control (data-test-id=""organizations-button"")
+[WAIT] the Organizations panel (role=dialog) is open with listbox 'Organizations'
+[ACT] click the option named org_b in listbox 'Organizations'
+[WAIT] the page settles
+[ASSERT] record the accessible name of the Organizations control
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel (data-test-id=""account-menu"") is visible
+[ASSERT] record the text of data-test-id=""organization-name-label""
+[KEY] Escape
+[ACT] click the Organizations control (data-test-id=""organizations-button"")
+[WAIT] the Organizations panel (role=dialog) is open with listbox 'Organizations'
+[ACT] click the option named org_a in listbox 'Organizations' (switch back)
+[WAIT] the page settles","[REL] before the switch the control's accessible name is 'Organizations: <org_a>' and the panel head's organization-name-label equals org_a {SPEC} (VCST-6239, VCST-6237 AC-1) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08)
+[REL] after the switch both read org_b and neither still reads org_a (org_a and org_b differ) {SPEC} (BL-B2B-001; VCST-6239) {OBSERVED} (vcst 2026-12-08, REG-2026-12-08-1842)","[GQL] the me query returns errors[] empty and lists at least two organizations
+[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",the control's name or the panel head keeps naming the previous organization after a switch; the two disagree with each other; the control is absent for a multi-organization buyer; the switch ends the session,Switch back to org_a through the Organizations control if the case ended in org_b; sign out through the account avatar and 'Logout',VCST-6239 · VCST-6237 · PR vc-frontend#2701 · Archetype:STALE · Technique:ST · Catches:VCST-6239 (the Organizations control or the panel head naming the previous organization after a switch); Synced: vc-frontend#2701 VCST-6239 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08),Automated
+AUTH-092,"Header - the old language, currency and dark-mode controls are absent from the top header; it keeps only Ship-to, Call us and Contacts",Components > Header,Medium,,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
+Two partitions: a guest and a signed-in personal buyer {{USER_EMAIL}}. The three old controls moved into the Preferences menu (VCST-6235 AC-14).","front_url={{FRONT_URL}}, email={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}
+[ASSERT] record whether data-test-id=""language-selector-button"", ""currency-selector-button"", ""current-currency-label"" and ""dark-mode-toggle"" exist, and the data-test-id of every control inside the top header (banner)
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': {{USER_EMAIL}}
+[ACT] fill 'Password': {{USER_PASSWORD}}
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[ASSERT] record the same four ids and the same list for the signed-in buyer","[COUNT] none of language-selector-button, currency-selector-button, current-currency-label and dark-mode-toggle exists, as guest and as signed-in buyer {SPEC} (VCST-6235 AC-14) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08)
+[REL] the top header's controls are exactly, for a guest, the Ship-to button (add-shipping-address-button), support-phone-link and contact-us-link, and for a signed-in buyer ship-to-selector, support-phone-link and contacts-link; nothing else {SPEC} (VCST-6235 AC-14) {OBSERVED} (vcst, 2026-12-08)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps",an old selector id is still rendered in the top header (the control exists twice: top header and Preferences pill); the top header gained a control that belongs to the bottom header,Sign out through the account avatar and 'Logout',VCST-6240 · VCST-6294 · VCST-6235 AC-14 · PR vc-frontend#2701 · Archetype:PARITY · Technique:EP · Catches:VCST-6235 (a leftover top-header selector that duplicates the Preferences menu); Synced: vc-frontend#2701 VCST-6240 (2026-12-08) | Promoted: REG-2026-12-08-1842 (2026-12-08) | Moved: from 048c as LAYOUT-HDR-001 (2026-12-09),Automated
+AUTH-093,"Header - the bottom-header order is Cart, Preferences pill, account avatar and then Organizations for a multi-organization buyer; the bell link is named 'Alerts'",Components > Header,High,,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme >= 2.64.0 (PR vc-frontend#2701: Preferences menu VCST-6235, account menu VCST-6236, header plate VCST-6239, sticky header VCST-6240, Alerts rename VCST-6294); written for vc-frontend, never re-based to vc-frontend-next. On an older theme record the case BLOCKED for the build, never FAIL. Desktop viewport 1440x900: the mobile drawer keeps the old controls and is out of scope.
+Decision table over three buyers: guest, single-organization {{ORG_USER_EMAIL}}, multi-organization {{MULTI_ORG_USER_EMAIL}}. The Organizations control exists only for more than one Approved organization (VCST-6237).","front_url={{FRONT_URL}}, org_email={{ORG_USER_EMAIL}}, org_password={{ORG_USER_PASSWORD}}, multi_email={{MULTI_ORG_USER_EMAIL}}, multi_password={{MULTI_ORG_USER_PASSWORD}}","[NAV] {{FRONT_URL}}
+[ASSERT] record the right icon group of the bottom header in order: the data-test-id or accessible name of each item (guest)
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': {{ORG_USER_EMAIL}}
+[ACT] fill 'Password': {{ORG_USER_PASSWORD}}
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[ASSERT] record the same ordered list (single-organization buyer), and the accessible name and text of the bell link
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel (data-test-id=""account-menu"") is visible
+[ACT] click 'Logout' (data-test-id=""sign-out-button"")
+[WAIT] the path stays / (a logout from the home page does not redirect), data-test-id=""sign-in-link"" is visible and no data-test-id=""account-button"" exists {OBSERVED} (vcst 2026-12-08, REG-2026-12-08-1842; KB-23749BA1)
+[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
+[WAIT] the password form (Email and Password fields) is visible
+[ACT] fill 'Email': {{MULTI_ORG_USER_EMAIL}}
+[ACT] fill 'Password': {{MULTI_ORG_USER_PASSWORD}}
+[ACT] click 'Sign in'
+[WAIT] redirect away from /sign-in
+[ASSERT] record the same ordered list (multi-organization buyer)","[REL] guest: Cart, then the Preferences pill (preferences-menu-button), then 'Sign in' (sign-in-link) {SPEC} (VCST-6235 AC-9) {OBSERVED} (vcst, 2.64.0-pr-2701, 2026-12-08)
+[REL] single-organization buyer: ... Cart, Preferences pill, account avatar (account-button) is the END of the group; there is no organizations-button {SPEC} (VCST-6235 AC-9, VCST-6237 AC-3) {OBSERVED} (vcst, 2026-12-08)
+[REL] multi-organization buyer: ... Cart, Preferences pill, account avatar, then organizations-button as the LAST item {SPEC} (VCST-6235 AC-9, VCST-6237 AC-1) {OBSERVED} (vcst 2026-12-08, REG-2026-12-08-1857)
+[DOM] the bell link before Cart has an accessible name starting with 'Alerts' (it carries the unread count) and no desktop header link is named 'Notifications' {SPEC} (VCST-6294) {OBSERVED} (vcst, 2026-12-08: 'Alerts: 19')","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps","the Preferences pill sits after the account avatar or before Cart; the Organizations control is not last, or is rendered for a single-organization buyer; the guest sees an account avatar; the bell link still reads 'Notifications' in the desktop header",Sign out through the account avatar and 'Logout',VCST-6240 · VCST-6294 · VCST-6235 AC-9 · VCST-6237 · PR vc-frontend#2701 · Archetype:PARITY · Technique:DT · Catches:VCST-6294 (the bell link keeping its old 'Notifications' name) and the Preferences pill ordered after the account avatar; Synced: vc-frontend#2701 VCST-6240 (2026-12-08) | Promoted: REG-2026-12-08-1857 (2026-12-08) | Moved: from 048c as LAYOUT-HDR-002 (2026-12-09),Automated

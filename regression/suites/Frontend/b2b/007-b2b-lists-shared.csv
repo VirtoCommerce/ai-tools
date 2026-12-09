@@ -262,23 +262,23 @@ Shared list accessible to both User A and User B","url={{FRONT_URL}},user={{USER
 2. [NAV] Open the shared list
 3. [ACT] Add a new product to the shared list
 4. [ASSERT] Verify product added successfully
-5. [ACT] Click user name in top header → click Logout in popup (BL-AUTH-007; data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+5. [ACT] Click account menu avatar (data-test-id=""account-button"") in the bottom header → click Logout in popup (BL-AUTH-007; data-test-id=""sign-out-button"")
 6. [NAV] Log in as User B (org member)
 7. [NAV] Open the same shared list
 8. [ASSERT] Verify newly added product is visible to User B","[DOM] Product added by User A appears in shared list for User B
 [STATE] Changes to shared list are visible to other members on refresh
-[DOM] Product details (name and price) match across both users",[CONSOLE] no uncaught JS errors,New product not visible to User B; changes not syncing between users; shared list showing stale data,none,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26),Automated
+[DOM] Product details (name and price) match across both users",[CONSOLE] no uncaught JS errors,New product not visible to User B; changes not syncing between users; shared list showing stale data,none,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
 B2C-LIST-025,Shared List - Remove Shared Access,B2C Features > Shared Lists,Medium,BL-B2B-002,ECL-14.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Shared list with User B having access; User A is list owner","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [NAV] Log in as User A (list owner)
 2. [ACT] open the list's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`) and click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`) — the 'Share “<list name>”' dialog (`[data-test-id=""share-wishlist-modal""]`) opens
 3. [ACT] select the 'Private' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Private""]`)
 4. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`); if the 'Stop sharing this list?' confirmation appears, click 'Stop sharing' (`[data-test-id=""stop-sharing-confirm-button""]`)
-5. [ACT] Click user name in top header → click Logout in popup (BL-AUTH-007; data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+5. [ACT] Click account menu avatar (data-test-id=""account-button"") in the bottom header → click Logout in popup (BL-AUTH-007; data-test-id=""sign-out-button"")
 6. [NAV] Log in as User B
 7. [NAV] Navigate to /account/lists
 8. [ASSERT] Verify the list is NO longer visible to User B","[STATE] After changing to Private: list removed from User B's view
 [DOM] User B's lists page does not show the now-private list
-[STATE] List still accessible to User A (owner)",[CONSOLE] no uncaught JS errors,List still visible to User B after making private; access revocation not taking effect; list disappearing for owner too,none,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) Corrected: VCST-5707 (2026-09-29) — Steps only: the combined Edit/List settings visibility dropdown was split into Rename / Share / Remove list (PR vc-frontend #2476); a visibility change is now the Share dialog Private tab (+ Stop sharing confirmation where an audience is lost). Assertions untouched.,Automated
+[STATE] List still accessible to User A (owner)",[CONSOLE] no uncaught JS errors,List still visible to User B after making private; access revocation not taking effect; list disappearing for owner too,none,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) Corrected: VCST-5707 (2026-09-29) — Steps only: the combined Edit/List settings visibility dropdown was split into Rename / Share / Remove list (PR vc-frontend #2476); a visibility change is now the Share dialog Private tab (+ Stop sharing confirmation where an audience is lost). Assertions untouched. | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
 B2C-LIST-026,Shared List - Shared Indicator Displayed,B2C Features > Shared Lists,Medium,BL-B2B-002,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 User has both shared and private lists","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [NAV] Log in and navigate to /account/lists
 2. [ASSERT] Verify shared lists have a shared indicator (icon or badge or label)
@@ -357,16 +357,16 @@ Shared list created by an org member (User A) with at least 1 product; a second 
 [ACT] open the Shared list
 [WAIT] list page loaded
 [ACT] copy the browser address-bar URL of the open list
-[ACT] click user name in top header
+[ACT] click account menu avatar (data-test-id=""account-button"") in the bottom header
 [WAIT] account-menu popup visible
-[ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+[ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 [WAIT] signed out
 [NAV] log in as USER2 (a personal account, not a member of User A's organization)
 [NAV] paste the copied shared-list URL directly into the browser
 [ASSERT] verify the list is not rendered for USER2","[DOM] USER2 sees an access-denied state or a not-found page instead of the list contents {BL}
 [STATE] the foreign-org shared list's products are NOT rendered to USER2 {BL}
 [NAV] the URL does not silently resolve into a readable copy of the list for USER2 {SPEC}","[CONSOLE] no uncaught JS errors
-[NETWORK] no 200 response body containing the foreign-org list's item data for USER2's request",Shared list content renders for a non-member; page returns 200 with list items visible to USER2; no access-denied or not-found indicator shown; list items leak via a background GraphQL call even if the page itself blocks,Sign out USER2,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05),Draft
+[NETWORK] no 200 response body containing the foreign-org list's item data for USER2's request",Shared list content renders for a non-member; page returns 200 with list items visible to USER2; no access-denied or not-found indicator shown; list items leak via a background GraphQL call even if the page itself blocks,Sign out USER2,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 B2C-LIST-038,Saved for Later Page - Decoupled From Wishlists (no GetWishlist query on load),B2C Features > Lists,Medium,BL-CART-015,ECL-7.3,"[PRE:SIGNIN_AS:ORG_USER]
 User logged in; at least one product saved for later from the cart so /account/saved-for-later is non-empty","url={{FRONT_URL}},user={{ORG_USER_EMAIL}},password={{ORG_USER_PASSWORD}}","1. [ACT] Start capturing network requests (clear the request log)
 2. [NAV] Navigate to {{FRONT_URL}}/account/saved-for-later
@@ -537,19 +537,19 @@ State from B2C-LIST-052 (a list shared with customer_a with at least one notific
 2. [ACT] open the list's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`) and click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`) — the 'Share “<list name>”' dialog (`[data-test-id=""share-wishlist-modal""]`) opens; select the 'Specific customers' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Customer""]`) and select customer_a (push is always sent — no channel checkbox exists)
 3. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
 4. [ACT] sign out and sign in as recipient, confirming the active organization is customer_a
-5. [ACT] click the 'Notifications' icon/button in the main nav icon bar
-6. [WAIT] the notifications dropdown opens
+5. [ACT] click the 'Alerts' link (bell icon) in the desktop header (VCST-6294: renamed from 'Notifications')
+6. [WAIT] the Alerts popover (heading 'Alerts') opens
 7. [ASSERT] verify an entry announcing the list share, naming the list and the rep
 8. [ACT] click the list-name link inside that notification entry
 9. [WAIT] the shared list page loads
 10. [ACT] click 'Add to cart' on an in-stock item in the list
-11. [ASSERT] verify the cart line count increments","[DOM] the notifications dropdown contains an entry whose text names the shared list and identifies the sharing rep {SPEC}
+11. [ASSERT] verify the cart line count increments","[DOM] the Alerts popover (heading 'Alerts') contains an entry whose text names the shared list and identifies the sharing rep {SPEC}
 [DOM] the list name inside that notification entry renders as a clickable link, not plain text {SPEC}
 [NAV] clicking the notification's list-name link navigates directly to the shared list page, not to a generic notifications/account landing page {SPEC}
 [DOM] the opened list renders the same rep-recommendation banner and per-item 'Add to cart' controls verified via the direct Link in B2C-LIST-044 {SPEC}
 [STATE] the cart line count increments after 'Add to cart' on an in-stock item reached through the notification path {SPEC}","[API] the push-message payload delivered for this share carries a URL/deep-link resolving to the shared list, mirroring the xAPI push-delivery contract exercised in 050l {SPEC}
 [NETWORK] the add-to-cart action issues the addItem mutation with errors[] empty {OBSERVED}
-[CONSOLE] no uncaught JS errors opening the notification or the list",no notification entry appears for the share within a reasonable wait (a delivery/projection gap — 050l PUSH-027 notes per-recipient projection can be asynchronous); the notification text has no clickable list-name link; clicking the link 404s or lands on a generic page instead of the list; add-to-cart fails from this entry path though the SAME list works via the direct Link (B2C-LIST-044),remove the added line from the cart; set the list's sharing scope back to Private,"VCST-5335 (Story AC2: push notification naming the list and rep, clickable to open and edit the list); distinct from B2C-LIST-044 (opens via the direct Link field, not the in-app notification) and 050l PUSH-027 (xAPI-only delivery proof, no storefront UI click-through) Corrected: VCST-5707 (2026-09-29) — RE-BASE. Steps repaired to the Share dialog; the expectation (push entry names the list and the rep, VCST-5335 AC2) is UNCHANGED and is expected to fail (observed: the push carries note + link only) — a finding, not a case to flip. Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, not a VCST-5707 verdict: the push naming the list and the rep (VCST-5335 AC2) is notification content, the class AC1 belongs to, now carried by VCST-6114 / VCST-5723 (PO decision 2026-10-05, VCST-5707 round 2). Expectation unchanged. Observed REG-2026-09-29-1506: push = message + raw link only.",Draft
+[CONSOLE] no uncaught JS errors opening the notification or the list",no notification entry appears for the share within a reasonable wait (a delivery/projection gap — 050l PUSH-027 notes per-recipient projection can be asynchronous); the notification text has no clickable list-name link; clicking the link 404s or lands on a generic page instead of the list; add-to-cart fails from this entry path though the SAME list works via the direct Link (B2C-LIST-044),remove the added line from the cart; set the list's sharing scope back to Private,"VCST-5335 (Story AC2: push notification naming the list and rep, clickable to open and edit the list); distinct from B2C-LIST-044 (opens via the direct Link field, not the in-app notification) and 050l PUSH-027 (xAPI-only delivery proof, no storefront UI click-through) Corrected: VCST-5707 (2026-09-29) — RE-BASE. Steps repaired to the Share dialog; the expectation (push entry names the list and the rep, VCST-5335 AC2) is UNCHANGED and is expected to fail (observed: the push carries note + link only) — a finding, not a case to flip. Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, not a VCST-5707 verdict: the push naming the list and the rep (VCST-5335 AC2) is notification content, the class AC1 belongs to, now carried by VCST-6114 / VCST-5723 (PO decision 2026-10-05, VCST-5707 round 2). Expectation unchanged. Observed REG-2026-09-29-1506: push = message + raw link only. | Synced: vc-frontend#2701 VCST-6294 (2026-12-08)",Draft
 B2C-LIST-054,Customer Edits a Rep-Shared List — Removed Item Persists After Reload,B2C Features > Lists > Sales Rep sharing,High,BL-SR-002,ECL-7.2,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 State from B2C-LIST-044 (a list shared with a customer organization the signed-in account belongs to, holding >=2 items — at least one to remove and at least one to remain, so this edit does not also drive the list into its empty state). This case performs the edit AS THE RECIPIENT throughout — VCST-5335 confirms lists shared with a customer 'can be edited' by that customer, not only by the rep.",rep={{SALES_REP_EMAIL}} / [AUTH role=SALES_REP]; customer_a = an organization from the share dialog's customer picker (live-discover); recipient = a member of customer_a who is neither the rep nor the list owner,"1. [NAV] {{FRONT_URL}}/account/lists
@@ -602,7 +602,7 @@ A served customer organization that has no reachable email-capable member and/or
 [DOM] no success toast is shown (absent) while succeeded:false — the dialog does not silently close as if it succeeded {SPEC}","[CONSOLE] no uncaught JS errors
 [NETWORK] /graphql 200 with empty errors[] (failure is in-band via succeeded:false)","the raw warning code (e.g. 'EmailUnavailable', 'EmailNoRecipients') is shown verbatim to the rep; an unresolved i18n key renders instead of localized text; the dialog closes as an unqualified success while succeeded:false and warnings[] is non-empty",set the list's sharing scope back to Private,"BL-SR-013; VCST-5724 (2026-08-20) — this warning class is now reachable on every share to an email-unreachable org, since VCST-5724 hardcoded sendEmail:true with no opt-out VCST-5724 (2026-08-20): stays Draft — BLOCKED, fixture SR_REP_ONLY_ORG not provisioned. Corrected: VCST-5707 (2026-09-29) — Steps only: Edit dialog replaced by the Share dialog. Assertions untouched (fixture SR_REP_ONLY_ORG unprovisioned). Corrected: VCST-5707 (2026-10-05) — REPAIR: fixture concept 'SR_REP_ONLY_ORG' re-pointed to the existing alias ORG_REP_ONLY (AGENT-TEST-Org-RepOnly-Primary, served by SR_REP_PRIMARY, only member = the sending rep; seeded on vcptcore). Assertions unchanged.",Draft
 B2C-LIST-060,Publish List to a Customer dialog — no raw i18n key or orphan channel label under de/fr/es/ru after the 14-locale key deletion,B2C Features > Lists > Sales Rep sharing,High,BL-SR-013,ECL-7.2,"[PRE:SIGNIN_AS:SALES_REP]
-VCST-5724 deleted the `sales_rep.list_sharing.share_channels_label` / `share_email_label` / `share_push_label` keys from all 14 locale files (client-app/modules/sales-rep/locales/*.json, confirmed in PR #2438 diff) alongside removing the fieldset that used them. This module has two OPEN bugs of exactly this failure class: BUG-SalesRep-DE-raw-i18n-keys-account-sidebar.md and BUG-SalesRep-nav-link-raw-i18n-key-fr-es.md (a key deleted/missing from one locale but referenced elsewhere renders the raw key, not a fallback).","rep={{SALES_REP_EMAIL}} / [AUTH role=SALES_REP]; a list with an existing or new customer-scope share; locales de, fr, es, ru via {{FRONT_URL}}/<locale>/...","1. [NAV] {{FRONT_URL}}/de/account/lists (full page load, not the in-page language switcher — see BUG-SalesRep-DE-raw-i18n-keys-account-sidebar.md for why that distinction matters)
+VCST-5724 deleted the `sales_rep.list_sharing.share_channels_label` / `share_email_label` / `share_push_label` keys from all 14 locale files (client-app/modules/sales-rep/locales/*.json, confirmed in PR #2438 diff) alongside removing the fieldset that used them. This module has two OPEN bugs of exactly this failure class: BUG-SalesRep-DE-raw-i18n-keys-account-sidebar.md and BUG-SalesRep-nav-link-raw-i18n-key-fr-es.md (a key deleted/missing from one locale but referenced elsewhere renders the raw key, not a fallback).","rep={{SALES_REP_EMAIL}} / [AUTH role=SALES_REP]; a list with an existing or new customer-scope share; locales de, fr, es, ru via {{FRONT_URL}}/<locale>/...","1. [NAV] {{FRONT_URL}}/de/account/lists (full page load, not the in-page Preferences menu (header pill) > Language group — see BUG-SalesRep-DE-raw-i18n-keys-account-sidebar.md for why that distinction matters)
 2. [ACT] open the list's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`) and click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`) — the 'Share “<list name>”' dialog (`[data-test-id=""share-wishlist-modal""]`) opens; select the 'Specific customers' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Customer""]`) and select a customer
 3. [ASSERT] read every visible label in the dialog (Who can access tabs, Link, Customers, Message, recipients, default title/message copy) — none may render a raw `sales_rep.list_sharing.*`-shaped string
 4. [ASSERT] confirm NO leftover 'Send via' / 'Email' / 'Push notification' label renders anywhere in the dialog under this locale
@@ -611,7 +611,7 @@ VCST-5724 deleted the `sales_rep.list_sharing.share_channels_label` / `share_ema
 7. [NAV] repeat steps 1-4 for {{FRONT_URL}}/ru/account/lists","[DOM] every dialog label under de/fr/es/ru is a localized human-readable string, never a raw i18n key shaped like 'sales_rep.list_sharing.share_channels_label' {BL}
 [DOM] no orphaned 'Send via' / 'Email' / 'Push notification' (or their de/fr/es/ru translations) text node exists anywhere in the DOM of the sharing dialog under any of the four locales — confirms the deleted keys have no surviving reference in vc-frontend templates {SPEC}
 [DOM] the default share title/message strings ('share_default_title', 'share_default_message') still render as localized text, not a raw key, in all four locales — these keys were NOT touched by this PR {SPEC}","[CONSOLE] no missing-translation-key console warning
-[NETWORK] no failed locale-file requests (200 on every locale JSON)",any raw `sales_rep.list_sharing.share_channels_label`/`share_email_label`/`share_push_label`-shaped key renders instead of being absent entirely (a stray template reference to a now-deleted key — same failure class as BUG-SalesRep-DE-raw-i18n-keys-account-sidebar.md and BUG-SalesRep-nav-link-raw-i18n-key-fr-es.md); an orphaned English or partially-translated 'Send via' label appears under a non-English locale,"set the list's sharing scope back to Private (once, after the last locale pass)","BL-SR-013; VCST-5724 (2026-08-20); reports/bugs/open/BUG-SalesRep-DE-raw-i18n-keys-account-sidebar.md; reports/bugs/open/BUG-SalesRep-nav-link-raw-i18n-key-fr-es.md — same defect class, different keys Promoted: VCST-5724 (2026-08-20) Draft->Reviewed, green under REG-2026-08-20-1409. Corrected: VCST-5707 (2026-09-29) — Steps only: Edit dialog replaced by the Share dialog. Intent (no raw sales_rep.list_sharing.* key or orphan channel label under de/fr/es/ru) unchanged; it now also covers the keys the change adds.",Reviewed
+[NETWORK] no failed locale-file requests (200 on every locale JSON)",any raw `sales_rep.list_sharing.share_channels_label`/`share_email_label`/`share_push_label`-shaped key renders instead of being absent entirely (a stray template reference to a now-deleted key — same failure class as BUG-SalesRep-DE-raw-i18n-keys-account-sidebar.md and BUG-SalesRep-nav-link-raw-i18n-key-fr-es.md); an orphaned English or partially-translated 'Send via' label appears under a non-English locale,"set the list's sharing scope back to Private (once, after the last locale pass)","BL-SR-013; VCST-5724 (2026-08-20); reports/bugs/open/BUG-SalesRep-DE-raw-i18n-keys-account-sidebar.md; reports/bugs/open/BUG-SalesRep-nav-link-raw-i18n-key-fr-es.md — same defect class, different keys Promoted: VCST-5724 (2026-08-20) Draft->Reviewed, green under REG-2026-08-20-1409. Corrected: VCST-5707 (2026-09-29) — Steps only: Edit dialog replaced by the Share dialog. Intent (no raw sales_rep.list_sharing.* key or orphan channel label under de/fr/es/ru) unchanged; it now also covers the keys the change adds. | Synced: vc-frontend#2701 VCST-6235 (2026-12-08)",Reviewed
 B2C-LIST-061,Publish List to a Customer — a failed/no-recipient notification does not roll back the persisted share,B2C Features > Lists > Sales Rep sharing,High,BL-NOTIF-003,ECL-7.2,"[PRE:SIGNIN_AS:SALES_REP]
 A served customer organization with no reachable notification recipient (fixture @td(ORG_REP_ONLY.name), the same one B2C-LIST-047/050 use). Since VCST-5724 removed channel opt-out, this org now ALWAYS produces a failed/partial notification on share — making the grant/notify transactional-independence question load-bearing on every such share, not an edge case reachable only by unchecking boxes.","rep={{SALES_REP_EMAIL}} / [AUTH role=SALES_REP]; customer_a=@td(ORG_REP_ONLY.name), customer_a_id=@td(ORG_REP_ONLY.platform_id) — a served zero-recipient org","1. [NAV] {{FRONT_URL}}/account/lists
 2. [ACT] open the list's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`) and click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`) — the 'Share “<list name>”' dialog (`[data-test-id=""share-wishlist-modal""]`) opens; select the 'Specific customers' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Customer""]`) and select customer_a (@td(ORG_REP_ONLY.name))
@@ -674,9 +674,9 @@ Rep = SR_REP_PRIMARY serving AcmeCorp and TechFlow. readerA = ACME_BUYER (AcmeCo
 26. [ACT] click 'Cancel' (`[data-test-id=""wishlist-sharing-cancel-button""]`)
 27. [WAIT] the Share dialog has closed
 --- SCREEN: Recipient A ---
-28. [ACT] click the user name in the top header
+28. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 29. [WAIT] the account-menu popup is visible
-30. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+30. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 31. [WAIT] the signed-out storefront is visible
 32. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 33. [WAIT] the signed-in header is visible
@@ -684,9 +684,9 @@ Rep = SR_REP_PRIMARY serving AcmeCorp and TechFlow. readerA = ACME_BUYER (AcmeCo
 35. [WAIT] the shared-list page settles (readerA)
 36. [ASSERT] the page heading is the list name 'AGENT-TEST-5707-J1' and the banner 'Recommended by your sales representative' is shown
 --- SCREEN: Recipient B ---
-37. [ACT] click the user name in the top header
+37. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 38. [WAIT] the account-menu popup is visible
-39. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+39. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 40. [WAIT] the signed-out storefront is visible
 41. [ACT] sign in as readerB (@td(SR_REP_EXCLUSIVE_TECHFLOW.email); ONE attempt — the account locks on repeated failures)
 42. [WAIT] the signed-in header is visible
@@ -694,9 +694,9 @@ Rep = SR_REP_PRIMARY serving AcmeCorp and TechFlow. readerA = ACME_BUYER (AcmeCo
 44. [WAIT] the shared-list page settles (readerB)
 45. [ASSERT] the same list renders for readerB under the same key
 --- SCREEN: Stop sharing ---
-46. [ACT] click the user name in the top header
+46. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 47. [WAIT] the account-menu popup is visible
-48. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+48. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 49. [WAIT] the signed-out storefront is visible
 50. [ACT] sign in as the rep (@td(SR_REP_PRIMARY.email); ONE attempt — the account locks on repeated failures)
 51. [WAIT] the signed-in header is visible
@@ -730,9 +730,9 @@ Rep = SR_REP_PRIMARY serving AcmeCorp and TechFlow. readerA = ACME_BUYER (AcmeCo
 78. [ACT] click 'Cancel' (`[data-test-id=""wishlist-sharing-cancel-button""]`)
 79. [WAIT] the Share dialog has closed
 --- SCREEN: Recipient A again ---
-80. [ACT] click the user name in the top header
+80. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 81. [WAIT] the account-menu popup is visible
-82. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+82. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 83. [WAIT] the signed-out storefront is visible
 84. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 85. [WAIT] the signed-in header is visible
@@ -745,7 +745,7 @@ Rep = SR_REP_PRIMARY serving AcmeCorp and TechFlow. readerA = ACME_BUYER (AcmeCo
 [STATE] the re-share issues the SAME key: the Link value after re-share equals the Link value before Stop sharing {OBSERVED}
 [NAV] after re-sharing to AcmeCorp only, readerA reads the list again through the original link {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",the toast counts recipients that were not persisted; a targeted buyer lands on /403 'Access denied' for a link the rep sent; Stop sharing leaves the card 'Shared with 2 customers'; re-share mints a different key or silently restores the old recipients; a mid-journey sign-in drops the session and the link opens the home page,"remove the AGENT-TEST-5707-J1 list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:SILENT · Technique:FLOW · Journey L1-L9 · Test Model VCST-5707 #1 · KB-7A9D4927 (same key revived),Draft
+[NETWORK] no 4xx/5xx on /graphql",the toast counts recipients that were not persisted; a targeted buyer lands on /403 'Access denied' for a link the rep sent; Stop sharing leaves the card 'Shared with 2 customers'; re-share mints a different key or silently restores the old recipients; a mid-journey sign-in drops the session and the link opens the home page,"remove the AGENT-TEST-5707-J1 list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:SILENT · Technique:FLOW · Journey L1-L9 · Test Model VCST-5707 #1 · KB-7A9D4927 (same key revived) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 B2C-LIST-063,Sales Rep list sharing — adding a second customer keeps the first customer's access,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Critical,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp and TechFlow; readerA = ACME_BUYER. The ticket's repro: share with A, then add B in a second save (previously the second save replaced A and A's link returned 403). Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), orgB=@td(ORG_TECHFLOW.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -779,9 +779,9 @@ Rep serves AcmeCorp and TechFlow; readerA = ACME_BUYER. The ticket's repro: shar
 29. [ASSERT] both AcmeCorp and TechFlow are listed in the recipients list
 30. [ACT] click 'Cancel' (`[data-test-id=""wishlist-sharing-cancel-button""]`)
 31. [WAIT] the Share dialog has closed
-32. [ACT] click the user name in the top header
+32. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 33. [WAIT] the account-menu popup is visible
-34. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+34. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 35. [WAIT] the signed-out storefront is visible
 36. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 37. [WAIT] the signed-in header is visible
@@ -791,7 +791,7 @@ Rep serves AcmeCorp and TechFlow; readerA = ACME_BUYER. The ticket's repro: shar
 [NAV] readerA opens the original link and the list renders with its heading 'AGENT-TEST-5707-ADD' — no /403 'Access denied' {SPEC}
 [NETWORK] the second save's ChangeWishlist request adds only the new organization (addSharedWithIds holds TechFlow alone, no removeSharedWithIds) {OBSERVED}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",the second save replaces the first customer so readerA lands on /403 'Access denied' (the ticket's Watermelon / Purple Pink bug); the reopened dialog lists only the newest customer; the toast counts 1 while 2 are shown,"remove the AGENT-TEST-5707-ADD list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:LIFECYCLE · Technique:EG · Test Model VCST-5707 #2 · ticket description repro Corrected: VCST-5707 (2026-10-05) — REPAIR (test defect): toast copy re-pointed to the observed text — a save that ADDS recipients reads 'List shared with N customers.'; 'List saved. Now shared with N customer(s).' belongs to remove / message-only saves (REG-2026-09-29-1506). Behaviour assertions unchanged.,Draft
+[NETWORK] no 4xx/5xx on /graphql",the second save replaces the first customer so readerA lands on /403 'Access denied' (the ticket's Watermelon / Purple Pink bug); the reopened dialog lists only the newest customer; the toast counts 1 while 2 are shown,"remove the AGENT-TEST-5707-ADD list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:LIFECYCLE · Technique:EG · Test Model VCST-5707 #2 · ticket description repro Corrected: VCST-5707 (2026-10-05) — REPAIR (test defect): toast copy re-pointed to the observed text — a save that ADDS recipients reads 'List shared with N customers.'; 'List saved. Now shared with N customer(s).' belongs to remove / message-only saves (REG-2026-09-29-1506). Behaviour assertions unchanged. | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 B2C-LIST-064,Sales Rep list sharing — removing one recipient revokes only that customer,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Critical,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp and TechFlow; readerA = ACME_BUYER, readerB = SR_REP_EXCLUSIVE_TECHFLOW. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), orgB=@td(ORG_TECHFLOW.platform_id), readerA=@td(ACME_BUYER.email), readerB=@td(SR_REP_EXCLUSIVE_TECHFLOW.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -818,18 +818,18 @@ Rep serves AcmeCorp and TechFlow; readerA = ACME_BUYER, readerB = SR_REP_EXCLUSI
 22. [ASSERT] the recipients list reads 'Recipients · 1' and shows TechFlow only
 23. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
 24. [WAIT] the success toast is visible
-25. [ACT] click the user name in the top header
+25. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 26. [WAIT] the account-menu popup is visible
-27. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+27. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 28. [WAIT] the signed-out storefront is visible
 29. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 30. [WAIT] the signed-in header is visible
 31. [NAV] the copied shared-list URL ({{FRONT_URL}}/shared-list/<key>)
 32. [WAIT] the shared-list page settles (readerA (removed customer))
 33. [ASSERT] readerA no longer reads the list
-34. [ACT] click the user name in the top header
+34. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 35. [WAIT] the account-menu popup is visible
-36. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+36. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 37. [WAIT] the signed-out storefront is visible
 38. [ACT] sign in as readerB (@td(SR_REP_EXCLUSIVE_TECHFLOW.email); ONE attempt — the account locks on repeated failures)
 39. [WAIT] the signed-in header is visible
@@ -840,7 +840,7 @@ Rep serves AcmeCorp and TechFlow; readerA = ACME_BUYER, readerB = SR_REP_EXCLUSI
 [NAV] readerB (the remaining customer) reads the list with the heading 'AGENT-TEST-5707-RM' {SPEC}
 [NETWORK] the save's ChangeWishlist request carries removeSharedWithIds with the AcmeCorp id only and no addSharedWithIds {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",removing one customer revokes both; the removed customer keeps reading the list through the old link; the remaining customer is denied; the row disappears in the dialog but the request removes nothing,"remove the AGENT-TEST-5707-RM list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:SCOPE · Technique:ST · Test Model VCST-5707 #3 · VCST-5925 2.1,Draft
+[NETWORK] no 4xx/5xx on /graphql",removing one customer revokes both; the removed customer keeps reading the list through the old link; the remaining customer is denied; the row disappears in the dialog but the request removes nothing,"remove the AGENT-TEST-5707-RM list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:SCOPE · Technique:ST · Test Model VCST-5707 #3 · VCST-5925 2.1 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 B2C-LIST-065,Sales Rep list sharing — renaming a shared list leaves its sharing intact,B2B Lists & Shared > Sales Rep sharing > VCST-5707,High,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp. The Rename dialog holds name and description only and each dialog sends only its own fields (PR vc-frontend #2476). Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1043,19 +1043,19 @@ Rep serves TechFlow; readerB = SR_REP_EXCLUSIVE_TECHFLOW (a TechFlow member). AC
 15. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
 16. [WAIT] the success toast is visible
 17. [ASSERT] the captured sendCustomerCommunication request lists exactly one organization id
-18. [ACT] click the user name in the top header
+18. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 19. [WAIT] the account-menu popup is visible
-20. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+20. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 21. [WAIT] the signed-out storefront is visible
 22. [ACT] sign in as readerB (@td(SR_REP_EXCLUSIVE_TECHFLOW.email); ONE attempt — the account locks on repeated failures)
 23. [WAIT] the signed-in header is visible
-24. [ACT] click the 'Notifications' icon in the main nav icon bar
-25. [WAIT] the notifications dropdown is visible
-26. [ASSERT] the newest entry is the rep's share notification","[DOM] the newest entry in the 'Notifications' dropdown contains the text '@td(ORG_TECHFLOW.name)' {SPEC}
+24. [ACT] click the 'Alerts' link (bell icon) in the desktop header (VCST-6294: renamed from 'Notifications')
+25. [WAIT] the Alerts popover (heading 'Alerts') is visible
+26. [ASSERT] the newest entry is the rep's share notification","[DOM] the newest entry in the 'Alerts' popover contains the text '@td(ORG_TECHFLOW.name)' {SPEC}
 [NETWORK] the sendCustomerCommunication request's title or message contains the organization name {SPEC}
 [DOM] the notification entry contains the shared-list link and the rep's note 'AGENT-TEST-5707 notify' {OBSERVED}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",the notification reads 'A new list from your sales representative' with no organization name anywhere (AC1 unmet); the entry carries no link; readerB gets the notification twice,"remove the AGENT-TEST-5707-N1 list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #9 · AC1 · SBTM-VCST-5707-2026-09-29 (no org name in push) Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, not a VCST-5707 verdict: AC1 (organization name in the notification) moved to VCST-6114 / VCST-5723 (PO decision 2026-10-05, VCST-5707 round 2). Expectation unchanged; the row stays red until those ship. Catches:VCST-6114",Draft
+[NETWORK] no 4xx/5xx on /graphql",the notification reads 'A new list from your sales representative' with no organization name anywhere (AC1 unmet); the entry carries no link; readerB gets the notification twice,"remove the AGENT-TEST-5707-N1 list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #9 · AC1 · SBTM-VCST-5707-2026-09-29 (no org name in push) Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, not a VCST-5707 verdict: AC1 (organization name in the notification) moved to VCST-6114 / VCST-5723 (PO decision 2026-10-05, VCST-5707 round 2). Expectation unchanged; the row stays red until those ship. Catches:VCST-6114 | Synced: vc-frontend#2701 VCST-6236,VCST-6294 (2026-12-08)",Draft
 B2C-LIST-071,Sales Rep list sharing — shared list appears in the recipient buyer's own Lists,B2B Lists & Shared > Sales Rep sharing > VCST-5707,High,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER. VCST-5335 AC1: the customer sees the list in their own shopping lists with a sign that a rep recommended it. Expected to FAIL on the build under test (the buyer's own lists show none — KB-AA3C8721, open bug), kept as the story states it. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1072,9 +1072,9 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. VCST-5335 AC1: the customer sees the 
 12. [ACT] select AcmeCorp (@td(ORG_ACME.name)) in the customer picker (`[data-test-id=""wishlist-share-customer-select""]`)
 13. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
 14. [WAIT] the success toast is visible
-15. [ACT] click the user name in the top header
+15. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 16. [WAIT] the account-menu popup is visible
-17. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+17. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 18. [WAIT] the signed-out storefront is visible
 19. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 20. [WAIT] the signed-in header is visible
@@ -1085,7 +1085,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. VCST-5335 AC1: the customer sees the 
 [DOM] the card carries the 'Shared with me' status marker {SPEC}
 [STATE] lists readerA created themselves carry no such marker {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",the shared list is absent from the recipient's own /account/lists so the buyer can reach it only through the link (VCST-5335 AC1 unmet); the card appears with no recommendation marker,"remove the AGENT-TEST-5707-OWN list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #12 · VCST-5335 AC1 · KB-AA3C8721 Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, pre-existing (not caused by VCST-5707): the recipient's own Lists never show a shared list (VCST-5925 3.2 / VCST-5335 AC1, KB-AA3C8721 / KB-EAA7BA2F). Expectation unchanged; no commit of this round touches it.",Draft
+[NETWORK] no 4xx/5xx on /graphql",the shared list is absent from the recipient's own /account/lists so the buyer can reach it only through the link (VCST-5335 AC1 unmet); the card appears with no recommendation marker,"remove the AGENT-TEST-5707-OWN list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #12 · VCST-5335 AC1 · KB-AA3C8721 Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, pre-existing (not caused by VCST-5707): the recipient's own Lists never show a shared list (VCST-5925 3.2 / VCST-5335 AC1, KB-AA3C8721 / KB-EAA7BA2F). Expectation unchanged; no commit of this round touches it. | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Draft
 B2C-LIST-072,Sales Rep list sharing — Stop sharing asks for confirmation; Cancel keeps access,B2B Lists & Shared > Sales Rep sharing > VCST-5707,High,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER. AC3 (drift noted): the shipped confirmation says 'this list', not 'this page'. Buttons are Cancel and Stop sharing. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1117,9 +1117,9 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. AC3 (drift noted): the shipped confir
 27. [ACT] click 'Cancel' (`[data-test-id=""wishlist-sharing-cancel-button""]`)
 28. [WAIT] the Share dialog has closed
 29. [ASSERT] the list card status still reads 'Shared with 1 customer'
-30. [ACT] click the user name in the top header
+30. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 31. [WAIT] the account-menu popup is visible
-32. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+32. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 33. [WAIT] the signed-out storefront is visible
 34. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 35. [WAIT] the signed-in header is visible
@@ -1129,7 +1129,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. AC3 (drift noted): the shipped confir
 [STATE] after 'Cancel' the card status still reads 'Shared with 1 customer' {OBSERVED}
 [NAV] readerA still reads the list through the original link after the cancelled Stop sharing {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",no confirmation appears before an audience is removed; Cancel still revokes the share; focus starts on the destructive button; the copy contradicts what the button does,"remove the AGENT-TEST-5707-CNF list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:LIFECYCLE · Technique:ST · Test Model VCST-5707 #13 · AC3 (copy drift noted: this list vs this page),Draft
+[NETWORK] no 4xx/5xx on /graphql",no confirmation appears before an audience is removed; Cancel still revokes the share; focus starts on the destructive button; the copy contradicts what the button does,"remove the AGENT-TEST-5707-CNF list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:LIFECYCLE · Technique:ST · Test Model VCST-5707 #13 · AC3 (copy drift noted: this list vs this page) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 B2C-LIST-073,Sales Rep list sharing — after Stop sharing the recipient is denied access immediately,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Critical,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER. Revocation must be immediate through the cached link and through the buyer's own lists (VCST-5925 3.2 resurrection trap). Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1157,9 +1157,9 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. Revocation must be immediate through 
 23. [ACT] click 'Stop sharing' (`[data-test-id=""stop-sharing-confirm-button""]`)
 24. [WAIT] the Share dialog has closed
 25. [ASSERT] the list card status reads 'Private'
-26. [ACT] click the user name in the top header
+26. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 27. [WAIT] the account-menu popup is visible
-28. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+28. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 29. [WAIT] the signed-out storefront is visible
 30. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 31. [WAIT] the signed-in header is visible
@@ -1175,7 +1175,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. Revocation must be immediate through 
 [STATE] a full reload of the same URL still renders no list content {SPEC}
 [DOM] readerA's own /account/lists holds no card named 'AGENT-TEST-5707-STP' {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",the revoked buyer still reads the list through the cached link or a reload; the list survives in the buyer's own lists after Stop sharing; the page renders a blank shell instead of an explicit denied state,"remove the AGENT-TEST-5707-STP list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:STALE · Technique:ST · Test Model VCST-5707 #14 · AC3 ""will lose access"" · VCST-5925 3.2",Draft
+[NETWORK] no 4xx/5xx on /graphql",the revoked buyer still reads the list through the cached link or a reload; the list survives in the buyer's own lists after Stop sharing; the page renders a blank shell instead of an explicit denied state,"remove the AGENT-TEST-5707-STP list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:STALE · Technique:ST · Test Model VCST-5707 #14 · AC3 ""will lose access"" · VCST-5925 3.2 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Draft
 B2C-LIST-074,Sales Rep list sharing — scope change confirms only when an audience is lost,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp. Confirmation is required ONLY where an audience is lost: not on the first share from Private, not on recipient changes inside one scope, not when the left scope has no audience (Private). My organization HAS an audience (the organization's members), so leaving it confirms (observed REG-2026-09-29-1506; the PO decision of 2026-10-05 is supporting only). Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1272,9 +1272,9 @@ Rep serves AcmeCorp and TechFlow; readerA = ACME_BUYER. Only Remove list kills t
 40. [ASSERT] the Link value equals the LINK read before Stop sharing
 41. [ACT] click 'Cancel' (`[data-test-id=""wishlist-sharing-cancel-button""]`)
 42. [WAIT] the Share dialog has closed
-43. [ACT] click the user name in the top header
+43. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 44. [WAIT] the account-menu popup is visible
-45. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+45. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 46. [WAIT] the signed-out storefront is visible
 47. [ACT] sign in as readerA (the earlier recipient) (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 48. [WAIT] the signed-in header is visible
@@ -1284,7 +1284,7 @@ Rep serves AcmeCorp and TechFlow; readerA = ACME_BUYER. Only Remove list kills t
 [REL] Link value after the re-share = LINK value before Stop sharing {OBSERVED}
 [NAV] readerA (an earlier recipient, not in the new audience) opening the recycled link lands on the /403 'Access denied' page with no list content {OBSERVED}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",re-share silently restores the old recipients or message; the earlier recipient reads the list again through the recycled key; the link value changes although only Remove list should retire a key,"remove the AGENT-TEST-5707-RS list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:LIFECYCLE · Technique:ST · Test Model VCST-5707 #16 · AC4 · VCST-5925 2.4 · KB-7A9D4927,Draft
+[NETWORK] no 4xx/5xx on /graphql",re-share silently restores the old recipients or message; the earlier recipient reads the list again through the recycled key; the link value changes although only Remove list should retire a key,"remove the AGENT-TEST-5707-RS list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:LIFECYCLE · Technique:ST · Test Model VCST-5707 #16 · AC4 · VCST-5925 2.4 · KB-7A9D4927 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 B2C-LIST-076,Sales Rep list sharing — Anyone with link is readable anonymously,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 No organization is targeted: the 'Anyone with link' tab issues a readable link (design attachment 83044). The anonymous read happens after Logout. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.",rep=@td(SR_REP_PRIMARY.email),"1. [NAV] {{FRONT_URL}}/account/lists
@@ -1316,9 +1316,9 @@ No organization is targeted: the 'Anyone with link' tab issues a readable link (
 27. [ASSERT] the Link value equals the LINK read before the dialog was closed
 28. [ACT] click 'Cancel' (`[data-test-id=""wishlist-sharing-cancel-button""]`)
 29. [WAIT] the Share dialog has closed
-30. [ACT] click the user name in the top header
+30. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 31. [WAIT] the account-menu popup is visible
-32. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+32. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 33. [WAIT] the signed-out storefront is visible
 34. [NAV] the copied shared-list URL ({{FRONT_URL}}/shared-list/<key>)
 35. [WAIT] the shared-list page settles (anonymous session)
@@ -1326,7 +1326,7 @@ No organization is targeted: the 'Anyone with link' tab issues a readable link (
 [STATE] with nothing changed the primary button is disabled on reopen and the Link value is identical to the one read before the dialog was closed — the link is stable across reopen {SPEC}
 [NAV] an anonymous session opening the link sees the heading 'AGENT-TEST-5707-ANY' rendered read-only, with no /403 'Access denied' {OBSERVED}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",the anonymous link is unreadable without a session; the link value changes on every save so earlier copies die; the copy control is missing,"remove the AGENT-TEST-5707-ANY list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:SCOPE · Technique:EP · Test Model VCST-5707 #17 · design 83044 · VC-LIST-001 (share URL location) Corrected: VCST-5707 (2026-10-05) — REPAIR (test defect): the 'second save without changes' step is not executable — the primary button (labelled 'Save' for this scope) is DISABLED until something changes (REG-2026-09-29-1506). Link stability is now asserted across reopen.,Draft
+[NETWORK] no 4xx/5xx on /graphql",the anonymous link is unreadable without a session; the link value changes on every save so earlier copies die; the copy control is missing,"remove the AGENT-TEST-5707-ANY list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:SCOPE · Technique:EP · Test Model VCST-5707 #17 · design 83044 · VC-LIST-001 (share URL location) Corrected: VCST-5707 (2026-10-05) — REPAIR (test defect): the 'second save without changes' step is not executable — the primary button (labelled 'Save' for this scope) is DISABLED until something changes (REG-2026-09-29-1506). Link stability is now asserted across reopen. | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 B2C-LIST-077,Sales Rep list sharing — only the list owner is offered Share,B2B Lists & Shared > Sales Rep sharing > VCST-5707,High,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER is a target-org member, not the owner. A non-owner Write member (R-coowner) is a FIXTURE-GAP and is not covered here. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1354,9 +1354,9 @@ Rep serves AcmeCorp; readerA = ACME_BUYER is a target-org member, not the owner.
 23. [ACT] read the 'Link' field value of the open Share dialog and keep it as LINK
 24. [ACT] click 'Cancel' (`[data-test-id=""wishlist-sharing-cancel-button""]`)
 25. [WAIT] the Share dialog has closed
-26. [ACT] click the user name in the top header
+26. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 27. [WAIT] the account-menu popup is visible
-28. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+28. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 29. [WAIT] the signed-out storefront is visible
 30. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 31. [WAIT] the signed-in header is visible
@@ -1366,7 +1366,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER is a target-org member, not the owner.
 [DOM] readerA's recipient page renders the list but no 'Share' button and no 'Rename' or 'Remove list' control {SPEC}
 [STATE] the count of 'Share' buttons on readerA's recipient page (count = 0) and of Share entries in any kebab menu readerA sees for this list (count = 0) {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",a non-owner is offered the Share dialog and can change the audience; the owner's Share button is missing from the list-details page; the recipient page shows Rename or Remove list,"remove the AGENT-TEST-5707-OWN2 list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:SCOPE · Technique:DT · Test Model VCST-5707 #23 · PR #2476 ""Sharing is offered to the list's owner only""",Draft
+[NETWORK] no 4xx/5xx on /graphql",a non-owner is offered the Share dialog and can change the audience; the owner's Share button is missing from the list-details page; the recipient page shows Rename or Remove list,"remove the AGENT-TEST-5707-OWN2 list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:SCOPE · Technique:DT · Test Model VCST-5707 #23 · PR #2476 ""Sharing is offered to the list's owner only"" | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Draft
 B2C-LIST-078,Sales Rep list sharing — widening to Anyone with link never claims access is lost; narrowing back to Specific customers still warns,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER. Moving Customer -> Anyone with link WIDENS the audience, so no confirmation may claim anyone loses access (VCST-6104 / VCST-6115, fixed in e4a4cf5); the opposite direction, Anyone with link -> Specific customers, NARROWS it and must still warn. The AC3 intent is unchanged: the copy must describe the effect. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1394,18 +1394,18 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. Moving Customer -> Anyone with link W
 23. [ASSERT] if the confirmation appeared, its body does not claim anyone 'will lose access' (nobody loses access: AcmeCorp members and every holder of the link keep reading)
 24. [ACT] if the confirmation appeared, click its confirm button (`[data-test-id=""stop-sharing-confirm-button""]`)
 25. [WAIT] the Share dialog has closed
-26. [ACT] click the user name in the top header
+26. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 27. [WAIT] the account-menu popup is visible
-28. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+28. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 29. [WAIT] the signed-out storefront is visible
 30. [ACT] sign in as readerA (the former recipient) (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 31. [WAIT] the signed-in header is visible
 32. [NAV] the copied shared-list URL ({{FRONT_URL}}/shared-list/<key>)
 33. [WAIT] the shared-list page settles (readerA)
 34. [ASSERT] readerA still reads the list through the same link
-35. [ACT] click the user name in the top header
+35. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 36. [WAIT] the account-menu popup is visible
-37. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+37. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 38. [WAIT] the signed-out storefront is visible
 39. [NAV] the copied shared-list URL ({{FRONT_URL}}/shared-list/<key>)
 40. [WAIT] the shared-list page settles (anonymous session)
@@ -1428,7 +1428,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. Moving Customer -> Anyone with link W
 [NAV] an anonymous session reads the list through the same link after the change {OBSERVED}
 [DOM] the narrowing direction still warns: Anyone with link -> Specific customers opens 'Change who can access?' with the body 'The link stays the same. Some users may lose access.' and the buttons 'Cancel' / 'Change access' {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",the confirmation says 'Everyone the list is shared with now will lose access.' while the audience actually grows to everyone with the link; the rep is misled into believing the recipients were revoked,"remove the AGENT-TEST-5707-CPY list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:LIFECYCLE · Technique:DT · Test Model VCST-5707 #24 · AC3 intent · SBTM-VCST-5707-2026-09-29 suspected defect 2 Corrected: VCST-5707 (2026-10-05) — RE-BASE (re-expressed): round 1 asserted the VCST-6104/6115 wrong copy as a finding; after e4a4cf5 the widening direction must NOT claim loss of access and the narrowing-direction warning is kept. Catches:VCST-6104 Catches:VCST-6115 Corrected: VCST-5707 (2026-10-05) — TEST DEFECT, intended change (VCST-6104 fix e4a4cf5/43bcb9c): the narrowing-direction confirmation body is now 'The link stays the same. Some users may lose access.'. Provenance {SPEC} source = VCST-6104 fix (e4a4cf5/43bcb9c) + observed REG-2026-10-05-1613. Widening leg unchanged (no confirmation, no loss claim).",Draft
+[NETWORK] no 4xx/5xx on /graphql",the confirmation says 'Everyone the list is shared with now will lose access.' while the audience actually grows to everyone with the link; the rep is misled into believing the recipients were revoked,"remove the AGENT-TEST-5707-CPY list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:LIFECYCLE · Technique:DT · Test Model VCST-5707 #24 · AC3 intent · SBTM-VCST-5707-2026-09-29 suspected defect 2 Corrected: VCST-5707 (2026-10-05) — RE-BASE (re-expressed): round 1 asserted the VCST-6104/6115 wrong copy as a finding; after e4a4cf5 the widening direction must NOT claim loss of access and the narrowing-direction warning is kept. Catches:VCST-6104 Catches:VCST-6115 Corrected: VCST-5707 (2026-10-05) — TEST DEFECT, intended change (VCST-6104 fix e4a4cf5/43bcb9c): the narrowing-direction confirmation body is now 'The link stays the same. Some users may lose access.'. Provenance {SPEC} source = VCST-6104 fix (e4a4cf5/43bcb9c) + observed REG-2026-10-05-1613. Widening leg unchanged (no confirmation, no loss claim). | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Draft
 B2C-LIST-079,Sales Rep list sharing — a message-only edit saves and notifies nobody,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER. By design the notification goes to NEWLY ADDED organizations only (hint: 'New recipients get this in their notification.'), so a message-only edit sends nothing. The case records that behaviour and what the rep is told. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1457,9 +1457,9 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. By design the notification goes to NE
 24. [WAIT] the success toast is visible
 25. [ASSERT] the toast reads 'List saved. Now shared with 1 customer.'
 26. [ASSERT] the captured requests hold one ChangeWishlist and no sendCustomerCommunication
-27. [ACT] click the user name in the top header
+27. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 28. [WAIT] the account-menu popup is visible
-29. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+29. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 30. [WAIT] the signed-out storefront is visible
 31. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 32. [WAIT] the signed-in header is visible
@@ -1470,7 +1470,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. By design the notification goes to NE
 [DOM] the toast after the message-only save reads 'List saved. Now shared with 1 customer.' {OBSERVED}
 [DOM] readerA's shared-list page shows the updated message 'AGENT-TEST-5707 second' {HYPOTHESIS} (open PO question: should the recipient page show the rep's message? round 1: the sharedWishlist query does not select it)","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",a message-only edit re-notifies every existing recipient; the edited message is lost so recipients keep reading the old one; the toast claims a notification went out when none did,"remove the AGENT-TEST-5707-MO list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:REPLAY · Technique:DT · Test Model VCST-5707 #26 · PR #2476 · REPLAY archetype Corrected: VCST-5707 (2026-10-05) — REPAIR (provenance only): this line was tagged {OBSERVED} but was never observed — it is the case's expectation. Re-tagged {HYPOTHESIS}; expectation text unchanged, not inverted. Round 1 FAIL at step 35: the recipient page shows no message at all (REG-2026-09-29-1506).",Draft
+[NETWORK] no 4xx/5xx on /graphql",a message-only edit re-notifies every existing recipient; the edited message is lost so recipients keep reading the old one; the toast claims a notification went out when none did,"remove the AGENT-TEST-5707-MO list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:REPLAY · Technique:DT · Test Model VCST-5707 #26 · PR #2476 · REPLAY archetype Corrected: VCST-5707 (2026-10-05) — REPAIR (provenance only): this line was tagged {OBSERVED} but was never observed — it is the case's expectation. Re-tagged {HYPOTHESIS}; expectation text unchanged, not inverted. Round 1 FAIL at step 35: the recipient page shows no message at all (REG-2026-09-29-1506). | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Draft
 B2C-LIST-080,Sales Rep list sharing — notification language follows the sender's UI locale,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves TechFlow; readerB = SR_REP_EXCLUSIVE_TECHFLOW. The oracle is UNSETTLED: today the notification is composed from the SENDER's UI language; whether it should follow the RECIPIENT's is a question for the PO — held as {HYPOTHESIS}. The rep switches the storefront to German by a full page load of {{FRONT_URL}}/de/account/lists (not the in-page switcher, see B2C-LIST-060). Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgB=@td(ORG_TECHFLOW.platform_id), readerB=@td(SR_REP_EXCLUSIVE_TECHFLOW.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1491,18 +1491,18 @@ Rep serves TechFlow; readerB = SR_REP_EXCLUSIVE_TECHFLOW. The oracle is UNSETTLE
 16. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
 17. [WAIT] the success toast is visible
 18. [ASSERT] record the title, message and cultureName of the sendCustomerCommunication request
-19. [ACT] click the user name in the top header
+19. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 20. [WAIT] the account-menu popup is visible
-21. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+21. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 22. [WAIT] the signed-out storefront is visible
 23. [ACT] sign in as readerB (@td(SR_REP_EXCLUSIVE_TECHFLOW.email); ONE attempt — the account locks on repeated failures)
 24. [WAIT] the signed-in header is visible
-25. [ACT] click the 'Notifications' icon in the main nav icon bar
-26. [WAIT] the notifications dropdown is visible
+25. [ACT] click the 'Alerts' link (bell icon) in the desktop header (VCST-6294: renamed from 'Notifications')
+26. [WAIT] the Alerts popover (heading 'Alerts') is visible
 27. [ASSERT] record the language of the newest entry","[NETWORK] the sendCustomerCommunication request from a German-locale rep carries a German title and cultureName de-DE {OBSERVED}
 [DOM] the notification readerB receives is written in readerB's own storefront language rather than the sender's {HYPOTHESIS}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",a buyer browsing in English receives the rep's German notification; the notification language changes with the rep's UI language instead of the recipient's,"remove the AGENT-TEST-5707-LOC list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #27 · {HYPOTHESIS} pending PO · held Draft,Draft
+[NETWORK] no 4xx/5xx on /graphql",a buyer browsing in English receives the rep's German notification; the notification language changes with the rep's UI language instead of the recipient's,"remove the AGENT-TEST-5707-LOC list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #27 · {HYPOTHESIS} pending PO · held Draft | Synced: vc-frontend#2701 VCST-6236,VCST-6294 (2026-12-08)",Draft
 B2C-LIST-081,"Sales Rep list sharing — the recipient's shared-list page is read-only (no remove control, items unchanged after reload)",B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER. HYPOTHESIS held at Draft: the shipped recipient page is READ-ONLY (PR #2476; KB-0E177E02: a target-organization member gets access Read) while VCST-5335 says 'Lists can be edited'. Which is intended is an open product question, so the expectation below is a {HYPOTHESIS}, not a spec. The recipient-edits expectation itself lives in B2C-LIST-054. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures).","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1522,9 +1522,9 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. HYPOTHESIS held at Draft: the shipped
 15. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
 16. [WAIT] the success toast is visible
 17. [ACT] read the 'Link' field value of the reopened Share dialog and keep it as LINK
-18. [ACT] click the user name in the top header
+18. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
 19. [WAIT] the account-menu popup is visible
-20. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+20. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
 21. [WAIT] the signed-out storefront is visible
 22. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
 23. [WAIT] the signed-in header is visible
@@ -1535,7 +1535,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. HYPOTHESIS held at Draft: the shipped
 28. [ASSERT] the item count and SKUs equal the recorded ones","[DOM] the recipient's shared-list page renders no remove control (`[data-test-id=""remove-item-button""]` count = 0) on any row {HYPOTHESIS}
 [DOM] each row offers its quantity control and the 'Add to cart' button {OBSERVED}
 [STATE] after a full reload the item count and SKUs equal the recorded values — the recipient has no path that changes the rep's list {HYPOTHESIS}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",the recipient page renders a remove control on a row; the item count or SKUs differ after the reload; the page shows the rows without the rep-recommendation banner,none — the list is removed by the rep at the end of the case,VCST-5707 · Archetype:SCOPE · Technique:EP · Test Model VCST-5707 L5 (round 2) · open question VCST-5335 vs PR #2476 · KB-0E177E02 · sibling B2C-LIST-054 (recipient-edits expectation),Draft
+[NETWORK] no 4xx/5xx on /graphql",the recipient page renders a remove control on a row; the item count or SKUs differ after the reload; the page shows the rows without the rep-recommendation banner,none — the list is removed by the rep at the end of the case,VCST-5707 · Archetype:SCOPE · Technique:EP · Test Model VCST-5707 L5 (round 2) · open question VCST-5335 vs PR #2476 · KB-0E177E02 · sibling B2C-LIST-054 (recipient-edits expectation) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
 B2C-LIST-082,List - 'Add all to cart' Results Modal: 'View cart' Fills the Row Below 480px Viewport and Returns to Its Normal Width at 480px,B2C Features > Lists > Add all to cart,Medium,,ECL-7.4,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]
 [PRE:RESET_CART]

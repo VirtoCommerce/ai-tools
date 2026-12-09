@@ -67,7 +67,7 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
 [ACT] add two or more products to the cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ASSERT] note cart contents: product names, quantities, line totals
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -80,7 +80,7 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
 [STATE] compare cart contents to noted items","[API] getCart query response errors[] is empty
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx on cart restore
-[API] addItem mutation response errors[] is empty",cart empty after re-login; items duplicated after merge; quantities wrong; subtotal mismatch,Remove added items from cart,Coverage Gap Analysis,Automated
+[API] addItem mutation response errors[] is empty",cart empty after re-login; items duplicated after merge; quantities wrong; subtotal mismatch,Remove added items from cart,Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
 CART-020,Cart Persistence - Price Updates While Signed Out,Cart > Persistence,High,BL-CART-008,"ECL-7.3, ECL-14.2, ECL-14.4","[EXCLUSIVE:price of a shared product] [PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore price in Cleanup. Allow 30-60s search index lag after price change. User has account, admin access available.","url={{FRONT_URL}}
@@ -92,7 +92,7 @@ adminPassword={{ADMIN_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [ACT] add product to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ASSERT] note current displayed price
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -108,7 +108,7 @@ adminPassword={{ADMIN_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [API] getCart query returns updated price
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",cart shows old stale price after re-login; price update not reflected even after wait; subtotal mismatch,Restore product price in admin; remove item from cart,Coverage Gap Analysis,Manual
+[API] addItem mutation response errors[] is empty",cart shows old stale price after re-login; price update not reflected even after wait; subtotal mismatch,Restore product price in admin; remove item from cart,Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-021,Cart Persistence - Cross-Device (Cross-Session),Cart > Persistence,High,BL-CART-008,ECL-7.3,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 Simulate two devices with two real, fully isolated browser contexts (separate engines so cookies/localStorage/IndexedDB cannot be shared) — Device A = playwright-chrome, Device B = playwright-firefox. Same registered user logs in independently in each context (no session/state copied between them).","url={{FRONT_URL}}
@@ -334,7 +334,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [ACT] add 2-3 different products to cart with varying quantities
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ASSERT] note all cart contents: product names, quantities, prices
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -348,7 +348,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [STATE] compare cart contents to noted items","[API] getCart query response errors[] is empty after re-login
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",cart empty after re-login; items duplicated; quantities wrong; subtotal mismatch,Remove added items from cart,Coverage Gap Analysis,Automated
+[API] addItem mutation response errors[] is empty",cart empty after re-login; items duplicated; quantities wrong; subtotal mismatch,Remove added items from cart,Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
 CART-041,Cart Merge - Guest to Authenticated User,Cart > Persistence,Critical,"BL-CART-008, BL-CART-007","ECL-7.3, ECL-14.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 Registered account with Product A qty 2 already in cart; user currently signed out","url={{FRONT_URL}}
@@ -386,7 +386,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [WAIT] wait for the coupon mutation to settle and card/discount state to update
 [ASSERT] verify coupon applied and discount visible
 [ASSERT] note discount amount and final total
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -401,7 +401,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [API] applyCoupon mutation response errors[] is empty (initial apply)
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",coupon dropped on re-login; different discount amount after re-login; coupon not shown in summary,Remove coupon and items from cart,Coverage Gap Analysis,Manual
+[API] addItem mutation response errors[] is empty",coupon dropped on re-login; different discount amount after re-login; coupon not shown in summary,Remove coupon and items from cart,Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-043,Price Change During Session - Admin Increases Price,Cart > Price Changes,Critical,PROPOSED-BL-PRICE-009,"ECL-4.1, ECL-14.2, ECL-14.4","[EXCLUSIVE:price of a shared product] [PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore original price in Cleanup. Allow 30-60s search index lag after price update.","url={{FRONT_URL}}/cart
@@ -569,7 +569,7 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
 [ACT] log in as {{USER_EMAIL}}
 [NAV] navigate to {{FRONT_URL}}/cart
 [ASSERT] verify cart is empty (0 items or empty state message)
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -581,7 +581,7 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}
 [STATE] verify cart is still empty - no phantom items appeared
 [STATE] verify cart badge shows 0 or is hidden","[API] getCart returns empty lineItems array
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",phantom items appear in cart after sign-in; cart count badge shows nonzero value; error message instead of empty state,None,Coverage Gap Analysis,Manual
+[NETWORK] no 4xx/5xx",phantom items appear in cart after sign-in; cart count badge shows nonzero value; error message instead of empty state,None,Coverage Gap Analysis | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
 CART-076,Stale Cart Price Refresh - Admin Price Change During Session,Cart > Price > Stale,Critical,PROPOSED-BL-PRICE-009,ECL-2.3,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 ADMIN-DESTRUCTIVE: Mutates product price list on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Revert price in Cleanup. VERIFIED 2026-07-27: the storefront has NO stale-price warning or price-changed notification — do not assert one; this case verifies the SILENT refresh (new price + recalculated total) only.","url={{FRONT_URL}}
@@ -708,7 +708,7 @@ low_stock_sku=@td(PROD_LOW_STOCK.sku)","[NAV] navigate to {{FRONT_URL}}/seed-tes
 [ACT] click '+' (Increase quantity) repeatedly until reaching max available stock
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ASSERT] note the max-stock quantity now in cart
-[ACT] click the account button in the top header (BL-AUTH-007, data-test-id=""account-button"")
+[ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
@@ -716,7 +716,7 @@ low_stock_sku=@td(PROD_LOW_STOCK.sku)","[NAV] navigate to {{FRONT_URL}}/seed-tes
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] line item quantity after sign-in equals the max-stock quantity recorded before sign-out — not silently reduced/re-capped on restore {OBSERVED} (live-verified: qty=5 = stock ceiling for @td(PROD_LOW_STOCK.sku)/QA-LOW-001 survived sign-out → sign-in unchanged; '+' disabled, 'Decrease quantity' enabled, line total $74.95, subtotal $74.95)
 [DOM] the cart line renders no stock-exceeded message — specifically the ""You can order maximum N item(s)"" text is ABSENT from the line item — for a quantity that was valid (== max stock) when saved {OBSERVED} (live-verified at qty=5: no such text anywhere on the page)","[API] getCart query response errors[] is empty after re-login
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx on cart restore",quantity is silently reduced below the max-stock value on restore; a spurious over-stock warning appears for a quantity that matches current available stock; quantity resets to 1,Remove item from cart,Coverage Gap Analysis; VCST-3926 | Promoted: REG-2026-09-07-1342 (2026-09-07),Automated
+[NETWORK] no 4xx/5xx on cart restore",quantity is silently reduced below the max-stock value on restore; a spurious over-stock warning appears for a quantity that matches current available stock; quantity resets to 1,Remove item from cart,Coverage Gap Analysis; VCST-3926 | Promoted: REG-2026-09-07-1342 (2026-09-07) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
 CART-097,Price Change During Session - Admin Sets Price to Zero Blocks or Flags the Line (Negative),Cart > Price Changes,High,"PROPOSED-BL-PRICE-009, BL-PRICE-008, BL-CART-002","ECL-4.1, ECL-14.2, ECL-14.4","[EXCLUSIVE:price of a shared product] [PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
 ADMIN-DESTRUCTIVE: Mutates product price on shared AGENT-TEST fixture. Run in isolated environment only; do not run during parallel regression. Restore original price in Cleanup. Allow 30-60s search index lag after price update. Design Technique: Error Guessing (an invalid/degenerate $0.00 price during an active session).","url={{FRONT_URL}}/cart

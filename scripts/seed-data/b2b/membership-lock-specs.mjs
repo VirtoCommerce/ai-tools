@@ -260,11 +260,13 @@ export const RESTING_STATE = 'V1';
  * Suite 082's impersonation-blocked-target condition depends on it. Unlocking it — even transiently,
  * even "just to check" — breaks that suite, and the symptom (a 200 where a block was expected) looks
  * nothing like the cause. So V6 is consumed READ-ONLY and V2 is provisioned elsewhere.
+ *
+ * No id is declared here. The account's userId comes from `aliases.<env>.json` and its membership ids
+ * from a live search, as for the lanes: the two GUIDs this object once transcribed went stale at the
+ * account's next re-seed, and `--verify` then reported a healthy V6 as "no longer locked" (2026-12-08).
  */
 export const V6_IS_READ_ONLY = Object.freeze({
   alias: 'IMPERSONATE_TARGET_BLOCKED',
-  membershipId: 'e693f711487f44958105745fc5a12c60',
-  userId: '7bc13fe1-fd17-4182-a83c-983189dff115',
   orgName: 'AGENT-TEST-Org-TechFlow-20260310',
   observed: { isLocked: true, lockoutEnd: null, status: 'Approved', isCurrentlyLocked: true },
   dependedOnBy: 'suite 082 (impersonation — blocked target), IMP-049 Part A',
@@ -395,9 +397,9 @@ export function describeMembership(m, now = Date.now()) {
  * Testing the list without testing the gate that reads it is how this kind of guard rots
  * (cf. `assertLockable` in sales-rep/set-rep-account-lock.mjs).
  */
-export function assertWritable(membershipId, allowedIds, { lane = '?' } = {}) {
+export function assertWritable(membershipId, allowedIds, { lane = '?', readOnlyIds = [] } = {}) {
   const id = String(membershipId || '').trim();
-  if (id === V6_IS_READ_ONLY.membershipId) {
+  if (readOnlyIds.map((v) => String(v || '').trim()).includes(id)) {
     throw new Error(
       `REFUSING to change membership ${id} — it is ${V6_IS_READ_ONLY.alias} (${V6_IS_READ_ONLY.orgName}).\n`
       + `  It is the ONLY locked membership on this environment and it is depended on by ${V6_IS_READ_ONLY.dependedOnBy}.\n`

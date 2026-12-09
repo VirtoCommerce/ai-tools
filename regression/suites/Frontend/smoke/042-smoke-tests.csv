@@ -7,12 +7,12 @@ SMK-001,Homepage — Load and Hero Navigation,Smoke > Homepage,Critical,BL-CROSS
 [COND: hero banner renders a CTA link] [WAIT] homepage reloads","[DOM] hero banner section ('.slider-block') visible above the fold
 [DOM] 'Popular categories' list visible in the page footer with ≥1 category link (the home body renders no such section on this build, runner-observed 2026-10-29)
 [DOM] navigation bar visible with 'All products' dropdown button
-[DOM] language selector visible in top header ('[data-test-id=""language-selector""]')
+[DOM] Preferences pill visible in the bottom header ('[data-test-id=""preferences-menu-button""]', its text reads '<CUR> · <LANG>')
 [DOM] cart icon visible in header ('header a[href=""/cart""]')
 [DOM] document.title is non-empty and contains the storefront's configured site name
 [COND: hero banner renders a CTA link] [DESIGN-CONFIRM] hero CTA navigates to a category or catalog page (not 404) - the built-in home hero slider renders no CTA link on this build (runner-observed 2026-10-29); product question","[CONSOLE] no JS errors on homepage load
 [NETWORK] no 4xx/5xx on initial page load
-[NETWORK] no failed GraphQL requests on homepage render",Homepage blank or spinner stuck >10s (BL-CROSS-011); hero banner absent; JS TypeError on load; 4xx on homepage GraphQL queries,none,"VCST-4499; Corrected: 2026-10-29 (REG-2026-10-28-1915): the home hero slider has no CTA link and 'Popular categories' is only in the footer on this build (runner-observed; the home is the built-in component, KB-A788D882) - CTA steps made conditional / DESIGN-CONFIRM, category section retargeted to the footer; whether a hero CTA and a body categories section are required is a product question (no docs page evidenced)",Automated
+[NETWORK] no failed GraphQL requests on homepage render",Homepage blank or spinner stuck >10s (BL-CROSS-011); hero banner absent; JS TypeError on load; 4xx on homepage GraphQL queries,none,"VCST-4499; Corrected: 2026-10-29 (REG-2026-10-28-1915): the home hero slider has no CTA link and 'Popular categories' is only in the footer on this build (runner-observed; the home is the built-in component, KB-A788D882) - CTA steps made conditional / DESIGN-CONFIRM, category section retargeted to the footer; whether a hero CTA and a body categories section are required is a product question (no docs page evidenced) | Synced: vc-frontend#2701 VCST-6235 (2026-12-08)",Automated
 SMK-002,Registration — Personal Account,Smoke > Registration,Critical,"BL-AUTH-002, BL-AUTH-003","ECL-4.1, ECL-4.4",Fresh browser; {{FRONT_URL}} accessible,"front_url={{FRONT_URL}}, reg_email=random (AGENT-TEST- prefix, generated at runtime)","[SETUP] generate unique email: AGENT-TEST-smk002-{unix_ms}@test.com — store as reg_email
 [SETUP] read the store's emailVerificationRequired (xAPI store query for {{STORE_ID}}, settings.emailVerificationRequired) — store as verification_required
 [NAV] {{FRONT_URL}}/sign-up
@@ -69,36 +69,46 @@ SMK-003,Registration — Organization Account,Smoke > Registration,Critical,"BL-
 [ADMIN] user assigned as organization admin role
 [CONSOLE] no errors during submission
 [NETWORK] no 4xx/5xx",'Company account' option missing from selector; 'Company name' field absent after selecting company type; org not created in admin; B2B nav absent,Delete test org and user via admin after test (AGENT-TEST- prefix),VCST-4499; Synced 2026-07-27 (TLC-2026-07-27-0900): removed T&C consent step — /sign-up has no consent control on this build (verified live); account type is 'Company account' not 'Organization'; submit button is 'Sign up' not 'Create Account'; 2026-11-26 (Sprint 26-23 W0): sign-up always lands on /successful-registration unauthenticated (sign-up.vue pushes Welcome unconditionally); sign-in outcome depends on Stores.EmailVerificationRequired — read at runtime; Confirm password added | Promoted: REG-2026-11-26-0805-W0R (2026-11-26),Automated
-SMK-004,Authentication — Sign In Personal Account,Smoke > Auth,Critical,"BL-AUTH-001, BL-AUTH-003",ECL-4.2,Valid personal account credentials available; fresh browser,"email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/sign-in
+SMK-004,Authentication — Sign In Personal Account,Smoke > Auth,Critical,"BL-AUTH-001, BL-AUTH-003",ECL-4.2,"Valid personal account credentials available; fresh browser
+The account menu panel (opened from the account avatar `account-button`) holds a head link to the dashboard (`dashboard-link`), the account sections in two columns and a Logout footer; it holds no organization list. The Organizations control (`organizations-button`) is the separate last item in the bottom header, after the account avatar.","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] sign-in form visible with Email and Password fields
 [ACT] fill 'Email': {{USER_EMAIL}}
 [ACT] fill 'Password': {{USER_PASSWORD}}
 [ACT] click 'Sign In'
 [WAIT] redirect away from /sign-in
-[ASSERT] 'OrgName / UserName' button visible in top-right header
-[NAV] {{FRONT_URL}}/account/dashboard","[DOM] 'OrgName / UserName' header button visible after sign-in
-[DOM] 'Dashboard' link visible in top header
+[ASSERT] the account avatar (data-test-id=""account-button"", initials only) is visible in the bottom header
+[ACT] click the account avatar (data-test-id=""account-button"") to open the account menu panel
+[WAIT] the panel shows the head link 'Dashboard' (data-test-id=""dashboard-link"") and the Logout footer (data-test-id=""sign-out-button"")
+[KEY] Escape (close the panel)
+[NAV] {{FRONT_URL}}/account/dashboard","[DOM] the account avatar (data-test-id=""account-button"") visible in the bottom header after sign-in
+[DOM] 'Dashboard' link (data-test-id=""dashboard-link"") visible in the account menu panel head after opening account-button (the top header has no Dashboard link)
 [DOM] cart icon visible in nav ('header a[href=""/cart""]')
 [STATE] navigating to /account/dashboard does not redirect to /sign-in","[API] POST /connect/token returns 200 with access_token
 [GQL] me query returns non-null userId and email matching {{USER_EMAIL}}
 [CONSOLE] no 401 or authentication errors in console
-[NETWORK] no 4xx on page load API calls after sign-in",Invalid credentials error on valid credentials (BL-AUTH-003); redirect loop on /sign-in; spinner >5s; 'OrgName / UserName' button absent after redirect,none,VCST-4499,Automated
-SMK-005,Authentication — Sign In B2B Organization User,Smoke > Auth,Critical,"BL-AUTH-001, BL-B2B-001, BL-B2B-005","ECL-4.2, ECL-14.3",Valid org user credentials available; fresh browser,"email={{ORG_USER_EMAIL}}, password={{ORG_USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/sign-in
+[NETWORK] no 4xx on page load API calls after sign-in","Invalid credentials error on valid credentials (BL-AUTH-003); redirect loop on /sign-in; spinner >5s; account avatar (data-test-id=""account-button"") absent after redirect",none,VCST-4499 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
+SMK-005,Authentication — Sign In B2B Organization User,Smoke > Auth,Critical,"BL-AUTH-001, BL-B2B-001, BL-B2B-005","ECL-4.2, ECL-14.3","Valid org user credentials available; fresh browser
+The account menu panel (opened from the account avatar `account-button`) holds a head link to the dashboard (`dashboard-link`), the account sections in two columns and a Logout footer; it holds no organization list. The Organizations control (`organizations-button`) is the separate last item in the bottom header, after the account avatar.","email={{ORG_USER_EMAIL}}, password={{ORG_USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] sign-in form visible
 [ACT] fill 'Email': {{ORG_USER_EMAIL}}
 [ACT] fill 'Password': {{ORG_USER_PASSWORD}}
 [ACT] click 'Sign In'
 [WAIT] redirect to homepage
-[ASSERT] 'OrgName / UserName' header button shows org name
+[ACT] click the account avatar (data-test-id=""account-button"") to open the account menu panel
+[WAIT] the account-menu panel is open (its head shows data-test-id=""organization-name-label"" or ""customer-email-label"")
+[ASSERT] the panel head shows the org name (data-test-id=""organization-name-label"")
+[KEY] Escape (close the panel)
 [NAV] {{FRONT_URL}}/company/members
 [ASSERT] page loads without 403 or error
-[NAV] {{FRONT_URL}}/account/quotes","[DOM] org name visible in 'OrgName / UserName' header button
+[NAV] {{FRONT_URL}}/account/quotes","[DOM] org name visible in the account menu panel head (data-test-id=""organization-name-label"", after opening account-button)
 [DOM] /company/members page renders without 403 error page ('h1' or content visible)
 [DOM] /account/quotes page renders without 403 error page ('h1' or content visible)
 [STATE] me.organization populated with non-null orgId
 [DOM] 'Addresses' link NOT visible in account sidebar (org user — ECL-14.3)","[GQL] me query returns organization.id non-null
 [CONSOLE] no 403 or permission errors
-[NETWORK] no 4xx on B2B page loads",Login succeeds but org name absent in header; /company/members returns 403; 'Addresses' link visible for org user (should be hidden — ECL-14.3),none,VCST-4499,Automated
+[NETWORK] no 4xx on B2B page loads",Login succeeds but org name absent from the account menu panel head; /company/members returns 403; 'Addresses' link visible for org user (should be hidden — ECL-14.3),none,VCST-4499 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: vc-frontend#2701 VCST-6239 (2026-12-08),Automated
 SMK-006,Search — Query Returns Relevant Results,Smoke > Search,Critical,"BL-SRCH-001, BL-SRCH-004","ECL-3.1, ECL-3.2","[PRE:SIGNIN_AS:USER_DEFAULT]
 Search index healthy; products exist in catalog","front_url={{FRONT_URL}}, search_term=@td(SEARCH_KITCHEN.query)","[NAV] {{FRONT_URL}}
 [WAIT] homepage loaded
@@ -345,9 +355,13 @@ Configurable product @td(CFG_LAPTOP.url) with options at different price points"
 [NETWORK] no 4xx/5xx during option selection",Price unchanged after switching options (stale cache); price missing 2 decimal places (BL-PRICE-003); no DOM change on option selection,none,VCST-4499,Manual
 SMK-020,B2B — Organization Switcher and Cart Isolation,Smoke > B2B,Critical,"BL-B2B-001, BL-CROSS-008",ECL-14.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-User logged in as {{MULTI_ORG_USER_EMAIL}} — must belong to ≥2 organizations (use {{MULTI_ORG_USER_EMAIL}}, not {{ORG_USER_EMAIL}} which is single-org); 1 item in cart under first org","email={{MULTI_ORG_USER_EMAIL}}, password={{MULTI_ORG_USER_PASSWORD}}, slug=@td(BUYABLE_NO_MIN_QTY.slug), front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}} (logged in as {{MULTI_ORG_USER_EMAIL}})
-[WAIT] authenticated homepage with org name in header
-[ACT] note current org name shown in 'OrgName / UserName' button — store as pre_switch_org
+User logged in as {{MULTI_ORG_USER_EMAIL}} — must belong to ≥2 organizations (use {{MULTI_ORG_USER_EMAIL}}, not {{ORG_USER_EMAIL}} which is single-org); 1 item in cart under first org
+The account menu panel (opened from the account avatar `account-button`) holds a head link to the dashboard (`dashboard-link`), the account sections in two columns and a Logout footer; it holds no organization list. The Organizations control (`organizations-button`) is the separate last item in the bottom header, after the account avatar.","email={{MULTI_ORG_USER_EMAIL}}, password={{MULTI_ORG_USER_PASSWORD}}, slug=@td(BUYABLE_NO_MIN_QTY.slug), front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}} (logged in as {{MULTI_ORG_USER_EMAIL}})
+[WAIT] authenticated homepage with the account avatar (data-test-id=""account-button"") in the bottom header
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the account-menu panel is open (its head shows data-test-id=""organization-name-label"" or ""customer-email-label"")
+[ASSERT] note the organization name in the panel head (data-test-id=""organization-name-label"") — store as pre_switch_org
+[KEY] Escape (close the panel)
 [NAV] {{FRONT_URL}}/catalog
 [ACT] type @td(BUYABLE_NO_MIN_QTY.sku) in the header search bar
 [KEY] Enter
@@ -356,18 +370,20 @@ User logged in as {{MULTI_ORG_USER_EMAIL}} — must belong to ≥2 organizations
 [WAIT] PDP loaded; 'Increase quantity' stepper visible
 [ACT] click 'Increase quantity' (+) once (B2B-store add-to-cart entry point)
 [WAIT] cart badge > 0
-[ACT] click the Organizations control in the header (data-test-id=""organizations-button"", the last item of the right icon group after Cart)
+[ACT] click the Organizations control in the header (data-test-id=""organizations-button"", the last item of the bottom header's right icon group, after the account avatar)
 [WAIT] the Organizations panel (role=dialog) opens with listbox 'Organizations'
 [ACT] click the option for a DIFFERENT organization in listbox 'Organizations'
-[WAIT] header org name updates to new org","[DOM] the Organizations panel shows listbox 'Organizations' with one option per organization
-[DOM] header 'OrgName / UserName' button text changes to new org (differs from pre_switch_org)
+[WAIT] the page reloads and the Organizations control's accessible name names the chosen organization
+[ACT] click the account avatar (data-test-id=""account-button"")
+[WAIT] the panel head organization name (data-test-id=""organization-name-label"") updates to the new org","[DOM] the Organizations panel shows listbox 'Organizations' with one option per organization
+[DOM] the account menu panel head organization name (data-test-id=""organization-name-label"") changes to the new org (differs from pre_switch_org)
 [DOM] cart icon badge ('header a[href=""/cart""]') shows '0' after switching organization (BL-B2B-001, BL-CROSS-008)
 [STATE] Org A items do NOT carry over to Org B
-[STATE] org name in header reflects newly selected org","[GQL] cart query under new org context returns empty items[]
+[STATE] the organization name in the account menu panel head reflects the newly selected org","[GQL] cart query under new org context returns empty items[]
 [GQL] me query returns new org in organization.id after switch
 [GQL] addItem (Increase quantity) returns 200, errors[] empty
 [CONSOLE] no errors during org switch
-[NETWORK] no 4xx/5xx on org switch",Org A cart items visible after switching to Org B (BL-B2B-001 critical); cart badge not clearing; org name unchanged after switch; Organizations section absent from dropdown,Switch back to original org; remove test item from Org A cart,VCST-4499 | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23),Automated
+[NETWORK] no 4xx/5xx on org switch",Org A cart items visible after switching to Org B (BL-B2B-001 critical); cart badge not clearing; organization name in the account menu panel head unchanged after switch; listbox 'Organizations' absent from the Organizations panel,Switch back to original org; remove test item from Org A cart,VCST-4499 | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: vc-frontend#2701 VCST-6239 (2026-12-08),Automated
 SMK-021,B2B — Company Members Page Accessible,Smoke > B2B,Critical,BL-B2B-005,ECL-14.3,User logged in as {{ORG_USER_EMAIL}} with org admin or member role; organization account active,"email={{ORG_USER_EMAIL}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/company/members
 [WAIT] Company Members page loads
 [ASSERT] page heading references 'Members' or 'Company'
@@ -481,21 +497,21 @@ SMK-027,Smoke: Data-Test-ID Attribute Smoke After PR-2234 Selector Rename,Smoke 
 [PRE:SIGNIN_AS:MULTI_ORG_11]
 vc-frontend build including PR #2234 and PR #2667 (theme >= 2.63.0) deployed; the signed-in user belongs to 11 organizations (the panel search renders only above 10)",store_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}
 [ASSERT] element with data-test-id='top-header' exists in DOM
-[ASSERT] element with data-test-id='language-selector' exists and is clickable
-[ASSERT] element with data-test-id='language-selector-button' exists
-[ACT] click language-selector-button
-[WAIT] language selector dropdown opens
+[ASSERT] element with data-test-id='preferences-menu-button' exists and is clickable
+[ASSERT] element with data-test-id='preferences-menu-value' exists (the pill's visible text)
+[ACT] click preferences-menu-button
+[WAIT] the Preferences panel (data-test-id='preferences-menu-panel') opens
 [ASSERT] element with data-test-id='organizations-button' exists in the header (B2B multi-org user)
 [ACT] click organizations-button
 [WAIT] the Organizations panel (role=dialog) is open
 [ASSERT] elements with data-test-id='organizations-search' and data-test-id='organizations-list' exist in the Organizations panel
 [ASSERT] element with data-test-id='sign-in-error-alert' does NOT exist when no error present
 [ASSERT] no elements with old-style data-test-id containing 'main-layout.top-header.' prefix exist in DOM","[DOM] data-test-id='top-header' present
-[DOM] data-test-id='language-selector' present and interactive
-[DOM] data-test-id='language-selector-button' present
+[DOM] data-test-id='preferences-menu-button' present and interactive
+[DOM] data-test-id='preferences-menu-value' present
 [DOM] data-test-id='organizations-button' present in the header; after it is clicked, 'organizations-search' and 'organizations-list' are present in the Organizations panel
 [DOM] no data-test-id values starting with 'main-layout.top-header.' (deprecated prefix removed)","[CONSOLE] no JS errors after page load
-[NETWORK] no 4xx/5xx on page load",Old data-test-id='main-layout.top-header' still present (rename not deployed); language-selector not found; JS error on page load,none,"vc-frontend PR #2234, VCST-4968 | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23)",Reviewed
+[NETWORK] no 4xx/5xx on page load",Old data-test-id='main-layout.top-header' still present (rename not deployed); preferences-menu-button not found; JS error on page load,none,"vc-frontend PR #2234, VCST-4968 | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: vc-frontend#2701 VCST-6235 (2026-12-08)",Reviewed
 SMK-028,Smoke: Sign-In Form Data-Test-ID and Email Input Accessible Post-PR-2234,Smoke > Selector Regression,High,BL-AUTH-001,ECL-10.2,"[PRE:CLEAR_SESSION]
 vc-frontend build including PR #2234 deployed; not signed in",store_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}/sign-in
 [ASSERT] sign-in form loads without errors
@@ -585,11 +601,12 @@ Laptop configurable product @td(CFG_LAPTOP.url) accessible at {{FRONT_URL}}; {{U
 [ACT] click 'Add to cart'
 [WAIT] success notification; cart badge = 1
 [NAV] {{FRONT_URL}}/sign-in
+[ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] sign-in form visible
 [ACT] fill 'Email': {{USER_EMAIL}}
 [ACT] fill 'Password': {{USER_PASSWORD}}
 [ACT] click 'Sign In'
-[WAIT] redirect to homepage; 'OrgName / UserName' button visible in header
+[WAIT] redirect to homepage; the account avatar (data-test-id=""account-button"") visible in the bottom header
 [NAV] {{FRONT_URL}}/cart
 [WAIT] cart page loads","[DOM] 'Add to cart' enabled at PDP load (defaults pre-fill both required sections)
 [DOM] cart icon badge shows '1' after guest add ('header a[href=""/cart""]')
@@ -598,7 +615,7 @@ Laptop configurable product @td(CFG_LAPTOP.url) accessible at {{FRONT_URL}}; {{U
 [STATE] cart badge ≥ 1 immediately after sign-in (no empty-cart flash)","[GQL] addItem (guest) returns 200, errors[] empty (ECL-7.3)
 [GQL] cart query after sign-in returns the Laptop line item with configurationItems[] non-empty — each Product option name non-null (BL-CART-010); merge is server-side, an explicit mergeCart op may not appear
 [CONSOLE] no JS errors during guest add or sign-in merge
-[NETWORK] no 4xx/5xx on addItem or post-sign-in cart load",cart badge unchanged after guest add; cart empty after sign-in (guest cart lost — BL-CART-008 violation); cart line 'Components list' blank or missing options after merge (BL-CART-010 violation); configurationItems[] empty/absent in post-sign-in cart query; spinner >10s after sign-in,Remove configured Laptop from cart after test; sign out if session left authenticated,"VCST-4499, VCST-4205",Automated
+[NETWORK] no 4xx/5xx on addItem or post-sign-in cart load",cart badge unchanged after guest add; cart empty after sign-in (guest cart lost — BL-CART-008 violation); cart line 'Components list' blank or missing options after merge (BL-CART-010 violation); configurationItems[] empty/absent in post-sign-in cart query; spinner >10s after sign-in,Remove configured Laptop from cart after test; sign out if session left authenticated,"VCST-4499, VCST-4205 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Automated
 SMK-032,Configurable Product + Save for Later — Configuration Preserved Through Round-Trip,Smoke > Configurable Products,Critical,"BL-CART-007, BL-CART-010, BL-CAT-006","ECL-7.1, ECL-14.1","[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]

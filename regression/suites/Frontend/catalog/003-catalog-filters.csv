@@ -356,7 +356,7 @@ Category page with price range filter showing bucket options (e.g., distinct pri
 Category page with price range filter; store supports multiple currencies","url={{FRONT_URL}}","[NAV] Navigate to any category page with price range filter on {{FRONT_URL}}
 [WAIT] Wait for filter panel to load
 [ASSERT] Note price range min/max values in default currency
-[ACT] Switch currency using the currency selector (select any alternative currency)
+[ACT] Switch currency using the Preferences menu (header pill) > Currency group (select any alternative currency)
 [WAIT] Wait for page to reload with new currency
 [ASSERT] Verify price range filter min/max values updated to the new currency amounts
 [ACT] Apply any price range in the new currency
@@ -367,7 +367,7 @@ Category page with price range filter; store supports multiple currencies","url=
 [STATE] No mixed-currency state in filter controls or product cards
 [STATE] Product count may decrease significantly if few products have prices in the new currency — this is expected behavior (BL-PRICE-005)","[NETWORK] POST /graphql uses currencyCode matching selected currency
 [NETWORK] Filter parameter uses price.[currency_code] (not the previous currency)
-[CONSOLE] no TypeError or JS errors","Range values unchanged after currency switch; products showing previous-currency prices; mixed currencies in filter and product cards; filter parameter still using old currency; console TypeError","none","BL-PRICE-005, GAP-RF-08","Manual"
+[CONSOLE] no TypeError or JS errors","Range values unchanged after currency switch; products showing previous-currency prices; mixed currencies in filter and product cards; filter parameter still using old currency; console TypeError","none","BL-PRICE-005, GAP-RF-08 | Synced: vc-frontend#2701 VCST-6235 (2026-12-08)","Manual"
 "CAT-076","Range Facet - Open-Ended Range: Up To Maximum","Catalog > Filters > Range > Boundaries","High","BL-CAT-002","ECL-3.2","[PRE:SIGNIN_AS:USER_DEFAULT]
 Category page with price range filter; products at various price points","url={{FRONT_URL}}","[NAV] Navigate to any category page with price range filter on {{FRONT_URL}}
 [WAIT] Wait for range filter to load
@@ -397,13 +397,13 @@ Category page with price range filter; products at various price points","url={{
 [STATE] Products at exactly the minimum price are included (boundary is inclusive)","[NETWORK] GraphQL filter uses open-ended syntax [min_value TO] in URL facets parameter
 [CONSOLE] no TypeError or JS errors","Products below minimum appearing in results; filter chip showing wrong range; product count mismatch; boundary product excluded; console TypeError","none","GAP-RF-10","Manual"
 "CAT-078","Category Permalink — Slug Preserved Without Truncation After EN→DE Locale Switch","Catalog > Filters > Locale > Permalink Integrity","High","BL-CAT-004","ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
-Storefront accessible at {{FRONT_URL}}; EN is the active locale; at least one top-level category is reachable; DE locale is available in the language switcher","url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/catalog
+Storefront accessible at {{FRONT_URL}}; EN is the active locale; at least one top-level category is reachable; DE locale is available in the Preferences menu (header pill) > Language group","url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/catalog
 [WAIT] Category listing page loads
 [ACT] Click the first top-level category link in the category grid
 [WAIT] Category page loads and URL settles
 [ASSERT] Capture the current URL path segment after {{FRONT_URL}} — store as SLUG_BEFORE (e.g. '/accessories'). Verify SLUG_BEFORE is non-empty and does not start with a language code prefix
-[ACT] Open the language/locale selector in the top header (click the language switcher element)
-[WAIT] Language selector dropdown or panel opens
+[ACT] Open the Preferences menu (header pill) > Language group (click the Preferences menu (header pill) > Language group)
+[WAIT] Preferences menu (header pill) > Language group dropdown or panel opens
 [ACT] Select 'Deutsch (de)' from the language list
 [WAIT] Page reloads or navigates; URL changes to include the /de/ prefix
 [ASSERT] Capture the URL path segment after the /de/ prefix — store as SLUG_AFTER
@@ -413,4 +413,4 @@ Storefront accessible at {{FRONT_URL}}; EN is the active locale; at least one to
 [DOM] Category heading is visible and non-empty on the DE-locale page
 [DOM] No 404 or 'page not found' error content visible
 [DOM] Language indicator in the header shows 'de' or 'Deutsch' as the active locale","[NETWORK] GET {{FRONT_URL}}/de/<SLUG_BEFORE> returns HTTP 200 (not 404)
-[CONSOLE] no TypeError or JS errors during locale switch and page load","URL after locale switch is {{FRONT_URL}}/de/stinations instead of {{FRONT_URL}}/de/destinations (slug truncated); 404 on the DE-locale category URL; SLUG_AFTER shorter than SLUG_BEFORE; console TypeError on locale switch; language selector does not include DE option","Switch locale back to EN (click language switcher → select English)","VCST-5144","Draft"
+[CONSOLE] no TypeError or JS errors during locale switch and page load",URL after locale switch is {{FRONT_URL}}/de/stinations instead of {{FRONT_URL}}/de/destinations (slug truncated); 404 on the DE-locale category URL; SLUG_AFTER shorter than SLUG_BEFORE; console TypeError on locale switch; Preferences menu (header pill) > Language group does not include DE option,Switch locale back to EN (click Preferences menu (header pill) > Language group → select English),VCST-5144 | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),"Draft"

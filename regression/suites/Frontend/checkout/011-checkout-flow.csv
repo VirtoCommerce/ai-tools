@@ -997,7 +997,7 @@ SEED: existing address known; user on Add New address form inside popup; OQ-8 re
 User logged in as {{USER2_EMAIL}} (personal non-org account). Note address count N at test start — all count assertions use N+6 not literal 6. If existing addresses cannot be cleared prior to run, precondition still holds. Cart has at least 1 item (added during the test). {{TEST_SKU}} available and in stock.","url={{FRONT_URL}}, user2_email={{USER2_EMAIL}}, user2_password={{USER2_PASSWORD}}, sku={{TEST_SKU}}","[NAV] {{FRONT_URL}}
 [WAIT] storefront home page loaded
 [ACT] sign in as {{USER2_EMAIL}} / {{USER2_PASSWORD}}
-[WAIT] authenticated — user name visible in header
+[WAIT] authenticated — account menu avatar (data-test-id=""account-button"") visible in the bottom header
 [NAV] {{FRONT_URL}}/account/addresses
 [WAIT] addresses page loaded; note totalCount = N
 [ACT] click 'Add new address' button
@@ -1069,7 +1069,7 @@ User logged in as {{USER2_EMAIL}} (personal non-org account). Note address count
 [API] currentCustomerAddresses query called on /account/addresses load and on popup open; totalCount in response matches UI count
 [API] currentCustomerAddresses totalCount = N+6 before popup filtering
 [CONSOLE] no JS errors during any address creation step or popup interaction
-[NETWORK] no 4xx/5xx on any /graphql request throughout the journey","totalCount does not reach N+6 after 6 saves — see BUG-updateMemberAddresses-Single-Append-Dedup-Miss (open) if this occurs; validation error not shown for 4-digit US postal code '9820'; GBR address rejected because State/Region treated as required; Country facet missing CAN or GBR entries despite saved addresses; popup shows spinner >5s or opens blank; Shipping Details does not update after address selection; 4xx/5xx on updateMemberAddresses or currentCustomerAddresses","Navigate to {{FRONT_URL}}/account/addresses and delete the 6 addresses added during this test; sign out via account-menu popup (click user name in header → click 'Logout')","Promoted from VCST-4710-SF-021 / real-user-behavior feedback 2026-04-23; VCST-4710 / PR #129; BL-PROFILE-001; BL-B2B-001; BUG-updateMemberAddresses-Single-Append-Dedup-Miss","Manual"
+[NETWORK] no 4xx/5xx on any /graphql request throughout the journey","totalCount does not reach N+6 after 6 saves — see BUG-updateMemberAddresses-Single-Append-Dedup-Miss (open) if this occurs; validation error not shown for 4-digit US postal code '9820'; GBR address rejected because State/Region treated as required; Country facet missing CAN or GBR entries despite saved addresses; popup shows spinner >5s or opens blank; Shipping Details does not update after address selection; 4xx/5xx on updateMemberAddresses or currentCustomerAddresses","Navigate to {{FRONT_URL}}/account/addresses and delete the 6 addresses added during this test; sign out via the account-menu popup (click the account menu avatar (data-test-id=""account-button"") in the bottom header → click 'Logout' (data-test-id=""sign-out-button""))","Promoted from VCST-4710-SF-021 / real-user-behavior feedback 2026-04-23; VCST-4710 / PR #129; BL-PROFILE-001; BL-B2B-001; BUG-updateMemberAddresses-Single-Append-Dedup-Miss; Synced: vc-frontend#2701 VCST-6236 (2026-12-08)","Manual"
 "CHK-108","Journey: Guest-to-Auth Transition With Address Popup Availability","Checkout > Shipping > Journey > Guest-to-Auth","High","BL-AUTH-001, BL-CART-008, BL-B2B-001","ECL-14.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Browser in clean anonymous session (no auth cookie — use private/incognito mode or clear cookies). {{USER_EMAIL}} is an org-affiliated user with at least 3 saved addresses. {{TEST_SKU}} is available in stock and can be added to cart as a guest.","url={{FRONT_URL}}, user_email={{USER_EMAIL}}, user_password={{USER_PASSWORD}}, sku={{TEST_SKU}}","[NAV] {{FRONT_URL}}
@@ -1088,7 +1088,7 @@ Browser in clean anonymous session (no auth cookie — use private/incognito mod
 [ACT] fill 'Email': {{USER_EMAIL}}
 [ACT] fill 'Password': {{USER_PASSWORD}}
 [ACT] click 'Sign In' or 'Login' button
-[WAIT] authenticated — user name visible in header
+[WAIT] authenticated — account menu avatar (data-test-id=""account-button"") visible in the bottom header
 [NAV] {{FRONT_URL}}/cart
 [WAIT] cart page loaded
 [ASSERT] cart contains item {{TEST_SKU}} (guest-to-auth cart merge per BL-CART-008)
@@ -1098,8 +1098,9 @@ Browser in clean anonymous session (no auth cookie — use private/incognito mod
 [ASSERT] popup lists at least 3 saved address rows (the authenticated user's addresses)
 [ACT] click any address row
 [WAIT] popup closes; Shipping Details updates to selected address
-[ACT] click user name in top-right header to open account-menu popup
-[ACT] click 'Logout' in account-menu popup (selector data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+[ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header to open the account-menu popup
+[WAIT] the account-menu popup is open — 'Logout' (data-test-id=""sign-out-button"") is visible
+[ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] signed out — Sign In link visible in header
 [ASSERT] cart clears or shows guest empty state (authenticated cart not preserved in anonymous session per BL-CART-008 / BL-AUTH-001)","[DOM] as anonymous: Shipping Details contains inline address form fields (not popup CTA)
 [DOM] as anonymous: no 'Please select a shipping address' popup trigger present
@@ -1112,7 +1113,7 @@ Browser in clean anonymous session (no auth cookie — use private/incognito mod
 [API] cart query lineItems contain {{TEST_SKU}} before and after sign-in (confirms BL-CART-008 merge preserved item)
 [API] addOrUpdateCartShipment (or address selection mutation) returns HTTP 200; errors[] is empty
 [CONSOLE] no JS errors during anonymous add-to-cart, sign-in transition, popup interaction, or sign-out
-[NETWORK] no 4xx/5xx on any /graphql request; no 401 errors in authenticated cart context after sign-in","inline address form absent for anonymous user (popup CTA shown to guest — BL-CHK-001 violation); cart loses {{TEST_SKU}} after sign-in (BL-CART-008 merge failure — cart badge shows 0); popup CTA absent after sign-in despite saved addresses (feature toggle off or composable regression); popup opens blank or spinner >5s; currentCustomerAddresses fired while still anonymous (data scope leak); 4xx/5xx on any post-auth /graphql call","Sign out if not already signed out; remove any remaining test items from cart; no addresses were created so no address cleanup needed","Promoted from VCST-4710-SF-022 / real-user-behavior feedback 2026-04-23; VCST-4710 / PR #129; BL-AUTH-001; BL-CART-008; BL-B2B-001; BL-CHK-001","Manual"
+[NETWORK] no 4xx/5xx on any /graphql request; no 401 errors in authenticated cart context after sign-in","inline address form absent for anonymous user (popup CTA shown to guest — BL-CHK-001 violation); cart loses {{TEST_SKU}} after sign-in (BL-CART-008 merge failure — cart badge shows 0); popup CTA absent after sign-in despite saved addresses (feature toggle off or composable regression); popup opens blank or spinner >5s; currentCustomerAddresses fired while still anonymous (data scope leak); 4xx/5xx on any post-auth /graphql call","Sign out if not already signed out; remove any remaining test items from cart; no addresses were created so no address cleanup needed","Promoted from VCST-4710-SF-022 / real-user-behavior feedback 2026-04-23; VCST-4710 / PR #129; BL-AUTH-001; BL-CART-008; BL-B2B-001; BL-CHK-001; Synced: vc-frontend#2701 VCST-6236 (2026-12-08)","Manual"
 
 "CHK-109","Address Popup — Keyword Search by Name Filters Address List","Checkout > Shipping > Address Popup > Search","High","BL-CHK-008","ECL-5.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
