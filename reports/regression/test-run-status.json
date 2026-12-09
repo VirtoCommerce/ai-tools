@@ -1,33 +1,24 @@
 {
-  "runId": "REG-2026-12-08-2053",
+  "runId": "REG-2026-12-09-1615",
   "status": "completed",
-  "startedAt": "2026-12-08T19:53:31.606Z",
-  "selection": "030,050b3 --ids (030 all + 050b3 mergeCart)",
+  "startedAt": "2026-12-09T15:16:13.000Z",
+  "selection": "030 --ids CART-135,CART-136,CART-137,CART-138,CART-139,CART-140 --no-promote (qa-test-lifecycle suite 030/028/029 scoped run)",
   "env": "vcst",
-  "windowStart": "2026-12-08T19:53:31.606Z",
+  "windowStart": "2026-12-09T15:16:13.000Z",
   "suites": {
     "030": {
       "status": "done",
       "lane": "browser",
-      "cases": 21,
+      "cases": 6,
       "description": "Cart Merge",
       "browser": "playwright-chrome",
-      "pass": 2,
+      "startedAt": "2026-12-09T15:16:54.156Z",
+      "pass": 5,
       "fail": 0,
-      "blocked": 2,
-      "skipped": 17
-    },
-    "050b3": {
-      "status": "done",
-      "lane": "fastpath",
-      "cases": 7,
-      "description": "GraphQL xCart — Shipment, Payment, Merge, Remove",
-      "browser": null,
-      "pass": 7,
-      "fail": 0,
-      "blocked": 0,
-      "skipped": 0
+      "blocked": 1,
+      "skipped": 0,
+      "finishedAt": "2026-12-09T15:33:30.513Z"
     }
   },
-  "finishedAt": "2026-12-08T20:02:55.720Z"
+  "finishedAt": "2026-12-09T15:33:31.804Z"
 }
