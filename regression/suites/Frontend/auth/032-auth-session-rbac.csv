@@ -25,15 +25,15 @@
 [ACT] Login with valid credentials
 [WAIT] Wait for authenticated session
 [ACT] Note the access_token value from /connect/token response
-[ACT] Click user name / avatar in top header to open account-menu popup (BL-AUTH-007 — no /sign-out page)
-[ACT] Click Logout button inside popup (data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+[ACT] Click account menu avatar (data-test-id=""account-button"") in the bottom header to open account-menu popup (BL-AUTH-007 — no /sign-out page)
+[ACT] Click Logout button inside popup (data-test-id=""sign-out-button"")
 [WAIT] Wait for logout to complete and redirect to home or /sign-in
 [ASSERT] /revoke/token call observed in network tab
 [ACT] Attempt to use old token in a direct API request to {{BACK_URL}}","[STATE] Logout completes and user is redirected to login or home page
 [STATE] Old access_token rejected by API (returns 401)
 [NETWORK] POST /revoke/token called during logout","[NETWORK] POST /revoke/token returns HTTP 200
 [NETWORK] Old token returns 401 on subsequent API call
-[CONSOLE] no TypeError or JS errors","Logout does not call /revoke/token; old token still valid after logout; console TypeError","none",regression-qa-theme-26.csv | Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked,"Manual"
+[CONSOLE] no TypeError or JS errors","Logout does not call /revoke/token; old token still valid after logout; console TypeError","none",regression-qa-theme-26.csv | Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),"Manual"
 "AUTH-048","Session Expiry During Checkout - Cart Preserved After Re-Auth","Session > Checkout Recovery","Critical","BL-AUTH-001","ECL-1.2, ECL-4.2","User logged in; product in stock; guest checkout store (B2B-store): /cart and /checkout have no login gate","email={{USER_EMAIL}};password={{USER_PASSWORD}};sku=@td(BUYABLE_PRICED_PRODUCT.sku) (a simple buyable product; TEST_SKU is a configurable one);front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown, click 'Sign in with a password instead'
 [WAIT] Password field visible
@@ -82,7 +82,7 @@
 [NAV] In Browser A: Navigate to {{FRONT_URL}}/account
 [WAIT] Wait for account page to load
 [ASSERT] Browser A still authenticated
-[ACT] In Browser A: click user name in top header to open account-menu popup, then click Logout inside popup (BL-AUTH-007; data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+[ACT] In Browser A: click account menu avatar (data-test-id=""account-button"") in the bottom header to open account-menu popup, then click Logout inside popup (BL-AUTH-007; data-test-id=""sign-out-button"")
 [WAIT] Wait for logout to complete and redirect
 [NAV] In Browser B: Navigate to {{FRONT_URL}}/account
 [WAIT] Wait for account page to load","[STATE] Both Browser A and Browser B are authenticated simultaneously
@@ -91,7 +91,7 @@
 [STATE] Browser B remains authenticated after Browser A logs out
 [NAV] Browser B can still access /account after Browser A logout","[NETWORK] POST /connect/token returns HTTP 200 in both browsers
 [CONSOLE] no TypeError or JS errors in either browser
-[NETWORK] Browser B GET /account returns HTTP 200 after Browser A logout","Login in Browser B invalidates Browser A session; Browser B loses session after Browser A logout; 4xx on account page in either browser; console TypeError","Logout from both browser contexts after test","E2E-AUTH-007","Semi-Automated"
+[NETWORK] Browser B GET /account returns HTTP 200 after Browser A logout","Login in Browser B invalidates Browser A session; Browser B loses session after Browser A logout; 4xx on account page in either browser; console TypeError","Logout from both browser contexts after test",E2E-AUTH-007 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),"Semi-Automated"
 "AUTH-050","Remember Me - Session Persistence Across Browser Restart","Session > Persistence","High","BL-AUTH-003","ECL-4.2","Login page accessible; 'Remember me' checkbox present on login form","email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ASSERT] 'Remember me' checkbox visible on login form
 [ACT] Fill 'Email': {{USER_EMAIL}}
@@ -131,9 +131,9 @@
 [WAIT] Wait for successful login
 [ACT] Capture the access_token from /connect/token response in network tab
 [ASSERT] access_token captured successfully
-[ACT] Click user name / avatar in top header to open account-menu popup (BL-AUTH-007 — no /sign-out page)
+[ACT] Click account menu avatar (data-test-id=""account-button"") in the bottom header to open account-menu popup (BL-AUTH-007 — no /sign-out page)
 [WAIT] the account menu popup is open
-[ACT] Click Logout button inside popup (data-testid=""main-layout.top-header.account-menu.sign-out-button"")
+[ACT] Click Logout button inside popup (data-test-id=""sign-out-button"")
 [WAIT] Wait for logout to complete
 [ASSERT] User is redirected to login or home page
 [ACT] Execute fetch request to {{BACK_URL}}/graphql with captured token in Authorization header
@@ -143,7 +143,7 @@
 [STATE] Token revocation is immediate (not delayed)","[NETWORK] POST /revoke/token called during logout returns HTTP 200
 [NETWORK] API call with revoked token returns HTTP 401
 [API] GraphQL response with old token returns authentication error
-[CONSOLE] no TypeError or JS errors","Old token still accepted after logout (token not revoked); API returns 200 with old token; logout does not call revocation endpoint; console TypeError","none",Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked,"Semi-Automated"
+[CONSOLE] no TypeError or JS errors","Old token still accepted after logout (token not revoked); API returns 200 with old token; logout does not call revocation endpoint; console TypeError","none",Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),"Semi-Automated"
 "AUTH-058","RBAC - Customer Cannot Access Admin API","Authorization > RBAC","High","BL-AUTH-005","ECL-4.3","Valid customer (non-admin) account; backend URL accessible","email={{USER_EMAIL}};password={{USER_PASSWORD}};back_url={{BACK_URL}};front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form is shown (the Password field is visible)
