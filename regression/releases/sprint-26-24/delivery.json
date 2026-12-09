@@ -1,0 +1,4380 @@
+{
+  "release": "sprint-26-24",
+  "env": "vcst",
+  "observedAt": "2026-12-09T13:35:14.336Z",
+  "fingerprint": "vc-theme-b2b-vue-2.64.0-alpha.2728|platform@3.1111.0|virtocommerce.adminangularjs@3.1103.0|virtocommerce.adminshell@3.1105.0|virtocommerce.applicationinsights@3.1008.0|virtocommerce.assets@3.1014.0|virtocommerce.authorizenetpayment@3.1006.0-pr-16-24cd|virtocommerce.avalaratax@3.1008.0|virtocommerce.azuread@3.1003.0|virtocommerce.azureblobassets@3.1010.0|virtocommerce.azuresearch@3.1009.0|virtocommerce.backgroundjobs@3.1055.0|virtocommerce.backinstock@3.1007.0|virtocommerce.backuprestore@3.1010.0|virtocommerce.builderio@3.1006.0|virtocommerce.bulkactionsmodule@3.1007.0|virtocommerce.cart@3.1019.0|virtocommerce.catalog@3.1057.0|virtocommerce.catalogcsvimportmodule@3.1011.0|virtocommerce.catalogpersonalization@3.1011.0|virtocommerce.catalogpublishing@3.1011.0|virtocommerce.content@3.1010.0|virtocommerce.contentful@3.1001.0|virtocommerce.contracts@3.1011.0|virtocommerce.core@3.1016.0|virtocommerce.customer@3.1038.0|virtocommerce.customerexportimport@3.1006.0|virtocommerce.customerreviews@3.1014.0|virtocommerce.cybersourcepayment@3.1002.0|virtocommerce.datatrans@3.1003.0|virtocommerce.dynamicassociationsmodule@3.1006.0|virtocommerce.elasticappsearch@3.1003.0|virtocommerce.elasticsearch8@3.1013.0|virtocommerce.environmentscompare@3.1005.0|virtocommerce.eventbus@3.1012.0|virtocommerce.export@3.1009.0|virtocommerce.fileexperienceapi@3.1010.0|virtocommerce.filesystemassets@3.1006.0|virtocommerce.gdpr@3.1007.0|virtocommerce.googleecommerceanalytics@4.1006.0|virtocommerce.googlesso@3.1003.0|virtocommerce.imagetools@3.1012.0|virtocommerce.inventory@3.1013.0|virtocommerce.loyalty@3.1014.0|virtocommerce.lucenesearch@3.1006.0|virtocommerce.marketing@3.1013.0|virtocommerce.marketingexperienceapi@3.1006.0|virtocommerce.mcp@3.1006.0|virtocommerce.mfa@3.1010.0|virtocommerce.nativepaymentmethods@3.1007.0|virtocommerce.news@3.1008.0|virtocommerce.notifications@3.1026.0|virtocommerce.openidconnectmodule@3.1001.0|virtocommerce.opensearch@3.1005.0|virtocommerce.opentelemetry@3.1002.0|virtocommerce.ordermanagement@3.1007.0|virtocommerce.orders@3.1025.0-pr-516-4640|virtocommerce.otp@3.1004.0|virtocommerce.pagebuildermodule@3.1041.0|virtocommerce.pages@3.1014.0|virtocommerce.passkeys@3.1003.0|virtocommerce.payment@3.1016.0-pr-81-7937|virtocommerce.priceexportimport@3.1005.0|virtocommerce.pricing@3.1013.0|virtocommerce.productcomparison@3.1000.0|virtocommerce.productsnapshot@3.1008.0|virtocommerce.productsubscription@3.1000.0-pr-1-3aaa|virtocommerce.profileexperienceapimodule@3.1031.0|virtocommerce.punchout@3.1001.0|virtocommerce.pushmessages@3.1010.0|virtocommerce.quote@3.1012.0|virtocommerce.return@3.1010.0|virtocommerce.salesrep@3.1031.0|virtocommerce.sanity@3.1004.0|virtocommerce.search@3.1017.0|virtocommerce.seo@3.1010.0|virtocommerce.shipping@3.1013.0|virtocommerce.shipstation@3.1001.0|virtocommerce.sitemaps@3.1009.0|virtocommerce.skyflow@3.1008.0|virtocommerce.sqlqueries@3.1011.0|virtocommerce.store@3.1019.0|virtocommerce.subscription@3.1006.0|virtocommerce.systemoperations@3.1003.0|virtocommerce.taskmanagement@3.1010.0|virtocommerce.tax@3.1013.0|virtocommerce.ucp@3.1013.0|virtocommerce.webhooks@3.1008.0|virtocommerce.whitelabeling@3.1009.0|virtocommerce.xapi@3.1035.0|virtocommerce.xcart@3.1050.0-pr-152-7908|virtocommerce.xcatalog@3.1027.0|virtocommerce.xcms@3.1011.0|virtocommerce.xfrontend@3.1011.0|virtocommerce.xorder@3.1020.0-pr-56-8568|virtocommerce.xpickup@3.1010.0|virtocommerce.xrecommend@3.1004.0",
+  "notes": [
+    "VirtoCommerce/vc-module-order: cannot compare 3.1023.0…3.1025.0-pr-516-4640",
+    "VirtoCommerce/vc-module-x-cart: cannot compare 3.1048.0…3.1050.0-pr-152-7908",
+    "VirtoCommerce/vc-module-x-order: cannot compare 3.1019.0…3.1020.0-pr-56-8568"
+  ],
+  "theme": {
+    "file": "vc-theme-b2b-vue-2.64.0-alpha.2728.zip",
+    "commit": "01657d299f64283f0926cc2d24f08446ca3598f6",
+    "note": null
+  },
+  "tickets": [
+    {
+      "key": "VCST-7221",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7207",
+      "sources": [
+        "sprint",
+        "virtocommerce.cart 3.1016.0→3.1019.0",
+        "virtocommerce.core 3.1014.0→3.1016.0",
+        "virtocommerce.customer 3.1034.0→3.1038.0",
+        "virtocommerce.datatrans 3.1002.0→3.1003.0",
+        "virtocommerce.nativepaymentmethods 3.1005.0→3.1007.0",
+        "virtocommerce.notifications 3.1021.0→3.1026.0",
+        "virtocommerce.otp 3.1003.0→3.1004.0",
+        "virtocommerce.profileexperienceapimodule 3.1028.0→3.1031.0",
+        "virtocommerce.quote 3.1009.0→3.1012.0",
+        "virtocommerce.return 3.1008.0→3.1010.0",
+        "virtocommerce.skyflow 3.1007.0→3.1008.0",
+        "virtocommerce.store 3.1015.0→3.1019.0",
+        "virtocommerce.xapi 3.1033.0→3.1035.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-webhooks",
+          "number": 94,
+          "url": "https://github.com/VirtoCommerce/vc-module-webhooks/pull/94",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-punchout",
+          "number": 15,
+          "url": "https://github.com/VirtoCommerce/vc-module-punchout/pull/15",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7235,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7235",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-datatrans",
+          "number": 33,
+          "url": "https://github.com/VirtoCommerce/vc-module-datatrans/pull/33",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.datatrans 3.1003.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-otp",
+          "number": 6,
+          "url": "https://github.com/VirtoCommerce/vc-module-otp/pull/6",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.otp 3.1004.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-core",
+          "number": 278,
+          "url": "https://github.com/VirtoCommerce/vc-module-core/pull/278",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.core 3.1016.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-payment",
+          "number": 89,
+          "url": "https://github.com/VirtoCommerce/vc-module-payment/pull/89",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in virtocommerce.payment 3.1016.0-pr-81-7937"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-x-cart",
+          "number": 160,
+          "url": "https://github.com/VirtoCommerce/vc-module-x-cart/pull/160",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.xcart 3.1050.0-pr-152-7908"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-authorize-net",
+          "number": 17,
+          "url": "https://github.com/VirtoCommerce/vc-module-authorize-net/pull/17",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in virtocommerce.authorizenetpayment 3.1006.0-pr-16-24cd"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-profile-experience-api",
+          "number": 168,
+          "url": "https://github.com/VirtoCommerce/vc-module-profile-experience-api/pull/168",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.profileexperienceapimodule 3.1031.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-store",
+          "number": 206,
+          "url": "https://github.com/VirtoCommerce/vc-module-store/pull/206",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.store 3.1019.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7221,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7221",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-customer",
+          "number": 331,
+          "url": "https://github.com/VirtoCommerce/vc-module-customer/pull/331",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.customer 3.1038.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-x-api",
+          "number": 100,
+          "url": "https://github.com/VirtoCommerce/vc-module-x-api/pull/100",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.xapi 3.1035.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 255,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/255",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-return",
+          "number": 36,
+          "url": "https://github.com/VirtoCommerce/vc-module-return/pull/36",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.return 3.1010.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 256,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/256",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-order",
+          "number": 518,
+          "url": "https://github.com/VirtoCommerce/vc-module-order/pull/518",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.orders 3.1025.0-pr-516-4640"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-skyflow",
+          "number": 28,
+          "url": "https://github.com/VirtoCommerce/vc-module-skyflow/pull/28",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.skyflow 3.1008.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 254,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/254",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-notification",
+          "number": 214,
+          "url": "https://github.com/VirtoCommerce/vc-module-notification/pull/214",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.notifications 3.1026.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7234,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7234",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7226,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7226",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-native-payment-methods",
+          "number": 24,
+          "url": "https://github.com/VirtoCommerce/vc-module-native-payment-methods/pull/24",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-x-order",
+          "number": 61,
+          "url": "https://github.com/VirtoCommerce/vc-module-x-order/pull/61",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.xorder 3.1020.0-pr-56-8568"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7244,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7244",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-cart",
+          "number": 206,
+          "url": "https://github.com/VirtoCommerce/vc-module-cart/pull/206",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.cart 3.1019.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-quote",
+          "number": 183,
+          "url": "https://github.com/VirtoCommerce/vc-module-quote/pull/183",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.quote 3.1012.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7243,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7243",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7228,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7228",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7242,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7242",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7233,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7233",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7236,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7236",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-assets",
+          "number": 45,
+          "url": "https://github.com/VirtoCommerce/vc-module-assets/pull/45",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.assets 3.1014.0"
+        }
+      ],
+      "verdict": "MASS"
+    },
+    {
+      "key": "VCST-7205",
+      "sources": [
+        "sprint",
+        "platform 3.1101.0→3.1111.0",
+        "virtocommerce.adminangularjs 3.1098.0→3.1103.0",
+        "virtocommerce.adminshell 3.1101.0→3.1105.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3197,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3197",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-admin-angular-js",
+          "number": 12,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-angular-js/pull/12",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminangularjs 3.1103.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-admin-shell",
+          "number": 27,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-shell/pull/27",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminshell 3.1105.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7229,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7229",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7227,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7227",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7225,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7225",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7224,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7224",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 757,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/757",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3199,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3199",
+          "merged": true,
+          "state": "OTHER_LINE",
+          "note": "backport to support/3.1076; the stand runs platform 3.1111.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7176",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2738,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2738",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7165",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2725,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2725",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7158",
+      "sources": [
+        "sprint",
+        "platform 3.1101.0→3.1111.0",
+        "virtocommerce.xapi 3.1033.0→3.1035.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-marketplace-vendor",
+          "number": 198,
+          "url": "https://github.com/VirtoCommerce/vc-module-marketplace-vendor/pull/198",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-state-machine",
+          "number": 6,
+          "url": "https://github.com/VirtoCommerce/vc-module-state-machine/pull/6",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-intent-search",
+          "number": 14,
+          "url": "https://github.com/VirtoCommerce/vc-module-intent-search/pull/14",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-punchout",
+          "number": 14,
+          "url": "https://github.com/VirtoCommerce/vc-module-punchout/pull/14",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in virtocommerce.punchout 3.1001.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-customer",
+          "number": 330,
+          "url": "https://github.com/VirtoCommerce/vc-module-customer/pull/330",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.customer 3.1038.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-x-api",
+          "number": 99,
+          "url": "https://github.com/VirtoCommerce/vc-module-x-api/pull/99",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.xapi 3.1035.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3193,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3193",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-image-tools",
+          "number": 137,
+          "url": "https://github.com/VirtoCommerce/vc-module-image-tools/pull/137",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.imagetools 3.1012.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-event-bus",
+          "number": 34,
+          "url": "https://github.com/VirtoCommerce/vc-module-event-bus/pull/34",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.eventbus 3.1012.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-pricing",
+          "number": 247,
+          "url": "https://github.com/VirtoCommerce/vc-module-pricing/pull/247",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.pricing 3.1013.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-customer-review",
+          "number": 93,
+          "url": "https://github.com/VirtoCommerce/vc-module-customer-review/pull/93",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.customerreviews 3.1014.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-cart",
+          "number": 205,
+          "url": "https://github.com/VirtoCommerce/vc-module-cart/pull/205",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.cart 3.1019.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-catalog",
+          "number": 925,
+          "url": "https://github.com/VirtoCommerce/vc-module-catalog/pull/925",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.catalog 3.1057.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-admin-angular-js",
+          "number": 11,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-angular-js/pull/11",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminangularjs 3.1103.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-marketing",
+          "number": 296,
+          "url": "https://github.com/VirtoCommerce/vc-module-marketing/pull/296",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.marketing 3.1013.0"
+        }
+      ],
+      "verdict": "MASS"
+    },
+    {
+      "key": "VCST-7154",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7150",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2718,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2718",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7149",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 735,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/735",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7142",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 135,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/135",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 130,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/130",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 738,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/738",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7116",
+      "sources": [
+        "sprint",
+        "virtocommerce.sqlqueries 3.1009.0→3.1011.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7210,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7210",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-sql-queries",
+          "number": 38,
+          "url": "https://github.com/VirtoCommerce/vc-module-sql-queries/pull/38",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.sqlqueries 3.1011.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-sql-queries",
+          "number": 37,
+          "url": "https://github.com/VirtoCommerce/vc-module-sql-queries/pull/37",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7115",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 136,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/136",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-order",
+          "number": 515,
+          "url": "https://github.com/VirtoCommerce/vc-module-order/pull/515",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.orders 3.1025.0-pr-516-4640"
+        }
+      ],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "key": "VCST-7112",
+      "sources": [
+        "sprint",
+        "virtocommerce.quote 3.1009.0→3.1012.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-quote",
+          "number": 178,
+          "url": "https://github.com/VirtoCommerce/vc-module-quote/pull/178",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.quote 3.1012.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7108",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend-next",
+          "number": 29,
+          "url": "https://github.com/VirtoCommerce/vc-frontend-next/pull/29",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7107",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-docs",
+          "number": 144,
+          "url": "https://github.com/VirtoCommerce/vc-docs/pull/144",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-x-order",
+          "number": 60,
+          "url": "https://github.com/VirtoCommerce/vc-module-x-order/pull/60",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.xorder 3.1020.0-pr-56-8568"
+        }
+      ],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "key": "VCST-7106",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-store",
+          "number": 197,
+          "url": "https://github.com/VirtoCommerce/vc-module-store/pull/197",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.store 3.1019.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7103",
+      "sources": [
+        "sprint",
+        "platform 3.1101.0→3.1111.0",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/start-local",
+          "number": 11,
+          "url": "https://github.com/VirtoCommerce/start-local/pull/11",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 172,
+          "url": "https://github.com/VirtoCommerce/.github/pull/172",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 239,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/239",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 174,
+          "url": "https://github.com/VirtoCommerce/.github/pull/174",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3186,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3186",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 133,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/133",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 175,
+          "url": "https://github.com/VirtoCommerce/.github/pull/175",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2716,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2716",
+          "merged": true,
+          "state": "CI_ONLY",
+          "note": "changes only .github/ — no product code"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 740,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/740",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7102",
+      "sources": [
+        "sprint",
+        "virtocommerce.mfa 3.1007.0→3.1010.0",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-mfa",
+          "number": 16,
+          "url": "https://github.com/VirtoCommerce/vc-module-mfa/pull/16",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.mfa 3.1010.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7217,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7217",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7219,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7219",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2762,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2762",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7090",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7230,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7230",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-product-subscription",
+          "number": 4,
+          "url": "https://github.com/VirtoCommerce/vc-module-product-subscription/pull/4",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.productsubscription 3.1000.0-pr-1-3aaa"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7232,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7232",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7195,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7195",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7089",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7087",
+      "sources": [
+        "sprint",
+        "virtocommerce.notifications 3.1021.0→3.1026.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-notification",
+          "number": 212,
+          "url": "https://github.com/VirtoCommerce/vc-module-notification/pull/212",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.notifications 3.1026.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7190,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7190",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7188,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7188",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 743,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/743",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7192,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7192",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7191,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7191",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7187,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7187",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 236,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/236",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7189,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7189",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7186,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7186",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7086",
+      "sources": [
+        "sprint",
+        "virtocommerce.payment 3.1013.0→3.1016.0-pr-81-7937"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 134,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/134",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-payment",
+          "number": 86,
+          "url": "https://github.com/VirtoCommerce/vc-module-payment/pull/86",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.payment 3.1016.0-pr-81-7937"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 742,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/742",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 131,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/131",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-payment",
+          "number": 87,
+          "url": "https://github.com/VirtoCommerce/vc-module-payment/pull/87",
+          "merged": true,
+          "state": "OTHER_LINE",
+          "note": "backport to support/3.1000; the stand runs virtocommerce.payment 3.1016.0-pr-81-7937"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7199,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7199",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7080",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3184,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3184",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 733,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/733",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7077",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3183,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3183",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7074",
+      "sources": [
+        "sprint",
+        "platform 3.1101.0→3.1111.0",
+        "virtocommerce.adminangularjs 3.1098.0→3.1103.0",
+        "virtocommerce.adminshell 3.1101.0→3.1105.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 732,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/732",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7184,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7184",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7183,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7183",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7182,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7182",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7177,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7177",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-admin-angular-js",
+          "number": 7,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-angular-js/pull/7",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminangularjs 3.1103.0"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 730,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/730",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-docs",
+          "number": 141,
+          "url": "https://github.com/VirtoCommerce/vc-docs/pull/141",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-docs",
+          "number": 140,
+          "url": "https://github.com/VirtoCommerce/vc-docs/pull/140",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-docs",
+          "number": 139,
+          "url": "https://github.com/VirtoCommerce/vc-docs/pull/139",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-admin-shell",
+          "number": 25,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-shell/pull/25",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminshell 3.1105.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7185,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7185",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 129,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/129",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7181,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7181",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-docs",
+          "number": 138,
+          "url": "https://github.com/VirtoCommerce/vc-docs/pull/138",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3182,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3182",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7072",
+      "sources": [
+        "sprint",
+        "platform 3.1101.0→3.1111.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 132,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/132",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7200,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7200",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3180,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3180",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 734,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/734",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7203,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7203",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7069",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3179,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3179",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7055",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend-next",
+          "number": 28,
+          "url": "https://github.com/VirtoCommerce/vc-frontend-next/pull/28",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 726,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/726",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend-next",
+          "number": 30,
+          "url": "https://github.com/VirtoCommerce/vc-frontend-next/pull/30",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7053",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7048",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-admin-angular-js",
+          "number": 8,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-angular-js/pull/8",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminangularjs 3.1103.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-profile-experience-api",
+          "number": 167,
+          "url": "https://github.com/VirtoCommerce/vc-module-profile-experience-api/pull/167",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.profileexperienceapimodule 3.1031.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3189,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3189",
+          "merged": true,
+          "state": "OTHER_LINE",
+          "note": "backport to support/3.1007; the stand runs platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3188,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3188",
+          "merged": true,
+          "state": "OTHER_LINE",
+          "note": "backport to support/3.1039; the stand runs platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3187,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3187",
+          "merged": true,
+          "state": "OTHER_LINE",
+          "note": "backport to support/3.1076; the stand runs platform 3.1111.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7039",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-task-management",
+          "number": 38,
+          "url": "https://github.com/VirtoCommerce/vc-module-task-management/pull/38",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.taskmanagement 3.1010.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7023",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3176,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3176",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7022",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7005",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 741,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/741",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6999",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 737,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/737",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6979",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7170,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7170",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6925",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6911",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2670,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2670",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6884",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2674,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2674",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6883",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6882",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 753,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/753",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6881",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7124,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7124",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2674,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2674",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6853",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 707,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/707",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 717,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/717",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7159,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7159",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7167,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7167",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 709,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/709",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 713,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/713",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 708,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/708",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6844",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6809",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-admin-shell",
+          "number": 21,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-shell/pull/21",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminshell 3.1105.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6741",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7202,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7202",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2678,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2678",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6684",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2766,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2766",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6676",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 731,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/731",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-sales-rep",
+          "number": 55,
+          "url": "https://github.com/VirtoCommerce/vc-module-sales-rep/pull/55",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.salesrep 3.1031.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7213,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7213",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2715,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2715",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2714,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2714",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6606",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2711,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2711",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 650,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/650",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6583",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2614,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2614",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6559",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-order",
+          "number": 512,
+          "url": "https://github.com/VirtoCommerce/vc-module-order/pull/512",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.orders 3.1025.0-pr-516-4640"
+        }
+      ],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "key": "VCST-6554",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-order",
+          "number": 512,
+          "url": "https://github.com/VirtoCommerce/vc-module-order/pull/512",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.orders 3.1025.0-pr-516-4640"
+        }
+      ],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "key": "VCST-6553",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-order",
+          "number": 512,
+          "url": "https://github.com/VirtoCommerce/vc-module-order/pull/512",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.orders 3.1025.0-pr-516-4640"
+        }
+      ],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "key": "VCST-6552",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-admin-shell",
+          "number": 21,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-shell/pull/21",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminshell 3.1105.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6551",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-admin-shell",
+          "number": 21,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-shell/pull/21",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminshell 3.1105.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6547",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-order",
+          "number": 512,
+          "url": "https://github.com/VirtoCommerce/vc-module-order/pull/512",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.orders 3.1025.0-pr-516-4640"
+        }
+      ],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "key": "VCST-6525",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6506",
+      "sources": [
+        "sprint",
+        "virtocommerce.mfa 3.1007.0→3.1010.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7204,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7204",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-mfa",
+          "number": 13,
+          "url": "https://github.com/VirtoCommerce/vc-module-mfa/pull/13",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.mfa 3.1010.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-mfa",
+          "number": 12,
+          "url": "https://github.com/VirtoCommerce/vc-module-mfa/pull/12",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-mfa",
+          "number": 11,
+          "url": "https://github.com/VirtoCommerce/vc-module-mfa/pull/11",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 744,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/744",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6485",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-x-cart",
+          "number": 159,
+          "url": "https://github.com/VirtoCommerce/vc-module-x-cart/pull/159",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.xcart 3.1050.0-pr-152-7908"
+        }
+      ],
+      "verdict": "UNKNOWN"
+    },
+    {
+      "key": "VCST-6402",
+      "sources": [
+        "sprint"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 751,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/751",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 745,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/745",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 485,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/485",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 489,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/489",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6296",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2701,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2701",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2768,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2768",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "INCOMPLETE"
+    },
+    {
+      "key": "VCST-6294",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2701,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2701",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6245",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2768,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2768",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2701,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2701",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "INCOMPLETE"
+    },
+    {
+      "key": "VCST-6240",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2701,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2701",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6239",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2756,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2756",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2701,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2701",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "INCOMPLETE"
+    },
+    {
+      "key": "VCST-6236",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2717,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2717",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2756,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2756",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2701,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2701",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "INCOMPLETE"
+    },
+    {
+      "key": "VCST-6235",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 752,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/752",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7237,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7237",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 237,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/237",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2701,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2701",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6118",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7208,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7208",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2679,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2679",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-5923",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7214,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7214",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2697,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2697",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2696,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2696",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 6851,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/6851",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2482,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2482",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 6833,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/6833",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 6513,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/6513",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 6520,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/6520",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 6510,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/6510",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 6492,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/6492",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-5902",
+      "sources": [
+        "sprint",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 6855,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/6855",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2520,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2520",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 6645,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/6645",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6129",
+      "sources": [
+        "platform 3.1101.0→3.1111.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-translate",
+          "number": 2,
+          "url": "https://github.com/VirtoCommerce/vc-translate/pull/2",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 164,
+          "url": "https://github.com/VirtoCommerce/.github/pull/164",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3170,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3170",
+          "merged": true,
+          "state": "CI_ONLY",
+          "note": "changes only .github/ — no product code"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 163,
+          "url": "https://github.com/VirtoCommerce/.github/pull/163",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 151,
+          "url": "https://github.com/VirtoCommerce/.github/pull/151",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/mcp-onx",
+          "number": 7,
+          "url": "https://github.com/VirtoCommerce/mcp-onx/pull/7",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 155,
+          "url": "https://github.com/VirtoCommerce/.github/pull/155",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 165,
+          "url": "https://github.com/VirtoCommerce/.github/pull/165",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 222,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/222",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 150,
+          "url": "https://github.com/VirtoCommerce/.github/pull/150",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 115,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/115",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 166,
+          "url": "https://github.com/VirtoCommerce/.github/pull/166",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2682,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2682",
+          "merged": true,
+          "state": "CI_ONLY",
+          "note": "changes only .github/ — no product code"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 126,
+          "url": "https://github.com/VirtoCommerce/.github/pull/126",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6934",
+      "sources": [
+        "platform 3.1101.0→3.1111.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-background-jobs",
+          "number": 10,
+          "url": "https://github.com/VirtoCommerce/vc-module-background-jobs/pull/10",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3173,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3173",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-admin-shell",
+          "number": 23,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-shell/pull/23",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminshell 3.1105.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7045",
+      "sources": [
+        "platform 3.1101.0→3.1111.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3177,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3177",
+          "merged": true,
+          "state": "CI_ONLY",
+          "note": "changes only .github/ — no product code"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6969",
+      "sources": [
+        "platform 3.1101.0→3.1111.0",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3178,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3178",
+          "merged": true,
+          "state": "CI_ONLY",
+          "note": "changes only .github/ — no product code"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 234,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/234",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 124,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/124",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 171,
+          "url": "https://github.com/VirtoCommerce/.github/pull/171",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2706,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2706",
+          "merged": true,
+          "state": "CI_ONLY",
+          "note": "changes only .github/ — no product code"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 170,
+          "url": "https://github.com/VirtoCommerce/.github/pull/170",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 168,
+          "url": "https://github.com/VirtoCommerce/.github/pull/168",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 166,
+          "url": "https://github.com/VirtoCommerce/.github/pull/166",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6608",
+      "sources": [
+        "platform 3.1101.0→3.1111.0",
+        "virtocommerce.store 3.1015.0→3.1019.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-store",
+          "number": 201,
+          "url": "https://github.com/VirtoCommerce/vc-module-store/pull/201",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.store 3.1019.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3194,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3194",
+          "merged": true,
+          "state": "OTHER_LINE",
+          "note": "backport to support/3.1076; the stand runs platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7221,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7221",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 748,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/748",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3191,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3191",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-store",
+          "number": 203,
+          "url": "https://github.com/VirtoCommerce/vc-module-store/pull/203",
+          "merged": true,
+          "state": "OTHER_LINE",
+          "note": "backport to support/3.1009; the stand runs virtocommerce.store 3.1019.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7205,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7205",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-store",
+          "number": 202,
+          "url": "https://github.com/VirtoCommerce/vc-module-store/pull/202",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.store 3.1019.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6748",
+      "sources": [
+        "platform 3.1101.0→3.1111.0",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 252,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/252",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3196,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3196",
+          "merged": true,
+          "state": "CI_ONLY",
+          "note": "changes only .github/ — no product code"
+        },
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 137,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/137",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 177,
+          "url": "https://github.com/VirtoCommerce/.github/pull/177",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2755,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2755",
+          "merged": true,
+          "state": "CI_ONLY",
+          "note": "changes only .github/ — no product code"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 227,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/227",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/.github",
+          "number": 167,
+          "url": "https://github.com/VirtoCommerce/.github/pull/167",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6926",
+      "sources": [
+        "virtocommerce.adminshell 3.1101.0→3.1105.0",
+        "virtocommerce.sqlqueries 3.1009.0→3.1011.0",
+        "virtocommerce.webhooks 3.1007.0→3.1008.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-shell",
+          "number": 426,
+          "url": "https://github.com/VirtoCommerce/vc-shell/pull/426",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-sql-queries",
+          "number": 34,
+          "url": "https://github.com/VirtoCommerce/vc-module-sql-queries/pull/34",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.sqlqueries 3.1011.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-webhooks",
+          "number": 93,
+          "url": "https://github.com/VirtoCommerce/vc-module-webhooks/pull/93",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.webhooks 3.1008.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-shell",
+          "number": 424,
+          "url": "https://github.com/VirtoCommerce/vc-shell/pull/424",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-shell",
+          "number": 427,
+          "url": "https://github.com/VirtoCommerce/vc-shell/pull/427",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-shell",
+          "number": 422,
+          "url": "https://github.com/VirtoCommerce/vc-shell/pull/422",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-admin-shell",
+          "number": 24,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-shell/pull/24",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminshell 3.1105.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7148",
+      "sources": [
+        "virtocommerce.adminshell 3.1101.0→3.1105.0",
+        "virtocommerce.assets 3.1012.0→3.1014.0",
+        "virtocommerce.avalaratax 3.1007.0→3.1008.0",
+        "virtocommerce.backinstock 3.1006.0→3.1007.0",
+        "virtocommerce.backuprestore 3.1009.0→3.1010.0",
+        "virtocommerce.bulkactionsmodule 3.1006.0→3.1007.0",
+        "virtocommerce.cart 3.1016.0→3.1019.0",
+        "virtocommerce.catalog 3.1054.0→3.1057.0",
+        "virtocommerce.catalogcsvimportmodule 3.1010.0→3.1011.0",
+        "virtocommerce.catalogpersonalization 3.1010.0→3.1011.0",
+        "virtocommerce.catalogpublishing 3.1010.0→3.1011.0",
+        "virtocommerce.content 3.1009.0→3.1010.0",
+        "virtocommerce.contracts 3.1010.0→3.1011.0",
+        "virtocommerce.core 3.1014.0→3.1016.0",
+        "virtocommerce.customer 3.1034.0→3.1038.0",
+        "virtocommerce.customerexportimport 3.1005.0→3.1006.0",
+        "virtocommerce.customerreviews 3.1012.0→3.1014.0",
+        "virtocommerce.dynamicassociationsmodule 3.1005.0→3.1006.0",
+        "virtocommerce.environmentscompare 3.1004.0→3.1005.0",
+        "virtocommerce.export 3.1007.0→3.1009.0",
+        "virtocommerce.gdpr 3.1005.0→3.1007.0",
+        "virtocommerce.imagetools 3.1010.0→3.1012.0",
+        "virtocommerce.inventory 3.1012.0→3.1013.0",
+        "virtocommerce.loyalty 3.1013.0→3.1014.0",
+        "virtocommerce.marketing 3.1011.0→3.1013.0",
+        "virtocommerce.mcp 3.1004.0→3.1006.0",
+        "virtocommerce.mfa 3.1007.0→3.1010.0",
+        "virtocommerce.nativepaymentmethods 3.1005.0→3.1007.0",
+        "virtocommerce.notifications 3.1021.0→3.1026.0",
+        "virtocommerce.ordermanagement 3.1006.0→3.1007.0",
+        "virtocommerce.pages 3.1013.0→3.1014.0",
+        "virtocommerce.passkeys 3.1002.0→3.1003.0",
+        "virtocommerce.priceexportimport 3.1004.0→3.1005.0",
+        "virtocommerce.pricing 3.1011.0→3.1013.0",
+        "virtocommerce.productsnapshot 3.1007.0→3.1008.0",
+        "virtocommerce.quote 3.1009.0→3.1012.0",
+        "virtocommerce.return 3.1008.0→3.1010.0",
+        "virtocommerce.search 3.1016.0→3.1017.0",
+        "virtocommerce.seo 3.1009.0→3.1010.0",
+        "virtocommerce.shipping 3.1012.0→3.1013.0",
+        "virtocommerce.sitemaps 3.1008.0→3.1009.0",
+        "virtocommerce.sqlqueries 3.1009.0→3.1011.0",
+        "virtocommerce.store 3.1015.0→3.1019.0",
+        "virtocommerce.tax 3.1012.0→3.1013.0",
+        "virtocommerce.whitelabeling 3.1008.0→3.1009.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-admin-shell",
+          "number": 26,
+          "url": "https://github.com/VirtoCommerce/vc-module-admin-shell/pull/26",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.adminshell 3.1105.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-export",
+          "number": 120,
+          "url": "https://github.com/VirtoCommerce/vc-module-export/pull/120",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.export 3.1009.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-audit-log",
+          "number": 39,
+          "url": "https://github.com/VirtoCommerce/vc-module-audit-log/pull/39",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-pages",
+          "number": 27,
+          "url": "https://github.com/VirtoCommerce/vc-module-pages/pull/27",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.pages 3.1014.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-order-management",
+          "number": 13,
+          "url": "https://github.com/VirtoCommerce/vc-module-order-management/pull/13",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.ordermanagement 3.1007.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-mfa",
+          "number": 17,
+          "url": "https://github.com/VirtoCommerce/vc-module-mfa/pull/17",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.mfa 3.1010.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-content",
+          "number": 232,
+          "url": "https://github.com/VirtoCommerce/vc-module-content/pull/232",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.content 3.1010.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-assets",
+          "number": 46,
+          "url": "https://github.com/VirtoCommerce/vc-module-assets/pull/46",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.assets 3.1014.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-pricing",
+          "number": 245,
+          "url": "https://github.com/VirtoCommerce/vc-module-pricing/pull/245",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.pricing 3.1013.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-quote",
+          "number": 181,
+          "url": "https://github.com/VirtoCommerce/vc-module-quote/pull/181",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.quote 3.1012.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-notification",
+          "number": 213,
+          "url": "https://github.com/VirtoCommerce/vc-module-notification/pull/213",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.notifications 3.1026.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-loyalty",
+          "number": 24,
+          "url": "https://github.com/VirtoCommerce/vc-module-loyalty/pull/24",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.loyalty 3.1014.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-mcp",
+          "number": 9,
+          "url": "https://github.com/VirtoCommerce/vc-module-mcp/pull/9",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.mcp 3.1006.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-shopify-taxonomy",
+          "number": 5,
+          "url": "https://github.com/VirtoCommerce/vc-module-shopify-taxonomy/pull/5",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-tax",
+          "number": 67,
+          "url": "https://github.com/VirtoCommerce/vc-module-tax/pull/67",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.tax 3.1013.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-import",
+          "number": 49,
+          "url": "https://github.com/VirtoCommerce/vc-module-import/pull/49",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-shipping",
+          "number": 78,
+          "url": "https://github.com/VirtoCommerce/vc-module-shipping/pull/78",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.shipping 3.1013.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-inventory",
+          "number": 173,
+          "url": "https://github.com/VirtoCommerce/vc-module-inventory/pull/173",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.inventory 3.1013.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-sitemaps",
+          "number": 98,
+          "url": "https://github.com/VirtoCommerce/vc-module-sitemaps/pull/98",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.sitemaps 3.1009.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-order",
+          "number": 517,
+          "url": "https://github.com/VirtoCommerce/vc-module-order/pull/517",
+          "merged": true,
+          "state": "UNKNOWN",
+          "note": "not in virtocommerce.orders 3.1025.0-pr-516-4640"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-catalog-csv-export-import",
+          "number": 167,
+          "url": "https://github.com/VirtoCommerce/vc-module-catalog-csv-export-import/pull/167",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.catalogcsvimportmodule 3.1011.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-bulk-actions",
+          "number": 54,
+          "url": "https://github.com/VirtoCommerce/vc-module-bulk-actions/pull/54",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.bulkactionsmodule 3.1007.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-avatax",
+          "number": 88,
+          "url": "https://github.com/VirtoCommerce/vc-module-avatax/pull/88",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.avalaratax 3.1008.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-payment",
+          "number": 88,
+          "url": "https://github.com/VirtoCommerce/vc-module-payment/pull/88",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in virtocommerce.payment 3.1016.0-pr-81-7937"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-seo",
+          "number": 29,
+          "url": "https://github.com/VirtoCommerce/vc-module-seo/pull/29",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.seo 3.1010.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-search",
+          "number": 168,
+          "url": "https://github.com/VirtoCommerce/vc-module-search/pull/168",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.search 3.1017.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-return",
+          "number": 35,
+          "url": "https://github.com/VirtoCommerce/vc-module-return/pull/35",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.return 3.1010.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-store",
+          "number": 202,
+          "url": "https://github.com/VirtoCommerce/vc-module-store/pull/202",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.store 3.1019.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-customer",
+          "number": 329,
+          "url": "https://github.com/VirtoCommerce/vc-module-customer/pull/329",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.customer 3.1038.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-dynamic-associations",
+          "number": 62,
+          "url": "https://github.com/VirtoCommerce/vc-module-dynamic-associations/pull/62",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.dynamicassociationsmodule 3.1006.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-customer-export-import",
+          "number": 114,
+          "url": "https://github.com/VirtoCommerce/vc-module-customer-export-import/pull/114",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.customerexportimport 3.1006.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-cart",
+          "number": 204,
+          "url": "https://github.com/VirtoCommerce/vc-module-cart/pull/204",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.cart 3.1019.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-core",
+          "number": 276,
+          "url": "https://github.com/VirtoCommerce/vc-module-core/pull/276",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.core 3.1016.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-back-in-stock",
+          "number": 17,
+          "url": "https://github.com/VirtoCommerce/vc-module-back-in-stock/pull/17",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.backinstock 3.1007.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-contract",
+          "number": 48,
+          "url": "https://github.com/VirtoCommerce/vc-module-contract/pull/48",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.contracts 3.1011.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-catalog-publishing",
+          "number": 92,
+          "url": "https://github.com/VirtoCommerce/vc-module-catalog-publishing/pull/92",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.catalogpublishing 3.1011.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-gdpr",
+          "number": 32,
+          "url": "https://github.com/VirtoCommerce/vc-module-gdpr/pull/32",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.gdpr 3.1007.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-marketing",
+          "number": 294,
+          "url": "https://github.com/VirtoCommerce/vc-module-marketing/pull/294",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.marketing 3.1013.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-catalog-quality",
+          "number": 4,
+          "url": "https://github.com/VirtoCommerce/vc-module-catalog-quality/pull/4",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-product-snapshot",
+          "number": 9,
+          "url": "https://github.com/VirtoCommerce/vc-module-product-snapshot/pull/9",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.productsnapshot 3.1008.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-customer-review",
+          "number": 92,
+          "url": "https://github.com/VirtoCommerce/vc-module-customer-review/pull/92",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.customerreviews 3.1014.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-image-tools",
+          "number": 136,
+          "url": "https://github.com/VirtoCommerce/vc-module-image-tools/pull/136",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.imagetools 3.1012.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-white-labeling",
+          "number": 33,
+          "url": "https://github.com/VirtoCommerce/vc-module-white-labeling/pull/33",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.whitelabeling 3.1009.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-catalog",
+          "number": 923,
+          "url": "https://github.com/VirtoCommerce/vc-module-catalog/pull/923",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.catalog 3.1057.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-backup-restore",
+          "number": 12,
+          "url": "https://github.com/VirtoCommerce/vc-module-backup-restore/pull/12",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.backuprestore 3.1010.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-ai",
+          "number": 14,
+          "url": "https://github.com/VirtoCommerce/vc-module-ai/pull/14",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-passkeys",
+          "number": 7,
+          "url": "https://github.com/VirtoCommerce/vc-module-passkeys/pull/7",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.passkeys 3.1003.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-catalog-personalization",
+          "number": 98,
+          "url": "https://github.com/VirtoCommerce/vc-module-catalog-personalization/pull/98",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.catalogpersonalization 3.1011.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-environments-compare",
+          "number": 7,
+          "url": "https://github.com/VirtoCommerce/vc-module-environments-compare/pull/7",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.environmentscompare 3.1005.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-price-export-import",
+          "number": 104,
+          "url": "https://github.com/VirtoCommerce/vc-module-price-export-import/pull/104",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.priceexportimport 3.1005.0"
+        }
+      ],
+      "verdict": "MASS"
+    },
+    {
+      "key": "VCST-6507",
+      "sources": [
+        "virtocommerce.authorizenetpayment 3.1005.0→3.1006.0-pr-16-24cd",
+        "virtocommerce.payment 3.1013.0→3.1016.0-pr-81-7937",
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-product-subscription",
+          "number": 1,
+          "url": "https://github.com/VirtoCommerce/vc-module-product-subscription/pull/1",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2602,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2602",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-authorize-net",
+          "number": 16,
+          "url": "https://github.com/VirtoCommerce/vc-module-authorize-net/pull/16",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-payment",
+          "number": 81,
+          "url": "https://github.com/VirtoCommerce/vc-module-payment/pull/81",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-x-cart",
+          "number": 152,
+          "url": "https://github.com/VirtoCommerce/vc-module-x-cart/pull/152",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-x-order",
+          "number": 56,
+          "url": "https://github.com/VirtoCommerce/vc-module-x-order/pull/56",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-product-subscription",
+          "number": 9,
+          "url": "https://github.com/VirtoCommerce/vc-module-product-subscription/pull/9",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.productsubscription 3.1000.0-pr-1-3aaa"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-product-subscription",
+          "number": 4,
+          "url": "https://github.com/VirtoCommerce/vc-module-product-subscription/pull/4",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.productsubscription 3.1000.0-pr-1-3aaa"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7198,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7198",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-product-subscription",
+          "number": 5,
+          "url": "https://github.com/VirtoCommerce/vc-module-product-subscription/pull/5",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.productsubscription 3.1000.0-pr-1-3aaa"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7238,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7238",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7193,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7193",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7212,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7212",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7213,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7213",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-product-subscription",
+          "number": 21,
+          "url": "https://github.com/VirtoCommerce/vc-module-product-subscription/pull/21",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.productsubscription 3.1000.0-pr-1-3aaa"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7149,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7149",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7153,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7153",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7209,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7209",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2719,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2719",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7116,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7116",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2758,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2758",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2720,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2720",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7194,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7194",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 707,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/707",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2724,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2724",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-product-subscription",
+          "number": 2,
+          "url": "https://github.com/VirtoCommerce/vc-module-product-subscription/pull/2",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.productsubscription 3.1000.0-pr-1-3aaa"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7136,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7136",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7134,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7134",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7139,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7139",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2671,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2671",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7110,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7110",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2760,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2760",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2761,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2761",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7130,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7130",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2726,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2726",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7106,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7106",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2673,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2673",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7126,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7126",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7115,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7115",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7112,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7112",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "INCOMPLETE"
+    },
+    {
+      "key": "VCST-6376",
+      "sources": [
+        "virtocommerce.catalog 3.1054.0→3.1057.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 127,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/127",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-catalog",
+          "number": 921,
+          "url": "https://github.com/VirtoCommerce/vc-module-catalog/pull/921",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.catalog 3.1057.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7180,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7180",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7057",
+      "sources": [
+        "virtocommerce.gdpr 3.1005.0→3.1007.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-customer",
+          "number": 328,
+          "url": "https://github.com/VirtoCommerce/vc-module-customer/pull/328",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.customer 3.1038.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-gdpr",
+          "number": 31,
+          "url": "https://github.com/VirtoCommerce/vc-module-gdpr/pull/31",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.gdpr 3.1007.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-modules",
+          "number": 125,
+          "url": "https://github.com/VirtoCommerce/vc-modules/pull/125",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7174,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7174",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7171,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7171",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7172,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7172",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7173,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7173",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6920",
+      "sources": [
+        "virtocommerce.mcp 3.1004.0→3.1006.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-catalog",
+          "number": 924,
+          "url": "https://github.com/VirtoCommerce/vc-module-catalog/pull/924",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-pricing",
+          "number": 246,
+          "url": "https://github.com/VirtoCommerce/vc-module-pricing/pull/246",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-inventory",
+          "number": 174,
+          "url": "https://github.com/VirtoCommerce/vc-module-inventory/pull/174",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-mcp",
+          "number": 8,
+          "url": "https://github.com/VirtoCommerce/vc-module-mcp/pull/8",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.mcp 3.1006.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-store",
+          "number": 205,
+          "url": "https://github.com/VirtoCommerce/vc-module-store/pull/205",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in virtocommerce.store 3.1019.0"
+        }
+      ],
+      "verdict": "PARTIAL"
+    },
+    {
+      "key": "VCST-6930",
+      "sources": [
+        "virtocommerce.payment 3.1013.0→3.1016.0-pr-81-7937"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-payment",
+          "number": 83,
+          "url": "https://github.com/VirtoCommerce/vc-module-payment/pull/83",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.payment 3.1016.0-pr-81-7937"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7162,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7162",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7008",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2703,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2703",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2709,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2709",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6887",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend-ui-kit",
+          "number": 2,
+          "url": "https://github.com/VirtoCommerce/vc-frontend-ui-kit/pull/2",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend-ui-kit",
+          "number": 1,
+          "url": "https://github.com/VirtoCommerce/vc-frontend-ui-kit/pull/1",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2710,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2710",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2712,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2712",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7100",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6420",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-4710",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2219,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2219",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 5720,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/5720",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 5714,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/5714",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-profile-experience-api",
+          "number": 129,
+          "url": "https://github.com/VirtoCommerce/vc-module-profile-experience-api/pull/129",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.profileexperienceapimodule 3.1031.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 5575,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/5575",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-customer",
+          "number": 293,
+          "url": "https://github.com/VirtoCommerce/vc-module-customer/pull/293",
+          "merged": true,
+          "state": "IN",
+          "note": "in virtocommerce.customer 3.1038.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 2987,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/2987",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1111.0"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6907",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2668,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2668",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7194,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7194",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2671,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2671",
+          "merged": true,
+          "state": "OUT",
+          "note": "not in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "INCOMPLETE"
+    },
+    {
+      "key": "VCST-7046",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-site-builder",
+          "number": 23,
+          "url": "https://github.com/VirtoCommerce/vc-module-site-builder/pull/23",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-site-builder",
+          "number": 22,
+          "url": "https://github.com/VirtoCommerce/vc-module-site-builder/pull/22",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-site-builder",
+          "number": 11,
+          "url": "https://github.com/VirtoCommerce/vc-module-site-builder/pull/11",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2707,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2707",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6237",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 692,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/692",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 216,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/216",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-test-automation-framework",
+          "number": 231,
+          "url": "https://github.com/VirtoCommerce/vc-test-automation-framework/pull/231",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2667,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2667",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-6273",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6851",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [],
+      "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-6117",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2713,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2713",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2677,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2677",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7110",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-site-builder",
+          "number": 13,
+          "url": "https://github.com/VirtoCommerce/vc-module-site-builder/pull/13",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2769,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2769",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2721,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2721",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7111",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-site-builder",
+          "number": 18,
+          "url": "https://github.com/VirtoCommerce/vc-module-site-builder/pull/18",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-site-builder",
+          "number": 19,
+          "url": "https://github.com/VirtoCommerce/vc-module-site-builder/pull/19",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-site-builder",
+          "number": 15,
+          "url": "https://github.com/VirtoCommerce/vc-module-site-builder/pull/15",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2770,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2770",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2753,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2753",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2754,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2754",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    },
+    {
+      "key": "VCST-7067",
+      "sources": [
+        "theme 2.63.0.zip→2.64.0-alpha.2728.zip"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-site-builder",
+          "number": 14,
+          "url": "https://github.com/VirtoCommerce/vc-module-site-builder/pull/14",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-site-builder",
+          "number": 12,
+          "url": "https://github.com/VirtoCommerce/vc-module-site-builder/pull/12",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-frontend",
+          "number": 2739,
+          "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2739",
+          "merged": true,
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.64.0-alpha.2728.zip"
+        }
+      ],
+      "verdict": "DELIVERED"
+    }
+  ],
+  "checks": [
+    {
+      "id": "delivery:VCST-7115",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VCST-7115: vc-module-order#515 not in virtocommerce.orders 3.1025.0-pr-516-4640",
+      "do": "confirm by hand before the first wave"
+    },
+    {
+      "id": "delivery:VCST-7107",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VCST-7107: vc-module-x-order#60 not in virtocommerce.xorder 3.1020.0-pr-56-8568",
+      "do": "confirm by hand before the first wave"
+    },
+    {
+      "id": "delivery:VCST-6559",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VCST-6559: vc-module-order#512 not in virtocommerce.orders 3.1025.0-pr-516-4640",
+      "do": "confirm by hand before the first wave"
+    },
+    {
+      "id": "delivery:VCST-6554",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VCST-6554: vc-module-order#512 not in virtocommerce.orders 3.1025.0-pr-516-4640",
+      "do": "confirm by hand before the first wave"
+    },
+    {
+      "id": "delivery:VCST-6553",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VCST-6553: vc-module-order#512 not in virtocommerce.orders 3.1025.0-pr-516-4640",
+      "do": "confirm by hand before the first wave"
+    },
+    {
+      "id": "delivery:VCST-6547",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VCST-6547: vc-module-order#512 not in virtocommerce.orders 3.1025.0-pr-516-4640",
+      "do": "confirm by hand before the first wave"
+    },
+    {
+      "id": "delivery:VCST-6485",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VCST-6485: vc-module-x-cart#159 not in virtocommerce.xcart 3.1050.0-pr-152-7908",
+      "do": "confirm by hand before the first wave"
+    },
+    {
+      "id": "delivery:VCST-6296",
+      "status": "WARN",
+      "who": "you",
+      "diagnose": [],
+      "found": "VCST-6296 (sprint Done) is only partly in its repo's build: vc-frontend#2768 not yet deployed",
+      "do": "name it to the W0 owner; the cases of the missing PRs report NOT_DEPLOYED, never FAIL"
+    },
+    {
+      "id": "delivery:VCST-6245",
+      "status": "WARN",
+      "who": "you",
+      "diagnose": [],
+      "found": "VCST-6245 (sprint Done) is only partly in its repo's build: vc-frontend#2768 not yet deployed",
+      "do": "name it to the W0 owner; the cases of the missing PRs report NOT_DEPLOYED, never FAIL"
+    },
+    {
+      "id": "delivery:VCST-6239",
+      "status": "WARN",
+      "who": "you",
+      "diagnose": [],
+      "found": "VCST-6239 (sprint Done) is only partly in its repo's build: vc-frontend#2756 not yet deployed",
+      "do": "name it to the W0 owner; the cases of the missing PRs report NOT_DEPLOYED, never FAIL"
+    },
+    {
+      "id": "delivery:VCST-6236",
+      "status": "WARN",
+      "who": "you",
+      "diagnose": [],
+      "found": "VCST-6236 (sprint Done) is only partly in its repo's build: vc-frontend#2717, vc-frontend#2756 not yet deployed",
+      "do": "name it to the W0 owner; the cases of the missing PRs report NOT_DEPLOYED, never FAIL"
+    },
+    {
+      "id": "delivery:VCST-6920",
+      "status": "BLOCK",
+      "who": "you",
+      "diagnose": [],
+      "found": "VCST-6920 is PARTLY on the stand: vc-module-mcp#8 deployed, vc-module-store#205 NOT — the deployed half expects the missing one",
+      "do": "STOP the waves and tell the release owner + delivery manager: deploy the missing build, or roll the deployed half back"
+    },
+    {
+      "id": "delivery",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VirtoCommerce/vc-module-order: cannot compare 3.1023.0…3.1025.0-pr-516-4640",
+      "do": "confirm by hand"
+    },
+    {
+      "id": "delivery",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VirtoCommerce/vc-module-x-cart: cannot compare 3.1048.0…3.1050.0-pr-152-7908",
+      "do": "confirm by hand"
+    },
+    {
+      "id": "delivery",
+      "status": "UNKNOWN",
+      "who": "me",
+      "diagnose": [],
+      "found": "VirtoCommerce/vc-module-x-order: cannot compare 3.1019.0…3.1020.0-pr-56-8568",
+      "do": "confirm by hand"
+    }
+  ],
+  "verdict": "NOT READY"
+}
