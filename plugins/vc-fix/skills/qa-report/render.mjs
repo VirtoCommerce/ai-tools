@@ -16,6 +16,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync, statSync } from "no
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseTemplate, fitBudget, toWiki, toHtml, BudgetError } from "./lib/template.mjs";
+import { imageSize, TALL_RATIO } from "./lib/image-size.mjs";
 import { fromQaTest, fromVerifyFix, fromRun, applyExtras, requireLede, templateData, readJson, bugEntry, SourceError } from "./lib/model.mjs";
 import { renderPage } from "./lib/page.mjs";
 import { adaptIfNewer } from "./from-vc-test.mjs";
@@ -113,6 +114,12 @@ function main() {
       comment: commentPath, chars: r.comment.chars, budget: r.comment.budget, dropped: r.comment.dropped,
       page: pagePath, shots: r.model.shots, ...(a.adapted ? { adapted: a.adapted } : {}),
     };
+    // A strip much taller than wide is unreadable at comment width: name it, never refuse (the operator crops it).
+    const tall = r.model.shots.filter(s => { const z = imageSize(join(r.model.imageRoot ?? ".", s)); return z && z.height > TALL_RATIO * z.width; });
+    if (tall.length) {
+      out.tall = tall;
+      console.error(`qa-report: ⚠ taller than ${TALL_RATIO}× its width, unreadable in the comment — crop to the problem place: ${tall.join(", ")}`);
+    }
     console.log(a.json ? JSON.stringify(out, null, 2) : `comment ${commentPath} (${out.chars}/${out.budget} chars)\npage    ${pagePath}`);
   } catch (e) {
     // Input/source/budget errors are the operator's to fix; anything else is a fault and needs its stack.
