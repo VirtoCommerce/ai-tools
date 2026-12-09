@@ -73,7 +73,7 @@ export const PROFILE_DEFAULTS = {
   repos: { client: [], platform: [] },
 
   // selfDiagnostics — opt-in for the passive session-telemetry hook
-  // (.claude/hooks/session-telemetry.mjs). When true, the collector records per-skill
+  // (plugins/vc-fix/hooks/session-telemetry.mjs). When true, the collector records per-skill
   // signals to <outputRoot>/.vc-fix/diagnostics/. The persisted default is **false**
   // (opt-in fails SAFE, PR #143 R2 NA-4): a profile written WITHOUT an explicit consent
   // answer must never silently enable capture. The interview still *recommends* Yes (a

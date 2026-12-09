@@ -48,6 +48,11 @@ jobs:
       # The env loader is one set of files copied into every plugin; a copy edited by hand drifts silently.
       - name: env:sync:check — the plugins' env-loader copies match the source
         run: npm run env:sync:check
+      # The harness requirements (.claude/knowledge/agents/harness-requirements.md): hooks resolve, mirrors are
+      # identical, plugins carry eval suites, doer/reviewer pairs exist, the collector and the kb are wired.
+      # Known gaps live in scripts/maintenance/.harness-baseline.json and may only shrink.
+      - name: harness:check — harness requirements HR-01..HR-08 (shrink-only baseline)
+        run: npm run harness:check
       # The knowledge/ file roster. It is GENERATED, so this gate catches it lagging the directory —
       # which DOC-003 cannot: that ratchets DANGLING paths, so a hand-written roster could only ever be
       # caught shrinking, never missing 22 of 60 files the way ROUTING.md was on 2026-09-25.

@@ -1,0 +1,152 @@
+{
+ "schema": "ticket-context/1",
+ "ticket": "EVAL-104",
+ "tracker": "jira",
+ "fields": {
+  "components": [
+   "Payment",
+   "Checkout"
+  ],
+  "labels": [],
+  "fix_versions": [],
+  "summary": "Invoice payment: offer Invoice only to buyers whose organization has an approved credit line",
+  "type": "Story",
+  "status": "Ready for test",
+  "priority": "Medium",
+  "description": "Today Invoice is offered to every B2B buyer and refused at order placement when the organization has no credit line. The buyer learns it only after pressing Place order.",
+  "acceptance": "see ACs"
+ },
+ "fetched_at": "2026-12-08T10:00:00Z",
+ "ticket_updated": "2026-12-07T16:00:00Z",
+ "freshness_key": "EVAL-101@2026-12-07T16:00:00Z",
+ "acs": [
+  {
+   "id": "AC-1",
+   "text": "At checkout, a buyer whose organization has an approved credit line sees Invoice among the payment methods and can place the order with it.",
+   "source": "ticket:acceptance"
+  },
+  {
+   "id": "AC-2",
+   "text": "A buyer whose organization has no approved credit line does not see Invoice at checkout and can still complete the order with another payment method.",
+   "source": "ticket:acceptance"
+  }
+ ],
+ "signals": [],
+ "epic": null,
+ "siblings": [],
+ "layer_guess": {
+  "value": [
+   "module"
+  ],
+  "basis": "PR layers"
+ },
+ "domains_guess": {
+  "value": [
+   "checkout",
+   "payment"
+  ],
+  "basis": "components"
+ },
+ "materials": [],
+ "design": {
+  "source": "none",
+  "conditions": []
+ },
+ "change": {
+  "rung": 1,
+  "chain_deployed": "YES",
+  "prs": [
+   {
+    "repo": "example/vc-module-invoice-payment",
+    "number": 57,
+    "state": "merged",
+    "merged": true,
+    "head_sha": "0000000000000000000000000000000000000000",
+    "layers": {
+     "module": [
+      "src/InvoicePayment/PaymentMethods/InvoicePaymentMethod.cs",
+      "src/InvoicePayment/Services/CreditLineService.cs"
+     ]
+    },
+    "operations": [
+     "availablePaymentMethods"
+    ],
+    "endpoints": [],
+    "settings": [],
+    "tests_changed": [
+     "tests/InvoicePayment.Tests/InvoicePaymentMethodTests.cs"
+    ],
+    "untested": [
+     "checkout with no Invoice listed for a buyer who used it before"
+    ],
+    "fate": "merged into dev",
+    "ci": "green",
+    "open_threads": 0,
+    "hotspots": [
+     {
+      "source": "src/InvoicePayment/PaymentMethods/InvoicePaymentMethod.cs:InvoicePaymentMethod.IsAvailable:22",
+      "risk": "availability now reads the organization's credit line; a buyer with no organization falls through"
+     }
+    ],
+    "claims": [
+     {
+      "text": "Availability is decided server-side; the storefront renders what availablePaymentMethods returns",
+      "source": "pr:example/vc-module-invoice-payment#57"
+     }
+    ],
+    "artifact": {
+     "kind": "module",
+     "id": null,
+     "version": null
+    },
+    "deployed": "YES",
+    "deployed_reason": "synthetic: the stand carries the merged build",
+    "context_only": false
+   }
+  ],
+  "ac_to_diff": [
+   {
+    "ac": "AC-1",
+    "status": "FOUND",
+    "where": "InvoicePaymentMethod.IsAvailable"
+   },
+   {
+    "ac": "AC-2",
+    "status": "FOUND",
+    "where": "InvoicePaymentMethod.IsAvailable"
+   }
+  ],
+  "diff_to_ac": [
+   {
+    "change": "CreditLineService.HasApprovedLine",
+    "source": "pr:example/vc-module-invoice-payment#57",
+    "status": "DECLARED",
+    "ac": "AC-1"
+   }
+  ],
+  "hidden_behaviour": [
+   {
+    "pr": "example/vc-module-invoice-payment#57",
+    "item": "caching",
+    "answer": "no"
+   }
+  ]
+ },
+ "known": {
+  "domain_map": {
+   "state": "ABSENT",
+   "path": null
+  },
+  "mind_map": {
+   "path": null
+  },
+  "bl": [],
+  "cases_at_risk": [],
+  "kb": [],
+  "prior_runs": []
+ },
+ "gaps": [],
+ "questions": [],
+ "embedded_instructions": [],
+ "blockers": []
+}
