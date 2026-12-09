@@ -42,7 +42,7 @@ import "../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lo
 import { firefoxClickOk, loadManifest, MANIFEST_PATH } from "../../ci/lib/suite-manifest.js";
 import { selectSuites } from "../lib/suite-selection.js";
 import { loadGithubToken } from "../lib/github-token.js";
-import { ghJson, setToken } from "../deploy/lib/github.ts";
+import { ghFileText, ghJson, setToken, type GhReadError } from "../deploy/lib/github.ts";
 import { CONCURRENCY, selectableSuites, suiteReposOf } from "./select-suites.js";
 
 const OWNER = "VirtoCommerce";
@@ -115,20 +115,20 @@ async function getJson(url: string): Promise<{ status: number; body: any }> {
   try {
     const body = await ghJson(url);
     return { status: body === null ? 404 : 200, body };
-  } catch (e: any) {
-    const msg = String(e?.message ?? e);
+  } catch (e) {
+    const err = e as GhReadError;
     // Only an exhausted rate limit stops the whole diff — every later call would fail the same way. Any other
     // refusal (a private repo, a token without access) is about ONE repo and comes back as that component's UNRESOLVED.
-    if (/rate.?limit|HTTP 429/i.test(msg)) throw new Error(`GitHub refused: ${msg}`);
-    return { status: Number(/(?:HTTP|error) (\d{3})/.exec(msg)?.[1] ?? 0), body: null };
+    if (err.rateLimited) throw new Error(`GitHub refused: ${err.message}`);
+    return { status: err.status ?? 0, body: null };
   }
 }
 
 async function readBundle(folder: string, ref: string): Promise<any> {
   const url = `https://api.github.com/repos/${OWNER}/${BUNDLE_REPO}/contents/bundles/${folder}/package.json?ref=${encodeURIComponent(ref)}`;
-  const { status, body } = await getJson(url);
-  if (status !== 200 || typeof body?.content !== "string") throw new Error(`bundles/${folder}/package.json @ ${ref}: HTTP ${status}`);
-  return JSON.parse(Buffer.from(body.content, "base64").toString("utf8"));
+  const text = await ghFileText(url);
+  if (text === null) throw new Error(`bundles/${folder}/package.json @ ${ref}: not found`);
+  return JSON.parse(text);
 }
 
 interface RepoMap { platformRepo: string; themeRepo: string; modules: Record<string, string> }

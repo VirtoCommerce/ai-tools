@@ -31,7 +31,7 @@ import "../lib/sync-stdio.mjs";
 import { execFileSync } from "node:child_process";
 import { parse as parseYaml } from "yaml";
 import { loadEnvFiles, resolveEnvCoords, REPO_ROOT } from "./lib/env.ts";
-import { ghJson, ghUser, ghWrite, setToken, getToken } from "./lib/github.ts";
+import { ghJson, ghUser, ghWrite, setToken, getToken, type GhReadError } from "./lib/github.ts";
 import { loadRequirements, type Requirement } from "../regression/requirements.ts";
 
 const REFERENCE = ["vcst-qa", "vcptcore-qa"];
@@ -241,9 +241,13 @@ async function main(): Promise<number> {
   const api = async (p: string, init: { method?: string; body?: string } = {}): Promise<Res> => {
     const path = `repos/${c.deployOwner}/${c.deployRepo}${p}`;
     if (!init.method || init.method === "GET") {
-      const j = await ghJson(`https://api.github.com/${path}`).catch(() => undefined);
-      const status = j === undefined ? 0 : j === null ? 404 : 200;
-      return { status, json: async () => j ?? null, text: async () => (j ? JSON.stringify(j) : "") };
+      try {
+        const j = await ghJson(`https://api.github.com/${path}`);
+        return { status: j === null ? 404 : 200, json: async () => j, text: async () => (j ? JSON.stringify(j) : "") };
+      } catch (e) {
+        const err = e as GhReadError; // keep GitHub's status and message for the error lines below
+        return { status: err.status ?? 0, json: async () => null, text: async () => err.message };
+      }
     }
     const r = await ghWrite(init.method, path, init.body === undefined ? undefined : JSON.parse(init.body));
     return { status: r.status, json: async () => r.json, text: async () => r.text };

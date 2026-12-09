@@ -47,7 +47,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { applyOperatorSecrets } from '../lib/github-token.js';
-import { ghJson as ghRead, getToken, hasBridge, setToken } from '../deploy/lib/github.ts';
+import { ghFileText, ghJson as ghRead, getToken, hasBridge, setToken } from '../deploy/lib/github.ts';
 import { jiraGet, canReadJira } from '../deploy/lib/jira.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -228,8 +228,7 @@ async function codeApplyCheck(repo: string, files: { path: string; status: strin
 
 /** Read a file's raw text on a ref, or null if absent. */
 async function rawFile(repo: string, path: string, ref: string): Promise<string | null> {
-  const j = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`);
-  return typeof j?.content === 'string' ? Buffer.from(j.content, 'base64').toString('utf8') : null;
+  return ghFileText(`https://api.github.com/repos/${OWNER}/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`);
 }
 /** Locate the module's manifest (prefer src/**.Web/module.manifest, skip samples/tests). */
 async function findManifestPath(repo: string, ref: string): Promise<string | null> {
