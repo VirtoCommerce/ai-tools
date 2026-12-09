@@ -62,16 +62,15 @@ password=type by NAME: EUR_USER_PASSWORD_<ENV>","[NAV] navigate to {{FRONT_URL}}
 [ASSERT] verify guest cart shows USD prices
 [ACT] sign in as the EUR account (the user above, password typed by NAME: EUR_USER_PASSWORD_<ENV>) whose default currency is EUR
 [WAIT] wait for cart merge and currency switch
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] all products from both carts present after merge
-[DOM] prices displayed in customer default currency (EUR) (visible)
-[STATE] products without EUR price show warning 'This product is no longer available for purchase' or similar
-[MATH] cart totals calculated in single currency = subtotal + shipping + tax − discount (2 decimal places, per BL-CHK-006)
-[STATE] verify all products merged into single currency cart
-[STATE] verify prices display in customer default currency (EUR)
-[STATE] if product unavailable in EUR, verify warning message shown","[API] mergeCart mutation response errors[] is empty
+[NAV] navigate to {{FRONT_URL}}/cart","[STATE] all products from both carts present after merge {BL}
+[DOM] prices displayed in customer default currency (EUR) (visible) {HYPOTHESIS}
+[STATE] a product with no price in the account currency remains in the cart with a zero price and disabled quantity controls, and the line shows the CART_PRODUCT_UNAVAILABLE message ('The product is no longer available for purchase') {OBSERVED} (vcst 2026-12-09, triangulation)
+[MATH] cart totals calculated in single currency = subtotal + shipping + tax − discount (2 decimal places, per BL-CHK-006) {HYPOTHESIS}
+[STATE] verify all products merged into single currency cart {HYPOTHESIS}
+[STATE] verify prices display in customer default currency (EUR) {HYPOTHESIS}","[API] mergeCart mutation response errors[] is empty
 [CONSOLE] no JS errors during currency merge
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",mixed currencies in merged cart; USD prices shown instead of EUR; products silently dropped without warning; cart totals in wrong currency,Remove items from cart,C398784; VCST-2961 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+[API] addItem mutation response errors[] is empty",mixed currencies in merged cart; USD prices shown instead of EUR; products silently dropped without warning; cart totals in wrong currency,Remove items from cart,C398784; VCST-2961 | Synced: lifecycle suite 030/028/029 (2026-12-09) | Audited: Dim-11 2026-12-09 (BL-CART-008 / vc-module-x-cart 3.1050.0 CartAggregate; triangulation vcst 2026-12-09),Draft
 CART-103,Cart Merge - Persists After Logout and Re-login,Cart > Merge,High,BL-CART-008,"ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Anonymous user adds products; user logs in (merge happens); merged cart established
@@ -198,7 +197,7 @@ CART-108,Cart Merge Selection - Both Unselected All (ON),Cart > Merge > Selectio
 Precondition: store setting 'Default selected for checkout' = ON (verify in Admin > Stores > Cart Settings). User has items manually unselected via checkbox; guest has items manually unselected. If store setting differs from ON, this case is N/A.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add items to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect all items in cart (uncheck checkboxes)
@@ -210,23 +209,26 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect all
 [ACT] sign in as the disposable customer
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] items from both carts merged
-[DOM] selection state consistent with merge logic (either all unselected preserved or reset to default ON) (visible)
-[STATE] Order Summary totals reflect only selected items
-[STATE] Proceed to Checkout button state matches selection
-[STATE] verify items from both carts present
-[STATE] verify selection state after merge (check if unselected state preserved or reset to default ON)
-[STATE] verify Proceed to Checkout behavior with selection state","[API] getCart returns items with correct selectedForCheckout values
+[NAV] navigate to {{FRONT_URL}}/cart","[STATE] items from both carts merged {BL}
+[STATE] every merged line stays unselected (the store default is not re-applied on merge) {OBSERVED} (vcst 2026-12-09, triangulation)
+[MATH] Subtotal = 0 and Place order disabled {OBSERVED} (vcst 2026-12-09, triangulation)
+[STATE] Order Summary totals reflect only selected items {HYPOTHESIS}
+[STATE] Proceed to Checkout button state matches selection {HYPOTHESIS}
+[STATE] verify items from both carts present {BL}
+[STATE] verify Proceed to Checkout behavior with selection state {HYPOTHESIS}","[API] getCart returns items with correct selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",items missing after merge; selection state inconsistent; Order Summary incorrect,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389852 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] addItem mutation response errors[] is empty",items missing after merge; selection state inconsistent; Order Summary incorrect,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389852 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Audited: Dim-11 2026-12-09 (BL-CART-008 / vc-module-x-cart 3.1050.0 CartAggregate; triangulation vcst 2026-12-09) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-109,Cart Merge Selection - Selected + Unselected (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Preconditions note: state from CART-108 (same guest+user merge mechanics; CART-108 unselects items in BOTH carts, this case keeps the USER cart items selected and only unselects the GUEST cart — part of the same pairwise selection-state matrix, kept independently executable).
-Default 'Selected for checkout' = ON; Cart1 (user) has all items selected; Cart2 (guest) has all items unselected
+Default 'Selected for checkout' = ON; Cart1 (user) has all items selected; Cart2 (guest) has all items unselected.
+Selection-state data: the guest cart must hold at least one product the account cart lacks (guest-only) and at least one product that is also in the account cart with the OPPOSITE selected state, otherwise every merged line comes out selected.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] log in to {{FRONT_URL}} as the disposable customer
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+cart_overlap=a product present in both carts (account line selected, guest line unselected)
+cart_guest_only=a product present only in the guest cart (unselected)","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add items to cart (keep selected)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
@@ -237,23 +239,26 @@ password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] log in to {{FRONT_URL
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect all
 [ACT] sign in as the disposable customer
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] user cart items selected; guest items selection per merge rules
-[MATH] Order Summary subtotal = sum of selected items only
-[DOM] checkboxes reflect correct per-item selection state (visible)
-[STATE] mixed selection state preserved per item (not forced to a single all-selected or all-unselected value)
-[STATE] verify items from both carts present
-[STATE] verify user cart items retain selected state
-[STATE] verify guest cart items selection state after merge
-[STATE] verify Order Summary reflects only selected items","[API] getCart returns correct per-item selectedForCheckout values
+[NAV] navigate to {{FRONT_URL}}/cart","[STATE] a line whose product is in both carts keeps the account line's selected state; a line whose product is only in the guest cart keeps its guest state {OBSERVED} (vcst 2026-12-09, triangulation)
+[MATH] Subtotal = sum of selected lines only {OBSERVED} (vcst 2026-12-09, triangulation)
+[DOM] checkboxes reflect correct per-item selection state (visible) {HYPOTHESIS}
+[STATE] mixed selection state preserved per item (not forced to a single all-selected or all-unselected value) {HYPOTHESIS}
+[STATE] verify items from both carts present {BL}
+[STATE] verify user cart items retain selected state {HYPOTHESIS}
+[STATE] verify guest cart items selection state after merge {HYPOTHESIS}
+[STATE] verify Order Summary reflects only selected items {HYPOTHESIS}","[API] getCart returns correct per-item selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",all items forced to same selection state; Order Summary wrong; selection states swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389853 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+[API] addItem mutation response errors[] is empty",all items forced to same selection state; Order Summary wrong; selection states swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389853 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09) | Audited: Dim-11 2026-12-09 (BL-CART-008 / vc-module-x-cart 3.1050.0 CartAggregate; triangulation vcst 2026-12-09),Draft
 CART-110,Cart Merge Selection - Mixed + Mixed (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Precondition: store setting 'Default selected for checkout' = ON (verify in Admin > Stores > Cart Settings). Cart1 (user) has mix of selected and unselected items; Cart2 (guest) has mix of selected and unselected items. If store setting differs, this case is N/A.
+Selection-state data: the guest cart must hold at least one product the account cart lacks (guest-only) and at least one product that is also in the account cart with the OPPOSITE selected state, otherwise every merged line comes out selected.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] log in to {{FRONT_URL}} as the disposable customer
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+cart_overlap=a product present in both carts (opposite selected state in the two carts)
+cart_guest_only=a product present only in the guest cart","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add 3+ items to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect some items (create mixed state)
@@ -264,16 +269,16 @@ password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] log in to {{FRONT_URL
 [NAV] add 3+ items to cart as guest
 [ACT] unselect some guest items (create mixed state)
 [ACT] sign in as the disposable customer
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] items from both carts merged with correct per-item selection
-[MATH] Order Summary = sum of only selected items
-[DOM] each item checkbox reflects its individual selection state (visible)
-[STATE] no blanket select/deselect override on merge
-[STATE] verify all items from both carts present
-[STATE] verify per-item selection state after merge
-[STATE] verify Order Summary reflects only selected items","[API] getCart returns correct per-item selectedForCheckout values
+[NAV] navigate to {{FRONT_URL}}/cart","[STATE] per-line selection after the merge: product in both carts keeps the account line's state; product only in the guest cart keeps the guest state; account-only keeps its state; no blanket select-all or deselect-all and the store default is not re-applied {OBSERVED} (vcst 2026-12-09, triangulation)
+[MATH] Order Summary = sum of only selected items {HYPOTHESIS}
+[DOM] each item checkbox reflects its individual selection state (visible) {HYPOTHESIS}
+[STATE] no blanket select/deselect override on merge {HYPOTHESIS}
+[STATE] verify all items from both carts present {BL}
+[STATE] verify per-item selection state after merge {HYPOTHESIS}
+[STATE] verify Order Summary reflects only selected items {HYPOTHESIS}","[API] getCart returns correct per-item selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",all items forced selected or deselected; per-item state lost; Order Summary miscalculated,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389854 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+[API] addItem mutation response errors[] is empty",all items forced selected or deselected; per-item state lost; Order Summary miscalculated,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389854 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09) | Audited: Dim-11 2026-12-09 (BL-CART-008 / vc-module-x-cart 3.1050.0 CartAggregate; triangulation vcst 2026-12-09),Draft
 CART-111,Cart Merge Selection - Empty + Unselected All (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF in Admin > Stores > Cart Settings. QA default is ON; the case sets it OFF in Steps (recording the original value S0 first) and restores it in Cleanup. BLOCKED, never FAIL, if the back-office sign-in or the setting is unavailable. Runs alone (EXCLUSIVE).

@@ -303,14 +303,13 @@ target_sku=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to a category/search lis
 [ACT] click the quantity spinbutton on that line item to focus it
 [WAIT] wait for the spinbutton to be focused and ready to receive keyboard input
 [KEY] press Control+a to select all existing text inside the focused spinbutton
-[ACT] type -1 into the focused spinbutton
+[ACT] set -1 in one input event (paste) — keystrokes cannot produce '-'
 [KEY] press Tab to commit the entered value and move focus off the spinbutton
-[WAIT] wait 2s for the quantity-change mutation attempt to settle","[STATE] displayed quantity is rejected or reverted to the last valid value 1, not -1 {BL} {OBSERVED} (per BL-CART-001; 2026-07-27 trace shows the changeCartItemsQuantity response carries validationErrors[PRODUCT_MIN_QTY] yet still echoes items[0].quantity=-1, and the storefront currently binds the spinbutton directly to that echoed value — this assertion is expected to legitimately FAIL until the echo is fixed)
-[MATH] line total = unit price × 1 and subtotal = sum of all line totals at quantity 1 (2 decimal places) — no mismatch between a rejected/reverted displayed quantity and the computed money fields {OBSERVED}
-[DOM] a generic transport-error banner/toast renders in the Order Summary after the rejected -1 attempt {OBSERVED} (2026-08-05) — the app's global server-error handler, not a cart-specific validation message; the echoed -1 defect itself is unchanged
-[STATE] no JavaScript console errors are thrown after the attempt {OBSERVED}","[API] the changeCartItemsQuantity mutation response top-level errors[] is empty — a negative quantity is expected to be rejected client-side before any mutation is sent; today's defect instead sends it and gets HTTP 200 with only a soft validationErrors[PRODUCT_MIN_QTY] entry, never a top-level errors[]
-[CONSOLE] no JS errors after the negative-quantity keyboard-entry attempt
-[NETWORK] the changeCartItemsQuantity call may return HTTP 200 with a soft validationErrors entry, but must not surface as an uncaught 4xx/5xx",negative qty (-1) echoed back into the spinbutton display instead of reverting to the last valid quantity; displayed quantity and computed subtotal/line total disagree after the rejected attempt; console errors thrown on the attempt,Remove the @td(BUYABLE_NO_MIN_QTY.sku) line item added by this case (independent of any sibling case); no other state change,QS-INPUT-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150 + client-app/locales/en.json (global transport-error banner); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+[WAIT] wait 2s for the quantity-change mutation attempt to settle","[STATE] the line is removed from the cart (the cart no longer lists it; empty-cart state when it was the only line) and no negative quantity is persisted, also after reload {OBSERVED} (vcst 2026-12-09, triangulation) (VCST-6484)
+[API] the changeCartItemsQuantity response lists no line for it and carries no PRODUCT_MIN_QTY {OBSERVED} (vcst 2026-12-09, triangulation) (VCST-6484)
+[STATE] no JavaScript console errors are thrown after the attempt {OBSERVED}","[API] the changeCartItemsQuantity mutation response top-level errors[] is empty (the response lists no line for the item and carries no PRODUCT_MIN_QTY)
+[CONSOLE] no JS errors after the negative-quantity entry attempt
+[NETWORK] the changeCartItemsQuantity call returns HTTP 200 and must not surface as an uncaught 4xx/5xx",negative quantity persisted or echoed back into the spinbutton display; the line kept in the cart after the attempt; console errors thrown on the attempt,Remove the @td(BUYABLE_NO_MIN_QTY.sku) line item added by this case (independent of any sibling case); no other state change,QS-INPUT-004; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/shared/common/components/quantity-control.vue:150 + client-app/locales/en.json (global transport-error banner); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09) | Audited: Dim-11 2026-12-09 (VCST-6484 / BL-CART-001 / KB-89822898 / vc-module-x-cart 3.1050.0 CartAggregate),Draft
 CART-065,Quantity Stepper - Non-Numeric Input Blocked (Keyboard Entry),Cart > Quantity Stepper,High,BL-CART-001,ECL-5.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Cart is empty before Steps run; this case adds @td(BUYABLE_NO_MIN_QTY.sku) (an unconstrained simple B2B product - minQuantity=1, maxQuantity=0/unlimited, no variation gate) as the line item under test via an explicit add-to-cart sequence in Steps. {{TEST_SKU}} is NOT used here - it is a 6-variation product gated behind Color/Fabric/Size selection with no inline quantity stepper of its own, so it cannot host this test. Split from the former combined CART-036 into CART-036/CART-065/CART-066 (one invalid-input class each, per QS-INPUT-004) so a single FAIL isolates to one defect; this case is fully independent and does not depend on any sibling having run.","url={{FRONT_URL}}/cart
@@ -367,13 +366,12 @@ password={{USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}@td(PROD_LOW_STOCK.u
 [ACT] click spinbutton
 [WAIT] wait for quantity to update and totals to recalculate
 [ACT] type '99999'
-[KEY] press Tab","[DOM] 'Increase quantity' button disabled at max stock (≤ 10)
-[STATE] additional '+' clicks have no effect beyond max stock
-[STATE] direct input of 99999 capped at available stock or validation error shown
-[STATE] cart quantity never exceeds available inventory
-[STATE] verify qty capped at max stock or error shown","[API] changeCartItemQuantity mutation response errors[] is empty (valid calls); stock constraint returned for over-max attempts
+[KEY] press Tab","[DOM] 'Increase quantity' button disabled at max stock (≤ 10) {HYPOTHESIS}
+[STATE] additional '+' clicks have no effect beyond max stock {HYPOTHESIS}
+[STATE] direct input above stock is not capped: the field is flagged invalid with the inline range message and the Increase control is disabled {BL} {OBSERVED} (vcst 2026-12-09, triangulation)
+[STATE] the cart quantity ('in Cart') is unchanged after the over-stock input; no cart mutation was sent {OBSERVED} (vcst 2026-12-09, triangulation)","[API] changeCartItemQuantity mutation response errors[] is empty (valid calls); no mutation is sent for the over-max PDP input
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx",'+' button active beyond max stock; qty exceeds inventory in cart; 99999 accepted and submitted without cap,Remove item from cart,QS-BVA-002; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/ui-kit/composables/useQuantityValidationSchema.ts (maxTest = availableQuantity); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+[NETWORK] no 4xx/5xx",'+' button active beyond max stock; qty exceeds inventory in cart; 99999 submitted as a cart mutation or the field not flagged invalid,Remove item from cart,QS-BVA-002; Audited: 2026-08-06 (TCA-2026-08-06); Source: VirtoCommerce/vc-frontend/client-app/ui-kit/composables/useQuantityValidationSchema.ts (maxTest = availableQuantity); Docs: N/A — implementation-detail | Synced: lifecycle suite 030/028/029 (2026-12-09) | Audited: Dim-11 2026-12-09 (VCST-6484 / BL-CART-001 / KB-89822898 / vc-module-x-cart 3.1050.0 CartAggregate),Draft
 CART-038,Quantity Stepper - Cart Quantity Persists After Page Refresh,Cart > Quantity Stepper,High,BL-CART-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Cart empty (RESET_CART); the case adds the product (qty 3) in Steps","url={{FRONT_URL}}/cart
