@@ -32,11 +32,14 @@ node "$pluginRoot/scripts/run.mjs" start --profile <profile>
 - a harness run is queued or running — one run on the stand at a time (§5.1; GitHub keeps only one launch
   waiting and a third cancels it);
 - for a non-smoke profile: no GO from `/loadtest-stand`, or the stand was checked before the last run ended (a
-  run must not start on data the previous one changed), or the script PR is not merged, or main's `graphql/` /
-  `requests/` changed since that merge (§3).
+  run must not start on data the previous one changed), or there is no sprint branch in the chain, or its debug
+  smoke has not passed, or the branch head is not the `passedSha` the debug smoke passed at — a new commit needs a
+  new debug smoke (§3a).
 
 Relay a refusal in one line per reason and stop — never dispatch around it. It dispatches through the pinned
-`loadtest-dispatch` tool at main's current sha with a run id it generates, and records the launch in the state.
+`loadtest-dispatch` tool — the official run with `--ref loadtest/sprint-<NN-NN> --sha <passedSha>`, a smoke on main —
+with a run id it generates, and records the launch in the state. The tool itself refuses a sprint ref whose diff
+against main leaves the allowed paths or changes a `check()` / `assertions()`.
 
 ## Wait
 

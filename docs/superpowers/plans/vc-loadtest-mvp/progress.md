@@ -340,7 +340,7 @@ model.json stockTarget 9999 + ordersBaselineAt. Reference suite 77/77 after ever
 2026-12-08T12:53:04Z kept as the baseline; Group4 959/978/985/1000 got one order each (CO261208-00003…00006);
 `loadtest-history` holds no runs.
 
-## F-17 — the autonomous sprint cycle (spec §3a, §4.1a, §6.1a, §7.1/§7.2/§7.4; D-014…D-018) — in progress
+## F-17 — the autonomous sprint cycle (spec §3a, §4.1a, §6.1a, §7.1/§7.2/§7.4; D-014…D-026) — done 2026-12-09
 
 Started 2026-12-09. Closes F-17 and F-14 (F-14's 42 "needs a person" items are no longer asked: the cycle sorts them).
 
@@ -356,3 +356,23 @@ Started 2026-12-09. Closes F-17 and F-14 (F-14's 42 "needs a person" items are n
 | 7 | `report.html` built by a script (first page: verdict, official?, compared with, pluses/minuses, findings, script changes, conditions), `report.md` = first page | plugin `lib/report-html.mjs`, `report.mjs` | same folder ⇒ same bytes (reference) |
 | 8 | Harness: `Trend` per journey step; `loadtest-gate` workflow (squash-merge on the §3a conditions); ruleset for `main` | vc-loadtests `lib/steps.js`, `pipeline/loadtest-gate.mjs`, `.github/workflows/loadtest-gate.yml`, `.github/rulesets/main.json` | gate cases in the plugin's reference run against the harness's real gate |
 | 9 | Commands/README/knowledge, ledger, followups F-17 + F-14 closed | plugin `commands/*.md` | `context:check` green |
+
+**Result (2026-12-09).** All nine pieces done.
+- vc-init `46a48a0c` — `--ref` is `main` or `loadtest/sprint-NN-NN`.
+- Harness (`feat/vcst-6059-harness`, local, not pushed) `5dc84a2` — `step_duration` Trend per journey step,
+  `pipeline/loadtest-gate.mjs` + `.github/workflows/loadtest-gate.yml`, `.github/rulesets/main.json`; `75335b1` — the
+  gate compares the oracle and epochs.json with the merge-base.
+- Plugin (`feat/vc-loadtest-mvp`, local commit, not pushed) — the sprint branch (`chain.mjs begin --sprint`,
+  `fix.mjs beginSprint`), two walks with step marks (`script-check.mjs mark`), `triage` (follow / finding / noise,
+  E1–E5, S1–S9, `script.accepted`), the journal `reports/<NN-NN>/decisions.json`, epochs (`lib/epochs.mjs`), fix kinds
+  mechanical / wiring / note (rename is mechanical), the debug gate without a PR (passed + `passedSha` /
+  needs-fix / blocked-debug / blocked-product), preflight on `passedSha`, dispatch refusing a sprint ref outside the
+  allowed paths or with a changed oracle, history in `K6_Platform/load-tests/reports/` (`lib/history.mjs`), `report.md`
+  + `report.html` (`lib/report-html.mjs`), `report.mjs --blocked`, `--pin` local only, `migrate-legacy.mjs` without git
+  and `--from-history-branch`, `init.mjs` checks the main ruleset; commands, README and `knowledge/run-folder.md`.
+- Reference: 86/86 (new area `cycle`: S1, S3, E1, rename in both walks vs one, the rename applied and journaled, the
+  plugin's branch rules AND the harness's real `judgeGate` on model.json / a loosened check / INCONCLUSIVE / FAIL /
+  a comment-only change, epochs and the gate's append-only rule, report.html same bytes, a blocked sprint's report).
+  Bridge 142/0. `context:check` exit 0.
+- Not run: anything live (no k6 on the stand, no workflow, no push, no Jira). Person's gates: G-09, G-14…G-17;
+  F-18 (requestMap ambiguity, O-04).

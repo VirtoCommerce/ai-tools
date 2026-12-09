@@ -1,24 +1,33 @@
 #!/usr/bin/env node
 // scripts/report.mjs — /loadtest-report (spec §7.1, §7.2, §7.4, §7.4a).
 //
-//   node "$pluginRoot/scripts/report.mjs" [--run-id] <id> [--issue KEY] [--sprint NN-NN] [--pin <runId>] [--dry-run | --no-publish]
+//   node "$pluginRoot/scripts/report.mjs" [--run-id] <id> [--issue KEY] [--sprint NN-NN] [--dry-run | --no-publish]
+//   node "$pluginRoot/scripts/report.mjs" --blocked --sprint NN-NN [--issue KEY] [--no-publish]   a sprint with no run
+//   node "$pluginRoot/scripts/report.mjs" --pin <runId>                 on main only: reports/pins.json, a person's PR
 //   --no-publish: judge and write the run into the history, but post nothing to Jira (a smoke, e.g. the §11a item 3 proof)
-//   node "$pluginRoot/scripts/report.mjs" --pin <runId>
 //
-// Run from the harness clone. Reads test-results/<runId>/ (run.json, summary.json, stand.json, log.txt), computes the
-// error signatures (lib/signatures.mjs) and the verdict against the run's history line (lib/history.mjs,
-// lib/verdict.mjs), writes signatures.json, verdict.json and comment.md next to them. Without --dry-run it then
-// publishes through the bridge (`node "$VC_RUN" loadtest-publish …`): finds the sprint task by its title unless
-// --issue (project: the profile's loadtest.jiraProject; sprint: --sprint), amends the run's ONE comment (its id kept in .vc-loadtest/state.json runs[runId].commentId), attaches
-// report.html once, and finally writes the run folder into the history with one commit + push. --pin pins a run as
-// its line's baseline (a person's decision, §7.4a). Prints one JSON report; a DEGRADED / FAIL verdict with vc-perf
-// installed adds one hand-off line for /perf-loop — suggested, never run.
+// Run from the harness clone, on the sprint branch. Reads test-results/<runId>/ (run.json, summary.json, stand.json,
+// log.txt), computes the error signatures (lib/signatures.mjs) and the verdict against the run's history line
+// (lib/history.mjs, lib/verdict.mjs), builds report.md and report.html from the folder (lib/report-html.mjs, §7.4)
+// and writes the sprint's folder reports/<NN-NN>/ (run, summary, stand, signatures, verdict with runId and headSha,
+// report.md, report.html; decisions.json and reports/epochs.json are already there) — one commit, then the push of
+// the sprint branch through the bridge. The harness's loadtest-gate merges it when the verdict is PASS / DEGRADED /
+// FAIL; INCONCLUSIVE stays unmerged (§3a). Without --dry-run / --no-publish it publishes through the bridge
+// (`node "$VC_RUN" loadtest-publish …`): finds the sprint task by its title unless --issue, amends the run's ONE
+// comment (its body = report.md; its id kept in .vc-loadtest/state.json runs[runId].commentId), attaches report.html
+// and the k6 dashboard once. A sprint the cycle could not find exactly one task for is not an error: the report says so.
+// Prints one JSON report; a DEGRADED / FAIL verdict with vc-perf installed adds one hand-off line for /perf-loop —
+// suggested, never run.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Stop, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readLoadtestProfile, readState, updateState, vcRunJson, writeJson } from "./lib/core.mjs";
-import { History, LEGACY_LINE, lineKey } from "./lib/history.mjs";
+import { History, LEGACY_LINE, lineKey, sprintOfRun } from "./lib/history.mjs";
+import { SPRINT_RE } from "./lib/branch-rules.mjs";
+import { readEpochs } from "./lib/epochs.mjs";
+import { readFolderFiles, renderReport } from "./lib/report-html.mjs";
+import { commitAndPush as pushSprint, defaultFixDeps } from "./script-check/fix.mjs";
 import { runMarker } from "./lib/jira.mjs";
 import { loadClassTable, signaturesFromLog } from "./lib/signatures.mjs";
 import { extractAny } from "./lib/summary.mjs";
@@ -84,9 +93,28 @@ export function buildReport({ root = outputRoot(), runId, model, history, durati
     pinnedRunId: history.pinned(line),
     legacyReference: legacy,
   });
+  // The harness's gate checks that verdict.json judges THIS run at THIS sha (D-022); the page reads the params.
+  Object.assign(verdict, { runId: run.runId, headSha: run.github?.sha ?? null, params: model?.verdict ?? null, plateauMs });
+  const sprint = sprintOfRun(run) || state.script?.sprint || state.chain?.sprint || null;
   const prev = state.runs?.[runId] || {};
-  const comment = renderComment({ run, line, summary, signatures, verdict, entries, stand: f.stand, retryOf: prev.retryOf || null, hasReport: f.hasReport });
-  return { dir, run, line, rawSummary: f.rawSummary, summary, signatures, stand: f.stand, verdict, comment, hasReport: f.hasReport };
+  const detail = renderComment({ run, line, summary, signatures, verdict, entries, stand: f.stand, retryOf: prev.retryOf || null, hasReport: f.hasReport });
+  const r = { dir, run, line, sprint, retryOf: prev.retryOf || null, rawSummary: f.rawSummary, summary, signatures, stand: f.stand, verdict, detail, hasReport: f.hasReport };
+  Object.assign(r, pagesFor(r, history, root));
+  return r;
+}
+
+/** report.md / report.html of a sprint: the folder as it will be written, plus the earlier sprints and epochs. */
+export function pagesFor(r, history, root = outputRoot()) {
+  if (!r.sprint) return { md: null, html: null, comment: r.detail };
+  const lt = harness.loadTests(root);
+  const own = readFolderFiles(join(lt, "reports", r.sprint));
+  const folder = { ...own, run: r.run, summary: r.rawSummary, stand: r.stand, verdict: r.verdict, signatures: r.signatures };
+  const earlier = history.folders().filter((d) => SPRINT_RE.test(d.split(/[\\/]/).pop()) && d.split(/[\\/]/).pop() < r.sprint).sort().map((d) => ({ sprint: d.split(/[\\/]/).pop(), ...readFolderFiles(d) }));
+  const { html, md } = renderReport({ sprint: r.sprint, folder, epochs: readEpochs(lt), earlier });
+  const comment = `${md}
+${r.retryOf ? `Attempt ${r.retryOf} was interrupted (infrastructure); this run replaces it.\n\n` : ""}${runMarker(r.run.runId)} · line ${r.line}
+`;
+  return { md, html, comment };
 }
 
 /** Write the report's own files into the run folder. */
@@ -94,12 +122,23 @@ export function writeRunFiles(r) {
   if (r.signatures) writeJson(join(r.dir, "signatures.json"), r.signatures);
   writeJson(join(r.dir, "verdict.json"), r.verdict);
   writeFileSync(join(r.dir, "comment.md"), r.comment);
+  if (r.html) writeFileSync(join(r.dir, "report-page.html"), r.html);
 }
 
-/** Put the run folder into the history (JSON only) and push it — one commit (§7.2). */
+/** Put the run folder into reports/<NN-NN>/ and push the sprint branch — one commit (§7.1, §7.2). */
 export function recordRun(history, r) {
-  history.write(r.run, { "run.json": r.run, "summary.json": r.rawSummary, "stand.json": r.stand, "signatures.json": r.signatures, "verdict.json": r.verdict });
-  return history.commitAndPush(`loadtest: ${r.run.runId} ${r.verdict.verdict} (${r.line})`);
+  history.write(r.run, { "run.json": r.run, "summary.json": r.rawSummary, "stand.json": r.stand, "signatures.json": r.signatures, "verdict.json": r.verdict, "report.md": r.md, "report.html": r.html }, { sprint: r.sprint });
+  return history.commitAndPush(`loadtest ${r.sprint}: ${r.run.runId} ${r.verdict.verdict} (${r.line})`, { sprint: r.sprint });
+}
+
+/** A blocked sprint (no run): report.md / report.html from decisions.json alone, committed and pushed (§3a). */
+export function blockedReport({ root = outputRoot(), sprint, history }) {
+  const lt = harness.loadTests(root);
+  const own = readFolderFiles(join(lt, "reports", sprint));
+  if (!own.decisions) throw new Stop(`reports/${sprint}/decisions.json is missing — the triage writes it (script-check.mjs triage)`, 2);
+  const { html, md } = renderReport({ sprint, folder: own, epochs: readEpochs(lt), earlier: [] });
+  history.write({ runId: `blocked-${sprint}`, sprint }, { "report.md": md, "report.html": html }, { sprint });
+  return { md, html, outcome: own.decisions.outcome, history: history.commitAndPush(`loadtest ${sprint}: ${own.decisions.outcome} — no run`, { sprint }) };
 }
 
 // ── the comment (§7.4) ──
@@ -201,9 +240,11 @@ export function publish(r, { key, state, root = outputRoot() }) {
   if (commentId) args.push("--comment-id", String(commentId));
   const c = vcRunJson(args, { cwd: root });
   let attached = prev.reportAttached === true;
-  if (r.hasReport && !attached) {
-    vcRunJson(["loadtest-publish", "attach", "--key", key, "--file", `test-results/${runId}/report.html`], { cwd: root });
-    attached = true;
+  if (!attached) {
+    // The plugin's report.html (§7.4) and the k6 dashboard export, when k6 wrote one — once per run.
+    if (r.html) vcRunJson(["loadtest-publish", "attach", "--key", key, "--file", `test-results/${runId}/report-page.html`], { cwd: root });
+    if (r.hasReport) vcRunJson(["loadtest-publish", "attach", "--key", key, "--file", `test-results/${runId}/report.html`], { cwd: root });
+    attached = !!(r.html || r.hasReport);
   }
   return { key, commentId: c?.id ?? commentId ?? null, action: c?.action ?? null, reportAttached: attached };
 }
@@ -219,49 +260,64 @@ function vcPerfInstalled() {
 }
 
 async function main() {
-  const flags = parseFlags(process.argv.slice(2), { bool: ["dry-run", "no-publish"] });
+  const flags = parseFlags(process.argv.slice(2), { bool: ["dry-run", "no-publish", "blocked"] });
   flags.runId ||= flags._[0]; // /loadtest-report <runId>, as the chain calls it
   if (flags.runId && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(flags.runId)) throw new Stop(`run id ${JSON.stringify(flags.runId)} is not a run id`, 3);
-  if (flags.pin && flags.dryRun) throw new Stop("--pin commits and pushes the history — it cannot be combined with --dry-run", 3);
-  if (!flags.runId && !flags.pin) throw new Stop("usage: report.mjs --run-id <id> [--issue KEY] [--sprint NN-NN] [--pin <runId>] [--dry-run]", 3);
+  if (flags.pin && (flags.dryRun || flags.runId)) throw new Stop("--pin is a person's step of its own on main: no --run-id, no --dry-run (D-024)", 3);
+  if (!flags.runId && !flags.pin && !flags.blocked) throw new Stop("usage: report.mjs --run-id <id> [--issue KEY] [--sprint NN-NN] [--dry-run] | --blocked --sprint NN-NN | --pin <runId>", 3);
   const root = outputRoot();
-  const history = new History({ root });
+  const history = new History({ root, push: (sprint, message) => pushSprint(sprint, message, defaultFixDeps(root), { allowEmpty: true }) });
   const out = { status: "ok" };
-  try {
-    history.sync();
-  } catch (e) {
-    // A dry run may judge against the local copy of the history; anything that writes needs the fresh branch.
-    if (!flags.dryRun || flags.pin) throw e;
-    out.historySync = `skipped (${e.message}) — judged against the local history copy`;
-  }
   if (flags.pin) {
     const found = history.find(flags.pin);
     if (!found) throw new Stop(`run ${flags.pin} is not in the history — report it first`, 3);
-    history.pin(found.line, flags.pin);
-    out.pinned = { runId: flags.pin, line: found.line, ...history.commitAndPush(`loadtest: pin ${flags.pin} as the baseline of ${found.line}`) };
-    if (!flags.runId) emit(out);
+    const file = history.pin(found.line, flags.pin);
+    emit({ ...out, pinned: { runId: flags.pin, line: found.line, file, next: "a person opens the PR to main with reports/pins.json (D-024)" } });
+  }
+  const state = readState(root);
+  if (flags.blocked) {
+    const sprint = flags.sprint || state.script?.sprint || state.chain?.sprint;
+    if (!SPRINT_RE.test(String(sprint || ""))) throw new Stop("--blocked needs --sprint NN-NN", 2);
+    const b = blockedReport({ root, sprint, history });
+    Object.assign(out, { sprint, outcome: b.outcome, history: b.history, files: [`K6_Platform/load-tests/reports/${sprint}/report.md`, `K6_Platform/load-tests/reports/${sprint}/report.html`] });
+    if (!flags.noPublish) {
+      try {
+        const { profile, loadtest } = readLoadtestProfile(root);
+        const key = flags.issue || findIssue({ profile, loadtest, flags: { ...flags, sprint }, state });
+        const rel = join("K6_Platform", "load-tests", "reports", sprint, "report.md");
+        const c = vcRunJson(["loadtest-publish", "comment", "--key", key, "--body-file", rel, "--run-id", `blocked-${sprint}`], { cwd: root });
+        out.published = { key, commentId: c?.id ?? null };
+      } catch (e) {
+        out.published = `not published: ${e.message}`; // the cycle does not stop for Jira (§7.2)
+      }
+    }
+    emit(out);
   }
   const { model, lib } = await loadModel(root);
-  const state = readState(root);
   const r = buildReport({ root, runId: flags.runId, model, history, durationMs: lib.durationMs, state });
   writeRunFiles(r);
-  Object.assign(out, { runId: r.run.runId, line: r.line, verdict: r.verdict.verdict, reasons: r.verdict.reasons, clean: r.verdict.clean, official: r.verdict.official, files: ["signatures.json", "verdict.json", "comment.md"].map((n) => join("test-results", r.run.runId, n)) });
+  Object.assign(out, { runId: r.run.runId, sprint: r.sprint, line: r.line, verdict: r.verdict.verdict, reasons: r.verdict.reasons, clean: r.verdict.clean, official: r.verdict.official, files: ["signatures.json", "verdict.json", "comment.md"].map((n) => join("test-results", r.run.runId, n)) });
   if (flags.dryRun) {
     out.published = false;
     out.history = "not written (--dry-run)";
   } else if (flags.noPublish) {
     out.published = "not published (--no-publish)";
-    out.history = recordRun(history, r);
+    out.history = r.sprint ? recordRun(history, r) : "not written: the run is not a sprint branch's (a smoke of main)";
   } else {
-    const { profile, loadtest } = readLoadtestProfile(root);
-    const key = flags.issue || state.runs?.[r.run.runId]?.issue || findIssue({ profile, loadtest, flags, state });
-    const p = publish(r, { key, state, root });
-    updateState((s) => {
-      s.runs ||= {};
-      s.runs[r.run.runId] = { ...(s.runs[r.run.runId] || {}), issue: p.key, commentId: p.commentId, reportAttached: p.reportAttached, verdict: r.verdict.verdict, publishedAt: new Date().toISOString() };
-    }, root);
-    out.published = p;
-    out.history = recordRun(history, r);
+    out.history = r.sprint ? recordRun(history, r) : "not written: the run is not a sprint branch's (a smoke of main)";
+    try {
+      const { profile, loadtest } = readLoadtestProfile(root);
+      const key = flags.issue || state.runs?.[r.run.runId]?.issue || findIssue({ profile, loadtest, flags, state });
+      const p = publish(r, { key, state, root });
+      updateState((s) => {
+        s.runs ||= {};
+        s.runs[r.run.runId] = { ...(s.runs[r.run.runId] || {}), issue: p.key, commentId: p.commentId, reportAttached: p.reportAttached, verdict: r.verdict.verdict, publishedAt: new Date().toISOString() };
+      }, root);
+      out.published = p;
+    } catch (e) {
+      // §7.2: a Jira problem is said in the report and never stops the cycle; the history is already pushed.
+      out.published = `not published: ${e.message}`;
+    }
   }
   if (["DEGRADED", "FAIL"].includes(r.verdict.verdict) && vcPerfInstalled()) {
     const ops = r.verdict.operations.filter((o) => o.degraded).map((o) => o.op);

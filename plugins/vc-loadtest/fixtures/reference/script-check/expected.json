@@ -1,41 +1,34 @@
 {
- "_provenance": "Synthetic, hand-written for the offline half of spec §11a item 5 (/loadtest-script). The fake CI answers and the fake PR number live in scripts/reference/script.mjs; the live half (a real broken and a real working fix on the harness) is proven in acceptance.",
+ "_provenance": "Synthetic, hand-written for the offline half of spec §11a items 1 and 5 (/loadtest-script on the sprint branch, no PR). The fake CI answers live in scripts/reference/script.mjs; the live half is proven in acceptance.",
  "a": {
-  "status": "handoff",
+  "status": "blocked-debug",
   "dispatches": 3,
   "prCreates": 0,
   "afterFirstFailureWithoutFix": "needs-fix",
   "dispatchesWithoutFix": 1,
-  "handoffMentions": [
-   "loadtest/script-26-20",
-   "https://github.com/RefOrg/harness/actions/runs/"
+  "blockedMentions": [
+   "loadtest/sprint-26-20",
+   "https://github.com/RefOrg/harness/actions/runs/",
+   "blocked-debug"
   ]
  },
  "b": {
-  "status": "waiting-for-pr",
-  "waitingFor": "PR #42",
-  "prBodyHas": [
-   "https://github.com/RefOrg/harness/actions/runs/",
-   "| **GetProduct** | yes |",
-   "environment-data 1",
-   "| 1.8 kB |"
-  ]
+  "status": "passed",
+  "next": "/loadtest-stand"
  },
  "c": {
-  "merged": "merged",
-  "mergedNext": "/loadtest-stand",
-  "closed": "ask-a-person",
-  "mainDiffers": "K6_Platform/load-tests/graphql/GetProduct.graphql"
+  "moved": "a new commit needs a new debug smoke",
+  "notPassed": "has not passed its debug smoke"
  },
  "d": {
-  "change": "needs-a-person",
+  "change": "wiring",
   "GetProduct": [
    "selection-set-changed",
    "mechanical"
   ],
   "GetRecommendations": [
    "added",
-   "needs-a-person"
+   "wiring"
   ],
   "fixEdits": [
    "K6_Platform/load-tests/graphql/GetProduct.graphql"
@@ -50,19 +43,18 @@
   "mergeBase": true
  },
  "f": {
-  "_item": "review 1: a passed attempt whose PR step failed retries the PR, not the debug run",
-  "firstCall": "stopped",
-  "secondCall": "waiting-for-pr",
-  "dispatches": 1,
-  "prCreates": 2
+  "_item": "a smoke failure on an operation the walk found broken is the product's: blocked-product, no further attempt",
+  "status": "blocked-product",
+  "dispatches": 1
  },
  "g": {
-  "_item": "review 2: another sprint drops the old gate's attempts/PR/hand-off/merge and gets its own main smoke",
+  "_item": "another sprint drops the old gate's attempts and outcome and gets its own script smoke on its own branch",
   "newSprintAttempts": 0,
-  "newSprintPr": null,
   "sameSprintAttempts": 3,
-  "newSprintMainSmokeDispatches": 1,
-  "sameSprintMainSmokeDispatches": 0
+  "newSprintSmokeRefs": [
+   "loadtest/sprint-26-20"
+  ],
+  "sameSprintSmokeRefs": []
  },
  "h": {
   "_item": "review 4: a group is finished only at its OWN last dumpable class and without a k6 exception",
@@ -80,7 +72,7 @@
  },
  "j": {
   "_item": "review 4+8: discard does not count; the moved head is dispatched with changedOps from its merge-base diff",
-  "status": "waiting-for-pr",
+  "status": "passed",
   "attempts": [
    [
     1,

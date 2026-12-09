@@ -1,28 +1,34 @@
-// scripts/script-check/fix.mjs — apply the MECHANICAL differences on a fix branch and push it (spec §4.1 step 6.1).
+// scripts/script-check/fix.mjs — apply the followed differences on the sprint branch and push it (spec §3a, §4.1a).
 //
-// What it may change is the allow-list of lib/branch-rules.mjs — K6_Platform/load-tests/graphql/ and requests/ —
-// because the debug smoke runs on this branch before any review, with the repository's secrets (spec §3):
+// The sprint cycle runs on `loadtest/sprint-<NN-NN>` (lib/branch-rules.mjs). No person approves a script change
+// (D-014…D-019): a FOLLOW from the triage is either applied here or journaled `applied:false` with its reason —
+// never silently dropped. What this module may change is the sprint branch's allow-list, because the debug smoke
+// runs on the branch with the repository's secrets (spec §3):
 //   - a document fix replaces graphql/<operationName>.graphql with the page's document (print(parse()) form);
+//   - a rename writes graphql/<New>.graphql and turns `super('Old')` into `super('New')` in requests/Old.js — the
+//     class keeps its file, its getVars and its checks (the oracle is a multiset over all files, so it holds);
 //   - a variables fix removes a top-level key the page no longer sends from the request class's getVars, only
-//     when the property sits on one line of that class (otherwise it is reported, not guessed);
-//   - a removal is reported, never applied: the call sits in scenarios/ / workflows/, outside the allow-list.
-// Everything else (new operations, renames, new or retyped variables, different documents under one name) is
-// needs-a-person and never reaches this module's edits.
+//     when the property sits on one line of that class (otherwise it is journaled, not guessed);
+//   - a removal is journaled, never applied: the call sits in scenarios/ / workflows/, outside the allow-list;
+//   - a WIRING difference (a new operation, a new or retyped variable, two documents under one name) needs a value
+//     from the journey: the agent wires it in requests/ during the debug loop and commits with `fix --commit-only`;
+//     until then it stays applied:null, and the debug gate journals what is still null as applied:false (D-019).
+// Every applied change lands in reports/<NN-NN>/decisions.json as `applied:true` with the file and the lines.
 //
-// Git: plain local git for branch, add and commit (no token); the push goes through the bridge —
-// `node "$VC_RUN" git-gh push origin loadtest/script-<sprint>`, as does the fetch of origin/main. Before the
-// commit the WHOLE branch diff since its merge-base with origin/main (three-dot semantics, as loadtest-dispatch's
-// compare main...sha; staged included) is checked with checkBranchDiff: a refusal
-// stops before commit and push. Never force-pushes. The git and bridge runners are injected (deps), so the
-// reference cases run this module with fakes and never the real bridge.
+// Git: plain local git for branch, add and commit (no token); fetch and push go through the bridge —
+// `node "$VC_RUN" git-gh push origin loadtest/sprint-<NN-NN>`. Before the commit the WHOLE branch diff since its
+// merge-base with main (staged included) is checked with checkBranchDiff(names, sprint) and checkOracle (the
+// requests/*.js at the merge-base against the staged ones): a refusal stops before commit and push. Never
+// force-pushes. The git and bridge runners are injected (deps), so the reference cases run with fakes.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { ALLOWED_PREFIXES, checkBranchDiff, SCRIPT_BRANCH_RE } from "../lib/branch-rules.mjs";
+import { allowedPaths, checkBranchDiff, checkOracle, requestSources, sprintBranch, SPRINT_RE } from "../lib/branch-rules.mjs";
 import { harness, harnessBaseRef, outputRoot, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
+import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { requestClassFile } from "./dump.mjs";
 
-export const branchFor = (sprint) => `loadtest/script-${sprint}`;
+export const branchFor = sprintBranch;
 const toRel = (root, p) => relative(root, p).split(sep).join("/");
 
 /** Default runners: local git in the harness clone, the bridge for fetch / push. */
@@ -76,44 +82,87 @@ export function removeVarLine(source, key) {
   return lines.join("\n");
 }
 
+/** `super('Old')` → `super('New')` in a request class; null when the call is not there exactly once. */
+export function renameSuper(source, from, to) {
+  const re = new RegExp(`super\\(\\s*(['"])${from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\1\\s*\\)`, "g");
+  const hits = source.match(re) || [];
+  if (hits.length !== 1) return null;
+  return source.replace(re, (m, q) => `super(${q}${to}${q})`);
+}
+
+/** 1-based line numbers of `after` that differ from `before` (a trimmed common prefix/suffix — enough to cite). */
+export function changedLines(before, after) {
+  const a = (before ?? "").split("\n");
+  const b = after.split("\n");
+  let s = 0;
+  while (s < a.length && s < b.length && a[s] === b[s]) s++;
+  let ea = a.length - 1;
+  let eb = b.length - 1;
+  while (ea >= s && eb >= s && a[ea] === b[eb]) { ea--; eb--; }
+  if (eb < s) return s < b.length || before === null ? [] : [Math.min(s + 1, b.length)]; // a pure deletion: the line where it was
+  return [s + 1, eb + 1];
+}
+
 /**
  * The file edits the comparison's mechanical differences make. Reads files, writes nothing.
- * @returns {{ edits: Array<{path, rel, ops: string[], kinds: string[], after: string}>, notApplied: Array<{op, kind, reason}>, changedOps: string[] }}
+ * @returns {{ edits: Array<{path, rel, ops: string[], kinds: string[], before: string|null, after: string}>, notApplied: Array<{op, kind, group?, reason}>, applied: Array<{op, kind, group?, files: string[]}>, changedOps: string[] }}
  */
 export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(root) } = {}) {
   const loadTests = harness.loadTests(root);
   const files = new Map();
   const notApplied = [];
+  const applied = [];
   const docTexts = new Map();
-  const mech = (compare.differences || []).filter((d) => d.fixability === "mechanical" && d.fix);
-  // An operation that also has a needs-a-person difference (a new or retyped variable) keeps its old document: a new
-  // document whose variables the request class cannot fill would only fail on the stand.
-  const personOps = new Map();
-  for (const d of compare.differences || []) if (d.fixability === "needs-a-person" && d.op && !personOps.has(d.op)) personOps.set(d.op, d.kind);
+  const diffs = compare.differences || [];
+  const mech = diffs.filter((d) => d.fixability === "mechanical" && d.fix);
+  const fileOf = (path) => files.get(path) || { path, ops: new Set(), kinds: new Set(), before: deps.exists(path) ? deps.readFile(path) : null, after: deps.exists(path) ? deps.readFile(path) : null };
+  // An operation that also has a wiring difference (a new or retyped variable) keeps its old document until the
+  // agent wires the value: a new document whose variables the request class cannot fill would only fail the smoke.
+  const wiringOps = new Map();
+  for (const d of diffs) if (d.fixability === "wiring" && d.op && !wiringOps.has(d.op)) wiringOps.set(d.op, d.kind);
   const droppedDoc = new Set();
   for (const d of mech) {
-    if (d.fix.type === "document" && personOps.has(d.fix.operationName)) {
-      if (!droppedDoc.has(d.fix.operationName)) {
-        droppedDoc.add(d.fix.operationName);
-        notApplied.push({ op: d.fix.operationName, kind: d.kind, reason: `the operation also has a needs-a-person difference (${personOps.get(d.fix.operationName)}) — its document changes together with that, by a person` });
+    const opName = d.fix.operationName || d.op;
+    if (d.fix.type === "document" && wiringOps.has(opName)) {
+      if (!droppedDoc.has(opName)) {
+        droppedDoc.add(opName);
+        notApplied.push({ op: opName, kind: d.kind, group: d.group, reason: `the operation also has a ${wiringOps.get(opName)} difference that needs a value from the journey — its document changes together with that wiring` });
       }
       continue;
     }
     if (d.fix.type === "document") {
-      const prev = docTexts.get(d.fix.operationName);
-      if (prev !== undefined && prev !== d.fix.text) {
-        notApplied.push({ op: d.op, kind: d.kind, reason: "the walks of two groups give two different documents for this operation — a question for a person" });
-        docTexts.set(d.fix.operationName, null);
-      } else if (prev === undefined) docTexts.set(d.fix.operationName, d.fix.text);
+      const prev = docTexts.get(opName);
+      if (prev !== undefined && prev !== null && prev.text !== d.fix.text) {
+        notApplied.push({ op: opName, kind: d.kind, group: d.group, reason: "the walks of two groups give two different documents for this operation — one request class per document is wiring" });
+        docTexts.set(opName, null);
+      } else if (prev === undefined) docTexts.set(opName, { text: d.fix.text, kind: d.kind, group: d.group });
+    } else if (d.fix.type === "rename") {
+      const path = requestClassFile(loadTests, d.fix.from);
+      if (!path) { notApplied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, reason: `no requests/${d.fix.from}.js to rename` }); continue; }
+      const cur = fileOf(path);
+      const next = renameSuper(cur.after, d.fix.from, d.fix.operationName);
+      if (next === null) { notApplied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, reason: `super('${d.fix.from}') is not in ${toRel(root, path)} exactly once` }); continue; }
+      cur.after = next;
+      cur.ops.add(d.fix.operationName);
+      cur.kinds.add(d.kind);
+      files.set(path, cur);
+      const docPath = join(loadTests, "graphql", `${d.fix.operationName}.graphql`);
+      const doc = fileOf(docPath);
+      doc.after = `${d.fix.text}\n`;
+      doc.ops.add(d.fix.operationName);
+      doc.kinds.add(d.kind);
+      files.set(docPath, doc);
+      applied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, files: [path, docPath] });
     } else if (d.fix.type === "remove-variables") {
       const path = requestClassFile(loadTests, d.fix.op);
-      if (!path) { notApplied.push({ op: d.fix.op, kind: d.kind, reason: `no requests/${d.fix.op}.js` }); continue; }
-      const cur = files.get(path) || { path, ops: new Set(), kinds: new Set(), after: deps.readFile(path) };
+      if (!path) { notApplied.push({ op: d.fix.op, kind: d.kind, group: d.group, reason: `no requests/${d.fix.op}.js` }); continue; }
+      const cur = fileOf(path);
       let text = cur.after;
+      let done = 0;
       for (const key of d.fix.keys) {
         const next = removeVarLine(text, key);
-        if (next === null) notApplied.push({ op: d.fix.op, kind: d.kind, reason: `"${key}" is not one complete line of getVars in ${toRel(root, path)} — a person edits it` });
-        else text = next;
+        if (next === null) notApplied.push({ op: d.fix.op, kind: d.kind, group: d.group, reason: `"${key}" is not one complete line of getVars in ${toRel(root, path)} — wired by hand in the debug loop or left` });
+        else { text = next; done++; }
       }
       if (text !== cur.after) {
         cur.after = text;
@@ -121,19 +170,26 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
         cur.kinds.add(d.kind);
         files.set(path, cur);
       }
+      if (done) applied.push({ op: d.op, kind: d.kind, group: d.group, files: [path] });
     } else if (d.fix.type === "remove-call") {
-      notApplied.push({ op: d.op, kind: d.kind, reason: `the call to ${d.fix.ops.join(", ")} sits in scenarios/ or workflows/, outside what a fix branch may change (${ALLOWED_PREFIXES.join(", ")}) — a person removes it` });
+      const a = allowedPaths(null);
+      notApplied.push({ op: d.op, kind: d.kind, group: d.group, reason: `the call to ${d.fix.ops.join(", ")} sits in scenarios/ or workflows/, outside what a sprint branch may change (${a.prefixes.join(", ")}) — the methodology's change to main` });
     }
   }
-  for (const [op, text] of docTexts) {
-    if (text === null) continue;
+  for (const [op, v] of docTexts) {
+    if (v === null) continue;
     const path = join(loadTests, "graphql", `${op}.graphql`);
-    const after = `${text}\n`;
+    const after = `${v.text}\n`;
     if (deps.exists(path) && deps.readFile(path) === after) continue;
-    files.set(path, { path, ops: new Set([op]), kinds: new Set(["document"]), after });
+    const cur = fileOf(path);
+    cur.after = after;
+    cur.ops.add(op);
+    cur.kinds.add("document");
+    files.set(path, cur);
+    applied.push({ op, kind: v.kind, group: v.group, files: [path] });
   }
-  const edits = [...files.values()].map((f) => ({ path: f.path, rel: toRel(root, f.path), ops: [...f.ops], kinds: [...f.kinds], after: f.after }));
-  return { edits, notApplied, changedOps: [...new Set(edits.flatMap((e) => e.ops))].sort() };
+  const edits = [...files.values()].filter((f) => f.after !== f.before).map((f) => ({ path: f.path, rel: toRel(root, f.path), ops: [...f.ops], kinds: [...f.kinds], before: f.before, after: f.after }));
+  return { edits, notApplied, applied, changedOps: [...new Set(edits.flatMap((e) => e.ops))].sort() };
 }
 
 /** The operations a branch diff touches: graphql/X.graphql → X, requests/X.js → X. */
@@ -146,13 +202,36 @@ export function opsOfFiles(names) {
   return [...ops].sort();
 }
 
-/** Switch the clone to the fix branch (created from origin/main after a bridge fetch). */
+/**
+ * Write applied / notApplied into the sprint's decisions.json (D-019): a follow entry of the same operation (and
+ * group, when both name one) gets `applied:true` with the files and lines, or `applied:false` with the reason.
+ */
+export function journalFix(decisions, plan, root) {
+  if (!decisions) return decisions;
+  const match = (e, x) => e.bin === "follow" && e.op === x.op && (!e.group || !x.group || e.group === x.group);
+  const lines = new Map(plan.edits.map((e) => [e.path, changedLines(e.before, e.after)]));
+  for (const x of plan.applied || []) {
+    for (const e of decisions.entries.filter((en) => match(en, x))) {
+      e.applied = true;
+      e.change = { files: x.files.map((p) => ({ path: toRel(root, p), lines: lines.get(p) || [] })) };
+    }
+  }
+  for (const x of plan.notApplied || []) {
+    for (const e of decisions.entries.filter((en) => match(en, x) && en.applied !== true)) {
+      e.applied = false;
+      e.change = { reason: x.reason };
+    }
+  }
+  return decisions;
+}
+
+/** Switch the clone to the sprint branch (created from the base after a bridge fetch, or continued). */
 export function prepareBranch(sprint, deps) {
-  const branch = branchFor(sprint);
-  if (!SCRIPT_BRANCH_RE.test(branch)) throw new Stop(`sprint ${JSON.stringify(sprint)} must look like 26-20 (branch loadtest/script-NN-NN)`, 3);
+  if (!SPRINT_RE.test(String(sprint || ""))) throw new Stop(`sprint ${JSON.stringify(sprint)} must look like 26-20 (branch loadtest/sprint-NN-NN)`, 3);
+  const branch = sprintBranch(sprint);
   const current = must(deps.git(["rev-parse", "--abbrev-ref", "HEAD"]), "git rev-parse");
   const dirty = must(deps.git(["status", "--porcelain", "--untracked-files=no"]), "git status");
-  if (dirty && current !== branch) throw new Stop(`the harness clone has uncommitted changes on ${current} — commit or stash them before /loadtest-script makes its branch`, 3);
+  if (dirty && current !== branch) throw new Stop(`the harness clone has uncommitted changes on ${current} — commit them before the sprint branch is made`, 3);
   const base = harnessBaseRef(deps.root); // main, or loadtest.baseRef in test mode (D-009)
   const f = deps.vcRun(["git-gh", "fetch", "origin", base]);
   if (f.code !== 0) throw new Stop(`git-gh fetch origin ${base} failed: ${(f.stderr || "").trim().split("\n").pop()}`);
@@ -165,20 +244,67 @@ export function prepareBranch(sprint, deps) {
   return { branch, returnTo: current === branch ? null : current };
 }
 
-/** Stage the allow-listed folders, check the whole branch diff, commit, push through the bridge. */
-export function commitAndPush(sprint, message, deps) {
-  const branch = branchFor(sprint);
-  must(deps.git(["add", "--", ...ALLOWED_PREFIXES]), "git add");
-  // Since the merge-base, not two-dot against origin/main: what main gained after the branch is not the branch's.
+/**
+ * `chain begin --sprint`: make the sprint branch or continue it, and have it on origin (the smokes dispatch on it).
+ * Continues origin's branch when there is one (another session or machine began the sprint); else branches from the
+ * base and pushes. Never force-pushes; nothing on the branch changes here.
+ */
+export function beginSprint(sprint, deps) {
+  if (!SPRINT_RE.test(String(sprint || ""))) throw new Stop(`sprint ${JSON.stringify(sprint)} must look like 26-20 (branch loadtest/sprint-NN-NN)`, 3);
+  const branch = sprintBranch(sprint);
+  const remote = deps.vcRun(["git-gh", "ls-remote", "origin", `refs/heads/${branch}`]);
+  const remoteSha = remote.code === 0 ? ((/^([0-9a-f]{40})\s/m.exec(remote.stdout || "") || [])[1] || null) : null;
+  if (remoteSha) {
+    const current = must(deps.git(["rev-parse", "--abbrev-ref", "HEAD"]), "git rev-parse");
+    const f = deps.vcRun(["git-gh", "fetch", "origin", branch]);
+    if (f.code !== 0) throw new Stop(`git-gh fetch origin ${branch} failed: ${(f.stderr || "").trim().split("\n").pop()}`);
+    const exists = deps.git(["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]).code === 0;
+    if (current !== branch) {
+      const dirty = must(deps.git(["status", "--porcelain", "--untracked-files=no"]), "git status");
+      if (dirty) throw new Stop(`the harness clone has uncommitted changes on ${current} — commit them before the sprint branch is checked out`, 3);
+      must(deps.git(exists ? ["checkout", branch] : ["checkout", "-b", branch, "FETCH_HEAD"]), `git checkout ${branch}`);
+    }
+    must(deps.git(["merge", "--ff-only", "FETCH_HEAD"]), `git merge --ff-only origin/${branch}`);
+    return { branch, sha: must(deps.git(["rev-parse", "HEAD"]), "git rev-parse HEAD"), created: false, returnTo: current === branch ? null : current };
+  }
+  const { returnTo } = prepareBranch(sprint, deps);
+  const p = deps.vcRun(["git-gh", "push", "origin", branch]);
+  if (p.code !== 0) throw new Stop(`git-gh push origin ${branch} failed: ${(p.stderr || "").trim().split("\n").pop()}`);
+  return { branch, sha: must(deps.git(["rev-parse", "HEAD"]), "git rev-parse HEAD"), created: true, returnTo };
+}
+
+/** The text of every requests/*.js at a tree-ish (`<sha>` or `""` for the index). */
+function requestsAt(deps, treeish) {
+  const ls = treeish
+    ? must(deps.git(["ls-tree", "-r", "--name-only", treeish, "--", "K6_Platform/load-tests/requests/"]), `git ls-tree ${treeish}`)
+    : must(deps.git(["ls-files", "--", "K6_Platform/load-tests/requests/"]), "git ls-files");
+  const out = {};
+  for (const n of requestSources(ls.split("\n").filter(Boolean))) {
+    const r = deps.git(["show", `${treeish}:${n}`]);
+    if (r.code === 0) out[n] = r.stdout;
+  }
+  return out;
+}
+
+/** Stage the allow-listed paths, check the whole branch diff and the oracle, commit, push through the bridge. */
+export function commitAndPush(sprint, message, deps, { allowEmpty = false } = {}) {
+  const branch = sprintBranch(sprint);
+  const a = allowedPaths(sprint);
+  const paths = [...a.prefixes, ...a.files].filter((p) => deps.exists(join(deps.root, p)));
+  if (paths.length) must(deps.git(["add", "--", ...paths]), "git add");
+  // Since the merge-base, not two-dot against main: what main gained after the branch is not the branch's.
   const baseName = harnessBaseRef(deps.root);
   const fb = deps.vcRun(["git-gh", "fetch", "origin", baseName]);
   if (fb.code !== 0) throw new Stop(`git-gh fetch origin ${baseName} failed: ${(fb.stderr || "").trim().split("\n").pop()}`);
-  const baseRef = `origin/${baseName}`;
-  const base = must(deps.git(["merge-base", "FETCH_HEAD", "HEAD"]), `git merge-base ${baseRef} HEAD`);
+  const base = must(deps.git(["merge-base", "FETCH_HEAD", "HEAD"]), `git merge-base origin/${baseName} HEAD`);
   const names = must(deps.git(["diff", "--cached", "--name-only", base]), "git diff").split("\n").filter(Boolean);
-  const refusal = checkBranchDiff(names);
+  const refusal = checkBranchDiff(names, sprint);
   if (refusal) throw new Stop(`not pushed: ${refusal}`, 3);
-  if (!names.length) throw new Stop(`${branch} has no change against ${baseRef} — nothing to push`, 3);
+  if (requestSources(names).length) {
+    const oracle = checkOracle(requestsAt(deps, base), requestsAt(deps, ""));
+    if (oracle) throw new Stop(`not pushed: ${oracle}`, 3);
+  }
+  if (!names.length && !allowEmpty) throw new Stop(`${branch} has no change against origin/${baseName} — nothing to push`, 3);
   if (deps.git(["diff", "--cached", "--quiet"]).code !== 0) must(deps.git(["commit", "-m", message]), "git commit");
   const p = deps.vcRun(["git-gh", "push", "origin", branch]);
   if (p.code !== 0) throw new Stop(`git-gh push origin ${branch} failed: ${(p.stderr || "").trim().split("\n").pop()}`);
@@ -187,39 +313,33 @@ export function commitAndPush(sprint, message, deps) {
 }
 
 /**
- * `fix`: plan → (nothing ⇒ stop, git untouched) → branch → apply → commit → push → state.script.
- * `commitOnly`: the agent edited the branch itself (a later debug attempt) — commit, push, record the new sha.
+ * `fix`: plan → branch → apply → journal → commit → push → state.script.
+ * `commitOnly`: the agent edited the branch itself (wiring in a debug attempt) — commit, push, record the new sha.
+ * Nothing to apply still journals what was not applied, and records the branch (the smoke runs on its head).
  */
-export function runFix({ sprint, compare = null, commitOnly = false, message = null, personApproved = false, fresh: restart = false, root = outputRoot(), deps = defaultFixDeps(root) }) {
-  let plan = { edits: [], notApplied: [], changedOps: [] };
+export function runFix({ sprint, compare = null, commitOnly = false, message = null, root = outputRoot(), deps = defaultFixDeps(root) }) {
   const before = readState(root).script || {};
-  // A push onto a branch whose PR is open (or handed off) would put an unproven commit into the review.
-  if (before.branch === branchFor(sprint) && ["waiting-for-pr", "handoff"].includes(before.phase) && !restart) {
-    throw new Stop(`${before.branch} is ${before.phase === "handoff" ? "handed to a person" : `under review (PR #${before.pr && before.pr.number})`} — a new commit there would skip the debug run; pass --fresh to start a new debug gate on it`, 3);
+  if (before.branch === sprintBranch(sprint) && before.phase === "passed" && !commitOnly && !compare) {
+    throw new Stop(`${before.branch} already passed its debug gate at ${before.passedSha} — a new commit there needs a new debug run (pass the comparison again)`, 3);
   }
-  if (!commitOnly) {
-    if (!compare) throw new Stop("fix needs the comparison (compare.json) — run `script-check.mjs compare` first", 2);
-    if (compare.summary && compare.summary.change === "needs-a-person" && !personApproved && !before.personApproved) {
-      throw new Stop("the comparison has needs-a-person differences — show them to the person and ask; only after their yes re-run fix with --person-approved", 3);
-    }
-    plan = planFix(compare, { root, deps });
-    if (!plan.edits.length) return { status: "nothing-to-fix", notApplied: plan.notApplied };
-  }
+  if (!commitOnly && !compare) throw new Stop("fix needs the comparison (compare.json) — run `script-check.mjs compare` first", 2);
   const { branch, returnTo } = prepareBranch(sprint, deps);
+  const loadTests = harness.loadTests(deps.root);
+  let plan = { edits: [], notApplied: [], applied: [], changedOps: [] };
   if (!commitOnly) {
-    plan = planFix(compare, { root, deps }); // again, on the branch's own files
+    plan = planFix(compare, { root: deps.root, deps }); // on the branch's own files
     for (const e of plan.edits) deps.writeFile(e.path, e.after);
+    const d = readDecisions(loadTests, sprint);
+    if (d) writeDecisions(loadTests, sprint, journalFix(d, plan, deps.root));
   }
-  const msg = message || `loadtest-script ${sprint}: ${plan.edits.length} mechanical change(s) from the browser walk\n\n${plan.edits.map((e) => `- ${e.rel}: ${e.kinds.join(", ")} (${e.ops.join(", ")})`).join("\n")}`;
-  const pushed = commitAndPush(sprint, msg, deps);
+  const msg = message || `loadtest ${sprint}: ${plan.edits.length} change(s) followed from the browser walk\n\n${plan.edits.map((e) => `- ${e.rel}: ${e.kinds.join(", ")} (${e.ops.join(", ")})`).join("\n")}${plan.notApplied.length ? `\n\nNot applied (journaled in reports/${sprint}/decisions.json):\n${plan.notApplied.map((n) => `- ${n.op}: ${n.reason}`).join("\n")}` : ""}`;
+  const pushed = commitAndPush(sprint, msg, deps, { allowEmpty: true });
   updateState((s) => {
     const prev = s.script || {};
-    // Another branch (a new sprint) is a new debug gate: its attempts, PR, hand-off and merge are not this one's.
+    // Another branch (a new sprint) is a new debug gate: its attempts and outcome are not this one's.
     const fresh = prev.branch !== branch;
     const carried = { ...prev };
-    if (fresh) for (const k of ["attempts", "pr", "handoff", "mergeCommit", "mergedAt", "waitingFor", "returnTo", "personApproved", "personApprovedAt"]) delete carried[k];
-    else if (restart) for (const k of ["attempts", "pr", "handoff", "waitingFor"]) delete carried[k];
-    if (personApproved) { carried.personApproved = true; carried.personApprovedAt = new Date().toISOString(); }
+    if (fresh) for (const k of ["attempts", "passedSha", "passedAt", "blocked", "returnTo"]) delete carried[k];
     s.script = {
       ...carried,
       sprint,
@@ -228,9 +348,9 @@ export function runFix({ sprint, compare = null, commitOnly = false, message = n
       returnTo: carried.returnTo ?? returnTo,
       changedOps: [...new Set([...(fresh ? [] : prev.changedOps || []), ...plan.changedOps, ...pushed.changedOps])].sort(),
       notApplied: commitOnly && !fresh ? prev.notApplied || [] : plan.notApplied,
-      phase: !fresh && !restart && prev.phase === "debugging" ? "debugging" : "fixed",
+      phase: !fresh && prev.phase === "debugging" ? "debugging" : "fixed",
       fixedAt: new Date().toISOString(),
     };
   }, root);
-  return { status: "pushed", branch, sha: pushed.sha, files: pushed.files, changedOps: pushed.changedOps, notApplied: plan.notApplied };
+  return { status: plan.edits.length || commitOnly ? "pushed" : "nothing-to-fix", branch, sha: pushed.sha, files: pushed.files, changedOps: pushed.changedOps, notApplied: plan.notApplied, applied: plan.applied };
 }

@@ -15,7 +15,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { ALLOWED_PREFIXES } from "./lib/branch-rules.mjs";
+import { sprintBranch } from "./lib/branch-rules.mjs";
 import { Stop, cli, emit, harness, harnessBaseRef, loadModel, newRunId, outputRoot, parseFlags, readJson, readState, updateState, vcRun, writeJson } from "./lib/core.mjs";
 import { History, lineKey } from "./lib/history.mjs";
 
@@ -23,14 +23,11 @@ export const POLL_MS = 5 * 60 * 1000; // §6: every 5 minutes, never `gh run wat
 const RUN_SCHEMA = 1;
 const BUSY = new Set(["in_progress", "queued", "pending", "waiting", "requested"]);
 
-/** The script PR the official run waits for: state.script (debug-gate) first, then the chain's record. Pure. */
-export function scriptPr(state) {
-  const sc = state.script;
-  if (sc?.pr?.number) {
-    const st = sc.phase === "merged" ? "MERGED" : sc.phase === "pr-closed" ? "CLOSED" : (sc.pr.state || "OPEN");
-    return { number: sc.pr.number, state: st, mergeCommit: sc.mergeCommit || sc.pr.mergeCommit || null };
-  }
-  return state.chain?.script?.pr || null;
+/** The sprint branch the official run is dispatched on, and the sha its debug smoke passed at (debug-gate). Pure. */
+export function sprintScript(state) {
+  const sc = state.script || {};
+  if (!sc.sprint) return null;
+  return { sprint: sc.sprint, branch: sc.branch || sprintBranch(sc.sprint), phase: sc.phase || null, passedSha: sc.passedSha || null };
 }
 
 /** When the last run touched the stand: registered or reported runs, aborted ones included (§6.1 constraints). Pure. */
@@ -94,10 +91,10 @@ export function labelRun(run, stand) {
 
 /**
  * The preflight of an official run (not a smoke): the stand was prepared (GO) since the last run ended — the second
- * run must not start on data the first one changed (§6.1 constraints) — and main's script still equals what the
- * script PR merged (§3). Pure over its inputs.
+ * run must not start on data the first one changed (§6.1 constraints) — and the sprint branch passed its debug smoke
+ * at the sha it is still at (§3a: the run measures exactly the script that walked the journey). Pure over its inputs.
  */
-export function preflight({ profile, stand, lastRunEndedAt, scriptPr, mainChanges, busyRuns, model }) {
+export function preflight({ profile, stand, lastRunEndedAt, script, branchHead, busyRuns, model }) {
   const reasons = [];
   // k6 would refuse a judged profile with null thresholds only after the dispatch — an aborted run that costs the
   // chain its one retry and a stand preparation. Refuse here first (the GOLDEN RULE: never a guessed number).
@@ -110,8 +107,9 @@ export function preflight({ profile, stand, lastRunEndedAt, scriptPr, mainChange
     if (!stand) reasons.push("no /loadtest-stand result — prepare the stand first (/loadtest-stand)");
     else if (stand.decision !== "GO") reasons.push(`the stand check said ${stand.decision}: ${(stand.reasons || []).map((r) => r.message).join("; ")}`);
     else if (lastRunEndedAt && !(String(stand.checkedAt) > String(lastRunEndedAt))) reasons.push(`the stand was checked at ${stand.checkedAt}, before the last run ended (${lastRunEndedAt}) — run /loadtest-stand again`);
-    if (scriptPr && scriptPr.state !== "MERGED") reasons.push(`the script PR #${scriptPr.number} is ${scriptPr.state}, not merged — the sprint run waits for the merge (§3)`);
-    if (mainChanges && mainChanges.length) reasons.push(`main's ${ALLOWED_PREFIXES.join(" / ")} changed since the script PR merged (${mainChanges.join(", ")}) — run /loadtest-script again`);
+    if (!script) reasons.push("no sprint branch — the official run starts from /loadtest (chain begin --sprint NN-NN) and its debug smoke");
+    else if (script.phase !== "passed" || !script.passedSha) reasons.push(`${script.branch} has not passed its debug smoke (phase ${script.phase || "none"}) — /loadtest-script gate first (§3a)`);
+    else if (branchHead && branchHead !== script.passedSha) reasons.push(`${script.branch} is at ${branchHead}, not at ${script.passedSha} where its debug smoke passed — a new commit needs a new debug smoke (§3a)`);
   }
   return { go: reasons.length === 0, reasons };
 }
@@ -126,28 +124,22 @@ async function start(flags) {
   const busyRuns = runs.filter((r) => BUSY.has(r.status) && /^loadtest /.test(r.displayTitle));
   const stand = readJson(join(harness.stateDir(root), "stand.json"));
   const history = new History({ root });
-  if (profile !== "smoke") history.sync();
   const lastRunEndedAt = profile === "smoke" ? null : lastRunEnd(state, history.lines().flatMap((l) => history.runs(l)).filter((r) => r.run.profile !== "smoke").map((r) => r.run.endedAt).filter(Boolean));
-  // The script check keeps the PR in state.script (debug-gate.mjs); the chain's copy is a fallback.
-  const pr = scriptPr(state);
-  let mainChanges = [];
-  // `main` here and below is the base branch: main, or the test-mode baseRef (/loadtest-init --ref).
-  const base = harnessBaseRef(root);
-  const mainSha = ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(base).replace(/%2F/g, "/")}`], root).sha;
-  if (pr?.mergeCommit) {
-    const cmp = ghJson(["api", `repos/${repo}/compare/${pr.mergeCommit}...${mainSha}`], root);
-    mainChanges = (cmp.files || []).map((f) => f.filename).filter((n) => ALLOWED_PREFIXES.some((p) => n.startsWith(p)));
-  }
-  const check = preflight({ profile, stand, lastRunEndedAt, scriptPr: pr, mainChanges, busyRuns, model });
+  // An official run is dispatched on the sprint branch at the sha its debug smoke passed; a smoke on the base.
+  const script = sprintScript(state);
+  const official = profile !== "smoke";
+  const ref = official && script ? script.branch : harnessBaseRef(root);
+  const head = ghJson(["api", `repos/${repo}/commits/${encodeURIComponent(ref).replace(/%2F/g, "/")}`], root).sha;
+  const check = preflight({ profile, stand, lastRunEndedAt, script, branchHead: head, busyRuns, model });
   if (!check.go) emit({ status: "refused", profile, reasons: check.reasons }, 3);
   if (flags.thresholdFactor && profile !== "smoke") emit({ status: "refused", profile, reasons: ["--threshold-factor is for a smoke only (§11a item 3)"] }, 3);
   const runId = newRunId(profile);
   const extra = flags.thresholdFactor ? ["--threshold-factor", String(flags.thresholdFactor)] : [];
-  const dispatched = vcRun(["loadtest-dispatch", "run", "--profile", profile, "--run-id", runId, "--ref", "main", "--sha", mainSha, ...extra, "--json"], { cwd: root });
+  const dispatched = vcRun(["loadtest-dispatch", "run", "--profile", profile, "--run-id", runId, "--ref", official && script ? script.branch : "main", "--sha", head, ...extra, "--json"], { cwd: root });
   if (dispatched.code !== 0) throw new Stop(`loadtest-dispatch refused or failed: ${(dispatched.stdout || dispatched.stderr).trim().split("\n").pop()}`, dispatched.code === 3 || dispatched.code === 64 ? 3 : 1);
   // Recorded at once: the run is in CI now, whatever happens to the listing below (resume finds it by run-name).
   updateState((s) => {
-    s.runs[runId] = { runId, profile, repo, sha: mainSha, dispatchedAt: new Date().toISOString(), githubRunId: null, url: null, status: "dispatched", stand };
+    s.runs[runId] = { runId, profile, repo, sha: head, ref, sprint: script ? script.sprint : null, dispatchedAt: new Date().toISOString(), githubRunId: null, url: null, status: "dispatched", stand };
     // The retry of an aborted run of this chain: the report amends the aborted attempt's comment (§7.2), noting it in one line.
     if (s.chain?.retryOf && s.chain.retryOf !== runId) { s.runs[runId].retryOf = s.chain.retryOf; delete s.chain.retryOf; }
     if (s.chain) s.chain.run = { runId, status: "running", at: new Date().toISOString() };
@@ -272,12 +264,12 @@ async function reconcile(flags = {}) {
   const repo = harnessRepo(root);
   const state = readState(root);
   const history = new History({ root });
-  history.sync();
-  // Only runs from main: debug smokes on a fix branch share the run-name prefix and never enter the history; nor does
-  // the script check's own smoke of main (state.script.mainSmoke).
-  const scriptSmokes = new Set([state.script?.mainSmoke?.runId, ...(state.script?.attempts || []).map((a) => a.runId)].filter(Boolean));
-  const base = harnessBaseRef(root);
-  const done = listRuns(repo, root, 100).filter((r) => r.status === "completed" && /^loadtest /.test(r.displayTitle) && r.headBranch === base && !scriptSmokes.has(r.displayTitle.slice("loadtest ".length)));
+  // Only the CURRENT sprint branch's runs: the history is that branch's reports/<NN-NN>/ (one run per sprint), and the
+  // script check's smokes (state.script.scriptSmoke, the debug attempts) share the run-name prefix but never enter it.
+  const here = history.branch();
+  if (!here.sprint) throw new Stop("reconcile runs on the sprint branch: the history is reports/<NN-NN>/ of the sprint the run belongs to", 3);
+  const scriptSmokes = new Set([state.script?.scriptSmoke?.runId, ...(state.script?.attempts || []).map((a) => a.runId)].filter(Boolean));
+  const done = listRuns(repo, root, 100).filter((r) => r.status === "completed" && /^loadtest /.test(r.displayTitle) && r.headBranch === here.branch && !scriptSmokes.has(r.displayTitle.slice("loadtest ".length)));
   const added = [];
   for (const r of done) {
     const runId = r.displayTitle.slice("loadtest ".length);
@@ -288,12 +280,13 @@ async function reconcile(flags = {}) {
     updateState((s) => { s.runs[runId] = { runId, repo, githubRunId: r.databaseId, sha: r.headSha, stand: null, ...(s.runs[runId] || {}), status: "completed", reconciled: true }; }, root);
     const reg = await registerRun(runId, readState(root).runs[runId], root);
     const folder = readJson(join(reg.dir, "run.json"));
-    if (folder) history.write(folder, { "run.json": folder, "summary.json": readJson(join(reg.dir, "summary.json")), "stand.json": readJson(join(reg.dir, "stand.json")) });
+    if (folder) history.write(folder, { "run.json": folder, "summary.json": readJson(join(reg.dir, "summary.json")), "stand.json": readJson(join(reg.dir, "stand.json")) }, { sprint: here.sprint });
     added.push(runId);
   }
   if (flags.dryRun) return emit({ status: "dry-run", wouldAdd: added, pushed: false });
   // Also pushes a commit an earlier push left behind.
-  const pushed = history.commitAndPush(`reconcile: ${added.length} run(s) launched without the plugin`);
+  // No push here: /loadtest-report writes the folder whole (verdict, report) and pushes it in one commit.
+  const pushed = { committed: false, pushed: false, note: `/loadtest-report ${added.at(-1) || "<runId>"} judges and pushes reports/${here.sprint}/` };
   emit({ status: "reconciled", added, pushed });
 }
 

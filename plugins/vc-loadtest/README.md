@@ -23,12 +23,12 @@ dependencies (`dotenv`, `graphql`) are installed by vc-init's `install-deps` lik
 
 | Command | What it does | Spec |
 |---|---|---|
-| `/loadtest <profile>` | the chain script → stand → run → report, resumable (`scripts/chain.mjs`, `.vc-loadtest/state.json`); stops only for the script PR's merge, a NO-GO after the repeat check, or a cleanup outside the standing permission | §3 |
+| `/loadtest <NN-NN>` | the sprint cycle script → stand → run → report on `loadtest/sprint-<NN-NN>`, resumable (`scripts/chain.mjs`, `.vc-loadtest/state.json`); asks nobody; the harness's `loadtest-gate` merges the result | §3, §3a |
 | `/loadtest-init` | the stand's env and walk account (through `/project-init`), the `loadtest` profile block and the three pinned bridge tasks (through vc-init), an access check (`scripts/init.mjs`) | §2.4, §8 |
-| `/loadtest-script` | the browser walk of each group, the smoke request log, the diff, the schema check, a mechanical fix on `loadtest/script-<sprint>` behind a debug smoke (3 attempts), then the PR | §4.1 |
+| `/loadtest-script` | two browser walks per group, the smoke request log, the triage (follow / finding / noise, E1–E5 / S1–S9), the fixes and the journal on the sprint branch, a debug smoke (≤ 3 attempts, mechanics only) | §4.1, §4.1a |
 | `/loadtest-stand` | `check` GO/NO-GO; order cleanup under `cleanup.allow`; cart clearing; Inventory restore from the golden ZIP (restock to target until it exists); reindex; repeat check; `golden` makes the ZIP once | §5, §5.1 |
 | `/loadtest-run` | dispatch through the pinned tool, wait (polls every 5 min), register the run with its stand label; `--resume` | §6 |
-| `/loadtest-report` | verdict (PASS / DEGRADED / FAIL / INCONCLUSIVE), delta to the line, error signatures with classes, one Jira comment per run, the history commit; `--pin` | §7.1, §7.4, §7.4a |
+| `/loadtest-report` | verdict (PASS / DEGRADED / FAIL / INCONCLUSIVE), delta to the line, error signatures with classes, one Jira comment per run, the sprint folder with `report.md` + `report.html` pushed for the gate; `--blocked`, `--pin` | §7.1, §7.2, §7.4, §7.4a |
 
 ## The security boundary — the tools, not the token
 
@@ -43,18 +43,22 @@ script of this plugin with only its own secrets and the **pins** of its trusted 
 
 A caller's command line cannot name a repository, a workflow, a host or a URL, and files stay under
 `test-results/` or `.vc-loadtest/` (vc-init `bridge/allowlist.mjs`). `dispatch.mjs` also refuses a ref whose head is
-not the checked sha, a fix branch that changes anything but `load-tests/graphql/` and `load-tests/requests/`
+not the checked sha, a sprint branch that changes anything but `load-tests/graphql/`, `load-tests/requests/`,
+`load-tests/reports/<NN-NN>/` and `load-tests/reports/epochs.json`, or that changes a `check()` / `assertions()`
 (`scripts/lib/branch-rules.mjs`), a profile that is not in `model.json` at that sha, and a threshold factor or a
-request dump on anything but a smoke. Reading runs (`gh run list/view/download`) and pushing the history
-(`git-gh push` to `loadtest-history`) use the bridge's shared allowlist. Nothing here can merge a PR.
+request dump on anything but a smoke. Reading runs (`gh run list/view/download`) and pushing the sprint
+branch (`git-gh push`) use the bridge's shared allowlist. Nothing here can merge: the harness's `loadtest-gate`
+workflow does, by machine rules (an official verdict, the allowed paths, an unchanged oracle, append-only epochs).
 
 ## Files
 
 - Working folder = the **harness clone** (spec §2.4). What the steps write there, and every file's shape:
   [`knowledge/run-folder.md`](knowledge/run-folder.md) (normative).
-- History: the harness's `loadtest-history` branch, one folder per run, JSON only, through one module
-  (`scripts/lib/history.mjs`); runs are compared only within a line — same profile, profile version, settings-file
-  version and reset id (§6.1). Migrated legacy runs form `legacy-sprint-closed` (`scripts/migrate-legacy.mjs`).
+- History: `K6_Platform/load-tests/reports/` in the harness — one folder per sprint `<NN-NN>/` (run, summary, stand,
+  signatures, verdict, decisions, `report.md`, `report.html`), `epochs.json`, `pins.json` and `legacy/<run>/`, through
+  one module (`scripts/lib/history.mjs`); it reaches main by the gate's merge. Runs are compared only within a line —
+  same profile, profile version, settings-file version and reset id (§6.1) — and per action within its epoch
+  (§6.1a). Migrated legacy runs form `legacy-sprint-closed` (`scripts/migrate-legacy.mjs`).
 - The error-class table: [`knowledge/error-classes.json`](knowledge/error-classes.json) — extended through PRs.
 - `$pluginRoot` resolution: [`knowledge/plugin-root.md`](knowledge/plugin-root.md).
 

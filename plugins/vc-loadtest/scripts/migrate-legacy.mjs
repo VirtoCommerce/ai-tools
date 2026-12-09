@@ -3,18 +3,22 @@
 //
 //   node "$pluginRoot/scripts/migrate-legacy.mjs" [--run-id <id>] [--dry-run]     dispatch the export, wait, download, lay out
 //   node "$pluginRoot/scripts/migrate-legacy.mjs" --from <export dir> [--dry-run]   an export already on disk (offline)
+//   node "$pluginRoot/scripts/migrate-legacy.mjs" --from-history-branch [--dry-run]  move the old `loadtest-history`
+//        branch (lines/<line>/<runId>/*.json) into reports/legacy/<runId>/ — read through git-gh fetch + git show
 //
 // Run from the harness clone. The ES credentials exist only in the harness's GitHub secrets, so the export is the
 // harness's pinned es-export workflow, dispatched through `node "$VC_RUN" loadtest-dispatch export-es --run-id <id>`;
 // the run is found by its run-name `es-export <id>` (gh workflow run returns no id), watched with `gh run view` and its
 // artifact `es-export-<id>` downloaded into test-results/ — all through the bridge. lib/legacy.mjs lays the export
-// out (one folder per run index, signatures computed from the error documents, raw texts never kept) and the history
-// gets one commit + push. --dry-run prints what would be written and writes nothing into the history.
+// out into K6_Platform/load-tests/reports/legacy/<run>/ (signatures computed from the error documents, raw texts never
+// kept). No git at all (D-026): the files wait in the working tree for a person's PR to main; refused on a sprint
+// branch, which may write only its own reports/<NN-NN>/. --dry-run prints what would be written and writes nothing.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Stop, cli, emit, harness, outputRoot, parseFlags, readLoadtestProfile, vcRun, vcRunJson } from "./lib/core.mjs";
-import { History } from "./lib/history.mjs";
+import { History, LEGACY_DIR } from "./lib/history.mjs";
 import { layoutLegacy, readExport } from "./lib/legacy.mjs";
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -67,9 +71,45 @@ async function exportFromEs(root, exportId) {
   return { dir, githubRunId: run.databaseId };
 }
 
+export const OLD_HISTORY_BRANCH = "loadtest-history";
+
+/**
+ * The old history branch's run folders → reports/legacy/<runId>/ (D-026). `git` runs in the harness clone; the branch
+ * was fetched to refs/remotes/origin/loadtest-history. Pure apart from the files it writes; returns what it moved.
+ */
+export function moveOldHistory({ git, reportsDir, dryRun = false, ref = `refs/remotes/origin/${OLD_HISTORY_BRANCH}` }) {
+  const ls = git(["ls-tree", "-r", "--name-only", ref, "--", "lines/"]);
+  if (ls.code !== 0) throw new Stop(`cannot list ${ref}: ${(ls.stderr || "").trim()}`, 2);
+  const moved = [];
+  for (const path of ls.stdout.split("\n").filter(Boolean)) {
+    const m = /^lines\/([^/]+)\/([^/]+)\/([a-z-]+\.json)$/.exec(path);
+    if (!m) continue; // pin.json and anything else stays behind: pins are a person's new decision (D-024)
+    const [, line, runId, file] = m;
+    const dir = join(reportsDir, LEGACY_DIR, runId);
+    if (!dryRun) {
+      const shown = git(["show", `${ref}:${path}`]);
+      if (shown.code !== 0) throw new Stop(`git show ${path} failed: ${(shown.stderr || "").trim()}`);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, file), shown.stdout);
+    }
+    moved.push({ line, runId, file });
+  }
+  return { runs: [...new Set(moved.map((x) => x.runId))].length, files: moved.length, lines: [...new Set(moved.map((x) => x.line))].sort() };
+}
+
 async function main() {
-  const flags = parseFlags(process.argv.slice(2), { bool: ["dry-run"] });
+  const flags = parseFlags(process.argv.slice(2), { bool: ["dry-run", "from-history-branch"] });
   const root = outputRoot();
+  if (flags.fromHistoryBranch) {
+    const history = new History({ root });
+    const here = history.branch();
+    if (here.sprint) throw new Stop(`${here.branch} is a sprint branch: it may write only its own reports/${here.sprint}/ — run the move on main; a person's PR carries it (D-026)`, 3);
+    const f = vcRun(["git-gh", "-C", root, "fetch", "origin", `+refs/heads/${OLD_HISTORY_BRANCH}:refs/remotes/origin/${OLD_HISTORY_BRANCH}`]);
+    if (f.code !== 0) throw new Stop(`git-gh fetch ${OLD_HISTORY_BRANCH} failed: ${(f.stderr || "").trim().split("\n").pop()}`);
+    const git = (args) => { const r = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }); return { code: r.status ?? 1, stdout: r.stdout || "", stderr: r.stderr || "" }; };
+    const r = moveOldHistory({ git, reportsDir: history.dir, dryRun: !!flags.dryRun });
+    emit({ status: "ok", dryRun: !!flags.dryRun, ...r, into: join("K6_Platform", "load-tests", "reports", LEGACY_DIR), next: flags.dryRun ? null : `a person opens the PR to main with reports/${LEGACY_DIR}/, then deletes the ${OLD_HISTORY_BRANCH} branch (D-026)` });
+  }
   let dir;
   let source;
   if (flags.from) {
@@ -87,11 +127,12 @@ async function main() {
     emit({ status: "ok", dryRun: true, source, runs: runs.map((r) => ({ runId: r.run.runId, line: r.run.line, durationMin: r.run.durationMin, orders: r.judged.orders.completed, requests: r.judged.requests, errors: r.signatures.total, byClass: r.signatures.byClass })), skipped });
   }
   const history = new History({ root });
-  history.sync();
+  const here = history.branch();
+  if (here.sprint) throw new Stop(`${here.branch} is a sprint branch: it may write only its own reports/${here.sprint}/ — run the migration on main; a person's PR carries it (D-026)`, 3);
   const { written, skipped } = layoutLegacy(dir, history);
   const pushed = history.commitAndPush(`loadtest: migrate ${written.length} legacy run(s) from ES`);
   const lines = [...new Set(written.map((w) => w.line))];
   emit({ status: "ok", source, written: written.length, lines, durations: [...new Set(written.map((w) => w.durationMin))].sort((a, b) => a - b), skipped, history: pushed });
 }
 
-cli(main);
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) cli(main);

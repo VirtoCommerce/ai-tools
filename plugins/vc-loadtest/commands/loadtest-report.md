@@ -1,5 +1,5 @@
 ---
-description: Judge a finished load-test run (PASS / DEGRADED / FAIL / INCONCLUSIVE) against its history line, publish the ONE Jira comment on the sprint task, and commit the run folder to the loadtest-history branch. Also pins a line's baseline, migrates the legacy ES runs and proposes the starting thresholds.
+description: Judge a finished load-test run (PASS / DEGRADED / FAIL / INCONCLUSIVE) against its history line, write the sprint folder reports/<NN-NN>/ (report.md first page + report.html) on loadtest/sprint-<NN-NN> and push it for the harness gate, and publish the ONE Jira comment on the sprint task. Also pins a line's baseline, migrates the legacy ES runs and proposes the starting thresholds.
 argument-hint: "<runId> [--issue KEY] [--sprint NN-NN] [--dry-run | --no-publish] | --pin <runId> | migrate-legacy [--from <dir>] | derive-thresholds"
 disable-model-invocation: true
 ---
@@ -18,8 +18,8 @@ none ⇒ say so and point to `/loadtest-run --resume`. Before judging, pick up r
 Claude (§7.1):
 
 ```bash
-node "$pluginRoot/scripts/run.mjs" reconcile              # publishing report: registers them and pushes the history
-node "$pluginRoot/scripts/run.mjs" reconcile --dry-run    # with /loadtest-report --dry-run: only lists them, no push
+node "$pluginRoot/scripts/run.mjs" reconcile              # on the sprint branch: registers that branch's runs
+node "$pluginRoot/scripts/run.mjs" reconcile --dry-run    # with /loadtest-report --dry-run: only lists them
 ```
 
 `test-results/<runId>/` must hold `run.json` (and, for a complete run, `summary.json` and `log.txt`) — `/loadtest-run`
@@ -57,8 +57,9 @@ node "$pluginRoot/scripts/report.mjs" <runId> [--issue VCST-NNNN | --sprint NN-N
 ```
 
 - **The task.** The `[QA testing] Load test Sprint XX-YY` task of the open sprint, found by JQL in the profile's
-  `loadtest.jiraProject` (`--sprint` = the sprint's `XX-YY`; ask the person if you do not know it). Anything other
-  than exactly one match stops with exit 3 and the candidates: ask the person which one, then pass `--issue`.
+  `loadtest.jiraProject` (`--sprint` = the sprint's `XX-YY`, from the chain). Anything other than exactly one match
+  is reported as "not published" with the candidates; the sprint folder is written and pushed regardless — the
+  comment is the folder's `report.md`, so it can be posted later with `--issue`.
 - **One comment per run** (`.claude/rules/reports.md` §0, in this repository). A republish of the same run id
   amends the same comment (its id is kept in `.vc-loadtest/state.json` `runs[runId].commentId`; the bridge tool also
   finds it by the run's marker line), and a retry after an infrastructure failure amends the first attempt's
@@ -67,11 +68,26 @@ node "$pluginRoot/scripts/report.mjs" <runId> [--issue VCST-NNNN | --sprint NN-N
 - `report.html` (the k6 dashboard export) is attached once, when the run has one.
 - Publishing goes only through `node "$VC_RUN" loadtest-publish …` (the Jira host is the profile's
   `tracker.baseUrl`; the token comes from vc-secrets). Never post with another Jira tool, never paste the token.
-- After publishing, the run folder's JSON files go to the `loadtest-history` branch with one commit + push
-  (`lib/history.mjs`). `main` is not touched, no PR is needed. A push failure keeps the local commit; the next
-  report retries it.
+- The sprint folder `K6_Platform/load-tests/reports/<NN-NN>/` — `run.json`, `summary.json`, `stand.json`,
+  `signatures.json`, `verdict.json` (with `runId`, `headSha`, `params`, `plateauMs`), `decisions.json`, `report.md`
+  (the first page; also the body of the Jira comment) and `report.html` (the whole report, built deterministically
+  from the folder, the earlier folders and `reports/epochs.json`) — is committed on `loadtest/sprint-<NN-NN>` and
+  pushed (`lib/history.mjs`). That push is what the harness's `loadtest-gate` judges and merges: PASS / DEGRADED /
+  FAIL merge, INCONCLUSIVE does not. A push failure keeps the local commit; the next report retries it.
+- `report.html` (the k6 dashboard export) and the sprint's `report-page.html` are attached once.
 
-Report back: the verdict, the issue key, `created` or `updated`, and the history commit. When the printed JSON has a
+Report back: the verdict, the issue key, `created` or `updated` (or "not published" and why), and the sprint commit.
+
+## `--blocked --sprint <NN-NN>` — a sprint with no run
+
+```bash
+node "$pluginRoot/scripts/report.mjs" --blocked --sprint <NN-NN>
+```
+
+When `/loadtest-script` ended `blocked-product` or `blocked-debug`, there is no official run. This writes the sprint
+folder's `report.md` and `report.html` from the journal — BLOCKED, why, the stopping findings, the debug attempts —
+commits and pushes them on the sprint branch, and publishes the comment. The gate does not merge a sprint with no
+verdict: the branch stays as the record. When the printed JSON has a
 `handoff` line (DEGRADED or FAIL with vc-perf installed), relay it as one line — it is a suggestion for
 `/perf-loop`; never run it from here.
 
@@ -87,12 +103,13 @@ restarts and CPU from App Insights are not in the MVP either.
 ## `--pin <runId>` — the line's baseline
 
 ```bash
-node "$pluginRoot/scripts/report.mjs" --pin <runId>   # never with --dry-run: a pin commits and pushes
-node "$pluginRoot/scripts/report.mjs" <runId> --no-publish   # judge + write the history, post nothing (a smoke)
+node "$pluginRoot/scripts/report.mjs" --pin <runId>   # writes reports/pins.json in the working tree, nothing else
+node "$pluginRoot/scripts/report.mjs" <runId> --no-publish   # judge + write the sprint folder, post nothing
 ```
 
-Only on a person's explicit decision ("pin this run as the baseline"). It writes `pin.json` into the run's line on the
-history branch and pushes. Without a pin the base is the line's first clean run. Thresholds are not recomputed by a
+Only on a person's explicit decision ("pin this run as the baseline"). It writes `reports/pins.json` locally and is
+refused on a sprint branch (D-024): a person's PR to main carries it. Without a pin the base is the line's first
+clean run. Thresholds are not recomputed by a
 pin — they live in `model.json` and change only through a harness PR.
 
 ## `migrate-legacy` — the ES history (once)
@@ -101,13 +118,15 @@ pin — they live in `model.json` and change only through a harness PR.
 node "$pluginRoot/scripts/migrate-legacy.mjs" --dry-run            # dispatch the export, download, show what would be written
 node "$pluginRoot/scripts/migrate-legacy.mjs"                      # … and write it into the history
 node "$pluginRoot/scripts/migrate-legacy.mjs" --from <export dir>  # an export already downloaded (offline)
+node "$pluginRoot/scripts/migrate-legacy.mjs" --from-history-branch [--dry-run]  # the old loadtest-history branch
 ```
 
 Dispatches the harness's pinned es-export workflow (`loadtest-dispatch export-es`), finds it by run-name
-`es-export <id>`, downloads the artifact into `test-results/es-export-<id>/` and lays it out: sprint runs into
-`legacy-sprint-closed`, PR builds into `legacy-pr-builds`, debug indices into `legacy-debug`; a run without
+`es-export <id>`, downloads the artifact into `test-results/es-export-<id>/` and lays it out under
+`K6_Platform/load-tests/reports/legacy/<run>/` (lines `legacy-sprint-closed`, `legacy-pr-builds`, `legacy-debug`); a run without
 statistics (interrupted) is skipped and listed. The signatures are computed from the ES error documents; the raw
-error texts never reach the history. Show the person the counts and the skipped runs before the real write.
+error texts never reach the history. It runs no git (D-026) and is refused on a sprint branch: the files wait in the
+working tree for a person's PR to main, after which the old `loadtest-history` branch is deleted by a person.
 The legacy reference cases (`scripts/reference-check.mjs report`, items 2a and 7) run on synthetic ES documents
 until the acceptance re-run on the real ES export.
 

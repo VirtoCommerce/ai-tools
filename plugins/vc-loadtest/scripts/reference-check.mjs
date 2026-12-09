@@ -7,13 +7,13 @@
 // collects and prints them — it re-implements nothing. An operator re-runs it after editing the error-class table,
 // the verdict code or the stand rules, to re-prove the judge. Exit 1 on any mismatch.
 //
-//   node scripts/reference-check.mjs [--json] [area…]      (areas: run, report, stand, script)
+//   node scripts/reference-check.mjs [--json] [area…]      (areas: run, report, stand, script, cycle)
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const AREAS = ["run", "report", "stand", "script"];
+const AREAS = ["run", "report", "stand", "script", "cycle"];
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const wanted = args.filter((a) => !a.startsWith("--"));

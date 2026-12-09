@@ -1,20 +1,23 @@
 #!/usr/bin/env node
 // scripts/script-check.mjs — the /loadtest-script CLI (spec §4.1, MVP steps 2, 3, 4, 6). Run from the harness clone.
 //
-//   smoke-main [--sprint NN-NN] [--once] [--fresh]  a smoke of main with --dump-requests: the script side (opens a check)
-//   walk-plan [--group <G>]                per group: the steps and request classes to walk, the lane, the account
-//   compare [--har-dir <d>] [--dump-log <f>]  script vs walk → test-results/<checkId>/compare.json
+//   smoke-script --sprint NN-NN [--once] [--fresh]  a smoke of the sprint branch's head with --dump-requests: the
+//                                          script side (opens a check; smoke-main is the old name)
+//   walk-plan [--group <G>]                per group: the steps and request classes to walk (twice), the lane, the account
+//   mark --group <G> --walk <N> --step <s> [--missing]  the user action that starts now in walk N (before each step)
+//   triage [--har-dir <d>] [--dump-log <f>]  two walks vs the script → triage.json, compare.json (followed only),
+//                                          reports/<NN-NN>/decisions.json, reports/epochs.json
+//   compare [--har-dir <d>] [--dump-log <f>]  script vs walk only (no journal) → compare.json — diagnostic
 //   schema                                 the script's documents vs the stand's introspection → schema.json
-//   fix [--sprint NN-NN] [--commit-only] [--message <m>] [--person-approved] [--fresh]
-//                                          mechanical changes → loadtest/script-<sprint>, pushed
-//   gate [--resume] [--once] [--person-approved]               the debug run → PR → "waiting for PR #N"; --resume checks the merge
-//   verify-main                            refuse when main's graphql/ + requests/ differ from what was merged
+//   fix [--commit-only] [--message <m>]    followed changes → loadtest/sprint-<NN-NN>, journaled, pushed
+//   gate [--once]                          the debug smoke loop (≤ 3): passed | needs-fix | blocked-debug | blocked-product
 //
 // Every verb prints one JSON report (core.emit); a Stop becomes { status: "stopped" } and its exit code.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readLoadtestProfile, readState, Stop, updateState, writeJson } from "./lib/core.mjs";
-import { assertSmokeProfile, checkMainMatchesMerge, defaultGateDeps, lsTreeArgs, runGate, runMainSmoke } from "./script-check/debug-gate.mjs";
+import { assertSmokeProfile, defaultGateDeps, runGate, runScriptSmoke } from "./script-check/debug-gate.mjs";
+import { markStep, runTriage } from "./script-check/cycle.mjs";
 import { compareScriptToWalk } from "./script-check/diff.mjs";
 import { parseDumpLog, readScriptDocuments } from "./script-check/dump.mjs";
 import { runFix } from "./script-check/fix.mjs";
@@ -25,7 +28,7 @@ const LANE = "playwright-chrome";
 
 function check(root) {
   const s = readState(root).script;
-  if (!s || !s.checkId) throw new Stop("no script check is open — run `script-check.mjs smoke-main` first", 2);
+  if (!s || !s.checkId) throw new Stop("no script check is open — run `script-check.mjs smoke-script --sprint NN-NN` first", 2);
   return s;
 }
 const checkDir = (root, s) => join(harness.runs(root), s.checkId);
@@ -91,9 +94,9 @@ async function walkPlan(root, flags) {
 function compare(root, flags) {
   const s = check(root);
   const harDir = resolve(root, flags.harDir || join("test-results", s.checkId, "har"));
-  const dumpLog = resolve(root, flags.dumpLog || (s.mainSmoke && s.mainSmoke.log) || "");
+  const dumpLog = resolve(root, flags.dumpLog || (s.scriptSmoke && s.scriptSmoke.log) || "");
   if (!existsSync(harDir)) throw new Stop(`${harDir} does not exist — walk the groups first (walk-plan)`, 2);
-  if (!flags.dumpLog && !(s.mainSmoke && s.mainSmoke.log)) throw new Stop("no smoke log — run smoke-main first, or pass --dump-log", 2);
+  if (!flags.dumpLog && !(s.scriptSmoke && s.scriptSmoke.log)) throw new Stop("no smoke log — run smoke-script first, or pass --dump-log", 2);
   if (!existsSync(dumpLog)) throw new Stop(`${dumpLog} does not exist`, 2);
   assertSmokeProfile(readJson(harness.model(root))); // calls are paired by per-VU order: exact only at 1 VU × 1 iteration
   const walk = {};
@@ -142,42 +145,65 @@ async function schema(root) {
 function fix(root, flags) {
   const s = check(root);
   const sprint = flags.sprint || s.sprint;
-  if (!sprint) throw new Stop("fix needs --sprint NN-NN (the branch is loadtest/script-<sprint>)", 3);
+  if (!sprint) throw new Stop("fix needs --sprint NN-NN (the branch is loadtest/sprint-<NN-NN>)", 3);
   const compareFile = join(checkDir(root, s), "compare.json");
   const cmp = flags.commitOnly ? null : readJson(compareFile);
-  return { ...runFix({ sprint, compare: cmp, commitOnly: !!flags.commitOnly, message: flags.message || null, personApproved: !!flags.personApproved, fresh: !!flags.fresh, root }) };
+  if (!flags.commitOnly && !cmp) throw new Stop(`no ${compareFile} — run triage first`, 2);
+  return { ...runFix({ sprint, compare: cmp, commitOnly: !!flags.commitOnly, message: flags.message || null, root }) };
 }
 
-function verifyMain(root) {
-  const s = readState(root).script || {};
-  if (!s.mergeCommit) throw new Stop("no merged script PR is recorded — nothing to verify (no change, or gate --resume not run)", 2);
-  const deps = defaultGateDeps(root);
-  const f = deps.vcRun(["git-gh", "fetch", "origin", "main"]);
-  if (f.code !== 0) throw new Stop("git-gh fetch origin main failed");
-  const a = deps.git(lsTreeArgs(s.mergeCommit));
-  const b = deps.git(lsTreeArgs("origin/main"));
-  if (a.code !== 0 || b.code !== 0) throw new Stop(`git ls-tree failed: ${(a.stderr || b.stderr).trim()}`);
-  const refusal = checkMainMatchesMerge(a.stdout, b.stdout);
-  if (refusal) throw new Stop(refusal, 3);
-  return { status: "ok", message: `main's graphql/ and requests/ are what PR #${s.pr && s.pr.number} merged (${s.mergeCommit.slice(0, 8)})` };
+async function doTriage(root, flags) {
+  const s = check(root);
+  if (!s.sprint) throw new Stop("the open check has no sprint — run smoke-script --sprint NN-NN", 2);
+  const { model } = await loadModel(root);
+  const harDir = resolve(root, flags.harDir || join("test-results", s.checkId, "har"));
+  const dumpLog = resolve(root, flags.dumpLog || (s.scriptSmoke && s.scriptSmoke.log) || "");
+  if (!existsSync(dumpLog)) throw new Stop(`no smoke log at ${dumpLog} — run smoke-script first, or pass --dump-log`, 2);
+  let introspection = null;
+  try { introspection = await fetchIntrospection(model.environment && model.environment.storefrontUrl); } catch (e) { introspection = { skipped: true, note: `introspection failed: ${e.message}` }; }
+  const r = runTriage({ root, checkId: s.checkId, sprint: s.sprint, model, harDir, dumpLogText: readFileSync(dumpLog, "utf8"), introspection });
+  updateState((st) => {
+    st.script.phase = r.triage.stops ? "blocked-product" : r.compare.summary.change === "none" ? "no-change" : "triaged";
+    st.script.change = r.compare.summary;
+  }, root);
+  const d = r.decisions;
+  return {
+    status: r.triage.stops ? "blocked-product" : "ok",
+    files: r.files,
+    summary: d.summary,
+    independence: d.independence,
+    stopping: d.entries.filter((e) => e.bin === "finding" && e.stopsJourney).map((e) => `${e.id} ${e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}: ${e.message}`),
+    follow: d.entries.filter((e) => e.bin === "follow").map((e) => `${e.id} ${e.kind || e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}`),
+    findings: d.entries.filter((e) => e.bin === "finding" && !e.stopsJourney).map((e) => `${e.id} ${e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}`),
+    newEpochs: r.epochs.map((e) => `${e.action}: ${e.reason}`),
+    next: r.triage.stops ? "no run: a stopping finding — /loadtest-report writes the blocked report (spec §4.1a)" : r.compare.summary.change === "none" ? "nothing to follow — fix pushes the journal, then gate" : "fix, then gate",
+  };
 }
 
 cli(async () => {
   const [verb, ...rest] = process.argv.slice(2);
-  const flags = parseFlags(rest, { bool: ["once", "fresh", "resume", "commit-only", "person-approved"] });
+  const flags = parseFlags(rest, { bool: ["once", "fresh", "commit-only", "missing"] });
   const root = outputRoot();
   switch (verb) {
     case "walk-plan": return emit(await walkPlan(root, flags));
-    case "smoke-main": return emit(await runMainSmoke({ once: !!flags.once, fresh: !!flags.fresh, sprint: flags.sprint || null, deps: defaultGateDeps(root) }));
+    case "smoke-main":
+    case "smoke-script": return emit(await runScriptSmoke({ once: !!flags.once, fresh: !!flags.fresh, sprint: flags.sprint || null, deps: defaultGateDeps(root) }));
+    case "mark": {
+      const s = check(root);
+      return emit(markStep(resolve(root, flags.harDir || join("test-results", s.checkId, "har")), { group: flags.group, walk: Number(flags.walk), step: flags.step, missing: !!flags.missing }));
+    }
+    case "triage": {
+      const r = await doTriage(root, flags);
+      return emit(r, r.status === "blocked-product" ? 1 : 0);
+    }
     case "compare": return emit(compare(root, flags));
     case "schema": return emit(await schema(root));
     case "fix": return emit(fix(root, flags));
     case "gate": {
-      const r = await runGate({ resume: !!flags.resume, once: !!flags.once, personApproved: !!flags.personApproved, deps: defaultGateDeps(root) });
-      return emit(r, r.status === "handoff" || r.status === "ask-a-person" ? 1 : 0);
+      const r = await runGate({ once: !!flags.once, deps: defaultGateDeps(root) });
+      return emit(r, ["blocked-debug", "blocked-product"].includes(r.status) ? 1 : 0);
     }
-    case "verify-main": return emit(verifyMain(root));
     default:
-      throw new Stop(`unknown verb ${JSON.stringify(verb)} — smoke-main | walk-plan | compare | schema | fix | gate | verify-main`, 3);
+      throw new Stop(`unknown verb ${JSON.stringify(verb)} — smoke-script | walk-plan | mark | triage | compare | schema | fix | gate`, 3);
   }
 });

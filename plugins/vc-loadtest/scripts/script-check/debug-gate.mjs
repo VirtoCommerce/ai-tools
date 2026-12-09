@@ -1,10 +1,13 @@
-// scripts/script-check/debug-gate.mjs — the debug run that gates the script PR (spec §4.1 step 6, §3, §11a item 5).
+// scripts/script-check/debug-gate.mjs — the debug loop on the sprint branch (spec §3a, §4.1a, §11a items 1 and 5).
 //
-// A state machine persisted in .vc-loadtest/state.json under `script` (core.updateState), so a dropped session
-// resumes where it stopped and a CI run already going is waited for again, never re-dispatched:
+// No PR and no person: the sprint branch `loadtest/sprint-<NN-NN>` is debugged with smokes, and a passed smoke lets
+// the chain go on at that sha (the official run is dispatched on the branch at passedSha; the harness's
+// loadtest-gate merges the branch after the run). A state machine persisted in .vc-loadtest/state.json under
+// `script` (core.updateState), so a dropped session resumes where it stopped and a CI run already going is waited
+// for again, never re-dispatched:
 //
 //   fixed ─► attempt n (n ≤ 3):  schema-validate the changed documents (schema.mjs)
-//                                 → dispatch a smoke on the fix branch AT the pushed sha:
+//                                 → dispatch a smoke on the sprint branch AT the pushed sha:
 //                                   loadtest-dispatch run --profile smoke --ref <branch> --sha <sha> --dump-requests --run-id <id>
 //                                 → find the run by its run-name `loadtest <id>` (gh run list); a run whose
 //                                   head_sha ≠ the checked sha is DISCARDED (spec §3): it does not count toward
@@ -12,14 +15,16 @@
 //                                 → poll `gh run view <id> --json status,conclusion,headSha,url` every 5 min
 //                                   (`--once`: one poll, then return)
 //                                 → download the artifact (run.json, summary.json) and the job log
-//                                 → judge (judgeDebugRun) ─► PASS ─► PR body ─► gh pr create ─► waiting-for-pr
-//                                                                    (a failed PR step is retried, never a failed attempt)
-//                                                         └► FAIL ─► debugging (the agent fixes the branch:
-//                                                                     fix --commit-only, then gate again)
-//                                                                     after the 3rd failure ─► handoff
-//   waiting-for-pr ─► --resume: gh pr view N --json state,mergedAt,mergeCommit
-//                               MERGED ─► merged (the chain goes on with /loadtest-stand)
-//                               CLOSED ─► pr-closed (a person decides whether to run on the old script)
+//                                 → judge (judgeDebugRun) ─► PASS ─► passed (passedSha; the chain goes on)
+//                                                         └► FAIL on an operation the triage already holds a
+//                                                            FINDING for ─► blocked-product (the product, not the
+//                                                            script: no further attempt, the report says why)
+//                                                         └► FAIL ─► debugging (the agent fixes the MECHANICS of
+//                                                                     the branch: fix --commit-only, then gate again;
+//                                                                     never a threshold, a check() or a retry)
+//                                                                     after the 3rd failure ─► blocked-debug (no run)
+// Every attempt is written into reports/<NN-NN>/decisions.json `debug.attempts` and the outcome into `outcome`; on
+// pass, every followed change still applied:null is journaled applied:false ("not wired before the run", D-019).
 //
 // PASS (spec §4.1 step 6.4): every group finished its pass, no error of the "product" or "script" class, and
 // every changed operation was called and returned data without GraphQL errors. Environment-data (and network)
@@ -46,7 +51,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { harness, harnessBaseRef, newRunId, outputRoot, pluginRoot, readJson, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
-import { checkBranchDiff } from "../lib/branch-rules.mjs";
+import { checkBranchDiff, sprintBranch, SPRINT_RE } from "../lib/branch-rules.mjs";
+import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { parseDumpLog, parseErrorLines } from "./dump.mjs";
 import { opsOfFiles } from "./fix.mjs";
 import { fetchIntrospection, validateDocuments } from "./schema.mjs";
@@ -59,7 +65,6 @@ export const RUN_WAIT_MS = 90 * 60 * 1000;
 export const FIND_WAIT_MS = 15 * 60 * 1000;
 /** Discarded runs (the branch moved under them) tolerated per check before a person looks. */
 export const MAX_DISCARDS = 2;
-export const SCRIPT_TREE_PATHS = Object.freeze(["K6_Platform/load-tests/graphql", "K6_Platform/load-tests/requests"]);
 
 // ── error classes ──
 
@@ -276,78 +281,26 @@ export function judgeDebugRun({ log, summary, run, model, changedOps = [], class
 
 // ── texts ──
 
-const fmtBytes = (b) => (b === null || b === undefined ? "n/a¹" : b < 1024 ? `${b} B` : `${(b / 1024).toFixed(1)} kB`);
-
-export function buildPrBody({ sprint, branch, sha, attempt, judge, schema, notApplied = [], notes = [] }) {
-  const changed = judge.operations.filter((o) => o.changed);
-  const rows = judge.operations.map((o) => `| ${o.changed ? `**${o.op}**` : o.op} | ${o.changed ? "yes" : ""} | ${o.calls} | ${o.status} | ${o.errors} | ${fmtBytes(o.responseSize)} | ${o.schema} |`);
-  const schemaLine = !schema ? "not run" : schema.skipped ? `skipped — ${schema.note}` : schema.valid ? `all ${schema.documents.length} changed document(s) valid against the stand's introspection${schema.documents.some((d) => d.deprecated.length) ? " (deprecations: " + schema.documents.flatMap((d) => d.deprecated).join("; ") + ")" : ""}` : `INVALID: ${schema.documents.filter((d) => !d.valid).map((d) => `${d.op}: ${d.errors.join("; ")}`).join(" | ")}`;
-  return [
-    `## loadtest-script ${sprint}: the script brought up to date with the storefront`,
-    "",
-    `The browser walk of the VU groups found mechanical differences between the script and what the storefront sends; this branch fixes them. Changed operations: ${changed.map((o) => `\`${o.op}\``).join(", ") || "none"}.`,
-    "",
-    "### Debug run (smoke on this branch, before review)",
-    "",
-    `- CI run: ${attempt.url || "(no link)"} — attempt ${attempt.n} of ${MAX_ATTEMPTS}, run id \`${attempt.runId}\``,
-    `- Branch \`${branch}\` at \`${sha}\` (the run's head_sha matched the checked sha)`,
-    `- Result: PASS — every group finished its pass; no product or script error; every changed operation returned data without GraphQL errors`,
-    `- Errors by class: ${Object.entries(judge.errors.byClass).map(([k, v]) => `${k} ${v}`).join(", ") || "none"} (environment-data errors do not block: the stand is prepared right before the sprint run)`,
-    `- Error classes from: ${judge.classesSource}${judge.classesNote ? ` (${judge.classesNote})` : ""}`,
-    `- Schema validation: ${schemaLine}`,
-    "",
-    "| Operation | Changed | Calls | Status | Errors | Response size | Schema |",
-    "|---|---|---|---|---|---|---|",
-    ...rows,
-    "",
-    ...(judge.operations.some((o) => o.responseSize === null) ? ["¹ No LOADTEST_RESP answer in the smoke log for this operation (an older harness, or not called)."] : []),
-    ...(notApplied.length ? ["", "### Not changed here — needs a person", "", ...notApplied.map((n) => `- \`${n.op}\` (${n.kind}): ${n.reason}`)] : []),
-    ...(notes.length ? ["", "### Notes from the comparison (not changed)", "", ...notes.map((n) => `- ${n}`)] : []),
-    "",
-    "The sprint's official run waits for this PR's merge and runs from `main` (spec §3).",
-    "",
-    "Opened by `/loadtest-script` (vc-loadtest).",
-    "",
-  ].join("\n");
-}
-
-export function buildHandoff({ sprint, branch, attempts, notApplied = [] }) {
+/** The blocked report of the debug loop (test-results/<checkId>/blocked.md; the sprint report carries it too). */
+export function buildBlocked({ sprint, branch, attempts, outcome, notApplied = [], findings = [] }) {
   const last = attempts[attempts.length - 1] || {};
+  const why = outcome === "blocked-product"
+    ? "the smoke failed on an operation the triage already holds a finding for — the storefront, not the script, stops the journey; the script is never adapted to it (spec §3a)"
+    : `the debug smoke did not pass in ${MAX_ATTEMPTS} attempts — no official run is made on a script that does not walk the journey`;
   return [
-    `# loadtest-script ${sprint}: the debug run did not pass — handed to a person`,
+    `# loadtest ${sprint}: ${outcome} — no official run`,
     "",
-    `No PR was opened. The fix is on branch \`${branch}\` (last pushed sha \`${last.sha || "?"}\`).`,
-    `Last debug run: ${last.url || "(none)"} (run id \`${last.runId || "-"}\`).`,
+    `Why: ${why}.`,
+    `Branch \`${branch}\` (last pushed sha \`${last.sha || "?"}\`); last smoke: ${last.url || "(none)"} (run id \`${last.runId || "-"}\`).`,
     "",
-    "## What was tried",
+    "## Attempts",
     "",
     ...attempts.map((a) => `- attempt ${a.n} at \`${a.sha}\`: ${a.result}${a.url ? ` — ${a.url}` : ""}\n${(a.reasons || []).map((r) => `  - ${r}`).join("\n")}`),
-    ...(notApplied.length ? ["", "## Left for a person by the fix", "", ...notApplied.map((n) => `- \`${n.op}\` (${n.kind}): ${n.reason}`)] : []),
-    "",
-    "## Next",
-    "",
-    "Fix the branch by hand (only K6_Platform/load-tests/graphql/ and requests/), then open the PR yourself, or decide to run the sprint on the current script.",
+    ...(findings.length ? ["", "## Findings on the failing operations", "", ...findings.map((f) => `- ${f.id} ${f.detector} ${f.op || ""}: ${f.message}`)] : []),
+    ...(notApplied.length ? ["", "## Followed changes not applied", "", ...notApplied.map((n) => `- \`${n.op}\` (${n.kind}): ${n.reason}`)] : []),
     "",
   ].join("\n");
 }
-
-/**
- * Pure: may an official run start? The graphql/ and requests/ trees of main's head must equal those of the
- * merged PR's merge commit (spec §3: the plugin refuses a run whose graphql/ and requests/ differ from what was
- * merged). Inputs: `git ls-tree -r <commit> -- <SCRIPT_TREE_PATHS>` output for each.
- * @returns {null | string}  null when they match, else the refusal
- */
-export function checkMainMatchesMerge(mergedLsTree, mainLsTree) {
-  const parse = (t) => new Map(String(t || "").split("\n").filter(Boolean).map((l) => {
-    const m = /^\d+\s+\w+\s+([0-9a-f]+)\t(.+)$/.exec(l);
-    return m ? [m[2], m[1]] : [l, l];
-  }));
-  const a = parse(mergedLsTree);
-  const b = parse(mainLsTree);
-  const diff = [...new Set([...a.keys(), ...b.keys()])].filter((p) => a.get(p) !== b.get(p)).sort();
-  return diff.length ? `main's script differs from the merged PR in ${diff.slice(0, 10).join(", ")}${diff.length > 10 ? ` and ${diff.length - 10} more` : ""} — re-run /loadtest-script before an official run (spec §3)` : null;
-}
-export const lsTreeArgs = (commit) => ["ls-tree", "-r", commit, "--", ...SCRIPT_TREE_PATHS];
 
 // ── the machine ──
 
@@ -446,15 +399,15 @@ function changedDocs(deps, changedOps, sha) {
  * After a discard the branch moved: fetch it, and recompute what it changes since its merge-base with origin/main at
  * the new head — changedOps for the judge and the schema check, the branch rules for safety. A failure is a stop.
  */
-export function recomputeAt(deps, branch, head) {
+export function recomputeAt(deps, branch, head, sprint = null) {
   const f = deps.vcRun(["git-gh", "fetch", "origin", branch]);
   if (f.code !== 0) throw new Stop(`the branch moved to ${head}, and git-gh fetch origin ${branch} failed — fetch it and run gate again`);
   const fb = deps.vcRun(["git-gh", "fetch", "origin", harnessBaseRef(deps.root)]);
   const base = fb.code === 0 ? deps.git(["merge-base", "FETCH_HEAD", head]) : fb;
   const diff = base.code === 0 ? deps.git(["diff", "--name-only", base.stdout.trim(), head]) : base;
-  if (diff.code !== 0) throw new Stop(`the branch moved to ${head} and its diff could not be read (${(diff.stderr || "").trim()}) — ask a person whether to go on`, 3);
+  if (diff.code !== 0) throw new Stop(`the branch moved to ${head} and its diff could not be read (${(diff.stderr || "").trim()}) — the debug gate stops here`, 3);
   const names = diff.stdout.split("\n").filter(Boolean);
-  const refusal = checkBranchDiff(names);
+  const refusal = checkBranchDiff(names, sprint);
   if (refusal) throw new Stop(`the branch moved to ${head}: ${refusal}`, 3);
   return opsOfFiles(names);
 }
@@ -478,6 +431,16 @@ async function startAttempt(deps, s) {
   return { n, ...dispatchSmoke(deps, { ref: s.branch, sha: s.sha }), schema };
 }
 
+/** The sprint's journal (reports/<NN-NN>/decisions.json in the harness clone), or null. */
+const journalOf = (deps, s) => (s && s.sprint ? readDecisions(harness.loadTests(deps.root), s.sprint) : null);
+function saveJournal(deps, s, mutate) {
+  const d = journalOf(deps, s);
+  if (!d) return null;
+  mutate(d);
+  return writeDecisions(harness.loadTests(deps.root), s.sprint, d);
+}
+const attemptRecord = (a) => ({ n: a.n, sha: a.sha, runId: a.runId || null, url: a.url || null, result: a.result || "running", reasons: a.reasons || [], at: a.at || null });
+
 function judgeAttempt(deps, s, att) {
   if (att.notFound) return { result: "fail", reasons: [`the dispatched run "loadtest ${att.runId}" never appeared in gh run list`] };
   if (att.discarded) return { result: "discarded", reasons: [`discarded: the run's head_sha ${att.headSha} is not the checked ${att.sha} (spec §3)`] };
@@ -491,89 +454,69 @@ function judgeAttempt(deps, s, att) {
     classes: deps.classes(),
     schema: att.schema,
   });
-  return { result: judge.pass ? "pass" : "fail", reasons: judge.reasons, judge };
+  if (judge.pass) return { result: "pass", reasons: [], judge };
+  // A failure on an operation the walk already found broken is the product's: the script is not adapted to it.
+  const failing = new Set(judge.operations.filter((o) => o.errors || o.badAnswers).map((o) => baseOp(o.op)));
+  const d = journalOf(deps, s);
+  const findings = ((d && d.entries) || []).filter((e) => e.bin === "finding" && e.op && failing.has(baseOp(e.op)));
+  if (findings.length) return { result: "blocked-product", reasons: [...judge.reasons, `the failing operation(s) ${[...new Set(findings.map((f) => f.op))].join(", ")} carry finding(s) ${findings.map((f) => f.id).join(", ")}`], judge, findings: findings.map((f) => f.id) };
+  return { result: "fail", reasons: judge.reasons, judge };
 }
 
-function openPr(deps, s, att) {
-  const body = buildPrBody({ sprint: s.sprint, branch: s.branch, sha: att.sha, attempt: att, judge: att.judge, schema: att.schema, notApplied: s.notApplied || [], notes: s.compareNotes || [] });
-  const bodyRel = `test-results/${att.runId}/pr.md`;
-  deps.writeFile(join(deps.root, bodyRel), body);
-  const existing = bridgeJson(deps, ["gh", "pr", "list", "-R", att.repo, "--head", s.branch, "--state", "open", "--json", "number,url"], "gh pr list") || [];
-  if (existing.length) return { number: existing[0].number, url: existing[0].url, body: bodyRel, reused: true };
-  const title = `loadtest-script ${s.sprint}: ${(s.changedOps || []).length} operation(s) brought up to date (debug run passed)`;
-  const r = deps.vcRun(["gh", "pr", "create", "-R", att.repo, "--head", s.branch, "--base", harnessBaseRef(deps.root), "--title", title, "--body-file", bodyRel]);
-  if (r.code !== 0) throw new Stop(`gh pr create failed: ${(r.stderr || "").trim().split("\n").pop()}`);
-  const url = (r.stdout.match(/https:\/\/\S+\/pull\/\d+/) || [""])[0];
-  const number = Number((url.match(/\/pull\/(\d+)/) || [])[1]);
-  if (!number) throw new Stop(`gh pr create printed no PR link: ${r.stdout.trim().slice(0, 200)}`);
-  return { number, url, body: bodyRel };
+/** blocked-debug / blocked-product: the report, the journal's outcome, the phase. No run follows. */
+function block(deps, s, outcome) {
+  const rel = `test-results/${s.checkId || `script-${s.sprint}`}/blocked.md`;
+  const d = journalOf(deps, s);
+  const ids = new Set(((s.attempts || []).at(-1) || {}).findings || []);
+  const findings = ((d && d.entries) || []).filter((e) => ids.has(e.id));
+  deps.writeFile(join(deps.root, rel), buildBlocked({ sprint: s.sprint, branch: s.branch, attempts: s.attempts || [], outcome, notApplied: s.notApplied || [], findings }));
+  saveJournal(deps, s, (j) => { j.outcome = outcome; j.debug = { ...(j.debug || {}), attempts: (s.attempts || []).map(attemptRecord), blocked: rel }; });
+  return saveScript(deps, (x) => { x.phase = outcome; x.blocked = rel; });
 }
 
-function handoff(deps, s) {
-  const rel = `test-results/${s.checkId || `script-${s.sprint}`}/handoff.md`;
-  deps.writeFile(join(deps.root, rel), buildHandoff({ sprint: s.sprint, branch: s.branch, attempts: s.attempts, notApplied: s.notApplied || [] }));
-  return saveScript(deps, (x) => { x.phase = "handoff"; x.handoff = rel; });
-}
+const summaryOf = (s, extra = {}) => ({ phase: s.phase, branch: s.branch, sha: s.sha, passedSha: s.passedSha || null, attempts: (s.attempts || []).map(attemptRecord), blocked: s.blocked || null, ...extra });
 
-const summaryOf = (s, extra = {}) => ({ phase: s.phase, branch: s.branch, sha: s.sha, attempts: (s.attempts || []).map((a) => ({ n: a.n, sha: a.sha, runId: a.runId, url: a.url, result: a.result || "running", reasons: a.reasons })), pr: s.pr || null, handoff: s.handoff || null, ...extra });
-
-/** --resume: where does the PR stand? */
-export function resumePr(deps) {
-  const s = scriptOf(deps);
-  if (!s || !s.pr) throw new Stop("no script PR is recorded in .vc-loadtest/state.json — nothing to resume", 2);
-  const v = bridgeJson(deps, ["gh", "pr", "view", String(s.pr.number), "-R", s.pr.repo, "--json", "state,mergedAt,mergeCommit"], "gh pr view") || {};
-  if (v.state === "MERGED") {
-    const x = saveScript(deps, (y) => { y.phase = "merged"; y.mergedAt = v.mergedAt; y.mergeCommit = v.mergeCommit && v.mergeCommit.oid; });
-    return { status: "merged", next: "/loadtest-stand", mergeCommit: x.mergeCommit, prNumber: s.pr.number, message: `PR #${s.pr.number} is merged — the chain goes on from main`, afterMerge: ["git checkout main", 'node "$VC_RUN" git-gh fetch origin main', "git merge --ff-only origin/main"], ...summaryOf(x) };
-  }
-  if (v.state === "CLOSED") {
-    const x = saveScript(deps, (y) => { y.phase = "pr-closed"; });
-    return { status: "ask-a-person", message: `PR #${s.pr.number} was closed without a merge — ask the person whether to run the sprint on the current script`, ...summaryOf(x) };
-  }
-  return { status: "waiting-for-pr", message: `waiting for PR #${s.pr.number} (${s.pr.url}) to be merged`, ...summaryOf(s) };
-}
-
-/** A passed attempt → its PR (created, or the open one reused) → waiting-for-pr. Retried when the PR step failed. */
+/** A passed attempt → passed at its sha; every follow still applied:null is journaled applied:false (D-019). */
 function finishPass(deps, s, att) {
-  // A non-mechanical change opens a PR only after a person said yes (fix --person-approved / gate --person-approved).
-  if (s.change && s.change.change === "needs-a-person" && !s.personApproved) {
-    throw new Stop("the comparison has needs-a-person differences and no person approved opening the PR — ask them, then run gate --person-approved", 3);
-  }
-  const pr = openPr(deps, s, att);
-  const x = saveScript(deps, (y) => { y.phase = "waiting-for-pr"; y.pr = { ...pr, repo: att.repo }; y.waitingFor = `PR #${pr.number}`; });
-  return { status: "waiting-for-pr", message: `debug run passed; PR #${pr.number} opened (${pr.url}) — the chain waits for its merge`, ...summaryOf(x) };
+  saveJournal(deps, s, (j) => {
+    for (const e of j.entries || []) if (e.bin === "follow" && e.applied === null) { e.applied = false; e.change = { reason: "not wired on the branch before the debug smoke passed — the run measures the script without it (D-019)" }; }
+    j.outcome = "ready-for-run";
+    j.debug = { ...(j.debug || {}), attempts: (s.attempts || []).map(attemptRecord), passedSha: att.sha };
+  });
+  const x = saveScript(deps, (y) => { y.phase = "passed"; y.passedSha = att.sha; y.passedAt = deps.now().toISOString(); });
+  return { status: "passed", next: "/loadtest-stand", message: `debug smoke passed at ${att.sha} — the chain goes on; the official run is dispatched on ${s.branch} at this sha`, ...summaryOf(x) };
 }
 
 /**
- * `gate`: advance the debug-gate machine as far as it can go. `once` = at most one poll of a running run.
+ * `gate`: advance the debug machine as far as it can go. `once` = at most one poll of a running run.
  * A discarded attempt (head_sha ≠ the checked sha) does not count toward the three: the next one dispatches at the
- * branch's current head (at most MAX_DISCARDS times per check). A passed attempt whose PR step failed retries the PR.
+ * branch's current head (at most MAX_DISCARDS times per check).
  */
-export async function runGate({ resume = false, once = false, personApproved = false, deps = defaultGateDeps() } = {}) {
-  if (resume) return resumePr(deps);
-  if (personApproved) saveScript(deps, (x) => { x.personApproved = true; x.personApprovedAt = deps.now().toISOString(); });
+export async function runGate({ once = false, deps = defaultGateDeps() } = {}) {
   for (;;) {
     let s = scriptOf(deps);
-    if (!s || !s.branch || !s.sha) throw new Stop("no fix branch is recorded — run `script-check.mjs fix` first", 2);
-    if (s.phase === "waiting-for-pr") return { status: "waiting-for-pr", message: `waiting for PR #${s.pr.number} — run gate --resume after the review`, ...summaryOf(s) };
-    if (["handoff", "merged", "pr-closed"].includes(s.phase)) return { status: s.phase, ...summaryOf(s) };
+    if (!s || !s.branch || !s.sha) throw new Stop("no sprint branch is recorded — run `script-check.mjs fix` first", 2);
+    if (s.phase === "passed") return { status: "passed", next: "/loadtest-stand", ...summaryOf(s) };
+    if (["blocked-debug", "blocked-product"].includes(s.phase)) return { status: s.phase, ...summaryOf(s) };
     const attempts = s.attempts || [];
     let att = attempts[attempts.length - 1];
-    if (att && att.result === "pass" && !s.pr) return finishPass(deps, s, att);
+    if (att && att.result === "pass") return finishPass(deps, s, att);
+    if (att && att.result === "blocked-product") return { status: "blocked-product", ...summaryOf(block(deps, s, "blocked-product")) };
     if (!att || att.result) {
-      if (counted(attempts).length >= MAX_ATTEMPTS) return { status: "handoff", ...summaryOf(handoff(deps, s)) };
+      if (counted(attempts).length >= MAX_ATTEMPTS) return { status: "blocked-debug", ...summaryOf(block(deps, s, "blocked-debug")) };
       if (att && att.result === "discarded") {
         if (attempts.filter((a) => a.result === "discarded").length > MAX_DISCARDS) throw new Stop(`${MAX_DISCARDS + 1} debug runs were discarded (the branch moved under them) — find out who pushes to ${s.branch}, then run gate again`, 3);
         const head = remoteHead(deps, s.branch);
         if (head && head !== s.sha) {
-          const ops = recomputeAt(deps, s.branch, head);
+          const ops = recomputeAt(deps, s.branch, head, s.sprint);
           s = saveScript(deps, (x) => { x.sha = head; x.changedOps = ops; });
         }
       } else if (att && att.sha === s.sha) {
-        return { status: "needs-fix", message: `attempt ${att.n} failed; fix the branch (edit graphql/ or requests/, then script-check.mjs fix --commit-only) and run gate again — ${MAX_ATTEMPTS - counted(attempts).length} attempt(s) left`, ...summaryOf(s) };
+        return { status: "needs-fix", message: `attempt ${att.n} failed; fix the branch's mechanics (graphql/ or requests/ — never a check(), a threshold or a retry; then script-check.mjs fix --commit-only) and run gate again — ${MAX_ATTEMPTS - counted(attempts).length} attempt(s) left`, ...summaryOf(s) };
       }
       att = await startAttempt(deps, s);
       s = saveScript(deps, (x) => { x.attempts = [...(x.attempts || []), att]; x.phase = "debugging"; });
+      saveJournal(deps, s, (j) => { j.debug = { ...(j.debug || {}), attempts: s.attempts.map(attemptRecord) }; });
       deps.log(`attempt ${att.n}: ${att.result ? `failed before dispatch (${att.reasons.join("; ")})` : `smoke dispatched as ${att.runId}`}`);
       if (att.result) continue;
     }
@@ -587,45 +530,45 @@ export async function runGate({ resume = false, once = false, personApproved = f
     const verdict = judgeAttempt(deps, s, next);
     const done = { ...next, ...verdict, at: deps.now().toISOString() };
     s = saveScript(deps, (x) => { x.attempts[x.attempts.length - 1] = done; });
+    saveJournal(deps, s, (j) => { j.debug = { ...(j.debug || {}), attempts: s.attempts.map(attemptRecord) }; });
     if (done.result === "pass") return finishPass(deps, s, done);
     deps.log(`attempt ${done.n} ${done.result}: ${done.reasons.join("; ")}`);
     if (done.result === "discarded") continue;
-    if (counted(s.attempts).length >= MAX_ATTEMPTS) return { status: "handoff", ...summaryOf(handoff(deps, s)) };
-    return { status: "needs-fix", message: `attempt ${done.n} failed — read ${done.log || "the run's log"}, fix the branch (fix --commit-only) and run gate again`, ...summaryOf(s) };
+    if (done.result === "blocked-product") return { status: "blocked-product", ...summaryOf(block(deps, s, "blocked-product")) };
+    if (counted(s.attempts).length >= MAX_ATTEMPTS) return { status: "blocked-debug", ...summaryOf(block(deps, s, "blocked-debug")) };
+    return { status: "needs-fix", message: `attempt ${done.n} failed — read ${done.log || "the run's log"}, fix the branch's mechanics (fix --commit-only) and run gate again`, ...summaryOf(s) };
   }
 }
 
-/** `smoke-main`: the script side of the comparison — a smoke of main with --dump-requests (spec §4.1). */
-export async function runMainSmoke({ once = false, fresh = false, sprint = null, deps = defaultGateDeps() } = {}) {
+/**
+ * `smoke-script`: the script side of the comparison — a smoke of the sprint branch's head with --dump-requests
+ * (spec §4.1a). The branch exists on origin (chain begin made and pushed it). A new sprint is a new check.
+ */
+export async function runScriptSmoke({ once = false, fresh = false, sprint = null, deps = defaultGateDeps() } = {}) {
   let s = scriptOf(deps);
-  // A new sprint is a new check: its own main smoke, never the previous sprint's.
-  const otherSprint = !!(s && sprint && s.sprint && s.sprint !== sprint);
-  const finished = !s || ["merged", "pr-closed", "handoff", "no-change"].includes(s.phase) || fresh || otherSprint;
-  if (s && s.phase === "waiting-for-pr" && !fresh && !otherSprint) throw new Stop(`a script PR (#${s.pr.number}) is waiting for its merge — run gate --resume first`, 3);
-  if (finished || !s.mainSmoke) {
+  if (!SPRINT_RE.test(String(sprint || s?.sprint || ""))) throw new Stop("smoke-script needs --sprint NN-NN", 2);
+  sprint = sprint || s.sprint;
+  const branch = sprintBranch(sprint);
+  const otherSprint = !!(s && s.sprint && s.sprint !== sprint);
+  const finished = !s || ["passed", "blocked-debug", "blocked-product", "no-change", "run-done"].includes(s.phase) || fresh || otherSprint;
+  if (finished || !s.scriptSmoke) {
     assertSmokeProfile(deps.model());
-    // The script's base: main, or project-profile.json loadtest.baseRef in test mode (D-009). `--ref main` is what the
-    // dispatch tool maps to its pinned base, so the sha must be the base's head, not origin/main's.
-    const base = harnessBaseRef(deps.root);
-    const f = deps.vcRun(["git-gh", "fetch", "origin", base]);
-    if (f.code !== 0) throw new Stop(`git-gh fetch origin ${base} failed: ${(f.stderr || "").trim().split("\n").pop()}`);
-    // FETCH_HEAD, not origin/<base>: a single-branch clone fetches another branch without a remote-tracking ref.
-    const sha = deps.git(["rev-parse", "FETCH_HEAD"]).stdout.trim();
-    if (!/^[0-9a-f]{40}$/.test(sha)) throw new Stop(`cannot read origin/${base}'s sha in the harness clone`);
-    const rec = dispatchSmoke(deps, { ref: "main", sha });
+    const sha = remoteHead(deps, branch);
+    if (!sha) throw new Stop(`${branch} is not on origin — run \`chain.mjs begin --sprint ${sprint}\` first (it makes and pushes the sprint branch)`, 3);
+    const rec = dispatchSmoke(deps, { ref: branch, sha });
     const checkId = newRunId("script", deps.now());
-    s = updateState((st) => { st.script = { checkId, ...(sprint ? { sprint } : {}), phase: "main-smoke", mainSmoke: rec, startedAt: deps.now().toISOString() }; }, deps.root).script;
+    s = updateState((st) => { st.script = { checkId, sprint, branch, phase: "script-smoke", scriptSmoke: rec, startedAt: deps.now().toISOString() }; }, deps.root).script;
   }
   for (;;) {
-    if (s.mainSmoke.done) break;
-    const next = followRun(deps, s.mainSmoke);
-    s = saveScript(deps, (x) => { x.mainSmoke = next; });
+    if (s.scriptSmoke.done) break;
+    const next = followRun(deps, s.scriptSmoke);
+    s = saveScript(deps, (x) => { x.scriptSmoke = next; });
     if (next.done) break;
-    if (once) return { status: "running", checkId: s.checkId, message: `main smoke ${next.runId} is ${next.status || "queued"}`, mainSmoke: next };
+    if (once) return { status: "running", checkId: s.checkId, message: `script smoke ${next.runId} is ${next.status || "queued"}`, scriptSmoke: next };
     await deps.sleep(next.ghRunId ? POLL_MS : 30000);
   }
-  const m = s.mainSmoke;
-  if (m.notFound || m.discarded) throw new Stop(`the main smoke ${m.runId} ${m.notFound ? "never appeared in gh run list" : `ran at ${m.headSha}, not ${m.sha} — discarded`}; run smoke-main --fresh`);
+  const m = s.scriptSmoke;
+  if (m.notFound || m.discarded) throw new Stop(`the script smoke ${m.runId} ${m.notFound ? "never appeared in gh run list" : `ran at ${m.headSha}, not ${m.sha} — discarded`}; run smoke-script --fresh`);
   const log = deps.readFile(join(runDir(deps, m.runId), "log.txt")) || "";
   const dump = parseDumpLog(log);
   const classes = deps.classes();

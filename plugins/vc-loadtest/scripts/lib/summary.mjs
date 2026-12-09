@@ -5,7 +5,8 @@
 //                                      (trend: med, p(90), p(95), p(99), count …) and `op_errors{name:Op,phase:plateau}`
 //                                      (rate: passes = failed requests); per group the same with `scenario:`; overall
 //                                      `http_req_duration{phase:plateau}` / `op_errors{phase:plateau}`; orders
-//                                      `orders_completed{phase:plateau}`.
+//                                      `orders_completed{phase:plateau}`; per user action
+//                                      `step_duration{scenario:G,step:S,phase:plateau}` → steps["G/S"] (§6.1a).
 //   extractLegacy(statistic rows)      a migrated ES run (`<index>__statistic`: Name, Samples, Errors, Average, Min, Max,
 //                                      Median, 90p, 95p, 99p). Its percentiles cover the WHOLE run, ramp-up included,
 //                                      and were computed by ES — marked `wholeRun: true, percentilesBy: "elasticsearch"`.
@@ -53,12 +54,18 @@ export function extractSummary(summary, { plateauMs = null } = {}) {
   }
   const operations = {};
   const groups = {};
+  const steps = {};
   const overall = { samples: null, p95: null, errors: null, errorRate: null };
   let ordersCompleted = null;
   for (const [key, m] of Object.entries(summary.metrics || {})) {
     const { metric, tags } = parseMetricKey(key);
     if (tags.phase !== "plateau") continue;
     const v = m?.values || {};
+    if (metric === "step_duration") {
+      // A user action = (group, step) (§6.1a, D-021): the summed time of the step's calls, one sample per instance.
+      if (tags.step && tags.scenario) steps[`${tags.scenario}/${tags.step}`] = { group: tags.scenario, step: tags.step, ...trendStats(v) };
+      continue;
+    }
     const target = tags.name ? (operations[tags.name] ||= {}) : tags.scenario ? (groups[tags.scenario] ||= {}) : null;
     if (metric === "http_req_duration") {
       if (target) Object.assign(target, trendStats(v));
@@ -87,6 +94,7 @@ export function extractSummary(summary, { plateauMs = null } = {}) {
     thresholdFactor: summary.thresholdFactor ?? 1,
     operations,
     groups,
+    steps,
     overall,
     requests: overall.samples,
     orders: { completed: ordersCompleted },
@@ -128,6 +136,7 @@ export function extractLegacy(rows, { durationMs = null } = {}) {
     thresholdFactor: 1,
     operations,
     groups: {},
+    steps: {},
     overall: { samples, p95: null, errors, errorRate: samples ? errors / samples : null },
     requests: samples,
     orders: { completed: order ? order.samples - order.errors : null },

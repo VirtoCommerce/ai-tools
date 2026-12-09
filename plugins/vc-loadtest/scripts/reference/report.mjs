@@ -7,13 +7,13 @@
 // `"synthetic": true`), and verdict parameters marked `"_fixture": "synthetic, not VCST-6058 values"`.
 // Item 2a / 7 prove the judge on synthetic ES-shaped data; the re-run on the real 26-18 / 26-19 export is pending
 // acceptance. Item 3 is the offline half: a k6 exit-99 run is complete, gets a verdict, and lands in the history
-// (a temporary git repository with a bare "remote", created and removed inside the case).
+// (a temporary git repository on loadtest/sprint-26-20 with a bare "remote", created and removed inside the case).
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { History, LEGACY_LINE, lineKey } from "../lib/history.mjs";
+import { History, LEGACY_LINE } from "../lib/history.mjs";
 import { migrateIndexDir, readExport } from "../lib/legacy.mjs";
 import { loadClassTable, signaturesFromLog } from "../lib/signatures.mjs";
 import { extractSummary } from "../lib/summary.mjs";
@@ -144,26 +144,32 @@ function case3(table) {
     git(tmp, ["init", "-q", root]);
     git(root, ["-c", "user.name=ref", "-c", "user.email=ref@example.invalid", "commit", "-q", "--allow-empty", "-m", "harness"]);
     git(root, ["remote", "add", "origin", remote]);
+    git(root, ["checkout", "-q", "-b", "loadtest/sprint-26-20"]);
     cpSync(join(FIX, "report-3", "test-results"), join(root, "test-results"), { recursive: true });
-    const local = {
-      exists: (r) => { const x = spawnSync("git", ["-C", r, "ls-remote", "--heads", "origin", "loadtest-history"], { encoding: "utf8" }); return { code: x.status ?? 1, exists: (x.stdout || "").includes("refs/heads/loadtest-history"), stderr: x.stderr || "" }; },
-      fetch: (r) => { const x = spawnSync("git", ["-C", r, "fetch", "-q", "origin", "+refs/heads/loadtest-history:refs/remotes/origin/loadtest-history"], { encoding: "utf8" }); return { code: x.status ?? 1, stderr: x.stderr || "" }; },
-      push: (d) => { const x = spawnSync("git", ["-C", d, "push", "-q", "origin", "HEAD:loadtest-history"], { encoding: "utf8" }); return { code: x.status ?? 1, stderr: x.stderr || "" }; },
-    };
-    const history = new History({ root, remote: local });
-    history.sync();
-    const model = json(join(FIX, "report-3", "model.json"));
     const runId = "lt-smoke-20261201-000000Z-ab12";
+    // The item-3 smoke ran on the sprint branch (its github.ref): only a sprint branch's run goes into the history.
+    const runFile = join(root, "test-results", runId, "run.json");
+    const runJson = json(runFile);
+    writeFileSync(runFile, JSON.stringify({ ...runJson, github: { ...(runJson.github || {}), ref: "loadtest/sprint-26-20" } }));
+    // The bridge's push, as a plain local git: commit the reports folder and push the sprint branch to the bare remote.
+    const push = (sprint, message) => {
+      git(root, ["add", "--", "K6_Platform/load-tests/reports"]);
+      git(root, ["-c", "user.name=ref", "-c", "user.email=ref@example.invalid", "commit", "-q", "-m", message]);
+      git(root, ["push", "-q", "origin", `loadtest/sprint-${sprint}`]);
+      return { branch: `loadtest/sprint-${sprint}`, sha: git(root, ["rev-parse", "HEAD"]) };
+    };
+    const history = new History({ root, push });
+    const model = json(join(FIX, "report-3", "model.json"));
     const r = buildReport({ root, runId, model, history, table });
     writeRunFiles(r);
     const pushed = recordRun(history, r);
-    const files = git(tmp, ["--git-dir", remote, "ls-tree", "-r", "--name-only", "loadtest-history"]).split("\n");
-    const line = lineKey(r.run);
-    const inHistory = ["run.json", "summary.json", "verdict.json"].every((n) => files.includes(`lines/${line}/${runId}/${n}`));
-    const localFiles = ["verdict.json", "comment.md"].every((n) => existsSync(join(root, "test-results", runId, n)));
+    const files = git(tmp, ["--git-dir", remote, "ls-tree", "-r", "--name-only", "loadtest/sprint-26-20"]).split("\n");
+    const inHistory = ["run.json", "summary.json", "verdict.json", "report.md", "report.html"].every((n) => files.includes(`K6_Platform/load-tests/reports/26-20/${n}`));
+    const verdictFile = json(join(root, "K6_Platform", "load-tests", "reports", "26-20", "verdict.json"));
+    const localFiles = ["verdict.json", "comment.md"].every((n) => existsSync(join(root, "test-results", runId, n))) && verdictFile.runId === runId && verdictFile.headSha === (runJson.github?.sha ?? null);
     return [{
       id: "report-3-offline", item: "3", title: "a k6 exit-99 run (smoke, threshold factor 0.0001) is complete, gets a verdict, and is written into the history",
-      expected: "status complete; a verdict (FAIL by exit 99), not clean, not official; run/summary/verdict pushed to loadtest-history",
+      expected: "status complete; a verdict (FAIL by exit 99), not clean, not official; run/summary/verdict/report pushed in reports/26-20/ of the sprint branch, verdict.json names the run and its sha",
       actual: `${r.run.status}; ${r.verdict.verdict} [${codes(r.verdict).join(", ")}]; clean ${r.verdict.clean}; official ${r.verdict.official}; pushed ${pushed.pushed}; in remote ${inHistory}`,
       pass: r.run.status === "complete" && r.verdict.verdict === "FAIL" && !r.verdict.clean && !r.verdict.official && pushed.pushed === true && inHistory && localFiles,
     }];

@@ -4,13 +4,14 @@
 // bridge (`node "$VC_RUN" …`: loadtest-dispatch, gh run/pr, git-gh push) and for git — the real bridge is never
 // called. Each case works in its own temporary copy of the fixture harness, so .vc-loadtest/state.json and the
 // run folders are real files, then removed. The expected outcomes come from the fixture's expected.json.
-//   (a) a broken fix: every debug run fails with a script-class error ⇒ no PR, a hand-off after exactly 3 attempts
-//   (b) a working fix: the debug run passes ⇒ the PR body carries the run, state "waiting for PR #N"
-//   (c) --resume: merged ⇒ the chain continues; closed ⇒ ask a person; main ≠ the merge ⇒ refused
-//   (d) the diff: a selection-set change is mechanical, a new operation needs a person
-//   (e) a fix branch whose diff touches model.json is refused by branch-rules — no commit, no push (merge-base diff)
-//   (f) a passed attempt whose PR step failed: the next gate retries the PR, not the debug run (control: b)
-//   (g) another sprint: the old gate's attempts / PR are dropped and a fresh main smoke is dispatched (control: same sprint)
+//   (a) a broken fix: every debug smoke fails with a script-class error ⇒ blocked-debug after exactly 3 attempts, no run
+//   (b) a working fix: the debug smoke passes ⇒ passed at its sha, the chain goes on (no PR, nobody asked)
+//   (c) the official run's preflight: passed at the branch head ⇒ go; the head moved ⇒ refused; not passed ⇒ refused;
+//       a blocked script step sends the chain to the report, with no stand and no run
+//   (d) the diff: a selection-set change is mechanical, a new operation is wiring
+//   (e) a sprint branch whose diff touches model.json is refused by branch-rules — no commit, no push (merge-base diff)
+//   (f) a smoke failing on an operation the triage holds a finding for ⇒ blocked-product at once (control: a)
+//   (g) another sprint: the old gate's attempts are dropped and a fresh script smoke is dispatched (control: same sprint)
 //   (h) "group finished" = its own last dumpable class and no k6 exception (control: the passing log)
 //   (i) header notes name the header and same/different only — no value in compare.json (control: the note exists)
 //   (j) a discarded run (head_sha moved) does not count; the next attempt dispatches the new head with changedOps
@@ -22,7 +23,9 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJson, readState, Stop, updateState } from "../lib/core.mjs";
-import { checkMainMatchesMerge, FALLBACK_CLASSES, judgeDebugRun, runGate, runMainSmoke } from "../script-check/debug-gate.mjs";
+import { FALLBACK_CLASSES, judgeDebugRun, runGate, runScriptSmoke } from "../script-check/debug-gate.mjs";
+import { nextStep } from "../chain.mjs";
+import { preflight } from "../run.mjs";
 import { compareScriptToWalk } from "../script-check/diff.mjs";
 import { parseDumpLog, readScriptDocuments } from "../script-check/dump.mjs";
 import { commitAndPush, planFix, runFix } from "../script-check/fix.mjs";
@@ -31,7 +34,7 @@ import { readHarFile } from "../script-check/har.mjs";
 const FX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference", "script-check");
 const REPO = "RefOrg/harness";
 const SPRINT = "26-20";
-const BRANCH = `loadtest/script-${SPRINT}`;
+const BRANCH = `loadtest/sprint-${SPRINT}`;
 const sha = (c) => c.repeat(40);
 
 function tempHarness() {
@@ -134,10 +137,10 @@ export async function cases() {
     setSha(root, "c");
     const last = await runGate({ deps: f.deps });
     const after = await runGate({ deps: f.deps }); // a 4th call never dispatches
-    const handoff = existsSync(join(root, last.handoff || "-")) ? readFileSync(join(root, last.handoff), "utf8") : "";
-    add("script-a", "broken fix: 3 failing debug runs ⇒ no PR, hand-off",
-      { status: exp.a.status, dispatches: exp.a.dispatches, prCreates: exp.a.prCreates, afterFirstFailureWithoutFix: exp.a.afterFirstFailureWithoutFix, dispatchesWithoutFix: exp.a.dispatchesWithoutFix, handoffMentions: exp.a.handoffMentions.map(() => true), firstReasonIsScript: true },
-      { status: after.status, dispatches: f.count(isDispatch), prCreates: f.count(isPrCreate), afterFirstFailureWithoutFix: again.status, dispatchesWithoutFix, handoffMentions: exp.a.handoffMentions.map((m) => handoff.includes(m)), firstReasonIsScript: first.status === "needs-fix" && /script error|product\/script/.test(JSON.stringify(first.attempts[0].reasons)) });
+    const blocked = existsSync(join(root, last.blocked || "-")) ? readFileSync(join(root, last.blocked), "utf8") : "";
+    add("script-a", "broken fix: 3 failing debug smokes ⇒ blocked-debug, no run, nobody asked",
+      { status: exp.a.status, dispatches: exp.a.dispatches, prCreates: exp.a.prCreates, afterFirstFailureWithoutFix: exp.a.afterFirstFailureWithoutFix, dispatchesWithoutFix: exp.a.dispatchesWithoutFix, blockedMentions: exp.a.blockedMentions.map(() => true), firstReasonIsScript: true },
+      { status: after.status, dispatches: f.count(isDispatch), prCreates: f.count(isPrCreate), afterFirstFailureWithoutFix: again.status, dispatchesWithoutFix, blockedMentions: exp.a.blockedMentions.map((m) => blocked.includes(m)), firstReasonIsScript: first.status === "needs-fix" && /script error|product\/script/.test(JSON.stringify(first.attempts[0].reasons)) });
   });
 
   // (b) a working fix
@@ -146,26 +149,25 @@ export async function cases() {
     const f = fakeBridge(root, { debugLog: "debug-pass.log" });
     const r = await runGate({ deps: f.deps });
     const s = readState(root).script;
-    const body = s.pr && existsSync(join(root, s.pr.body)) ? readFileSync(join(root, s.pr.body), "utf8") : "";
-    add("script-b", "working fix: debug run passes ⇒ PR with the run attached, waiting for the merge",
-      { status: exp.b.status, waitingFor: exp.b.waitingFor, phase: "waiting-for-pr", prBodyHas: exp.b.prBodyHas.map(() => true), prCreates: 1, dispatches: 1 },
-      { status: r.status, waitingFor: s.waitingFor, phase: s.phase, prBodyHas: exp.b.prBodyHas.map((m) => body.includes(m)), prCreates: f.count(isPrCreate), dispatches: f.count(isDispatch) });
+    add("script-b", "working fix: the debug smoke passes ⇒ passed at its sha, the chain goes on, no PR",
+      { status: exp.b.status, phase: "passed", passedSha: sha("a"), next: exp.b.next, prCreates: 0, dispatches: 1 },
+      { status: r.status, phase: s.phase, passedSha: s.passedSha, next: r.next, prCreates: f.count(isPrCreate), dispatches: f.count(isDispatch) });
   });
 
-  // (c) --resume
-  const resumeWith = (prState) => withRoot(async (root) => {
-    seedFixedState(root, { phase: "waiting-for-pr", pr: { number: 42, url: `https://github.com/${REPO}/pull/42`, repo: REPO } });
-    const f = fakeBridge(root, { debugLog: "debug-pass.log", prState });
-    const r = await runGate({ resume: true, deps: f.deps });
-    return { status: r.status, next: r.next || null, phase: readState(root).script.phase, dispatches: f.count(isDispatch) };
-  });
-  const merged = await resumeWith("MERGED");
-  const closed = await resumeWith("CLOSED");
-  const tree = (b) => `100644 blob ${sha("1")}\tK6_Platform/load-tests/graphql/GetMe.graphql\n100644 blob ${b}\tK6_Platform/load-tests/graphql/GetProduct.graphql\n`;
-  const differs = checkMainMatchesMerge(tree(sha("2")), tree(sha("3")));
-  add("script-c", "--resume: merged ⇒ continue; closed ⇒ ask a person; main ≠ merge ⇒ refused",
-    { merged: exp.c.merged, mergedNext: exp.c.mergedNext, mergedPhase: "merged", closed: exp.c.closed, closedPhase: "pr-closed", dispatches: 0, sameTree: null, mainDiffers: true },
-    { merged: merged.status, mergedNext: merged.next, mergedPhase: merged.phase, closed: closed.status, closedPhase: closed.phase, dispatches: merged.dispatches + closed.dispatches, sameTree: checkMainMatchesMerge(tree(sha("2")), tree(sha("2"))), mainDiffers: !!differs && differs.includes(exp.c.mainDiffers) });
+  // (c) the official run's preflight on the sprint branch, and the chain's way past a blocked script step
+  {
+    const stand = { kind: "vc-loadtest-stand", decision: "GO", checkedAt: "2026-12-04T12:00:00Z" };
+    const pf = (script, branchHead) => preflight({ profile: "sprint", stand, lastRunEndedAt: null, script, branchHead, busyRuns: [], model: null });
+    const passed = { sprint: SPRINT, branch: BRANCH, phase: "passed", passedSha: sha("a") };
+    const go = pf(passed, sha("a"));
+    const moved = pf(passed, sha("b"));
+    const notPassed = pf({ ...passed, phase: "debugging", passedSha: null }, sha("a"));
+    const chain = { script: { status: "blocked", note: "blocked-debug" }, stand: { status: "pending" }, run: { status: "pending" }, report: { status: "pending" } };
+    const n = nextStep(chain);
+    add("script-c", "official run: only at the sha the debug smoke passed; a blocked script goes to the report, no question",
+      { go: true, moved: exp.c.moved, notPassed: exp.c.notPassed, blockedNext: "report", asks: false },
+      { go: go.go, moved: !moved.go && moved.reasons.some((r) => r.includes(exp.c.moved)) ? exp.c.moved : moved.reasons, notPassed: !notPassed.go && notPassed.reasons.some((r) => r.includes(exp.c.notPassed)) ? exp.c.notPassed : notPassed.reasons, blockedNext: n.step, asks: !!n.wait || /\bask\b|a person/.test(n.reason || "") });
+  }
 
   // (d) the diff
   await withRoot(async (root) => {
@@ -173,8 +175,8 @@ export async function cases() {
     const dump = parseDumpLog(readFileSync(join(FX, "dump-main.log"), "utf8"));
     const cmp = compareScriptToWalk({ walk: { Group1: walk.requests }, script: dump.groups, scriptDocs: readScriptDocuments(join(root, "K6_Platform", "load-tests")), outside: walk.outside });
     const kindOf = (op) => { const d = cmp.differences.find((x) => x.op === op && x.fixability !== "note"); return d ? [d.kind, d.fixability] : null; };
-    const plan = planFix(cmp, { root, deps: { readFile: (p) => readFileSync(p, "utf8"), exists: existsSync } });
-    add("script-d", "diff: selection-set change is mechanical, a new operation needs a person",
+    const plan = planFix(cmp, { root, deps: { root, readFile: (p) => readFileSync(p, "utf8"), exists: existsSync } });
+    add("script-d", "diff: selection-set change is mechanical, a new operation is wiring",
       { change: exp.d.change, GetProduct: exp.d.GetProduct, GetRecommendations: exp.d.GetRecommendations, GetMe: null, fixEdits: exp.d.fixEdits, outside: true, noCredentialHeaders: true },
       { change: cmp.summary.change, GetProduct: kindOf("GetProduct"), GetRecommendations: kindOf("GetRecommendations"), GetMe: kindOf("GetMe"), fixEdits: plan.edits.map((e) => e.rel), outside: cmp.outside.includes(exp.d.outside), noCredentialHeaders: walk.requests.every((r) => !("authorization" in r.headers) && !Object.keys(r.headers).some((h) => h.startsWith(":"))) });
   });
@@ -190,11 +192,11 @@ export async function cases() {
     const vcRun = (args) => { calls.push(args); return { code: 0, stdout: "", stderr: "" }; };
     let refusal = null;
     try {
-      commitAndPush(SPRINT, "reference", { git, vcRun });
+      commitAndPush(SPRINT, "reference", { root: "/nonexistent-ref", git, vcRun, exists: () => false });
     } catch (e) {
       refusal = e instanceof Stop ? e : null;
     }
-    add("script-e", "a fix branch touching model.json is refused before commit and push",
+    add("script-e", "a sprint branch touching model.json is refused before commit and push",
       { refused: exp.e.refused, code: 3, mentions: true, commits: exp.e.commits, pushes: exp.e.pushes, mergeBase: exp.e.mergeBase },
       { refused: !!refusal, code: refusal ? refusal.code : null, mentions: !!refusal && refusal.message.includes(exp.e.mentions), commits: calls.filter((c) => c[0] === "git" && c[1] === "commit").length, pushes: calls.filter((c) => c[0] === "git-gh" && c[1] === "push").length, mergeBase: calls.some((c) => c[0] === "git" && c[1] === "merge-base") });
 
@@ -208,8 +210,8 @@ export async function cases() {
       return { code: 0, stdout: `${sha("0")}\n`, stderr: "" };
     };
     let pushed = null;
-    try { pushed = commitAndPush(SPRINT, "reference", { git: okGit, vcRun: (args) => { okCalls.push(args); return { code: 0, stdout: "", stderr: "" }; } }); } catch { pushed = null; }
-    add("script-e-control", "control: a fix branch touching only graphql/ is committed and pushed",
+    try { pushed = commitAndPush(SPRINT, "reference", { root: "/nonexistent-ref", exists: () => false, git: okGit, vcRun: (args) => { okCalls.push(args); return { code: 0, stdout: "", stderr: "" }; } }); } catch { pushed = null; }
+    add("script-e-control", "control: a sprint branch touching only graphql/ is committed and pushed",
       { pushed: true, commits: 1, pushes: 1, sha: sha("e"), changedOps: ["GetProduct"] },
       { pushed: !!pushed, commits: okCalls.filter((c) => c[0] === "git" && c[1] === "commit").length, pushes: okCalls.filter((c) => c[0] === "git-gh" && c[1] === "push").length, sha: pushed && pushed.sha, changedOps: pushed && pushed.changedOps });
   }
@@ -243,16 +245,18 @@ export async function cases() {
       { status: r.status, dispatches: f.count(isDispatch), attempts: s.attempts.map((a) => [a.n, a.result]), schemaReason: /^schema: GetProduct: /.test((s.attempts[0].reasons || [])[0] || "") });
   });
 
-  // (f) the PR step failed once after a passed debug run
+  // (f) a smoke failing on an operation the walk already found broken is the product's
   await withRoot(async (root) => {
     seedFixedState(root);
-    const f = fakeBridge(root, { debugLog: "debug-pass.log", prCreateFailures: 1 });
-    let first = "returned";
-    try { await runGate({ deps: f.deps }); } catch (e) { first = e instanceof Stop ? "stopped" : "threw"; }
-    const second = await runGate({ deps: f.deps });
-    add("script-f", "a failed PR step after a passed run is retried, never counted as a failed attempt",
-      { firstCall: exp.f.firstCall, secondCall: exp.f.secondCall, dispatches: exp.f.dispatches, prCreates: exp.f.prCreates },
-      { firstCall: first, secondCall: second.status, dispatches: f.count(isDispatch), prCreates: f.count(isPrCreate) });
+    const dir = join(root, "K6_Platform", "load-tests", "reports", SPRINT);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "decisions.json"), JSON.stringify({ schemaVersion: 1, kind: "vc-loadtest-decisions", sprint: SPRINT, outcome: "following", entries: [{ id: "D1", bin: "finding", detector: "E3", group: "Group1", step: "open product", op: "GetProduct", message: "GraphQL errors in the walk", stopsJourney: false, applied: false }], debug: { attempts: [] } }));
+    const f = fakeBridge(root, { debugLog: "debug-fail.log" });
+    const r = await runGate({ deps: f.deps });
+    const j = readJson(join(dir, "decisions.json"));
+    add("script-f", "a smoke failing on an operation with a finding ⇒ blocked-product at once; the journal says so",
+      { status: exp.f.status, dispatches: exp.f.dispatches, outcome: exp.f.status, attemptsJournaled: 1, findings: ["D1"] },
+      { status: r.status, dispatches: f.count(isDispatch), outcome: j.outcome, attemptsJournaled: (j.debug.attempts || []).length, findings: readState(root).script.attempts[0].findings || null });
   });
 
   // (g) another sprint starts a fresh gate and a fresh main smoke
@@ -266,23 +270,23 @@ export async function cases() {
     if (a === "rev-parse origin/main" || a === "rev-parse FETCH_HEAD") return { code: 0, stdout: `${sha("f")}\n`, stderr: "" };
     return { code: 0, stdout: "", stderr: "" };
   };
-  const oldGate = { attempts: [1, 2, 3].map((n) => ({ n, sha: sha("a"), runId: `lt-old-${n}`, result: "fail", reasons: ["x"] })), pr: { number: 7, url: "u", repo: REPO }, handoff: "h.md", mergeCommit: sha("9") };
+  const oldGate = { attempts: [1, 2, 3].map((n) => ({ n, sha: sha("a"), runId: `lt-old-${n}`, result: "fail", reasons: ["x"] })), blocked: "b.md", passedSha: sha("9") };
   const afterFix = (prevBranch) => withRoot(async (root) => {
     seedFixedState(root, { branch: prevBranch, ...oldGate });
-    runFix({ sprint: SPRINT, commitOnly: true, root, deps: { git: fixGit(BRANCH), vcRun: () => ({ code: 0, stdout: "", stderr: "" }) } });
+    runFix({ sprint: SPRINT, commitOnly: true, root, deps: { root, exists: () => false, git: fixGit(BRANCH), vcRun: () => ({ code: 0, stdout: "", stderr: "" }) } });
     return readState(root).script;
   });
-  const newSprint = await afterFix("loadtest/script-26-19");
+  const newSprint = await afterFix("loadtest/sprint-26-19");
   const sameSprint = await afterFix(BRANCH);
   const smokeFor = (sprint) => withRoot(async (root) => {
-    updateState((st) => { st.script = { checkId: "lt-script-old", sprint: "26-19", phase: "walk", mainSmoke: { runId: "lt-smoke-old", sha: sha("a"), repo: REPO, done: true, log: "test-results/lt-smoke-old/log.txt" } }; }, root);
+    updateState((st) => { st.script = { checkId: "lt-script-old", sprint: "26-19", phase: "walk", scriptSmoke: { runId: "lt-smoke-old", sha: sha("a"), repo: REPO, done: true, log: "test-results/lt-smoke-old/log.txt" } }; }, root);
     const f = fakeBridge(root, { debugLog: "dump-main.log", git: fixGit("main") });
-    await runMainSmoke({ sprint, deps: f.deps });
-    return f.count(isDispatch);
+    await runScriptSmoke({ sprint, deps: f.deps });
+    return f.calls.filter(isDispatch).map((a) => a[a.indexOf("--ref") + 1]);
   });
-  add("script-g", "another sprint: the old gate is dropped and the main smoke is fresh",
-    { newSprintAttempts: exp.g.newSprintAttempts, newSprintPr: exp.g.newSprintPr, sameSprintAttempts: exp.g.sameSprintAttempts, newSprintMainSmokeDispatches: exp.g.newSprintMainSmokeDispatches, sameSprintMainSmokeDispatches: exp.g.sameSprintMainSmokeDispatches },
-    { newSprintAttempts: (newSprint.attempts || []).length, newSprintPr: newSprint.pr ?? null, sameSprintAttempts: (sameSprint.attempts || []).length, newSprintMainSmokeDispatches: await smokeFor(SPRINT), sameSprintMainSmokeDispatches: await smokeFor("26-19") });
+  add("script-g", "another sprint: the old gate is dropped and the script smoke is fresh, on the sprint branch",
+    { newSprintAttempts: exp.g.newSprintAttempts, newSprintPassedSha: null, sameSprintAttempts: exp.g.sameSprintAttempts, newSprintSmokeRefs: exp.g.newSprintSmokeRefs, sameSprintSmokeRefs: exp.g.sameSprintSmokeRefs },
+    { newSprintAttempts: (newSprint.attempts || []).length, newSprintPassedSha: newSprint.passedSha ?? null, sameSprintAttempts: (sameSprint.attempts || []).length, newSprintSmokeRefs: await smokeFor(SPRINT), sameSprintSmokeRefs: await smokeFor("26-19") });
 
   // (h) group finished
   {

@@ -11,30 +11,33 @@
 // commas and fragment order never count. Variables are compared by NAME and SHAPE, never by value (ids differ
 // on every run); null is compatible with any shape (an optional value the page had not got yet).
 //
-// Kinds and who may fix them (spec §4.1 step 6: "only mechanical changes are fixed by the agent — document text,
-// variables, removal; new operations and share changes are a question for a person"):
+// Kinds and what fix.mjs does with them (spec §4.1a, D-019: no person approves a script change; a follow is either
+// applied on the sprint branch or journaled applied:false — never silently dropped):
 //   selection-set-changed  same name, different selection (the request's cost changed)      mechanical
 //   variables-changed      document's variable definitions differ, or the script sends a
 //                          top-level variable the page no longer sends                        mechanical
-//                          … the page sends a variable the script lacks, or a type changed   needs-a-person (a value
-//                                                                                            has to come from the journey)
+//                          … the page sends a variable the script lacks, or a type changed   wiring (a value has to
+//                                                                                            come from the journey:
+//                                                                                            the agent wires it in
+//                                                                                            requests/ while debugging)
 //   removed                the script calls what the page no longer calls                     mechanical (but the call
 //                                                                                            sits in scenarios/, so
-//                                                                                            fix.mjs reports it)
-//   added                  the page calls what the script does not, in this journey           needs-a-person
-//   renamed                an added and a removed operation with the same root fields         needs-a-person
-//   different-documents    the page sends two different documents under one name              needs-a-person
+//                                                                                            fix.mjs journals it)
+//   added                  the page calls what the script does not, in this journey           wiring
+//   renamed                an added and a removed operation with the same root fields         mechanical (super('Old')
+//                                                                                            → super('New') + document)
+//   different-documents    the page sends two different documents under one name              wiring
 //   header                 a GraphQL-relevant header differs (x-*, apollographql-*,
 //                          content-type; e.g. x-graphql-operation-type: the frontend sets it
 //                          by operation type, the script sends `query` for all) — reported
 //                          by NAME and same/different only, never a value                     note
 //   order / call-count     relative order or number of calls differs                          note
 // A note is reported in the summary and never blocks: the headers live in k6.config.js / _ParentRequest.js (shared
-// by every request) and the order in scenarios/ — both outside what a fix branch may change (lib/branch-rules.mjs),
+// by every request) and the order in scenarios/ — both outside what a sprint branch may change (lib/branch-rules.mjs),
 // and a browser fires a page's queries concurrently, so its order is not exact.
 import { parse, print } from "graphql";
 
-export const FIX = Object.freeze({ MECHANICAL: "mechanical", PERSON: "needs-a-person", NOTE: "note" });
+export const FIX = Object.freeze({ MECHANICAL: "mechanical", WIRING: "wiring", NOTE: "note" });
 
 /** Headers compared at all: the GraphQL-relevant ones. Browser headers (sec-*, user-agent, accept-*) differ by design. */
 export const isComparedHeader = (name) => /^(x-|apollographql-)/.test(name) || name === "content-type";
@@ -133,12 +136,12 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
       return sr.ok && sr.type === wa.type && sr.rootFields.join() === wa.rootFields.join();
     });
     if (!match) continue;
-    push({ kind: "renamed", op: a, from: match, fixability: FIX.PERSON, message: `${match} → ${a}: the page sends the same ${wa.rootFields.join(", ")} under a new name` });
+    push({ kind: "renamed", op: a, from: match, fixability: FIX.MECHANICAL, message: `${match} → ${a}: the page sends the same ${wa.rootFields.join(", ")} under a new name`, fix: { type: "rename", from: match, operationName: a, text: wa.text } });
     added = added.filter((x) => x !== a);
     removed = removed.filter((x) => x !== match);
   }
   for (const a of added) {
-    push({ kind: "added", op: a, fixability: FIX.PERSON, documentExists: a in scriptDocs, calls: walk.get(a).length, message: `the page calls ${a} in this journey (${walk.get(a).length}×); the script does not — a new operation is a question for a person` });
+    push({ kind: "added", op: a, fixability: FIX.WIRING, documentExists: a in scriptDocs, calls: walk.get(a).length, message: `the page calls ${a} in this journey (${walk.get(a).length}×); the script does not — the call is wired in requests/ or journaled as not applied` });
   }
   for (const r of removed) {
     const ops = [...new Set(script.get(r).map((c) => c.op))];
@@ -156,10 +159,10 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
     }
     const scriptDoc = normalizeDocument(scriptDocs[name] ?? "");
     if (walkDocs.size > 1) {
-      push({ kind: "different-documents", op: name, fixability: FIX.PERSON, count: walkDocs.size, message: `the page sends ${walkDocs.size} different documents under the name ${name} — which one the script should send is a question for a person` });
+      push({ kind: "different-documents", op: name, fixability: FIX.WIRING, count: walkDocs.size, message: `the page sends ${walkDocs.size} different documents under the name ${name} — one request class per document, wired in requests/` });
     } else {
       const w = [...walkDocs.values()][0];
-      if (!w.ok) push({ kind: "selection-set-changed", op: name, fixability: FIX.PERSON, message: `the page's ${name} document does not parse (${w.error})` });
+      if (!w.ok) push({ kind: "selection-set-changed", op: name, fixability: FIX.WIRING, message: `the page's ${name} document does not parse (${w.error})` });
       else if (!scriptDoc.ok) push({ kind: "selection-set-changed", op: name, fixability: FIX.MECHANICAL, message: `the script's graphql/${name}.graphql ${scriptDocs[name] === undefined ? "is missing" : `does not parse (${scriptDoc.error})`}; the page's document replaces it`, fix: { type: "document", operationName: name, text: w.text } });
       else if (w.text !== scriptDoc.text) {
         const fix = { type: "document", operationName: name, text: w.text };
@@ -183,7 +186,7 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
         const person = d.added.length || d.changed.length || nested.length;
         const parts = [d.removed.length && `the script also sends ${d.removed.join(", ")}`, d.added.length && `the page also sends ${d.added.join(", ")}`, d.changed.length && `shape changed: ${d.changed.map((c) => `${c.path} ${c.script}→${c.walk}`).join(", ")}`].filter(Boolean);
         push({
-          kind: "variables-changed", op: name, scriptOp: s.op, call: i + 1, source: "request", fixability: person ? FIX.PERSON : FIX.MECHANICAL,
+          kind: "variables-changed", op: name, scriptOp: s.op, call: i + 1, source: "request", fixability: person ? FIX.WIRING : FIX.MECHANICAL,
           added: d.added, removed: d.removed, changed: d.changed,
           message: `${s.op} (call ${i + 1}): ${parts.join("; ")}${person ? " — a new or retyped value has to come from the journey" : ""}`,
           ...(person ? {} : { fix: { type: "remove-variables", op: s.op, keys: topRemoved } }),
@@ -229,7 +232,7 @@ export function compareScriptToWalk({ walk = {}, script = {}, scriptDocs = {}, o
     differences.push(...d);
   }
   const count = (f) => differences.filter((d) => d.fixability === f).length;
-  const summary = { mechanical: count(FIX.MECHANICAL), needsPerson: count(FIX.PERSON), notes: count(FIX.NOTE) };
-  summary.change = summary.needsPerson ? FIX.PERSON : summary.mechanical ? FIX.MECHANICAL : "none";
+  const summary = { mechanical: count(FIX.MECHANICAL), wiring: count(FIX.WIRING), notes: count(FIX.NOTE) };
+  summary.change = summary.wiring ? FIX.WIRING : summary.mechanical ? FIX.MECHANICAL : "none";
   return { schemaVersion: 1, kind: "vc-loadtest-script-compare", groups, differences, summary, notes, outside: [...new Set(outside)] };
 }

@@ -12,8 +12,11 @@ Every file carries `schemaVersion`; a reader refuses a version it does not know 
 | `.vc-loadtest/stand.json` | `/loadtest-stand` — the latest stand summary | no |
 | `.vc-loadtest/stand/users.json` | `/loadtest-stand` — group 3's security user ids (§5.1) | no |
 | `.vc-loadtest/golden/` | `/loadtest-stand golden` — the golden Inventory ZIP copy (outside the stand) | no |
-| `.vc-loadtest/history/` | `scripts/lib/history.mjs` — worktree of the `loadtest-history` branch | that branch |
-| `test-results/<runId>/` | `/loadtest-run` (download) and `/loadtest-report` | no — the history keeps the JSON |
+| `K6_Platform/load-tests/reports/<NN-NN>/` | `/loadtest-script` (`decisions.json`) and `/loadtest-report` (the rest) — `scripts/lib/history.mjs` | on `loadtest/sprint-<NN-NN>`, merged into main by the harness gate |
+| `K6_Platform/load-tests/reports/epochs.json` | `/loadtest-script triage` — append only (§6.1a) | as above |
+| `K6_Platform/load-tests/reports/pins.json`, `legacy/<run>/` | `report.mjs --pin`, `migrate-legacy.mjs` — working tree only, refused on a sprint branch | by a person's PR to main |
+| `test-results/<runId>/` | `/loadtest-run` (download) and `/loadtest-report` | no — the sprint folder keeps the JSON |
+| `test-results/<checkId>/` | `/loadtest-script` — the walks' HARs (masked) and step marks, `triage.json`, `compare.json`, `blocked.md` | no |
 
 ## `test-results/<runId>/`
 
@@ -24,6 +27,17 @@ Every file carries `schemaVersion`; a reader refuses a version it does not know 
 - `stand.json` — the copy of `.vc-loadtest/stand.json` that was current when the run was dispatched.
 - `log.txt` — `gh run view <id> --log` of the job (only the `LOADTEST_ERROR` lines are used; never committed).
 - `signatures.json`, `verdict.json`, `comment.md` — `/loadtest-report`.
+
+## `reports/<NN-NN>/` — the sprint folder
+
+`run.json`, `summary.json`, `stand.json`, `signatures.json` as above; `verdict.json` adds `runId`, `headSha` (the
+commit the run measured — the gate checks it against run.json's `github.sha`), `params` and `plateauMs`;
+`decisions.json` (`kind: "vc-loadtest-decisions"`, `sprint`, `outcome`, `entries[]` with `id`, `bin`, `kind` or
+`detector`, `group`, `step`, `op`, `applied` and `change`, `debug.attempts[]`, `phase`, `passedSha`); `report.md` — the
+first page (verdict or BLOCKED, official or why not, the compared line, the 3 worst and 3 best actions with the
+journal ids that explain them, orders per minute, findings, script changes, new epochs, conditions) and the body of
+the Jira comment; `report.html` — the whole report, the same bytes from the same folder, earlier folders and
+`epochs.json` (`scripts/lib/report-html.mjs`).
 
 ## `stand.json` (`kind: "vc-loadtest-stand"`, `schemaVersion: 1`)
 

@@ -20,7 +20,6 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Stop, cli, emit, loadModel, outputRoot, parseFlags, readJson, vcRun } from "./lib/core.mjs";
-import { BRANCH } from "./lib/history.mjs";
 import { harnessRepo } from "./run.mjs";
 
 /** vc-init's install root, as the bridge resolves it (never derived from this plugin's path). */
@@ -160,12 +159,13 @@ async function check() {
   try {
     repo = harnessRepo(root);
     const perm = vcRun(["gh", "api", `repos/${repo}`, "--jq", ".permissions.push"], { cwd: root });
-    if (perm.code === 0 && perm.stdout.trim() === "true") ok.push(`the GitHub token can push to ${repo} (the ${BRANCH} branch)`);
-    else problems.push(`the GitHub token cannot push to ${repo} — the history is written to ${BRANCH} (§8)`);
-    const rules = vcRun(["gh", "api", `repos/${repo}/rules/branches/${BRANCH}`], { cwd: root });
+    if (perm.code === 0 && perm.stdout.trim() === "true") ok.push(`the GitHub token can push to ${repo} (the loadtest/sprint-NN-NN branches)`);
+    else problems.push(`the GitHub token cannot push to ${repo} — the sprint cycle pushes loadtest/sprint-NN-NN (§3a, §8)`);
+    // main is changed only by a person's PR or by the harness's loadtest-gate (squash-merge): its ruleset (§3a).
+    const rules = vcRun(["gh", "api", `repos/${repo}/rules/branches/main`], { cwd: root });
     const types = rules.code === 0 ? JSON.parse(rules.stdout || "[]").map((r) => r.type) : [];
-    if (types.includes("non_fast_forward") && types.includes("deletion")) ok.push(`${BRANCH}: no force-push, no deletion`);
-    else problems.push(`${BRANCH} has no "no force-push / no deletion" rule yet (§10 q8 — a person sets it)`);
+    if (types.includes("pull_request") && types.includes("non_fast_forward")) ok.push("main: changes only through a pull request, no force-push");
+    else problems.push("main has no ruleset yet (pull request required, no force-push) — a person imports .github/rulesets/main.json (§3a)");
   } catch (e) {
     problems.push(e.message);
   }

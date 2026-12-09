@@ -83,6 +83,6 @@ orders (§5.1). This command never writes any of them. The client questionnaire 
 node "$pluginRoot/scripts/init.mjs" check
 ```
 
-Print its `ok` and `problems` as two short lists. `ready` ⇒ the next step is `/loadtest sprint` (or the history
-migration, `node "$pluginRoot/scripts/migrate-legacy.mjs"`, once). Problems that only a person can fix (branch
-rules on `loadtest-history`, a secret not set, a model value not approved) are named as such — never worked around.
+Print its `ok` and `problems` as two short lists. `ready` ⇒ the next step is `/loadtest <NN-NN>` (or the history
+migration, `node "$pluginRoot/scripts/migrate-legacy.mjs"`, once). Problems that only a person can fix (the ruleset
+on main, a secret not set, a model value not approved) are named as such — never worked around.
