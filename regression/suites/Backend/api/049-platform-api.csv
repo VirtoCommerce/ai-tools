@@ -716,3 +716,112 @@ API-078,Login on behalf - an operator with two-factor sign-in reaches the impers
 [STATUS] inScope is 200 with sub = CUST_A1.id {OBSERVED} (vcptcore_qa1 Platform 3.1108.0-pr-3191-97ad, Store 3.1017.0-pr-201-d1ff; VCST-6608 run 2026-12-02) {SPEC} (VCST-6608, vc-platform#3191)
 [STATUS] outOfScope is 403 with an empty body, no access_token, WWW-Authenticate: Bearer error=""insufficient_access"" (error_uri ID2095) {OBSERVED} (vcptcore_qa1 Platform 3.1108.0-pr-3191-97ad, Store 3.1017.0-pr-201-d1ff; VCST-6608 run 2026-12-02) {SPEC} (VCST-6608, vc-platform#3191)
 [BODY] npm run email -- record --to OP_M.email --type MfaSignInEmailNotification --after mailAfter lists a message for OP_M with status Sent (journal metadata, not the body) {OBSERVED} (vcptcore_qa1 Platform 3.1108.0-pr-3191-97ad, Store 3.1017.0-pr-201-d1ff; VCST-6608 run 2026-12-02)","[API] no response in the case is a 5xx; each refused attempt is recorded in the sign-in log (POST {{BACK_URL}}/api/platform/security/sign-in-log/search; rows are written asynchronously: repeat the search every 5 s for up to 60 s before judging) as Impersonation, failed, Forbidden, and no refused attempt leaves an access_token",the impersonate grant skips the scope check on the mfa-minted token; mfa grant accepted without the code; no MfaSignInEmailNotification message for OP_M,"Delete by ledger id, re-reading each afterwards (empty read = gone): users (DELETE {{BACK_URL}}/api/platform/security/users?names=<userName>, one call per user), then the roles (DELETE {{BACK_URL}}/api/platform/security/roles?ids=<role id>). Created here and deleted here: ROLE_A, OP_A, CUST_A1, CUST_A2, CUST_B1, plus OP_M. Nothing else was written.","VCST-6608; Catches:VCST-6608; Renumbered 2026-12-04: was API-067 (id taken on main); Archetype:SCOPE; Technique:EP; Evidence: ticket-run live check 2026-12-04 on qa1 (out-of-scope 403, in-scope 200, notification Sent), checklist X21/X22; author proof 2026-12-04: pw step and journal row Sent observed with a per-user twoFactorEnabled operator, mfa step NEEDS_WINDOW (code redacted); Behavior:auth.impersonate | Synced: 2026-12-04 - review fixes before the VCST-6608 PR (self-contained [SETUP]: runs SETUP RECIPE S itself instead of ""state from API-068""; Cleanup names every entity the case creates)",Draft
+API-082,Localization lang - installed cultures still return their dictionary after the traversal fix,API > Platform > Localization > GET api/platform/localization (anonymous),High,,,"Anonymous and read-only: NO Authorization header on any request, no account, no fixture, nothing is written. Needs at least one installed non-English language: GET {{BACK_URL}}/api/platform/localization/locales lists the installed codes L, and with only en the case is BLOCKED. X = the first non-English code in L; H = a hyphenated or underscored code in L when one exists (the fix's own unit tests list zh-CN as still loading), otherwise the H step is skipped and said so; U = a well-formed code absent from L (the letters zz plus two random letters, checked not in L). Do not store response bodies beyond their length and key names.",back_url={{BACK_URL}},"[HTTP] GET {{BACK_URL}}/api/platform/localization/locales, no Authorization -> locales (installed codes L)
+[HTTP] GET {{BACK_URL}}/api/platform/localization?lang=en -> en
+[HTTP] GET {{BACK_URL}}/api/platform/localization?lang=<X> -> x
+[HTTP] GET {{BACK_URL}}/api/platform/localization?lang=<X in upper case> -> xUp
+[HTTP] GET {{BACK_URL}}/api/platform/localization?lang=<H> -> h (skipped when L holds no hyphenated code)
+[HTTP] GET {{BACK_URL}}/api/platform/localization?lang=<U> -> u","[STATUS] locales, en, x, xUp, h and u all answer 200 {SPEC} (VCST-7069 fix comment, scenarios 1-4)
+[SHAPE] locales is a JSON array of strings that includes en {HYPOTHESIS} (verify whether the response is a plain array of language codes; scenario 4 only says the list is the same as before)
+[REL] x differs from en: at least one string value under a key present in both differs, because the installed language is merged over English; a build that returns the fallback for every language makes x equal to en and this FAILS {SPEC} (VCST-7069 fix comment, scenario 2)
+[REL] the key names of x are a superset of the key names of en: merged over English, nothing is lost {SPEC} (VCST-7069 fix comment, scenario 2)
+[REL] xUp equals x byte for byte: DE returns the same response as de {SPEC} (VCST-7069 fix comment, scenario 3)
+[REL] h differs from en: a hyphenated installed culture still loads {SPEC} (vc-platform#3179 unit tests: zh-CN still loads)
+[REL] u equals en byte for byte: an uninstalled well-formed code gets the English fallback, not a 4xx/5xx and not an empty object {SPEC} (VCST-7069 fix comment: any other lang gets the cached fallback)","[API] no response in the case is a 5xx
+[ADMIN] after the case, the Admin UI language switch to X and back still translates (scenario 12 of the fix comment was not tested by the author; manual confirmation, not part of the verdict)",x equals en (non-English requests silently get English: the over-correction); xUp differs from x (case-sensitive lookup); h equals en (the language regex rejects hyphenated codes); u is 4xx/5xx or an empty object; locales is empty or not an array,"none - read-only, nothing was written","VCST-7069 · Archetype:BOUNDARY · Technique:EP · Purpose:FUNC · Business_Rule left empty: no BL covers localization or platform endpoint behaviour (oracle gap) · Catches:VCST-7069 (over-correction guard) · {SPEC} source: VCST-7069 fix comment 113635 (scenarios 1-4, results table) and vc-platform#3179 · Fail-proof pending: mutant to kill = GetInstalledLanguage always returns null, or the regex rejects a hyphen",Draft
+API-084,"GET /api/task-management/members/{id} - an anonymous caller is denied; an authorized admin gets the member as id, name and memberType only, with no security accounts, password hash or security stamp",API > Task Management > Member Endpoint Exposure,Critical,BL-AUTH-014,,"The stand's TaskManagement module contains vc-module-task-management#38 (VCST-7039; the PR artifact is 3.1010.0-pr-38, so look for 3.1010.0 or later in GET {{BACK_URL}}/api/platform/modules, VC-DEPLOY-003). Released is not deployed: a stand without it is BLOCKED (build not delivered), never FAIL
+The storefront test user @td(USER_DEFAULT.email) exists as a platform account bound to a customer contact (its memberId is read in Steps); the route prefix is /api/task-management, as in suite 085
+Evidence hygiene: a build that still leaks returns a live password hash. Store field NAMES and statuses only; never save, paste or screenshot a raw member payload (KB-BCA7468D). Use a disposable test account","back_url={{BACK_URL}}, user_name=@td(USER_DEFAULT.email)","[AUTH role=ADMIN_DEFAULT]
+[REST-OP user_lookup]
+GET {{BACK_URL}}/api/platform/security/users/@td(USER_DEFAULT.email)
+[REST-EXEC user_lookup]
+[REST-CAPTURE user_lookup.body.memberId → MEMBER_ID]
+[REST-CAPTURE user_lookup.body.userName → ACC_USER]
+[AUTH role=ANONYMOUS]
+[REST-OP anon_member]
+GET {{BACK_URL}}/api/task-management/members/{{MEMBER_ID}}
+[REST-EXEC anon_member]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP admin_member]
+GET {{BACK_URL}}/api/task-management/members/{{MEMBER_ID}}
+[REST-EXEC admin_member]
+[REST-OP control_account]
+GET {{BACK_URL}}/api/members/{{MEMBER_ID}}
+[REST-EXEC control_account]","[ERRORS label=anon_member] HTTP 401 {SPEC} (VCST-7039 AC: anonymous calls to /api/task-management/members/{id} get 401)
+[DATA label=anon_member] body.id is null AND body.name is null AND body.securityAccounts is null {SPEC} (VCST-7039: the member never reaches an anonymous caller)
+[ERRORS label=admin_member] HTTP 200 {SPEC} (VCST-7039 comment 2026-11-26: GET members/{id} signed in as admin returns 200)
+[DATA label=admin_member] body.id = {{MEMBER_ID}} {SPEC} (VCST-7039: an authorized caller still gets the member)
+[DATA label=admin_member] body.name is non-null {SPEC} (VCST-7039 comment: the app reads id and name)
+[SCHEMA label=admin_member] the key set of the body is exactly {id, memberType, name}; securityAccounts, passwordHash, securityStamp, emails, phones and addresses are absent as keys, not merely null. A stand that registers a derived TaskMember is judged on the absence of the six forbidden keys only {SPEC} (PR vc-module-task-management#38: members/{id} returns id, name and memberType only; VCST-7039 comment 2026-11-26)
+[REL] the control member owns a security account: control_account body.securityAccounts is non-empty and its userName equals {{ACC_USER}}, so the absence of securityAccounts in admin_member is a stripped field and not a member without an account {SPEC} (VCST-7039 comment 2026-11-26: the unfixed endpoint returned securityAccounts[0] with passwordHash for an existing customer contact)
+[REL] anon_member status differs from admin_member status (401 vs 200): the divergent pair, so the refusal is the gate and not a missing member {SPEC} (VCST-7039 AC)","[HEADER] each anonymous 401 is a direct status: no Location header and no login-page HTML in the body {BL} (BL-AUTH-014)
+[NETWORK] the only 4xx in the case is the anonymous 401; no 5xx on any request
+[API] control_account (GET /api/members/<id>) shows the member owns a security account; its password hash fields are the concern of VCST-7057 and are not asserted here","200 on the anonymous request; a 200 body on either request holding securityAccounts, passwordHash or securityStamp; 302 with a Location to the login page instead of a 401; 5xx on the admin request; the lookup user has no memberId or no account (INCONCLUSIVE, never PASS)",none - read-only,VCST-7039 · Archetype:EXPOSE · Technique:SEC · Catches:VCST-7039 (report 1) · PR VirtoCommerce/vc-module-task-management#38 · Draft: userName path segment and the admin payload shape unobserved on the stand - live --verify required before Reviewed · Probe:SEC-EXPOSE,Draft
+API-085,"POST /api/task-management/members/search - an anonymous caller is denied; a caller-chosen Full response group returns members as id, name and memberType only, with no security accounts, password hash or security stamp",API > Task Management > Member Endpoint Exposure,Critical,BL-AUTH-014,,"The stand's TaskManagement module contains vc-module-task-management#38 (VCST-7039; the PR artifact is 3.1010.0-pr-38, so look for 3.1010.0 or later in GET {{BACK_URL}}/api/platform/modules, VC-DEPLOY-003). Released is not deployed: a stand without it is BLOCKED (build not delivered), never FAIL
+The storefront test user @td(USER_DEFAULT.email) exists as a platform account bound to a customer contact (its memberId is read in Steps); the route prefix is /api/task-management, as in suite 085
+Evidence hygiene: a build that still leaks returns a live password hash. Store field NAMES and statuses only; never save, paste or screenshot a raw member payload (KB-BCA7468D). Use a disposable test account","back_url={{BACK_URL}}, user_name=@td(USER_DEFAULT.email)","[AUTH role=ADMIN_DEFAULT]
+[REST-OP user_lookup]
+GET {{BACK_URL}}/api/platform/security/users/@td(USER_DEFAULT.email)
+[REST-EXEC user_lookup]
+[REST-CAPTURE user_lookup.body.memberId → MEMBER_ID]
+[REST-CAPTURE user_lookup.body.userName → ACC_USER]
+[AUTH role=ANONYMOUS]
+[REST-OP anon_search]
+POST {{BACK_URL}}/api/task-management/members/search
+Content-Type: application/json
+Body: {""take"":5,""skip"":0,""deepSearch"":true,""responseGroup"":""Full""}
+[REST-EXEC anon_search]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP search_full]
+POST {{BACK_URL}}/api/task-management/members/search
+Content-Type: application/json
+Body: {""objectIds"":[""{{MEMBER_ID}}""],""take"":5,""skip"":0,""deepSearch"":true,""responseGroup"":""Full""}
+[REST-EXEC search_full]
+[REST-OP search_default]
+POST {{BACK_URL}}/api/task-management/members/search
+Content-Type: application/json
+Body: {""objectIds"":[""{{MEMBER_ID}}""],""take"":5,""skip"":0,""deepSearch"":true}
+[REST-EXEC search_default]
+[REST-OP search_unfiltered]
+POST {{BACK_URL}}/api/task-management/members/search
+Content-Type: application/json
+Body: {""take"":5,""skip"":0,""deepSearch"":true}
+[REST-EXEC search_unfiltered]","[ERRORS label=anon_search] HTTP 401 {SPEC} (VCST-7039 comment 2026-11-26: anonymous members/search returns 401 after the fix; the controller now requires a signed-in user)
+[DATA label=anon_search] body.results is null {SPEC} (VCST-7039: no member data reaches an anonymous caller)
+[ERRORS label=search_full] HTTP 200 {SPEC} (VCST-7039 comment 2026-11-26: search as admin with responseGroup Full returns 200)
+[DATA label=search_full] results[?id={{MEMBER_ID}}] is non-null {SPEC} (VCST-7039 comment: the matching member is returned; this positive control proves the member that owns an account was in the answer)
+[SCHEMA label=search_full] every item of results has the key set {id, memberType, name} and none has securityAccounts, passwordHash, securityStamp, emails, phones or addresses as a key. A stand that registers a derived TaskMember is judged on the absence of the six forbidden keys only {SPEC} (VCST-7039 comment 2026-11-26: each returned item has only id, memberType, name; no hash, stamp, accounts, emails, phones or addresses)
+[REL] the key set of the search_full item for {{MEMBER_ID}} equals the key set of the search_default item for the same id: the caller's choice of responseGroup changes nothing {SPEC} (VCST-7039 comment 2026-11-26: members/search always loads members with the Default response group; before, the caller chose it and the default was Full)
+[REL] filter proof: search_full totalCount is 1 and search_unfiltered totalCount is greater than 1, so objectIds really filtered {SPEC} (VCST-7039 comment 2026-11-26: a scoped ObjectIds list must filter; the control run without objectIds shows the filter had an effect)","[HEADER] each anonymous 401 is a direct status: no Location header and no login-page HTML in the body {BL} (BL-AUTH-014)
+[NETWORK] the only 4xx in the case is the anonymous 401; no 5xx on any request (a NullReferenceException on a null objectIds would surface as 500)
+[API] search_unfiltered returns members of more than one id, which proves the stand holds other members the filter excluded","200 on the anonymous request; any item carrying securityAccounts, passwordHash or securityStamp in either authorized response; the Full and default responses differ in their key sets; totalCount equal in the filtered and unfiltered runs (filter ignored: the per-member claim is a whole-dataset claim, INCONCLUSIVE); 5xx on any request",none - read-only,"VCST-7039 · Archetype:EXPOSE · Technique:SEC · Catches:VCST-7039 (report 1, search action; KB-E10344F0 records the leak on this endpoint) · PR VirtoCommerce/vc-module-task-management#38 · Draft: request field names (objectIds, responseGroup) taken from the PR comment and KB-E10344F0, unobserved on the stand - live --verify required before Reviewed · Probe:SEC-EXPOSE",Draft
+API-086,Task management sibling endpoints - an authorized admin reads task types and the contact icon; an anonymous GET of either gets a 401,API > Task Management > Member Endpoint Exposure,High,BL-AUTH-014,,"The stand's TaskManagement module contains vc-module-task-management#38 (VCST-7039; the PR artifact is 3.1010.0-pr-38, so look for 3.1010.0 or later in GET {{BACK_URL}}/api/platform/modules, VC-DEPLOY-003). Released is not deployed: a stand without it is BLOCKED (build not delivered), never FAIL
+The storefront test user @td(USER_DEFAULT.email) exists as a platform account bound to a customer contact (its memberId is read in Steps); the route prefix is /api/task-management, as in suite 085
+Evidence hygiene: a build that still leaks returns a live password hash. Store field NAMES and statuses only; never save, paste or screenshot a raw member payload (KB-BCA7468D). Use a disposable test account","back_url={{BACK_URL}}, user_name=@td(USER_DEFAULT.email)","[AUTH role=ADMIN_DEFAULT]
+[REST-OP user_lookup]
+GET {{BACK_URL}}/api/platform/security/users/@td(USER_DEFAULT.email)
+[REST-EXEC user_lookup]
+[REST-CAPTURE user_lookup.body.memberId → MEMBER_ID]
+[REST-CAPTURE user_lookup.body.userName → ACC_USER]
+[AUTH role=ANONYMOUS]
+[REST-OP anon_types]
+GET {{BACK_URL}}/api/task-management/tasks/types
+[REST-EXEC anon_types]
+[REST-OP anon_icon]
+GET {{BACK_URL}}/api/task-management/contact/icon/{{MEMBER_ID}}
+[REST-EXEC anon_icon]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP admin_types]
+GET {{BACK_URL}}/api/task-management/tasks/types
+[REST-EXEC admin_types]
+[REST-OP admin_icon]
+GET {{BACK_URL}}/api/task-management/contact/icon/{{MEMBER_ID}}
+[REST-EXEC admin_icon]","[ERRORS label=anon_types] HTTP 401 {SPEC} (VCST-7039 AC: anonymous calls to /tasks/types get 401)
+[ERRORS label=anon_icon] HTTP 401 {SPEC} (VCST-7039 AC: anonymous calls to /contact/icon/{id} get 401; the id is a real member, so the refusal is shown on an object that exists)
+[COUNT label=anon_types] body.length = 0 {SPEC} (VCST-7039: no task types reach an anonymous caller)
+[ERRORS label=admin_types] HTTP 200 {SPEC} (VCST-7039 comment 2026-11-26: the signed-in app still works)
+[COUNT label=admin_types] body.length > 0 {SPEC} (VCST-7039: the authorized caller still reads task types; suite 085 uses a non-empty list as its precondition)
+[REL] admin_icon status is neither 401 nor 403 {SPEC} (VCST-7039 comment 2026-11-26: contact/icon/{id} requires task:read, which the admin holds)
+[REL] for each of the two endpoints the anonymous status differs from the admin status: the divergent pair, so the refusal is the gate and not a missing route {SPEC} (VCST-7039 AC)","[HEADER] each anonymous 401 is a direct status: no Location header and no login-page HTML in the body {BL} (BL-AUTH-014)
+[NETWORK] the only 4xx in the case are the two anonymous 401s (and a 404 from admin_icon for a member without an icon, which is not a failure); no 5xx on any request
+[API] the anonymous icon call must not cause the server to fetch the member's IconUrl (outbound request not observable from REST: noted for the exploratory charter EXP-01, not asserted)",200 on an anonymous request; a body with task types on the anonymous types call; 302 with a Location to the login page instead of a 401; the admin control returns 401 or 403 (the gate also blocks the signed-in app: regression); 5xx on any request,none - read-only,"VCST-7039 · Archetype:EXPOSE · Technique:SEC · Catches:VCST-7039 (report 1, the two sibling actions with no permission check) · PR VirtoCommerce/vc-module-task-management#38 · Draft: route /api/task-management/contact/icon/{id} taken from the ticket text, unobserved on the stand - live --verify required before Reviewed · Probe:SEC-AUTHZ",Draft

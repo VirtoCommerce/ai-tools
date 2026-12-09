@@ -41,7 +41,14 @@ import {
   IMP_OPERATOR_ROLE, IMP_OPERATOR_ACCOUNT, IMP_OPERATOR_REQUIRED_PERMISSIONS, assertImpOperatorRolePermissions,
   TASK_READONLY_ROLE, TASK_READONLY_ACCOUNT, TASK_READONLY_EXCLUDED_PERMISSION, assertTaskReadOnlyRolePermissions,
   findGuidLeaks,
+  ORD_READONLY_ROLE, ORD_READONLY_ACCOUNT, ORD_READONLY_EXCLUDED_PERMISSION, ORD_READONLY_EXCLUDED_PERMISSIONS, assertOrdReadOnlyRolePermissions,
+  STORE_SCOPED_ADMIN_ROLE, STORE_SCOPED_ADMIN_ACCOUNT, STORE_SCOPED_ADMIN_EXCLUDED_PERMISSION, storeScopedAdminProblems,
+  SCOPED_ADMIN_OWN_STORE, SCOPED_ADMIN_FOREIGN_STORE, standingNameProblems,
+  ORDER_MANAGER_ROLE, ORDER_MANAGER_ACCOUNT, ORDER_MANAGER_SCOPED_ROLE, ORDER_MANAGER_SCOPED_ACCOUNT,
+  ORDER_MANAGER_EXCLUDED_PERMISSION, orderManagerProblems, ORDER_SCOPE_ORDERS, ORDER_SCOPE_IN_STORE, ORDER_SCOPE_OUT_STORE,
+  ORDER_FIXTURE_START_STATUS, ORDER_FIXTURE_PROBE_STATUS, ORDER_FIXTURE_STOREFRONT_STATUS, ORDER_MANAGER_ORDERS, xorderHasVcst7107,
 } from './backoffice-rbac-specs.mjs';
+import { USER_ROLES } from '../../lib/user-roles.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const problems = [];
@@ -212,6 +219,84 @@ checkAlias(TASK_READONLY_ROLE, TASK_READONLY_ACCOUNT, TASK_READONLY_EXCLUDED_PER
     if (leaks.length) fail(`IMP-038 aliases carry a runtime GUID in aliases.json (${leaks.join(', ')})`);
     else ok('IMP-038 aliases carry no runtime GUID');
   }
+}
+
+// 5. STANDING fixtures (sprint 26-24). ORDA-126 passes vacuously if the reader can delete; STORE-076..078
+// decide nothing unless own and foreign are two different stores and the scope names exactly the own one.
+{
+  try { assertOrdReadOnlyRolePermissions(); ok(`role "${ORD_READONLY_ROLE.role_name}" holds exactly order:read — none of ${ORD_READONLY_EXCLUDED_PERMISSIONS.length} order/payment write permissions (ORDA-126)`); }
+  catch (e) { fail(e.message); }
+  if (ORD_READONLY_ROLE.storeScopes) fail(`${ORD_READONLY_ROLE.role_name} must be unscoped (global order:read)`);
+  const sp = storeScopedAdminProblems();
+  if (sp.length) sp.forEach(fail);
+  else ok(`role "${STORE_SCOPED_ADMIN_ROLE.role_name}" holds exactly store:read + store:update, both scoped to [${SCOPED_ADMIN_OWN_STORE.id}] only; foreign ${SCOPED_ADMIN_FOREIGN_STORE.id} is a different store`);
+  checkAlias(ORD_READONLY_ROLE, ORD_READONLY_ACCOUNT, ORD_READONLY_EXCLUDED_PERMISSION);
+  checkAlias(STORE_SCOPED_ADMIN_ROLE, STORE_SCOPED_ADMIN_ACCOUNT, STORE_SCOPED_ADMIN_EXCLUDED_PERMISSION);
+  for (const [role, account] of [[ORD_READONLY_ROLE, ORD_READONLY_ACCOUNT], [STORE_SCOPED_ADMIN_ROLE, STORE_SCOPED_ADMIN_ACCOUNT]]) {
+    const np = standingNameProblems(role, account);
+    if (np.length) np.forEach(fail); else ok(`${account.aliasName} is a standing fixture (no AGENT-TEST- prefix on account, role or stores)`);
+    const al = aliases[account.aliasName] || {};
+    if (al.password_var !== account.passwordVar || al.password !== `{{${account.passwordVar}}}`) fail(`alias ${account.aliasName} must declare password {{${account.passwordVar}}} / password_var ${account.passwordVar}`);
+    else ok(`alias ${account.aliasName} password is the {{${account.passwordVar}}} token`);
+    const reg = USER_ROLES.find((r) => r.key === account.aliasName);
+    if (!reg) fail(`${account.aliasName} is not registered in scripts/lib/user-roles.mjs`);
+    else if (reg.passwordVar !== account.passwordVar || reg.kind !== 'admin' || reg.provision) fail(`user-roles.mjs ${account.aliasName} must be kind admin, no provision, passwordVar ${account.passwordVar}`);
+    else ok(`user-roles.mjs registers ${account.aliasName} (admin, not provisioned by the generic seeder, ${account.passwordVar})`);
+  }
+  const al = aliases[STORE_SCOPED_ADMIN_ACCOUNT.aliasName] || {};
+  for (const s of [SCOPED_ADMIN_OWN_STORE, SCOPED_ADMIN_FOREIGN_STORE]) {
+    if (al[s.aliasField] !== s.id) fail(`alias ${STORE_SCOPED_ADMIN_ACCOUNT.aliasName}.${s.aliasField} must be ${s.id}, got ${al[s.aliasField]}`);
+    else ok(`alias ${STORE_SCOPED_ADMIN_ACCOUNT.aliasName}.${s.aliasField} = ${s.id}`);
+  }
+  if (al.own_store_id && al.own_store_id === al.foreign_store_id) fail('alias own_store_id equals foreign_store_id');
+}
+
+// 6. Order managers (VCST-7107). Decidable on a stock build only as global vs scoped on the SAME transition, on
+// orders each manager can reach (it owns them); the IN/OUT store pair decides only under a scope-honouring override.
+{
+  const op = orderManagerProblems();
+  if (op.length) op.forEach(fail);
+  else ok(`order managers hold exactly order:read + order:update; scoped one: order:update → [${ORDER_SCOPE_IN_STORE.id}] (OrderSelectedStoreScope); fixture orders in ${ORDER_SCOPE_IN_STORE.id} vs ${ORDER_SCOPE_OUT_STORE.id}`);
+  checkAlias(ORDER_MANAGER_ROLE, ORDER_MANAGER_ACCOUNT, ORDER_MANAGER_EXCLUDED_PERMISSION);
+  checkAlias(ORDER_MANAGER_SCOPED_ROLE, ORDER_MANAGER_SCOPED_ACCOUNT, ORDER_MANAGER_EXCLUDED_PERMISSION);
+  for (const [role, account] of [[ORDER_MANAGER_ROLE, ORDER_MANAGER_ACCOUNT], [ORDER_MANAGER_SCOPED_ROLE, ORDER_MANAGER_SCOPED_ACCOUNT]]) {
+    const np = standingNameProblems(role, account);
+    if (np.length) np.forEach(fail); else ok(`${account.aliasName} is a standing fixture (no AGENT-TEST- prefix)`);
+    const a = aliases[account.aliasName] || {};
+    if (a.password_var !== account.passwordVar || a.password_env !== account.passwordVar) fail(`alias ${account.aliasName} must name password_var/password_env ${account.passwordVar}`);
+    const reg = USER_ROLES.find((r) => r.key === account.aliasName);
+    if (!reg || reg.passwordVar !== account.passwordVar || reg.kind !== 'admin' || reg.provision) fail(`user-roles.mjs must register ${account.aliasName} (admin, no provision, ${account.passwordVar})`);
+    else ok(`user-roles.mjs registers ${account.aliasName}`);
+  }
+  const s = aliases[ORDER_MANAGER_SCOPED_ACCOUNT.aliasName] || {};
+  if (s.in_scope_store_id !== ORDER_SCOPE_IN_STORE.id || s.out_of_scope_store_id !== ORDER_SCOPE_OUT_STORE.id) fail(`alias ${ORDER_MANAGER_SCOPED_ACCOUNT.aliasName} in/out store ids must be ${ORDER_SCOPE_IN_STORE.id} / ${ORDER_SCOPE_OUT_STORE.id}`);
+  else ok(`alias ${ORDER_MANAGER_SCOPED_ACCOUNT.aliasName} in_scope_store_id/out_of_scope_store_id match the spec`);
+  for (const [owner, o] of [...ORDER_MANAGER_ORDERS.map((x) => [ORDER_MANAGER_ACCOUNT, x]), ...ORDER_SCOPE_ORDERS.map((x) => [ORDER_MANAGER_SCOPED_ACCOUNT, x])]) {
+    const a = aliases[o.aliasName];
+    if (!a) { fail(`alias ${o.aliasName} not registered`); continue; }
+    const bad = [];
+    if (a.number !== o.number) bad.push(`number ${a.number} != ${o.number}`);
+    if (a.store_id !== o.store.id) bad.push(`store_id ${a.store_id} != ${o.store.id}`);
+    if (a.start_status !== ORDER_FIXTURE_START_STATUS) bad.push(`start_status ${a.start_status} != ${ORDER_FIXTURE_START_STATUS}`);
+    if (a.owner_alias !== owner.aliasName) bad.push(`owner_alias ${a.owner_alias} != ${owner.aliasName}`);
+    if (a.probe_status !== ORDER_FIXTURE_PROBE_STATUS || a.expect_probe !== o.expect) bad.push(`probe ${a.probe_status}/${a.expect_probe} != ${ORDER_FIXTURE_PROBE_STATUS}/${o.expect}`);
+    if (o.storefrontControl && (a.storefront_status !== ORDER_FIXTURE_STOREFRONT_STATUS || a.expect_storefront !== 'changed')) bad.push(`storefront control must be ${ORDER_FIXTURE_STOREFRONT_STATUS}/changed`);
+    if (findGuidLeaks(JSON.stringify(a)).length) bad.push('carries a runtime GUID');
+    if (bad.length) bad.forEach((b) => fail(`alias ${o.aliasName}: ${b}`)); else ok(`alias ${o.aliasName} = ${o.number} in ${o.store.id}, start ${ORDER_FIXTURE_START_STATUS}, no GUID`);
+  }
+  if (aliases.ORD_SCOPE_ORDER_IN?.store_id === aliases.ORD_SCOPE_ORDER_OUT?.store_id) fail('ORD_SCOPE_ORDER_IN and _OUT sit in the same store — the scope pair decides nothing');
+  // The pair that decides on a stock build: the same transition, one manager changes it, the other is refused.
+  const verdicts = new Set([...ORDER_MANAGER_ORDERS, ...ORDER_SCOPE_ORDERS].map((o) => aliases[o.aliasName]?.expect_probe));
+  if (!(verdicts.has('changed') && verdicts.has('refused'))) fail('the order-manager fixtures expect one verdict for every order — global vs scoped decides nothing');
+  else ok('global vs scoped order manager diverge on the same transition (changed vs refused)');
+  // The VCST-7107 build gate the seeder's --verify uses.
+  const gate = [['3.1020.0', true], ['3.1021.0', true], ['3.1019.4', false], ['3.1020.0-pr-60-ccfe', true], ['3.1020.0-pr-56-8568', null]];
+  const off = gate.filter(([v, want]) => xorderHasVcst7107(v) !== want);
+  if (off.length) fail(`xorderHasVcst7107 misreads ${off.map(([v]) => v).join(', ')}`); else ok('xorderHasVcst7107 reads release, PR #60 and other PR builds as expected');
+}
+// An alias that names email_env makes the GraphQL runner demand that env var; these logins are aliases' business keys.
+for (const k of ['ORD_READONLY_USER', 'STORE_SCOPED_ADMIN', 'ORD_MANAGER_USER', 'ORD_MANAGER_SCOPED_USER']) {
+  if (aliases[k]?.email_env) fail(`alias ${k} must not declare email_env (the GraphQL runner would require ${aliases[k].email_env} to be set)`);
 }
 
 console.log(`\n${problems.length ? `FAILED — ${problems.length} problem(s)` : 'OK'}`);

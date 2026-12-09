@@ -4,7 +4,7 @@
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
     "generated": "2026-12-09",
-    "totalSuites": 192,
+    "totalSuites": 193,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
       "purchase-flow",
@@ -388,7 +388,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 70,
+      "testCount": 71,
       "estimatedMinutes": 34,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -457,7 +457,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 32,
+      "testCount": 33,
       "estimatedMinutes": 21,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -527,7 +527,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 22,
+      "testCount": 26,
       "estimatedMinutes": 15,
       "agent": "qa-backend-expert",
       "tags": [
@@ -601,7 +601,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 21,
+      "testCount": 22,
       "estimatedMinutes": 40,
       "agent": "qa-backend-expert",
       "tags": [
@@ -761,7 +761,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 74,
+      "testCount": 75,
       "estimatedMinutes": 50,
       "agent": "qa-backend-expert",
       "tags": [
@@ -973,7 +973,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 49,
+      "testCount": 52,
       "estimatedMinutes": 31,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1259,7 +1259,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P0",
-      "testCount": 34,
+      "testCount": 35,
       "estimatedMinutes": 23,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1406,7 +1406,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P0",
-      "testCount": 71,
+      "testCount": 75,
       "estimatedMinutes": 23,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1416,7 +1416,12 @@
         "daily"
       ],
       "envRiskGate": "staging",
-      "customerApplicability": "universal"
+      "customerApplicability": "universal",
+      "lanes": {
+        "machine": 3,
+        "browser": 72,
+        "manual": 0
+      }
     },
     {
       "id": "050a",
@@ -1580,7 +1585,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 11,
+      "testCount": 18,
       "estimatedMinutes": 5,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1591,7 +1596,7 @@
       ],
       "customerApplicability": "universal",
       "lanes": {
-        "machine": 10,
+        "machine": 17,
         "browser": 1,
         "manual": 0
       }
@@ -1990,6 +1995,32 @@
         "browser": 2,
         "manual": 0,
         "deprecated": 1
+      }
+    },
+    {
+      "id": "050r",
+      "name": "GraphQL xQuote",
+      "file": "regression/suites/Backend/graphql/050r-graphql-xquote.csv",
+      "domain": "purchase-flow",
+      "layer": "backend",
+      "concern": "api",
+      "priority": "P1",
+      "testCount": 5,
+      "estimatedMinutes": 5,
+      "agent": "qa-backend-expert",
+      "tags": [
+        "graphql",
+        "xapi",
+        "xquote",
+        "quotes",
+        "security",
+        "sprint"
+      ],
+      "customerApplicability": "universal",
+      "lanes": {
+        "machine": 4,
+        "browser": 1,
+        "manual": 0
       }
     },
     {
@@ -4853,6 +4884,7 @@
         "050b5",
         "050c",
         "050k",
+        "050r",
         "121",
         "122"
       ]
