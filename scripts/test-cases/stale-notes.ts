@@ -233,17 +233,34 @@ export async function lookupTickets(keys: string[]): Promise<{ states: Map<strin
   const base = (process.env.JIRA_BASE_URL ?? "").replace(/\/+$/, "");
   const auth = "Basic " + Buffer.from(`${process.env.JIRA_EMAIL}:${process.env.JIRA_API_TOKEN}`).toString("base64");
   const states = new Map<string, TicketState>();
+  type Page = { issues: { key: string; fields: { status?: { name?: string; statusCategory?: { name?: string } }; issuetype?: { name?: string } } }[]; nextPageToken?: string };
+  /** One JQL over `batch`, every page. `null` = Jira refused the query with a 400; any other failure throws. */
+  const query = async (batch: string[]): Promise<Map<string, TicketState> | null> => {
+    const got = new Map<string, TicketState>();
+    let next: string | undefined;
+    do {
+      const res = await fetch(`${base}/rest/api/3/search/jql`, { method: "POST", headers: { Authorization: auth, "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ jql: `key in (${batch.join(",")})`, fields: ["status", "issuetype"], maxResults: 150, ...(next ? { nextPageToken: next } : {}) }) });
+      if (res.status === 400) return null;
+      if (!res.ok) throw new Error(`Jira ${res.status}`);
+      const page = (await res.json()) as Page;
+      for (const it of page.issues) got.set(it.key, { key: it.key, status: it.fields.status?.name ?? "?", category: it.fields.status?.statusCategory?.name ?? "", type: it.fields.issuetype?.name ?? "" });
+      next = page.nextPageToken;
+    } while (next);
+    return got;
+  };
   try {
     for (let i = 0; i < keys.length; i += 150) {
-      let next: string | undefined;
-      do {
-        const res = await fetch(`${base}/rest/api/3/search/jql`, { method: "POST", headers: { Authorization: auth, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ jql: `key in (${keys.slice(i, i + 150).join(",")})`, fields: ["status", "issuetype"], maxResults: 150, ...(next ? { nextPageToken: next } : {}) }) });
-        if (!res.ok) throw new Error(`Jira ${res.status}`);
-        const page = (await res.json()) as { issues: { key: string; fields: { status?: { name?: string; statusCategory?: { name?: string } }; issuetype?: { name?: string } } }[]; nextPageToken?: string };
-        for (const it of page.issues) states.set(it.key, { key: it.key, status: it.fields.status?.name ?? "?", category: it.fields.status?.statusCategory?.name ?? "", type: it.fields.issuetype?.name ?? "" });
-        next = page.nextPageToken;
-      } while (next);
+      const batch = keys.slice(i, i + 150);
+      const got = await query(batch);
+      if (got) { for (const [k, t] of got) states.set(k, t); continue; }
+      // Jira rejects the WHOLE `key in (…)` for one unknown or invisible key (same fallback as scripts/knowledge/bl-fresh.ts
+      // `decisionsFor`): retry key by key, so one typo or deleted ticket costs only its own answer, not the whole rule.
+      // A key Jira still refuses stays out of `states` — the caller reports it as unseen.
+      for (const k of batch) {
+        const one = await query([k]);
+        if (one) for (const [kk, t] of one) states.set(kk, t);
+      }
     }
   } catch (e) { return { rule: "STALE-A1", why: `Jira lookup failed (${(e as Error).message.slice(0, 120)}) — closed-ticket check skipped` }; }
   return { states };
@@ -283,14 +300,20 @@ export function loadBaseline(root: string): Baseline | null {
 }
 
 export interface Verdict { fresh: StaleFinding[]; gone: string[]; known: number }
-/** `evaluated` = the codes this run could compute; a baseline entry of any other code is not judged. */
-export function judge(findings: StaleFinding[], baseline: Baseline, evaluated: ReadonlySet<StaleCode>): Verdict {
+/**
+ * `evaluated` = the codes this run could compute; a baseline entry of any other code is not judged.
+ * `unseen` = ticket keys the Jira lookup could not resolve (deleted, moved, not visible to this token): a STALE-A1 entry
+ * for one of them was not re-checked, so it is not "gone" — otherwise `--update-baseline` would drop it and the same note
+ * would come back as NEW once the ticket resolves again, with no way to re-baseline it.
+ */
+export function judge(findings: StaleFinding[], baseline: Baseline, evaluated: ReadonlySet<StaleCode>, unseen: ReadonlySet<string> = new Set()): Verdict {
   const have = new Set(baseline.entries);
   const now = new Set(findings.map(findingKey));
   const codeOf = (k: string) => k.split("|")[1].split(":")[0] as StaleCode;
+  const subjectOf = (k: string) => k.split("|")[1].split(":").slice(1).join(":");
   return {
     fresh: findings.filter((f) => !have.has(findingKey(f))),
-    gone: baseline.entries.filter((k) => !now.has(k) && evaluated.has(codeOf(k))),
+    gone: baseline.entries.filter((k) => !now.has(k) && evaluated.has(codeOf(k)) && !(codeOf(k) === "STALE-A1" && unseen.has(subjectOf(k)))),
     known: findings.filter((f) => have.has(findingKey(f))).length,
   };
 }
@@ -316,7 +339,10 @@ export function corpusCases(root: string): CaseNotes[] {
   return out;
 }
 
-export interface Run { findings: StaleFinding[]; evaluated: Set<StaleCode>; skipped: Skipped[]; cases: number; tickets: number }
+export interface Run { findings: StaleFinding[]; evaluated: Set<StaleCode>; skipped: Skipped[]; cases: number; tickets: number; unseen: Set<string> }
+
+/** The skip line for tickets Jira would not resolve: informational — the rule still ran for every other ticket. */
+const PARTIAL_A1 = "STALE-A1 (partial)";
 
 /**
  * The offline half as a synchronous gate, for `suites:lint` (which CI runs on every PR, with no Jira and no GitHub token):
@@ -338,9 +364,10 @@ export async function runStaleNotes(root: string, opts: { offline: boolean }): P
   const evaluated = new Set<StaleCode>(["STALE-A2", "STALE-B1"]);
   const skipped: Skipped[] = [];
   let tickets = 0;
+  const unseen = new Set<string>();
   if (opts.offline) {
     skipped.push({ rule: "STALE-A1", why: "--offline" }, { rule: "STALE-B2", why: "--offline" });
-    return { findings, evaluated, skipped, cases: cases.length, tickets };
+    return { findings, evaluated, skipped, cases: cases.length, tickets, unseen };
   }
   const keys = [...new Set(cases.flatMap((c) => c.notes.flatMap((n) => n.keys)))].sort();
   const look = await lookupTickets(keys);
@@ -349,11 +376,12 @@ export async function runStaleNotes(root: string, opts: { offline: boolean }): P
     tickets = look.states.size;
     findings.push(...liveTicketFindings(cases, look.states));
     const unknown = keys.filter((k) => !look.states.has(k));
-    if (unknown.length) skipped.push({ rule: "STALE-A1 (partial)", why: `${unknown.length} key(s) not returned by Jira (deleted or not visible): ${unknown.slice(0, 8).join(", ")}${unknown.length > 8 ? "…" : ""}` });
+    for (const k of unknown) unseen.add(k);
+    if (unknown.length) skipped.push({ rule: PARTIAL_A1, why: `${unknown.length} key(s) not resolved by Jira (deleted, moved or not visible to this token; their baselined notes are left alone):${unknown.slice(0, 8).join(", ")}${unknown.length > 8 ? "…" : ""}` });
   } else skipped.push(look);
   const stand = await metOnStand(findings.filter((f) => f.code === "STALE-B1"), declared);
   if ("met" in stand) { evaluated.add("STALE-B2"); findings.push(...stand.met); } else skipped.push(stand);
-  return { findings, evaluated, skipped, cases: cases.length, tickets };
+  return { findings, evaluated, skipped, cases: cases.length, tickets, unseen };
 }
 
 async function main(): Promise<void> {
@@ -370,13 +398,13 @@ async function main(): Promise<void> {
   const keys = [...new Set(run.findings.map(findingKey))].sort();
   if (argv.includes("--init")) {
     if (baseline) { console.error("[stale-notes] --init refused: the baseline exists and may only shrink (use --update-baseline)"); process.exit(1); }
-    if (run.skipped.length) { console.error("[stale-notes] --init needs every rule to run (Jira credentials + GitHub token, no --offline) — a baseline written without them would miss the live findings"); process.exit(1); }
+    if (run.skipped.some((x) => x.rule !== PARTIAL_A1)) { console.error("[stale-notes] --init needs every rule to run (Jira credentials + GitHub token, no --offline) — a baseline written without them would miss the live findings"); process.exit(1); }
     writeFileSync(join(root, BASELINE_PATH), JSON.stringify({ _meta: { what: "stale-note findings that existed when STALE-* landed (scripts/test-cases/stale-notes.ts). A ratchet: only NEW findings fail; this list may only shrink — `npm run suites:stale-notes -- --update-baseline` drops entries that are gone and never adds one.", created: new Date().toISOString().slice(0, 10) }, entries: keys }, null, 2) + "\n");
     console.log(`[stale-notes] baseline written: ${keys.length} entries`);
     return;
   }
   if (!baseline) { console.error(`[stale-notes] no ${BASELINE_PATH} — run \`npm run suites:stale-notes -- --init\` once, with Jira credentials and a GitHub token`); process.exit(1); }
-  const v = judge(run.findings, baseline, run.evaluated);
+  const v = judge(run.findings, baseline, run.evaluated, run.unseen);
 
   if (argv.includes("--update-baseline")) {
     const keep = baseline.entries.filter((k) => !v.gone.includes(k));
