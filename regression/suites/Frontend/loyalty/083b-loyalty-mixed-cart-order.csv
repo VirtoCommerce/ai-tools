@@ -177,7 +177,7 @@ Store in Mixed Cart mode. LOYALTY_VIP_USER has a balance (so this isolates the p
 MCO-E2E-008,Deselecting all cash lines blocks PLACE ORDER with the points-only warning (cash line kept in cart),Loyalty > Mixed Cart > Checkout Guard,High,BL-LOY-010,ECL-13.3,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:LOYALTY_VIP_USER]
 [PRE:RESET_CART]
-Store in Mixed Cart mode. LOYALTY_VIP_USER balance must cover 1 PTS line. Cart will hold 1 cash line + 1 PTS line; the cash line is DESELECTED, never removed. EXPECTED-RED until VCST-5657 is fixed. Storefront twin of MCO-GQL-012 (075b).",front_url={{FRONT_URL}}; currency_code={{CURRENCY_CODE}}; loyalty_currency=@td(LOYALTY_SETTINGS.currency_code),"[NAV] {{FRONT_URL}}/loyalty-catalog
+Store in Mixed Cart mode. LOYALTY_VIP_USER balance must cover 1 PTS line. Cart will hold 1 cash line + 1 PTS line; the cash line is DESELECTED, never removed. VCST-5657 was fixed 2026-08-05; a red on a build that carries the fix is a regression. Storefront twin of MCO-GQL-012 (075b).",front_url={{FRONT_URL}}; currency_code={{CURRENCY_CODE}}; loyalty_currency=@td(LOYALTY_SETTINGS.currency_code),"[NAV] {{FRONT_URL}}/loyalty-catalog
 [WAIT] product grid loaded
 [ACT] add the first PTS product to cart
 [WAIT] cart badge increments
