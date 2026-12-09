@@ -4312,5 +4312,45 @@
   },
   "PROD_VAR_ONE_ENTRY": {
     "id": "ece3e416-e22f-4847-bfec-7f8c5adc9b03"
+  },
+  "ORD_READONLY_USER": {
+    "_inline": true,
+    "platform_id": "e90622c7-025e-412f-905f-e6e96060a564",
+    "user_id": "e90622c7-025e-412f-905f-e6e96060a564",
+    "role_id": "qa-order-reader",
+    "userName": "qa-order-reader@test.virtocommerce.com"
+  },
+  "STORE_SCOPED_ADMIN": {
+    "_inline": true,
+    "platform_id": "045fff9c-14cc-4a4c-9be3-9170007bd38a",
+    "user_id": "045fff9c-14cc-4a4c-9be3-9170007bd38a",
+    "role_id": "qa-store-scoped-admin",
+    "userName": "qa-store-scoped-admin@test.virtocommerce.com"
+  },
+  "ORD_MANAGER_USER": {
+    "_inline": true,
+    "platform_id": "bf64e587-9887-44c8-822c-4a04faaba257",
+    "user_id": "bf64e587-9887-44c8-822c-4a04faaba257",
+    "role_id": "qa-order-manager",
+    "userName": "qa-order-manager@test.virtocommerce.com"
+  },
+  "ORD_SCOPE_ORDER_IN": {
+    "_inline": true,
+    "id": "ad953e76-7d7b-4381-9dff-cdaca81b5751"
+  },
+  "ORD_SCOPE_ORDER_OUT": {
+    "_inline": true,
+    "id": "44a4f1d9-b730-4a72-8591-cdbc5ca6cb09"
+  },
+  "ORD_MANAGER_SCOPED_USER": {
+    "_inline": true,
+    "platform_id": "e1bd6067-78a6-4de3-97ba-a193af560f4e",
+    "user_id": "e1bd6067-78a6-4de3-97ba-a193af560f4e",
+    "role_id": "qa-order-manager-scoped",
+    "userName": "qa-order-manager-scoped@test.virtocommerce.com"
+  },
+  "ORD_MANAGER_ORDER": {
+    "_inline": true,
+    "id": "6bc82fae-c8d0-4508-88d2-793858f2df7a"
   }
 }

@@ -129,7 +129,7 @@ ORD-GQL-013,"xOrder — CustomerOrderType Full-Field Schema Coverage","GraphQL >
 [DATA label=order_full] data.order.inPayments is non-null
 [DATA label=order_full] data.order.shipments is non-null","[ROUNDTRIP label=order_full] runner-manual: re-execute → identical response structure
 [MATH label=order_full] runner-manual: subTotal + shippingTotal + taxTotal - discountTotal ≈ total (within rounding tolerance) — runner-v2","Any CustomerOrderType field renamed/removed (DV-009); errors[] non-empty; MoneyType drift (currencyCode vs currency.code); addresses/items/inPayments/shipments null when order has them","none — pure read","xAPI; graphql-schema.md — CustomerOrderType, MoneyType, CurrencyType, OrderAddressType, OrderLineItemType, PaymentInType, ShipmentType",Automated
-ORD-GQL-TODO-001,"xOrder Coverage Gap — 7 mutations + 2 queries not covered (DRAFT placeholder, file individual cases)","GraphQL > xOrder > Coverage TODO",Low,BL-GQL-001,ECL-2.1,"COVERAGE PLACEHOLDER. 050c currently covers only 3 read paths (orders list, order detail by number, full-field schema coverage). Missing xAPI mutations per graphql-schema.md (verified 2026-05-21): (1) changeOrderStatus — covered partially via Admin SPA in 017-orders-management; storefront xAPI variant uncovered; (2) changePurchaseOrderNumber — uncovered; (3) addOrUpdateOrderPayment — uncovered; (4) updateOrderDynamicProperties — uncovered; (5) updateOrderItemDynamicProperties — uncovered; (6) updateOrderPaymentDynamicProperties — uncovered; (7) updateOrderShipmentDynamicProperties — uncovered. Missing queries: payments query, refunds query (if present). createOrderFromCart IS covered in 050b4 cross-domain. ACTION: file one ORD-GQL-NNN case per mutation as separate PRs once owner is assigned. OWNER: TBD (likely test-management-specialist).","—","[MANUAL-BLOCKED] This row is a coverage tracking placeholder, not an executable case. Do NOT run via graphql-runner — Automation_Status=Draft excludes it.","[MANUAL] N/A","[EVIDENCE] N/A","Coverage stays at 3 read paths; mutation regressions go undetected","N/A",xAPI; graphql-schema.md — Mutation block ChangeOrderStatusType / InputAddOrUpdateOrderPaymentType etc.; coverage-todo,Draft
+ORD-GQL-TODO-001,"xOrder Coverage Gap — 6 mutations + 2 queries not covered (DRAFT placeholder, file individual cases)","GraphQL > xOrder > Coverage TODO",Low,BL-GQL-001,ECL-2.1,"COVERAGE PLACEHOLDER. 050c covers the read paths (ORD-GQL-011 orders list, ORD-GQL-012 order detail by number, ORD-GQL-013 full-field schema coverage, ORD-GQL-014 no withPrices flag, ORD-GQL-015/016 OR-filter scoping) and, since 2026-12-09, changeOrderStatus (ORD-GQL-017..022, VCST-7107: anonymous, off-dictionary value, buyer cancel only, other organization, guest order). Missing xAPI mutations per graphql-schema.md (verified 2026-05-21; re-checked 2026-12-09 by search of regression/suites): (1) changeOrderStatus — COVERED by ORD-GQL-017..022 (still open: a non-admin user with global order:update setting any dictionary status, pending a test account); (2) changePurchaseOrderNumber — uncovered; (3) addOrUpdateOrderPayment — uncovered; (4) updateOrderDynamicProperties — uncovered; (5) updateOrderItemDynamicProperties — uncovered; (6) updateOrderPaymentDynamicProperties — uncovered; (7) updateOrderShipmentDynamicProperties — uncovered. Missing queries: payments query, refunds query (if present). createOrderFromCart IS covered in 050b4 cross-domain. ACTION: file one ORD-GQL-NNN case per mutation as separate PRs once owner is assigned. OWNER: TBD (likely test-management-specialist).","—","[MANUAL-BLOCKED] This row is a coverage tracking placeholder, not an executable case. Do NOT run via graphql-runner — Automation_Status=Draft excludes it.","[MANUAL] N/A","[EVIDENCE] N/A","Six xOrder mutations stay uncovered; their regressions go undetected","N/A",xAPI; graphql-schema.md — Mutation block InputAddOrUpdateOrderPaymentType etc.; coverage-todo; item 1 closed by ORD-GQL-017..022 (VCST-7107),Draft
 CART-PAY-GQL-001,"xCart — initializeCartPayment Returns Skyflow publicParameters for Cart-Embedded Payment","GraphQL > xOrder > Cart Payment Init",Critical,BL-ORD-001; BL-PAY-004,ECL-14.6,"Runner-native. ORG_USER authenticated. Builds a minimal cart (addItem), adds Skyflow payment row, then calls initializeCartPayment. addItem returns empty items[] (async settle) — cart ID captured from addOrUpdateCartPayment response per reference_additem_async_settle. Uses agent-pool user for isolation; AGENT-TEST- cleanup prefix conventions. Validates AllowCartPayment=true backend behavior (VCST-5009 PR#23).","store_id={{STORE_ID}}; culture=en-US; currency=USD; gateway=SkyflowPaymentMethod; product_id=@td(VIRTUAL_CATALOG_B2B.id)","[AUTH role=ORG_USER]
 [GQL-OP setup_me]
   query { me { id } }
@@ -410,3 +410,513 @@ query Q($orgId: String, $f: String) { organizationOrders(organizationId: $orgId,
 [COUNT label=org_or_status] data.organizationOrders.items[*?organizationId!={{ORG_ID}}].length = 0 {BL} (BL-AUTH-006)
 [COUNT label=org_or_status] data.organizationOrders.totalCount <= {{ORG_TOTAL}} {BL} (BL-AUTH-006)","[API] errors[] is empty in the GraphQL response
 [NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, errors[] non-empty in GraphQL response, 4xx/5xx on /graphql",none,VCST-6536 · Archetype:SCOPE · Technique:EG · Purpose:FUNC · Catches:VCST-6536 | Promoted: REG-2026-10-27-0036 (2026-10-26),Automated
+ORD-GQL-017,"xOrder — changeOrderStatus without a token is Unauthorized for a Completed, a markup and an allowed Cancelled status, and the signed-in order is unchanged",GraphQL > xOrder > changeOrderStatus Authorization,Critical,"BL-GQL-004, BL-ORD-009",ECL-14.1,"Runner-native. ACME_BUYER (USR-002, org-scoped token) builds a real order inside the case (line, FixedRate/Ground shipment, DefaultManualPaymentMethod; the same chain suite 050b4 uses), so the order exists, is New and the caller owns it; it is created in the case rather than seeded because an order a case reads must not be state the environment can change. Then the token is dropped with [AUTH role=ANONYMOUS] and changeOrderStatus is called three times: Completed (a terminal status), the XSS-002 payload from security/xss-payloads (markup) and Cancelled (the one value a customer may legitimately set). The refusal must come from authentication BEFORE status validation, so the markup call is Unauthorized and not ValidationError. Divergent pair: Administrator sets Cancelled on the same order and is accepted (control; it also ends the order). VCST-7107 fixed in x-order 3.1020.0 (PR 60) and its support lines. Supersedes the changeOrderStatus bullet of ORD-GQL-TODO-001.","cart_name=AGENT-TEST-ORD-017-{{TIMESTAMP}}; xss=@td(security/xss-payloads, payload_id=XSS-002, payload)","[AUTH role=ACME_BUYER]
+[GQL-OP own_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC own_me]
+[GQL-CAPTURE own_me.data.me.id → OWNER_ID]
+[GQL-OP add_item]
+  mutation { addItem(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id validationErrors { errorCode } } }
+[GQL-EXEC add_item]
+[GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP set_shipment]
+  mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" shipment: { shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150 deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" } } }) { id } }
+[GQL-EXEC set_shipment]
+[GQL-OP set_payment]
+  mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" payment: { paymentGatewayCode: ""DefaultManualPaymentMethod"" } }) { id } }
+[GQL-EXEC set_payment]
+[GQL-OP pre_check]
+  query { cart(storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" currencyCode: ""USD"" cartName: ""{{cart_name}}"") { id itemsCount validationErrors(ruleSet: ""*"") { errorCode } } }
+[GQL-EXEC pre_check]
+[GQL-OP place]
+  mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number status customerId organizationId } }
+[GQL-EXEC place]
+[GQL-CAPTURE place.data.createOrderFromCart.id → ORDER_ID]
+[GQL-OP own_before]
+  query { order(id: ""{{ORDER_ID}}"") { id status customerId } }
+[GQL-EXEC own_before]
+[AUTH role=ANONYMOUS]
+[GQL-OP anon_completed]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Completed"" }) }
+[GQL-EXEC anon_completed]
+[GQL-OP anon_markup]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""{{xss}}"" }) }
+[GQL-EXEC anon_markup]
+[GQL-OP anon_cancel]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC anon_cancel]
+[AUTH role=ACME_BUYER]
+[GQL-OP own_after]
+  query { order(id: ""{{ORDER_ID}}"") { id status customerId } }
+[GQL-EXEC own_after]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_after]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_after]
+[GQL-OP adm_cancel]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC adm_cancel]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_final]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_final]","[ERRORS label=add_item] errors[] empty {DOC} (same setup chain as suite 050b4)
+[ERRORS label=pre_check] errors[] empty {DOC} (same setup chain as suite 050b4)
+[COUNT label=pre_check] data.cart.validationErrors.length = 0 {DOC} (same setup chain as suite 050b4: a refusal cannot be blamed on an invalid cart)
+[ERRORS label=place] errors[] empty {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.id is non-empty GUID {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.status = New {BL} (BL-ORD-009: initial status is the dictionary default New)
+[DATA label=place] data.createOrderFromCart.customerId = {{OWNER_ID}} {DOC} (setup: the buyer owns the order the case then attacks)
+[DATA label=own_before] data.order.status = New {BL} (BL-ORD-009)
+[ERRORS label=anon_completed] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=anon_completed] errors[0].extensions.code = Unauthorized {SPEC} (VCST-7107)
+[ERRORS label=anon_markup] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=anon_markup] errors[0].extensions.code = Unauthorized {SPEC} (VCST-7107)
+[ERRORS label=anon_cancel] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=anon_cancel] errors[0].extensions.code = Unauthorized {SPEC} (VCST-7107)
+[NULL label=anon_markup] data.changeOrderStatus {BL} (BL-GQL-004: anonymous Unauthorized, cross-user Forbidden)
+[DATA label=own_after] data.order.status = New {SPEC} (VCST-7107)
+[DATA label=adm_after] body.status = New {SPEC} (VCST-7107)
+[ERRORS label=adm_cancel] errors[] empty {SPEC} (VCST-7107) (Administrator may set any dictionary status)
+[DATA label=adm_cancel] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=adm_final] body.status = Cancelled {SPEC} (VCST-7107)","[ADMIN] order status read through REST GET /api/order/customerOrders/{id}, independent of the xAPI mutation under test; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal","an anonymous call answers ValidationError (authentication skipped), true, or a changed status; the markup status is stored; the Administrator control is refused","[AUTH role=ADMIN_DEFAULT]
+[REST DELETE {{BACK_URL}}/api/order/customerOrders?ids={{ORDER_ID}}]",VCST-7107 · Archetype:SESSION · Technique:SEC · Catches:VCST-7107 · Purpose:FUNC · Probe:SEC-IDENT,Draft
+ORD-GQL-018,"xOrder — changeOrderStatus with a value outside the Order.Status dictionary (markup, unknown, wrong case) is ValidationError for a buyer and for Administrator, and the status is not saved",GraphQL > xOrder > changeOrderStatus Authorization,Critical,"BL-ORD-009, BL-GQL-001",ECL-14.1,"Runner-native. ACME_BUYER builds a real New order in the case (the same chain suite 050b4 uses). The Order.Status dictionary is read through orderStatuses so the values the case treats as valid are asserted against the live dictionary, not assumed. Four off-dictionary values are then sent: markup (XSS-002 from security/xss-payloads) and an unknown string by the buyer, the same markup by Administrator (a privileged caller is not exempt from the dictionary), and a case variant sent inline as the literal lowercase ""cancelled"" (the check is an exact, case-sensitive match; deriving the variant from the dictionary is not possible in the runner grammar, so it is the one inline literal and is the property under test). Every refusal is followed by a read of the status through the admin REST path. Divergent pair: the buyer then sends the dictionary value Cancelled and is accepted. Custom dictionary values are valid per the spec; the case does not try one, because adding a dictionary entry is a platform setting change.","cart_name=AGENT-TEST-ORD-018-{{TIMESTAMP}}; xss=@td(security/xss-payloads, payload_id=XSS-002, payload); unknown_status=AGENT-TEST-NOSUCH-STATUS-{{TIMESTAMP}}","[AUTH role=ACME_BUYER]
+[GQL-OP own_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC own_me]
+[GQL-CAPTURE own_me.data.me.id → OWNER_ID]
+[GQL-OP add_item]
+  mutation { addItem(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id validationErrors { errorCode } } }
+[GQL-EXEC add_item]
+[GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP set_shipment]
+  mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" shipment: { shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150 deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" } } }) { id } }
+[GQL-EXEC set_shipment]
+[GQL-OP set_payment]
+  mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" payment: { paymentGatewayCode: ""DefaultManualPaymentMethod"" } }) { id } }
+[GQL-EXEC set_payment]
+[GQL-OP pre_check]
+  query { cart(storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" currencyCode: ""USD"" cartName: ""{{cart_name}}"") { id itemsCount validationErrors(ruleSet: ""*"") { errorCode } } }
+[GQL-EXEC pre_check]
+[GQL-OP place]
+  mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number status customerId organizationId } }
+[GQL-EXEC place]
+[GQL-CAPTURE place.data.createOrderFromCart.id → ORDER_ID]
+[GQL-OP dict]
+  query { orderStatuses(cultureName: ""en-US"") { items { key } } }
+[GQL-EXEC dict]
+[GQL-OP b_markup]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""{{xss}}"" }) }
+[GQL-EXEC b_markup]
+[GQL-OP b_unknown]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""{{unknown_status}}"" }) }
+[GQL-EXEC b_unknown]
+[GQL-OP b_case]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""cancelled"" }) }
+[GQL-EXEC b_case]
+[GQL-OP own_after]
+  query { order(id: ""{{ORDER_ID}}"") { id status customerId } }
+[GQL-EXEC own_after]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_after]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_after]
+[GQL-OP a_markup]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""{{xss}}"" }) }
+[GQL-EXEC a_markup]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_after2]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_after2]
+[AUTH role=ACME_BUYER]
+[GQL-OP b_cancel]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC b_cancel]
+[GQL-OP own_final]
+  query { order(id: ""{{ORDER_ID}}"") { id status customerId } }
+[GQL-EXEC own_final]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_final]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_final]","[ERRORS label=add_item] errors[] empty {DOC} (same setup chain as suite 050b4)
+[ERRORS label=pre_check] errors[] empty {DOC} (same setup chain as suite 050b4)
+[COUNT label=pre_check] data.cart.validationErrors.length = 0 {DOC} (same setup chain as suite 050b4: a refusal cannot be blamed on an invalid cart)
+[ERRORS label=place] errors[] empty {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.id is non-empty GUID {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.status = New {BL} (BL-ORD-009: initial status is the dictionary default New)
+[DATA label=place] data.createOrderFromCart.customerId = {{OWNER_ID}} {DOC} (setup: the buyer owns the order the case then attacks)
+[COUNT label=dict] data.orderStatuses.items[*?key=New].length = 1 {BL} (BL-ORD-009: Order.Status is an admin-editable dictionary; the case needs these keys)
+[COUNT label=dict] data.orderStatuses.items[*?key=Cancelled].length = 1 {BL} (BL-ORD-009)
+[COUNT label=dict] data.orderStatuses.items[*?key=Completed].length = 1 {BL} (BL-ORD-009)
+[ERRORS label=b_markup] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=b_markup] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107)
+[ERRORS label=b_unknown] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=b_unknown] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107)
+[ERRORS label=b_case] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=b_case] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107)
+[DATA label=own_after] data.order.status = New {SPEC} (VCST-7107)
+[DATA label=adm_after] body.status = New {SPEC} (VCST-7107)
+[ERRORS label=a_markup] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=a_markup] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107)
+[DATA label=adm_after2] body.status = New {SPEC} (VCST-7107)
+[ERRORS label=b_cancel] errors[] empty {SPEC} (VCST-7107)
+[DATA label=b_cancel] data.changeOrderStatus = true {SPEC} (VCST-7107) (a buyer may cancel their own New order)
+[DATA label=own_final] data.order.status = Cancelled {SPEC} (VCST-7107)
+[DATA label=adm_final] body.status = Cancelled {SPEC} (VCST-7107)","[ADMIN] order status read through REST GET /api/order/customerOrders/{id}, independent of the xAPI mutation under test; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal",any off-dictionary value is accepted or saved; the lowercase variant cancels the order; Administrator is allowed to save markup; the status read through the admin path differs from the owner read; the buyer own Cancelled is refused,"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE {{BACK_URL}}/api/order/customerOrders?ids={{ORDER_ID}}]",VCST-7107 · Archetype:TAMPER · Technique:EP · Catches:VCST-7107 · Purpose:FUNC,Draft
+ORD-GQL-019,"xOrder — a buyer may cancel their own Pending order, and a repeat of the same status is accepted without a change",GraphQL > xOrder > changeOrderStatus Authorization,High,BL-ORD-009,ECL-14.1,"Runner-native. ACME_BUYER builds a real New order in the case (the same chain suite 050b4 uses). Administrator moves it to Pending (a back-office step the buyer cannot make), then the buyer cancels it. VCST-7107 leaves a non-privileged caller exactly two transitions, New to Cancelled and Pending to Cancelled; ORD-GQL-018 owns the New arm (its control), so this case owns the Pending arm, which a rewrite of the rule can silently drop. The buyer then repeats Cancelled: setting the status an order already has returns true without saving (spec), so a repeat must not error and must not change the order.",cart_name=AGENT-TEST-ORD-019-{{TIMESTAMP}},"[AUTH role=ACME_BUYER]
+[GQL-OP own_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC own_me]
+[GQL-CAPTURE own_me.data.me.id → OWNER_ID]
+[GQL-OP add_item]
+  mutation { addItem(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id validationErrors { errorCode } } }
+[GQL-EXEC add_item]
+[GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP set_shipment]
+  mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" shipment: { shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150 deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" } } }) { id } }
+[GQL-EXEC set_shipment]
+[GQL-OP set_payment]
+  mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" payment: { paymentGatewayCode: ""DefaultManualPaymentMethod"" } }) { id } }
+[GQL-EXEC set_payment]
+[GQL-OP pre_check]
+  query { cart(storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" currencyCode: ""USD"" cartName: ""{{cart_name}}"") { id itemsCount validationErrors(ruleSet: ""*"") { errorCode } } }
+[GQL-EXEC pre_check]
+[GQL-OP place]
+  mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number status customerId organizationId } }
+[GQL-EXEC place]
+[GQL-CAPTURE place.data.createOrderFromCart.id → ORDER_ID]
+[AUTH role=ADMIN_DEFAULT]
+[GQL-OP adm_pending]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Pending"" }) }
+[GQL-EXEC adm_pending]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_mid]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_mid]
+[AUTH role=ACME_BUYER]
+[GQL-OP b_cancel]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC b_cancel]
+[GQL-OP own_after]
+  query { order(id: ""{{ORDER_ID}}"") { id status customerId } }
+[GQL-EXEC own_after]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_after]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_after]
+[AUTH role=ACME_BUYER]
+[GQL-OP b_repeat]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC b_repeat]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_final]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_final]","[ERRORS label=add_item] errors[] empty {DOC} (same setup chain as suite 050b4)
+[ERRORS label=pre_check] errors[] empty {DOC} (same setup chain as suite 050b4)
+[COUNT label=pre_check] data.cart.validationErrors.length = 0 {DOC} (same setup chain as suite 050b4: a refusal cannot be blamed on an invalid cart)
+[ERRORS label=place] errors[] empty {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.id is non-empty GUID {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.status = New {BL} (BL-ORD-009: initial status is the dictionary default New)
+[DATA label=place] data.createOrderFromCart.customerId = {{OWNER_ID}} {DOC} (setup: the buyer owns the order the case then attacks)
+[ERRORS label=adm_pending] errors[] empty {SPEC} (VCST-7107) (Administrator may set any dictionary status)
+[DATA label=adm_pending] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=adm_mid] body.status = Pending {SPEC} (VCST-7107)
+[ERRORS label=b_cancel] errors[] empty {SPEC} (VCST-7107)
+[DATA label=b_cancel] data.changeOrderStatus = true {SPEC} (VCST-7107) (non-privileged callers may move Pending to Cancelled)
+[DATA label=own_after] data.order.status = Cancelled {SPEC} (VCST-7107)
+[DATA label=adm_after] body.status = Cancelled {SPEC} (VCST-7107)
+[ERRORS label=b_repeat] errors[] empty {SPEC} (VCST-7107) (same status returns true without saving)
+[DATA label=b_repeat] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=adm_final] body.status = Cancelled {SPEC} (VCST-7107)","[ADMIN] order status read through REST GET /api/order/customerOrders/{id}, independent of the xAPI mutation under test; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal",the buyer is refused on Pending to Cancelled; the order is not Cancelled in either read; the repeat errors or changes the order,"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE {{BACK_URL}}/api/order/customerOrders?ids={{ORDER_ID}}]",VCST-7107 · Archetype:LIFECYCLE · Technique:ST · Catches:VCST-7107 · Purpose:FUNC,Draft
+ORD-GQL-020,"xOrder — a buyer is refused every order status transition except cancelling, and Administrator may still set any dictionary status",GraphQL > xOrder > changeOrderStatus Authorization,Critical,BL-ORD-009,ECL-14.1,"Runner-native. ACME_BUYER builds a real New order in the case (the same chain suite 050b4 uses), then walks the transition table with the buyer and Administrator alternating. Buyer refusals (every one followed by an admin REST read of the status): New to Completed (skips payment and fulfilment), New to Processing, Processing to Cancelled (cancel is allowed only from New or Pending), Completed to New (re-opening). Administrator controls: New to Processing and Processing to Completed are accepted, so a case that passes only because everything is refused is impossible. A disallowed transition is ValidationError per the ticket. Cleanup deletes the order through the admin REST path.",cart_name=AGENT-TEST-ORD-020-{{TIMESTAMP}},"[AUTH role=ACME_BUYER]
+[GQL-OP own_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC own_me]
+[GQL-CAPTURE own_me.data.me.id → OWNER_ID]
+[GQL-OP add_item]
+  mutation { addItem(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id validationErrors { errorCode } } }
+[GQL-EXEC add_item]
+[GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP set_shipment]
+  mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" shipment: { shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150 deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" } } }) { id } }
+[GQL-EXEC set_shipment]
+[GQL-OP set_payment]
+  mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" payment: { paymentGatewayCode: ""DefaultManualPaymentMethod"" } }) { id } }
+[GQL-EXEC set_payment]
+[GQL-OP pre_check]
+  query { cart(storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" currencyCode: ""USD"" cartName: ""{{cart_name}}"") { id itemsCount validationErrors(ruleSet: ""*"") { errorCode } } }
+[GQL-EXEC pre_check]
+[GQL-OP place]
+  mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number status customerId organizationId } }
+[GQL-EXEC place]
+[GQL-CAPTURE place.data.createOrderFromCart.id → ORDER_ID]
+[GQL-OP b_complete]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Completed"" }) }
+[GQL-EXEC b_complete]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_1]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_1]
+[AUTH role=ACME_BUYER]
+[GQL-OP b_process]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Processing"" }) }
+[GQL-EXEC b_process]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_2]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_2]
+[GQL-OP a_process]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Processing"" }) }
+[GQL-EXEC a_process]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_3]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_3]
+[AUTH role=ACME_BUYER]
+[GQL-OP b_cancel_proc]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC b_cancel_proc]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_4]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_4]
+[GQL-OP a_complete]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Completed"" }) }
+[GQL-EXEC a_complete]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_5]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_5]
+[AUTH role=ACME_BUYER]
+[GQL-OP b_reopen]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""New"" }) }
+[GQL-EXEC b_reopen]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_6]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_6]","[ERRORS label=add_item] errors[] empty {DOC} (same setup chain as suite 050b4)
+[ERRORS label=pre_check] errors[] empty {DOC} (same setup chain as suite 050b4)
+[COUNT label=pre_check] data.cart.validationErrors.length = 0 {DOC} (same setup chain as suite 050b4: a refusal cannot be blamed on an invalid cart)
+[ERRORS label=place] errors[] empty {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.id is non-empty GUID {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.status = New {BL} (BL-ORD-009: initial status is the dictionary default New)
+[DATA label=place] data.createOrderFromCart.customerId = {{OWNER_ID}} {DOC} (setup: the buyer owns the order the case then attacks)
+[ERRORS label=b_complete] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=b_complete] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107)
+[DATA label=adm_1] body.status = New {SPEC} (VCST-7107)
+[ERRORS label=b_process] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=b_process] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107)
+[DATA label=adm_2] body.status = New {SPEC} (VCST-7107)
+[ERRORS label=a_process] errors[] empty {SPEC} (VCST-7107) (Administrator may set any dictionary status)
+[DATA label=a_process] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=adm_3] body.status = Processing {SPEC} (VCST-7107)
+[ERRORS label=b_cancel_proc] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=b_cancel_proc] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107)
+[DATA label=adm_4] body.status = Processing {SPEC} (VCST-7107)
+[ERRORS label=a_complete] errors[] empty {SPEC} (VCST-7107)
+[DATA label=a_complete] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=adm_5] body.status = Completed {SPEC} (VCST-7107)
+[ERRORS label=b_reopen] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=b_reopen] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107)
+[DATA label=adm_6] body.status = Completed {SPEC} (VCST-7107)","[ADMIN] order status read through REST GET /api/order/customerOrders/{id}, independent of the xAPI mutation under test; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal",any buyer transition other than the cancel arms succeeds or changes the status; a refusal answers Forbidden or an internal error instead of ValidationError; an Administrator control is refused,"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE {{BACK_URL}}/api/order/customerOrders?ids={{ORDER_ID}}]",VCST-7107 · Archetype:LIFECYCLE · Technique:ST · Catches:VCST-7107 · Purpose:FUNC,Draft
+ORD-GQL-021,"xOrder — changeOrderStatus on another organization's order is Forbidden even for the one transition a buyer may make, and the owner's cancel still succeeds",GraphQL > xOrder > changeOrderStatus Authorization,High,"BL-GQL-004, BL-B2B-005",ECL-14.1,"Runner-native. ACME_BUYER (org-scoped token) builds a real New order in the case (the same chain suite 050b4 uses). The attacker TECHFLOW_BUYER (USR-007, another organization) then sends New to Cancelled, the ONE transition a buyer may make, so only the ownership check can refuse it: a fix that adds the transition rule but not the access check lets any customer cancel any New order by id. The order organization is READ through the admin REST path and the attacker organization is asserted different, so a mis-seeded pool cannot make the refusal vacuous. Divergent pair: the owner then sends the same New to Cancelled and is accepted. The same-organization colleague arm is not authored: the order access rule for a colleague is not stated in the ticket (see the sidecar).",cart_name=AGENT-TEST-ORD-021-{{TIMESTAMP}},"[AUTH role=ACME_BUYER]
+[GQL-OP own_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC own_me]
+[GQL-CAPTURE own_me.data.me.id → OWNER_ID]
+[GQL-OP add_item]
+  mutation { addItem(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id validationErrors { errorCode } } }
+[GQL-EXEC add_item]
+[GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP set_shipment]
+  mutation { addOrUpdateCartShipment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" shipment: { shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150 deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" } } }) { id } }
+[GQL-EXEC set_shipment]
+[GQL-OP set_payment]
+  mutation { addOrUpdateCartPayment(command: { storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" cartName: ""{{cart_name}}"" payment: { paymentGatewayCode: ""DefaultManualPaymentMethod"" } }) { id } }
+[GQL-EXEC set_payment]
+[GQL-OP pre_check]
+  query { cart(storeId: ""{{STORE_ID}}"" userId: ""{{OWNER_ID}}"" currencyCode: ""USD"" cartName: ""{{cart_name}}"") { id itemsCount validationErrors(ruleSet: ""*"") { errorCode } } }
+[GQL-EXEC pre_check]
+[GQL-OP place]
+  mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number status customerId organizationId } }
+[GQL-EXEC place]
+[GQL-CAPTURE place.data.createOrderFromCart.id → ORDER_ID]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP ord_admin]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC ord_admin]
+[REST-CAPTURE ord_admin.body.organizationId → ORDER_ORG_ID]
+[AUTH role=TECHFLOW_BUYER]
+[GQL-OP att_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC att_me]
+[GQL-OP att_cancel]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC att_cancel]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_mid]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_mid]
+[AUTH role=ACME_BUYER]
+[GQL-OP own_cancel]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC own_cancel]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_final]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_final]","[ERRORS label=add_item] errors[] empty {DOC} (same setup chain as suite 050b4)
+[ERRORS label=pre_check] errors[] empty {DOC} (same setup chain as suite 050b4)
+[COUNT label=pre_check] data.cart.validationErrors.length = 0 {DOC} (same setup chain as suite 050b4: a refusal cannot be blamed on an invalid cart)
+[ERRORS label=place] errors[] empty {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.id is non-empty GUID {DOC} (same setup chain as suite 050b4)
+[DATA label=place] data.createOrderFromCart.status = New {BL} (BL-ORD-009: initial status is the dictionary default New)
+[DATA label=place] data.createOrderFromCart.customerId = {{OWNER_ID}} {DOC} (setup: the buyer owns the order the case then attacks)
+[DATA label=ord_admin] body.organizationId is non-null {DOC} (fixture guard: the order carries the buyer organization)
+[DATA label=att_me] data.me.id matches /^(?!{{OWNER_ID}}$).+/ {DOC} (fixture guard: the attacker is not the owner)
+[DATA label=att_me] data.me.contact.organizationId matches /^(?!{{ORDER_ORG_ID}}$).+/ {DOC} (fixture guard: the attacker is in another organization)
+[ERRORS label=att_cancel] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=att_cancel] errors[0].extensions.code = Forbidden {SPEC} (VCST-7107)
+[DATA label=adm_mid] body.status = New {SPEC} (VCST-7107)
+[ERRORS label=own_cancel] errors[] empty {SPEC} (VCST-7107)
+[DATA label=own_cancel] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=adm_final] body.status = Cancelled {SPEC} (VCST-7107)","[ADMIN] order status read through REST GET /api/order/customerOrders/{id}, independent of the xAPI mutation under test; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal",the other organization's call answers true or ValidationError (the access check is missing or runs after the rule); the order is Cancelled after the attacker's call; the owner's own cancel is refused,"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE {{BACK_URL}}/api/order/customerOrders?ids={{ORDER_ID}}]",VCST-7107 · Archetype:SCOPE · Technique:SEC · Catches:VCST-7107 · Purpose:FUNC · Probe:SEC-OBJ,Draft
+ORD-GQL-022,"xOrder — changeOrderStatus without a token is Unauthorized on a guest order (no account behind it), including the Cancelled the guest might expect to make",GraphQL > xOrder > changeOrderStatus Authorization,Critical,BL-GQL-004,ECL-14.1,"Runner-native. Guest order created the way the VCST-7107 reproduction did: with no token, addItem on a made-up userId (guest_id) and then createOrderFromCart, so the order has no customerId and no account behind it. LIMIT: if the stand refuses anonymous checkout, the setup assertion fails and the case is a setup failure to triage as BLOCKED, not as a product FAIL (the runner has no BLOCKED verdict; createOrderFromCart is Unauthorized for an anonymous call on a SIGNED-IN user cart, a different object, as suite 050b4 asserts). The anonymous caller then sends Completed and Cancelled: a guest cancelling their own order is explicitly not supported, so even the allowed value is Unauthorized. Divergent pair: Administrator sets Cancelled on the same order and is accepted (control; also ends the order). Cleanup deletes the order.",guest_id=AGENT-TEST-ANON-{{TIMESTAMP}}; cart_name=AGENT-TEST-ORD-022-{{TIMESTAMP}},"[AUTH role=ANONYMOUS]
+[GQL-OP add_item]
+  mutation { addItem(command: { storeId: ""{{STORE_ID}}"" userId: ""{{guest_id}}"" cartName: ""{{cart_name}}"" productId: ""@td(BUYABLE_NO_MIN_QTY.id)"" quantity: 1 }) { id validationErrors { errorCode } } }
+[GQL-EXEC add_item]
+[GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP place]
+  mutation { createOrderFromCart(command: { cartId: ""{{CART_ID}}"" }) { id number status customerId } }
+[GQL-EXEC place]
+[GQL-CAPTURE place.data.createOrderFromCart.id → ORDER_ID]
+[GQL-OP anon_completed]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Completed"" }) }
+[GQL-EXEC anon_completed]
+[GQL-OP anon_cancel]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC anon_cancel]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_after]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_after]
+[GQL-OP adm_cancel]
+  mutation { changeOrderStatus(command: { orderId: ""{{ORDER_ID}}"" status: ""Cancelled"" }) }
+[GQL-EXEC adm_cancel]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_final]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC adm_final]","[ERRORS label=add_item] errors[] empty {DOC} (VCST-7107 reproduction path: anonymous addItem with a made-up userId)
+[ERRORS label=place] errors[] empty {DOC} (VCST-7107 reproduction path: anonymous createOrderFromCart)
+[DATA label=place] data.createOrderFromCart.id is non-empty GUID {DOC} (VCST-7107 reproduction path)
+[DATA label=place] data.createOrderFromCart.status = New {BL} (BL-ORD-009: initial status is the dictionary default New)
+[ERRORS label=anon_completed] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=anon_completed] errors[0].extensions.code = Unauthorized {SPEC} (VCST-7107)
+[ERRORS label=anon_cancel] errors[] non-empty {SPEC} (VCST-7107)
+[DATA label=anon_cancel] errors[0].extensions.code = Unauthorized {SPEC} (VCST-7107)
+[NULL label=anon_cancel] data.changeOrderStatus {BL} (BL-GQL-004: anonymous Unauthorized, cross-user Forbidden)
+[DATA label=adm_after] body.status = New {SPEC} (VCST-7107)
+[ERRORS label=adm_cancel] errors[] empty {SPEC} (VCST-7107) (Administrator may set any dictionary status)
+[DATA label=adm_cancel] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=adm_final] body.status = Cancelled {SPEC} (VCST-7107)","[ADMIN] order status read through REST GET /api/order/customerOrders/{id}, independent of the xAPI mutation under test; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal",an anonymous call on the guest order answers true or ValidationError; the guest order status changes; the Administrator control is refused,"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE {{BACK_URL}}/api/order/customerOrders?ids={{ORDER_ID}}]",VCST-7107 · Archetype:SESSION · Technique:SEC · Catches:VCST-7107 · Purpose:FUNC · Probe:SEC-IDENT,Draft
+ORD-GQL-023,"xOrder — changeOrderStatus: an order manager with global order:update sets any dictionary status, while one whose order:update is limited to a single store is refused the same change on the in-scope and on the out-of-scope order and can still cancel",GraphQL > xOrder > changeOrderStatus Authorization,Critical,"BL-GQL-004, BL-ORD-009",ECL-14.1,"Runner-native. No browser. STANDING accounts and orders, no order is created in the case (seeded by test-data-engineer: npm run seed:rbac -- --only ORD_MANAGER_USER,ORD_MANAGER_SCOPED_USER --verify, guard npm run td:validate:rbac). ORD_MANAGER_USER holds global order:read + order:update and is not an Administrator; it owns ORD_MANAGER_ORDER. ORD_MANAGER_SCOPED_USER holds global order:read and order:update limited to ONE store (OrderSelectedStoreScope = in_scope_store_id); it owns ORD_SCOPE_ORDER_IN (in that store) and ORD_SCOPE_ORDER_OUT (in another store). Every order starts at its alias start_status. The status the case changes to is the alias probe_status, never a literal; the allowed storefront value is the alias storefront_status; both are checked against the live Order.Status dictionary (orderStatuses).
+BUILD GATE, BLOCKED NOT FAIL: the fix (VCST-7107, vc-module-x-order PR #60) ships in VirtoCommerce.XOrder 3.1020.0. The first assertion (label modules) reads the deployed version from GET /api/platform/modules; the gate accepts the 3.1020.0 release or later, a later build, or the PR #60 build itself (3.x.y-pr-60-*); a version below 3.1020.0, or a pre-release of any OTHER PR on a 3.1020.x base (it may or may not contain PR #60), means the build is not proven to carry the rule (every New to Processing succeeds without it), so the case is BLOCKED, not a product FAIL. The runner has no BLOCKED verdict: a failure of the modules assertion, of the dict assertion or of any pre_* start-state assertion is a setup failure to triage as BLOCKED, never as a defect. An order not at its start_status at the start is the same (the FIFTH RULE: the three orders are dedicated; if something other than the case moved one, report BLOCKED and re-seed).
+DESIGN, a divergent pair on the SAME change (New to the probe status): the global manager is accepted, the store-scoped manager is refused, and the control proves the refusal comes from the transition rule and not from a missing access: the scoped manager still cancels the same order (New to Cancelled, the storefront transition). What is NOT asserted: that the in-scope order succeeds and the out-of-scope order is refused. The x-order source (PR #60) checks order:update as a GLOBAL permission; a store-scoped order:update is not honoured unless a solution overrides CanChangeAnyStatusAsync, so on a standard build BOTH scoped orders are refused. Each order is read back through the admin REST path, never from the mutation's own response.
+RESTORE: ORD_SCOPE_ORDER_IN ends Cancelled and ORD_MANAGER_ORDER ends at the probe status, so the last steps (rst_*) put all three orders back to start_status through the Administrator (an Administrator may set any dictionary status) and the fin_* reads assert it. The runner Cleanup phase runs only REST blocks and a REST order update needs the whole order body, so Cleanup is none; after an aborted run a re-seed (npm run seed:rbac -- --only ORD_MANAGER_SCOPED_USER,ORD_MANAGER_USER) resets the orders and the next run's pre_* assertions say BLOCKED until then. The three orders are dedicated to this change; do not run the case in parallel with itself.",probe=@td(ORD_MANAGER_ORDER.probe_status); in_store=@td(ORD_SCOPE_ORDER_IN.store_id),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP modules]
+  GET {{BACK_URL}}/api/platform/modules
+[REST-EXEC modules]
+[GQL-OP dict]
+  query { orderStatuses(cultureName: ""en-US"") { items { key } } }
+[GQL-EXEC dict]
+[REST-OP pre_mgr]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_MANAGER_ORDER.id)
+[REST-EXEC pre_mgr]
+[REST-OP pre_in]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_SCOPE_ORDER_IN.id)
+[REST-EXEC pre_in]
+[REST-OP pre_out]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_SCOPE_ORDER_OUT.id)
+[REST-EXEC pre_out]
+[AUTH role=ORD_MANAGER_USER]
+[GQL-OP mgr_probe]
+  mutation { changeOrderStatus(command: { orderId: ""@td(ORD_MANAGER_ORDER.id)"" status: ""@td(ORD_MANAGER_ORDER.probe_status)"" }) }
+[GQL-EXEC mgr_probe]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_mgr]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_MANAGER_ORDER.id)
+[REST-EXEC adm_mgr]
+[AUTH role=ORD_MANAGER_SCOPED_USER]
+[GQL-OP sc_in_probe]
+  mutation { changeOrderStatus(command: { orderId: ""@td(ORD_SCOPE_ORDER_IN.id)"" status: ""@td(ORD_SCOPE_ORDER_IN.probe_status)"" }) }
+[GQL-EXEC sc_in_probe]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_in_1]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_SCOPE_ORDER_IN.id)
+[REST-EXEC adm_in_1]
+[AUTH role=ORD_MANAGER_SCOPED_USER]
+[GQL-OP sc_out_probe]
+  mutation { changeOrderStatus(command: { orderId: ""@td(ORD_SCOPE_ORDER_OUT.id)"" status: ""@td(ORD_SCOPE_ORDER_OUT.probe_status)"" }) }
+[GQL-EXEC sc_out_probe]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_out_1]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_SCOPE_ORDER_OUT.id)
+[REST-EXEC adm_out_1]
+[AUTH role=ORD_MANAGER_SCOPED_USER]
+[GQL-OP sc_in_cancel]
+  mutation { changeOrderStatus(command: { orderId: ""@td(ORD_SCOPE_ORDER_IN.id)"" status: ""@td(ORD_SCOPE_ORDER_IN.storefront_status)"" }) }
+[GQL-EXEC sc_in_cancel]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP adm_in_2]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_SCOPE_ORDER_IN.id)
+[REST-EXEC adm_in_2]
+[GQL-OP rst_mgr]
+  mutation { changeOrderStatus(command: { orderId: ""@td(ORD_MANAGER_ORDER.id)"" status: ""@td(ORD_MANAGER_ORDER.start_status)"" }) }
+[GQL-EXEC rst_mgr]
+[GQL-OP rst_in]
+  mutation { changeOrderStatus(command: { orderId: ""@td(ORD_SCOPE_ORDER_IN.id)"" status: ""@td(ORD_SCOPE_ORDER_IN.start_status)"" }) }
+[GQL-EXEC rst_in]
+[GQL-OP rst_out]
+  mutation { changeOrderStatus(command: { orderId: ""@td(ORD_SCOPE_ORDER_OUT.id)"" status: ""@td(ORD_SCOPE_ORDER_OUT.start_status)"" }) }
+[GQL-EXEC rst_out]
+[REST-OP fin_mgr]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_MANAGER_ORDER.id)
+[REST-EXEC fin_mgr]
+[REST-OP fin_in]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_SCOPE_ORDER_IN.id)
+[REST-EXEC fin_in]
+[REST-OP fin_out]
+  GET {{BACK_URL}}/api/order/customerOrders/@td(ORD_SCOPE_ORDER_OUT.id)
+[REST-EXEC fin_out]","[DATA label=modules] body.[?id=VirtoCommerce.XOrder].version matches /^(3\.(102[1-9]|10[3-9]\d|1[1-9]\d\d|[2-9]\d\d\d|\d\d\d\d\d+)\.\d+(-.+)?|3\.1020\.\d+|3\.\d+\.\d+-pr-60-.*|([4-9]|\d\d+)\.\d+\.\d+(-.+)?)$/ {SPEC} (VCST-7107: PR #60 shipped in vc-module-x-order 3.1020.0; a pre-release of another PR on a 3.1020.x base is not proof, so the gate fails and the case is BLOCKED, not FAIL)
+[COUNT label=dict] data.orderStatuses.items[*?key={{probe}}].length = 1 {BL} (BL-ORD-009: the probe status is a value of the admin-editable Order.Status dictionary, a normal settable value)
+[COUNT label=dict] data.orderStatuses.items[*?key=Cancelled].length = 1 {BL} (BL-ORD-009: the storefront control value is in the dictionary)
+[DATA label=pre_mgr] body.status = @td(ORD_MANAGER_ORDER.start_status) {DOC} (fixture guard: the dedicated order is at its start_status; otherwise BLOCKED, not FAIL)
+[DATA label=pre_in] body.status = @td(ORD_SCOPE_ORDER_IN.start_status) {DOC} (fixture guard: the dedicated order is at its start_status; otherwise BLOCKED, not FAIL)
+[DATA label=pre_in] body.storeId = @td(ORD_SCOPE_ORDER_IN.store_id) {DOC} (fixture guard: the in-scope order sits in the store the role is scoped to)
+[DATA label=pre_out] body.status = @td(ORD_SCOPE_ORDER_OUT.start_status) {DOC} (fixture guard: the dedicated order is at its start_status; otherwise BLOCKED, not FAIL)
+[DATA label=pre_out] body.storeId matches /^(?!{{in_store}}$).+/ {DOC} (fixture guard: the out-of-scope order sits in another store, so the pair is not collapsed)
+[ERRORS label=mgr_probe] errors[] empty {SPEC} (VCST-7107: a user with global order:update may set any status from the dictionary)
+[DATA label=mgr_probe] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=adm_mgr] body.status = @td(ORD_MANAGER_ORDER.probe_status) {SPEC} (VCST-7107: the global manager's change is persisted, read through the admin REST path)
+[ERRORS label=sc_in_probe] errors[] non-empty {SPEC} (VCST-7107: store-scoped order:update is not global, so the caller is limited to the storefront transitions)
+[DATA label=sc_in_probe] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107 error table: transition not allowed for the caller is ValidationError; Unauthorized or Forbidden here would mean the token or the order access failed, a setup problem)
+[DATA label=adm_in_1] body.status = @td(ORD_SCOPE_ORDER_IN.start_status) {SPEC} (VCST-7107: the refused change did not save)
+[ERRORS label=sc_out_probe] errors[] non-empty {SPEC} (VCST-7107: the same refusal on the order outside the scope; the default rule ignores the store scope)
+[DATA label=sc_out_probe] errors[0].extensions.code = ValidationError {SPEC} (VCST-7107)
+[DATA label=adm_out_1] body.status = @td(ORD_SCOPE_ORDER_OUT.start_status) {SPEC} (VCST-7107: the refused change did not save)
+[ERRORS label=sc_in_cancel] errors[] empty {SPEC} (VCST-7107: control, a caller limited to the storefront transitions may still change New to Cancelled on an order they can access)
+[DATA label=sc_in_cancel] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=adm_in_2] body.status = @td(ORD_SCOPE_ORDER_IN.storefront_status) {SPEC} (VCST-7107: the control is persisted, so the refusal above came from the transition rule, not from a missing access)
+[ERRORS label=rst_mgr] errors[] empty {SPEC} (VCST-7107: an Administrator may set any dictionary status; restores the dedicated order)
+[DATA label=rst_mgr] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[ERRORS label=rst_in] errors[] empty {SPEC} (VCST-7107: restores the dedicated order)
+[DATA label=rst_in] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[ERRORS label=rst_out] errors[] empty {SPEC} (VCST-7107: a repeat of the status the order already has is accepted)
+[DATA label=rst_out] data.changeOrderStatus = true {SPEC} (VCST-7107)
+[DATA label=fin_mgr] body.status = @td(ORD_MANAGER_ORDER.start_status) {SPEC} (VCST-7107: the dedicated order is back at start_status)
+[DATA label=fin_in] body.status = @td(ORD_SCOPE_ORDER_IN.start_status) {SPEC} (VCST-7107: the dedicated order is back at start_status)
+[DATA label=fin_out] body.status = @td(ORD_SCOPE_ORDER_OUT.start_status) {SPEC} (VCST-7107: the dedicated order is back at start_status)","[ADMIN] every order status is read through REST GET /api/order/customerOrders/{id} as Administrator, independent of the xAPI mutation under test; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal; [ENV] the deployed VirtoCommerce.XOrder version is read from GET /api/platform/modules (the build gate)","the store-scoped manager's New to the probe status is accepted on either order (the rule treats a store-scoped order:update as global); the scoped manager's order changes status after a refusal; the global manager's change is refused or does not persist (a rule that refuses every non-Administrator also passes the scoped arms); the scoped manager's own New to Cancelled is refused (the refusal then came from the access, not from the transition rule, so the pair proves nothing); a refusal answers Unauthorized or Forbidden instead of ValidationError; a dedicated order is not back at start_status after the restore steps",none,VCST-7107 · Archetype:SCOPE · Technique:DT · Catches:VCST-7107 · Purpose:FUNC · Probe:SEC-OBJ · Fail-proof pending,Draft
