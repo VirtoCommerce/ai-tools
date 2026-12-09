@@ -21,17 +21,11 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 1 |
 | BY_DESIGN | 5 |
 | TEST_DEFECT | 2 |
 | DATA | 1 |
+| ENV_CONFIG | 1 |
 | PENDING_DECISION | 1 |
-
-## Real bugs awaiting filing
-
-| Wave | Case | Summary | New in release | Note |
-|---|---|---|---|---|
-| W0 | SMK-034 | Saved Skyflow card + CVV + Place order stays on /checkout/payment, order left in Payment required | unknown |  |
 
 ## Decisions pending
 
