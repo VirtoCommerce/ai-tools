@@ -62,7 +62,7 @@ Dimensions 1-7 and 9 are **static analysis** (no browser needed). Dimension 8 re
 > nuance, DV-016 exact-value judgment, DUP near-duplicate intent), and the schema-aware DV-006…012 / BL-002 /
 > BL-004/005 coverage rules that need knowledge-file cross-reference. The manual checklists in Step 3 below
 > remain the reference for those judgment rules and as a fallback if the linter can't parse the file (it
-> reports S-007 in that case). **Stale notes:** also run `npm run suites:stale-notes`, report its NEW findings (`review-criteria.md` §Stale notes).
+> reports S-007 in that case). **Stale notes:** `npm run suites:stale-notes` (+`--fix`); report NEW ones (`review-criteria.md` §Stale notes).
 
 > **Dimension 6 has a second deterministic core: `npm run ecl:lint`** (`scripts/knowledge/lint-ecl.ts`),
 > the ECL twin of `bl:lint`. It parses the section headings of

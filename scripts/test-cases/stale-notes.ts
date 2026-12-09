@@ -25,7 +25,10 @@
  * offline rules (A2, B1) always run. `suites:lint` runs the offline half on every PR; the full run is
  * `npm run suites:stale-notes`.
  *
- * Usage: npx tsx scripts/test-cases/stale-notes.ts [--offline] [--list] [--json] [--update-baseline | --init]
+ * `--fix` repairs the one safe case — STALE-B2 (see `fixB2`); `--fix --dry-run` shows what it would do. Everything else is reported
+ * and left to a person: a note is stale only if the fix is on the build under test, and that is not decidable here.
+ *
+ * Usage: npx tsx scripts/test-cases/stale-notes.ts [--offline] [--list] [--json] [--fix [--dry-run]] [--update-baseline | --init]
  */
 import "../lib/sync-stdio.mjs";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -42,6 +45,8 @@ export interface StaleFinding {
   /** A1: the ticket; B1/B2: the setting. Part of the baseline key so a second note is a second finding. */
   subject?: string;
   excerpt: string;
+  /** B1/B2: the whole `[EXCLUSIVE:…]` tag as written (the excerpt is cut at 200 chars) — what `--fix` removes. */
+  tag?: string;
   /** Human message, never part of the key. */
   message: string;
 }
@@ -187,8 +192,8 @@ export function offlineFindings(cases: CaseNotes[], declared: Declared[]): Stale
       const hit = matchingRequirement(declared, c.suite, e.setting);
       if (!hit) continue;
       const named = (hit.r.cases ?? []).includes(c.caseId);
-      out.push({ code: "STALE-B1", suite: c.suite, caseId: c.caseId, subject: e.setting, excerpt: e.tag.length > 200 ? e.tag.slice(0, 199) + "…" : e.tag,
-        message: `${e.tag.slice(0, 60)}… restates ${hit.r.name}, which config/suite-requirements.json already declares for suite ${c.suite}${named ? " and names this case" : " (this case is not in its cases[] — add it)"}; the pre-flight owns that check, so drop the tag` });
+      out.push({ code: "STALE-B1", suite: c.suite, caseId: c.caseId, subject: e.setting, tag: e.tag, excerpt: e.tag.length > 200 ? e.tag.slice(0, 199) + "…" : e.tag,
+        message: `${e.tag.slice(0, 60)}… restates ${hit.r.name}, which config/suite-requirements.json already declares for suite ${c.suite}${named ? " and names this case" : " (this case is not in its cases[] — add it)"}; the pre-flight owns that check, so the tag is redundant — but dropping it also takes the case out of the exclusive wave (\`regression:plan --exclusive\`), so decide that on a stand that lacks the setting` });
     }
   }
   return out;
@@ -343,6 +348,79 @@ export interface Run { findings: StaleFinding[]; evaluated: Set<StaleCode>; skip
 
 /** The skip line for tickets Jira would not resolve: informational — the rule still ran for every other ticket. */
 const PARTIAL_A1 = "STALE-A1 (partial)";
+// ---------------------------------------------------------------------------------------------------------
+// --fix: the one case that is safe to do by machine
+// ---------------------------------------------------------------------------------------------------------
+
+export interface FixResult { fixed: string[]; skipped: string[] }
+
+/**
+ * STALE-B2 only: the stand already meets the requirement, so `[EXCLUSIVE:appsettings …]` keeps the case out of the
+ * parallel waves for nothing. Drops the tag from the case's Preconditions and names the case in the requirement's
+ * `cases[]` (the pre-flight then owns the check). Raw-text edits, so the rest of the CSV is byte-for-byte unchanged, and
+ * every write is re-parsed: a suite whose row or column counts moved, or whose tag is still there, is put back.
+ * NOT done here, on purpose: B1 alone (without B2 the tag also decides which cases the exclusive wave runs on a stand that
+ * lacks the setting — a human call), A1 (a closed ticket is stale only if the fix is on the build under test) and A2
+ * (the key has to be found).
+ */
+export function fixB2(root: string, b2: StaleFinding[], opts: { dryRun?: boolean } = {}): FixResult {
+  const res: FixResult = { fixed: [], skipped: [] };
+  const manifest = JSON.parse(readFileSync(join(root, "config/test-suites.json"), "utf8")) as { suites: { id: string; file: string }[] };
+  const reqPath = join(root, "config/suite-requirements.json");
+  const declared = loadDeclared(root);
+  let req = readFileSync(reqPath, "utf8");
+  const reqOrig = req;
+  const bySuite = new Map<string, StaleFinding[]>();
+  for (const f of b2) if (f.tag) bySuite.set(f.suite, [...(bySuite.get(f.suite) ?? []), f]);
+  const written: [string, string][] = [];
+  for (const [suite, fs] of bySuite) {
+    const file = manifest.suites.find((x) => x.id === suite)?.file;
+    if (!file) { fs.forEach((f) => res.skipped.push(`${f.caseId}: suite ${suite} is not in the manifest`)); continue; }
+    const path = join(root, file);
+    const before = readFileSync(path, "utf8");
+    let text = before;
+    for (const tag of new Set(fs.map((f) => f.tag!))) {
+      const mine = fs.filter((f) => f.tag === tag);
+      const present = text.split(tag).length - 1;
+      if (present !== mine.length) { mine.forEach((f) => res.skipped.push(`${f.caseId}: the tag occurs ${present}x in ${file} but is a finding in ${mine.length} case(s) — a copy outside Preconditions; edit by hand`)); continue; }
+      text = text.split(tag + " ").join("").split(tag).join("");
+    }
+    if (text === before) continue;
+    const rows = (t: string) => { try { return parseCsv(t.replace(/^﻿/, ""), { skip_empty_lines: true, relax_column_count: true, relax_quotes: true }) as string[][]; } catch { return null; } };
+    const a = rows(before), b = rows(text);
+    const sameShape = !!a && !!b && a.length === b.length && a.every((r, i) => r.length === b[i].length);
+    const tagsGone = fs.every((f) => !readCaseNotes(suite, text).find((c) => c.caseId === f.caseId)?.exclusive.some((e) => e.tag === f.tag));
+    if (!sameShape || !tagsGone) { fs.forEach((f) => res.skipped.push(`${f.caseId}: the edit would change ${file}'s shape or leave the tag — nothing written`)); continue; }
+    for (const f of fs) {
+      const d = matchingRequirement(declared, suite, f.subject!);
+      if (d && !(d.r.cases ?? []).includes(f.caseId)) {
+        const next = addCaseToRequirement(req, suite, d.r.name, f.caseId);
+        if (next) req = next; else { res.skipped.push(`${f.caseId}: tag dropped but could not add it to ${d.r.name}'s cases[] — add it by hand`); }
+      }
+      res.fixed.push(f.caseId);
+    }
+    written.push([path, text]);
+  }
+  if (!opts.dryRun) {
+    for (const [p, t] of written) writeFileSync(p, t);
+    if (req !== reqOrig) { JSON.parse(req); writeFileSync(reqPath, req); }
+  }
+  return res;
+}
+
+/** Append `caseId` to the `cases` array of the one-line requirement `name` in suite block `suite`; null when the shape is not the expected one. */
+export function addCaseToRequirement(json: string, suite: string, name: string, caseId: string): string | null {
+  const start = json.indexOf(`"${suite}": [`);
+  if (start < 0) return null;
+  const end = json.indexOf("\n    ]", start);
+  if (end < 0) return null;
+  const block = json.slice(start, end);
+  const line = block.split("\n").find((l) => l.includes(`"name": "${name}"`));
+  if (!line) return null;
+  const nl = line.replace(/("cases": \[)([^\]]*)\]/, (_m, a: string, b: string) => `${a}${b.trim() ? `${b}, ` : ""}"${caseId}"]`);
+  if (nl === line) return null;
+  return json.slice(0, start) + block.replace(line, nl) + json.slice(end);
+}
 
 /**
  * The offline half as a synchronous gate, for `suites:lint` (which CI runs on every PR, with no Jira and no GitHub token):
@@ -393,6 +471,18 @@ async function main(): Promise<void> {
 
   if (argv.includes("--json")) { console.log(JSON.stringify({ evaluated: [...run.evaluated], skipped: run.skipped, findings: run.findings }, null, 2)); return; }
   if (argv.includes("--list")) for (const f of run.findings) console.log(`${f.code} ${f.suite}/${f.caseId}${f.subject ? ` ${f.subject}` : ""}: ${f.excerpt}`);
+
+  if (argv.includes("--fix")) {
+    const dry = argv.includes("--dry-run");
+    if (!run.evaluated.has("STALE-B2")) { console.error(`[stale-notes] --fix does STALE-B2 only and it did not run (${run.skipped.find((k) => k.rule === "STALE-B2")?.why ?? "unknown"}) — nothing changed`); process.exit(1); }
+    const r = fixB2(root, run.findings.filter((f) => f.code === "STALE-B2"), { dryRun: dry });
+    console.log(`[stale-notes] --fix${dry ? " (dry run)" : ""}: ${r.fixed.length} case(s) ${dry ? "would be " : ""}fixed${r.fixed.length ? ` — ${r.fixed.join(", ")}` : ""}; ${r.skipped.length} left`);
+    for (const m of r.skipped) console.log(`  left: ${m}`);
+    const manual = run.findings.filter((f) => f.code !== "STALE-B2" && !(f.code === "STALE-B1" && run.findings.some((g) => g.code === "STALE-B2" && g.caseId === f.caseId))).length;
+    console.log(`[stale-notes] ${manual} other finding(s) are not auto-fixable (A1/A2, B1 without B2) — see ${"`"}review-criteria.md${"`"} §Stale notes`);
+    if (!dry && r.fixed.length) console.log("[stale-notes] now run `npm run suites:stale-notes -- --update-baseline` and `npm run suites:lint`");
+    return;
+  }
 
   let baseline = loadBaseline(root);
   const keys = [...new Set(run.findings.map(findingKey))].sort();
