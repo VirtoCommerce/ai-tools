@@ -573,7 +573,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 78,
+      "testCount": 99,
       "estimatedMinutes": 29,
       "agent": "qa-backend-expert",
       "tags": [
@@ -587,8 +587,8 @@
       "customerApplicability": "universal",
       "clickDriven": true,
       "lanes": {
-        "machine": 12,
-        "browser": 61,
+        "machine": 27,
+        "browser": 67,
         "manual": 3,
         "deprecated": 2
       }
@@ -1577,7 +1577,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 60,
+      "testCount": 61,
       "estimatedMinutes": 14,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1589,7 +1589,7 @@
       ],
       "customerApplicability": "universal",
       "lanes": {
-        "machine": 48,
+        "machine": 49,
         "browser": 12,
         "manual": 0
       }
