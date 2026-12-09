@@ -32,7 +32,7 @@ Signed in as {{AS_USER}}
 {{/SNIPPETS}}
 
 {{#SHOTS}}
-!{{.}}|width=700!
+!{{name}}|width={{width}}!
 {{/SHOTS}}
 
 {{?BUGS}}
