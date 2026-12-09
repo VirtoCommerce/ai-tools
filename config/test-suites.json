@@ -3,7 +3,7 @@
   "_meta": {
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
-    "generated": "2026-12-08",
+    "generated": "2026-12-09",
     "totalSuites": 191,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
@@ -926,7 +926,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 29,
+      "testCount": 31,
       "estimatedMinutes": 10,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -1328,7 +1328,7 @@
       "layer": "frontend",
       "concern": "non-functional",
       "priority": "P1",
-      "testCount": 51,
+      "testCount": 49,
       "estimatedMinutes": 3,
       "agent": "none",
       "runner": "layout-runner",
@@ -1346,8 +1346,7 @@
         "non-functional",
         "runner-native"
       ],
-      "customerApplicability": "universal",
-      "clickDriven": true
+      "customerApplicability": "universal"
     },
     {
       "id": "048d",
