@@ -1,7 +1,20 @@
 {
   "wave": "W1",
-  "owner": null,
-  "status": "NOT_STARTED",
-  "runIds": [],
-  "updatedAt": "2026-12-09"
+  "owner": "Elena Mutykova",
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-09-W1-1839"
+  ],
+  "personas": "persona set S1 (clones of the shared accounts, bound with npm run persona:use -- S1 --release sprint-26-24 --wave W1)",
+  "updatedAt": "2026-12-09",
+  "totals": {
+    "planned": 123,
+    "executed": 123,
+    "pass": 68,
+    "fail": 7,
+    "blocked": 24,
+    "skipped": 24,
+    "ambiguous": 0
+  },
+  "untriaged": 0
 }
