@@ -1,0 +1,22 @@
+{
+  "$comment": "Declarations read by scripts/maintenance/harness-check.mjs (npm run harness:check). The requirements themselves are .claude/knowledge/agents/harness-requirements.md; this file only names WHAT each check looks at. Known gaps live in scripts/maintenance/.harness-baseline.json and may only shrink.",
+  "alwaysLoaded": {
+    "files": ["CLAUDE.md"],
+    "dirs": [".claude/rules"],
+    "targetChars": 45000
+  },
+  "mirrors": [
+  ],
+  "doerReviewer": [
+    { "doer": "plugins/vc-fix/agents/fullstack-backend.md", "reviewer": "plugins/vc-fix/agents/backend-reviewer.md" },
+    { "doer": "plugins/vc-fix/agents/fullstack-frontend.md", "reviewer": "plugins/vc-fix/agents/frontend-reviewer.md" }
+  ],
+  "collector": {
+    "script": "session-telemetry.mjs",
+    "owner": "plugins/vc-fix/hooks/hooks.json"
+  },
+  "memory": {
+    "mcpServer": "kb",
+    "stopHook": "kb-flush.mjs"
+  }
+}

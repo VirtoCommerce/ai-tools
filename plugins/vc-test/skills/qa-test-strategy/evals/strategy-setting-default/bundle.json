@@ -1,0 +1,145 @@
+{
+  "schema": "ticket-context/1",
+  "ticket": "EVAL-102",
+  "tracker": "jira",
+  "fields": {
+    "components": [
+      "Catalog"
+    ],
+    "labels": [],
+    "fix_versions": [],
+    "summary": "Catalog: setting to show an 'Out of stock' badge on product tiles",
+    "type": "Story",
+    "status": "Ready for test",
+    "priority": "Medium",
+    "description": "Store admins can turn on an out-of-stock badge.",
+    "acceptance": "see ACs"
+  },
+  "fetched_at": "2026-12-08T10:00:00Z",
+  "ticket_updated": "2026-12-07T16:00:00Z",
+  "freshness_key": "EVAL-102@2026-12-07T16:00:00Z",
+  "acs": [
+    {
+      "id": "AC-1",
+      "text": "A store setting 'Show out-of-stock badge' exists and is off by default.",
+      "source": "ticket:acceptance"
+    },
+    {
+      "id": "AC-2",
+      "text": "When the setting is on, product tiles of products with zero available stock show an 'Out of stock' badge.",
+      "source": "ticket:acceptance"
+    }
+  ],
+  "signals": [],
+  "epic": null,
+  "siblings": [],
+  "layer_guess": {
+    "value": [
+      "module",
+      "storefront"
+    ],
+    "basis": "PR layers"
+  },
+  "domains_guess": {
+    "value": [
+      "catalog"
+    ],
+    "basis": "components"
+  },
+  "materials": [],
+  "design": {
+    "source": "none",
+    "conditions": []
+  },
+  "change": {
+    "rung": 1,
+    "chain_deployed": "YES",
+    "prs": [
+      {
+        "repo": "example/vc-module-catalog-badges",
+        "number": 7,
+        "state": "merged",
+        "merged": true,
+        "head_sha": "0000000000000000000000000000000000000000",
+        "layers": {
+          "module": [
+            "src/CatalogBadges/ModuleConstants.cs"
+          ],
+          "storefront": [
+            "client-app/ui-kit/components/molecules/product-tile/product-tile-badges.vue"
+          ]
+        },
+        "operations": [],
+        "endpoints": [],
+        "settings": [
+          "Adds Catalog.ShowOutOfStockBadge (boolean, default false, store-level, public)"
+        ],
+        "tests_changed": [],
+        "untested": [],
+        "fate": "merged into dev",
+        "ci": "green",
+        "open_threads": 0,
+        "hotspots": [
+          {
+            "source": "client-app/ui-kit/components/molecules/product-tile/product-tile-badges.vue:availableQuantity:31",
+            "risk": "badge reads availableQuantity, which is null for products without inventory tracking"
+          }
+        ],
+        "claims": [],
+        "artifact": {
+          "kind": "module",
+          "id": null,
+          "version": null
+        },
+        "deployed": "YES",
+        "deployed_reason": "synthetic: the stand carries the merged build",
+        "context_only": false
+      }
+    ],
+    "ac_to_diff": [
+      {
+        "ac": "AC-1",
+        "status": "FOUND",
+        "where": "ModuleConstants.Settings"
+      },
+      {
+        "ac": "AC-2",
+        "status": "FOUND",
+        "where": "product-tile-badges.vue"
+      }
+    ],
+    "diff_to_ac": [
+      {
+        "change": "Catalog.ShowOutOfStockBadge setting",
+        "source": "pr:example/vc-module-catalog-badges#7",
+        "status": "DECLARED",
+        "ac": "AC-1"
+      }
+    ],
+    "hidden_behaviour": [
+      {
+        "pr": "example/vc-module-catalog-badges#7",
+        "item": "default-values",
+        "answer": "yes",
+        "source": "ModuleConstants.cs"
+      }
+    ]
+  },
+  "known": {
+    "domain_map": {
+      "state": "ABSENT",
+      "path": null
+    },
+    "mind_map": {
+      "path": null
+    },
+    "bl": [],
+    "cases_at_risk": [],
+    "kb": [],
+    "prior_runs": []
+  },
+  "gaps": [],
+  "questions": [],
+  "embedded_instructions": [],
+  "blockers": []
+}
