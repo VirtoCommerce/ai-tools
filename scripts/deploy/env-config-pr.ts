@@ -31,7 +31,7 @@ import "../lib/sync-stdio.mjs";
 import { execFileSync } from "node:child_process";
 import { parse as parseYaml } from "yaml";
 import { loadEnvFiles, resolveEnvCoords, REPO_ROOT } from "./lib/env.ts";
-import { ghJson, setToken, getToken } from "./lib/github.ts";
+import { ghJson, ghUser, ghWrite, setToken, getToken, type GhReadError } from "./lib/github.ts";
 import { loadRequirements, type Requirement } from "../regression/requirements.ts";
 
 const REFERENCE = ["vcst-qa", "vcptcore-qa"];
@@ -234,10 +234,24 @@ async function main(): Promise<number> {
   if (!a.apply) { console.log("\nDry run. Re-run with --apply to open the PR (it is never merged here; merging deploys the env)."); return missing.length ? 3 : 0; }
 
   // Branch from the env branch, commit the file, open the PR.
-  if (!getToken()) { console.error("env-config-pr: GIT_TOKEN is not set — cannot open the PR"); return 2; }
-  const api = (p: string, init: RequestInit = {}) => fetch(`https://api.github.com/repos/${c.deployOwner}/${c.deployRepo}${p}`, {
-    ...init, headers: { Authorization: `Bearer ${getToken()}`, Accept: "application/vnd.github+json", "Content-Type": "application/json", ...(init.headers ?? {}) },
-  });
+  if (!ghUser() && !getToken()) { console.error("env-config-pr: no GitHub write credential — sign in with `gh auth login`, or set GIT_TOKEN in .env.local — cannot open the PR"); return 2; }
+  // Reads through vc-secrets ($VC_RUN) via ghJson; writes through `gh` on its own login (the bridge admits reads
+  // only), else the env token. Both answer as a minimal Response.
+  type Res = { status: number; json(): Promise<any>; text(): Promise<string> };
+  const api = async (p: string, init: { method?: string; body?: string } = {}): Promise<Res> => {
+    const path = `repos/${c.deployOwner}/${c.deployRepo}${p}`;
+    if (!init.method || init.method === "GET") {
+      try {
+        const j = await ghJson(`https://api.github.com/${path}`);
+        return { status: j === null ? 404 : 200, json: async () => j, text: async () => (j ? JSON.stringify(j) : "") };
+      } catch (e) {
+        const err = e as GhReadError; // keep GitHub's status and message for the error lines below
+        return { status: err.status ?? 0, json: async () => null, text: async () => err.message };
+      }
+    }
+    const r = await ghWrite(init.method, path, init.body === undefined ? undefined : JSON.parse(init.body));
+    return { status: r.status, json: async () => r.json, text: async () => r.text };
+  };
   const baseRes = await api(`/git/ref/heads/${encodeURIComponent(c.branch)}`);
   const baseRef = baseRes.status === 200 ? await baseRes.json().catch(() => null) : null;
   if (!baseRef?.object?.sha) { console.error(`env-config-pr: branch ${c.branch} not readable in ${c.deployRepo} (HTTP ${baseRes.status}) — nothing sent`); return 2; }
