@@ -1,4 +1,16 @@
-# Changelog
+# Ch## Screenshots keep their own width in a tracker comment — `vc-fix` `0.21.1` — 2026-12-09
+
+### Fixed
+
+- **`qa-report` embeds each screenshot at its own width, capped at 700** (`skills/qa-report/lib/image-size.mjs`,
+  both comment templates). Before, every image went out as `!name.png|width=700!`, which Jira also applies
+  upward: a 289 px element shot was stretched to 700 px, blurry, and a long one became a strip thousands of
+  pixels high (VCST-6986). The width is read from the file's own header (PNG, GIF, JPEG); an unreadable file
+  keeps 700. The renderer now also warns, without refusing, about a shot more than three times taller than
+  wide — crop it to the problem place. The docs that named the embed form (`tracker-ops.md` §5c,
+  `reports-policy.md` §5.0, the `qa-bug` / `qa-verify-fix` banners) now say `|width=N!`.
+
+angelog
 
 All notable changes to the VC QA plugin are documented here.
 
