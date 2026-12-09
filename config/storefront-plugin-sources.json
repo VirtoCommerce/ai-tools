@@ -1,0 +1,8 @@
+{
+  "$comment": "Modules that render storefront markup from their own repository: a Module Federation plugin under src/VirtoCommerce.<Name>.Web/StorefrontApp/. vc-frontend no longer holds that markup (sales-rep since vc-frontend#2427, product compare since #2635), so `npm run selectors:sync` reads each `subtree` beside vc-frontend's client-app/ and merges the ids. Built 2026-12-09 by scanning every non-archived VirtoCommerce/vc-module-* repo for */StorefrontApp/package.json (`gh api repos/VirtoCommerce/<repo>/git/trees/HEAD?recursive=1`); a declared subtree that disappears fails selectors:check. A module that gains a StorefrontApp is added here.",
+  "sources": [
+    { "repo": "VirtoCommerce/vc-module-passkeys", "ref": "dev", "subtree": "src/VirtoCommerce.Passkeys.Web/StorefrontApp/src" },
+    { "repo": "VirtoCommerce/vc-module-product-comparison", "ref": "dev", "subtree": "src/VirtoCommerce.ProductComparison.Web/StorefrontApp/src" },
+    { "repo": "VirtoCommerce/vc-module-sales-rep", "ref": "dev", "subtree": "src/VirtoCommerce.SalesRep.Web/StorefrontApp/src" }
+  ]
+}
