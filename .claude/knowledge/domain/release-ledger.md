@@ -3,11 +3,11 @@ applicability: universal
 rationale: |
   What shipped in the Virto Commerce product line and when. Upstream release history is
   deployment-independent, so every agent on every deployment reads the same ledger.
-generated: 2026-11-09
-rev: 3
+generated: 2026-12-09
+rev: 4
 source: https://www.virtocommerce.org/c/news-digest/15.rss
-ledger_through: 3.1092.0
-newest_digest: 2026-11
+ledger_through: 3.1100.0
+newest_digest: 2026-12
 stale_after_days: 45
 expires_after_days: 120
 exhaustive: false
@@ -15,7 +15,7 @@ exhaustive: false
 
 # VC Release Ledger — what shipped, when
 
-**Generated** 2026-11-09 (rev 3) · **25** monthly digests · **276** features indexed · window 2025-01 → 2026-11
+**Generated** 2026-12-09 (rev 4) · **26** monthly digests · **285** features indexed · window 2025-01 → 2026-12
 
 > **GENERATED FILE — do not edit by hand.** Regenerate: `npm run releases:refresh`.
 > Drift guard: `npm run releases:check` + `scripts/unit/release-ledger.test.mjs` (runs in `npm test`).
@@ -57,7 +57,8 @@ Highest version seen across every retained digest — *not* what is deployed any
 | Component | Latest | Since | Repo |
 |---|---|---|---|
 | Admin AngularJS | `3.1092.0` | 2026-11 | `vc-module-admin-angular-js` |
-| Admin Shell | `3.1000.0` | 2026-11 | `vc-module-admin-shell` |
+| Admin Shell | `3.1102.0` *(was 3.1000.0)* | 2026-12 | `vc-module-admin-shell` |
+| App Insights | `3.1007.0` | 2026-12 | `vc-module-app-insights` |
 | Assets | `3.816.0` | 2026-01 | `vc-module-assets` |
 | Authorize.Net | `3.1003.0` | 2026-07 | `vc-module-authorize-net` |
 | Azure App Configuration | `3.1000.0` | 2026-05 | `vc-module-azure-app-configuration` |
@@ -76,13 +77,14 @@ Highest version seen across every retained digest — *not* what is deployed any
 | Elasticsearch 8 | `3.817.0` | 2025-09 | `vc-module-elastic-search-8` |
 | EventBus | `3.807.0` | 2025-01 | `vc-module-event-bus` |
 | File xAPI | `3.907.0` | 2026-01 | `vc-module-file-experience-api` |
-| Frontend | `2.61.0` *(was 2.58.0)* | 2026-11 | `vc-frontend` |
+| Frontend | `2.63.0` *(was 2.61.0)* | 2026-12 | `vc-frontend` |
 | Google eCommerce Analytics | `4.805.0` | 2025-12 | `vc-module-google-ecommerce-analytics` |
 | Image Tools | `3.807.0` | 2024-11 | `vc-module-image-tools` |
 | Inventory | `3.1005.0` | 2026-09 | `vc-module-inventory` |
 | Loyalty | `3.1008.0` | 2026-10 | `vc-module-loyalty` |
 | Marketing | `3.1006.0` | 2026-07 | `vc-module-marketing` |
-| MFA | `3.1000.0` | 2026-11 | `vc-module-mfa` |
+| MCP | `3.1000.0` | 2026-12 | `vc-module-mcp` |
+| MFA | `3.1002.0` *(was 3.1000.0)* | 2026-12 | `vc-module-mfa` |
 | News | `3.810.0` | 2025-10 | `vc-module-news` |
 | Notification | `3.1013.0` | 2026-09 | `vc-module-notification` |
 | OpenId Connect | `3.800.0` | 2024-12 | `vc-module-openid-connect` |
@@ -94,16 +96,19 @@ Highest version seen across every retained digest — *not* what is deployed any
 | Passkeys | `3.1000.0` | 2026-11 | `vc-module-passkeys` |
 | Payment | `3.812.0` | 2026-01 | `vc-module-payment` |
 | Pickup | `3.1004.0` | 2026-09 | `vc-module-x-pickup` |
-| Platform | `3.1092.0` *(was 3.1071.0)* | 2026-11 | `vc-platform` |
+| Platform | `3.1100.0` *(was 3.1092.0)* | 2026-12 | `vc-platform` |
+| Product Comparison | `3.1000.0` | 2026-12 | `vc-module-product-comparison` |
 | Product Review | `3.807.0` | 2024-11 | `vc-module-customer-review` |
 | Product Snapshot | `3.1000.0` | 2026-06 | `vc-module-product-snapshot` |
+| Punchout | `3.1001.0` | 2026-12 | `vc-module-punchout` |
 | Push messages | `3.808.0` | 2024-12 | `vc-module-push-messages` |
 | Quote | `3.906.0` | 2025-07 | `vc-module-quote` |
 | Return | `3.1005.0` | 2026-11 | `vc-module-return` |
-| Sales Rep | `3.1015.0` *(was 3.1009.0)* | 2026-11 | `vc-module-sales-rep` |
+| Sales Rep | `3.1029.0` *(was 3.1015.0)* | 2026-12 | `vc-module-sales-rep` |
 | Sanity | `3.1004.0` *(was 3.1001.0)* | 2026-11 | `vc-module-sanity` |
 | Search | `3.816.0` | 2025-09 | `vc-module-search` |
 | SEO | `3.809.0` | 2025-11 | `vc-module-seo` |
+| Site Builder | `3.1000.0` | 2026-12 | `vc-module-site-builder` |
 | Sitemaps | `3.810.0` | 2024-12 | `vc-module-sitemaps` |
 | Skyflow | `3.1002.0` | 2026-07 | `vc-module-skyflow` |
 | SQL Queries | `3.1002.0` | 2026-06 | `vc-module-sql-queries` |
@@ -112,12 +117,27 @@ Highest version seen across every retained digest — *not* what is deployed any
 | xAPI | `3.1014.0` | 2026-08 | `vc-module-x-api` |
 | xCart | `3.1022.0` | 2026-07 | `vc-module-x-cart` |
 | xCatalog | `3.1013.0` | 2026-08 | `vc-module-x-catalog` |
+| XFrontend | `3.1010.0` | 2026-12 | `vc-module-x-frontend` |
 | xMarketing | `3.1001.0` | 2026-04 | `vc-module-marketing-experience-api` |
 | xOrder | `3.911.0` | 2025-08 | `vc-module-x-order` |
 | xProfile | `3.1016.0` | 2026-09 | `vc-module-profile-experience-api` |
 | xRecommend | `3.904.0` | 2025-08 | `vc-module-x-recommend` |
 
 ## 2. Last 6 months in full
+
+### 2026-12 — December 2026 · [digest](https://www.virtocommerce.org/t/872)
+
+| Feature | Component @ version | Docs |
+|---|---|---|
+| AI agents in the back office | [MCP 3.1000.0](https://github.com/VirtoCommerce/vc-module-mcp/releases/tag/3.1000.0) + [Platform 3.1100.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1100.0) | — |
+| Site Builder, first release | [Site Builder 3.1000.0](https://github.com/VirtoCommerce/vc-module-site-builder/releases/tag/3.1000.0) + [Frontend 2.63.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.63.0) | — |
+| MFA policy per store, organization and user | [MFA 3.1002.0](https://github.com/VirtoCommerce/vc-module-mfa/releases/tag/3.1002.0) + [Frontend 2.62.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.62.0) | [doc](https://docs.virtocommerce.org/platform/user-guide/latest/mfa/overview) |
+| ⚠ **BREAKING** — Product compare list saved to the account | [Product Comparison 3.1000.0](https://github.com/VirtoCommerce/vc-module-product-comparison/releases/tag/3.1000.0) + [Frontend 2.63.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.63.0) | — |
+| Sales Rep Hub: reporting, calls and coupons | [Sales Rep 3.1029.0](https://github.com/VirtoCommerce/vc-module-sales-rep/releases/tag/3.1029.0) + [Frontend 2.63.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.63.0) | — |
+| Account dashboard with live data | [Frontend 2.62.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.62.0) + [XFrontend 3.1010.0](https://github.com/VirtoCommerce/vc-module-x-frontend/releases/tag/3.1010.0) | — |
+| Punchout: one Coupa identity per organization, PO update and cancel | [Punchout 3.1001.0](https://github.com/VirtoCommerce/vc-module-punchout/releases/tag/3.1001.0) | — |
+| Admin UI is now fully a module | [Platform 3.1093.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1093.0) + [Admin Shell 3.1102.0](https://github.com/VirtoCommerce/vc-module-admin-shell/releases/tag/3.1102.0) | — |
+| Telemetry on OpenTelemetry | [App Insights 3.1007.0](https://github.com/VirtoCommerce/vc-module-app-insights/releases/tag/3.1007.0) + [Platform 3.1097.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1097.0) | — |
 
 ### 2026-11 — November 2026 · [digest](https://www.virtocommerce.org/t/867) · edited 2026-11-03
 
@@ -163,7 +183,7 @@ Highest version seen across every retained digest — *not* what is deployed any
 | Users belonging to user groups visible right away | [Core 3.1008.0](https://github.com/VirtoCommerce/vc-module-core/releases/tag/3.1008.0) | — |
 | UI Kit improvements | [Frontend 2.58.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.58.0) | — |
 
-### 2026-09 — September 2026 · [digest](https://www.virtocommerce.org/t/862) · edited 2026-09-01
+### 2026-09 — September 2026 · [digest](https://www.virtocommerce.org/t/862)
 
 | Feature | Component @ version | Docs |
 |---|---|---|
@@ -214,38 +234,13 @@ Highest version seen across every retained digest — *not* what is deployed any
 | Platform | [Platform 3.1041.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1041.0) | — |
 | Platform | [Platform 3.1036.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1036.0) | — |
 
-### 2026-06 — June 2026 · [digest](https://www.virtocommerce.org/t/854)
-
-| Feature | Component @ version | Docs |
-|---|---|---|
-| Login on behalf | [Frontend 2.49.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.49.0) | [doc1](https://docs.virtocommerce.org/storefront/user-guide/latest/account/company-members/) [doc2](https://docs.virtocommerce.org/platform/user-guide/latest/security/login-on-behalf/) |
-| Discounts and coupons widget improved | [Frontend 2.48.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.48.0) | [doc](https://docs.virtocommerce.org/storefront/user-guide/latest/account/coupons/) |
-| Improved GA4 analytics | [Frontend 2.50.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.50.0) | — |
-| Address selection improved | [Frontend 2.48.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.48.0) | — |
-| Lists redesign | [Frontend 2.49.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.49.0) | [doc](https://docs.virtocommerce.org/storefront/user-guide/latest/account/lists/) |
-| Backoffice modularity | [Platform 3.1027.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1027.0) | — |
-| Manifest-declared settings | [Platform 3.1027.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1027.0) | — |
-| Extension Points Inspector | [Platform 3.1027.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1027.0) | [doc](https://docs.virtocommerce.org/platform/developer-guide/latest/Extensibility/key-extensibility-points/#extension-points-inspector) |
-| Backup and restore improvements | [Platform 3.1032.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1032.0) | — |
-| Show/hide “Forgot your password?” link | [Platform 3.1022.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1022.0) | — |
-| Session invalidation on password change | [Platform 3.1027.0](https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1027.0) | [doc](https://docs.virtocommerce.org/platform/developer-guide/latest/Configuration-Reference/appsettingsjson/#authorization) |
-| Product Snapshot | [Product Snapshot 3.1000.0](https://github.com/VirtoCommerce/vc-module-product-snapshot/releases/tag/3.1000.0) | [doc1](https://docs.virtocommerce.org/platform/user-guide/latest/product-snapshot/overview/) [doc2](https://docs.virtocommerce.org/platform/developer-guide/latest/Tutorials-and-How-tos/How-tos/product-snapshot/) |
-| Browsing loyalty catalog | [Loyalty 3.1003.0](https://github.com/VirtoCommerce/vc-module-loyalty/releases/tag/3.1003.0) | — |
-| Product factors added | [Loyalty 3.1002.0](https://github.com/VirtoCommerce/vc-module-loyalty/releases/tag/3.1002.0) | — |
-| Configurable products | [Catalog 3.1020.0](https://github.com/VirtoCommerce/vc-module-catalog/releases/tag/3.1020.0) + [xCart 3.1009.0](https://github.com/VirtoCommerce/vc-module-x-cart/releases/tag/3.1009.0) | [doc1](https://docs.virtocommerce.org/storefront/user-guide/shopping/products-purchase-options) [doc2](https://docs.virtocommerce.org/platform/user-guide/latest/catalog/managing-product-configurations/#add-sections-and-options) |
-| Default options for configurable products | [Catalog 3.1025.0](https://github.com/VirtoCommerce/vc-module-catalog/releases/tag/3.1025.0) | — |
-| Granular catalog entity permissions | [Catalog 3.1002.4](https://github.com/VirtoCommerce/vc-module-catalog/releases/tag/3.1002.4) | [doc](https://docs.virtocommerce.org/platform/user-guide/security/roles-and-permissions) |
-| Filtering properties.moved to Store settings | [Catalog 3.1022.0](https://github.com/VirtoCommerce/vc-module-catalog/releases/tag/3.1022.0) | — |
-| Virto Pages index rebuild and export/import | [Pages 3.1004.0](https://github.com/VirtoCommerce/vc-module-pages/releases/tag/3.1004.0) + [Page Builder 3.1008.0](https://github.com/VirtoCommerce/vc-module-pagebuilder/releases/tag/3.1008.0) + [Builder.io 3.1001.0](https://github.com/VirtoCommerce/vc-module-builder-io/releases/tag/3.1001.0) + [Sanity 3.1001.0](https://github.com/VirtoCommerce/vc-module-sanity/releases/tag/3.1001.0) + [Contentful 3.1000.0](https://github.com/VirtoCommerce/vc-module-contentful/releases/tag/3.1000.0) | [doc1](https://docs.virtocommerce.org/platform/user-guide/latest/cms-overview/) [doc2](https://docs.virtocommerce.org/platform/user-guide/latest/backup-and-restore/) |
-| Frontend Application Initialization via xAPI | [xAPI 3.1009.0](https://github.com/VirtoCommerce/vc-module-x-api/releases/tag/3.1009.0) + [Frontend 2.50.0](https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.50.0) | — |
-| Backup and restore | [SQL Queries 3.1002.0](https://github.com/VirtoCommerce/vc-module-sql-queries/releases/tag/3.1002.0) | [doc](https://docs.virtocommerce.org/platform/user-guide/backup-and-restore) |
-
 ## 3. Older months — index
 
 One line per month. Open the digest for detail; this ledger keeps the join keys, not the prose.
 
 | Month | Digest | Features | Components touched |
 |---|---|---|---|
+| 2026-06 | [t/854](https://www.virtocommerce.org/t/854) | 21 | Builder.io, Catalog, Contentful, Frontend, Loyalty, Page Builder, Pages, Platform, Product Snapshot, SQL Queries, Sanity, xAPI, xCart |
 | 2026-05 | [t/849](https://www.virtocommerce.org/t/849) | 15 | Azure App Configuration, Catalog, Datatrans, Frontend, Notification, Page Builder, Platform, xCart, xCatalog |
 | 2026-04 | [t/847](https://www.virtocommerce.org/t/847) | 9 | Catalog, Frontend, Marketing, Order, Sanity, xMarketing |
 | 2026-03 | [t/839](https://www.virtocommerce.org/t/839) | 10 | Frontend, Notification, Order, Platform, SQL Queries, xAPI |
@@ -273,7 +268,8 @@ The join key for module → suite mapping (`.claude/knowledge/execution/module-s
 | Component | Months with a release | Versions |
 |---|---|---|
 | Admin AngularJS | 1 | 3.1092.0 |
-| Admin Shell | 1 | 3.1000.0 |
+| Admin Shell | 2 | 3.1000.0, 3.1102.0 |
+| App Insights | 1 | 3.1007.0 |
 | Assets | 1 | 3.816.0 |
 | Authorize.Net | 1 | 3.1003.0 |
 | Azure App Configuration | 1 | 3.1000.0 |
@@ -292,13 +288,14 @@ The join key for module → suite mapping (`.claude/knowledge/execution/module-s
 | Elasticsearch 8 | 2 | 3.815.0, 3.817.0 |
 | EventBus | 1 | 3.807.0 |
 | File xAPI | 1 | 3.907.0 |
-| Frontend | 24 | 2.9.0 … 2.61.0 (43 releases) |
+| Frontend | 25 | 2.9.0 … 2.63.0 (45 releases) |
 | Google eCommerce Analytics | 1 | 4.805.0 |
 | Image Tools | 1 | 3.807.0 |
 | Inventory | 1 | 3.1005.0 |
 | Loyalty | 2 | 3.1002.0, 3.1003.0, 3.1006.0, 3.1008.0 |
 | Marketing | 5 | 3.815.0, 3.819.0, 3.825.0, 3.1001.0, 3.1006.0 |
-| MFA | 1 | 3.1000.0 |
+| MCP | 1 | 3.1000.0 |
+| MFA | 2 | 3.1000.0, 3.1002.0 |
 | News | 1 | 3.810.0 |
 | Notification | 9 | 3.810.0 … 3.1013.0 (10 releases) |
 | OpenId Connect | 1 | 3.800.0 |
@@ -310,16 +307,19 @@ The join key for module → suite mapping (`.claude/knowledge/execution/module-s
 | Passkeys | 1 | 3.1000.0 |
 | Payment | 2 | 3.809.0, 3.812.0 |
 | Pickup | 1 | 3.1004.0 |
-| Platform | 18 | 3.854.0 … 3.1092.0 (34 releases) |
+| Platform | 19 | 3.854.0 … 3.1100.0 (37 releases) |
+| Product Comparison | 1 | 3.1000.0 |
 | Product Review | 1 | 3.807.0 |
 | Product Snapshot | 1 | 3.1000.0 |
+| Punchout | 1 | 3.1001.0 |
 | Push messages | 1 | 3.808.0 |
 | Quote | 2 | 3.823.0, 3.906.0 |
 | Return | 1 | 3.1003.0, 3.1005.0 |
-| Sales Rep | 3 | 3.1002.0, 3.1003.0, 3.1006.0, 3.1009.0, 3.1012.0, 3.1015.0 |
+| Sales Rep | 4 | 3.1002.0 … 3.1029.0 (7 releases) |
 | Sanity | 3 | 3.1000.0, 3.1001.0, 3.1004.0 |
 | Search | 3 | 3.811.0, 3.812.0, 3.816.0 |
 | SEO | 2 | 3.805.0, 3.809.0 |
+| Site Builder | 1 | 3.1000.0 |
 | Sitemaps | 1 | 3.810.0 |
 | Skyflow | 1 | 3.1002.0 |
 | SQL Queries | 2 | 3.804.0, 3.1002.0 |
@@ -328,6 +328,7 @@ The join key for module → suite mapping (`.claude/knowledge/execution/module-s
 | xAPI | 6 | 3.900.0, 3.919.0, 3.925.0, 3.1002.0, 3.1009.0, 3.1014.0 |
 | xCart | 10 | 3.824.0 … 3.1022.0 (11 releases) |
 | xCatalog | 8 | 3.823.0 … 3.1013.0 (8 releases) |
+| XFrontend | 1 | 3.1010.0 |
 | xMarketing | 1 | 3.1001.0 |
 | xOrder | 1 | 3.911.0 |
 | xProfile | 4 | 3.914.0, 3.916.0, 3.1008.0, 3.1016.0 |
@@ -335,13 +336,30 @@ The join key for module → suite mapping (`.claude/knowledge/execution/module-s
 
 ## 5. Parse health
 
-- Versioned headings parsed: **276** · unparsed: **0**
+- Versioned headings parsed: **285** · unparsed: **0**
 - Components with no GitHub release anchor (repo unknown, never invented): **1**
 - Annual roundups skipped (0 versioned headings by construction): The Year 2025 Release Notes; The Year 2024 Release Notes
 - Months retained from the snapshot but now outside the rolling 25-item RSS window (body not re-verified this rev): **2** — 2024-12, 2024-11
 - Docs links refused by the origin validator (malformed, or an injection attempt): **0**
 
 ## Changelog
+
+### rev 4 — 2026-12-09
+
+| Change |
+|---|
+| NEW MONTH 2026-12 — "Virto's Release Notes \| December 2026" (9 features) |
+| COMPONENT NEW MCP @ 3.1000.0 |
+| COMPONENT BUMP Platform 3.1092.0 → 3.1100.0 |
+| COMPONENT NEW Site Builder @ 3.1000.0 |
+| COMPONENT BUMP Frontend 2.61.0 → 2.63.0 |
+| COMPONENT BUMP MFA 3.1000.0 → 3.1002.0 |
+| COMPONENT NEW Product Comparison @ 3.1000.0 |
+| COMPONENT BUMP Sales Rep 3.1015.0 → 3.1029.0 |
+| COMPONENT NEW XFrontend @ 3.1010.0 |
+| COMPONENT NEW Punchout @ 3.1001.0 |
+| COMPONENT BUMP Admin Shell 3.1000.0 → 3.1102.0 |
+| COMPONENT NEW App Insights @ 3.1007.0 |
 
 ### rev 3 — 2026-11-09
 

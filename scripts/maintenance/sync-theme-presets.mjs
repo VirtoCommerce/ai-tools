@@ -27,9 +27,13 @@
  * quietly desynchronising the seeder from the storefront.
  *
  * SOURCES (single source of truth = the vc-frontend repo)
- *   client-app/assets/presets/index.ts        → `presets` / `darkPresets` record keys
- *                                               (what `getPredefinedPreset` can resolve)
- *   client-app/assets/presets/                → the preset JSON files on disk (cross-check)
+ *   client-app/ui-kit/presets/index.ts        → the STOCK `presets` / `darkPresets` record keys
+ *   client-app/assets/presets/index.ts        → the theme's record: spreads the stock one, then
+ *                                               lists the theme's own presets (none today). The
+ *                                               union is what `getPredefinedPreset` can resolve.
+ *                                               Stock presets moved to ui-kit in vc-frontend#2674
+ *                                               (VCST-6881, 2026-11-26).
+ *   both folders                              → the preset JSON files on disk (cross-check)
  *   client-app/core/utilities/common/index.ts → `presetNameToFileName` (the normalizer)
  *
  * WHAT IT DOES NOT TELL YOU
@@ -62,9 +66,12 @@ const REPO_ROOT = resolve(HERE, '..', '..');
 const OUT_FILE = join(REPO_ROOT, 'scripts', 'lib', 'theme-presets.generated.json');
 
 const REPO = 'VirtoCommerce/vc-frontend';
-const PRESET_DIR = 'client-app/assets/presets';
+const KIT_PRESET_DIR = 'client-app/ui-kit/presets';
+const THEME_PRESET_DIR = 'client-app/assets/presets';
+const PRESET_DIRS = [KIT_PRESET_DIR, THEME_PRESET_DIR];
 const FILES = {
-  presetIndex: `${PRESET_DIR}/index.ts`,
+  kitPresetIndex: `${KIT_PRESET_DIR}/index.ts`,
+  themePresetIndex: `${THEME_PRESET_DIR}/index.ts`,
   utilities: 'client-app/core/utilities/common/index.ts',
 };
 
@@ -92,15 +99,20 @@ async function loadSource(relPath) {
   return res.text();
 }
 
-/** The `.json` files actually sitting in the presets directory — a cross-check on index.ts. */
-async function listPresetFiles() {
+/** The `.json` files actually sitting in one presets directory — a cross-check on its index.ts. */
+async function listPresetFiles(presetDir) {
   if (FROM) {
-    const dir = join(resolve(FROM), PRESET_DIR);
+    const dir = join(resolve(FROM), presetDir);
     if (!existsSync(dir)) throw new Error(`not found in --from checkout: ${dir}`);
     return readdirSync(dir).filter((f) => f.endsWith('.json'));
   }
-  const url = `https://api.github.com/repos/${REPO}/contents/${PRESET_DIR}?ref=${encodeURIComponent(REF)}`;
-  const res = await fetch(url, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'ai-tools' } });
+  const url = `https://api.github.com/repos/${REPO}/contents/${presetDir}?ref=${encodeURIComponent(REF)}`;
+  // Unauthenticated, the contents API shares a 60/h limit per IP: on a hosted CI runner it answered 403
+  // (gates.yml `external`, 2026-12-07). The workflow passes its own read-only GITHUB_TOKEN; locally the
+  // anonymous limit is plenty. vc-frontend is public, so the token only buys rate limit, never access.
+  const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'ai-tools' };
+  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const res = await fetch(url, { headers });
   if (!res.ok) throw new Error(`GET ${url} → ${res.status}`);
   const body = await res.json();
   if (!Array.isArray(body)) throw new Error(`${url} did not return a directory listing`);
@@ -115,21 +127,40 @@ async function listPresetFiles() {
  * (`['black-gold']:`). The KEYS are what matters — `getPredefinedPreset` does `presetName in
  * presets`, so a preset file that exists but is not exported here is not predefined.
  */
-function parseRecordKeys(src, exportName) {
-  const start = src.indexOf(`export const ${exportName}`);
-  if (start < 0) throw new Error(`no \`export const ${exportName}\` in ${FILES.presetIndex}`);
-  const open = src.indexOf('{', start);
-  const close = src.indexOf('};', open);
-  if (open < 0 || close < 0) throw new Error(`cannot delimit the \`${exportName}\` object literal`);
+function parseRecordKeys(src, exportName, file) {
+  const start = src.search(new RegExp(`export const ${exportName}\\b`));
+  if (start < 0) throw new Error(`no \`export const ${exportName}\` in ${file}`);
+  // After the `=`: a type annotation (`Record<string, T>`) holds no brace, so the first `{` opens
+  // the literal. Its end is found by depth, not by `};` — the ui-kit record ends `} satisfies …;`.
+  const open = src.indexOf('{', src.indexOf('=', start));
+  let close = -1;
+  for (let i = open, depth = 0; open >= 0 && i < src.length; i++) {
+    if (src[i] === '{') depth++;
+    else if (src[i] === '}' && --depth === 0) { close = i; break; }
+  }
+  if (open < 0 || close < 0) throw new Error(`cannot delimit the \`${exportName}\` object literal in ${file}`);
   const body = src.slice(open + 1, close);
   const keys = [];
+  // A spread line (`...kitPresets,`) matches nothing here: the theme record's spread is resolved by
+  // reading the kit record itself.
   for (const line of body.split('\n')) {
     const m = line.match(/^\s*(?:\[\s*['"]([^'"]+)['"]\s*\]|['"]([^'"]+)['"]|([A-Za-z_$][\w$]*))\s*:/);
     if (!m) continue;
     keys.push(m[1] ?? m[2] ?? m[3]);
   }
-  if (!keys.length) throw new Error(`\`${exportName}\` parsed empty`);
   return [...new Set(keys)].sort();
+}
+
+/** Stock keys ∪ the theme's own keys. Empty means the parse failed, never "no presets". */
+function unionKeys(kitSrc, themeSrc, exportName) {
+  const keys = [
+    ...new Set([
+      ...parseRecordKeys(kitSrc, exportName, FILES.kitPresetIndex),
+      ...parseRecordKeys(themeSrc, exportName, FILES.themePresetIndex),
+    ]),
+  ].sort();
+  if (!keys.length) throw new Error(`\`${exportName}\` parsed empty in both ${FILES.kitPresetIndex} and ${FILES.themePresetIndex}`);
+  return keys;
 }
 
 /**
@@ -164,15 +195,16 @@ async function main() {
   const sourcedFrom = FROM ? `local checkout ${resolve(FROM)}` : `https://github.com/${REPO}`;
   let presets, darkPresets, normalizer, files;
   try {
-    const [indexSrc, utilSrc, listing] = await Promise.all([
-      loadSource(FILES.presetIndex),
+    const [kitSrc, themeSrc, utilSrc, ...listings] = await Promise.all([
+      loadSource(FILES.kitPresetIndex),
+      loadSource(FILES.themePresetIndex),
       loadSource(FILES.utilities),
-      listPresetFiles(),
+      ...PRESET_DIRS.map((d) => listPresetFiles(d)),
     ]);
-    presets = parseRecordKeys(indexSrc, 'presets');
-    darkPresets = parseRecordKeys(indexSrc, 'darkPresets');
+    presets = unionKeys(kitSrc, themeSrc, 'presets');
+    darkPresets = unionKeys(kitSrc, themeSrc, 'darkPresets');
     normalizer = parseNormalizer(utilSrc);
-    files = listing.slice().sort();
+    files = [...new Set(listings.flat())].sort();
   } catch (err) {
     console.error(`[presets:${MODE}] CANNOT REACH SOURCE — ${err.message}`);
     console.error(`[presets:${MODE}] This is advisory, not a pass. Re-run with network, or`);
