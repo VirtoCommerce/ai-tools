@@ -10,7 +10,8 @@ rationale: |
   starts from the right surface and the right build instead of re-deriving it per ticket.
 generated: 2026-12-08
 rev: 1
-stale_after_days: 30          # shorter than usual: an open vc-frontend PR (#2701) is deployed and moves the header (§3 call-out)
+# stale_after_days is shorter than usual because an open vc-frontend PR (#2701) is deployed and moves the header (§3 call-out)
+stale_after_days: 30
 expires_after_days: 120
 sources:
   - reports/ba/ — no UI-domain deliverable; 2 adjacent docs (Sales-rep customize-layout 67 lines, missions design gaps 40 lines)
