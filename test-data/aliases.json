@@ -1,7 +1,8 @@
 {
   "_meta": {
     "description": "Test data aliases for @td() references in suite CSVs. Syntax: @td(ALIAS.field) or @td(file, filter, column)",
-    "version": "1.5.76",
+    "version": "1.5.77",
+    "changelog_1_5_77": "ORD_MANAGER_USER + ORD_MANAGER_SCOPED_USER + ORD_MANAGER_ORDER + ORD_SCOPE_ORDER_IN/OUT (VCST-7107: global and OrderSelectedStoreScope-scoped order:update; three dedicated status-fixture orders, each OWNED by the manager that probes it, in two dedicated stores) and ORD_READONLY_USER + STORE_SCOPED_ADMIN (seed:rbac, guard td:validate:rbac): STANDING back-office accounts (no AGENT-TEST- prefix) for ORDA-126 (order:read only, delete-free) and STORE-076..078 (store:read + store:update scoped to the dedicated QA-SCOPED-ADMIN-OWN store; QA-SCOPED-ADMIN-FOREIGN is the divergent foreign store).",
     "changelog_1_5_76": "ORD_DATE_FILTER_BUYER (seed:order-date-filter, guard td:validate:order-date-filter): dedicated personal buyer for the /account/orders date-range filter cases of suite 014 — a 6-order day and a 1-order day, placed on two real seed days.",
     "changelog_1_5_75": "WL_EMPTY_RECORD + WL_USER_DEFAULT_EMPTY_RECORD + WL_USER_EMPTY_RECORD_MAINTAINER (FR-1/FR-2, seed:white-labeling), WL_DISPOSABLE_ORG + WL_DISPOSABLE_MAINTAINER (FR-3, per-run, seed:white-labeling:disposable), STORE_WITHOUT_WL (FR-4, discovered), WL_ASSET_* over white-labeling/test-assets (FR-5); guard td:validate:white-labeling. WL_* .logo/.secondary_logo/.favicon now come from the live record via aliases.<env>.json (organizations.csv *_url columns blanked: they held a stale relative path with an org GUID).",
     "changelog_1_5_74": "SIZE_RUN_MASTER (seed:size-run, guard td:validate:size-run): single-group Size picker XS,S,M,L,XL on the B2C template for B2C-VAR-001 (suite 009); sibling of VARIANT_PICKER_MASTER, which is unchanged.",
@@ -4758,6 +4759,164 @@
     "role": "AGENT-TEST-Catalog-Read-Only",
     "excluded_permission": "catalog:create",
     "user_type": "Manager"
+  },
+  "ORD_READONLY_USER": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING (no AGENT-TEST- prefix, never swept) back-office Manager account for ORDA-126 (VCST-7115): isAdministrator=false, exactly ONE role \"QA Order reader\" = order:read (global, unscoped) and NOTHING else - no order:delete/update/create, no payment write, no order-management write. ORDA-126 asserts 403 on DELETE api/order/payments?ids=... and that the payment survives; seed:rbac --verify reads the role back (exactly [order:read], no scope), checks /currentuser carries none of excluded_permissions, and probes DELETE with a dummy id -> 403. Sign in (REST): password grant with login + the {{ORD_READONLY_USER_PASSWORD}} secret, WITHOUT storeId (platform REST refuses a storeId-scoped token). Playwright lane NAME: ORD_READONLY_USER_PASSWORD_<ENV>. Single source of truth: scripts/seed-data/platform/backoffice-rbac-specs.mjs; seed: npm run seed:rbac -- --only ORD_READONLY_USER --verify; drift guard: npm run td:validate:rbac; teardown (explicit only): npm run seed:rbac:teardown -- --only ORD_READONLY_USER. Runtime platform_id/user_id/role_id resolve from aliases.<env>.json.",
+    "email": "qa-order-reader@test.virtocommerce.com",
+    "login": "qa-order-reader@test.virtocommerce.com",
+    "password": "{{ORD_READONLY_USER_PASSWORD}}",
+    "password_env": "ORD_READONLY_USER_PASSWORD",
+    "password_var": "ORD_READONLY_USER_PASSWORD",
+    "role": "QA Order reader",
+    "permissions": [
+      "order:read"
+    ],
+    "excluded_permission": "order:delete",
+    "excluded_permissions": [
+      "order:delete",
+      "order:update",
+      "order:create",
+      "order:update_shipments",
+      "order:capture_payment",
+      "order:refund",
+      "order:payment:execute_callback",
+      "paymentplan:manage",
+      "order-management:create",
+      "order-management:update",
+      "order-management:delete",
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "STORE_SCOPED_ADMIN": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING (no AGENT-TEST- prefix, never swept) back-office Manager account for STORE-076..078 (VCST-7106): isAdministrator=false, exactly ONE role \"QA Store-scoped admin\" = store:read + store:update, BOTH scoped (StoreSelectedScope) to own_store_id only; no store:create/delete. own_store_id and foreign_store_id are two DEDICATED stores seed:rbac owns (copies of the env store catalog/language/currency, non-live URL) - a real divergent pair, and a broken gate can never overwrite a shared store. Expect: PATCH api/stores/{own_store_id} 204, PATCH api/stores/{foreign_store_id} 403, GET foreign 403; the cases patch a harmless field and restore it. seed:rbac --verify reads the role back (each permission scoped to exactly [own_store_id]), the user (one role, storeId=own_store_id) and probes GET + PATCH (no-op name replace) own 200/2xx vs foreign 403/403. Sign in (REST): password grant with login + {{STORE_SCOPED_ADMIN_PASSWORD}}, WITHOUT storeId. Playwright lane NAME: STORE_SCOPED_ADMIN_PASSWORD_<ENV>. Single source of truth: scripts/seed-data/platform/backoffice-rbac-specs.mjs; seed: npm run seed:rbac -- --only STORE_SCOPED_ADMIN --verify; drift guard: npm run td:validate:rbac; teardown (explicit only, deletes both stores too): npm run seed:rbac:teardown -- --only STORE_SCOPED_ADMIN. Runtime platform_id/user_id/role_id resolve from aliases.<env>.json.",
+    "email": "qa-store-scoped-admin@test.virtocommerce.com",
+    "login": "qa-store-scoped-admin@test.virtocommerce.com",
+    "password": "{{STORE_SCOPED_ADMIN_PASSWORD}}",
+    "password_env": "STORE_SCOPED_ADMIN_PASSWORD",
+    "password_var": "STORE_SCOPED_ADMIN_PASSWORD",
+    "role": "QA Store-scoped admin",
+    "permissions": [
+      "store:read",
+      "store:update"
+    ],
+    "scoped_permissions": "store:read@QA-SCOPED-ADMIN-OWN, store:update@QA-SCOPED-ADMIN-OWN",
+    "own_store_id": "QA-SCOPED-ADMIN-OWN",
+    "own_store_name": "QA Scoped Admin - own store",
+    "foreign_store_id": "QA-SCOPED-ADMIN-FOREIGN",
+    "foreign_store_name": "QA Scoped Admin - foreign store",
+    "excluded_permission": "store:delete",
+    "excluded_permissions": [
+      "store:create",
+      "store:delete"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "ORD_MANAGER_USER": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING (no AGENT-TEST- prefix, never swept) back-office Manager account for VCST-7107 (050c ORD-GQL, xAPI changeOrderStatus): isAdministrator=false, exactly ONE role \"QA Order manager\" = order:read + order:update, both GLOBAL (unscoped); no order:create/delete, no payment write. Not the stand's built-in \"Order Manager\" (that one also holds order:create + order:delete). Owns ORD_MANAGER_ORDER (customerId = this user: on x-order a non-administrator reaches only an own or own-organization order, whatever its order permissions). Expect on a VCST-7107 build (vc-module-x-order >= 3.1020.0): changeOrderStatus New -> Processing on ORD_MANAGER_ORDER succeeds. seed:rbac --verify reads the role back (exactly [order:read, order:update], no scope), checks the ownership and runs that change through /graphql with the runner-style token, restoring New; on an XOrder build without VCST-7107 it reports UNPROVEN. GraphQL runner ([AUTH role=<alias>]): email from this alias + password_env, token minted with storeId={{STORE_ID}} (scripts/lib/graphql-auth.ts); REST: password grant WITHOUT storeId. Playwright lane NAME: ORD_MANAGER_USER_PASSWORD_<ENV>. Spec: scripts/seed-data/platform/backoffice-rbac-specs.mjs; seed: npm run seed:rbac -- --only ORD_MANAGER_USER,ORD_MANAGER_SCOPED_USER --verify; guard: npm run td:validate:rbac; teardown (explicit only): npm run seed:rbac:teardown -- --only ORD_MANAGER_USER. Runtime platform_id/user_id/role_id from aliases.<env>.json.",
+    "email": "qa-order-manager@test.virtocommerce.com",
+    "login": "qa-order-manager@test.virtocommerce.com",
+    "password": "{{ORD_MANAGER_USER_PASSWORD}}",
+    "password_env": "ORD_MANAGER_USER_PASSWORD",
+    "password_var": "ORD_MANAGER_USER_PASSWORD",
+    "role": "QA Order manager",
+    "permissions": [
+      "order:read",
+      "order:update"
+    ],
+    "excluded_permission": "order:delete",
+    "excluded_permissions": [
+      "order:delete",
+      "order:create",
+      "order:update_shipments",
+      "order:capture_payment",
+      "order:refund",
+      "order:payment:execute_callback",
+      "paymentplan:manage",
+      "order-management:create",
+      "order-management:update",
+      "order-management:delete",
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "ORD_MANAGER_SCOPED_USER": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING back-office Manager account for VCST-7107: isAdministrator=false, exactly ONE role \"QA Order manager (store-scoped)\" = order:read GLOBAL + order:update scoped (OrderSelectedStoreScope) to in_scope_store_id ONLY. Owns ORD_SCOPE_ORDER_IN (in in_scope_store_id) and ORD_SCOPE_ORDER_OUT (in out_of_scope_store_id) — two dedicated stores and two dedicated orders seed:rbac owns. Expect on a stock VCST-7107 build (vc-module-x-order >= 3.1020.0): New -> Processing is REFUSED (ValidationError, status stays) on BOTH orders — x-order checks order:update as a GLOBAL permission and a store-scoped one gets the storefront transitions only (PR #60; a solution may honour the scope by overriding CanChangeOrderStatusAuthorizationHandler.CanChangeAnyStatusAsync, and only then does IN vs OUT diverge); New -> Cancelled on ORD_SCOPE_ORDER_IN SUCCEEDS (the order is reachable, the refusal is the transition rule). The discriminating pair on a stock build is this account vs ORD_MANAGER_USER on the same transition. seed:rbac --verify reads the role back (order:update → exactly [in_scope_store_id], type OrderSelectedStoreScope; order:read unscoped), checks ownership and runs the probes through /graphql, restoring New; on an XOrder build without VCST-7107 it reports UNPROVEN. GraphQL runner ([AUTH role=<alias>]): email from this alias + password_env, token minted with storeId={{STORE_ID}} (scripts/lib/graphql-auth.ts); REST: password grant WITHOUT storeId. Playwright lane NAME: ORD_MANAGER_SCOPED_USER_PASSWORD_<ENV>. Teardown (explicit only, also deletes both orders and both stores): npm run seed:rbac:teardown -- --only ORD_MANAGER_SCOPED_USER.",
+    "email": "qa-order-manager-scoped@test.virtocommerce.com",
+    "login": "qa-order-manager-scoped@test.virtocommerce.com",
+    "password": "{{ORD_MANAGER_SCOPED_USER_PASSWORD}}",
+    "password_env": "ORD_MANAGER_SCOPED_USER_PASSWORD",
+    "password_var": "ORD_MANAGER_SCOPED_USER_PASSWORD",
+    "role": "QA Order manager (store-scoped)",
+    "permissions": [
+      "order:read",
+      "order:update"
+    ],
+    "scoped_permissions": "order:update@QA-ORDER-SCOPE-IN (OrderSelectedStoreScope)",
+    "in_scope_store_id": "QA-ORDER-SCOPE-IN",
+    "out_of_scope_store_id": "QA-ORDER-SCOPE-OUT",
+    "excluded_permission": "order:delete",
+    "excluded_permissions": [
+      "order:delete",
+      "order:create",
+      "order:update_shipments",
+      "order:capture_payment",
+      "order:refund",
+      "order:payment:execute_callback",
+      "paymentplan:manage",
+      "order-management:create",
+      "order-management:update",
+      "order-management:delete",
+      "payment:update"
+    ],
+    "is_administrator": false,
+    "user_type": "Manager"
+  },
+  "ORD_SCOPE_ORDER_IN": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING status fixture for VCST-7107 (in-scope side of ORD_MANAGER_SCOPED_USER's order:update scope): order QA-ORDSCOPE-IN-001 in the dedicated store QA-ORDER-SCOPE-IN, owned by ORD_MANAGER_SCOPED_USER (customerId = that user, so x-order lets it reach the order; ownership grants the storefront transitions only), no line, no organization. Stock VCST-7107 build: New -> Processing refused, New -> Cancelled allowed. Cases change its status and restore start_status in Cleanup; a re-seed (npm run seed:rbac -- --only ORD_MANAGER_SCOPED_USER) also resets it. Guard the start: status != start_status before the step ⇒ BLOCKED, not FAIL. Runtime id from aliases.<env>.json.",
+    "number": "QA-ORDSCOPE-IN-001",
+    "store_id": "QA-ORDER-SCOPE-IN",
+    "start_status": "New",
+    "owner_alias": "ORD_MANAGER_SCOPED_USER",
+    "probe_status": "Processing",
+    "expect_probe": "refused",
+    "storefront_status": "Cancelled",
+    "expect_storefront": "changed"
+  },
+  "ORD_SCOPE_ORDER_OUT": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING status fixture for VCST-7107 (out-of-scope side of ORD_MANAGER_SCOPED_USER's order:update scope): order QA-ORDSCOPE-OUT-001 in the dedicated store QA-ORDER-SCOPE-OUT, owned by ORD_MANAGER_SCOPED_USER (customerId = that user), no line, no organization. Stock VCST-7107 build: New -> Processing refused (same as IN — no store scope is honoured by default). Cases change its status and restore start_status in Cleanup; a re-seed (npm run seed:rbac -- --only ORD_MANAGER_SCOPED_USER) also resets it. Guard the start: status != start_status before the step ⇒ BLOCKED, not FAIL. Runtime id from aliases.<env>.json.",
+    "number": "QA-ORDSCOPE-OUT-001",
+    "store_id": "QA-ORDER-SCOPE-OUT",
+    "start_status": "New",
+    "owner_alias": "ORD_MANAGER_SCOPED_USER",
+    "probe_status": "Processing",
+    "expect_probe": "refused"
+  },
+  "ORD_MANAGER_ORDER": {
+    "seed": "seed:rbac",
+    "_inline": true,
+    "_comment": "STANDING status fixture for VCST-7107 (global side of the order-manager pair): order QA-ORDMGR-001 in the dedicated store QA-ORDER-SCOPE-OUT, owned by ORD_MANAGER_USER (customerId = that user, so x-order lets it reach the order), no line, no organization. Stock VCST-7107 build (vc-module-x-order >= 3.1020.0): New -> Processing by ORD_MANAGER_USER succeeds (global order:update may set any Order.Status value) - the same transition ORD_MANAGER_SCOPED_USER is refused on ORD_SCOPE_ORDER_IN/_OUT. Cases change its status and restore start_status in Cleanup; a re-seed (npm run seed:rbac -- --only ORD_MANAGER_SCOPED_USER,ORD_MANAGER_USER) also resets it. Guard the start: status != start_status before the step => BLOCKED, not FAIL. Runtime id from aliases.<env>.json.",
+    "number": "QA-ORDMGR-001",
+    "store_id": "QA-ORDER-SCOPE-OUT",
+    "start_status": "New",
+    "owner_alias": "ORD_MANAGER_USER",
+    "probe_status": "Processing",
+    "expect_probe": "changed"
   },
   "RESTRICTED_ADMIN_SALESREP_READONLY": {
     "_inline": true,

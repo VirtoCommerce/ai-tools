@@ -1,0 +1,249 @@
+ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
+QUOTE-GQL-001,"xQuote — approveQuoteRequest by another organization's buyer is refused, the quote stays Proposal sent, and the owner's approval still places exactly one order",GraphQL > xQuote > Approve Authorization,Critical,BL-GQL-004,"ECL-7.1, ECL-14.1","Runner-native. Victim quote = QUOTE_TO_CONVERT slot 3 (Proposal sent; DISPOSABLE: this case consumes it, npm run seed:quotes rebuilds it), owned by the BuildRight maintainer BUILDRIGHT_ADMIN (b2b/users USR-008). The slot 3 copy has no other consumer: 015 pins slot 2 and a suite 050g case reads QUOTE_TO_ACCEPT, a different alias. Attacker TECHFLOW_BUYER (USR-007) is another organization. The owner id and organization are READ from the quote through the admin REST API, and both callers are asserted to differ from each other, so a mis-seeded pool cannot make the refusal vacuous (the pool CSV org column has been wrong before, KB-874B24DD). Divergent pair: the attacker is refused AND the owner then succeeds on the same quote, so a blanket block fails the case too. The fix serialises approvals per quote and saves the quote as Ordered before the order is placed (PR 178). Order cleanup: DELETE /api/order/customerOrders?ids= (present in the Orders swagger).",quote_id=@td(QUOTE_TO_CONVERT.id_slot3); quote_status=@td(QUOTE_TO_CONVERT.status),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP quote_before]
+  GET {{BACK_URL}}/api/quote/requests/{{quote_id}}
+[REST-EXEC quote_before]
+[REST-CAPTURE quote_before.body.customerId → OWNER_ID]
+[REST-CAPTURE quote_before.body.organizationId → OWNER_ORG_ID]
+[AUTH role=TECHFLOW_BUYER]
+[GQL-OP att_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC att_me]
+[AUTH role=BUILDRIGHT_ADMIN]
+[GQL-OP own_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC own_me]
+[GQL-OP orders_before]
+  query { orders(first: 50) { totalCount } }
+[GQL-EXEC orders_before]
+[GQL-CAPTURE orders_before.data.orders.totalCount → ORDERS_BEFORE]
+[AUTH role=TECHFLOW_BUYER]
+[GQL-OP att_approve]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{quote_id}}"" }) { id orderId } }
+[GQL-EXEC att_approve]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP quote_mid]
+  GET {{BACK_URL}}/api/quote/requests/{{quote_id}}
+[REST-EXEC quote_mid]
+[AUTH role=BUILDRIGHT_ADMIN]
+[GQL-OP orders_mid]
+  query { orders(first: 50) { totalCount } }
+[GQL-EXEC orders_mid]
+[GQL-OP own_approve]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{quote_id}}"" }) { id orderId } }
+[GQL-EXEC own_approve]
+[GQL-CAPTURE own_approve.data.approveQuoteRequest.orderId → ORDER_ID]
+[GQL-OP order_read]
+  query { order(id: ""{{ORDER_ID}}"") { id status customerId } }
+[GQL-EXEC order_read]
+[GQL-OP orders_after]
+  query { orders(first: 50) { totalCount } }
+[GQL-EXEC orders_after]
+[WAIT until=orders_after timeout=30 interval=3] data.orders.totalCount > {{ORDERS_BEFORE}}
+[GQL-OP own_again]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{quote_id}}"" }) { id orderId } }
+[GQL-EXEC own_again]
+[WAIT seconds=10]
+[GQL-OP orders_final]
+  query { orders(first: 50) { totalCount } }
+[GQL-EXEC orders_final]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP quote_after]
+  GET {{BACK_URL}}/api/quote/requests/{{quote_id}}
+[REST-EXEC quote_after]","[ERRORS label=quote_before] HTTP 200 {DOC} (admin REST quote read, the same read 050g XCC-GQL-021 uses)
+[DATA label=quote_before] body.id = {{quote_id}} {DOC} (fixture registry: QUOTE_TO_CONVERT)
+[DATA label=quote_before] body.status = {{quote_status}} {DOC} (fixture registry: QUOTE_TO_CONVERT is seeded in Proposal sent)
+[DATA label=att_me] data.me.id matches /^(?!{{OWNER_ID}}$).+/ {DOC} (fixture guard: the attacker is not the owner)
+[DATA label=att_me] data.me.contact.organizationId matches /^(?!{{OWNER_ORG_ID}}$).+/ {DOC} (fixture guard: the attacker is in another organization)
+[DATA label=own_me] data.me.id = {{OWNER_ID}} {DOC} (fixture guard: BUILDRIGHT_ADMIN owns the slot 3 quote)
+[ERRORS label=att_approve] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=att_approve] errors[0].extensions.code = Forbidden {SPEC} (VCST-7112)
+[NULL label=att_approve] data.approveQuoteRequest {SPEC} (VCST-7112)
+[DATA label=quote_mid] body.status = {{quote_status}} {SPEC} (VCST-7112)
+[DATA label=orders_mid] data.orders.totalCount = {{ORDERS_BEFORE}} {SPEC} (VCST-7112)
+[ERRORS label=own_approve] errors[] empty {SPEC} (VCST-7112)
+[DATA label=own_approve] data.approveQuoteRequest.orderId is non-empty GUID {SPEC} (VCST-7112)
+[DATA label=order_read] data.order.id = {{ORDER_ID}} {SPEC} (VCST-7112)
+[DATA label=order_read] data.order.customerId = {{OWNER_ID}} {SPEC} (VCST-7112)
+[DATA label=orders_after] data.orders.totalCount = {{ORDERS_BEFORE}} + 1 {SPEC} (VCST-7112)
+[ERRORS label=own_again] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=own_again] errors[0].extensions.code = ValidationError {SPEC} (VCST-7112)
+[DATA label=orders_final] data.orders.totalCount = {{ORDERS_BEFORE}} + 1 {SPEC} (VCST-7112)
+[DATA label=quote_after] body.status = Ordered {SPEC} (VCST-7112)","[ADMIN] quote read through REST GET /api/quote/requests/{id}, a path independent of the xAPI mutation under test; [SEARCH] orders totalCount is index-backed, so it is polled before it is compared; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal",the attacker's approve returns an orderId or no error (the reported hole); the quote leaves Proposal sent after the attacker's call; the owner's order count rises after the attacker's call; the owner's own approve is refused (a blanket block); the owner's count moves by other than 1; the second owner approve is not refused,"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE {{BACK_URL}}/api/order/customerOrders?ids={{ORDER_ID}}]",VCST-7112 · Archetype:SCOPE · Technique:SEC · Catches:VCST-7112 · Purpose:FUNC · Probe:SEC-OBJ,Draft
+QUOTE-GQL-002,"xQuote — approveQuoteRequest by another organization's buyer is Forbidden in every quote status, never ValidationError, and an unknown quote id answers the same",GraphQL > xQuote > Approve Authorization,Critical,"BL-GQL-004, BL-GQL-001","ECL-7.1, ECL-14.1","Runner-native, read-only: four slot 3 quotes in non-actionable statuses (Processing, On hold, Declined, Ordered) owned by BUILDRIGHT_ADMIN; none is consumed, because a correct refusal changes nothing. Attacker TECHFLOW_BUYER is another organization (owner id and organization READ from the Processing quote). Why the statuses matter: the reported hole let a foreign customer reach the status validation, so the tell-tale is ValidationError instead of Forbidden on a quote the caller has no access to; asserting Forbidden on every status, and on an unknown id, pins that the authorization check runs BEFORE any business rule and does not reveal whether an id exists. Control: the owner on the same Processing quote gets ValidationError, which proves the quote is reachable by its owner and the business rule is intact (the two codes differ, so the case cannot pass by a blanket error).",processing_id=@td(QUOTE_PROCESSING.id_slot3); processing_status=@td(QUOTE_PROCESSING.status); onhold_id=@td(QUOTE_ON_HOLD.id_slot3); onhold_status=@td(QUOTE_ON_HOLD.status); declined_id=@td(QUOTE_DECLINED.id_slot3); declined_status=@td(QUOTE_DECLINED.status); ordered_id=@td(ACCEPTED_QUOTE.id_slot3); ordered_status=@td(ACCEPTED_QUOTE.status); missing_id=AGENT-TEST-NOSUCH-{{TIMESTAMP}},"[AUTH role=ADMIN_DEFAULT]
+[REST-OP q_proc]
+  GET {{BACK_URL}}/api/quote/requests/{{processing_id}}
+[REST-EXEC q_proc]
+[REST-CAPTURE q_proc.body.customerId → OWNER_ID]
+[REST-CAPTURE q_proc.body.organizationId → OWNER_ORG_ID]
+[AUTH role=TECHFLOW_BUYER]
+[GQL-OP att_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC att_me]
+[GQL-OP att_proc]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{processing_id}}"" }) { id orderId } }
+[GQL-EXEC att_proc]
+[GQL-OP att_hold]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{onhold_id}}"" }) { id orderId } }
+[GQL-EXEC att_hold]
+[GQL-OP att_decl]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{declined_id}}"" }) { id orderId } }
+[GQL-EXEC att_decl]
+[GQL-OP att_ordd]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{ordered_id}}"" }) { id orderId } }
+[GQL-EXEC att_ordd]
+[GQL-OP att_missing]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{missing_id}}"" }) { id orderId } }
+[GQL-EXEC att_missing]
+[AUTH role=BUILDRIGHT_ADMIN]
+[GQL-OP own_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC own_me]
+[GQL-OP own_proc]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{processing_id}}"" }) { id orderId } }
+[GQL-EXEC own_proc]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP after_proc]
+  GET {{BACK_URL}}/api/quote/requests/{{processing_id}}
+[REST-EXEC after_proc]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP after_hold]
+  GET {{BACK_URL}}/api/quote/requests/{{onhold_id}}
+[REST-EXEC after_hold]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP after_decl]
+  GET {{BACK_URL}}/api/quote/requests/{{declined_id}}
+[REST-EXEC after_decl]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP after_ordd]
+  GET {{BACK_URL}}/api/quote/requests/{{ordered_id}}
+[REST-EXEC after_ordd]","[DATA label=q_proc] body.id = {{processing_id}} {DOC} (fixture registry: QUOTE_PROCESSING)
+[DATA label=att_me] data.me.id matches /^(?!{{OWNER_ID}}$).+/ {DOC} (fixture guard: the attacker is not the owner)
+[DATA label=att_me] data.me.contact.organizationId matches /^(?!{{OWNER_ORG_ID}}$).+/ {DOC} (fixture guard: the attacker is in another organization)
+[DATA label=own_me] data.me.id = {{OWNER_ID}} {DOC} (fixture guard: BUILDRIGHT_ADMIN owns the slot 3 quotes)
+[ERRORS label=att_proc] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=att_proc] errors[0].extensions.code = Forbidden {SPEC} (VCST-7112)
+[ERRORS label=att_hold] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=att_hold] errors[0].extensions.code = Forbidden {SPEC} (VCST-7112)
+[ERRORS label=att_decl] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=att_decl] errors[0].extensions.code = Forbidden {SPEC} (VCST-7112)
+[ERRORS label=att_ordd] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=att_ordd] errors[0].extensions.code = Forbidden {SPEC} (VCST-7112)
+[ERRORS label=att_missing] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=att_missing] errors[0].extensions.code = Forbidden {SPEC} (VCST-7112)
+[NULL label=att_proc] data.approveQuoteRequest {BL} (BL-GQL-004: anonymous Unauthorized, cross-user Forbidden)
+[ERRORS label=own_proc] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=own_proc] errors[0].extensions.code = ValidationError {SPEC} (VCST-7112)
+[DATA label=after_proc] body.status = {{processing_status}} {SPEC} (VCST-7112)
+[DATA label=after_hold] body.status = {{onhold_status}} {SPEC} (VCST-7112)
+[DATA label=after_decl] body.status = {{declined_status}} {SPEC} (VCST-7112)
+[DATA label=after_ordd] body.status = {{ordered_status}} {SPEC} (VCST-7112)","[ADMIN] quote read through REST GET /api/quote/requests/{id}, a path independent of the xAPI mutation under test; [SEARCH] orders totalCount is index-backed, so it is polled before it is compared; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal","any attacker call answers ValidationError (the authorization check is skipped), returns data, or answers a different code for the unknown id than for a real foreign quote (an existence oracle); the owner control answers Forbidden (an over-broad block); any fixture quote changes status",none — read-only on the four fixtures (a refused call changes nothing),VCST-7112 · Archetype:SCOPE · Technique:DT · Catches:VCST-7112 · Purpose:FUNC,Draft
+QUOTE-GQL-003,"xQuote — approveQuoteRequest without a token is Unauthorized, for a Processing quote, a Proposal-sent quote and an unknown id, and creates no order",GraphQL > xQuote > Approve Authorization,Critical,BL-GQL-004,"ECL-7.1, ECL-14.1","Runner-native. Anonymous (the token is dropped with [AUTH role=ANONYMOUS]) calls approveQuoteRequest on a Processing quote, on a Proposal-sent quote and on an unknown id, all slot 3 fixtures of BUILDRIGHT_ADMIN. This goes beyond the planned signed-in-customer-B scenario on purpose: the RCA of VCST-7112 shows the hole needed no account at all (an anonymous approve of another customer Proposal-sent quote created an order with createdBy http:anonymous), and quote ids appear in emails and links. The Proposal-sent quote is the one that would be consumed by a regressed build, so the case fails loudly on it. Divergent pair: the owner on the Processing quote reaches the business rule (ValidationError), so the anonymous Unauthorized is the authentication check and not a blanket error. The slot 3 quotes are read-only fixtures; a correct refusal consumes nothing.",processing_id=@td(QUOTE_PROCESSING.id_slot3); proposal_id=@td(QUOTE_WITH_ADMIN_RESPONSE.id_slot3); proposal_status=@td(QUOTE_WITH_ADMIN_RESPONSE.status); missing_id=AGENT-TEST-NOSUCH-{{TIMESTAMP}},"[AUTH role=ADMIN_DEFAULT]
+[REST-OP q_prop]
+  GET {{BACK_URL}}/api/quote/requests/{{proposal_id}}
+[REST-EXEC q_prop]
+[REST-CAPTURE q_prop.body.customerId → OWNER_ID]
+[AUTH role=BUILDRIGHT_ADMIN]
+[GQL-OP own_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC own_me]
+[GQL-OP orders_before]
+  query { orders(first: 50) { totalCount } }
+[GQL-EXEC orders_before]
+[GQL-CAPTURE orders_before.data.orders.totalCount → ORDERS_BEFORE]
+[AUTH role=ANONYMOUS]
+[GQL-OP anon_proc]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{processing_id}}"" }) { id orderId } }
+[GQL-EXEC anon_proc]
+[GQL-OP anon_prop]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{proposal_id}}"" }) { id orderId } }
+[GQL-EXEC anon_prop]
+[GQL-OP anon_missing]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{missing_id}}"" }) { id orderId } }
+[GQL-EXEC anon_missing]
+[AUTH role=BUILDRIGHT_ADMIN]
+[GQL-OP own_proc]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{processing_id}}"" }) { id orderId } }
+[GQL-EXEC own_proc]
+[WAIT seconds=10]
+[GQL-OP orders_after]
+  query { orders(first: 50) { totalCount } }
+[GQL-EXEC orders_after]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP after_prop]
+  GET {{BACK_URL}}/api/quote/requests/{{proposal_id}}
+[REST-EXEC after_prop]","[DATA label=q_prop] body.id = {{proposal_id}} {DOC} (fixture registry: QUOTE_WITH_ADMIN_RESPONSE)
+[DATA label=q_prop] body.status = {{proposal_status}} {DOC} (fixture registry: seeded in Proposal sent, the status a regressed build would convert)
+[DATA label=own_me] data.me.id = {{OWNER_ID}} {DOC} (fixture guard: BUILDRIGHT_ADMIN owns the slot 3 quotes)
+[ERRORS label=anon_proc] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=anon_proc] errors[0].extensions.code = Unauthorized {SPEC} (VCST-7112)
+[ERRORS label=anon_prop] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=anon_prop] errors[0].extensions.code = Unauthorized {SPEC} (VCST-7112)
+[ERRORS label=anon_missing] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=anon_missing] errors[0].extensions.code = Unauthorized {SPEC} (VCST-7112)
+[NULL label=anon_prop] data.approveQuoteRequest {BL} (BL-GQL-004: anonymous Unauthorized, cross-user Forbidden)
+[ERRORS label=own_proc] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=own_proc] errors[0].extensions.code = ValidationError {SPEC} (VCST-7112)
+[DATA label=orders_after] data.orders.totalCount = {{ORDERS_BEFORE}} {SPEC} (VCST-7112)
+[DATA label=after_prop] body.status = {{proposal_status}} {SPEC} (VCST-7112)","[ADMIN] quote read through REST GET /api/quote/requests/{id}, a path independent of the xAPI mutation under test; [SEARCH] orders totalCount is index-backed, so it is polled before it is compared; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal",an anonymous call answers ValidationError (authentication skipped) or returns an orderId; the Proposal-sent quote becomes Ordered; the owner's order count rises; the owner control answers Unauthorized,none — read-only on the fixtures (a refused call changes nothing),VCST-7112 · Archetype:SESSION · Technique:SEC · Catches:VCST-7112 · Purpose:FUNC · Probe:SEC-IDENT,Draft
+QUOTE-GQL-004,"xQuote — approveQuoteRequest by an organization maintainer who is not the owner places the order in the owner's name, while a same-organization buyer without the permission is Forbidden",GraphQL > xQuote > Approve Authorization,Critical,"BL-GQL-004, BL-B2B-005","ECL-7.1, ECL-14.1","Runner-native. Quote = QUOTE_TO_CONVERT_MULTILINE slot 1 (Proposal sent; DISPOSABLE: consumed by the maintainer approve), owned by the Acme maintainer ACME_ADMIN (USR-001). Two non-owner callers in the SAME organization: ACME_BUYER2 (USR-004, purchasing agent, no maintainer permission) must be Forbidden, and ORG_USER_DEFAULT (USR-015, Acme maintainer) must succeed. The access rule of the fix (QuoteAuthorizationHandler) is the quote owner OR a member of the quote organization holding the global permission xapi:my_organization:edit, so this case guards the second arm: an owner-only fix breaks the B2B approval flow, a membership-only fix lets every colleague approve. FIXTURE ASSUMPTION, not checkable from the runner: USR-015 holds the maintainer role and USR-004 does not (the pool CSV has been wrong about roles and organizations before, KB-874B24DD). The case reads each caller organization with me and asserts it equals the quote organization, so a cross-organization pairing fails as a fixture error rather than passing vacuously.",quote_id=@td(QUOTE_TO_CONVERT_MULTILINE.id_slot1); quote_status=@td(QUOTE_TO_CONVERT_MULTILINE.status),"[AUTH role=ADMIN_DEFAULT]
+[REST-OP quote_before]
+  GET {{BACK_URL}}/api/quote/requests/{{quote_id}}
+[REST-EXEC quote_before]
+[REST-CAPTURE quote_before.body.customerId → OWNER_ID]
+[REST-CAPTURE quote_before.body.organizationId → OWNER_ORG_ID]
+[AUTH role=ACME_BUYER2]
+[GQL-OP colleague_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC colleague_me]
+[AUTH role=ORG_USER_DEFAULT]
+[GQL-OP maint_me]
+  query { me { id contact { organizationId } } }
+[GQL-EXEC maint_me]
+[AUTH role=ACME_BUYER2]
+[GQL-OP colleague_approve]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{quote_id}}"" }) { id orderId } }
+[GQL-EXEC colleague_approve]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP quote_mid]
+  GET {{BACK_URL}}/api/quote/requests/{{quote_id}}
+[REST-EXEC quote_mid]
+[AUTH role=ORG_USER_DEFAULT]
+[GQL-OP maint_approve]
+  mutation { approveQuoteRequest(command: { quoteId: ""{{quote_id}}"" }) { id orderId } }
+[GQL-EXEC maint_approve]
+[GQL-CAPTURE maint_approve.data.approveQuoteRequest.orderId → ORDER_ID]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP order_admin]
+  GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC order_admin]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP quote_after]
+  GET {{BACK_URL}}/api/quote/requests/{{quote_id}}
+[REST-EXEC quote_after]","[DATA label=quote_before] body.status = {{quote_status}} {DOC} (fixture registry: QUOTE_TO_CONVERT_MULTILINE is seeded in Proposal sent)
+[DATA label=colleague_me] data.me.id matches /^(?!{{OWNER_ID}}$).+/ {DOC} (fixture guard: the colleague is not the owner)
+[DATA label=colleague_me] data.me.contact.organizationId = {{OWNER_ORG_ID}} {DOC} (fixture guard: the colleague is in the quote organization)
+[DATA label=maint_me] data.me.id matches /^(?!{{OWNER_ID}}$).+/ {DOC} (fixture guard: the maintainer is not the owner)
+[DATA label=maint_me] data.me.contact.organizationId = {{OWNER_ORG_ID}} {DOC} (fixture guard: the maintainer is in the quote organization)
+[ERRORS label=colleague_approve] errors[] non-empty {SPEC} (VCST-7112)
+[DATA label=colleague_approve] errors[0].extensions.code = Forbidden {SPEC} (VCST-7112)
+[DATA label=quote_mid] body.status = {{quote_status}} {SPEC} (VCST-7112)
+[ERRORS label=maint_approve] errors[] empty {SPEC} (VCST-7112) (access rule: owner or organization member with xapi:my_organization:edit)
+[DATA label=maint_approve] data.approveQuoteRequest.orderId is non-empty GUID {SPEC} (VCST-7112)
+[DATA label=order_admin] body.id = {{ORDER_ID}} {SPEC} (VCST-7112)
+[DATA label=order_admin] body.customerId = {{OWNER_ID}} {HYPOTHESIS} (the order is placed for the quote customer, not for the approving maintainer; the ticket does not state it for a non-owner approver)
+[DATA label=quote_after] body.status = Ordered {SPEC} (VCST-7112)","[ADMIN] quote read through REST GET /api/quote/requests/{id}, a path independent of the xAPI mutation under test; [SEARCH] orders totalCount is index-backed, so it is polled before it is compared; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal; [ADMIN] the placed order read through REST GET /api/order/customerOrders/{id}",the same-organization buyer without the permission is not refused; the maintainer is refused (an owner-only fix); the quote is not Ordered after the maintainer approve; the colleague refusal leaves the quote changed,"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE {{BACK_URL}}/api/order/customerOrders?ids={{ORDER_ID}}]",VCST-7112 · Archetype:SCOPE · Technique:DT · Catches:VCST-7112 · Purpose:FUNC,Draft
+QUOTE-GQL-005,xQuote — five concurrent approveQuoteRequest calls by the owner on one Proposal-sent quote create exactly one order,GraphQL > xQuote > Approve Authorization,Medium,BL-GQL-004,ECL-7.1,"AGENT-DRIVEN: the CSV runner is sequential (no parallel construct in graphql-runner.ts), so the concurrent step is run by an agent and is NOT faked with five sequential calls. Quote = QUOTE_TO_CONVERT_REPRICED slot 3 (Proposal sent; DISPOSABLE), owner BUILDRIGHT_ADMIN. LIMIT, read before running: VCST-7112 QUOTE-13 (parallel approvals create duplicate orders) did NOT reproduce on a single node, because the shared cached quote object masks the race; it is real only on a scaled-out deployment. On a single-node stand this case passes before and after the fix, so a green result there is not evidence the race is closed. Run it on a multi-instance stand, or record the run as not discriminating.",quote_id=@td(QUOTE_TO_CONVERT_REPRICED.id_slot3); quote_status=@td(QUOTE_TO_CONVERT_REPRICED.status),"[SETUP] read the quote as Administrator through GET {{BACK_URL}}/api/quote/requests/{{quote_id}}
+[SETUP] confirm the status equals {{quote_status}}
+[SETUP] read the owner orders totalCount with the BUILDRIGHT_ADMIN token as ORDERS_BEFORE
+[ACT] write a throw-away script that takes the owner token from resolveRole in scripts/lib/graphql-auth.ts without printing it
+[ACT] run the script so it fires five approveQuoteRequest mutations for {{quote_id}} at the same instant through Promise.all
+[ACT] print for each response the orderId or errors[0].extensions.code
+[WAIT] 30 seconds for the order index to settle
+[ACT] read the owner orders totalCount as ORDERS_AFTER
+[ACT] read the quote as Administrator","[ASSERT] exactly one of the five responses carries an orderId; the rest are errors {SPEC} (VCST-7112) (QUOTE-13: one proposal, one order)
+[ASSERT] the refused responses carry code ValidationError, not an unhandled or internal error {SPEC} (VCST-7112)
+[ASSERT] the owner's orders totalCount rose by exactly 1 {SPEC} (VCST-7112)
+[ASSERT] the quote status is Ordered {SPEC} (VCST-7112)","[ADMIN] quote status and the placed order through the REST reads; [SEARCH] order count is index-backed, so wait before reading it",two or more responses carry an orderId; the orders delta is greater than 1; the quote is not Ordered; a response is an internal error instead of a business refusal; the single-node stand is used and the result is read as proof,"as Administrator delete the single order the winning approval created (DELETE {{BACK_URL}}/api/order/customerOrders?ids=<orderId from the script output>); the quote is CONSUMED, npm run seed:quotes rebuilds it",VCST-7112 · Archetype:RACE · Technique:EG · Catches:VCST-7112 · Purpose:FUNC,Draft
