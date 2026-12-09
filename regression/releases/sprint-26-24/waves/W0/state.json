@@ -1,7 +1,8 @@
 {
   "wave": "W0",
-  "owner": null,
-  "status": "NOT_STARTED",
+  "owner": "Elena Mutykova",
+  "status": "CLAIMED",
   "runIds": [],
+  "personas": "persona set S1 (clones of the shared accounts, bound with npm run persona:use -- S1 --release sprint-26-24 --wave W0)",
   "updatedAt": "2026-12-09"
 }
