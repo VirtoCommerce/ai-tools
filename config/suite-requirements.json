@@ -62,6 +62,9 @@
       { "kind": "deployConfig", "name": "platform.secretConfig.Payments__CyberSource__MerchantSecretKey", "nonEmpty": true, "cases": ["SEC-PCI-001", "SEC-PCI-002", "SEC-PCI-003", "SEC-PCI-004", "SEC-PCI-006"], "why": "CyberSource merchant credentials, as on vcst-qa and vcptcore-qa" },
       { "kind": "deployConfig", "name": "platform.config.Authorization__EnablePersistentStorageTokenValidation", "equals": true, "cases": ["SEC-AUTH-004"], "why": "a password change revokes existing access tokens only when they are validated against storage (stateless by default, KB-7564A9BF)" }
     ],
+    "006": [
+      { "kind": "deployConfig", "name": "platform.config.Authorization__EnablePersistentStorageTokenValidation", "equals": true, "cases": ["B2C-ORG-046", "B2C-ORG-053", "B2C-ORG-068"], "why": "a membership lock ends the live session only when access tokens are validated against storage (RevokeTokenOrganizationMembershipChangedEventHandler + platform Startup); off, the session survives to token expiry" }
+    ],
     "048c": [
       { "kind": "storeLanguage", "name": "pt", "cases": ["LAYOUT-STR-002", "LAYOUT-STR-004", "LAYOUT-STR-007", "LAYOUT-CNT-005", "LAYOUT-CNT-006"], "why": "the /pt/… pages these cases open; without the language they render the 404 page (stable-16 W6: STR-004 measured the 404, the rest timed out)" },
       { "kind": "storeCurrency", "name": "PTS", "cases": ["LAYOUT-CNT-005"], "why": "the points currency picked in the header currency selector" },

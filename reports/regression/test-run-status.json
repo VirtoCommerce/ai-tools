@@ -1,35 +1,33 @@
 {
-  "runId": "REG-2026-12-03-1651",
+  "runId": "REG-2026-12-08-2053",
   "status": "completed",
-  "startedAt": "2026-12-03T15:51:42.358Z",
-  "selection": "110a,111 --ids MFASF-024,MFASF-025,MFASF-026,MFASF-028,MFA-082 --no-promote (qa-test-lifecycle VCST-6985 5a, window W3 CustomerChoice)",
+  "startedAt": "2026-12-08T19:53:31.606Z",
+  "selection": "030,050b3 --ids (030 all + 050b3 mergeCart)",
   "env": "vcst",
-  "windowStart": "2026-12-03T15:51:42.358Z",
+  "windowStart": "2026-12-08T19:53:31.606Z",
   "suites": {
-    "111": {
+    "030": {
       "status": "done",
       "lane": "browser",
-      "cases": 4,
-      "description": "Auth MFA Sign-In (storefront)",
+      "cases": 21,
+      "description": "Cart Merge",
       "browser": "playwright-chrome",
-      "startedAt": "2026-12-03T15:52:38.146Z",
       "pass": 2,
-      "fail": 2,
-      "blocked": 0,
-      "finishedAt": "2026-12-03T16:01:03.657Z"
+      "fail": 0,
+      "blocked": 2,
+      "skipped": 17
     },
-    "110a": {
+    "050b3": {
       "status": "done",
-      "lane": "browser",
-      "cases": 1,
-      "description": "MFA modes: REST, xAPI and Backoffice",
-      "browser": "playwright-chrome",
-      "startedAt": "2026-12-03T16:01:03.658Z",
-      "pass": 1,
+      "lane": "fastpath",
+      "cases": 7,
+      "description": "GraphQL xCart — Shipment, Payment, Merge, Remove",
+      "browser": null,
+      "pass": 7,
       "fail": 0,
       "blocked": 0,
-      "finishedAt": "2026-12-03T16:03:24.128Z"
+      "skipped": 0
     }
   },
-  "finishedAt": "2026-12-03T16:03:45.367Z"
+  "finishedAt": "2026-12-08T20:02:55.720Z"
 }
