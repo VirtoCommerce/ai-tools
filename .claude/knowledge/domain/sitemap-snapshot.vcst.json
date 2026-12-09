@@ -264,6 +264,15 @@
   ],
   "routes": {
     "available": true,
+    "base": "C:\\Users\\mutyk\\My Projects\\vc-frontend",
+    "provenance": {
+      "head": "01657d299f64283f0926cc2d24f08446ca3598f6",
+      "headDate": "2026-12-09T11:49:18+02:00",
+      "branch": "dev",
+      "remoteHead": "01657d299f64283f0926cc2d24f08446ca3598f6",
+      "behindRemote": false,
+      "note": null
+    },
     "fileCount": 17,
     "parseErrors": 0,
     "paths": [
