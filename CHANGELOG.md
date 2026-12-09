@@ -1,4 +1,14 @@
-# Ch## Screenshots keep their own width in a tracker comment — `vc-fix` `0.21.1` — 2026-12-09
+# Changelog
+
+All notable changes to the VC QA plugin are documented here.
+
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver per [`docs/versioning.md`](docs/versioning.md). **Breaking changes are flagged `**BREAKING:**`** and paired with a migration note.
+
+> **Tier-A changes are flagged `**Tier A:**`** so reviewers know to read carefully — those affect the standardization contract.
+
+---
+
+## Screenshots keep their own width in a tracker comment — `vc-fix` `0.21.1` — 2026-12-09
 
 ### Fixed
 
@@ -9,16 +19,6 @@
   keeps 700. The renderer now also warns, without refusing, about a shot more than three times taller than
   wide — crop it to the problem place. The docs that named the embed form (`tracker-ops.md` §5c,
   `reports-policy.md` §5.0, the `qa-bug` / `qa-verify-fix` banners) now say `|width=N!`.
-
-angelog
-
-All notable changes to the VC QA plugin are documented here.
-
-Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver per [`docs/versioning.md`](docs/versioning.md). **Breaking changes are flagged `**BREAKING:**`** and paired with a migration note.
-
-> **Tier-A changes are flagged `**Tier A:**`** so reviewers know to read carefully — those affect the standardization contract.
-
----
 
 ## A user-facing change gets a persona walkthrough, rendering file or not — `vc-test` `0.22.0` — 2026-12-08
 
