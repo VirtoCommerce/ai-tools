@@ -38,6 +38,10 @@
       "properties": {
         "maxSeconds": { "type": "integer", "minimum": 10 },
         "maxStories": { "type": "integer", "minimum": 1 },
+        "uiScale": {
+          "description": "How many times its real size a captured screen shows while a step is on screen (1.35: the Backoffice's small type reads). The film kit's camera zoom is this divided by the window's 0.75 scale. Read by media.md §Film, step 5.",
+          "type": "number", "minimum": 1, "maximum": 2.5
+        },
         "cta": {
           "description": "Call to action on every film's closing screen: one line '<label>: <url>' under the title, the URL shown as text. Absent: the closing screen has none and runs 4 s.",
           "type": "object",

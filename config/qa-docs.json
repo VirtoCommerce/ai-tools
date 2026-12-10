@@ -8,6 +8,7 @@
   "film": {
     "maxSeconds": 90,
     "maxStories": 10,
+    "uiScale": 1.35,
     "cta": {
       "label": "Book a demo",
       "url": "https://virtocommerce.com/request-demo"
