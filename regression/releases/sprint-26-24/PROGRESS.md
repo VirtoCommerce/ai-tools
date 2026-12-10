@@ -4,7 +4,7 @@
 
 Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: sprint-26-23 · Env: vcst · 3.1111.0 · 2.64.0-alpha.2728 · 01657d29 · Pinned 2026-12-09 after vc-deploy-dev#7245 settled (preflight: no drift). Theme = vc-frontend dev @ 01657d29. Six modules run Subscriptions PR builds: orders 3.1025.0-pr-516-4640, productsubscription 3.1000.0-pr-1-3aaa, xcart 3.1050.0-pr-152-7908, payment 3.1016.0-pr-81-7937, xorder 3.1020.0-pr-56-8568, authorizenetpayment 3.1006.0-pr-16-24cd
 
-**Executed 384 · PASS 238 · FAIL 21 · BLOCKED 58** · ledger 122 rows
+**Executed 854 · PASS 474 · FAIL 47 · BLOCKED 126** · ledger 218 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -12,8 +12,8 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W1 | Security, sign-in & session | Elena Mutykova | TRIAGED | 123 | 123 | 68 | 7 | 24 | 0 | 55 | REG-2026-12-09-W1-1839 |
 | W2 | Cart, checkout & payments | Elena Kutasina | DONE | 227 | 227 | 142 | 13 | 34 | 0 | 57 | REG-2026-12-10-W2-0032 REG-2026-12-10-W2-0337 |
 | W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W4 | Catalog, search & product page | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W5 | Company, members, lists & storefront plugins | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
+| W4 | Catalog, search & product page | Elena Mutykova | TRIAGED | 236 | 236 | 114 | 9 | 22 | 0 | 33 | REG-2026-12-09-W4-2048 |
+| W5 | Company, members, lists & storefront plugins | Elena Mutykova | TRIAGED | 234 | 234 | 122 | 17 | 46 | 0 | 63 | REG-2026-12-09-W5-2154 |
 | W6 | Header, footer, UI kit, a11y & i18n | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | WX | Exclusive window — MFA setting + env-wide cases | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 
@@ -21,14 +21,20 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 6 |
-| BY_DESIGN | 29 |
-| TEST_DEFECT | 16 |
-| DATA | 24 |
-| ENV_CONFIG | 12 |
-| NOT_TESTABLE | 24 |
-| DUPLICATE | 5 |
-| PENDING_DECISION | 6 |
+| REAL_BUG | 15 |
+| BY_DESIGN | 36 |
+| TEST_DEFECT | 28 |
+| DATA | 40 |
+| ENV_CONFIG | 60 |
+| NOT_TESTABLE | 25 |
+| DUPLICATE | 7 |
+| PENDING_DECISION | 7 |
+
+## Real bugs awaiting filing
+
+| Wave | Case | Summary | New in release | Note |
+|---|---|---|---|---|
+| W5 | B2C-ORG-078 | Switching organization signs the buyer out without a notice when the refresh is refused (invalid_grant ID2018) | no | do not file a new bug — add this run's evidence to the VCST-5317 report and ask whether the ID2018 path is covered (VCST-5317 is Done) |
 
 ## Decisions pending
 
@@ -40,5 +46,6 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W2 | CHK-027 | ZIP 'ABCDE' accepted, Save enabled | product owner (asked by Elena Kutasina) |
 | W2 | CHK-028 | Phone '123' and 'abc-def' accepted | product owner (asked by Elena Kutasina) |
 | W2 | CHK-106 | Identical address saved again without a warning | product owner (asked by Elena Kutasina) |
+| W4 | CAT-054 | After switching to EUR a USD-only product shows €0.00 with no unavailability message | PO (product owner of VCST-6605) |
 
 Per-wave detail: `waves/<wave>/report.md` · verdicts: `waves/<wave>/ledger.csv` · contract: `.claude/skills/qa-run/release-folder.md`.
