@@ -470,6 +470,19 @@ export function contentAuditSnippet(scope: string = "body"): string {
   };
   const where = (el) => (el.tagName || '').toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '');
   const push = (list, text, el) => { if (list.length < 25) list.push({ text: String(text).slice(0, 120), where: where(el) }); };
+  // A slash-joined list ("A15/A24/A33") may wrap at a slash: each value stays whole, so it is not a mid-value wrap.
+  const breaksOnlyAtSlash = (node, start, value) => {
+    let prev = null;
+    for (let k = 0; k < value.length; k++) {
+      const r = document.createRange(); r.setStart(node, start + k); r.setEnd(node, start + k + 1);
+      const rect = Array.from(r.getClientRects()).find((x) => x.width > 0);
+      if (!rect) continue;
+      const top = Math.round(rect.top);
+      if (prev !== null && top !== prev && value[k] !== '/' && value[k - 1] !== '/') return false;
+      prev = top;
+    }
+    return true;
+  };
   const keysIn = (text, el) => {
     for (const m of text.matchAll(KEY)) if (!NOT_KEY.test(m[2])) push(out.rawKeys, m[2], el);
   };
@@ -488,7 +501,7 @@ export function contentAuditSnippet(scope: string = "body"): string {
       const range = document.createRange();
       range.setStart(n, m.index); range.setEnd(n, m.index + m[0].length);
       const tops = new Set(Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top)));
-      if (tops.size > 1) push(out.midWrap, m[0], el);
+      if (tops.size > 1 && !breaksOnlyAtSlash(n, m.index, m[0])) push(out.midWrap, m[0], el);
     }
   }
   for (const el of root.querySelectorAll('[aria-label],[title],[placeholder],img[alt]')) {
