@@ -1,0 +1,4 @@
+{"ticket":"EVAL-502","ticket_type":"Story","verdict":"PASS","environment":"vcst","date":"2026-12-02",
+ "build":{"platform":"3.1101.0","theme":"2.64.0-pr-2705-aa11-aa11bb22","pr_build":"vc-frontend#2705 @ aa11bb22","relevant_modules":{},
+  "deployed":{"platform":"3.1101.0","theme":"2.64.0-pr-2705-aa11-aa11bb22","relevant_modules":{},"chain_deployed":"YES"}},
+ "passed":2,"failed":0,"blocked":0}

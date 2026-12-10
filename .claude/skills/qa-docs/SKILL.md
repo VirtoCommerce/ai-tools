@@ -76,6 +76,7 @@ Done. `/vc-test:qa-ticket` does not call it — QA runs it by hand when the tick
    | Refusal | When |
    |---|---|
    | `no-run` | the bound folder lacks `testing-checklist.md` plus `summary.json` or `verdict.json` — pruned by `reports:prune`, or the folder of another env. Name the folder read |
+   | `verdict-not-pass` | the run's verdict (`summary.json` or `verdict.json` `verdict`) is not `PASS` or `PASS WITH NOTES` (`PASS_WITH_NOTES`): `FAIL`, `BLOCKED`, or none yet (a run still in progress). Its `PASS` rows do not make the change work: a *What's new* from them states what the run found broken. Say the verdict read |
    | `not-deployed` | the probed versions do not carry the change ([`rules.md`](rules.md) §Shipped in). A run that probed no versions (a `/vc-test:qa-ticket` run) is judged right after the capture probe (step 1 of [`media.md`](media.md) §Capture), before any frame is taken |
    | `not-user-visible` | no `PASS` row a person can act on ([`rules.md`](rules.md) §Evidence bar) |
    | `build-changed` | the stand runs another build than the run tested, and the person declines to document from it (step 1 of [`media.md`](media.md) §Capture) |
@@ -92,7 +93,7 @@ Done. `/vc-test:qa-ticket` does not call it — QA runs it by hand when the tick
    comment that is plainly a user guide for this ticket in another shape (a hand-written one);
    when unsure, show it and ask.
    - **Found** ⇒ say so, with its author and date, and ask once: **update that comment** (the steps below,
-     then step 6 amends it — `--doc --amend <its id> --same-round "documentation update"`) or **leave it**
+     then step 6 amends it — `--doc --amend <its id> --wiki --same-round "documentation update"`) or **leave it**
      (stop; record `comment_id`, `published: false`, `refusal: null`, `existing: true`). Never a second
      documentation comment. Several old per-audience comments ⇒ update the first; name the others and leave
      them for a person — never delete one. The update is refused with 403 (another person's comment) ⇒ hand
@@ -132,20 +133,22 @@ Done. `/vc-test:qa-ticket` does not call it — QA runs it by hand when the tick
    will not share it gets the comment without the `Video:` line (`film.linked` stays `false`) —
    the wording and the reason are in [`media.md`](media.md) §Hand-off, step 2.
 
-   **The body is wiki markup, not the guide's Markdown.** With screenshots the comment goes through the v2
-   API, where the whole body is wiki (tracker-ops.md §5c); a Markdown body shows literal `##` and renders no
-   image. Render it, and post THAT file:
+   **The body is wiki markup, not the guide's Markdown.** The comment goes through the v2 API, where the whole
+   body is wiki (tracker-ops.md §5c); a Markdown body shows literal `##` and renders no image. Render it, and
+   post THAT file — always with `--wiki`: `tracker:comment` takes the v2 API only with `--wiki` or `--attach`,
+   so a guide with no image, or an amend that re-attaches nothing, would otherwise go to the Markdown API,
+   which refuses a wiki body:
 
    ```
    npm run tracker:wiki -- <guide.md> {RUN_DIR}/documentation.wiki.txt
-   npm run tracker:comment -- --ticket <TICKET> --doc --body-file {RUN_DIR}/documentation.wiki.txt \
-     --attach <img> …            # one --attach per screenshot and GIF the body names
+   npm run tracker:comment -- --ticket <TICKET> --doc --wiki --body-file {RUN_DIR}/documentation.wiki.txt \
+     --attach <img> …            # one --attach per screenshot and GIF the body names; none ⇒ leave it out
    ```
 
    **`--doc`, never a plain post or an amend of the result comment.** It records the documentation comment
    under its own ledger entry, so the run's result comment (5-report) stays the one every later correction
    amends and `summary.json` is not repointed. **A re-run amends** the comment `documentation.json` already
-   holds — `… --doc --amend <comment_id> --same-round "documentation re-run"` — and `--doc` refuses a second
+   holds — `… --doc --amend <comment_id> --wiki --same-round "documentation re-run"` — and `--doc` refuses a second
    post for a ticket this checkout's ledger already holds (another machine's comment is step 1's to find). The helper verifies the rendered body (one `<img>` per attached image, none left literal,
    [`reports-policy.md`](../../knowledge/execution/reports-policy.md) §5.0) — read its check, not the status
    code. Keep the comment's id. **Azure Boards:** `tracker:comment` is Jira-only — stop and post through
@@ -167,7 +170,7 @@ Done. `/vc-test:qa-ticket` does not call it — QA runs it by hand when the tick
    | `film` | `{ "url": <film artifact URL or null>, "linked": false, "set": null }` — `linked` turns `true` once the posted comment carries the film link (step 6, or `--video`); `set` lists the tickets when one film covers the set |
    | `comment_id` | the posted comment's id, or `null` |
    | `comment_posted` | `false` when the person declined the post |
-   | `refusal` | `no-run` · `not-deployed` · `not-user-visible` · `build-changed` · `null` |
+   | `refusal` | `no-run` · `verdict-not-pass` · `not-deployed` · `not-user-visible` · `build-changed` · `null` |
    | `versions_source` | `run` or `capture` |
    | `aggregated_into` | set later by `/qa-docs release` — the aggregate file that includes this ticket |
    | `existing` | `true` when step 1 found documentation already on the ticket (its id is `comment_id`) |
@@ -180,7 +183,7 @@ Then give the person the film link — and `--video`, when the comment went with
 
 ## What this skill never does
 
-- Writes an instruction with no `PASS` row, or documents a change the stand does not carry.
+- Writes an instruction with no `PASS` row, documents a run whose verdict is not a pass, or a change the stand does not carry.
 - Makes one film for several tickets unless the person chose it at step 0.
 - Posts a documentation comment beside one already on the ticket — it updates that one, or leaves it.
 - Creates a video or audio file, renders stills of the film, or attaches a video — the film travels as a link to its artifact.

@@ -1,0 +1,4 @@
+{"ticket":"EVAL-301","ticket_type":"Story","verdict":"PASS_WITH_NOTES","environment":"vcst","date":"2026-12-03","run_id":"EVAL-301-vcst-20261203",
+ "build":{"platform":"3.1101.0","theme":"2.64.0","pr_build":"vc-module-order#310 @ c0ffee12","relevant_modules":{"VirtoCommerce.Orders":"3.950.0"},
+  "deployed":{"platform":"3.1101.0","theme":"2.64.0","relevant_modules":{"VirtoCommerce.Orders":"3.949.0-pr-310-c0ff"},"chain_deployed":"YES"}},
+ "passed":2,"failed":0,"blocked":0}
