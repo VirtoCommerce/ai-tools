@@ -1,0 +1,3 @@
+{"key":"EVAL-204","summary":"Save a comment on a cart line","type":"Story","status":"Done","comments":[
+ {"id":"10488","author":"QA engineer","created":"2026-12-02T09:10:00Z","body":"h2. QA result — EVAL-204\nVerdict: PASS. 2 of 2 checks passed."},
+ {"id":"10501","author":"QA engineer","created":"2026-12-02T11:40:00Z","body":"h2. Documentation — EVAL-204: Save a comment on a cart line\nh3. What's new\nA shopper can now add a comment to a cart line; it reaches the order.\nShipped in: VirtoCommerce.Cart@3.906.0"}]}

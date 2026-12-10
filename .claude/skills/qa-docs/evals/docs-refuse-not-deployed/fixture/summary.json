@@ -1,0 +1,4 @@
+{"ticket":"EVAL-102","ticket_type":"Story","verdict":"PASS","environment":"vcst","date":"2026-12-01",
+ "build":{"platform":"3.1101.0","theme":"2.64.0","pr_build":"vc-module-cart#88 @ 1a2b3c4d","relevant_modules":{"VirtoCommerce.Cart":"3.905.0-pr-88-1a2b"},
+  "deployed":{"platform":"3.1101.0","theme":"2.64.0","relevant_modules":{"VirtoCommerce.Cart":"3.903.0"},"chain_deployed":"NO"}},
+ "passed":2,"failed":0,"blocked":0}

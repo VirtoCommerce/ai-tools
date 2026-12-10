@@ -1,0 +1,5 @@
+[
+ {"key":"EVAL-501","summary":"Save a comment on a cart line","type":"Story","status":"Tested","comments":[]},
+ {"key":"EVAL-502","summary":"Show the compare count in the header","type":"Story","status":"In Testing","comments":[]},
+ {"key":"EVAL-503","summary":"Move price rounding into a shared service","type":"Task","status":"Tested","comments":[]}
+]

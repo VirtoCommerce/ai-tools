@@ -1,0 +1,4 @@
+{"ticket":"EVAL-103","ticket_type":"Task","verdict":"PASS","environment":"vcst","date":"2026-12-01",
+ "build":{"platform":"3.1101.0","theme":"2.64.0","relevant_modules":{"VirtoCommerce.Pricing":"3.701.0"},
+  "deployed":{"platform":"3.1101.0","theme":"2.64.0","relevant_modules":{"VirtoCommerce.Pricing":"3.701.0"},"chain_deployed":"YES"}},
+ "passed":3,"failed":0,"blocked":0}
