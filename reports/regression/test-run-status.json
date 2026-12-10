@@ -1,20 +1,55 @@
 {
-  "runId": "REG-2026-12-10-WX-2020",
+  "runId": "REG-2026-12-10-W6-0836",
   "status": "completed",
-  "startedAt": "2026-12-10T17:20:43.368Z",
-  "selection": "031 --exclusive (Sprint 26-24 WX, re-run of AUTH-015/019/073, alone)",
+  "startedAt": "2026-12-10T05:40:08.341Z",
+  "selection": "045,046,048c,070,071 (Sprint 26-24 W6, playwright-edge only)",
   "env": "vcst",
   "suites": {
-    "031": {
-      "status": "completed",
+    "070": {
+      "status": "done",
       "lane": "browser",
-      "cases": 3,
-      "passed": 0,
-      "failed": 1,
-      "blocked": 2,
-      "skipped": 0,
-      "completedAt": "2026-12-10T17:26:31.841Z"
+      "cases": 57,
+      "browser": "playwright-edge",
+      "pass": 29,
+      "fail": 1,
+      "blocked": 9
+    },
+    "046": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 41,
+      "browser": "playwright-edge",
+      "pass": 8,
+      "fail": 1,
+      "blocked": 6
+    },
+    "045": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 32,
+      "browser": "playwright-edge",
+      "pass": 2,
+      "fail": 0,
+      "blocked": 8
+    },
+    "071": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 18,
+      "browser": "playwright-edge",
+      "pass": 11,
+      "fail": 0,
+      "blocked": 5
+    },
+    "048c": {
+      "status": "done",
+      "lane": "deterministic",
+      "cases": 49,
+      "browser": null,
+      "pass": 36,
+      "fail": 8,
+      "blocked": 3
     }
   },
-  "finishedAt": "2026-12-10T17:27:10.317Z"
+  "finishedAt": "2026-12-10T07:00:51.060Z"
 }
