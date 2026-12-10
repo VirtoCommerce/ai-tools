@@ -4,7 +4,7 @@
   "domain_slug": "srch",
   "generated": "2026-09-28",
   "metadata": {
-    "scope": "The data states the srch mind map's behaviours require. Every CREATE row points at an EXISTING seeder (seed:barcode, seed:rbac) and @td() alias; store-setting states are reached by the case's own Steps; nothing here is seeded by a new mechanism.",
+    "scope": "The data states the srch mind map's behaviours require. Every CREATE row points at an EXISTING seeder (seed:barcode, seed:rbac, seed:scope-chip) and @td() alias; store-setting states are reached by the case's own Steps; nothing here is seeded by a new mechanism.",
     "mind_map": ".claude/knowledge/domain/search.mind-map.json",
     "ticket": "VCST-2945",
     "two_stores": "API/xAPI cases (050a, 103) own the dedicated AGENT-TEST-BARCODE store (data.srch.store.barcode-*); storefront cases (004) have to write B2B-store's own settings (data.srch.store.storefront-*), because the dedicated store is not reachable from FRONT_URL. The two families of store states are deliberately separate requirements.",
@@ -1019,6 +1019,39 @@
       ]
     },
     {
+      "id": "data.srch.category.short-name-pair",
+      "entity": "Category",
+      "purpose": "A top-level storefront category with exactly one visible child, both named so short that the scope chip settles at its 5rem minimum width, the parent strictly the shortest-named top-level category with a child.",
+      "required_state": {
+        "level": "top, linked into the store virtual catalog root",
+        "visible_children": "exactly 1",
+        "label_length": "<= MAX_LABEL_CHARS (scope-chip-specs.mjs) for both names",
+        "names": "distinct; neither contains the other",
+        "store": "B2B-store"
+      },
+      "lifecycle": "FIXTURE",
+      "shared_state": "Read-only for the case. What another actor can change is the store's top-level category list: a shorter-named top-level category with a child, added later, breaks the shortest-first precondition (the seeder re-proves it on every run).",
+      "acquisition": {
+        "strategy": "CREATE"
+      },
+      "seed_capability": "seed:scope-chip",
+      "td_alias": "SCOPE_CHIP_PARENT.name",
+      "cleanup": {
+        "required": false,
+        "via": "seed:scope-chip:teardown removes child then parent by their AGENT-TEST-SEED codes"
+      },
+      "discriminates": "Both labels fit the minimum, so loader and chip must render at the same width and the input must not move at the swap; a loader that clamps differently from the chip shows a non-zero delta. The names diverge, so 'settled chip contains the parent name' cannot pass on the child's chip.",
+      "limits": "The chip width is measured by the case, not the fixture (the case BLOCKs when it does not settle at the minimum). No products in the pair: a scoped search inside it returns nothing.",
+      "status": "UNVERIFIED",
+      "evidence": [
+        {
+          "class": "DOC",
+          "ref": "scripts/seed-data/catalog/scope-chip-specs.mjs",
+          "note": "MAX_LABEL_CHARS rationale: SCOPE_MIN_WIDTH 5rem; an 8-character label settles the chip at ~95 px (kb:KB-4971F946)"
+        }
+      ]
+    },
+    {
       "id": "data.srch.facet.overlapping-groups",
       "entity": "Facet",
       "purpose": "A results page with two facet groups whose product sets overlap, each with >= 2 values of count > 0.",
@@ -1742,6 +1775,14 @@
       "purpose": "Navigate parent to child category: one removable scope chip.",
       "requirements": [
         "data.srch.category.with-subcategory"
+      ]
+    },
+    {
+      "id": "profile.srch.scope-chip-min-width",
+      "behavior": "srch.scope.category.single-removable-chip",
+      "purpose": "Parent and child labels both fit the chip's 5rem minimum: loader and chip keep one width (SRCH-025).",
+      "requirements": [
+        "data.srch.category.short-name-pair"
       ]
     },
     {
