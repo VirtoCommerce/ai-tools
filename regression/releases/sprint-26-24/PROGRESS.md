@@ -14,7 +14,7 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W4 | Catalog, search & product page | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W5 | Company, members, lists & storefront plugins | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W6 | Header, footer, UI kit, a11y & i18n | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
+| W6 | Header, footer, UI kit, a11y & i18n | Elena Kutasina | CLAIMED | — | — | — | — | — | — | 0 | — |
 | WX | Exclusive window — MFA setting + env-wide cases | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 
 ## Triage verdicts
