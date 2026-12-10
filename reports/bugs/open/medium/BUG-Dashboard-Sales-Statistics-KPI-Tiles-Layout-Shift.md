@@ -1,6 +1,6 @@
 # BUG: /account/dashboard — Sales Statistics KPI tiles reserve no space while loading; the charts jump and CLS exceeds 0.1 — [Medium]
 
-## Status: READY_TO_SUBMIT
+## Status: CONFIRMED — filed as VCST-7270
 **Found by:** agent — regression REG-2026-12-10-W6-0836
 
 **Env:** vcst-qa · Platform 3.1111.0 · Theme 2.64.0-alpha.2728 (also seen on 2.63.0-alpha.2681) · VirtoCommerce.Orders 3.1026.0 · XOrder 3.1021.0 · Edge (MCP lane) and Chromium (layout runner), 1280×900 · repro 12/12

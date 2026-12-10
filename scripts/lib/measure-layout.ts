@@ -476,12 +476,12 @@ export function contentAuditSnippet(scope: string = "body"): string {
   const where = (el) => (el.tagName || '').toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '');
   const push = (list, text, el) => { if (list.length < 25) list.push({ text: String(text).slice(0, 120), where: where(el) }); };
   // A list of codes ("A15/A24/A33") may wrap at a slash that starts a letter-led code: each code stays whole.
-  // A date, fraction or unit price ("12/10/2026", "€12.50/pc") split at its slash is still a mid-value wrap.
+  // A date, fraction, unit price or measure ("12/10/2026", "USD12.50/pc", "1kg/pc") split at its slash is still a mid-value wrap.
   const codeBreak = (value, k) => {
     const s = value[k] === '/' ? k : value[k - 1] === '/' ? k - 1 : -1;
     if (s < 0) return false;
     const before = value.slice(value.lastIndexOf('/', s - 1) + 1, s);
-    return /[A-Za-z]/.test(before) && /[A-Za-z]/.test(value[s + 1] || '');
+    return /^[A-Za-z]/.test(before) && !/[.,]\\d/.test(before) && /[A-Za-z]/.test(value[s + 1] || '');
   };
   const breaksOnlyAtSlash = (node, start, value) => {
     let prev = null;

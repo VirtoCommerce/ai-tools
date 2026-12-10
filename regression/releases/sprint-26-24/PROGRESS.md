@@ -47,7 +47,7 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W2 | CHK-028 | Phone '123' and 'abc-def' accepted | product owner (asked by Elena Kutasina) |
 | W2 | CHK-106 | Identical address saved again without a warning | product owner (asked by Elena Kutasina) |
 | W4 | CAT-054 | After switching to EUR a USD-only product shows €0.00 with no unavailability message | PO (product owner of VCST-6605) |
-| W6 | LAYOUT-CLS-001 | Home CLS 0.399 (limit 0.1): footer and features block jump when the async home body replaces the Matcher loader | Elena Kutasina |
-| W6 | LAYOUT-IMG-001 | Header logo SVG has no reserved width (1 of 53 images) | Elena Kutasina |
+| W6 | LAYOUT-CLS-001 | Home CLS 0.399 (limit 0.1): footer and features block jump when the async home body replaces the Matcher loader | product owner (asked by Elena Kutasina) |
+| W6 | LAYOUT-IMG-001 | Header logo SVG has no reserved width (1 of 53 images) | product owner (asked by Elena Kutasina) |
 
 Per-wave detail: `waves/<wave>/report.md` · verdicts: `waves/<wave>/ledger.csv` · contract: `.claude/skills/qa-run/release-folder.md`.
