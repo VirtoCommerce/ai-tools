@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://virtocommerce.com/schemas/qa-docs.json",
   "title": "qa-docs customization points",
-  "description": "Every knob the /qa-docs sprint mode would otherwise hard-code (design: docs/superpowers/specs/2026-11-20-qa-docs-sprint-slides-film-design.md §5a). The skill's prompt files name these keys, never their values.",
+  "description": "Every knob the /qa-docs sprint mode and film would otherwise hard-code (design: docs/superpowers/specs/2026-11-20-qa-docs-sprint-slides-film-design.md §5a). The skill's prompt files name these keys, never their values.",
   "type": "object",
   "required": ["language", "style", "film", "candidates", "slides"],
   "additionalProperties": false,
@@ -24,6 +24,10 @@
             { "type": "string", "maxLength": 0 },
             { "type": "string", "format": "uri", "pattern": "^https://" }
           ]
+        },
+        "filmBookends": {
+          "description": "Link to the brand reference for every film's opening and closing screens (layout and motion only; colours come from designSystem). Read by media.md §Film step 2.",
+          "type": "string", "format": "uri", "pattern": "^https://"
         }
       }
     },
@@ -33,7 +37,17 @@
       "additionalProperties": false,
       "properties": {
         "maxSeconds": { "type": "integer", "minimum": 10 },
-        "maxStories": { "type": "integer", "minimum": 1 }
+        "maxStories": { "type": "integer", "minimum": 1 },
+        "cta": {
+          "description": "Call to action on every film's closing screen (button label + URL shown as text). Absent: the closing screen has none and runs 4 s.",
+          "type": "object",
+          "required": ["label", "url"],
+          "additionalProperties": false,
+          "properties": {
+            "label": { "type": "string", "minLength": 1 },
+            "url": { "type": "string", "format": "uri", "pattern": "^https://" }
+          }
+        }
       }
     },
     "candidates": {

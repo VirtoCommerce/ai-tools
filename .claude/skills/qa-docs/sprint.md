@@ -231,10 +231,12 @@ A Motion artifact, private, title `Sprint <NN-NN> — What’s new`, built as [`
 a ticket film (assets, shared kit, `scenes.json`), from full frames only (`disk` or `walk` material), with
 these differences:
 
-- a title card ("Sprint <NN-NN>", "What’s new"; no story count); one scene per story, 6–8 s, its key frames
+- the opening screen (title "Sprint <NN-NN>", line "What’s new"; no story count) and the closing screen
+  (eyebrow "Sprint <NN-NN>", title "What’s new", no line) of [`media.md`](media.md) §Film, step 5 (`UI.opening` / `UI.closing` with `UI.badge` and `FILM_CSS_EXTRA`, copied
+  from [`film-kit.js`](film-kit.js) beside `film-layout/`); one scene per story, 6–8 s, its key frames
   in one still browser window; each beat dims the screen except one ringed area and carries ONE caption
   under the window — no camera moves, no plates, nothing else to look at; the ticket key and name are plain
-  text on the ground; an end card. Copy
+  text on the ground. Copy
   [`film-layout/`](film-layout/shared.js) (`film-layout/shared.js`, `film-layout/base.css`, `film-layout/scene.js`): the helper `W.film` builds a
   scene from a list of beats `{ t, frame, x, y, w, h, cap }` (the area is measured on the frame in its own
   pixels), and the design system's fonts and logo are uploaded as assets;
@@ -244,7 +246,9 @@ these differences:
   its tokens read at run time and passed to the shared kit; §Film step 2 does not apply here at all —
   neither its look nor its ticket film's length aim answer to the type's Length question: the length is `film.maxSeconds`;
 - the ticket film's pace and voice ([`media.md`](media.md) §Film, steps 5 and 6) do not apply: this film
-  keeps the beats above and stays wordless;
+  keeps the beats above and stays wordless — but §Film, step 7 (what every film carries), applies in full:
+  the beat captions are its subtitles, every story scene calls `UI.badge(kit)`, no internal detail or AI product
+  brand in a frame or caption, and no still stretch over 2 s;
 - nothing service in a frame or a caption (§Slides): the QA ribbon or tab of a stand, a third-party store logo and
   test names are filled into the frame before upload — the same masks as the slides, applied to every
   frame; a Jira crop is never a film frame.

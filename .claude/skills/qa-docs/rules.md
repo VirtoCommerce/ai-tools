@@ -51,6 +51,8 @@ film alike:
    — scrub every client host, path, identifier and datum. A payload that cannot be shown clean is described
    in prose; a frame that carries a real customer record is cropped or not used. A third-party trademark
    on the stand (a store logo) is masked.
+4. **A film shows nothing internal** — no host, port, stand name, colleague's or test account's name, and no
+   AI product's logo or name: [`media.md`](media.md) §Film, step 7.
 
 ## Truth guardrail
 

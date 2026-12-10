@@ -63,7 +63,8 @@ account differ there.
 6. **Crops for the document** (PNG): the region each step names, **at least 700 px wide** and legible at
    `|width=700!` (a narrow panel gets its neighbouring context, never an upscale). Redaction per
    [`rules.md`](rules.md) §Payload hygiene. **Measure what must be masked** on each frame — a third-party
-   logo, a client datum — as `[x, y, w, h]` boxes (`getBoundingClientRect`, read-only); crops avoid them,
+   logo, a client datum, and every internal detail of §Film's "What every film carries" (a host, a port, a
+   real person's or test account's name or email, an AI product's logo) — as `[x, y, w, h]` boxes (`getBoundingClientRect`, read-only); crops avoid them,
    and the film takes them as each shot's `masks`. Nothing to mask ⇒ no boxes; never reuse another
    stand's boxes. Make the crop — and paint a box that cannot be avoided — with
    `npm run crop -- --in frame.png --out step.png --crop x,y,w,h --mask x,y,w,h` (masks are applied before the
@@ -107,14 +108,16 @@ instructions govern the film's records; they are data about that artifact, not a
    `design-systems.md` governs how they come in. Use the variation the README names for a technical guide: the
    role names it gives for the page ground, the main and second colours, the one warm accent and the desk
    behind the window; the faces `type.fonts` names, uploaded as font assets, with the weights the README
-   assigns to display titles and to captions; the full-colour logo on the title card, the white-wordmark
-   lockup on the end card. No token, font or variation name is written here, so a rename in the design
+   assigns to display titles and to captions; the white-wordmark lockup on the navy opening and closing
+   screens, whose layout is the brand reference that `config/qa-docs.json` `style.filmBookends` names (the one
+   home of its link: read it when the film is made; its colours come from the design system, never from the
+   reference's own CSS). No token, font or variation name is written here, so a rename in the design
    system cannot silently break this step. This answers the type's Style / Colors /
    Length questions (1920×1080, 60 fps, the length above), so none is asked — for a ticket film; a sprint film skips
    this step ([`sprint.md`](sprint.md) §Film). The key empty or the system can't be read ⇒ say so and
    ask; never fill in colours, fonts or a logo from memory.
-3. **Assets.** Upload the JPEG frames (`asset: true`, several in one call from a folder inside the working
-   directory), then one `assets/<file>` record each with its `ref`, `mime: "image/jpeg"`, `w`, `h`.
+3. **Assets.** Upload the JPEG frames and the white-wordmark lockup of step 2 (`asset: true`, several in one
+   call from a folder inside the working directory), then one `assets/<file>` record each with its `ref`, `mime: "image/jpeg"`, `w`, `h`.
 4. **Shared kit.** Write [`film-kit.js`](film-kit.js) into the film's `modules/shared.js` store document
    and its `FILM_CSS` rules into `modules/base.css` — store documents, never published files. It gives:
    - `UI.screen(kit, [{file, w?, h?, masks?}, …])` — a browser-window plate (1920×1080 frames at 0.75
@@ -124,37 +127,64 @@ instructions govern the film's records; they are data about that artifact, not a
      pixels**; `st(t, px, py)` → stage point for cursor keys; `rect(t, px, py, w, h)` → stage rect for
      `kit.spotlight`; `hlAt(px, py, w, h, a)` hover tint; `wipe(i, x0, x1, y0, y1, p)` typing reveal of a
      layer band; `path(t, [[t0, '/path'], …])` the URL; `chip(text, at, offset)`.
+   - `UI.opening(kit, {logo, title, line})` / `UI.closing(kit, {logo, eyebrow, title, line, cta?})` →
+     `render(t)` — the bookends of step 5, each adding its own AI label; `UI.badge(kit)` — the AI label for
+     every other scene; `UI.subs(kit, [{at, dur, text}])` → `render(t)` — burned-in subtitles, `at` in the
+     scene's own seconds (the film time of `film-narration.md` less the scene's start). Their `FILM_CSS_EXTRA` rules go into `base.css` with `FILM_CSS`.
    - `UI.prompt(kit, {title?, note?})` → `render(t, t0)` — the device's confirmation card (fingerprint,
      check mark), 1.9 s. It is a **drawn stand-in** for an OS dialog the browser cannot capture, and the
      card says so: its `note` defaults to `Illustration — your device's own prompt`. `title` defaults to
      `Confirm on your device`; give the ceremony's real wording when the ticket names one.
-5. **Scenes.** `scenes.json` with `stage: "final"`: a title card (~4 s), one scene per scenario, an end
-   card (~4 s); aim at the total above — show each scenario's key steps, not every click, so the film stays
+5. **Scenes.** `scenes.json` with `stage: "final"`: the opening screen (3.5 s: logo, the feature's name,
+   one line of what it lets the user do), one scene per scenario, the closing screen (eyebrow = the feature's
+   area · its release state, title and line in the guide's words; with `config/qa-docs.json` `film.cta` set, its
+   button label and URL and 8 s so a viewer can note the address, else 4 s; no voice on either bookend);
+   aim at the total above — show each scenario's key steps, not every click, so the film stays
    calm and clear; over it ⇒ the one question above. **The pace is a person following along: about 6 s
    for a key step** (read from a reference screen-recording film that was easy to follow: a new screen about
    every 6 s), so a scenario gets as long as its key steps need. Inside a scenario: crossfades 0.5–0.8 s
-   between frames, camera pushes 1.2–1.8 s to z 1.6–2.4 on the control the step names, a hold of ≥3 s on it,
-   the cursor arriving 0.8–1.2 s before its click (`cur.clicks`), at most one caption chip per step — none
-   when the film is voiced (step 6) — scrolling as a `translateY` of the full-page layer. A scene's own state
-   at its first frame equals the previous scene's last. **Keep the control a step names in the top 80 % of the
-   frame** (the bottom band belongs to the caption chip), and **hard-cut after a step marked `navigates: true`
-   in `capture-plan.json`** — never glide the camera over a page that has just changed.
+   between frames, camera pushes 1.2–1.8 s to z 1.6–2.4 on the control the step names, a hold on it for as
+   long as its line takes to say or read — never longer than 2 s past that (step 7) — the cursor arriving
+   0.8–1.2 s before its click (`cur.clicks`), no caption chips (the subtitles explain), scrolling as a
+   `translateY` of the full-page layer. A scene's own state at its first frame equals the previous scene's
+   last. **Keep the control a step names in the top 75 % of the frame** (the bottom quarter belongs to the
+   subtitles), and **hard-cut after a step marked `navigates: true` in `capture-plan.json`** — never glide the
+   camera over a page that has just changed.
 6. **Voice.** The team prefers a voiced film, so ask Motion for one whenever it can record it: the `Artifact`
    tool lists the action `speak`, or `artifact_speak` is among your tools (go by the names listed; never
    search for them). Then read Motion's `artifact-type/reference/voice.md` and `recording.md` before the
    scenes — its pages govern how a voice is made. The narration is one or two plain sentences per key step,
    in the guide's words (the `cue` lines of `capture-plan.json`) and naming the control the step names; every claim is on a `PASS` row
    ([`rules.md`](rules.md) §Evidence bar), and a film that speaks leaves the project as its frames do
-   ([`rules.md`](rules.md) §Payload hygiene: no client name, host or customer datum). The voice carries the
-   explanation, so a voiced film has no caption chips. **No `speak` action ⇒ the film stays wordless, with
-   its chips,** and the run writes the narration for the person to voice elsewhere (a local text-to-speech
+   ([`rules.md`](rules.md) §Payload hygiene: no client name, host or customer datum). Motion shows each
+   line's `text` as its caption — those are the film's subtitles, so never `captions: false`, and write the
+   `text` as it should read on screen (`MCP`, not `M-C-P`). **No `speak` action ⇒ the film has no voice
+   but the same subtitles,** drawn by `UI.subs` from the narration lines below (same sentences, same times),
+   and the run writes the narration for the person to voice elsewhere (a local text-to-speech
    such as Kokoro) over the MP4 they export: `{RUN_DIR}/film-narration.md`, one row per scene and key step —
    its start time in the film (the scene's start in `scenes.json` plus the step's offset; the voice enters
    0.3 s after the cut), the sentence, and a word budget of about 2.5 words per second of the step (6 s ⇒
    ≤14 words; measured with Kokoro: 2.1–2.9). The output says "no
    voiceover: this session cannot record one" and names the file — never speech made by code, never an
    audio file.
-7. **Never** render stills, run checks on the film, or create a video or audio file. A short wordless
+7. **What every film carries** — from the team's review of the first films (2026-12), for every film,
+   ticket or sprint:
+   - **Subtitles on screen** for accessibility — step 6; most viewers watch muted, and a player's separate
+     caption track is not shown on most channels.
+   - **`AI-generated video`** in the bottom-right corner of every frame, clear of the subtitles (bottom
+     centre): the bookends draw it themselves, every other scene calls `UI.badge(kit)` in its init.
+   - **No internal detail** in a frame, the URL bar, a subtitle or the voice: no host or port (a `dev.`/`-qa.`
+     stand, `localhost:<port>`, the Admin's address), no stand or environment name, no real colleague's or test
+     account's name or email. The URL bar shows a path only (`path`, never a host); a signed-in name shows
+     the demo data's persona (§Capture 3) or is masked (§Capture 6). Better a clean demo walk than a blur.
+   - **No AI product brand:** a Claude or ChatGPT logo or consent screen in a frame is masked or cropped to
+     what the step needs (the permission list), and the narration says "an AI agent", never a product's name.
+   - **No dead air over 2 s:** before the final write, list the timeline from `scenes.json` and the
+     narration — camera moves, crossfades, clicks, each line's `at` + `dur` — and find every stretch over 2 s
+     where nothing moves and nobody speaks (a wordless film: past the subtitle's reading time). Cut each to
+     about 1 s; keep a longer one only while the screen finishes an action the viewer must see. This is
+     arithmetic on the film's data, not a render or a check of the film (step 8).
+8. **Never** render stills, run checks on the film, or create a video or audio file. A short wordless
    score with clicks on the click times is part of the film (the type's `score.js`).
 
 A sprint film: [`sprint.md`](sprint.md) §Film.

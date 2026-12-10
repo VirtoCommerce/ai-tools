@@ -2,7 +2,8 @@
   "$schema": "./qa-docs.schema.json",
   "language": "en",
   "style": {
-    "designSystem": "https://claude.ai/artifact/95bwWQ2jrnd9aBmG78qqvR"
+    "designSystem": "https://claude.ai/artifact/95bwWQ2jrnd9aBmG78qqvR",
+    "filmBookends": "https://claude.ai/artifact/Jz92iXNf9omCqHT3VGy5QH"
   },
   "film": {
     "maxSeconds": 90,
