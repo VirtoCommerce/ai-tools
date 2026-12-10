@@ -76,7 +76,7 @@ What is taken and what is not:
 - An upload never writes over a file: a file under a taken name is kept with a short hash added to its name. The same content again changes nothing.
 - An SVG is refused (it can carry scripts), and so is a folder outside the store's library. Nothing is downloaded from a web address.
 
-Video: [VCST-7067 — Fonts, styles and menus for a store theme (film)](https://claude.ai/artifact/Cz57S28z2LB7vnguZ27gcC) · MP4: added after export.
+Video: [VCST-7067 — Fonts, styles and menus for a store theme (film)](https://claude.ai/artifact/Y6bM5bZpToQWF49pNEwY6a) · MP4 attached to the ticket's documentation comment.
 
 Not documented: **an own font file from the asset library** — not tested (the stand's whitelist refuses `.woff2`) · **heading letter case on page titles** — *Uppercase* reaches plain headings, not h1/h2 page titles such as the category name (known, vc-frontend#2739) · **the menu after approval, in the storefront header** — not verified by the run: its approver lacked `content:update`; only the film shows the menu approved and in the header · **an agent's styles save and publication for real** — checked as dry runs; the designer covered the real save and publication · palette, logos and favicon set by the agent · the dark theme, a B2C buyer, the styles' version history, the German and Hebrew UI live · the approvals frame comes from a local build (2026-12-03), the out-of-range frame from the admin's dark theme.
 Verified on vcst_dev · run VCST-7067 GA check, 2026-12-08, and VCST-7245 recheck, 2026-12-09 · verdict PASS WITH NOTES · captured 2026-12-08 and 2026-12-09 · versions run
