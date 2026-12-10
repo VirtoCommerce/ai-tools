@@ -9,7 +9,7 @@ For teams that build store pages in the Site Builder designer. Three changes:
 Shipped in: VirtoCommerce.SiteBuilder 3.1004.0-pr-29-b8c8 (prerelease build holding [vc-module-site-builder#15](https://github.com/VirtoCommerce/vc-module-site-builder/pull/15), [#18](https://github.com/VirtoCommerce/vc-module-site-builder/pull/18), [#19](https://github.com/VirtoCommerce/vc-module-site-builder/pull/19)) · storefront 2.64.0-pr-2698-0fe6 (holds [vc-frontend#2753](https://github.com/VirtoCommerce/vc-frontend/pull/2753), [#2754](https://github.com/VirtoCommerce/vc-frontend/pull/2754)). Plugin sections end to end: SiteBuilder 3.1004.0-pr-29-355a with storefront 2.64.0-pr-2770-95a9, a build with a test plugin.
 
 ### How to set it up
-- **Editors:** `builder:access`, `builder:read` and `builder:update` on the store let a person edit and save pages. Without `builder:templates` and `builder:theme`, the designer shows no template groups and no **Theme** tab.
+- **Editors:** `builder:access`, `builder:read` and `builder:update` on the store let a person edit and save pages. Without `builder:templates` and `builder:theme`, the designer shows no **HEADER**, **TEMPLATE** and **FOOTER** groups and no **Theme** tab.
 - **Plugin sections:** a storefront build whose plugin declares section types. The designer takes the section list from the storefront preview. After a storefront deploy, reload the designer fully: a hash-only navigation keeps the old preview and its list.
 - **Two editors:** nothing to set up.
 - **Language:** each person picks it in the Site Builder user menu (**Language**). The designer follows that choice, not the language of the platform profile. Open the menu from the page list, then open the designer.
@@ -21,12 +21,12 @@ Shipped in: VirtoCommerce.SiteBuilder 3.1004.0-pr-29-b8c8 (prerelease build hold
 2. Find the plugin's section among the built-in ones (example: **Promo banner**) and click it. It is added, and its settings open.
 3. Fill in its settings and blocks, as the plugin defines them. The preview shows the section.
 4. Click **Save**, then **Publish**. The storefront shows the section to guests and to signed-in B2B customers.
-5. To show it on every product page, switch to the **product** template, add it the same way, click **Save**, then **Publish theme**.
+5. To show it on every product page, open the template switcher and pick **Product templates** › **Default**, add it the same way, click **Save**, then **Publish theme**.
 
 !!! note "When the storefront lacks the plugin"
     The section stays on the page or template, marked **Not in this storefront**, with an explanation. The plugin's type is gone from **Add section**. Pages still save and publish, with that section left as it is. A changed or new section of a missing type is refused. The storefront draws the page without it. When the plugin is back, the section returns with its settings.
 
-Film: <link added after export>
+Video: [VCST-7111 — Plugin sections in Site Builder (film)](https://claude.ai/artifact/ATBnbR3ohiuDz6rsHsWoun) · MP4: added after export.
 
 #### 2. Two people, one page
 Example: Maya Chen and Daniel Ortiz both have the page **Spring order week** open.
@@ -56,11 +56,11 @@ The dialog has two other ways out:
 
 An AI agent editing through the Site Builder MCP tools gets the same check. An `edit_page_draft` call based on an older version is refused, and the answer gives the current version and section list, so the agent can read the page again and repeat its edit. This was checked as a dry run.
 
-Film: <link added after export>
+Video: [VCST-7111 — Two people, one page (film)](https://claude.ai/artifact/AbaPRT9JZs9uw2pGRrQA6J) · MP4: added after export.
 
 #### 3. The designer in your language
 1. On the Site Builder page list, open your user menu, click **Language** and pick one (example: Deutsch).
-2. Open the designer. **Add section** lists the built-in sections in that language: **Breadcrumbs** becomes **Breadcrumb-Navigation**, **Favorite products** becomes **Lieblingsprodukte**. The list sorts in the new language.
+2. Open the designer (in German, **Designer öffnen**). **Add section** lists the built-in sections in that language: **Breadcrumbs** becomes **Breadcrumb-Navigation**, **Favorite products** becomes **Lieblingsprodukte**. The list sorts in the new language.
    ![Add section in English: Breadcrumbs, Call to Action, Favorite products…](VCST-7111-shots/05-add-section-en.png)
    ![Abschnitt hinzufügen in German: Breadcrumb-Navigation, Lieblingsprodukte…](VCST-7111-shots/06-add-section-de.png)
 3. Click a section. Its settings are in that language too: **Content**, **Title** and **Heading level** of a **Text** section read **Inhalt**, **Titel** and **Überschriftenebene**.
@@ -69,7 +69,7 @@ Film: <link added after export>
 
 The storefront keeps its own texts for shoppers. Default values of a new section are not translated. A few shell strings stay English in another language (the **Has unsaved changes** banner, the user menu, **Filters**).
 
-Film: <link added after export>
+Video: [VCST-7111 — The designer speaks your language (film)](https://claude.ai/artifact/GjqNC9RLgaxxMbGLrRtwuL) · MP4: added after export.
 
 Not documented: **plugin sections on vc-frontend-next** and **before the preview loads** — not tested (the preview on the stand loads before the button appears) · **plugin-section screenshots** — the check ran with a test plugin's test names; demo frames come with the film · **an agent adding a plugin section** — not run · **the agent's refusal and retry** — dry run only · theme-level conflicts (header, palette, rules), per-language labels of custom section types, the Hebrew pass — not tested · a known Low issue: when a theme save is refused for a section type the storefront lacks, the message names only the item id and type and gives no way out · the frames of part 2 come from build 3.1004.0-pr-29-aa87, those of part 3 from an earlier take on the same stand.
 Verified on vcst_dev · run VCST-7111 GA check, 2026-12-08, and plugin check, 2026-12-09 · verdict PASS WITH NOTES · captured 2026-12-09 · versions run

@@ -2,11 +2,11 @@
 
 ### What's new
 For stores moving their pages from Page Builder to Site Builder. Pages made in Page Builder keep their heading and breadcrumbs in page settings. The Site Builder designer has no field for those settings, so you can't edit them there.
-**Move page settings** moves them into two sections, **Page heading** and **Breadcrumbs**, in drafts and published versions. You then edit, move or hide them in the designer like any other section. **Check** shows what would change and changes nothing; **Roll back** undoes the move.
+**Move page settings** moves them into two sections, a heading section and **Breadcrumbs**, in drafts and published versions. You then edit, move or hide them in the designer like any other section. **Check** shows what would change and changes nothing; **Roll back** undoes the move.
 Shipped in: VirtoCommerce.SiteBuilder 3.1004.0-pr-29-aa87 (prerelease build holding [vc-module-site-builder#13](https://github.com/VirtoCommerce/vc-module-site-builder/pull/13)) · storefront 2.64.0-pr-2698-0fe6 (holds [vc-frontend#2721](https://github.com/VirtoCommerce/vc-frontend/pull/2721))
 
 ### How to set it up
-- **Storefront:** a theme build that has the **Page heading** and **Breadcrumbs** sections (vc-frontend#2721 or later). For a store whose storefront lacks them, the check and the move are refused, and the status names the missing sections.
+- **Storefront:** a theme build that has the page heading and breadcrumbs section types (vc-frontend#2721 or later). For a store whose storefront lacks them, the check and the move are refused, and the status names the missing sections.
 - **Permissions:** the walk ran as a user with `builder:access`, `builder:read`, `builder:update` and `builder:publish` on the store. Users without builder permissions are refused.
 - **Scripts and agents (REST, as the signed-in user):**
   - `GET /api/site-builder/page-settings-migration?storeId=` — status; `POST …?storeId=&dryRun=true` — the check; `POST …?storeId=` — the move.
@@ -61,7 +61,7 @@ A new page made in the designer already starts with a **Breadcrumbs** section.
 
 Pages not edited since the move go back exactly as they were. A page edited after the move keeps the edit and is left as it is; a page deleted or archived since is skipped. After a rollback, the move cannot be rolled back again.
 
-Film: <link added after export>
+Video: [VCST-7110 — Move Page Builder pages to Site Builder (film)](https://claude.ai/artifact/Ka78q9gvjgYU5h8GdLwAvE) · MP4: added after export.
 
 Not documented: **an AI agent (MCP) running the move** — the run tested the admin screen and REST only · **git-connected stores** — the stand had no file page in git and no hand-assigned repository, so that path was checked only as a dry run that wrote nothing · **the storefront look** — not shown: the demo page had no breadcrumbs before the move, so there is no before/after to show · known Low issues, filed separately: VCST-7234 (the status call with the store id in another letter case reports the storefront as not ready), VCST-7235 (a page moved to another store after the move cannot be rolled back), VCST-7236 (screen details: a skipped page dropped from the next check, banner language until reload, a cut Result badge) · the run tested build 3.1004.0-pr-29-b8c8; the frames come from 3.1004.0-pr-29-aa87, captured for the film · a page archived and restored after a completed rollback stays converted (raised with the owner).
 Verified on vcst_dev · run VCST-7110 GA check, 2026-12-08 · verdict PASS WITH NOTES · captured 2026-12-09 · versions capture
