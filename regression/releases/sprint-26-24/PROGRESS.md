@@ -14,7 +14,7 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W4 | Catalog, search & product page | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W5 | Company, members, lists & storefront plugins | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W6 | Header, footer, UI kit, a11y & i18n | Elena Kutasina | TRIAGED | 197 | 197 | 86 | 10 | 31 | 0 | 41 | REG-2026-12-10-W6-0836 |
+| W6 | Header, footer, UI kit, a11y & i18n | Elena Kutasina | DONE | 197 | 197 | 86 | 10 | 31 | 0 | 41 | REG-2026-12-10-W6-0836 |
 | WX | Exclusive window — MFA setting + env-wide cases | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 
 ## Triage verdicts
@@ -29,12 +29,6 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | NOT_TESTABLE | 30 |
 | DUPLICATE | 10 |
 | PENDING_DECISION | 8 |
-
-## Real bugs awaiting filing
-
-| Wave | Case | Summary | New in release | Note |
-|---|---|---|---|---|
-| W6 | LAYOUT-PAGE-CLS-DASHBOARD-001 | /account/dashboard CLS 0.122 (limit 0.1): reporting chart and KPI tile resolve late, menu shifts 40px | unknown |  |
 
 ## Decisions pending
 

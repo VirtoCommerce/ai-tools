@@ -29,7 +29,7 @@ logins; orgs, memberships and store white-labeling untouched). Re-run: 27 of 29 
 |---|---|
 | DUPLICATE (open bug) | LAYOUT-CLS-002 → VCST-6712 · LAYOUT-STR-001 → VCST-6708 · L10N-007 → VCST-7132, VCST-7133 |
 | PENDING_DECISION | LAYOUT-CLS-001 (home CLS 0.399) and LAYOUT-IMG-001 (header logo without width): their bugs VCST-6710 / VCST-6709 were **Cancelled with no comment** — reopen or accept |
-| REAL_BUG (DRAFT) | LAYOUT-PAGE-CLS-DASHBOARD-001 — /account/dashboard CLS 0.122; reproduced 3 of 3 (CLS 0.116), not filed yet |
+| REAL_BUG | LAYOUT-PAGE-CLS-DASHBOARD-001 — /account/dashboard CLS 0.116–0.135, Sales Statistics KPI tiles reserve no space: filed **VCST-7270** (pre-existing since theme 2.63.0) |
 | TEST_DEFECT | LAYOUT-TGT-001, LAYOUT-COMP-HEADER-003 — BL-UI-006's 8px gap is stricter than WCAG 2.5.8; deferred to `/qa-review-oracles bl` as in sprint-26-22 and stable-16, case unchanged · LAYOUT-CNT-001 — probe fixed (`measure-layout.ts`), re-run PASS · FWL-079 — expectation misread `info.vue`; case rewritten, re-run PASS |
 
 ## BLOCKED causes and the fix
@@ -45,7 +45,7 @@ logins; orgs, memberships and store white-labeling untouched). Re-run: 27 of 29 
 ## Real bugs
 
 None new in this release. Pre-existing and open: VCST-6712, VCST-6708, VCST-7132, VCST-7133, VCST-6713, VCST-7059. Pre-existing, ticket
-cancelled: VCST-6710, VCST-6709 (decision pending). Reproduced, not filed: /account/dashboard CLS.
+cancelled: VCST-6710, VCST-6709 (decision pending). Filed in this wave: VCST-7270 (/account/dashboard CLS, since theme 2.63.0).
 
 ## kb
 
@@ -55,5 +55,4 @@ was rejected).
 ## Before the next owner continues
 
 Nothing is left unrun. Case repairs are done (048c CNT-001 probe, VCINPUT-002 selectors; 070 FWL-079, FWL-057). Open: the
-BL-UI-006 oracle decision (TGT-001, HEADER-003), the 045 persona fixtures, the VCST-6710 / 6709 decision, filing the
-dashboard CLS bug, and a Storybook re-run.
+BL-UI-006 oracle decision (TGT-001, HEADER-003), the 045 persona fixtures, the VCST-6710 / 6709 decision, and a Storybook re-run.
