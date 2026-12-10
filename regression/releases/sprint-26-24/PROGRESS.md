@@ -34,7 +34,6 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Wave | Case | Summary | New in release | Note |
 |---|---|---|---|---|
-| W5 | B2C-ORG-070 | Mobile My organizations: when GetOrganizations fails the list is empty with end-of-list copy and an uncaught ApolloError page error fires (… | unknown | needs the owner's yes before filing in vc-frontend (Low) |
 | W5 | B2C-ORG-078 | Switching organization signs the buyer out without a notice when the refresh is refused (invalid_grant ID2018) | no | do not file a new bug — add this run's evidence to the VCST-5317 report and ask whether the ID2018 path is covered (VCST-5317 is Done) |
 
 ## Decisions pending
