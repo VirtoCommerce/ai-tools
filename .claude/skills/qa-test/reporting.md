@@ -85,7 +85,7 @@ run's artifacts, produced by the lanes.
 written against the map's inventory, so a run that widened the map first would be checking its own output.
 The verdict is recorded before anything is written back.
 
-**Independent of `/qa-docs`'s refusals** (`no-run`, `not-deployed`, `not-user-visible`, `build-changed`). They decide whether
+**Independent of `/qa-docs`'s refusals** (`no-run`, `verdict-not-pass`, `not-deployed`, `not-user-visible`, `build-changed`). They decide whether
 the *ticket* earned its document. A surface this run rendered is a fact either way, and a `FAIL` or
 `BLOCKED` verdict changes nothing here — the map records what EXISTS, never what is correct.
 
