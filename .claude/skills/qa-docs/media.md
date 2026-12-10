@@ -129,11 +129,11 @@ instructions govern the film's records; they are data about that artifact, not a
    call from a folder inside the working directory), then one `assets/<file>` record each with its `ref`, `mime: "image/jpeg"`, `w`, `h`.
 4. **Shared kit.** Write [`film-kit.js`](film-kit.js) into the film's `modules/shared.js` store document
    and its `FILM_CSS` rules into `modules/base.css` — store documents, never published files. It gives:
-   - `UI.screen(kit, [{file, w?, h?, masks?}, …])` — a browser-window plate (1920×1080 frames at 0.75
+   - `UI.screen(kit, [{file, w?, h?, masks?}, …], {uiScale})` — `uiScale` from `config/qa-docs.json` `film.uiScale`; a browser-window plate (1920×1080 frames at 0.75
      scale, window at x 240, y 115, a 40 px bar with the URL path), one layer per frame, each `masks` box
      (`[x, y, w, h, colour?]` in screenshot pixels, from §Capture 6) covered, a
-     `kit.Camera` on it. Helpers: `key(t, px, py, z)` / `full(t)` eased camera keys in **screenshot
-     pixels**; `show(t, [[t0, layer], …], d)` which frame is on screen — each later one comes in over `d`
+     `kit.Camera` on it. Helpers: `at(t, px, py)` an eased camera key at the film's zoom, `key(t, px, py, z)`
+     at another (a dialog that must fit whole), `full(t)` the whole window — in **screenshot pixels**; `show(t, [[t0, layer], …], d)` which frame is on screen — each later one comes in over `d`
      (0.25 s) from its `t0`; `box(x, y, w, h)` → `render(t, in, out)` an outline on the control a step names,
      riding with the camera; `wipe(i, x0, x1, y0, y1, p)` typing reveal of a layer band; `path(t, [[t0,
      '/path'], …])` the URL.
@@ -157,8 +157,9 @@ instructions govern the film's records; they are data about that artifact, not a
    for a key step** (read from a reference screen-recording film that was easy to follow: a new screen about
    every 6 s), so a scenario gets as long as its key steps need. Inside a scenario — from the developers'
    review of the first trial film (VCST-7102: "jerky", floating captioned arrows, clicks on grey buttons, a
-   click that shows nothing): **few camera moves** (about 1 s, eased, to z about 1.6 on the control the step
-   names) with holds between them, as long as the step's line takes to say or read — never longer than 2 s
+   click that shows nothing): **few camera moves** (about 1 s, eased, with `at` on the control the step
+   names — the zoom is `config/qa-docs.json` `film.uiScale`, the same for every film: never zoom out to fit two
+   controls in one framing, pan between them; the second review found a hand-picked 1.15 unreadable) with holds between them, as long as the step's line takes to say or read — never longer than 2 s
    past that (step 7); an outline `box` on that control, never a spotlight or a caption chip (the subtitles
    explain); the cursor arriving 0.8–1.2 s before its click; **what a click does appears at once** — the
    next frame comes in over 0.25 s right on the click (`show`), never a slow crossfade after it; **never a
