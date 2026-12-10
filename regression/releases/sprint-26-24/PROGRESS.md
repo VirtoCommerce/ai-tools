@@ -4,7 +4,7 @@
 
 Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: sprint-26-23 · Env: vcst · 3.1111.0 · 2.64.0-alpha.2728 · 01657d29 · Pinned 2026-12-09 after vc-deploy-dev#7245 settled (preflight: no drift). Theme = vc-frontend dev @ 01657d29. Six modules run Subscriptions PR builds: orders 3.1025.0-pr-516-4640, productsubscription 3.1000.0-pr-1-3aaa, xcart 3.1050.0-pr-152-7908, payment 3.1016.0-pr-81-7937, xorder 3.1020.0-pr-56-8568, authorizenetpayment 3.1006.0-pr-16-24cd
 
-**Executed 384 · PASS 238 · FAIL 21 · BLOCKED 58** · ledger 122 rows
+**Executed 581 · PASS 324 · FAIL 31 · BLOCKED 89** · ledger 163 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -14,21 +14,27 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W4 | Catalog, search & product page | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W5 | Company, members, lists & storefront plugins | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W6 | Header, footer, UI kit, a11y & i18n | Elena Kutasina | CLAIMED | — | — | — | — | — | — | 0 | — |
+| W6 | Header, footer, UI kit, a11y & i18n | Elena Kutasina | TRIAGED | 197 | 197 | 86 | 10 | 31 | 0 | 41 | REG-2026-12-10-W6-0836 |
 | WX | Exclusive window — MFA setting + env-wide cases | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 
 ## Triage verdicts
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 6 |
+| REAL_BUG | 7 |
 | BY_DESIGN | 29 |
-| TEST_DEFECT | 16 |
-| DATA | 24 |
-| ENV_CONFIG | 12 |
-| NOT_TESTABLE | 24 |
-| DUPLICATE | 5 |
-| PENDING_DECISION | 6 |
+| TEST_DEFECT | 20 |
+| DATA | 32 |
+| ENV_CONFIG | 27 |
+| NOT_TESTABLE | 30 |
+| DUPLICATE | 10 |
+| PENDING_DECISION | 8 |
+
+## Real bugs awaiting filing
+
+| Wave | Case | Summary | New in release | Note |
+|---|---|---|---|---|
+| W6 | LAYOUT-PAGE-CLS-DASHBOARD-001 | /account/dashboard CLS 0.122 (limit 0.1): reporting chart and KPI tile resolve late, menu shifts 40px | unknown |  |
 
 ## Decisions pending
 
@@ -40,5 +46,7 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W2 | CHK-027 | ZIP 'ABCDE' accepted, Save enabled | product owner (asked by Elena Kutasina) |
 | W2 | CHK-028 | Phone '123' and 'abc-def' accepted | product owner (asked by Elena Kutasina) |
 | W2 | CHK-106 | Identical address saved again without a warning | product owner (asked by Elena Kutasina) |
+| W6 | LAYOUT-CLS-001 | Home CLS 0.399 (limit 0.1): footer and features block jump when the async home body replaces the Matcher loader | Elena Kutasina |
+| W6 | LAYOUT-IMG-001 | Header logo SVG has no reserved width (1 of 53 images) | Elena Kutasina |
 
 Per-wave detail: `waves/<wave>/report.md` · verdicts: `waves/<wave>/ledger.csv` · contract: `.claude/skills/qa-run/release-folder.md`.
