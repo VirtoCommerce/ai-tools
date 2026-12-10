@@ -4,7 +4,7 @@
 
 Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: sprint-26-23 · Env: vcst · 3.1111.0 · 2.64.0-alpha.2728 · 01657d29 · Pinned 2026-12-09 after vc-deploy-dev#7245 settled (preflight: no drift). Theme = vc-frontend dev @ 01657d29. Six modules run Subscriptions PR builds: orders 3.1025.0-pr-516-4640, productsubscription 3.1000.0-pr-1-3aaa, xcart 3.1050.0-pr-152-7908, payment 3.1016.0-pr-81-7937, xorder 3.1020.0-pr-56-8568, authorizenetpayment 3.1006.0-pr-16-24cd
 
-**Executed 157 · PASS 96 · FAIL 8 · BLOCKED 24** · ledger 65 rows
+**Executed 627 · PASS 332 · FAIL 34 · BLOCKED 92** · ledger 161 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -12,8 +12,8 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W1 | Security, sign-in & session | Elena Mutykova | TRIAGED | 123 | 123 | 68 | 7 | 24 | 0 | 55 | REG-2026-12-09-W1-1839 |
 | W2 | Cart, checkout & payments | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W4 | Catalog, search & product page | Elena Mutykova | CLAIMED | — | — | — | — | — | — | 0 | — |
-| W5 | Company, members, lists & storefront plugins | Elena Mutykova | CLAIMED | — | — | — | — | — | — | 0 | — |
+| W4 | Catalog, search & product page | Elena Mutykova | TRIAGED | 236 | 236 | 114 | 9 | 22 | 0 | 33 | REG-2026-12-09-W4-2048 |
+| W5 | Company, members, lists & storefront plugins | Elena Mutykova | TRIAGED | 234 | 234 | 122 | 17 | 46 | 0 | 63 | REG-2026-12-09-W5-2154 |
 | W6 | Header, footer, UI kit, a11y & i18n | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | WX | Exclusive window — MFA setting + env-wide cases | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 
@@ -21,13 +21,24 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 1 |
-| BY_DESIGN | 29 |
-| TEST_DEFECT | 8 |
-| DATA | 12 |
-| ENV_CONFIG | 8 |
-| NOT_TESTABLE | 5 |
-| PENDING_DECISION | 2 |
+| REAL_BUG | 11 |
+| BY_DESIGN | 36 |
+| TEST_DEFECT | 19 |
+| DATA | 28 |
+| ENV_CONFIG | 56 |
+| NOT_TESTABLE | 6 |
+| DUPLICATE | 2 |
+| PENDING_DECISION | 3 |
+
+## Real bugs awaiting filing
+
+| Wave | Case | Summary | New in release | Note |
+|---|---|---|---|---|
+| W5 | B2C-ORG-070 | Mobile My organizations: a failed GetOrganizations leaves an uncaught ApolloError and an empty list with no error notice | unknown | needs a live repro and a dedup check against VCST-5317 / VCST-5931, then the owner's yes (vc-frontend, P3) |
+| W5 | B2C-ORG-078 | Switching organization signs the buyer out without a notice when the refresh is refused (invalid_grant ID2018) | no | do not file a new bug — add this run's evidence to the VCST-5317 report and ask whether the ID2018 path is covered (VCST-5317 is Done) |
+| W5 | SR-HD-108 | Under Slow 3G the Corporate link shows the raw key Sales_rep.navigation.link for ~8 s | no | one bug for SR-HD-108 + SR-HD-114 (vc-module-sales-rep, P2, host link title in vc-frontend secondary); first ask whether VCST-6015 (Done) c… |
+| W5 | SR-HD-114 | With the sales-rep locale chunk delayed 6 s the hub shows raw keys (SALES_REP.HUB.TITLE, ...DASHBOARD.PAGE.TITLE) for 0.6-7.2 s | no | filed together with SR-HD-108 |
+| W5 | B2C-LIST-035 | At 768/1024 px .link-lists__wrapper has paddingLeft 10px (off the 4 px grid) on /account/lists | unknown | needs a live repro and a check that the build contains the VCST-5111 commit; then the owner's yes (vc-frontend, P3). Separately fix the cas… |
 
 ## Decisions pending
 
@@ -35,5 +46,6 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 |---|---|---|---|
 | W0 | OBS-042-003 | Profile form ignored edits after a successful Update until reload (SMK-025) | triage · Elena Mutykova |
 | W1 | AUTH-028 | Login on behalf from /company/members gets 403 insufficient_access (ID2095) for a same-org target | triage · Elena Mutykova |
+| W4 | CAT-054 | After switching to EUR a USD-only product shows €0.00 with no unavailability message | PO (product owner of VCST-6605) |
 
 Per-wave detail: `waves/<wave>/report.md` · verdicts: `waves/<wave>/ledger.csv` · contract: `.claude/skills/qa-run/release-folder.md`.
