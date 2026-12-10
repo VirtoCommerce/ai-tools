@@ -15,7 +15,7 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W4 | Catalog, search & product page | Elena Mutykova | TRIAGED | 236 | 236 | 114 | 9 | 22 | 0 | 33 | REG-2026-12-09-W4-2048 |
 | W5 | Company, members, lists & storefront plugins | Elena Mutykova | TRIAGED | 234 | 234 | 122 | 17 | 46 | 0 | 63 | REG-2026-12-09-W5-2154 |
 | W6 | Header, footer, UI kit, a11y & i18n | Elena Kutasina | DONE | 197 | 197 | 86 | 10 | 31 | 0 | 41 | REG-2026-12-10-W6-0836 |
-| WX | Exclusive window — MFA setting + env-wide cases | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
+| WX | Exclusive window — MFA setting + env-wide cases | Elena Kutasina | CLAIMED | — | — | — | — | — | — | 0 | — |
 
 ## Triage verdicts
 
