@@ -4,7 +4,7 @@
 
 Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: sprint-26-23 · Env: vcst · 3.1111.0 · 2.64.0-alpha.2728 · 01657d29 · Pinned 2026-12-09 after vc-deploy-dev#7245 settled (preflight: no drift). Theme = vc-frontend dev @ 01657d29. Six modules run Subscriptions PR builds: orders 3.1025.0-pr-516-4640, productsubscription 3.1000.0-pr-1-3aaa, xcart 3.1050.0-pr-152-7908, payment 3.1016.0-pr-81-7937, xorder 3.1020.0-pr-56-8568, authorizenetpayment 3.1006.0-pr-16-24cd
 
-**Executed 1182 · PASS 660 · FAIL 69 · BLOCKED 173** · ledger 330 rows
+**Executed 1182 · PASS 663 · FAIL 69 · BLOCKED 170** · ledger 332 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -15,7 +15,7 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W4 | Catalog, search & product page | Elena Mutykova | TRIAGED | 236 | 236 | 125 | 9 | 11 | 0 | 38 | REG-2026-12-09-W4-2048 REG-2026-12-10-WX-1516 |
 | W5 | Company, members, lists & storefront plugins | Elena Mutykova | TRIAGED | 234 | 234 | 123 | 17 | 45 | 0 | 63 | REG-2026-12-09-W5-2154 REG-2026-12-10-WX-1516 |
 | W6 | Header, footer, UI kit, a11y & i18n | Elena Kutasina | DONE | 197 | 197 | 97 | 10 | 20 | 0 | 42 | REG-2026-12-10-W6-0836 REG-2026-12-10-WX-1516 |
-| WX | Exclusive window — MFA setting + env-wide cases | Elena Kutasina | TRIAGED | 27 | 27 | 0 | 0 | 27 | 0 | 27 | REG-2026-12-10-WX-1919 |
+| WX | Exclusive window — MFA setting + env-wide cases | Elena Kutasina | TRIAGED | 27 | 27 | 3 | 0 | 24 | 0 | 29 | REG-2026-12-10-WX-1919 REG-2026-12-10-WX-2203 |
 
 ## Triage verdicts
 
@@ -25,7 +25,7 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | BY_DESIGN | 37 |
 | TEST_DEFECT | 76 |
 | DATA | 59 |
-| ENV_CONFIG | 78 |
+| ENV_CONFIG | 80 |
 | NOT_TESTABLE | 34 |
 | DUPLICATE | 13 |
 | PENDING_DECISION | 11 |

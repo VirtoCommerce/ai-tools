@@ -4,16 +4,16 @@
  },
  "cases": {
   "111|MFASF-001": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-10-WX-1919"
+   "status": "PASS",
+   "run": "REG-2026-12-10-WX-2203"
   },
   "111|MFASF-002": {
    "status": "BLOCKED",
-   "run": "REG-2026-12-10-WX-1919"
+   "run": "REG-2026-12-10-WX-2203"
   },
   "111|MFASF-003": {
    "status": "BLOCKED",
-   "run": "REG-2026-12-10-WX-1919"
+   "run": "REG-2026-12-10-WX-2203"
   },
   "111|MFASF-004": {
    "status": "BLOCKED",
@@ -64,12 +64,12 @@
    "run": "REG-2026-12-10-WX-1919"
   },
   "111|MFASF-016": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-10-WX-1919"
+   "status": "PASS",
+   "run": "REG-2026-12-10-WX-2203"
   },
   "111|MFASF-017": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-10-WX-1919"
+   "status": "PASS",
+   "run": "REG-2026-12-10-WX-2203"
   },
   "111|MFASF-018": {
    "status": "BLOCKED",
