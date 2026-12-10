@@ -187,7 +187,7 @@ instructions govern the film's records; they are data about that artifact, not a
      A part card is `UI.opening` in a 2 s scene (its text is in by 1.5 s): the capability's name and one
      line of what it lets the user do, no voice; a card is not dead air (step 7).
 
-   Either way the closing's eyebrow is the area · the release state the tickets share, else the area alone,
+   Either way the closing's line is the area · the release state the tickets share, else the area alone,
    and each ticket's `capture-plan.json` stays in its own run folder.
 6. **Voice.** The team prefers a voiced film, so ask Motion for one whenever it can record it: the `Artifact`
    tool lists the action `speak`, or `artifact_speak` is among your tools (go by the names listed; never
