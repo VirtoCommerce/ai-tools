@@ -64,7 +64,7 @@
   },
   "031|AUTH-015": {
    "status": "BLOCKED",
-   "run": "REG-2026-12-09-W1-1839"
+   "run": "REG-2026-12-10-WX-2020"
   },
   "031|AUTH-016": {
    "status": "PASS",
@@ -79,8 +79,8 @@
    "run": "REG-2026-12-09-W1-1839"
   },
   "031|AUTH-019": {
-   "status": "BLOCKED",
-   "run": "REG-2026-12-09-W1-1839"
+   "status": "FAIL",
+   "run": "REG-2026-12-10-WX-2020"
   },
   "031|AUTH-020": {
    "status": "SKIPPED",
@@ -152,7 +152,7 @@
   },
   "031|AUTH-073": {
    "status": "BLOCKED",
-   "run": "REG-2026-12-09-W1-1839"
+   "run": "REG-2026-12-10-WX-2020"
   },
   "032|AUTH-022": {
    "status": "SKIPPED",

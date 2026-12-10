@@ -1,7 +1,7 @@
 {
   "wave": "WX",
   "owner": "Elena Kutasina",
-  "status": "CLAIMED",
+  "status": "TRIAGED",
   "personas": "no persona set: WX runs alone after W1–W6, on the original shared accounts (session unbound); every setting it changes is restored in Cleanup",
   "handovers": [
     {
@@ -11,6 +11,18 @@
       "note": "VCST-7262 was assigned to Danil Bayushev before anything ran; he declined the wave and it was reassigned to Elena Kutasina on his answer"
     }
   ],
-  "runIds": [],
-  "updatedAt": "2026-12-10"
+  "runIds": [
+    "REG-2026-12-10-WX-1919"
+  ],
+  "updatedAt": "2026-12-10",
+  "totals": {
+    "planned": 27,
+    "executed": 27,
+    "pass": 0,
+    "fail": 0,
+    "blocked": 27,
+    "skipped": 0,
+    "ambiguous": 0
+  },
+  "untriaged": 0
 }

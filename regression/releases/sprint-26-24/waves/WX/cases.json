@@ -1,0 +1,115 @@
+{
+ "suites": {
+  "111": 27
+ },
+ "cases": {
+  "111|MFASF-001": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-002": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-003": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-004": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-005": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-006": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-007": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-008": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-009": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-010": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-011": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-012": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-013": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-014": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-015": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-016": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-017": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-018": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-019": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-020": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-021": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-022": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-023": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-024": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-025": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-026": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  },
+  "111|MFASF-028": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-WX-1919"
+  }
+ }
+}
