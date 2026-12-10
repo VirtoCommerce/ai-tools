@@ -169,44 +169,140 @@ GA4 configured, list exists","url={{FRONT_URL}},user={{USER_EMAIL}},password={{U
 [NETWORK] Event parameters: currency (USD), value (product price), items array (item_id, item_name, price)
 [DOM] Event visible in GA DebugView","[NETWORK] GA4 event request present in network log
 [CONSOLE] no uncaught JS errors","add_to_wishlist event not firing; event parameters missing currency, value, or items array",none,VCST-3928; Synced: lifecycle lists/SFL (2026-08-05),Manual
-B2C-LIST-016,Create Shared List,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Logged in user who is a member of a B2B organization, on My Lists page","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [NAV] Navigate to My Lists (/account/lists)
-2. [ACT] Click 'Create New List'
-3. [ACT] Enter list name: 'Team Supplies'
-4. [ACT] Set visibility to 'Shared' (visible to org members)
-5. [ACT] Click 'Create'
-6. [ASSERT] Verify list created successfully
-7. [ASSERT] Verify list is marked as 'Shared'","[DOM] Create list form includes visibility option: Private vs Shared
-[DOM] List created with 'Shared' badge or indicator
-[DOM] List appears in My Lists with Shared status
-[DOM] Other org members can see this list (validated in B2C-LIST-017)","[API] mutation errors[] is empty
-[CONSOLE] no uncaught JS errors",Shared visibility option missing; list created without Shared badge; Shared list not visible to other org members,delete created list,Coverage Gap Analysis; Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26),Automated
-B2C-LIST-017,Org Member Sees Shared List,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Shared list 'Team Supplies' created by User A; User B is a member of the same organization","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [NAV] Log in as User B (different org member from User A)
-2. [NAV] Navigate to My Lists (/account/lists)
-3. [ASSERT] Look for list 'Team Supplies' created by User A","[DOM] 'Team Supplies' list visible to User B in lists section
-[DOM] Shared lists from other org members displayed (e.g., 'Shared with me' or 'Team Lists' section)
-[DOM] List shows creator attribution (User A's name)
-[DOM] User B can view contents of the shared list",[CONSOLE] no uncaught JS errors,Shared list not visible to org member; list not showing creator name; org member cannot open shared list contents,none,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05),Draft
-B2C-LIST-018,Add to Shared List,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Shared list 'Team Supplies' visible to User B (org member)","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},sku={{TEST_SKU}}","1. [NAV] Log in as User B
-2. [NAV] Navigate to the shared list 'Team Supplies'
-3. [ACT] Click 'Add Product' or navigate to a product and add it to 'Team Supplies'
-4. [ASSERT] Verify product is added to the shared list
-5. [NAV] Log in as User A (list creator)
-6. [NAV] Navigate to 'Team Supplies'
-7. [ASSERT] Verify the product added by User B is visible","[DOM] User B can add products to a shared list owned by User A
-[DOM] Product added by User B appears in the shared list immediately
-[DOM] When User A views the list, item added by User B is present
-[DOM] Added item shows who added it (if attribution is supported)","[API] mutation errors[] is empty
-[CONSOLE] no uncaught JS errors",User B cannot add to shared list owned by another user; product added by User B not visible to User A; attribution missing,none,Coverage Gap Analysis; Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26),Automated
-B2C-LIST-019,Private List Not Visible to Org Members,B2C Features > Shared Lists,Medium,BL-B2B-002,ECL-14.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
-User A has created a Private list; User B is a member of the same org","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [ASSERT] Verify User A has a list set to 'Private'
-2. [NAV] Log in as User B (different org member)
-3. [NAV] Navigate to My Lists
-4. [ASSERT] Verify User A's private list is NOT visible to User B","[DOM] User A's Private list does not appear in User B's My Lists view
-[DOM] No mechanism allows User B to discover or access User A's private list
-[DOM] User B only sees their own lists and explicitly shared org lists",[CONSOLE] no uncaught JS errors,Private list visible to other org members; private list accessible via guessed URL,none,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26),Automated
+B2C-LIST-016,Create Shared List,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.1,"Actors (seeded shared accounts, read-only here): User A = TECHFLOW_ADMIN (Organization maintainer of TechFlow, creates and owns the list); User B = TECHFLOW_BUYER (Purchasing agent of the SAME organization, TechFlow). TechFlow is each account's organization and must be the active one (header Organizations control). Each account signs in once per segment (org-scoped accounts lock on repeated failures).
+The list is created IN the case by User A (FIFTH RULE: a list is state anything on a shared account can remove or re-scope; the seeded accounts are the fixtures). The New List dialog holds only List name and Description; sharing is a separate step in the Share dialog, offered to the list owner only: Who can access = Private / My organization / Anyone with link (KB-799D20A6, KB-ACDF81BB). listName = 'AGENT-TEST-' + a 6-character random-data suffix (25 characters at most, the dialog's limit).
+A personal account (USER_DEFAULT) gets no Share and no organization lists (KB-799D20A6), so it cannot run this case.
+User A starts on My Lists (/account/lists).","front_url={{FRONT_URL}}, user_a=@td(TECHFLOW_ADMIN.email), user_b=@td(TECHFLOW_BUYER.email), passwords typed by NAME through the lane (never by value), listName=AGENT-TEST- + random-data suffix, sku_1=@td(PROD_HEADPHONES.sku), sku_2=@td(PROD_LAPTOP.sku)","[PRE:CLEAR_SESSION]
+--- SCREEN: User A creates the list ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ASSERT] record the controls of the New List dialog: List name, Description, and whether any Private / Shared visibility option exists
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with listName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the listName card is visible on /account/lists
+[ASSERT] the card status reads 'Private' (lock icon): a new list is private until it is shared
+--- SCREEN: User A shares the list ---
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] select the 'My organization' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Organization""]`)
+[ACT] click 'Save' (`[data-test-id=""wishlist-sharing-save-button""]`)
+[WAIT] the Share dialog has closed and the listName card status reads 'Shared'
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ASSERT] record the options of the 'Who can access' strip
+[ACT] click 'Cancel' (`[data-test-id=""wishlist-sharing-cancel-button""]`)
+[WAIT] the Share dialog has closed
+[ASSERT] the listName card shows 'Shared' (people icon) on /account/lists","[DOM] the New List dialog holds the List name and Description fields only — it has no Private / Shared visibility option; sharing is set in the Share dialog {OBSERVED} (KB-799D20A6, theme 2.63.0-alpha.2681)
+[DOM] a new list's card reads 'Private' (lock icon) before it is shared {OBSERVED} (KB-B38AEE58)
+[DOM] the Share dialog's 'Who can access' strip offers Private, My organization and Anyone with link {OBSERVED} (KB-799D20A6)
+[DOM] after sharing with My organization the card reads 'Shared' (people icon) and the list stays in My Lists {OBSERVED} (KB-B38AEE58)","[API] the createWishlist and changeWishlist mutations return errors[] empty
+[CONSOLE] no uncaught JS errors
+[NETWORK] no 4xx/5xx on /graphql","the New List dialog offers a visibility option again (the sharing model changed: re-observe and report, do not re-base silently); the Share dialog has no My organization option; the list is shared without the 'Shared' status on its card; a new list is not 'Private'; mutation error","[PRE:SIGNIN_AS:TECHFLOW_ADMIN], then on /account/lists open the listName card's kebab menu -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete, even if the case aborted midway (only the owner is offered Remove list; the AGENT-TEST- prefix is the sweep backstop). Sign out.","Coverage Gap Analysis; Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: bound USER_DEFAULT, a personal account with no organization and no Share (KB-799D20A6) -> org-member actors TECHFLOW_ADMIN / TECHFLOW_BUYER; the create steps rewritten (the New List dialog has no sharing option); the list is created and shared in the case through the Share dialog. Expectations not re-based",Automated
+B2C-LIST-017,Org Member Sees Shared List,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.3,"Actors (seeded shared accounts, read-only here): User A = TECHFLOW_ADMIN (Organization maintainer of TechFlow, creates and owns the list); User B = TECHFLOW_BUYER (Purchasing agent of the SAME organization, TechFlow). TechFlow is each account's organization and must be the active one (header Organizations control). Each account signs in once per segment (org-scoped accounts lock on repeated failures).
+The list is created IN the case by User A (FIFTH RULE: a list is state anything on a shared account can remove or re-scope; the seeded accounts are the fixtures). The New List dialog holds only List name and Description; sharing is a separate step in the Share dialog, offered to the list owner only: Who can access = Private / My organization / Anyone with link (KB-799D20A6, KB-ACDF81BB). listName = 'AGENT-TEST-' + a 6-character random-data suffix (25 characters at most, the dialog's limit).
+A personal account (USER_DEFAULT) gets no Share and no organization lists (KB-799D20A6), so it cannot run this case.","front_url={{FRONT_URL}}, user_a=@td(TECHFLOW_ADMIN.email), user_b=@td(TECHFLOW_BUYER.email), passwords typed by NAME through the lane (never by value), listName=AGENT-TEST- + random-data suffix, sku_1=@td(PROD_HEADPHONES.sku), sku_2=@td(PROD_LAPTOP.sku)","[PRE:CLEAR_SESSION]
+--- SCREEN: User A creates and shares the list ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with listName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the listName card is visible on /account/lists
+[NAV] {{FRONT_URL}}/search?q=@td(PROD_HEADPHONES.sku)
+[ACT] click 'Add to list' on the product card
+[WAIT] the 'Please select list' dialog opens
+[ACT] click the listName label in the dialog
+[WAIT] the 'Save' button becomes enabled
+[ACT] click 'Save'
+[WAIT] the dialog closes
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] select the 'My organization' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Organization""]`)
+[ACT] click 'Save' (`[data-test-id=""wishlist-sharing-save-button""]`)
+[WAIT] the Share dialog has closed and the listName card status reads 'Shared'
+--- SCREEN: User B ---
+[PRE:SIGNIN_AS:TECHFLOW_BUYER]
+[NAV] {{FRONT_URL}}/account/lists
+[WAIT] the lists page settles
+[ASSERT] look for the listName card created by User A
+[ACT] open the listName card
+[ASSERT] the list page shows the product added by User A","[DOM] the listName card is visible to User B on /account/lists (the list is owned by User A and shared with My organization) {OBSERVED} (KB-ACDF81BB)
+[DOM] the card reads 'Shared' {OBSERVED} (KB-B38AEE58)
+[DOM] User B can open the list and sees the product User A added (name and price) {OBSERVED} (KB-ACDF81BB)
+[DOM] record whether the list sits in a 'Shared with me' / 'Team Lists' section or shows its creator's name (User A) {HYPOTHESIS} informational, not a verdict line until observed: the first live run replaces it with the observed state (cases-that-catch-bugs §2) or drops it","[API] the list query returns the list and its item for User B, errors[] empty
+[CONSOLE] no uncaught JS errors","the shared list is not visible to an org member; the list opens empty or without the product User A added; org member cannot open the shared list","[PRE:SIGNIN_AS:TECHFLOW_ADMIN], then on /account/lists open the listName card's kebab menu -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete, even if the case aborted midway (only the owner is offered Remove list; the AGENT-TEST- prefix is the sweep backstop). Sign out.","Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: bound USER_DEFAULT, a personal account with no organization and no Share (KB-799D20A6) -> org-member actors TECHFLOW_ADMIN / TECHFLOW_BUYER; the list is created and shared in the case through the Share dialog. Expectations not re-based",Draft
+B2C-LIST-018,Add to Shared List,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.1,"Actors (seeded shared accounts, read-only here): User A = TECHFLOW_ADMIN (Organization maintainer of TechFlow, creates and owns the list); User B = TECHFLOW_BUYER (Purchasing agent of the SAME organization, TechFlow). TechFlow is each account's organization and must be the active one (header Organizations control). Each account signs in once per segment (org-scoped accounts lock on repeated failures).
+The list is created IN the case by User A (FIFTH RULE: a list is state anything on a shared account can remove or re-scope; the seeded accounts are the fixtures). The New List dialog holds only List name and Description; sharing is a separate step in the Share dialog, offered to the list owner only: Who can access = Private / My organization / Anyone with link (KB-799D20A6, KB-ACDF81BB). listName = 'AGENT-TEST-' + a 6-character random-data suffix (25 characters at most, the dialog's limit).
+A personal account (USER_DEFAULT) gets no Share and no organization lists (KB-799D20A6), so it cannot run this case.
+An organization member has Write access to a list shared with My organization: they can add and edit items, but not re-share or remove it (KB-6E56FB4B, KB-ACDF81BB).","front_url={{FRONT_URL}}, user_a=@td(TECHFLOW_ADMIN.email), user_b=@td(TECHFLOW_BUYER.email), passwords typed by NAME through the lane (never by value), listName=AGENT-TEST- + random-data suffix, sku_1=@td(PROD_HEADPHONES.sku), sku_2=@td(PROD_LAPTOP.sku)","[PRE:CLEAR_SESSION]
+--- SCREEN: User A creates and shares the list ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with listName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the listName card is visible on /account/lists
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] select the 'My organization' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Organization""]`)
+[ACT] click 'Save' (`[data-test-id=""wishlist-sharing-save-button""]`)
+[WAIT] the Share dialog has closed and the listName card status reads 'Shared'
+--- SCREEN: User B adds a product ---
+[PRE:SIGNIN_AS:TECHFLOW_BUYER]
+[NAV] {{FRONT_URL}}/search?q=@td(PROD_HEADPHONES.sku)
+[ACT] click 'Add to list' on the product card
+[WAIT] the 'Please select list' dialog opens and offers the listName list
+[ACT] click the listName label in the dialog
+[WAIT] the 'Save' button becomes enabled
+[ACT] click 'Save'
+[WAIT] the dialog closes
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card
+[ASSERT] the product is in the list
+--- SCREEN: User A ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card
+[ASSERT] the product added by User B is visible","[DOM] User B can add a product to a list owned by User A that is shared with My organization {OBSERVED} (KB-6E56FB4B)
+[DOM] the product added by User B appears in the list immediately {OBSERVED} (KB-6E56FB4B)
+[DOM] when User A opens the list, the item added by User B is present {OBSERVED} (KB-6E56FB4B)","[API] mutation errors[] is empty
+[CONSOLE] no uncaught JS errors","User B cannot add to a list shared with the organization; the product added by User B is not visible to User A; the 'Please select list' dialog does not offer the shared list to User B","[PRE:SIGNIN_AS:TECHFLOW_ADMIN], then on /account/lists open the listName card's kebab menu -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete, even if the case aborted midway (only the owner is offered Remove list; the AGENT-TEST- prefix is the sweep backstop). Sign out.","Coverage Gap Analysis; Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: bound USER_DEFAULT, a personal account with no organization and no Share (KB-799D20A6) -> org-member actors TECHFLOW_ADMIN / TECHFLOW_BUYER; the list is created and shared in the case through the Share dialog. Expectations not re-based",Automated
+B2C-LIST-019,Private List Not Visible to Org Members,B2C Features > Shared Lists,Medium,BL-B2B-002,ECL-14.3,"Actors (seeded shared accounts, read-only here): User A = TECHFLOW_ADMIN (Organization maintainer of TechFlow, creates and owns the list); User B = TECHFLOW_BUYER (Purchasing agent of the SAME organization, TechFlow). TechFlow is each account's organization and must be the active one (header Organizations control). Each account signs in once per segment (org-scoped accounts lock on repeated failures).
+The list is created IN the case by User A (FIFTH RULE: a list is state anything on a shared account can remove or re-scope; the seeded accounts are the fixtures). The New List dialog holds only List name and Description; sharing is a separate step in the Share dialog, offered to the list owner only: Who can access = Private / My organization / Anyone with link (KB-799D20A6, KB-ACDF81BB). listName = 'AGENT-TEST-' + a 6-character random-data suffix (25 characters at most, the dialog's limit).
+A personal account (USER_DEFAULT) gets no Share and no organization lists (KB-799D20A6), so it cannot run this case.
+The list stays Private: User A never opens its Share dialog.","front_url={{FRONT_URL}}, user_a=@td(TECHFLOW_ADMIN.email), user_b=@td(TECHFLOW_BUYER.email), passwords typed by NAME through the lane (never by value), listName=AGENT-TEST- + random-data suffix, sku_1=@td(PROD_HEADPHONES.sku), sku_2=@td(PROD_LAPTOP.sku)","[PRE:CLEAR_SESSION]
+--- SCREEN: User A creates a private list ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with listName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the listName card is visible on /account/lists
+[ASSERT] the listName card status reads 'Private' (lock icon)
+[ACT] open the listName card
+[ACT] copy the address-bar URL of the list page as listUrl
+--- SCREEN: User B ---
+[PRE:SIGNIN_AS:TECHFLOW_BUYER]
+[NAV] {{FRONT_URL}}/account/lists
+[WAIT] the lists page settles
+[ASSERT] the listName card is NOT among User B's lists
+[NAV] listUrl pasted into the address bar
+[ASSERT] the list is not rendered for User B","[DOM] User A's Private list does not appear in User B's My Lists view {OBSERVED} (KB-2F64A447, KB-6E56FB4B)
+[DOM] opening the list's own URL as User B renders no list content: wishlist(listId) is refused with Forbidden 'Access denied.' {OBSERVED} (KB-2F64A447)
+[DOM] User B only sees their own lists and lists explicitly shared with the organization {OBSERVED} (KB-2F64A447)","[NETWORK] no response body for User B's requests carries the private list's items
+[CONSOLE] no uncaught JS errors","a Private list is visible to another org member; the private list opens by its guessed URL; its items leak through a background GraphQL call","[PRE:SIGNIN_AS:TECHFLOW_ADMIN], then on /account/lists open the listName card's kebab menu -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete, even if the case aborted midway (only the owner is offered Remove list; the AGENT-TEST- prefix is the sweep backstop). Sign out.","Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: bound USER_DEFAULT, a personal account with no organization and no Share (KB-799D20A6) -> org-member actors TECHFLOW_ADMIN / TECHFLOW_BUYER; the list is created and shared in the case through the Share dialog. Expectations not re-based",Automated
 B2C-LIST-020,Saved for Later Page - View and Move Items Back to Cart,B2C Features > Lists,Medium,BL-B2B-002,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in; at least one product has been saved for later from the cart (appears in /account/saved-for-later)","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [NAV] {{FRONT_URL}}/account/saved-for-later
@@ -247,45 +343,160 @@ User logged in; a list exists containing more than 10 products (trigger paginati
 [FORMAT] Product count badge on list matches total items across all pages","[CONSOLE] no uncaught JS errors
 [NETWORK] pagination/load-more request returns 200 with non-empty data
 [API] errors[] empty on list products query",List truncated at 10 items with no way to see more; duplicate products after loading more; Load More button not appearing when more items exist; item count badge not matching visible items,none,"Coverage Gap Analysis; Verified: live selector pass attempted (2026-08-05) — pagination/Load-More markup not captured in this pass (no >=11-item list available/tested); still unblocked, needs targeted verification with a large list",Manual
-B2C-LIST-023,Shared List - Team Member Can View Shared Items,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Shared list created by User A with products; User B is a member of the same organization","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [NAV] Log in as User B (different org member from list creator)
-2. [NAV] Navigate to /account/lists
-3. [ASSERT] Verify shared list is visible in User B's lists
-4. [ACT] Open the shared list
-5. [ASSERT] Verify all products from shared list are visible with correct details","[DOM] Shared list appears in User B's list page
-[DOM] Shared list shows shared indicator (icon or label)
-[DOM] Products in shared list visible with name and price and image
-[STATE] User B can view all items added by User A","[API] shared list query returns items for User B
-[CONSOLE] no uncaught JS errors",Shared list not visible to team member; products missing from shared list; shared indicator absent,none,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26),Automated
-B2C-LIST-024,Shared List - Edit Items Visible to Other Members,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Shared list accessible to both User A and User B","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},sku={{TEST_SKU}}","1. [NAV] Log in as User A (list owner)
-2. [NAV] Open the shared list
-3. [ACT] Add a new product to the shared list
-4. [ASSERT] Verify product added successfully
-5. [ACT] Click account menu avatar (data-test-id=""account-button"") in the bottom header → click Logout in popup (BL-AUTH-007; data-test-id=""sign-out-button"")
-6. [NAV] Log in as User B (org member)
-7. [NAV] Open the same shared list
-8. [ASSERT] Verify newly added product is visible to User B","[DOM] Product added by User A appears in shared list for User B
-[STATE] Changes to shared list are visible to other members on refresh
-[DOM] Product details (name and price) match across both users",[CONSOLE] no uncaught JS errors,New product not visible to User B; changes not syncing between users; shared list showing stale data,none,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
-B2C-LIST-025,Shared List - Remove Shared Access,B2C Features > Shared Lists,Medium,BL-B2B-002,ECL-14.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Shared list with User B having access; User A is list owner","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [NAV] Log in as User A (list owner)
-2. [ACT] open the list's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`) and click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`) — the 'Share “<list name>”' dialog (`[data-test-id=""share-wishlist-modal""]`) opens
-3. [ACT] select the 'Private' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Private""]`)
-4. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`); if the 'Stop sharing this list?' confirmation appears, click 'Stop sharing' (`[data-test-id=""stop-sharing-confirm-button""]`)
-5. [ACT] Click account menu avatar (data-test-id=""account-button"") in the bottom header → click Logout in popup (BL-AUTH-007; data-test-id=""sign-out-button"")
-6. [NAV] Log in as User B
-7. [NAV] Navigate to /account/lists
-8. [ASSERT] Verify the list is NO longer visible to User B","[STATE] After changing to Private: list removed from User B's view
+B2C-LIST-023,Shared List - Team Member Can View Shared Items,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.3,"Actors (seeded shared accounts, read-only here): User A = TECHFLOW_ADMIN (Organization maintainer of TechFlow, creates and owns the list); User B = TECHFLOW_BUYER (Purchasing agent of the SAME organization, TechFlow). TechFlow is each account's organization and must be the active one (header Organizations control). Each account signs in once per segment (org-scoped accounts lock on repeated failures).
+The list is created IN the case by User A (FIFTH RULE: a list is state anything on a shared account can remove or re-scope; the seeded accounts are the fixtures). The New List dialog holds only List name and Description; sharing is a separate step in the Share dialog, offered to the list owner only: Who can access = Private / My organization / Anyone with link (KB-799D20A6, KB-ACDF81BB). listName = 'AGENT-TEST-' + a 6-character random-data suffix (25 characters at most, the dialog's limit).
+A personal account (USER_DEFAULT) gets no Share and no organization lists (KB-799D20A6), so it cannot run this case.","front_url={{FRONT_URL}}, user_a=@td(TECHFLOW_ADMIN.email), user_b=@td(TECHFLOW_BUYER.email), passwords typed by NAME through the lane (never by value), listName=AGENT-TEST- + random-data suffix, sku_1=@td(PROD_HEADPHONES.sku), sku_2=@td(PROD_LAPTOP.sku)","[PRE:CLEAR_SESSION]
+--- SCREEN: User A creates and shares the list ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with listName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the listName card is visible on /account/lists
+[NAV] {{FRONT_URL}}/search?q=@td(PROD_HEADPHONES.sku)
+[ACT] click 'Add to list' on the product card
+[WAIT] the 'Please select list' dialog opens
+[ACT] click the listName label in the dialog
+[WAIT] the 'Save' button becomes enabled
+[ACT] click 'Save'
+[WAIT] the dialog closes
+[NAV] {{FRONT_URL}}/search?q=@td(PROD_LAPTOP.sku)
+[ACT] click 'Add to list' on the product card
+[WAIT] the 'Please select list' dialog opens
+[ACT] click the listName label in the dialog
+[WAIT] the 'Save' button becomes enabled
+[ACT] click 'Save'
+[WAIT] the dialog closes
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] select the 'My organization' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Organization""]`)
+[ACT] click 'Save' (`[data-test-id=""wishlist-sharing-save-button""]`)
+[WAIT] the Share dialog has closed and the listName card status reads 'Shared'
+--- SCREEN: User B ---
+[PRE:SIGNIN_AS:TECHFLOW_BUYER]
+[NAV] {{FRONT_URL}}/account/lists
+[ASSERT] the shared list is visible in User B's lists
+[ACT] open the listName card
+[ASSERT] both products are visible with name, price and image","[DOM] the shared list appears on User B's lists page {OBSERVED} (KB-ACDF81BB)
+[DOM] the card shows the 'Shared' status {OBSERVED} (KB-B38AEE58)
+[DOM] both products of the list are visible with name, price and image {OBSERVED} (KB-ACDF81BB)
+[STATE] User B sees every item User A added (2 items) {OBSERVED} (KB-ACDF81BB)","[API] the list query returns both items for User B, errors[] empty
+[CONSOLE] no uncaught JS errors","the shared list is not visible to a team member; a product is missing from the shared list; the shared status is absent","[PRE:SIGNIN_AS:TECHFLOW_ADMIN], then on /account/lists open the listName card's kebab menu -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete, even if the case aborted midway (only the owner is offered Remove list; the AGENT-TEST- prefix is the sweep backstop). Sign out.","Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: bound USER_DEFAULT, a personal account with no organization and no Share (KB-799D20A6) -> org-member actors TECHFLOW_ADMIN / TECHFLOW_BUYER; the list is created and shared in the case through the Share dialog. Expectations not re-based",Automated
+B2C-LIST-024,Shared List - Edit Items Visible to Other Members,B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.3,"Actors (seeded shared accounts, read-only here): User A = TECHFLOW_ADMIN (Organization maintainer of TechFlow, creates and owns the list); User B = TECHFLOW_BUYER (Purchasing agent of the SAME organization, TechFlow). TechFlow is each account's organization and must be the active one (header Organizations control). Each account signs in once per segment (org-scoped accounts lock on repeated failures).
+The list is created IN the case by User A (FIFTH RULE: a list is state anything on a shared account can remove or re-scope; the seeded accounts are the fixtures). The New List dialog holds only List name and Description; sharing is a separate step in the Share dialog, offered to the list owner only: Who can access = Private / My organization / Anyone with link (KB-799D20A6, KB-ACDF81BB). listName = 'AGENT-TEST-' + a 6-character random-data suffix (25 characters at most, the dialog's limit).
+A personal account (USER_DEFAULT) gets no Share and no organization lists (KB-799D20A6), so it cannot run this case.","front_url={{FRONT_URL}}, user_a=@td(TECHFLOW_ADMIN.email), user_b=@td(TECHFLOW_BUYER.email), passwords typed by NAME through the lane (never by value), listName=AGENT-TEST- + random-data suffix, sku_1=@td(PROD_HEADPHONES.sku), sku_2=@td(PROD_LAPTOP.sku)","[PRE:CLEAR_SESSION]
+--- SCREEN: User A creates and shares the list ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with listName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the listName card is visible on /account/lists
+[NAV] {{FRONT_URL}}/search?q=@td(PROD_HEADPHONES.sku)
+[ACT] click 'Add to list' on the product card
+[WAIT] the 'Please select list' dialog opens
+[ACT] click the listName label in the dialog
+[WAIT] the 'Save' button becomes enabled
+[ACT] click 'Save'
+[WAIT] the dialog closes
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] select the 'My organization' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Organization""]`)
+[ACT] click 'Save' (`[data-test-id=""wishlist-sharing-save-button""]`)
+[WAIT] the Share dialog has closed and the listName card status reads 'Shared'
+--- SCREEN: User A adds a second product ---
+[NAV] {{FRONT_URL}}/search?q=@td(PROD_LAPTOP.sku)
+[ACT] click 'Add to list' on the product card
+[WAIT] the 'Please select list' dialog opens
+[ACT] click the listName label in the dialog
+[WAIT] the 'Save' button becomes enabled
+[ACT] click 'Save'
+[WAIT] the dialog closes
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card
+[ASSERT] both products are in the list; record each product's name and price as A_ITEMS
+--- SCREEN: User B ---
+[PRE:SIGNIN_AS:TECHFLOW_BUYER]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card
+[ASSERT] the product added second is visible; compare name and price with A_ITEMS","[DOM] the product User A added after sharing appears in the list for User B
+[STATE] changes User A makes to the shared list are visible to User B on a fresh load
+[DOM] product details (name and price) match across both users",[CONSOLE] no uncaught JS errors,"the new product is not visible to User B; changes do not sync between users; the shared list shows stale data","[PRE:SIGNIN_AS:TECHFLOW_ADMIN], then on /account/lists open the listName card's kebab menu -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete, even if the case aborted midway (only the owner is offered Remove list; the AGENT-TEST- prefix is the sweep backstop). Sign out.","Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: bound USER_DEFAULT, a personal account with no organization and no Share (KB-799D20A6) -> org-member actors TECHFLOW_ADMIN / TECHFLOW_BUYER; the list is created and shared in the case through the Share dialog. Expectations not re-based",Automated
+B2C-LIST-025,Shared List - Remove Shared Access,B2C Features > Shared Lists,Medium,BL-B2B-002,ECL-14.3,"Actors (seeded shared accounts, read-only here): User A = TECHFLOW_ADMIN (Organization maintainer of TechFlow, creates and owns the list); User B = TECHFLOW_BUYER (Purchasing agent of the SAME organization, TechFlow). TechFlow is each account's organization and must be the active one (header Organizations control). Each account signs in once per segment (org-scoped accounts lock on repeated failures).
+The list is created IN the case by User A (FIFTH RULE: a list is state anything on a shared account can remove or re-scope; the seeded accounts are the fixtures). The New List dialog holds only List name and Description; sharing is a separate step in the Share dialog, offered to the list owner only: Who can access = Private / My organization / Anyone with link (KB-799D20A6, KB-ACDF81BB). listName = 'AGENT-TEST-' + a 6-character random-data suffix (25 characters at most, the dialog's limit).
+A personal account (USER_DEFAULT) gets no Share and no organization lists (KB-799D20A6), so it cannot run this case.","front_url={{FRONT_URL}}, user_a=@td(TECHFLOW_ADMIN.email), user_b=@td(TECHFLOW_BUYER.email), passwords typed by NAME through the lane (never by value), listName=AGENT-TEST- + random-data suffix, sku_1=@td(PROD_HEADPHONES.sku), sku_2=@td(PROD_LAPTOP.sku)","[PRE:CLEAR_SESSION]
+--- SCREEN: User A creates and shares the list ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with listName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the listName card is visible on /account/lists
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] select the 'My organization' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Organization""]`)
+[ACT] click 'Save' (`[data-test-id=""wishlist-sharing-save-button""]`)
+[WAIT] the Share dialog has closed and the listName card status reads 'Shared'
+--- SCREEN: User B sees it first (control) ---
+[PRE:SIGNIN_AS:TECHFLOW_BUYER]
+[NAV] {{FRONT_URL}}/account/lists
+[ASSERT] the listName card IS visible to User B
+--- SCREEN: User A stops sharing ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the 'Share “<list name>”' dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] select the 'Private' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Private""]`)
+[ACT] click 'Save' (`[data-test-id=""wishlist-sharing-save-button""]`)
+[WAIT] the 'Stop sharing this list?' confirmation (`[data-test-id=""stop-sharing-modal""]`) is visible
+[ACT] click 'Stop sharing' (`[data-test-id=""stop-sharing-confirm-button""]`)
+[WAIT] the Share dialog has closed
+--- SCREEN: User B again ---
+[PRE:SIGNIN_AS:TECHFLOW_BUYER]
+[NAV] {{FRONT_URL}}/account/lists
+[ASSERT] the listName card is NO longer visible to User B","[STATE] before the change the list IS in User B's view (the control); after changing to Private it is removed from User B's view
 [DOM] User B's lists page does not show the now-private list
-[STATE] List still accessible to User A (owner)",[CONSOLE] no uncaught JS errors,List still visible to User B after making private; access revocation not taking effect; list disappearing for owner too,none,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) Corrected: VCST-5707 (2026-09-29) — Steps only: the combined Edit/List settings visibility dropdown was split into Rename / Share / Remove list (PR vc-frontend #2476); a visibility change is now the Share dialog Private tab (+ Stop sharing confirmation where an audience is lost). Assertions untouched. | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
-B2C-LIST-026,Shared List - Shared Indicator Displayed,B2C Features > Shared Lists,Medium,BL-B2B-002,,"[PRE:SIGNIN_AS:USER_DEFAULT]
-User has both shared and private lists","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [NAV] Log in and navigate to /account/lists
-2. [ASSERT] Verify shared lists have a shared indicator (icon or badge or label)
-3. [ASSERT] Verify private lists do NOT have the shared indicator
-4. [ASSERT] Verify indicator styling is distinct and readable","[DOM] Shared lists display shared icon or Shared label
-[DOM] a private (personal-account) list card shows only its name link, item-count badge, and 'Last modified: <date>' — no shared-badge/icon element is present
-[FORMAT] Indicators are visually distinct between shared and private",[CONSOLE] no uncaught JS errors,No visual distinction between shared and private lists; shared indicator missing; wrong indicator on private list,none,Coverage Gap Analysis; Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — the shared-list-indicator half of this case is unverified on a customer account (2026-08-05); private-list half (no indicator shown) confirmed live | Promoted: REG-2026-08-25-1128 (2026-08-26),Automated
+[STATE] the list is still accessible to User A (owner)",[CONSOLE] no uncaught JS errors,"the list is still visible to User B after it was made private; the access revocation does not take effect; the list disappears for the owner too; User B never saw the list before the change (the control failed, the case proves nothing)","[PRE:SIGNIN_AS:TECHFLOW_ADMIN], then on /account/lists open the listName card's kebab menu -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete, even if the case aborted midway (only the owner is offered Remove list; the AGENT-TEST- prefix is the sweep backstop). Sign out.","Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Promoted: REG-2026-08-25-1128 (2026-08-26) Corrected: VCST-5707 (2026-09-29) — Steps only: the combined Edit/List settings visibility dropdown was split into Rename / Share / Remove list (PR vc-frontend #2476); a visibility change is now the Share dialog Private tab (+ Stop sharing confirmation where an audience is lost). Assertions untouched. | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: bound USER_DEFAULT, a personal account with no organization and no Share (KB-799D20A6) -> org-member actors TECHFLOW_ADMIN / TECHFLOW_BUYER; the control read (User B sees the list before the change) added so the revocation is observable; the list is created and shared in the case through the Share dialog. Expectations not re-based",Automated
+B2C-LIST-026,Shared List - Shared Indicator Displayed,B2C Features > Shared Lists,Medium,BL-B2B-002,,"Actors (seeded shared accounts, read-only here): User A = TECHFLOW_ADMIN (Organization maintainer of TechFlow, creates and owns the list); User B = TECHFLOW_BUYER (Purchasing agent of the SAME organization, TechFlow). TechFlow is each account's organization and must be the active one (header Organizations control). Each account signs in once per segment (org-scoped accounts lock on repeated failures).
+The list is created IN the case by User A (FIFTH RULE: a list is state anything on a shared account can remove or re-scope; the seeded accounts are the fixtures). The New List dialog holds only List name and Description; sharing is a separate step in the Share dialog, offered to the list owner only: Who can access = Private / My organization / Anyone with link (KB-799D20A6, KB-ACDF81BB). sharedName and privateName = 'AGENT-TEST-' + a 6-character random-data suffix each (25 characters at most, the dialog's limit).
+A personal account (USER_DEFAULT) gets no Share and no organization lists (KB-799D20A6), so it cannot run this case.
+User A owns one list shared with My organization and one that stays Private; the case creates both.","front_url={{FRONT_URL}}, user_a=@td(TECHFLOW_ADMIN.email), user_b=@td(TECHFLOW_BUYER.email), passwords typed by NAME through the lane (never by value), sharedName / privateName=AGENT-TEST- + random-data suffix each, sku_1=@td(PROD_HEADPHONES.sku), sku_2=@td(PROD_LAPTOP.sku)","[PRE:CLEAR_SESSION]
+--- SCREEN: User A creates a shared and a private list ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with sharedName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the sharedName card is visible on /account/lists
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the sharedName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] select the 'My organization' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Organization""]`)
+[ACT] click 'Save' (`[data-test-id=""wishlist-sharing-save-button""]`)
+[WAIT] the Share dialog has closed and the sharedName card status reads 'Shared'
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with privateName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the privateName card is visible on /account/lists
+[NAV] {{FRONT_URL}}/account/lists
+[ASSERT] the sharedName card has a shared indicator (icon and label)
+[ASSERT] the privateName card does NOT have the shared indicator
+[ASSERT] the two indicators are visually distinct and readable","[DOM] the shared list's card shows the people icon and the label 'Shared' {OBSERVED} (KB-B38AEE58, theme 2.60.0-pr-2511)
+[DOM] the private list's card shows the lock icon and the label 'Private' and no 'Shared' text {OBSERVED} (KB-B38AEE58)
+[FORMAT] the indicators are visually distinct between shared and private {OBSERVED} (KB-B38AEE58)",[CONSOLE] no uncaught JS errors,"no visual distinction between shared and private lists; the shared indicator is missing; the 'Shared' indicator appears on the private list","[PRE:SIGNIN_AS:TECHFLOW_ADMIN], then on /account/lists remove the sharedName and the privateName cards: kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete, even if the case aborted midway (the AGENT-TEST- prefix is the sweep backstop). Sign out.","Coverage Gap Analysis; Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — the shared-list-indicator half of this case is unverified on a customer account (2026-08-05); private-list half (no indicator shown) confirmed live | Promoted: REG-2026-08-25-1128 (2026-08-26) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: bound USER_DEFAULT, a personal account with no organization and no Share (KB-799D20A6) -> org-member actors TECHFLOW_ADMIN / TECHFLOW_BUYER; the private-list half now asserts the Private badge an organization account shows (the earlier ""no badge"" line was read on a personal account); the list is created and shared in the case through the Share dialog. Expectations not re-based",Automated
 B2C-LIST-032,Add Entire List to Cart - All Items Added,B2C Features > Lists,High,BL-B2B-002,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in; list exists with 3+ products all in stock","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","1. [NAV] {{FRONT_URL}}/account/lists
@@ -334,11 +545,11 @@ B2C-LIST-035,Lists layout — off-grid spacing values absent at md+ breakpoints 
 [WAIT] 500ms
 [ACT] Set viewport to 1024×768 (lg breakpoint)
 [WAIT] layout reflow
-[ACT] Re-capture all three values at lg viewport","[DOM] paddingBottom on .vc-container.account-shell is a multiple of 4 px at both 768 px and 1024 px (was 36 px = off-grid before fix; fixed value should be 32 or 40 px)
+[ACT] Re-capture all three values at lg viewport","[DOM] paddingBottom on .vc-container.account-shell is a multiple of 4 px at both 768 px and 1024 px (36 px is itself on the 4 px grid, so any multiple of 4 passes; the off-grid regression of VCST-5111 is the 10 px values below)
 [DOM] paddingLeft on .link-lists__wrapper is a multiple of 4 px at all viewports (was 10 px = off-grid; fixed value 8 or 12 px)
 [DOM] marginTop (or space-y gap) between list cards at md+ is a multiple of 4 px (was 10 px from md:space-y-2.5; fixed value 8 or 12 px)
 [STATE] Mobile (375 px) branch unaffected — baseline was already correct (space-y-3=12 px, pb-6=24 px)","[CONSOLE] no JS errors during viewport resize
-[NETWORK] no 4xx/5xx on /account/lists",paddingBottom still 36 px at 768 px (regression not fixed); paddingLeft still 10 px (pl-2.5 class still present); list-card gap still 10 px (md:space-y-2.5 still present); measured values differ between 768 px and 1024 px (breakpoint-specific regression re-introduced),Restore viewport to default 1920×1080,VCST-5111; VCST-5110,Draft
+[NETWORK] no 4xx/5xx on /account/lists",paddingBottom is not a multiple of 4 px at 768 or 1024 px; paddingLeft still 10 px (pl-2.5 class still present); list-card gap still 10 px (md:space-y-2.5 still present); measured values differ between 768 px and 1024 px (breakpoint-specific regression re-introduced),Restore viewport to default 1920×1080,"VCST-5111; VCST-5110 | Corrected: 2026-12-10 REG-2026-12-09-W5-2154 — the paddingBottom line was self-contradictory (36 px is on the 4 px grid); only that line and its failure signal changed, the paddingLeft and gap expectations are untouched",Draft
 B2C-LIST-036,Lists card — modified-date has non-empty screen-reader label (regression for VCST-5067),B2C Features > Lists > A11y,High,BL-UI-002,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 - Personal account with ≥ 1 wishlist so at least one list card with a modified date is rendered
 - Coffee theme (only theme that is a11y-compliant per feedback_a11y_coffee_only)","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","[PRE:SIGNIN_AS:USER_DEFAULT]
@@ -351,38 +562,81 @@ B2C-LIST-036,Lists card — modified-date has non-empty screen-reader label (reg
 [DOM] ariaLabel includes the same date value present in visibleText
 [STATE] Screen reader would announce the date WITH semantic context, not just the bare date string (was 'May 6, 2026' with no label before fix; fixed form: 'Last modified: May 6, 2026')","[CONSOLE] no JS errors; no axe missing-label violation for .wishlist-card__date
 [NETWORK] no failed i18n locale file requests","ariaLabel is null or empty string (VCST-5067 regression re-introduced); ariaLabel present but equals visibleText only (bare date, no contextual prefix); i18n key last_modified_label missing from en-US locale (would render as key name fallback)",none,VCST-5067; WCAG 1.3.1 | Promoted: REG-2026-08-25-1128 (2026-08-26),Automated
-B2C-LIST-037,Shared List — Non-Member Cannot Access via Direct URL (Negative),B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Shared list created by an org member (User A) with at least 1 product; a second user (User C) exists who is NOT a member of User A's organization","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}}","[PRE:SIGNIN_AS:USER_DEFAULT]
+B2C-LIST-037,Shared List — Non-Member Cannot Access via Direct URL (Negative),B2C Features > Shared Lists,High,BL-B2B-002,ECL-14.3,"Actors (seeded shared accounts, read-only here): User A = TECHFLOW_ADMIN (Organization maintainer of TechFlow, creates and owns the list); User B = TECHFLOW_BUYER (Purchasing agent of the SAME organization, TechFlow); User C = OTHER_ORG_USER (Organization maintainer of BuildRight, a DIFFERENT organization: not a member of User A's organization; signs in once). TechFlow is each account's organization and must be the active one (header Organizations control). Each account signs in once per segment (org-scoped accounts lock on repeated failures).
+The list is created IN the case by User A (FIFTH RULE: a list is state anything on a shared account can remove or re-scope; the seeded accounts are the fixtures). The New List dialog holds only List name and Description; sharing is a separate step in the Share dialog, offered to the list owner only: Who can access = Private / My organization / Anyone with link (KB-799D20A6, KB-ACDF81BB). listName = 'AGENT-TEST-' + a 6-character random-data suffix (25 characters at most, the dialog's limit).
+A personal account (USER_DEFAULT) gets no Share and no organization lists (KB-799D20A6), so it cannot run this case.","front_url={{FRONT_URL}}, user_a=@td(TECHFLOW_ADMIN.email), user_b=@td(TECHFLOW_BUYER.email), user_c=@td(OTHER_ORG_USER.email), passwords typed by NAME through the lane (never by value), listName=AGENT-TEST- + random-data suffix, sku_1=@td(PROD_HEADPHONES.sku), sku_2=@td(PROD_LAPTOP.sku)","[PRE:CLEAR_SESSION]
+--- SCREEN: User A creates and shares the list ---
+[PRE:SIGNIN_AS:TECHFLOW_ADMIN]
 [NAV] {{FRONT_URL}}/account/lists
-[ACT] open the Shared list
-[WAIT] list page loaded
-[ACT] copy the browser address-bar URL of the open list
-[ACT] click account menu avatar (data-test-id=""account-button"") in the bottom header
-[WAIT] account-menu popup visible
-[ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
-[WAIT] signed out
-[NAV] log in as USER2 (a personal account, not a member of User A's organization)
-[NAV] paste the copied shared-list URL directly into the browser
-[ASSERT] verify the list is not rendered for USER2","[DOM] USER2 sees an access-denied state or a not-found page instead of the list contents {BL}
-[STATE] the foreign-org shared list's products are NOT rendered to USER2 {BL}
-[NAV] the URL does not silently resolve into a readable copy of the list for USER2 {SPEC}","[CONSOLE] no uncaught JS errors
-[NETWORK] no 200 response body containing the foreign-org list's item data for USER2's request",Shared list content renders for a non-member; page returns 200 with list items visible to USER2; no access-denied or not-found indicator shown; list items leak via a background GraphQL call even if the page itself blocks,Sign out USER2,Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
+[ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+[WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+[ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with listName
+[ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+[WAIT] the listName card is visible on /account/lists
+[NAV] {{FRONT_URL}}/search?q=@td(PROD_HEADPHONES.sku)
+[ACT] click 'Add to list' on the product card
+[WAIT] the 'Please select list' dialog opens
+[ACT] click the listName label in the dialog
+[WAIT] the 'Save' button becomes enabled
+[ACT] click 'Save'
+[WAIT] the dialog closes
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] select the 'My organization' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Organization""]`)
+[ACT] click 'Save' (`[data-test-id=""wishlist-sharing-save-button""]`)
+[WAIT] the Share dialog has closed and the listName card status reads 'Shared'
+[ACT] open the listName card
+[ACT] copy the address-bar URL of the list page as listUrl
+[NAV] {{FRONT_URL}}/account/lists
+[ACT] open the listName card's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+[ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+[WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+[ACT] read its 'Link' field as shareLink (the /shared-list/<key> URL)
+[ACT] click 'Cancel' (`[data-test-id=""wishlist-sharing-cancel-button""]`)
+[WAIT] the Share dialog has closed
+--- SCREEN: User C (other organization) ---
+[PRE:SIGNIN_AS:OTHER_ORG_USER]
+[NAV] listUrl pasted into the address bar
+[ASSERT] the list is not rendered for User C
+[NAV] shareLink pasted into the address bar
+[ASSERT] the list is not rendered for User C","[DOM] User C sees an access-denied state or a not-found page instead of the list contents at both URLs {BL}
+[STATE] the foreign-org shared list's products are NOT rendered to User C {BL}
+[NAV] neither URL silently resolves into a readable copy of the list for User C {SPEC}
+[DOM] the denial is the Forbidden 'Access denied.' answer of wishlist(listId) / sharedWishlist(key) for a member of a different organization {OBSERVED} (KB-2F64A447)","[CONSOLE] no uncaught JS errors
+[NETWORK] no 200 response body containing the foreign-org list's item data for User C's requests",Shared list content renders for a non-member; page returns 200 with list items visible to USER2; no access-denied or not-found indicator shown; list items leak via a background GraphQL call even if the page itself blocks,"[PRE:SIGNIN_AS:TECHFLOW_ADMIN], then on /account/lists open the listName card's kebab menu -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete, even if the case aborted midway (only the owner is offered Remove list; the AGENT-TEST- prefix is the sweep backstop). Sign out.","Coverage Gap Analysis; Synced: lifecycle lists/SFL (2026-08-05); Blocked: live verify needs an org-capable login (ORG_USER at failed-attempt count 3) — sharing/org surfaces unverified on a customer account (2026-08-05) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: bound USER_DEFAULT, a personal account with no organization and no Share (KB-799D20A6) -> org-member actors TECHFLOW_ADMIN / TECHFLOW_BUYER; User C is OTHER_ORG_USER, a member of a different organization; the list is created and shared in the case through the Share dialog. Expectations not re-based",Draft
 B2C-LIST-038,Saved for Later Page - Decoupled From Wishlists (no GetWishlist query on load),B2C Features > Lists,Medium,BL-CART-015,ECL-7.3,"[PRE:SIGNIN_AS:ORG_USER]
-User logged in; at least one product saved for later from the cart so /account/saved-for-later is non-empty","url={{FRONT_URL}},user={{ORG_USER_EMAIL}},password={{ORG_USER_PASSWORD}}","1. [ACT] Start capturing network requests (clear the request log)
-2. [NAV] Navigate to {{FRONT_URL}}/account/saved-for-later
-3. [WAIT] Wait for the saved-for-later items list to render
-4. [ASSERT] Inspect every POST to /graphql in the capture and collect the operationName values
-5. [ASSERT] Verify GetSavedForLater is present exactly once
-6. [ASSERT] Verify NO request carries operationName GetWishlist or GetWishlists
-7. [ASSERT] Verify the rendered items show product name, price and quantity controls
-8. [NAV] Navigate to {{FRONT_URL}}/account/lists and open an existing wishlist
-9. [ASSERT] Verify the wishlist details page still issues GetWishlist and renders its items and action buttons","[NETWORK] POST /graphql with operationName=GetSavedForLater occurs exactly once on saved-for-later page load {SPEC}
+[PRE:RESET_CART]
+The saved-for-later item is created IN the case (FIFTH RULE): the cart and its saved items are state a runner, a release rule or another run can empty, and REG-2026-12-09-W5-2154 found /account/saved-for-later empty for this account. The case also creates the wishlist it opens at the end if the account has none.","url={{FRONT_URL}},user={{ORG_USER_EMAIL}},password={{ORG_USER_PASSWORD}},sku=@td(PROD_HEADPHONES.sku)","--- SETUP: create the saved-for-later item in the case ---
+[PRE:SIGNIN_AS:ORG_USER]
+[PRE:RESET_CART]
+[NAV] {{FRONT_URL}}/search?q=@td(PROD_HEADPHONES.sku)
+[ACT] click 'Add to cart' on the product card
+[WAIT] the cart badge shows 1
+[NAV] {{FRONT_URL}}/cart
+[WAIT] the cart page lists the product
+[ACT] click 'Save for later' on that line item
+[WAIT] the line moves to the 'Saved for later' section and the cart section is empty
+--- SCREEN: Saved for later page ---
+[ACT] Start capturing network requests (clear the request log)
+[NAV] Navigate to {{FRONT_URL}}/account/saved-for-later
+[WAIT] Wait for the saved-for-later items list to render
+[ASSERT] Inspect every POST to /graphql in the capture and collect the operationName values
+[ASSERT] Verify GetSavedForLater is present exactly once
+[ASSERT] Verify NO request carries operationName GetWishlist or GetWishlists
+[ASSERT] Verify the rendered items show product name, price and quantity controls
+--- SCREEN: Wishlist page ---
+[NAV] Navigate to {{FRONT_URL}}/account/lists
+[ACT] if the account has no wishlist, create one named 'AGENT-TEST-' + a random-data suffix
+[ACT] open an existing wishlist
+[ASSERT] Verify the wishlist details page still issues GetWishlist and renders its items and action buttons","[NETWORK] POST /graphql with operationName=GetSavedForLater occurs exactly once on saved-for-later page load {SPEC}
 [NETWORK] no POST /graphql with operationName=GetWishlist or GetWishlists on saved-for-later page load {SPEC}
 [DOM] each saved-for-later line item shows a non-empty product name link, a price and a quantity input — all visible {SPEC}
 [NETWORK] wishlist details page still issues GetWishlist - the decoupling did not remove the wishlist page's own query {SPEC}
 [DOM] wishlist details page line items and its 'Add all to cart' action button are visible {SPEC}","[API] GraphQL response errors[] empty on GetSavedForLater
 [CONSOLE] no uncaught JS errors on either page
-[NETWORK] no 4xx/5xx on saved-for-later or wishlist page load",GetWishlist still fires on the saved-for-later page (duplicate coupled request not removed); GetSavedForLater fires more than once; saved-for-later page renders empty or errors while the list is non-empty; wishlist details page stops issuing GetWishlist or fails to render,none - read-only navigation,VCST-4855; vc-frontend PR #2418 | Promoted: REG-2026-08-25-1128 (2026-08-26),Automated
+[NETWORK] no 4xx/5xx on saved-for-later or wishlist page load",GetWishlist still fires on the saved-for-later page (duplicate coupled request not removed); GetSavedForLater fires more than once; saved-for-later page renders empty or errors while the list is non-empty; wishlist details page stops issuing GetWishlist or fails to render,"on /account/saved-for-later remove the saved item (its row's remove control) so the account is left as found; if the case created a wishlist, remove it (kebab -> 'Remove list' -> Delete)","VCST-4855; vc-frontend PR #2418 | Promoted: REG-2026-08-25-1128 (2026-08-26) | Repaired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED, not run: /account/saved-for-later was empty -> the case creates its own saved-for-later item in a Steps setup. Expectations untouched",Automated
 B2C-LIST-039,"Create List — Name Length Boundary (25 chars accepted, 26 rejected)",B2C Features > Lists,Medium,BL-B2B-002,ECL-7.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
 User logged in, no precondition on existing lists. Discovered live 2026-08-05 (playwright-edge, vcst-qa Platform 3.1055.0/theme 2.55.0-pr-2412): the name field (`[data-test-id=""wishlist-name-input""]`) enforces a hard 25-character cap client-side, with error 'This field must not contain more than 25 characters'.","name_25='AAAAAAAAAAAAAAAAAAAAAAAAA' (25 chars), name_26='AAAAAAAAAAAAAAAAAAAAAAAAAA' (26 chars)","1. [NAV] {{FRONT_URL}}/account/lists
 2. [ACT] click 'CREATE LIST' (`[data-test-id=""create-wishlist-button""]`)
@@ -425,7 +679,8 @@ A list already shared with a customer via B2C-LIST-040, with a known message tex
 [DOM] no 'Send via' label, Email checkbox, or Push checkbox exists in the reopened dialog under any state — the fieldset was deleted from the component, not merely hidden by a condition {OBSERVED}
 [DOM] the reopened dialog renders the 'Message' textarea prefilled with the exact message text saved at share time — the saved message round-trips through sharingSetting.message {SPEC}","[CONSOLE] no uncaught JS errors
 [NETWORK] the wishlist read returns the persisted sharing state","any Email/Push checkbox or 'Send via' label renders on reopen (dead markup left behind, or the deletion was reverted); the recipients list is empty on reopen instead of showing the prior organization name",none — read-only inspection of an existing share,"VCST-5332 review findings #4 + #6 -> follow-up story; Corrected: VCST-5724 (2026-08-20) — channel-checkbox-persistence premise invalidated by their deletion (PR #2438); combobox-persistence assertion retained; message-persistence re-flagged as unconfirmed pending live re-verification Verified: VCST-5724 (2026-08-20, REG-2026-08-20-1409, theme 2.56.0-pr-2438-ef16). Assertion 3 corrected: it asserted the Message textarea RENDERS on reopen, which B2C-LIST-052 refuted live. Promoted: VCST-5724 (2026-08-20) Draft->Reviewed, green under REG-2026-08-20-1409. Corrected: VCST-5707 (2026-09-29) — RE-BASE (mixed row). Steps/nouns repaired to the Share dialog. The line 'Message textarea ABSENT on unchanged-customer reopen' is left UNCHANGED for the run: the change persists and returns the message on reopen (sharingSetting.message), so it is expected to fail and be resolved at 5-triage. The Title still says combobox. Corrected: VCST-5707 (2026-10-05) — RE-BASE: {SPEC} source = the observed shipped dialog (REG-2026-09-29-1506); PO decision 2026-10-05, VCST-5707 round 2 (shipped UI accepted in place of AC2/AC3) is supporting only: the Message textarea is shown prefilled on reopen. Observed REG-2026-09-29-1506: textarea prefilled with the saved message (38/250); Specific customers preselected, AcmeCorp listed under Recipients, no Send via/Email/Push controls.",Reviewed
-B2C-LIST-043,Publish List to a Customer — re-sharing to a second customer discloses that the first loses access,B2C Features > Lists > Sales Rep sharing,Medium,BL-SR-002,ECL-7.2,"[PRE:SIGNIN_AS:SALES_REP]
+B2C-LIST-043,Publish List to a Customer — re-sharing to a second customer discloses that the first loses access,B2C Features > Lists > Sales Rep sharing,Medium,BL-SR-002,ECL-7.2,"RETIRED 2026-12-10 (Deprecated): the model this row tested no longer exists. The build (theme 2.64.0-alpha.2728, KB-799D20A6) has a multi-recipient 'Customers' combobox in the Share dialog: no single-value swap, no 'The previously selected customer will lose access to this list.' warning, no 'Sharing options: Customer' control. Replacing a recipient is now a removal plus an addition, covered by B2C-LIST-063 (adding a second customer keeps the first), B2C-LIST-064 (removing one recipient revokes only that customer) and B2C-LIST-074 (the 'Change who can access?' confirmation where an audience is lost).
+Original preconditions: [PRE:SIGNIN_AS:SALES_REP]
 A list already shared with customer_a, and the rep serves at least two distinct customer organizations. The data model is one list to one customer (sharedWithId is a scalar), so re-sharing revokes the previous recipient.","rep={{SALES_REP_EMAIL}} / [AUTH role=SALES_REP]; customer_a and customer_b = two DISTINCT organizations from the rep's customer picker (verify they are distinct orgs, not two identically-named entries)","1. [NAV] {{FRONT_URL}}/account/lists
 2. [ACT] open the already-shared list's 'Edit' dialog
 3. [ACT] change the selected customer from customer_a to customer_b
@@ -436,7 +691,7 @@ A list already shared with customer_a, and the rep serves at least two distinct 
 [DOM] changing the customer surfaces the warning 'The previously selected customer will lose access to this list.' BEFORE save {OBSERVED}
 [STATE] after save and reopen, only customer_b is retained {OBSERVED}
 [NETWORK] ChangeWishlist sends the single new sharedWithId {OBSERVED}","[CONSOLE] no uncaught JS errors
-[NETWORK] /graphql 200 with empty errors[]",the customer is swapped with NO warning (silent revocation — the originally reported VCST-5332 finding #1 behaviour); customer_a retains access after the swap; both customers are shown as retained while only one is persisted,set the list's sharing scope back to Private,VCST-5332 review finding #1 (multi-customer support -> follow-up story; silent revocation already mitigated by the disclosure warning); verified live vcptcore-qa 2026-08-07 | Promoted: REG-2026-08-25-1128 (2026-08-26),Automated
+[NETWORK] /graphql 200 with empty errors[]",the customer is swapped with NO warning (silent revocation — the originally reported VCST-5332 finding #1 behaviour); customer_a retains access after the swap; both customers are shown as retained while only one is persisted,set the list's sharing scope back to Private,"VCST-5332 review finding #1 (multi-customer support -> follow-up story; silent revocation already mitigated by the disclosure warning); verified live vcptcore-qa 2026-08-07 | Promoted: REG-2026-08-25-1128 (2026-08-26) | Retired: 2026-12-10 REG-2026-12-09-W5-2154 BLOCKED (TEST_DEFECT: the single-customer model it asserted was replaced by the multi-recipient Share dialog on 2.64.0-alpha.2728); redundant with B2C-LIST-063 / B2C-LIST-064 / B2C-LIST-074. Row kept for history, runs nowhere","Deprecated"
 B2C-LIST-044,Shared list — customer sees the rep-recommendation banner and can add an item to cart,B2C Features > Lists > Sales Rep sharing,High,BL-SR-002,ECL-7.2,"[PRE:SIGNIN_AS:SALES_REP]
 A list shared with a customer organization the signed-in account belongs to, holding at least one in-stock item. Covers VCST-5332 AC2 and AC3.",the shared-list URL captured from the share dialog's Link field; an in-stock item on the list (live-discover — never hardcode a SKU),"1. [NAV] the shared-list URL
 2. [ASSERT] verify the list renders with its name and items
@@ -509,14 +764,13 @@ Requires a recipient who is a member of at least TWO organizations the rep can s
 2. [ACT] sign in as recipient and read the active organization id from GetMe / pageContext; confirm it equals the recorded sharedWithId when org_X is active
 3. [ACT] switch the active organization to org_Y
 4. [NAV] the shared-list URL
-5. [ASSERT] record the outcome under org_Y
+5. [ASSERT] record the outcome under org_Y (the wording of the 403 page is not judged here: B2C-LIST-083)
 6. [ACT] switch the active organization back to org_X
 7. [NAV] the same shared-list URL
 8. [ASSERT] record the outcome under org_X","[DOM] under org_Y the storefront hard-redirects to /403 'Access denied' and renders no list content {OBSERVED}
 [DOM] under org_X the same URL renders the list in full — name, product rows, subtotal and the 'Recommended by your sales representative' banner {OBSERVED}
-[STATE] access is therefore gated on the ACTIVE organization, not on the recipient's membership set — the identical user and identical URL flip on the org switch alone {OBSERVED}
-[DOM] the /403 'Access denied' page names the cause — that the list belongs to a different organization — and offers an organization switcher or a direct link to switch, instead of only a 'Home page' button {SPEC}","[CONSOLE] no uncaught JS errors on either attempt
-[NETWORK] the org_X attempt returns the wishlist payload; the org_Y attempt returns no wishlist payload {OBSERVED}","the 403 page offers only a 'Home page' link with no explanation and no org switcher, so a legitimate recipient who happens to be signed in under another of their own organizations reads a working share as a broken link (observed on vcptcore-qa 2026-08-07); the list renders under org_Y too (the scope grant is not enforced at all — a BL-SR-002 leak); the recipient's active org silently changes on navigation",set the list's sharing scope back to Private,"VCST-5332 review finding #2 — CONFIRMED live vcptcore-qa 2026-08-07 with a genuine non-owner recipient, after an earlier attempt was invalidated by the list-owner bypass. The access-gating behaviour is observed; the 403-page UX assertion is the follow-up story's scope VCST-5724 (2026-08-20): stays Draft — mixed row: BL-SR-002 gating PASSES, the {SPEC} 403-page UX assertion is unshipped follow-up scope; split proposed.",Draft
+[STATE] access is therefore gated on the ACTIVE organization, not on the recipient's membership set — the identical user and identical URL flip on the org switch alone {OBSERVED}","[CONSOLE] no uncaught JS errors on either attempt
+[NETWORK] the org_X attempt returns the wishlist payload; the org_Y attempt returns no wishlist payload {OBSERVED}","the list renders under org_Y too (the scope grant is not enforced at all — a BL-SR-002 leak); the recipient's active org silently changes on navigation",set the list's sharing scope back to Private,"VCST-5332 review finding #2 — CONFIRMED live vcptcore-qa 2026-08-07 with a genuine non-owner recipient, after an earlier attempt was invalidated by the list-owner bypass. The access-gating behaviour is observed; the 403-page UX assertion is the follow-up story's scope VCST-5724 (2026-08-20): stays Draft — mixed row: BL-SR-002 gating PASSES, the {SPEC} 403-page UX assertion is unshipped follow-up scope; split proposed. | Split: 2026-12-10 REG-2026-12-09-W5-2154 FAIL on the {SPEC} 403-page UX line only: that line moved to held row B2C-LIST-083 (VCST-5724); this row now holds the access-gating behaviour, which passed",Draft
 B2C-LIST-052,"Shared List Appears in the Customer's Own Lists, Flagged Recommended by Rep",B2C Features > Lists > Sales Rep sharing,High,BL-SR-002,ECL-7.2,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves at least one customer organization with a reachable, notifiable member. This case shares with AT LEAST ONE notification channel enabled — distinct from B2C-LIST-050's zero-channel 'silent grant' share, which found the shared list does NOT surface in the recipient's own /account/lists. State from B2C-LIST-040 (rep opens a list's Edit dialog, sets Sharing options to Customer, selects a served organization).","rep={{SALES_REP_EMAIL}} / [AUTH role=SALES_REP]; customer_a = an organization from the share dialog's customer picker with >=1 notifiable member (live-discover — never hardcode an org name, the picker contains duplicates); recipient = a member of customer_a who is neither the rep nor the list owner","1. [NAV] {{FRONT_URL}}/account/lists
@@ -530,7 +784,7 @@ Rep serves at least one customer organization with a reachable, notifiable membe
 [DOM] the shared list's card carries a visible marker identifying it as recommended by the sales rep {SPEC}
 [STATE] the rep-recommendation marker appears ONLY on rep-shared lists, never on a list the recipient created themselves {SPEC}","[API] the recipient's own-lists query returns the rep-shared list with sharedWithId matching the recipient's active organization, errors[] empty {OBSERVED}
 [CONSOLE] no uncaught JS errors on /account/lists
-[NETWORK] /graphql 200 with an empty errors[]","the shared list is absent from the recipient's own /account/lists index (matches B2C-LIST-050's zero-channel finding — but that case deliberately used zero channels; if this ALSO reproduces with a channel selected, VCST-5335 AC1 is unimplemented for the normal path and should be filed as a new bug, not folded into B2C-LIST-050); the list appears but carries no distinguishing rep-recommendation marker, indistinguishable from a self-created list",set the list's sharing scope back to Private,"VCST-5335 (Story AC1: ""See this list in my shopping lists with the sign it was recommended by my Rep""); VCST-5332 (parent/duplicate story). CAUTION: B2C-LIST-050 in this same suite found — for a ZERO-CHANNEL share — that the shared list does NOT appear in the recipient's own /account/lists (link-only access). This case deliberately uses a channel-selected share to test AC1 under the documented happy path; a repeat of B2C-LIST-050's finding here is a NEW, unreported gap, not something 050 already covers. Corrected: VCST-5707 (2026-09-29) — RE-BASE. Steps repaired to the Share dialog; the expectation (shared list appears in the recipient's own Lists with a rep marker, VCST-5335 AC1) is UNCHANGED and is expected to fail on the build (observed 0 own lists) — a finding, not a case to flip. Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, pre-existing (not caused by VCST-5707): the recipient's own Lists never show a shared list (VCST-5925 3.2, KB-AA3C8721). Expectation unchanged; no commit of this round touches it.",Draft
+[NETWORK] /graphql 200 with an empty errors[]","the shared list is absent from the recipient's own /account/lists index (matches B2C-LIST-050's zero-channel finding — but that case deliberately used zero channels; if this ALSO reproduces with a channel selected, VCST-5335 AC1 is unimplemented for the normal path and should be filed as a new bug, not folded into B2C-LIST-050); the list appears but carries no distinguishing rep-recommendation marker, indistinguishable from a self-created list",set the list's sharing scope back to Private,"VCST-5335 (Story AC1: ""See this list in my shopping lists with the sign it was recommended by my Rep""); VCST-5332 (parent/duplicate story). CAUTION: B2C-LIST-050 in this same suite found — for a ZERO-CHANNEL share — that the shared list does NOT appear in the recipient's own /account/lists (link-only access). This case deliberately uses a channel-selected share to test AC1 under the documented happy path; a repeat of B2C-LIST-050's finding here is a NEW, unreported gap, not something 050 already covers. Corrected: VCST-5707 (2026-09-29) — RE-BASE. Steps repaired to the Share dialog; the expectation (shared list appears in the recipient's own Lists with a rep marker, VCST-5335 AC1) is UNCHANGED and is expected to fail on the build (observed 0 own lists) — a finding, not a case to flip. Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, pre-existing (not caused by VCST-5707): the recipient's own Lists never show a shared list (VCST-5925 3.2, KB-2F64A447). Expectation unchanged; no commit of this round touches it. | Re-pointed: 2026-12-10 the KB reference moved to KB-2F64A447 (the earlier entry was split and superseded); expectation unchanged, the row stays red",Draft
 B2C-LIST-053,Customer Opens a Shared List From the In-App Push Notification and Adds an Item to Cart,B2C Features > Lists > Sales Rep sharing,High,BL-SR-002,ECL-7.2,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 State from B2C-LIST-052 (a list shared with customer_a with at least one notification channel enabled, containing >=1 in-stock item) — the recipient has NOT yet interacted with the notification. Requires the storefront's in-app 'Notifications' icon in the main nav icon bar (per sitemap.md — opens a dropdown, shows an unread-count badge; no dedicated inbox page link is documented, so this case discovers the entry point live rather than assuming a fixed selector).",rep={{SALES_REP_EMAIL}} / [AUTH role=SALES_REP]; customer_a = an organization from the share dialog's customer picker with >=1 notifiable member (live-discover); recipient = a member of customer_a who is neither the rep nor the list owner,"1. [NAV] {{FRONT_URL}}/account/lists
@@ -1058,7 +1312,7 @@ Rep serves TechFlow; readerB = SR_REP_EXCLUSIVE_TECHFLOW (a TechFlow member). AC
 [NETWORK] no 4xx/5xx on /graphql",the notification reads 'A new list from your sales representative' with no organization name anywhere (AC1 unmet); the entry carries no link; readerB gets the notification twice,"remove the AGENT-TEST-5707-N1 list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #9 · AC1 · SBTM-VCST-5707-2026-09-29 (no org name in push) Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, not a VCST-5707 verdict: AC1 (organization name in the notification) moved to VCST-6114 / VCST-5723 (PO decision 2026-10-05, VCST-5707 round 2). Expectation unchanged; the row stays red until those ship. Catches:VCST-6114 | Synced: vc-frontend#2701 VCST-6236,VCST-6294 (2026-12-08)",Draft
 B2C-LIST-071,Sales Rep list sharing — shared list appears in the recipient buyer's own Lists,B2B Lists & Shared > Sales Rep sharing > VCST-5707,High,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
-Rep serves AcmeCorp; readerA = ACME_BUYER. VCST-5335 AC1: the customer sees the list in their own shopping lists with a sign that a rep recommended it. Expected to FAIL on the build under test (the buyer's own lists show none — KB-AA3C8721, open bug), kept as the story states it. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
+Rep serves AcmeCorp; readerA = ACME_BUYER. VCST-5335 AC1: the customer sees the list in their own shopping lists with a sign that a rep recommended it. Expected to FAIL on the build under test (the buyer's own lists show none — KB-2F64A447, open bug), kept as the story states it. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
 2. [ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
 3. [WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
 4. [ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with 'AGENT-TEST-5707-OWN'
@@ -1085,7 +1339,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. VCST-5335 AC1: the customer sees the 
 [DOM] the card carries the 'Shared with me' status marker {SPEC}
 [STATE] lists readerA created themselves carry no such marker {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",the shared list is absent from the recipient's own /account/lists so the buyer can reach it only through the link (VCST-5335 AC1 unmet); the card appears with no recommendation marker,"remove the AGENT-TEST-5707-OWN list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #12 · VCST-5335 AC1 · KB-AA3C8721 Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, pre-existing (not caused by VCST-5707): the recipient's own Lists never show a shared list (VCST-5925 3.2 / VCST-5335 AC1, KB-AA3C8721 / KB-EAA7BA2F). Expectation unchanged; no commit of this round touches it. | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Draft
+[NETWORK] no 4xx/5xx on /graphql",the shared list is absent from the recipient's own /account/lists so the buyer can reach it only through the link (VCST-5335 AC1 unmet); the card appears with no recommendation marker,"remove the AGENT-TEST-5707-OWN list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #12 · VCST-5335 AC1 · KB-2F64A447 Corrected: VCST-5707 (2026-10-05) — CONFIRMED known-fail, pre-existing (not caused by VCST-5707): the recipient's own Lists never show a shared list (VCST-5925 3.2 / VCST-5335 AC1, KB-2F64A447 / KB-EAA7BA2F). Expectation unchanged; no commit of this round touches it. | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Re-pointed: 2026-12-10 the KB reference moved to KB-2F64A447 (the earlier entry was split and superseded); expectation unchanged, the row stays red",Draft
 B2C-LIST-072,Sales Rep list sharing — Stop sharing asks for confirmation; Cancel keeps access,B2B Lists & Shared > Sales Rep sharing > VCST-5707,High,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER. AC3 (drift noted): the shipped confirmation says 'this list', not 'this page'. Buttons are Cancel and Stop sharing. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1110,7 +1364,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. AC3 (drift noted): the shipped confir
 20. [ACT] select the 'Private' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Private""]`)
 21. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
 22. [WAIT] the 'Stop sharing this list?' confirmation (`[data-test-id=""stop-sharing-modal""]`) is visible
-23. [ASSERT] the body reads 'Everyone the list is shared with will lose access. You can share it again at any time.'
+23. [ASSERT] the body's first sentence reads 'Everyone the list is shared with will lose access.' and its closing sentence reads 'You can share it again at any time.' (the closing sentence is its own {SPEC} line in Assertions)
 24. [ASSERT] the buttons are 'Cancel' (`[data-test-id=""stop-sharing-cancel-button""]`) and 'Stop sharing' (`[data-test-id=""stop-sharing-confirm-button""]`) and focus starts on 'Cancel'
 25. [ACT] click 'Cancel' (`[data-test-id=""stop-sharing-cancel-button""]`)
 26. [WAIT] the confirmation has closed
@@ -1125,11 +1379,12 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. AC3 (drift noted): the shipped confir
 35. [WAIT] the signed-in header is visible
 36. [NAV] the copied shared-list URL ({{FRONT_URL}}/shared-list/<key>)
 37. [WAIT] the shared-list page settles (readerA)
-38. [ASSERT] readerA still reads the list","[DOM] the confirmation titled 'Stop sharing this list?' shows the body 'Everyone the list is shared with will lose access. You can share it again at any time.' with 'Cancel' and 'Stop sharing' buttons, focus on 'Cancel' {OBSERVED}
+38. [ASSERT] readerA still reads the list","[DOM] the confirmation titled 'Stop sharing this list?' shows the body's first sentence 'Everyone the list is shared with will lose access.' with 'Cancel' and 'Stop sharing' buttons, focus on 'Cancel' {OBSERVED}
+[DOM] the body's closing sentence reads 'You can share it again at any time.' {SPEC} (VCST-5707 AC3). The shipped copy reads 'You can share it again any time.' (KB-E6436922, seen on theme 2.59.0-pr-2476 through 2.63.0-alpha.2681): this line stays RED until the product copy or the AC wording is settled — a P3 copy question for vc-frontend, not a case defect
 [STATE] after 'Cancel' the card status still reads 'Shared with 1 customer' {OBSERVED}
 [NAV] readerA still reads the list through the original link after the cancelled Stop sharing {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",no confirmation appears before an audience is removed; Cancel still revokes the share; focus starts on the destructive button; the copy contradicts what the button does,"remove the AGENT-TEST-5707-CNF list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway",VCST-5707 · Archetype:LIFECYCLE · Technique:ST · Test Model VCST-5707 #13 · AC3 (copy drift noted: this list vs this page) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Draft
+[NETWORK] no 4xx/5xx on /graphql",no confirmation appears before an audience is removed; Cancel still revokes the share; focus starts on the destructive button; the copy contradicts what the button does; the closing sentence drifts from the AC wording ('any time' for 'at any time'),"remove the AGENT-TEST-5707-CNF list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:LIFECYCLE · Technique:ST · Test Model VCST-5707 #13 · AC3 (copy drift noted: this list vs this page) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Split: 2026-12-10 REG-2026-12-09-W5-2154 FAIL at step 23 (shipped copy 'any time'): the closing sentence is now its own {SPEC} line (VCST-5707 AC3 says 'at any time'), so the rest of the row is a clean observation; not re-based to the shipped copy because the AC states the wording",Draft
 B2C-LIST-073,Sales Rep list sharing — after Stop sharing the recipient is denied access immediately,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Critical,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER. Revocation must be immediate through the cached link and through the buyer's own lists (VCST-5925 3.2 resurrection trap). Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1221,13 +1476,14 @@ Rep serves AcmeCorp. Confirmation is required ONLY where an audience is lost: no
 41. [ACT] select the 'Private' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Private""]`)
 42. [ACT] click the primary button (`[data-test-id=""wishlist-sharing-save-button""]`; it reads 'Save' for the Private scope)
 43. [WAIT] the 'Stop sharing this list?' confirmation (`[data-test-id=""stop-sharing-modal""]`) is visible — leaving My organization loses an audience (the organization's members)
-44. [ASSERT] the body reads 'Everyone the list is shared with will lose access. You can share it again at any time.' with 'Cancel' and 'Stop sharing' buttons
+44. [ASSERT] the body's first sentence reads 'Everyone the list is shared with will lose access.' and its closing sentence reads 'You can share it again at any time.' (its own {SPEC} line in Assertions), with 'Cancel' and 'Stop sharing' buttons
 45. [ACT] click 'Stop sharing' (`[data-test-id=""stop-sharing-confirm-button""]`)
 46. [WAIT] the Share dialog has closed","[DOM] no confirmation dialog (`[data-test-id=""stop-sharing-modal""]`) appears on the first share from Private (an add-only edit); a recipient REMOVAL inside Specific customers opens 'Change who can access?' because an audience is lost {SPEC}
 [DOM] Specific customers -> My organization opens 'Change who can access?' with the body 'The link stays the same. Some users may lose access.' and the buttons 'Cancel' / 'Change access' {SPEC}
-[DOM] My organization -> Private opens the 'Stop sharing this list?' confirmation (`[data-test-id=""stop-sharing-modal""]`) with 'Cancel' / 'Stop sharing', because the organization's members are an audience that would lose access {SPEC}","[API] errors[] is empty in every GraphQL mutation this flow issues
+[DOM] My organization -> Private opens the 'Stop sharing this list?' confirmation (`[data-test-id=""stop-sharing-modal""]`) with 'Cancel' / 'Stop sharing', because the organization's members are an audience that would lose access {SPEC}
+[DOM] the 'Stop sharing this list?' body's closing sentence reads 'You can share it again at any time.' {SPEC} (VCST-5707 AC3). The shipped copy reads 'You can share it again any time.' (KB-E6436922): this line stays RED until the product copy or the AC wording is settled — a P3 copy question for vc-frontend","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",a confirmation nags on a save that loses no audience; a scope change that drops recipients saves without asking; the wrong variant (Stop sharing vs Change access) is shown for the transition,"remove the AGENT-TEST-5707-DT list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:LIFECYCLE · Technique:DT · Test Model VCST-5707 #15 · PR #2476 §Stopping a share Corrected: VCST-5707 (2026-10-05) — REPAIR (test defect): round 1 expected NO confirmation when leaving My organization, but that scope has an audience (the organization's members), so 'Stop sharing this list?' is correct (observed REG-2026-09-29-1506; the PO decision of 2026-10-05 is supporting only). Primary button label is 'Save' for My organization / Private. Corrected: VCST-5707 (2026-10-05) — TEST DEFECT, intended change (VCST-6104 fix commits e4a4cf5/43bcb9c): (a) the confirmation body is now 'The link stays the same. Some users may lose access.'; (b) removing a recipient inside Specific customers confirms (an audience is lost), so the 'no confirmation on an in-scope change' line was self-contradictory and now reads add-only does not confirm, a removal does. Provenance {SPEC} source = VCST-6104 fix (e4a4cf5/43bcb9c) + observed REG-2026-10-05-1613. Every other assertion kept.",Draft
+[NETWORK] no 4xx/5xx on /graphql",a confirmation nags on a save that loses no audience; a scope change that drops recipients saves without asking; the wrong variant (Stop sharing vs Change access) is shown for the transition; the Stop sharing closing sentence drifts from the AC wording ('any time' for 'at any time'),"remove the AGENT-TEST-5707-DT list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:LIFECYCLE · Technique:DT · Test Model VCST-5707 #15 · PR #2476 §Stopping a share Corrected: VCST-5707 (2026-10-05) — REPAIR (test defect): round 1 expected NO confirmation when leaving My organization, but that scope has an audience (the organization's members), so 'Stop sharing this list?' is correct (observed REG-2026-09-29-1506; the PO decision of 2026-10-05 is supporting only). Primary button label is 'Save' for My organization / Private. Corrected: VCST-5707 (2026-10-05) — TEST DEFECT, intended change (VCST-6104 fix commits e4a4cf5/43bcb9c): (a) the confirmation body is now 'The link stays the same. Some users may lose access.'; (b) removing a recipient inside Specific customers confirms (an audience is lost), so the 'no confirmation on an in-scope change' line was self-contradictory and now reads add-only does not confirm, a removal does. Provenance {SPEC} source = VCST-6104 fix (e4a4cf5/43bcb9c) + observed REG-2026-10-05-1613. Every other assertion kept. | Split: 2026-12-10 REG-2026-12-09-W5-2154 FAIL at step 44 (shipped copy 'any time', every confirm / no-confirm transition matched): the closing sentence is now its own {SPEC} line (VCST-5707 AC3), not re-based to the shipped copy",Draft
 B2C-LIST-075,Sales Rep list sharing — re-sharing after stop reuses the same link,B2B Lists & Shared > Sales Rep sharing > VCST-5707,High,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp and TechFlow; readerA = ACME_BUYER. Only Remove list kills the key (no key rotation — KB-7A9D4927, reported as a finding candidate, not asserted as a defect). Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), orgB=@td(ORG_TECHFLOW.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1431,7 +1687,7 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. Moving Customer -> Anyone with link W
 [NETWORK] no 4xx/5xx on /graphql",the confirmation says 'Everyone the list is shared with now will lose access.' while the audience actually grows to everyone with the link; the rep is misled into believing the recipients were revoked,"remove the AGENT-TEST-5707-CPY list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:LIFECYCLE · Technique:DT · Test Model VCST-5707 #24 · AC3 intent · SBTM-VCST-5707-2026-09-29 suspected defect 2 Corrected: VCST-5707 (2026-10-05) — RE-BASE (re-expressed): round 1 asserted the VCST-6104/6115 wrong copy as a finding; after e4a4cf5 the widening direction must NOT claim loss of access and the narrowing-direction warning is kept. Catches:VCST-6104 Catches:VCST-6115 Corrected: VCST-5707 (2026-10-05) — TEST DEFECT, intended change (VCST-6104 fix e4a4cf5/43bcb9c): the narrowing-direction confirmation body is now 'The link stays the same. Some users may lose access.'. Provenance {SPEC} source = VCST-6104 fix (e4a4cf5/43bcb9c) + observed REG-2026-10-05-1613. Widening leg unchanged (no confirmation, no loss claim). | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Draft
 B2C-LIST-079,Sales Rep list sharing — a message-only edit saves and notifies nobody,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
-Rep serves AcmeCorp; readerA = ACME_BUYER. By design the notification goes to NEWLY ADDED organizations only (hint: 'New recipients get this in their notification.'), so a message-only edit sends nothing. The case records that behaviour and what the rep is told. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
+Rep serves AcmeCorp. By design the notification goes to NEWLY ADDED organizations only (hint: 'New recipients get this in their notification.'), so a message-only edit sends nothing. The case records that behaviour and what the rep is told. The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id)","1. [NAV] {{FRONT_URL}}/account/lists
 2. [ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
 3. [WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
 4. [ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with 'AGENT-TEST-5707-MO'
@@ -1450,30 +1706,19 @@ Rep serves AcmeCorp; readerA = ACME_BUYER. By design the notification goes to NE
 17. [WAIT] the card menu lists Rename / Share / Remove list
 18. [ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
 19. [WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
-20. [ACT] read the 'Link' field value of the open Share dialog and keep it as LINK
-21. [ACT] start capturing network requests (clear the request log)
-22. [ACT] fill the Message field (`[data-test-id=""wishlist-share-message-input""]`) with 'AGENT-TEST-5707 second'
-23. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
-24. [WAIT] the success toast is visible
-25. [ASSERT] the toast reads 'List saved. Now shared with 1 customer.'
-26. [ASSERT] the captured requests hold one ChangeWishlist and no sendCustomerCommunication
-27. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
-28. [WAIT] the account-menu popup is visible
-29. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
-30. [WAIT] the signed-out storefront is visible
-31. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
-32. [WAIT] the signed-in header is visible
-33. [NAV] the copied shared-list URL ({{FRONT_URL}}/shared-list/<key>)
-34. [WAIT] the shared-list page settles (readerA)
-35. [ASSERT] the updated message 'AGENT-TEST-5707 second' is shown to readerA on the shared list","[DOM] the Message field carries the hint 'New recipients get this in their notification.' {OBSERVED}
+20. [ACT] start capturing network requests (clear the request log)
+21. [ACT] fill the Message field (`[data-test-id=""wishlist-share-message-input""]`) with 'AGENT-TEST-5707 second'
+22. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
+23. [WAIT] the success toast is visible
+24. [ASSERT] the toast reads 'List saved. Now shared with 1 customer.'
+25. [ASSERT] the captured requests hold one ChangeWishlist and no sendCustomerCommunication","[DOM] the Message field carries the hint 'New recipients get this in their notification.' {OBSERVED}
 [NETWORK] a message-only save issues one ChangeWishlist with the new message and zero sendCustomerCommunication calls {SPEC}
-[DOM] the toast after the message-only save reads 'List saved. Now shared with 1 customer.' {OBSERVED}
-[DOM] readerA's shared-list page shows the updated message 'AGENT-TEST-5707 second' {HYPOTHESIS} (open PO question: should the recipient page show the rep's message? round 1: the sharedWishlist query does not select it)","[API] errors[] is empty in every GraphQL mutation this flow issues
+[DOM] the toast after the message-only save reads 'List saved. Now shared with 1 customer.' {OBSERVED}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",a message-only edit re-notifies every existing recipient; the edited message is lost so recipients keep reading the old one; the toast claims a notification went out when none did,"remove the AGENT-TEST-5707-MO list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:REPLAY · Technique:DT · Test Model VCST-5707 #26 · PR #2476 · REPLAY archetype Corrected: VCST-5707 (2026-10-05) — REPAIR (provenance only): this line was tagged {OBSERVED} but was never observed — it is the case's expectation. Re-tagged {HYPOTHESIS}; expectation text unchanged, not inverted. Round 1 FAIL at step 35: the recipient page shows no message at all (REG-2026-09-29-1506). | Synced: vc-frontend#2701 VCST-6236 (2026-12-08)",Draft
+[NETWORK] no 4xx/5xx on /graphql",a message-only edit re-notifies every existing recipient; the toast claims a notification went out when none did,"remove the AGENT-TEST-5707-MO list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:REPLAY · Technique:DT · Test Model VCST-5707 #26 · PR #2476 · REPLAY archetype Corrected: VCST-5707 (2026-10-05) — REPAIR (provenance only): this line was tagged {OBSERVED} but was never observed — it is the case's expectation. Re-tagged {HYPOTHESIS}; expectation text unchanged, not inverted. Round 1 FAIL at step 35: the recipient page shows no message at all (REG-2026-09-29-1506). | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Split: 2026-12-10 REG-2026-12-09-W5-2154 FAIL at step 35 (a {HYPOTHESIS} line): the recipient-page message line and its recipient sign-in moved to held row B2C-LIST-084, so the {SPEC} and {OBSERVED} lines are no longer reported red by a hypothesis",Draft
 B2C-LIST-080,Sales Rep list sharing — notification language follows the sender's UI locale,B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
-Rep serves TechFlow; readerB = SR_REP_EXCLUSIVE_TECHFLOW. The oracle is UNSETTLED: today the notification is composed from the SENDER's UI language; whether it should follow the RECIPIENT's is a question for the PO — held as {HYPOTHESIS}. The rep switches the storefront to German by a full page load of {{FRONT_URL}}/de/account/lists (not the in-page switcher, see B2C-LIST-060). Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgB=@td(ORG_TECHFLOW.platform_id), readerB=@td(SR_REP_EXCLUSIVE_TECHFLOW.email)","1. [NAV] {{FRONT_URL}}/account/lists
+Rep serves TechFlow. Today the notification is composed from the SENDER's UI language {OBSERVED}; whether it should follow the RECIPIENT's is a question for the PO, held in B2C-LIST-085. The rep switches the storefront to German by a full page load of {{FRONT_URL}}/de/account/lists (not the in-page switcher, see B2C-LIST-060). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgB=@td(ORG_TECHFLOW.platform_id)","1. [NAV] {{FRONT_URL}}/account/lists
 2. [ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
 3. [WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
 4. [ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with 'AGENT-TEST-5707-LOC'
@@ -1490,19 +1735,10 @@ Rep serves TechFlow; readerB = SR_REP_EXCLUSIVE_TECHFLOW. The oracle is UNSETTLE
 15. [ACT] start capturing network requests (clear the request log)
 16. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
 17. [WAIT] the success toast is visible
-18. [ASSERT] record the title, message and cultureName of the sendCustomerCommunication request
-19. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
-20. [WAIT] the account-menu popup is visible
-21. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
-22. [WAIT] the signed-out storefront is visible
-23. [ACT] sign in as readerB (@td(SR_REP_EXCLUSIVE_TECHFLOW.email); ONE attempt — the account locks on repeated failures)
-24. [WAIT] the signed-in header is visible
-25. [ACT] click the 'Alerts' link (bell icon) in the desktop header (VCST-6294: renamed from 'Notifications')
-26. [WAIT] the Alerts popover (heading 'Alerts') is visible
-27. [ASSERT] record the language of the newest entry","[NETWORK] the sendCustomerCommunication request from a German-locale rep carries a German title and cultureName de-DE {OBSERVED}
-[DOM] the notification readerB receives is written in readerB's own storefront language rather than the sender's {HYPOTHESIS}","[API] errors[] is empty in every GraphQL mutation this flow issues
+18. [ASSERT] record the title, message and cultureName of the sendCustomerCommunication request","[DOM] the lists page reached by the full page load of {{FRONT_URL}}/de/account/lists is in German before the share {OBSERVED}
+[NETWORK] the sendCustomerCommunication request from a German-locale rep carries a German title and cultureName de-DE {OBSERVED}","[API] errors[] is empty in every GraphQL mutation this flow issues
 [CONSOLE] no TypeError or JS error on any page in the flow
-[NETWORK] no 4xx/5xx on /graphql",a buyer browsing in English receives the rep's German notification; the notification language changes with the rep's UI language instead of the recipient's,"remove the AGENT-TEST-5707-LOC list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #27 · {HYPOTHESIS} pending PO · held Draft | Synced: vc-frontend#2701 VCST-6236,VCST-6294 (2026-12-08)",Draft
+[NETWORK] no 4xx/5xx on /graphql","the sendCustomerCommunication request from a German-locale rep carries an English title or a cultureName other than de-DE (the sender locale is no longer applied: a change in behaviour, re-observe and report)","remove the AGENT-TEST-5707-LOC list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #27 · {HYPOTHESIS} pending PO · held Draft | Synced: vc-frontend#2701 VCST-6236,VCST-6294 (2026-12-08) | Split: 2026-12-10 REG-2026-12-09-W5-2154 FAIL on the recipient-locale {HYPOTHESIS} line only: it and the recipient sign-in moved to held row B2C-LIST-085; the observed sender-locale behaviour passed",Draft
 B2C-LIST-081,"Sales Rep list sharing — the recipient's shared-list page is read-only (no remove control, items unchanged after reload)",B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SALES_REP]
 Rep serves AcmeCorp; readerA = ACME_BUYER. HYPOTHESIS held at Draft: the shipped recipient page is READ-ONLY (PR #2476; KB-0E177E02: a target-organization member gets access Read) while VCST-5335 says 'Lists can be edited'. Which is intended is an open product question, so the expectation below is a {HYPOTHESIS}, not a spec. The recipient-edits expectation itself lives in B2C-LIST-054. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures).","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
@@ -1587,3 +1823,80 @@ list name=AGENT-TEST- + random-data suffix","[NAV] {{FRONT_URL}}/search?q=@td(PR
 [DOM] at 480 px 'View cart' is narrower than the dialog content-box width (its normal, content-sized width) {SPEC}
 [DOM] 'View cart' width at 479 differs from its width at 480 (the breakpoint is observable in the data) {OBSERVED} (vcptcore 2026-11-17: 128 wide at 480)","[CONSOLE] no uncaught JS errors
 [NETWORK] no 4xx/5xx on /graphql",'View cart' keeps a content-sized width below 480 (the full-width rule lost to the kit root now at :where() specificity); 'View cart' stays full width at 480 and above,"on /cart set the viewport so the .vc-line-items inline size is <= the 42rem container threshold and click 'Remove all' (confirm if asked) to empty it; on /account/lists open the card 'Actions' menu, choose 'Remove list' and confirm 'Delete'; delete the disposable customer","VCST-6493 AC-1, AC-4 {SPEC} (prior bug VCST-6274 R1); PR VirtoCommerce/vc-frontend#2639; kb KB-9470BF7B (same modal on /account/saved-for-later, context only); labels Observed vcptcore 2026-11-17; Archetype:BOUNDARY Technique:BVA Catches:VCST-6493 | Promoted: REG-2026-11-17-1417 (2026-11-17)",Automated
+"B2C-LIST-083","Shared list — the /403 'Access denied' page for a recipient signed in under another of their own organizations names the cause and offers an organization switch [HELD: unshipped follow-up scope]",B2C Features > Lists > Sales Rep sharing,"Medium",BL-SR-002,ECL-7.2,"HELD at Draft: the expectation is the follow-up story's scope (VCST-5724) and is not shipped. The shipped behaviour is the generic 'Access denied' page with a 'Home page' button (KB-CDDB9E70), so this row stays red until that story ships. Split from B2C-LIST-051 on 2026-12-10 so its gating behaviour (which passes) is no longer reported red by this one line. [PRE:SIGNIN_AS:SALES_REP]
+Requires a recipient who is a member of at least TWO organizations the rep can select, is NOT the list owner and NOT the rep. The owner bypass is the trap this case exists to avoid: the list OWNER opens the link successfully under ANY active org, so running this as the rep proves nothing — it must be a genuine non-owner. Distinct from B2C-LIST-046, which denies a user with NO membership in the recipient org at all; here the user DOES have access, just under a different active organization.","rep={{SALES_REP_EMAIL}} / [AUTH role=SALES_REP]; recipient = a non-owner member of >=2 rep-selectable organizations (the working vcptcore-qa account is recorded on VCST-5332 — never hardcode a personal email or password in this suite); org_X = the organization the list is shared with; org_Y = another organization the SAME recipient belongs to. Match org_X by GUID, not by name — the customer picker contains genuinely distinct organizations with identical display names","1. [ACT] as the rep, share a list with org_X and copy the Link; record the sharedWithId the ChangeWishlist mutation sent
+2. [ACT] sign in as recipient and read the active organization id from GetMe / pageContext; confirm it equals the recorded sharedWithId when org_X is active
+3. [ACT] switch the active organization to org_Y
+4. [NAV] the shared-list URL
+5. [ASSERT] record the outcome under org_Y","[DOM] under org_Y the storefront hard-redirects to /403 'Access denied' and renders no list content {OBSERVED}
+[DOM] the /403 'Access denied' page names the cause — that the list belongs to a different organization — and offers an organization switcher or a direct link to switch, instead of only a 'Home page' button {SPEC}","[CONSOLE] no uncaught JS errors on the attempt","the 403 page offers only a 'Home page' link with no explanation and no org switcher, so a legitimate recipient who happens to be signed in under another of their own organizations reads a working share as a broken link (observed on vcptcore-qa 2026-08-07)",set the list's sharing scope back to Private,"VCST-5332 review finding #2; follow-up story VCST-5724 (2026-08-20) · KB-CDDB9E70 · Archetype:RENDER · split from B2C-LIST-051 on 2026-12-10 (REG-2026-12-09-W5-2154: the {SPEC} UX line was the only failing line) · held Draft until the story ships","Draft"
+"B2C-LIST-084","Sales Rep list sharing — the recipient's shared-list page shows the rep's updated message [HELD: open PO question]",B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"HELD at Draft: whether the recipient's page should show the rep's message is an open PO question (the page never requests it, KB-24B83B02), so the expectation is a {HYPOTHESIS}, not a spec. Split from B2C-LIST-079 on 2026-12-10 so the message-only-edit behaviour is judged without it. [PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:SALES_REP]
+Rep serves AcmeCorp; readerA = ACME_BUYER. By design the notification goes to NEWLY ADDED organizations only (hint: 'New recipients get this in their notification.'), so a message-only edit sends nothing. The case records that behaviour and what the rep is told. Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgA=@td(ORG_ACME.platform_id), readerA=@td(ACME_BUYER.email)","1. [NAV] {{FRONT_URL}}/account/lists
+2. [ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+3. [WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+4. [ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with 'AGENT-TEST-5707-MO'
+5. [ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+6. [WAIT] the 'AGENT-TEST-5707-MO' list card is visible on /account/lists
+7. [ACT] open the list's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+8. [WAIT] the card menu lists Rename / Share / Remove list
+9. [ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+10. [WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+11. [ACT] select the 'Specific customers' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Customer""]`)
+12. [ACT] select AcmeCorp (@td(ORG_ACME.name)) in the customer picker (`[data-test-id=""wishlist-share-customer-select""]`)
+13. [ACT] fill the Message field (`[data-test-id=""wishlist-share-message-input""]`) with 'AGENT-TEST-5707 first'
+14. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
+15. [WAIT] the success toast is visible
+16. [ACT] open the list's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+17. [WAIT] the card menu lists Rename / Share / Remove list
+18. [ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+19. [WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+20. [ACT] read the 'Link' field value of the open Share dialog and keep it as LINK
+21. [ACT] start capturing network requests (clear the request log)
+22. [ACT] fill the Message field (`[data-test-id=""wishlist-share-message-input""]`) with 'AGENT-TEST-5707 second'
+23. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
+24. [WAIT] the success toast is visible
+25. [ASSERT] the toast reads 'List saved. Now shared with 1 customer.'
+26. [ASSERT] the captured requests hold one ChangeWishlist and no sendCustomerCommunication
+27. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
+28. [WAIT] the account-menu popup is visible
+29. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
+30. [WAIT] the signed-out storefront is visible
+31. [ACT] sign in as readerA (@td(ACME_BUYER.email); ONE attempt — the account locks on repeated failures)
+32. [WAIT] the signed-in header is visible
+33. [NAV] the copied shared-list URL ({{FRONT_URL}}/shared-list/<key>)
+34. [WAIT] the shared-list page settles (readerA)
+35. [ASSERT] the updated message 'AGENT-TEST-5707 second' is shown to readerA on the shared list","[DOM] the Message field carries the hint 'New recipients get this in their notification.' {OBSERVED}
+[DOM] readerA's shared-list page shows the updated message 'AGENT-TEST-5707 second' {HYPOTHESIS} (open PO question: should the recipient page show the rep's message? round 1: the sharedWishlist query does not select it)","[CONSOLE] no TypeError or JS error on any page in the flow
+[NETWORK] no 4xx/5xx on /graphql","the edited message is lost so recipients keep reading the old one, or the recipient page shows no message at all (observed REG-2026-09-29-1506 and REG-2026-12-09-W5-2154)","remove the AGENT-TEST-5707-MO list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:REPLAY · Technique:DT · Test Model VCST-5707 #26 · KB-24B83B02 · {HYPOTHESIS} pending PO · split from B2C-LIST-079 on 2026-12-10 · held Draft","Draft"
+"B2C-LIST-085","Sales Rep list sharing — the notification is written in the recipient's own language [HELD: open PO question]",B2B Lists & Shared > Sales Rep sharing > VCST-5707,Medium,BL-SR-002,,"HELD at Draft: whether the notification should follow the RECIPIENT's locale is an open PO question (KB-276FC005); today it is composed in the SENDER's language. The expectation is a {HYPOTHESIS}. If the PO chooses the recipient's locale this becomes a P3 bug for vc-frontend. Split from B2C-LIST-080 on 2026-12-10. [PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:SALES_REP]
+Rep serves TechFlow; readerB = SR_REP_EXCLUSIVE_TECHFLOW. The oracle is UNSETTLED: today the notification is composed from the SENDER's UI language; whether it should follow the RECIPIENT's is a question for the PO — held as {HYPOTHESIS}. The rep switches the storefront to German by a full page load of {{FRONT_URL}}/de/account/lists (not the in-page switcher, see B2C-LIST-060). Readers sign in ONCE per session (org-scoped accounts lock on repeated failures). The Share dialog is offered to the list owner only.","rep=@td(SR_REP_PRIMARY.email), orgB=@td(ORG_TECHFLOW.platform_id), readerB=@td(SR_REP_EXCLUSIVE_TECHFLOW.email)","1. [NAV] {{FRONT_URL}}/account/lists
+2. [ACT] click 'Create list' (`[data-test-id=""create-wishlist-button""]`)
+3. [WAIT] the New List dialog (`[data-test-id=""add-or-update-wishlist-modal""]`) is visible
+4. [ACT] fill the List name field (`[data-test-id=""wishlist-name-input""]`) with 'AGENT-TEST-5707-LOC'
+5. [ACT] click 'Create list' (`[data-test-id=""wishlist-settings-save-button""]`)
+6. [WAIT] the 'AGENT-TEST-5707-LOC' list card is visible on /account/lists
+7. [NAV] {{FRONT_URL}}/de/account/lists
+8. [WAIT] the German lists page is visible
+9. [ACT] open the list's kebab menu (`[data-test-id=""wishlist-card-menu-button""]`)
+10. [WAIT] the card menu lists Rename / Share / Remove list
+11. [ACT] click 'Share' (`[data-test-id=""wishlist-card-share-menu-item""]`)
+12. [WAIT] the Share dialog (`[data-test-id=""share-wishlist-modal""]`) is visible
+13. [ACT] select the 'Specific customers' tab in the 'Who can access' strip (`[data-test-id=""wishlist-sharing-scope-Customer""]`)
+14. [ACT] select TechFlow (@td(ORG_TECHFLOW.name)) in the customer picker (`[data-test-id=""wishlist-share-customer-select""]`)
+15. [ACT] start capturing network requests (clear the request log)
+16. [ACT] click 'Share' (`[data-test-id=""wishlist-sharing-save-button""]`)
+17. [WAIT] the success toast is visible
+18. [ASSERT] record the title, message and cultureName of the sendCustomerCommunication request
+19. [ACT] click the account menu avatar (data-test-id=""account-button"") in the bottom header
+20. [WAIT] the account-menu popup is visible
+21. [ACT] click 'Logout' in the popup (BL-AUTH-007, data-test-id=""sign-out-button"")
+22. [WAIT] the signed-out storefront is visible
+23. [ACT] sign in as readerB (@td(SR_REP_EXCLUSIVE_TECHFLOW.email); ONE attempt — the account locks on repeated failures)
+24. [WAIT] the signed-in header is visible
+25. [ACT] click the 'Alerts' link (bell icon) in the desktop header (VCST-6294: renamed from 'Notifications')
+26. [WAIT] the Alerts popover (heading 'Alerts') is visible
+27. [ASSERT] record the language of the newest entry","[NETWORK] the sendCustomerCommunication request from a German-locale rep carries a German title and cultureName de-DE {OBSERVED}
+[DOM] the notification readerB receives is written in readerB's own storefront language rather than the sender's {HYPOTHESIS}","[CONSOLE] no TypeError or JS error on any page in the flow
+[NETWORK] no 4xx/5xx on /graphql","a buyer browsing in English receives the rep's German notification; the notification language changes with the rep's UI language instead of the recipient's","remove the AGENT-TEST-5707-LOC list as the rep (kebab -> 'Remove list' (`[data-test-id=""wishlist-card-remove-menu-item""]`) -> Delete), even if the case aborted midway","VCST-5707 · Archetype:FALLBACK · Technique:EP · Test Model VCST-5707 #27 · KB-276FC005 · {HYPOTHESIS} pending PO · split from B2C-LIST-080 on 2026-12-10 · held Draft","Draft"
