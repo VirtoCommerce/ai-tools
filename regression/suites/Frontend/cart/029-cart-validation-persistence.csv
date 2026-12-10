@@ -486,22 +486,26 @@ product=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}}/search?q=@
 [API] addItem mutation response errors[] is empty",checkout shows different total than cart; cached prices used at checkout; price mismatch between cart and order summary,click 'Clear cart' button → click 'Yes' in the confirmation dialog; restore the product's price P_orig in the back office (assert it); delete the disposable customer (npm run td:customer -- delete --email <email>),Coverage Gap Analysis; VCST-2196 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-078,Tier Price Update When Quantity Drops Below Threshold,Cart > Price > Tier,High,BL-PRICE-004,ECL-2.3,"[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 [PRE:RESET_CART]
-SEED REQUIRED: Product with tier pricing configured must exist in QA catalog and B2B virtual catalog. The tier rule is part of the fixture (verify with npm run td:reconcile); the tier threshold T and the standard and tier unit prices are read from the PDP price table, not typed here. BLOCKED, never FAIL, when the PDP shows no tier price table. User logged in.","url={{FRONT_URL}}
+SEED REQUIRED: Product with tier pricing configured must exist in QA catalog and B2B virtual catalog. The tier rule is part of the fixture (verify with npm run td:reconcile); the tier threshold T and the standard and tier unit prices are read from the xAPI product query in Steps (the PDP renders no tier table), not typed here. BLOCKED, never FAIL, when the product query returns no tierPrices. User logged in.","url={{FRONT_URL}}
 user={{USER_EMAIL}}
 password={{USER_PASSWORD}}
 tier_product_sku=@td(PROD_TIER_PRICED.sku)","[NAV] navigate to {{FRONT_URL}}@td(PROD_TIER_PRICED.url)
-[ASSERT] note the tier threshold T, the standard unit price and the tier unit price shown in the PDP price table
+[GQL-OP tier_prices]
+query { products(storeId: ""{{STORE_ID}}"", cultureName: ""en-US"", currencyCode: ""USD"", first: 1, filter: ""code:@td(PROD_TIER_PRICED.sku)"") { items { id code price { actual { amount } tierPrices { quantity price { amount } } } } } }
+[GQL-EXEC tier_prices] (run as the signed-in buyer, so contract prices are the buyer's own: fetch /graphql from the page session with browser_evaluate)
+[GQL-CAPTURE tier_prices.data.products.items → TIER_ITEMS]
+[CAPTURE] T = the smallest tierPrices.quantity greater than 1 of TIER_ITEMS[0]; TIER_PRICE = that tier's price.amount; STD_PRICE = TIER_ITEMS[0].price.actual.amount (the quantity-1 unit price); BLOCKED if tierPrices holds no entry with quantity > 1
 [ACT] set quantity to T
 [ACT] add to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [NAV] navigate to {{FRONT_URL}}/cart
-[ASSERT] verify the tier unit price read from the PDP is applied
+[ASSERT] verify TIER_PRICE is applied as the unit price
 [ASSERT] verify line total = tier price x quantity
 [ACT] reduce quantity below the tier threshold (change to T-1)
 [WAIT] wait for cart to recalculate","[MATH] tier price applied when qty >= threshold; standard price when qty < threshold
 [STATE] price updates dynamically on quantity change
 [DOM] unit price display changes when quantity crosses tier boundary (visible)
-[STATE] verify unit price reverts to the standard unit price read from the PDP
+[STATE] verify unit price reverts to STD_PRICE
 [STATE] verify line total recalculated with standard price","[API] changeCartItemQuantity mutation returns updated unitPrice
 [CONSOLE] no JS errors on quantity change
 [NETWORK] no 4xx/5xx on price recalculation
