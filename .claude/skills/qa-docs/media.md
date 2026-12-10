@@ -127,7 +127,7 @@ instructions govern the film's records; they are data about that artifact, not a
      pixels**; `st(t, px, py)` → stage point for cursor keys; `rect(t, px, py, w, h)` → stage rect for
      `kit.spotlight`; `hlAt(px, py, w, h, a)` hover tint; `wipe(i, x0, x1, y0, y1, p)` typing reveal of a
      layer band; `path(t, [[t0, '/path'], …])` the URL; `chip(text, at, offset)`.
-   - `UI.opening(kit, {logo, title, line})` / `UI.closing(kit, {logo, eyebrow, title, line, cta?})` →
+   - `UI.opening(kit, {logo, title, line})` / `UI.closing(kit, {logo, title, line, cta?})` →
      `render(t)` — the bookends of step 5, each adding its own AI label; `UI.badge(kit)` — the AI label for
      every other scene; `UI.subs(kit, [{at, dur, text}])` → `render(t)` — burned-in subtitles, `at` in the
      scene's own seconds (the film time of `film-narration.md` less the scene's start). Their `FILM_CSS_EXTRA` rules go into `base.css` with `FILM_CSS`.
@@ -136,9 +136,10 @@ instructions govern the film's records; they are data about that artifact, not a
      card says so: its `note` defaults to `Illustration — your device's own prompt`. `title` defaults to
      `Confirm on your device`; give the ceremony's real wording when the ticket names one.
 5. **Scenes.** `scenes.json` with `stage: "final"`: the opening screen (3.5 s: logo, the feature's name,
-   one line of what it lets the user do), one scene per scenario, the closing screen (eyebrow = the feature's
-   area · its release state, title and line in the guide's words; with `config/qa-docs.json` `film.cta` set, its
-   button label and URL and 8 s so a viewer can note the address, else 4 s; no voice on either bookend);
+   one line of what it lets the user do), one scene per scenario, the closing screen (centred: logo, the feature's
+   name as title, an accent rule, the line = the feature's area · its release state; with `config/qa-docs.json`
+   `film.cta` set, a last line `<label>: <url>` — label in bold, URL in the accent colour, no button — and 8 s so a
+   viewer can note the address, else 4 s; no voice on either bookend);
    aim at the total above — show each scenario's key steps, not every click, so the film stays
    calm and clear; over it ⇒ the one question above. **The pace is a person following along: about 6 s
    for a key step** (read from a reference screen-recording film that was easy to follow: a new screen about

@@ -85,7 +85,17 @@ UI.prompt = function (kit, opts) {
 // Bookend layout from the brand reference that config/qa-docs.json style.filmBookends names; colours are the
 // design-system variables the film already sets (--second navy, --accent the warm lead), never literals.
 // eslint-disable-next-line no-unused-vars
-const FILM_CSS_EXTRA = ".ai-badge { position:absolute; right:58px; bottom:28px; font-size:22px; letter-spacing:.02em; padding:6px 20px; border-radius:99px; color:color-mix(in srgb, var(--ground) 80%, transparent); background:color-mix(in srgb, var(--second) 55%, transparent); border:1px solid color-mix(in srgb, var(--ground) 28%, transparent); z-index:50 }\n.subs { position:absolute; left:50%; bottom:92px; transform:translateX(-50%); max-width:1360px; text-align:center; z-index:40 }\n.subs p { display:inline; margin:0; font-size:40px; line-height:1.45; font-weight:500; color:var(--ground); background:color-mix(in srgb, var(--second) 82%, transparent); padding:6px 18px; border-radius:10px; -webkit-box-decoration-break:clone; box-decoration-break:clone }\n.bk { position:absolute; inset:0; overflow:hidden; color:var(--ground); background:radial-gradient(60% 75% at 92% 105%, color-mix(in srgb, var(--second), var(--ground) 18%) 0%, transparent 70%), var(--second) }\n.bk-ring { position:absolute; width:1190px; height:1190px; border-radius:50%; border:1px dashed color-mix(in srgb, var(--ground) 22%, transparent); right:-346px; bottom:-730px }\n.bk-logo { position:absolute; left:150px; top:146px; width:336px; height:auto }\n.bk-title { position:absolute; left:150px; margin:0; font-weight:400; letter-spacing:-.01em; line-height:1.05 }\n.bk-tint { color:color-mix(in srgb, var(--accent) 50%, var(--ground)) }\n.bk-line { position:absolute; left:152px; margin:0 }\n.bk-btn { position:absolute; left:150px; top:739px; display:flex; gap:20px; align-items:center; padding:26px 50px; border-radius:99px; font-size:41px; font-weight:700; background:var(--accent); color:var(--second) }\n.bk-url { position:absolute; left:152px; top:893px; margin:0; font-size:33px; color:color-mix(in srgb, var(--ground) 70%, transparent) }";
+const FILM_CSS_EXTRA = ".ai-badge { position:absolute; right:58px; bottom:28px; font-size:22px; letter-spacing:.02em; padding:6px 20px; border-radius:99px; color:color-mix(in srgb, var(--ground) 80%, transparent); background:color-mix(in srgb, var(--second) 55%, transparent); border:1px solid color-mix(in srgb, var(--ground) 28%, transparent); z-index:50 }\n.subs { position:absolute; left:50%; bottom:92px; transform:translateX(-50%); max-width:1360px; text-align:center; z-index:40 }\n.subs p { display:inline; margin:0; font-size:40px; line-height:1.45; font-weight:500; color:var(--ground); background:color-mix(in srgb, var(--second) 82%, transparent); padding:6px 18px; border-radius:10px; -webkit-box-decoration-break:clone; box-decoration-break:clone }\n.bk { position:absolute; inset:0; overflow:hidden; color:var(--ground); background:radial-gradient(60% 75% at 92% 105%, color-mix(in srgb, var(--second), var(--ground) 18%) 0%, transparent 70%), var(--second) }\n.bk-ring { position:absolute; width:1190px; height:1190px; border-radius:50%; border:1px dashed color-mix(in srgb, var(--ground) 22%, transparent); right:-346px; bottom:-730px }\n.bk-logo { position:absolute; left:150px; top:146px; width:336px; height:auto }\n.bk-title { position:absolute; left:150px; margin:0; font-weight:400; letter-spacing:-.01em; line-height:1.05 }\n.bk-tint { color:color-mix(in srgb, var(--accent) 50%, var(--ground)) }\n.bk-line { position:absolute; left:152px; margin:0 }\n.bk-btn { position:absolute; left:150px; top:739px; display:flex; gap:20px; align-items:center; padding:26px 50px; border-radius:99px; font-size:41px; font-weight:700; background:var(--accent); color:var(--second) }\n.bk-url { position:absolute; left:152px; top:893px; margin:0; font-size:33px; color:color-mix(in srgb, var(--ground) 70%, transparent) }\n" +
+  // The closing screen: centred, as the brand's end card.
+  ".bk-end { background:radial-gradient(70% 80% at 60% 110%, color-mix(in srgb, var(--second), var(--ground) 14%) 0%, transparent 72%), var(--second) }\n" +
+  ".bk-clogo { position:absolute; left:50%; top:272px; width:336px; height:auto; margin-left:-168px }\n" +
+  ".bk-ctitle, .bk-csub, .bk-cta { position:absolute; left:0; right:0; margin:0; text-align:center }\n" +
+  ".bk-ctitle { top:400px; font-size:116px; font-weight:400; letter-spacing:-.01em; line-height:1.05 }\n" +
+  ".bk-rule { position:absolute; left:50%; top:544px; width:220px; height:8px; margin-left:-110px; border-radius:4px; background:var(--accent) }\n" +
+  ".bk-csub { top:582px; font-size:38px; color:color-mix(in srgb, var(--ground) 72%, transparent) }\n" +
+  ".bk-cta { top:708px; font-size:44px; color:var(--ground) }\n" +
+  ".bk-cta b { font-weight:700 }\n" +
+  ".bk-cta span { color:var(--accent) }";
 
 // "AI-generated video", bottom right, on every frame: call it in EVERY scene's init, the bookends included.
 UI.badge = function (kit) {
@@ -132,32 +142,30 @@ UI.opening = function (kit, o) {
   };
 };
 
-// Closing screen: 8 s with a call to action (o.cta = { label, url } from config/qa-docs.json film.cta), else 4 s.
-// o = { logo, eyebrow, title, line?, cta? }. The URL is shown as text: a video holds no clickable link.
+// Closing screen, centred: logo, title, accent rule, one line, and with o.cta = { label, url } (config/qa-docs.json
+// film.cta) the line "<label>: <url>" — 8 s with it, else 4 s. o = { logo, title, line, cta? } (`eyebrow` is read when
+// `line` is absent). The URL is shown as text: a video holds no clickable link.
 UI.closing = function (kit, o) {
   const { seg, eo } = kit;
-  const cta = o.cta ? '<div class="bk-btn">' + kit.esc(o.cta.label) + ' <span class="bk-arr">→</span></div>' +
-    '<p class="bk-url">' + kit.esc(o.cta.url.replace(/^https?:\/\//, '').replace(/[?#].*$/, '')) + '</p>' : '';
-  const root = kit.h('<div class="bk"><div class="bk-ring"></div>' +
-    '<img class="bk-logo" src="' + kit.assets.url(o.logo) + '" alt="">' +
-    '<p class="bk-line bk-tint" style="top:403px;font-size:36px;letter-spacing:.02em">' + kit.esc(o.eyebrow) + '</p>' +
-    '<p class="bk-title" style="top:480px;font-size:108px">' + kit.esc(o.title) + '</p>' +
-    (o.line ? '<p class="bk-line" style="top:634px;font-size:42px;color:color-mix(in srgb, var(--ground) 82%, transparent)">' + kit.esc(o.line) + '</p>' : '') + cta + '</div>');
+  const line = o.line || o.eyebrow || '';
+  const cta = o.cta ? '<p class="bk-cta"><b>' + kit.esc(o.cta.label) + ':</b> <span>' +
+    kit.esc(o.cta.url.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/$/, '')) + '</span></p>' : '';
+  const root = kit.h('<div class="bk bk-end">' +
+    '<img class="bk-clogo" src="' + kit.assets.url(o.logo) + '" alt="">' +
+    '<p class="bk-ctitle">' + kit.esc(o.title) + '</p>' +
+    '<div class="bk-rule"></div>' +
+    (line ? '<p class="bk-csub">' + kit.esc(line) + '</p>' : '') + cta + '</div>');
   kit.stage.append(root);
   UI.badge(kit);
-  const els = [].slice.call(root.querySelectorAll('.bk-logo, .bk-line, .bk-title, .bk-btn, .bk-url'));
-  const at = [0.1, 0.25, 0.4, 0.75, 1.2, 1.4];
-  const btn = root.querySelector('.bk-btn'), arr = root.querySelector('.bk-arr'), ring = root.querySelector('.bk-ring').style;
+  const els = [].slice.call(root.querySelectorAll('.bk-clogo, .bk-ctitle, .bk-rule, .bk-csub, .bk-cta'));
+  const at = [0.1, 0.3, 0.6, 0.75, 1.1];
   return {
     render(t) {
-      els.forEach(function (e, i) { const k = eo(seg(t, at[i], at[i] + 0.7)); e.style.opacity = k; e.style.transform = 'translateX(' + ((1 - k) * 38) + 'px)'; });
-      if (btn) {
-        const press = Math.sin(Math.PI * seg(t, 3.0, 3.3));
-        btn.style.transform = 'scale(' + (1 - 0.05 * press) + ')';
-        arr.style.transform = 'translateX(' + (13 * Math.abs(Math.sin(Math.PI * 2 * seg(t, 3.3, 4.3)))) + 'px)';
-      }
-      const d = Math.min(t / 9, 1);
-      ring.transform = 'translate(' + (-38 * d) + 'px,' + (-27 * d) + 'px) rotate(' + (8 * d) + 'deg)';
+      els.forEach(function (e, i) {
+        const k = eo(seg(t, at[i], at[i] + 0.7));
+        e.style.opacity = k;
+        e.style.transform = e.classList.contains('bk-rule') ? 'scaleX(' + k + ')' : 'translateY(' + ((1 - k) * 24) + 'px)';
+      });
     },
   };
 };
