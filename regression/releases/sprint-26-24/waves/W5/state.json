@@ -1,26 +1,27 @@
 {
- "wave": "W5",
- "owner": "Elena Mutykova",
- "status": "TRIAGED",
- "runIds": [
-  "REG-2026-12-09-W5-2154"
- ],
- "personas": "no persona set: the organization domain and the Sales Rep hub run on the original shared accounts (run after W4, same machine, session unbound)",
- "updatedAt": "2026-12-09",
- "totals": {
-  "planned": 234,
-  "executed": 234,
-  "pass": 122,
-  "fail": 17,
-  "blocked": 46,
-  "skipped": 49,
-  "ambiguous": 0
- },
- "untriaged": 0,
- "reports": {
-  "W5": {
-   "subtask": "114006",
-   "release": "114007"
+  "wave": "W5",
+  "owner": "Elena Mutykova",
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-09-W5-2154",
+    "REG-2026-12-10-WX-1516"
+  ],
+  "personas": "no persona set: the organization domain and the Sales Rep hub run on the original shared accounts (run after W4, same machine, session unbound)",
+  "updatedAt": "2026-12-10",
+  "totals": {
+    "planned": 234,
+    "executed": 234,
+    "pass": 123,
+    "fail": 17,
+    "blocked": 45,
+    "skipped": 49,
+    "ambiguous": 0
+  },
+  "untriaged": 0,
+  "reports": {
+    "W5": {
+      "subtask": "114006",
+      "release": "114007"
+    }
   }
- }
 }
