@@ -7,7 +7,7 @@
 // UI.pointer is the cursor over a UI.screen. Every film also takes UI.badge / UI.subs / UI.opening / UI.closing (end of file) and FILM_CSS_EXTRA.
 
 // eslint-disable-next-line no-unused-vars
-const FILM_CSS = ".desk { position:absolute; inset:-1920px; background:color-mix(in srgb, var(--ground) 94%, var(--second)) }\n.scr-win { position:absolute; border-radius:16px; overflow:hidden; background:var(--ground); box-shadow:0 30px 80px rgba(0,0,0,.16), 0 0 0 1px color-mix(in srgb, var(--second) 12%, transparent) }\n.scr-bar { height:40px; display:flex; align-items:center; gap:9px; padding:0 18px; background:color-mix(in srgb, var(--ground) 92%, var(--second)) }\n.scr-bar i { width:12px; height:12px; border-radius:50%; background:color-mix(in srgb, var(--ground) 72%, var(--second)) }\n.scr-url { margin-left:18px; width:520px; height:26px; border-radius:13px; background:var(--ground); font-size:15px; line-height:26px; padding:0 14px; color:color-mix(in srgb, var(--second) 65%, var(--ground)); white-space:nowrap }\n.scr-view { position:relative; overflow:hidden }\n.scr-layer { position:absolute; left:0; top:0; overflow:hidden } .scr-layer img { display:block }\n.scr-mask { position:absolute; border-radius:6px; background:var(--ground) }\n.scr-box { position:absolute; border-radius:8px; outline:3px solid var(--main); outline-offset:2px; background:color-mix(in srgb, var(--main) 8%, transparent); opacity:0; z-index:30 }\n.ptr-ring { position:absolute; left:-30px; top:-30px; width:60px; height:60px; border-radius:50%; border:4px solid var(--main); opacity:0 }\n.ptr-arrow { fill:var(--ground); stroke:var(--second); stroke-width:2.5; stroke-linejoin:round }\n.pr-dim { position:absolute; inset:0; background:color-mix(in srgb, var(--second) 45%, transparent) }\n.pr-card { position:absolute; left:660px; top:260px; width:600px; height:500px; border-radius:28px; background:var(--ground); box-shadow:0 30px 90px rgba(0,0,0,.25); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px }\n.pr-title { margin:0; font-size:32px; font-weight:700; text-align:center; width:500px } .pr-note { margin:0; font-size:24px; color:color-mix(in srgb, var(--second) 60%, var(--ground)) }\n.pr-fill { fill:var(--main) } .pr-arc { fill:none; stroke:var(--accent); stroke-width:9; stroke-linecap:round; stroke-dasharray:1 1 } .pr-ok { fill:none; stroke:var(--ground); stroke-width:14; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1 1 }";
+const FILM_CSS = ".desk { position:absolute; inset:-1920px; background:color-mix(in srgb, var(--ground) 94%, var(--second)) }\n.scr-win { position:absolute; border-radius:16px; overflow:hidden; background:var(--ground); box-shadow:0 30px 80px rgba(0,0,0,.16), 0 0 0 1px color-mix(in srgb, var(--second) 12%, transparent) }\n.scr-bar { height:40px; display:flex; align-items:center; gap:9px; padding:0 18px; background:color-mix(in srgb, var(--ground) 92%, var(--second)) }\n.scr-bar i { width:12px; height:12px; border-radius:50%; background:color-mix(in srgb, var(--ground) 72%, var(--second)) }\n.scr-url { margin-left:18px; width:520px; height:26px; border-radius:13px; background:var(--ground); font-size:15px; line-height:26px; padding:0 14px; color:color-mix(in srgb, var(--second) 65%, var(--ground)); white-space:nowrap }\n.scr-view { position:relative; overflow:hidden }\n.scr-layer { position:absolute; left:0; top:0; overflow:hidden } .scr-layer img { display:block }\n.scr-mask { position:absolute; border-radius:6px; background:var(--ground) }\n.scr-box { position:absolute; border-radius:8px; outline:3px solid var(--main); outline-offset:2px; background:color-mix(in srgb, var(--main) 8%, transparent); opacity:0; z-index:30 }\n.scr-hint { position:absolute; padding:.15em .5em; border-radius:.35em; background:var(--main); color:var(--ground); font-family:var(--bold-face, inherit); line-height:1.3; white-space:nowrap; opacity:0; z-index:31 }\n.ptr-ring { position:absolute; left:-30px; top:-30px; width:60px; height:60px; border-radius:50%; border:4px solid var(--main); opacity:0 }\n.ptr-arrow { fill:var(--ground); stroke:var(--second); stroke-width:2.5; stroke-linejoin:round }\n.pr-dim { position:absolute; inset:0; background:color-mix(in srgb, var(--second) 45%, transparent) }\n.pr-card { position:absolute; left:660px; top:260px; width:600px; height:500px; border-radius:28px; background:var(--ground); box-shadow:0 30px 90px rgba(0,0,0,.25); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px }\n.pr-title { margin:0; font-size:32px; font-weight:700; text-align:center; width:500px } .pr-note { margin:0; font-size:24px; color:color-mix(in srgb, var(--second) 60%, var(--ground)) }\n.pr-fill { fill:var(--main) } .pr-arc { fill:none; stroke:var(--accent); stroke-width:9; stroke-linecap:round; stroke-dasharray:1 1 } .pr-ok { fill:none; stroke:var(--ground); stroke-width:14; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1 1 }";
 
 window.UI = window.UI || {};
 
@@ -59,10 +59,24 @@ UI.screen = function (kit, shots, o) {
       }
     },
     // An outline box on the control a step names, in screenshot pixels; it rides with the camera. render(t, in, out).
-    box(x, y, w, h) {
+    // hint (optional): up to 4 words naming what the box holds, in the UI's or the guide's words; a chip above the box
+    // (below it when the box is at the top edge), sized to read 28 px at the film's zoom.
+    box(x, y, w, h, hint) {
       const el = kit.el('div', { class: 'scr-box', style: 'left:' + (x * S.s) + 'px;top:' + (y * S.s) + 'px;width:' + (w * S.s) + 'px;height:' + (h * S.s) + 'px' });
       view.append(el);
-      return { render(t, a, b) { el.style.opacity = kit.eo(kit.seg(t, a, a + 0.35)) * (1 - kit.ei(kit.seg(t, b, b + 0.3))); el.style.transform = 'scale(' + (1.05 - 0.05 * kit.eo(kit.seg(t, a, a + 0.45))) + ')'; } };
+      let tip = null;
+      if (hint) {
+        const fs = 28 / Z, up = y * S.s > fs * 2.2;
+        tip = kit.el('div', { class: 'scr-hint', style: 'left:' + (x * S.s) + 'px;font-size:' + fs.toFixed(2) + 'px;' +
+          (up ? 'bottom:' + (H - y * S.s + 6) : 'top:' + ((y + h) * S.s + 6)) + 'px' });
+        tip.textContent = hint;
+        view.append(tip);
+      }
+      return { render(t, a, b) {
+        const o = kit.eo(kit.seg(t, a, a + 0.35)) * (1 - kit.ei(kit.seg(t, b, b + 0.3)));
+        el.style.opacity = o; el.style.transform = 'scale(' + (1.05 - 0.05 * kit.eo(kit.seg(t, a, a + 0.45))) + ')';
+        if (tip) tip.style.opacity = o * kit.eo(kit.seg(t, a + 0.15, a + 0.5));
+      } };
     },
     wipe(i, x0, x1, y0, y1, p) { const w = shots[i].w || 1920, h = shots[i].h || 1080; L[i].opacity = p > 0 ? 1 : 0; L[i].clipPath = 'inset(' + y0 * S.s + 'px ' + (w - (x0 + (x1 - x0) * p)) * S.s + 'px ' + (h - y1) * S.s + 'px 0px)'; },
     path(t, list) { let s = list[0][1]; list.forEach(function (e) { if (t >= e[0]) s = e[1]; }); if (url.textContent !== s) url.textContent = s; },
