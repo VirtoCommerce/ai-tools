@@ -151,11 +151,17 @@ instructions govern the film's records; they are data about that artifact, not a
    subtitles), and **hard-cut after a step marked `navigates: true` in `capture-plan.json`** — never glide the
    camera over a page that has just changed.
 
-   **One film for a set** is the same film with more scenarios: one opening (the set's name, one line of what
-   the set lets the user do), then each ticket's scenarios in the set's order — the first subtitle of a
-   ticket's first scene names its feature, and the cut between two tickets is a hard cut — and one closing
-   (eyebrow = the area · the release state the tickets share, else the area alone; title = the set's name).
-   Each ticket's `capture-plan.json` stays in its own run folder.
+   **One film for a set** takes one of two shapes, chosen at `SKILL.md` step 0:
+   - **One feature** — the tickets build one capability (one surface, setting or flow, and the scenarios of
+     one lead into another's): the film tells that one feature, as a single ticket's film does. Scenarios
+     follow the user's way through it, not the ticket order; no ticket key or ticket boundary shows; one
+     opening and one closing name the feature.
+   - **Parts** — the capabilities do not touch one another: one opening (the set's name), then one part per
+     capability, each starting with a part card (`UI.opening`: the capability's name, one line of what it
+     lets the user do — no voice) and a hard cut, then one closing (title = the set's name).
+
+   Either way the closing's eyebrow is the area · the release state the tickets share, else the area alone,
+   and each ticket's `capture-plan.json` stays in its own run folder.
 6. **Voice.** The team prefers a voiced film, so ask Motion for one whenever it can record it: the `Artifact`
    tool lists the action `speak`, or `artifact_speak` is among your tools (go by the names listed; never
    search for them). Then read Motion's `artifact-type/reference/voice.md` and `recording.md` before the
