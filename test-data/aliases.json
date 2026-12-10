@@ -2334,6 +2334,18 @@
     "category": "Home > Kitchen",
     "notes": "Kitchen-domain search term for SMK-006 / SMK-023, which require a term that returns MULTIPLE results with a facet panel. Live-verified 2026-08-17 via POST {BACK_URL}/graphql products(storeId:\"B2B-store\", query:\"kitchen\", first:3) on BOTH shared QA envs: vcptcore-qa totalCount=31, vcst-qa totalCount=159, in-stock items present on both. Was previously CSV-backed at top-50-amazon SQ-AM-023 (\"coffee maker\"). That corpus is a reference list of real Amazon queries — it never claimed its terms exist in OUR catalog, and the multi-word phrase requires every term to match: on vcptcore-qa \"coffee maker\"=0 while \"coffee\"=3 and \"kitchen\"=31 (vcst-qa \"coffee maker\"=35, so the mismatch was vcptcore-only and invisible from the primary env). That blocked SMK-006/023 in REG-2026-08-17-1030. Made inline — the SEARCH_QUERY precedent below — because the must-return-results contract belongs to the ALIAS, not to the untouched query corpus. Counts are a verification snapshot, NOT an assertion target: per feedback_env_resilience, cases assert >=1 result + a facet panel, never an exact count. Single-word and lowercase so it round-trips through URL/query-string/CSV unescaped. Re-verify with the same query before repointing."
   },
+  "CATALOG_VENDOR_PRODUCT_A": {
+    "_inline": true,
+    "code": "895012",
+    "vendor_name": "Decathlon",
+    "notes": "Vendor-resolving product, Vendor member A (Decathlon). Existing catalog product (not seeded; found via POST /api/catalog/search/products) whose vendor id resolves to a Member, so xAPI Query.products returns vendor{id name} and the storefront cart groups the line under \"Vendor: <vendor_name>\" (KB-83F8B494). Live-verified on vcst 2026-12-10: active, buyable, in stock, priced, minQuantity 1, readable anonymously via xAPI. Look it up at run time with products(filter: \"code:<code>\") and read the id and vendor from the response; env-specific: on a stand without this code the consuming case is BLOCKED (fixture drift), never FAIL. Used by CART-127."
+  },
+  "CATALOG_VENDOR_PRODUCT_B": {
+    "_inline": true,
+    "code": "JEX-60639126",
+    "vendor_name": "VirtoCommerce1",
+    "notes": "Vendor-resolving product, Organization member B (VirtoCommerce1), a vendor DIFFERENT from CATALOG_VENDOR_PRODUCT_A. Existing catalog product (not seeded; found via POST /api/catalog/search/products) whose vendor id resolves to a Member, so xAPI Query.products returns vendor{id name} and the storefront cart groups the line under \"Vendor: <vendor_name>\" (KB-83F8B494). Live-verified on vcst 2026-12-10: active, buyable, in stock, priced, minQuantity 1, readable anonymously via xAPI. Look it up at run time with products(filter: \"code:<code>\") and read the id and vendor from the response; env-specific: on a stand without this code the consuming case is BLOCKED (fixture drift), never FAIL. Used by CART-127."
+  },
   "SEARCH_FITNESS": {
     "file": "search-queries/top-50-amazon",
     "filter": {
@@ -12439,9 +12451,25 @@
       "slug": "master.slug",
       "url": "master.url",
       "layoutProperty": "layoutProperty.name",
-      "layoutValue": "layoutProperty.value"
+      "layoutValue": "layoutProperty.value",
+      "var1Color": "variations.0.properties.Color",
+      "var1Size": "variations.0.properties.Size",
+      "var1Sku": "variations.0.sku",
+      "var1Price": "variations.0.listPrice",
+      "var2Color": "variations.1.properties.Color",
+      "var2Size": "variations.1.properties.Size",
+      "var2Sku": "variations.1.sku",
+      "var2Price": "variations.1.listPrice",
+      "var3Color": "variations.2.properties.Color",
+      "var3Size": "variations.2.properties.Size",
+      "var3Sku": "variations.2.sku",
+      "var3Price": "variations.2.listPrice",
+      "var4Color": "variations.3.properties.Color",
+      "var4Size": "variations.3.properties.Size",
+      "var4Sku": "variations.3.sku",
+      "var4Price": "variations.3.listPrice"
     },
-    "notes": "A11Y-VCP-001 (suite 045): the master whose PDP renders the storefront VcVariantPicker (vc-frontend options.vue on the B2C product template). Carries VirtoFrontend_UI_Layout=B2C (exact case - the theme compares with ===); 4 stocked, distinctly priced variations over Color x Size with a deliberately NON-full matrix, so picking Black makes Size L unavailable (the disabled state is reachable). Open {{FRONT_URL}}@td(VARIANT_PICKER_MASTER.url). Seeded by scripts/seed-data/products/seed-variant-picker.mjs (npm run seed:variant-picker); guard npm run td:validate:variant-picker; runtime id only in aliases.<env>.json."
+    "notes": "B2C-VAR-002/003/009/012 (suite 009) read the fixture's variations by position (varN = the Nth entry of variations[] in products/variant-picker.json): the case asserts the colour, size, SKU and price the fixture declares, never a typed value. A11Y-VCP-001 (suite 045): the master whose PDP renders the storefront VcVariantPicker (vc-frontend options.vue on the B2C product template). Carries VirtoFrontend_UI_Layout=B2C (exact case - the theme compares with ===); 4 stocked, distinctly priced variations over Color x Size with a deliberately NON-full matrix, so picking Black makes Size L unavailable (the disabled state is reachable). Open {{FRONT_URL}}@td(VARIANT_PICKER_MASTER.url). Seeded by scripts/seed-data/products/seed-variant-picker.mjs (npm run seed:variant-picker); guard npm run td:validate:variant-picker; runtime id only in aliases.<env>.json."
   },
   "SIZE_RUN_MASTER": {
     "json": "products/size-run",
@@ -12481,6 +12509,36 @@
       "seoLanguages": "seo_languages"
     },
     "notes": "L10N-ROUTE-001/002 (suite 046): a TOP-LEVEL storefront category whose slug starts with a supported 2-letter locale code (de), with the SAME slug in every store language so a language switch keeps the slug and only the prefix changes - the slug-eating defect (VCST-5144) is then the only way the URL can differ. Seeded by scripts/seed-data/catalog/seed-locale-slug-category.mjs (npm run seed:locale-slug); guard npm run td:validate:locale-slug; category_id only in aliases.<env>.json."
+  },
+  "SCOPE_CHIP_PARENT": {
+    "seed": "seed:scope-chip",
+    "file": "catalogs/scope-chip-categories",
+    "filter": {
+      "fixture_key": "SCOPE_CHIP_PARENT"
+    },
+    "fields": {
+      "id": "category_id",
+      "name": "category_name",
+      "code": "category_code",
+      "slug": "slug",
+      "url": "url"
+    },
+    "notes": "SRCH-025 (suite 004, VCST-5817): a TOP-LEVEL storefront category with exactly one visible child (@td(SCOPE_CHIP_CHILD)), named so short that the search-bar scope chip settles at its 5rem minimum width, and strictly shorter-named than every other top-level category with a child (the seeder proves it per store language), so the case's shortest-named-first walk reaches it first. Open {{FRONT_URL}}@td(SCOPE_CHIP_PARENT.url). LIMIT: no products in the pair - a scoped search inside it returns nothing; the chip width itself is measured by the case, never by the fixture. Seeded by scripts/seed-data/catalog/seed-scope-chip-categories.mjs (npm run seed:scope-chip); guard npm run td:validate:scope-chip; category_id only in aliases.<env>.json."
+  },
+  "SCOPE_CHIP_CHILD": {
+    "seed": "seed:scope-chip",
+    "file": "catalogs/scope-chip-categories",
+    "filter": {
+      "fixture_key": "SCOPE_CHIP_CHILD"
+    },
+    "fields": {
+      "id": "category_id",
+      "name": "category_name",
+      "code": "category_code",
+      "slug": "slug",
+      "url": "url"
+    },
+    "notes": "SRCH-025: the only child of @td(SCOPE_CHIP_PARENT), also short enough for the chip to settle at the 5rem minimum; its name differs from the parent's and neither contains the other, so 'settled chip contains {parent_category_name}' cannot pass while the chip still names the child. Open {{FRONT_URL}}@td(SCOPE_CHIP_CHILD.url). Seeded by npm run seed:scope-chip; guard npm run td:validate:scope-chip; category_id only in aliases.<env>.json."
   },
   "PAY_NOPERM": {
     "seed": "seed:payment-security",

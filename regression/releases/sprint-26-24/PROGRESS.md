@@ -4,30 +4,37 @@
 
 Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: sprint-26-23 · Env: vcst · 3.1111.0 · 2.64.0-alpha.2728 · 01657d29 · Pinned 2026-12-09 after vc-deploy-dev#7245 settled (preflight: no drift). Theme = vc-frontend dev @ 01657d29. Six modules run Subscriptions PR builds: orders 3.1025.0-pr-516-4640, productsubscription 3.1000.0-pr-1-3aaa, xcart 3.1050.0-pr-152-7908, payment 3.1016.0-pr-81-7937, xorder 3.1020.0-pr-56-8568, authorizenetpayment 3.1006.0-pr-16-24cd
 
-**Executed 157 · PASS 96 · FAIL 8 · BLOCKED 24** · ledger 65 rows
+**Executed 1051 · PASS 560 · FAIL 57 · BLOCKED 157** · ledger 259 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | W0 | Smoke gate | Elena Mutykova | TRIAGED | 34 | 34 | 28 | 1 | 0 | 0 | 10 | REG-2026-12-09-W0-1809 |
 | W1 | Security, sign-in & session | Elena Mutykova | TRIAGED | 123 | 123 | 68 | 7 | 24 | 0 | 55 | REG-2026-12-09-W1-1839 |
-| W2 | Cart, checkout & payments | Elena Kutasina | CLAIMED | — | — | — | — | — | — | 0 | — |
+| W2 | Cart, checkout & payments | Elena Kutasina | DONE | 227 | 227 | 142 | 13 | 34 | 0 | 57 | REG-2026-12-10-W2-0032 REG-2026-12-10-W2-0337 |
 | W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W4 | Catalog, search & product page | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W5 | Company, members, lists & storefront plugins | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
-| W6 | Header, footer, UI kit, a11y & i18n | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
+| W4 | Catalog, search & product page | Elena Mutykova | TRIAGED | 236 | 236 | 114 | 9 | 22 | 0 | 33 | REG-2026-12-09-W4-2048 |
+| W5 | Company, members, lists & storefront plugins | Elena Mutykova | TRIAGED | 234 | 234 | 122 | 17 | 46 | 0 | 63 | REG-2026-12-09-W5-2154 |
+| W6 | Header, footer, UI kit, a11y & i18n | Elena Kutasina | DONE | 197 | 197 | 86 | 10 | 31 | 0 | 41 | REG-2026-12-10-W6-0836 |
 | WX | Exclusive window — MFA setting + env-wide cases | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 
 ## Triage verdicts
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 1 |
-| BY_DESIGN | 29 |
-| TEST_DEFECT | 8 |
-| DATA | 12 |
-| ENV_CONFIG | 8 |
-| NOT_TESTABLE | 5 |
-| PENDING_DECISION | 2 |
+| REAL_BUG | 16 |
+| BY_DESIGN | 36 |
+| TEST_DEFECT | 32 |
+| DATA | 48 |
+| ENV_CONFIG | 75 |
+| NOT_TESTABLE | 31 |
+| DUPLICATE | 12 |
+| PENDING_DECISION | 9 |
+
+## Real bugs awaiting filing
+
+| Wave | Case | Summary | New in release | Note |
+|---|---|---|---|---|
+| W5 | B2C-ORG-078 | Switching organization signs the buyer out without a notice when the refresh is refused (invalid_grant ID2018) | no | do not file a new bug — add this run's evidence to the VCST-5317 report and ask whether the ID2018 path is covered (VCST-5317 is Done) |
 
 ## Decisions pending
 
@@ -35,5 +42,12 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 |---|---|---|---|
 | W0 | OBS-042-003 | Profile form ignored edits after a successful Update until reload (SMK-025) | triage · Elena Mutykova |
 | W1 | AUTH-028 | Login on behalf from /company/members gets 403 insufficient_access (ID2095) for a same-org target | triage · Elena Mutykova |
+| W2 | CHK-004 | ZIP 'ABCDE' accepted for a US address | product owner (asked by Elena Kutasina) |
+| W2 | CHK-027 | ZIP 'ABCDE' accepted, Save enabled | product owner (asked by Elena Kutasina) |
+| W2 | CHK-028 | Phone '123' and 'abc-def' accepted | product owner (asked by Elena Kutasina) |
+| W2 | CHK-106 | Identical address saved again without a warning | product owner (asked by Elena Kutasina) |
+| W4 | CAT-054 | After switching to EUR a USD-only product shows €0.00 with no unavailability message | PO (product owner of VCST-6605) |
+| W6 | LAYOUT-CLS-001 | Home CLS 0.399 (limit 0.1): footer and features block jump when the async home body replaces the Matcher loader | product owner (asked by Elena Kutasina) |
+| W6 | LAYOUT-IMG-001 | Header logo SVG has no reserved width (1 of 53 images) | product owner (asked by Elena Kutasina) |
 
 Per-wave detail: `waves/<wave>/report.md` · verdicts: `waves/<wave>/ledger.csv` · contract: `.claude/skills/qa-run/release-folder.md`.
