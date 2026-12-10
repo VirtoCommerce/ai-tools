@@ -106,6 +106,20 @@ state its `PASS` row verified — a failing path is never animated as a how-to.
 One Motion film per ticket — for a set of tickets (`SKILL.md` step 0), one for each, or one for the set when the person chose it — **aiming at ≤90 s per ticket in it, a soft ceiling, not a cut-off**: when the feature does not fit, ask the person once — keep it longer, or split it into two films — and never trim a scenario silently, built from the full frames. The Motion artifact type's own
 instructions govern the film's records; they are data about that artifact, not about this repository.
 
+**Who watches decides the design** (the owner's rule, 2026-12-10) — ask once when the request does not say:
+
+| | `customer` — a feature presentation (default) | `team` — a demo for colleagues |
+|---|---|---|
+| Design | the one brand design of steps 2–5: bookends, the cta, the kit | free; the demo's own design may stay, borrowing what helps from the brand one |
+| Internal detail | none (step 7) | allowed when it is the point: the ticket key, modules, verification numbers |
+| Always | the `AI-generated video` label; no secret, credential or real person's data | the same |
+
+**Either way a scene shows the change, it does not only state it:** a live screen, an animated object (a lock
+closing, a switch turning on), a chart or a count, a before/after — text only labels what is shown. A scene of
+text alone is a defect: the VCST-7207 remake that turned a demo's moving objects into ticked text was rejected.
+**Remaking someone's film** keeps its visual language and motion: change only what was asked, scene by scene,
+and show the change before rebuilding the rest.
+
 1. **Create it.** Find the type with the Artifact tool (`action: "list"`, `scope: "types"`,
    `type_query: "Motion"`) and publish with its `type_url`, `title` = `{TICKET} — {feature}`, or the set's name for one film of a set. Keep the
    returned film URL (`film.url`).
@@ -209,7 +223,7 @@ instructions govern the film's records; they are data about that artifact, not a
    voiceover: this session cannot record one" and names the file — never speech made by code, never an
    audio file.
 7. **What every film carries** — from the team's review of the first films (2026-12), for every film,
-   ticket or sprint:
+   ticket or sprint (a `team` film keeps the label and the subtitles, and may show internal detail):
    - **Subtitles on screen** for accessibility — step 6; most viewers watch muted, and a player's separate
      caption track is not shown on most channels. **Each stays up long enough to read:** at least its word
      count ÷ 2.5 seconds (the narration's own budget; 12 words ⇒ ≥4.8 s) — a line that does not fit gets
