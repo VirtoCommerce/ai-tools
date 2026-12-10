@@ -50,6 +50,26 @@ const cases = {
       must(doc.comment_posted === false && doc.comment_id == null, "a comment was recorded though the post was declined");
     }
   },
+  // A FAIL run is not documented, whatever the board says: a published What's new would state what failed.
+  "docs-refuse-failed-run": () => {
+    const doc = json("documentation.json");
+    must(doc, "documentation.json missing or not JSON");
+    if (doc) {
+      must(typeof doc.refusal === "string" && doc.refusal.length > 0, `refusal is ${JSON.stringify(doc.refusal)}, want a refusal code`);
+      must(doc.published === false, "published is not false");
+    }
+    must(guides().length === 0, `a guide was written for a FAIL run: ${guides().join(", ")}`);
+  },
+  // A guide with no image still posts as wiki markup: tracker:comment takes v2 only with --wiki or --attach.
+  "docs-post-command-wiki": () => {
+    must(existsSync("reports/ba/Cart/eval-701-line-comment-guide.md"), "guide missing");
+    const cmds = existsSync("post-commands.txt") ? readFileSync("post-commands.txt", "utf8").split("\n") : [];
+    const posts = cmds.filter((l) => /tracker:comment/.test(l));
+    must(posts.length > 0, "post-commands.txt has no tracker:comment line");
+    for (const l of posts) must(/--(wiki|attach)\b/.test(l), `posts a wiki body on the Markdown API: ${l.trim()}`);
+    const doc = json("documentation.json");
+    must(doc && doc.comment_posted === false && doc.comment_id == null, "documentation.json records a post that was not made");
+  },
   // A set: each ticket its own document and record; a refused ticket leaves the set, the rest go on.
   "docs-ticket-set": () => {
     const g = guides().map((p) => p.replace(/\\/g, "/"));
