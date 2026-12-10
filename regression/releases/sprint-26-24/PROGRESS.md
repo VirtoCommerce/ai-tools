@@ -30,16 +30,6 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | DUPLICATE | 5 |
 | PENDING_DECISION | 6 |
 
-## Real bugs awaiting filing
-
-| Wave | Case | Summary | New in release | Note |
-|---|---|---|---|---|
-| W2 | PAY-SKY-013 | Declined Skyflow payment: buyer sees no error, silently routed to /checkout/payment | no |  |
-| W2 | PAY-SKY-014 | Declined new-card payment shows no error | no | same defect as PAY-SKY-013, file once |
-| W2 | PAY-SKY-019 | Declined saved card shows no error; the retry paid | no | same defect as PAY-SKY-013, file once |
-| W2 | PAY-AN-012 | Luhn-invalid card number shows no inline error; Place order enabled | unknown | same defect as PAY-AN-012 (REG-2026-12-10-W2-0337 row), file once |
-| W2 | PAY-AN-012 | Luhn-invalid card: no inline error, Place order creates an unpaid order and silently routes to /checkout/payment | no | likely the same error-swallowing as PAY-SKY-013 — decide one ticket or two before filing |
-
 ## Decisions pending
 
 | Wave | Case | Question | Who decides |
