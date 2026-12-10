@@ -1,7 +1,7 @@
 # Sprint 26-24 · W6 — Header, footer, UI kit, a11y & i18n
 
 Owner Elena Kutasina · sub-task VCST-7261 · run `REG-2026-12-10-W6-0836` · vcst (platform 3.1111.0, theme 2.64.0-alpha.2728)
-· persona set S5 · browser lane playwright-edge only (operator's choice) · 2026-12-10 05:40–07:00 UTC
+· persona set S5 · MCP browser lane playwright-edge only (operator's choice); 048c is runner-native (layout runner, headless chromium) · 2026-12-10 05:40–07:00 UTC
 
 ## Results per suite
 
