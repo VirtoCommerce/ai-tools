@@ -22,6 +22,7 @@ wave. WX itself holds only suite 111.
 | B2B-store `Stores.EmailVerificationRequired` / `Enabled` = true | 031 runner, hung on a blank edge tab | top-level session, both back to false |
 | B2B-store `MultiFactorAuthentication.StoreMode` = Enabled | 111 runner, locked out (below) | operator in the Admin SPA; admin password grant back to 200 |
 | AGENT-TEST MFA fixture `r111a001` | 111 runner | `mfa-fixtures.mjs --teardown`, zero residue |
+| B2B-store `MultiFactorAuthentication.StoreMode` = AdminManaged | manual MFA check (below), on purpose | top-level session, back to Disabled; admin password grant 200 |
 
 `MultiFactorAuthentication.EnableForNewUsers` now reads `false` (it was `null` before), which has the same effect.
 
@@ -32,6 +33,23 @@ started answering `two_factor_required`. From then on the runner could not read 
 setting, and could not tear down its own data. All 27 cases are BLOCKED; none of them is a product result.
 
 Repair: mint an admin token before opening any MFA window, or use an admin outside B2B-store. Then re-run 111 alone.
+
+## Manual MFA check (stand-in for suite 111)
+
+While 111 waits for its repair, the storefront MFA sign-in was checked by hand in the chrome lane: B2B-store in
+AdminManaged, one operator-owned account with user mode Required (kept on the stand for further manual checks).
+
+| Check | Result |
+|---|---|
+| Password sign-in | the code step opens; the email is masked |
+| Correct code | signed in; sign-in log `MFA succeeded: true` |
+| Account → Security | "Two-factor authentication: On", set by the administrator, no toggle |
+| Wrong code | "That code didn't work.", the fields cleared |
+| Resend code (after the timer) | "New code sent.", the error cleared, the timer restarted |
+| Back to sign in | the password form, email and password kept |
+
+No defect. One code email reached the mailbox only after a resend, although the journal marked the first one Sent.
+This does not replace 111: the Backoffice and the other store modes are still untested.
 
 ## FAIL and BLOCKED by verdict
 
@@ -45,5 +63,5 @@ Repair: mint an admin token before opening any MFA window, or use an admin outsi
 
 ## Next
 
-- Repair suite 111 and re-run it alone; it is still untested in this sprint.
+- Repair suite 111 and re-run it alone; only the storefront AdminManaged path has been checked, by hand.
 - File AUTH-019 if confirmed.
