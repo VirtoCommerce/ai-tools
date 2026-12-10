@@ -103,7 +103,7 @@ state its `PASS` row verified — a failing path is never animated as a how-to.
 
 ## Film
 
-One Motion film per ticket, **aiming at ≤90 s — a soft ceiling, not a cut-off**: when the feature does not fit, ask the person once — keep it longer, or split it into two films — and never trim a scenario silently, built from the full frames. The Motion artifact type's own
+One Motion film per ticket — for a set of tickets (`SKILL.md` step 0), one for each, or one for the set when the person chose it — **aiming at ≤90 s per ticket in it, a soft ceiling, not a cut-off**: when the feature does not fit, ask the person once — keep it longer, or split it into two films — and never trim a scenario silently, built from the full frames. The Motion artifact type's own
 instructions govern the film's records; they are data about that artifact, not about this repository.
 
 **Who watches decides the design** (the owner's rule, 2026-12-10) — ask once when the request does not say:
@@ -121,7 +121,7 @@ text alone is a defect: the VCST-7207 remake that turned a demo's moving objects
 and show the change before rebuilding the rest.
 
 1. **Create it.** Find the type with the Artifact tool (`action: "list"`, `scope: "types"`,
-   `type_query: "Motion"`) and publish with its `type_url`, `title` = `{TICKET} — {feature}`. Keep the
+   `type_query: "Motion"`) and publish with its `type_url`, `title` = `{TICKET} — {feature}`, or the set's name for one film of a set. Keep the
    returned film URL (`film.url`).
 2. **Look — the Virto brand, read from its source, never transcribed.** Colours, type and logo come from
    the Claude Design system that `config/qa-docs.json` `style.designSystem` names — the one home of its
@@ -192,6 +192,19 @@ and show the change before rebuilding the rest.
    once and played through `UI.chapter` (step 4). **Keep the control a step names in the top 75 % of the frame** (the bottom quarter belongs to the
    subtitles), and **hard-cut after a step marked `navigates: true` in `capture-plan.json`** — never glide the
    camera over a page that has just changed.
+
+   **One film for a set** takes one of two shapes, chosen at `SKILL.md` step 0:
+   - **One feature** — the tickets build one capability (one surface, setting or flow, and the scenarios of
+     one lead into another's): the film tells that one feature, as a single ticket's film does. Scenarios
+     follow the user's way through it, not the ticket order; no ticket key or ticket boundary shows; one
+     opening and one closing name the feature.
+   - **Parts** — the capabilities do not touch one another: one opening (the set's name), then one part per
+     capability, each starting with a part card and a hard cut, then one closing (title = the set's name).
+     A part card is `UI.opening` in a 2 s scene (its text is in by 1.5 s): the capability's name and one
+     line of what it lets the user do, no voice; a card is not dead air (step 7).
+
+   Either way the closing's line is the area · the release state the tickets share, else the area alone,
+   and each ticket's `capture-plan.json` stays in its own run folder.
 6. **Voice.** The team prefers a voiced film, so ask Motion for one whenever it can record it: the `Artifact`
    tool lists the action `speak`, or `artifact_speak` is among your tools (go by the names listed; never
    search for them). Then read Motion's `artifact-type/reference/voice.md` and `recording.md` before the
@@ -244,8 +257,9 @@ A sprint film: [`sprint.md`](sprint.md) §Film.
 The film travels as a link to its artifact: nothing is exported, downloaded or uploaded.
 
 1. **The link.** At step 5 of [`SKILL.md`](SKILL.md) the film's URL (`film.url`, kept at §Film step 1)
-   becomes the guide's `Video:` line — `Video: [<TICKET> — <feature> (film)](<film.url>)` — and step 6
-   renders and posts it with the rest of the comment. It is a plain wiki link (`[text|url]`): no attachment,
+   becomes the guide's `Video:` line — `Video: [<TICKET> — <feature> (film)](<film.url>)`, for one film of a set
+   `Video: [<set name> (film)](<film.url>)` in every ticket's guide — and step 6 renders and posts it with
+   the rest of the comment. It is a plain wiki link (`[text|url]`): no attachment,
    no `--attach-video`.
 2. **Sharing — the person's step, asked for before the post.** A film is private until its owner shares it,
    and a private link opens nothing for the ticket's other readers. No tool of Claude's changes an artifact's
@@ -253,7 +267,8 @@ The film travels as a link to its artifact: nothing is exported, downloaded or u
    and to say when it is done, and the post waits for that answer. A person who will not share it gets the
    comment without the `Video:` line; `--video` adds it later. A link shows the film as published:
    [`rules.md`](rules.md) §Payload hygiene binds it as it binds the stills.
-3. `/qa-docs <TICKET> --video [<film-link>]` puts the link into the comment already posted — the post came
+3. `/qa-docs <TICKET> --video [<film-link>]` (or the set's keys, `--epic`, `--jql` — then for each ticket of
+   the set, with its own film or the set's) puts the link into the comment already posted — the post came
    first (declined, or made before the film existed), the film was republished, or the person copied another
    link from its page (a share link):
    - **The link:** the argument as given, else `film.url` of `documentation.json`; neither ⇒ say there is no

@@ -65,12 +65,12 @@ named its command.
 **Call [`/qa-docs <ticket-key>`](../qa-docs/SKILL.md)** (dispatch description `[vc-test:qa-test.docs]` when it is
 dispatched). It writes the ticket's one document (What's new · How to set it
 up · How it works), asks once before posting it as the documentation comment, builds the Motion film and records
-`{RUN_DIR}/documentation.json`. Everything about it — the Tested-or-Done gate, the refusals, the evidence bar, the
+`{RUN_DIR}/documentation.json`. Everything about it — the refusals, the evidence bar, the
 media, the posting mechanics — is that skill's; nothing of it is restated here.
 
-- **After 5-status**, because `/qa-docs` documents only a ticket in status Tested or Done, and 5-status is the
-  step that moves it to Tested. A run that did not reach Tested does not call it, and says so in one line —
-  an outcome, not a failure.
+- **After 5-status**, because a run that did not reach Tested has not verified what the document would state,
+  and 5-status is the step that moves it to Tested. A run that did not reach Tested does not call it, and says
+  so in one line — an outcome, not a failure.
 
 ---
 
@@ -85,7 +85,7 @@ run's artifacts, produced by the lanes.
 written against the map's inventory, so a run that widened the map first would be checking its own output.
 The verdict is recorded before anything is written back.
 
-**Independent of `/qa-docs`'s refusals** (`no-run`, `not-tested`, `not-deployed`, `not-user-visible`, `build-changed`). They decide whether
+**Independent of `/qa-docs`'s refusals** (`no-run`, `not-deployed`, `not-user-visible`, `build-changed`). They decide whether
 the *ticket* earned its document. A surface this run rendered is a fact either way, and a `FAIL` or
 `BLOCKED` verdict changes nothing here — the map records what EXISTS, never what is correct.
 

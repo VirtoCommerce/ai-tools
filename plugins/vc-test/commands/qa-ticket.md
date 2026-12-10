@@ -175,4 +175,4 @@ question decides filing; each one filed ⇒ at once `node <plugin>/lib/rounds.mj
 its `manual`, `unknown`, `foreign` lists; 3 ⇒ the stand is not writable: all manual. Print `verdict.md`'s first two
 lines and path. The visual lane returned **proposed personas**? Offer them once, add the accepted ones: `skills/qa-design/visual-axis.md` §3.
 
-Ticket in Tested or Done? Run `/qa-docs <TICKET>` for its documentation, where that skill is installed.
+The ticket needs its documentation? Run `/qa-docs <TICKET>`, where that skill is installed.
