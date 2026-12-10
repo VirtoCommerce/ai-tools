@@ -19,37 +19,37 @@ Seeded size-run master (alias SIZE_RUN_MASTER, run `npm run seed:size-run`): one
 [CONSOLE] no uncaught JS errors","Size selector does not display; incorrect size shown in cart; Quantity stepper not active after size selection; cart shows wrong SKU","remove item from cart",VCST-4547; Synced: VCST-6572 (2026-11-20),"Automated"
 "B2C-VAR-002","Product Variations - Color Selection","B2C Features > Variations","Critical","BL-B2B-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Product with color variations","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},sku={{TEST_SKU}}","1. [NAV] Navigate to product with colors (e.g., Blue, Red, Black, White)
-2. [ASSERT] Verify color selector displays
-3. [ACT] Click color 'Blue'
-4. [ASSERT] Verify Blue is selected
-5. [ASSERT] Verify product image updates to blue variant
+Seeded variant-picker master (alias VARIANT_PICKER_MASTER, run `npm run seed:variant-picker`): a Color x Size family of 4 stocked variations with distinct SKUs and prices over a deliberately NON-full matrix (@td(VARIANT_PICKER_MASTER.var1Color)/@td(VARIANT_PICKER_MASTER.var1Size), @td(VARIANT_PICKER_MASTER.var2Color)/@td(VARIANT_PICKER_MASTER.var2Size), @td(VARIANT_PICKER_MASTER.var3Color)/@td(VARIANT_PICKER_MASTER.var3Size), @td(VARIANT_PICKER_MASTER.var4Color)/@td(VARIANT_PICKER_MASTER.var4Size)). Every colour, size, SKU and price below comes from the fixture - never type one. The colour @td(VARIANT_PICKER_MASTER.var4Color) is carried by exactly ONE variation (size @td(VARIANT_PICKER_MASTER.var4Size)), so picking that colour alone resolves a single variation: SKU @td(VARIANT_PICKER_MASTER.var4Sku) at @td(VARIANT_PICKER_MASTER.var4Price).","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},product_url=@td(VARIANT_PICKER_MASTER.url),color=@td(VARIANT_PICKER_MASTER.var4Color),size=@td(VARIANT_PICKER_MASTER.var4Size),variation_sku=@td(VARIANT_PICKER_MASTER.var4Sku),variation_price=@td(VARIANT_PICKER_MASTER.var4Price)","1. [NAV] Navigate to {{FRONT_URL}}@td(VARIANT_PICKER_MASTER.url) (the seeded variant-picker master)
+2. [ASSERT] Verify the Color selector displays and lists the fixture's colours
+3. [ACT] Click colour @td(VARIANT_PICKER_MASTER.var4Color)
+4. [ASSERT] Verify @td(VARIANT_PICKER_MASTER.var4Color) is selected
+5. [ASSERT] Verify the price shown is @td(VARIANT_PICKER_MASTER.var4Price) (the one variation that carries this colour resolves)
 6. [ACT] Click the Increase quantity (+) button to add to cart (B2B store: qty stepper IS add-to-cart)
-7. [NAV] Navigate to cart","[DOM] Color selector is visible (swatches or dropdown)
+7. [NAV] Navigate to cart
+8. [ASSERT] Verify the cart line shows colour @td(VARIANT_PICKER_MASTER.var4Color) and SKU @td(VARIANT_PICKER_MASTER.var4Sku)","[DOM] Color selector is visible (swatches or dropdown) and lists the fixture's colours
 [DOM] Color swatches show actual colors
-[STATE] Blue color is selected (border or checkmark indicator)
-[DOM] Main product image updated to blue variant
-[DOM] Cart shows: Product Name - Color: Blue
-[DOM] Correct color variant SKU in cart","[API] mutation errors[] is empty
-[CONSOLE] no uncaught JS errors","Color selector missing; image does not update on color change; wrong color variant SKU in cart","remove item from cart","VCST-4547","Automated"
+[STATE] Colour @td(VARIANT_PICKER_MASTER.var4Color) is selected (border or checkmark indicator)
+[FORMAT] Price shown equals @td(VARIANT_PICKER_MASTER.var4Price) once the colour is selected
+[DOM] Cart shows: Product Name - Color: @td(VARIANT_PICKER_MASTER.var4Color)
+[DOM] Cart line SKU equals @td(VARIANT_PICKER_MASTER.var4Sku)","[API] mutation errors[] is empty
+[CONSOLE] no uncaught JS errors",Color selector missing; the colour pick does not resolve its variation (wrong or no price); wrong color variant SKU in cart,"remove item from cart","VCST-4547 | Synced: Sprint 26-24 W4 triage (2026-12-09): bound to VARIANT_PICKER_MASTER (was {{TEST_SKU}} with the colours Blue/Red, which the product does not have - the case passed vacuously on substitute colours); expected colour, price and SKU now come from the fixture. ""Main product image updated to the variant"" dropped: the seeded fixture carries no per-variant images, so ""image updates to the variant"" cannot be observed on it","Automated"
 "B2C-VAR-003","Product Variations - Multi-Attribute (Size + Color)","B2C Features > Variations","Critical","BL-B2B-001","ECL-7.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Product with size and color variations","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},sku={{TEST_SKU}}","1. [NAV] Navigate to configurable product
+Seeded variant-picker master (alias VARIANT_PICKER_MASTER, run `npm run seed:variant-picker`): a Color x Size family of 4 stocked variations with distinct SKUs and prices over a deliberately NON-full matrix (@td(VARIANT_PICKER_MASTER.var1Color)/@td(VARIANT_PICKER_MASTER.var1Size), @td(VARIANT_PICKER_MASTER.var2Color)/@td(VARIANT_PICKER_MASTER.var2Size), @td(VARIANT_PICKER_MASTER.var3Color)/@td(VARIANT_PICKER_MASTER.var3Size), @td(VARIANT_PICKER_MASTER.var4Color)/@td(VARIANT_PICKER_MASTER.var4Size)). Every colour, size, SKU and price below comes from the fixture - never type one. Size @td(VARIANT_PICKER_MASTER.var3Size) exists only with colours @td(VARIANT_PICKER_MASTER.var2Color) and @td(VARIANT_PICKER_MASTER.var3Color); colour @td(VARIANT_PICKER_MASTER.var4Color) exists only with size @td(VARIANT_PICKER_MASTER.var4Size), so under size @td(VARIANT_PICKER_MASTER.var3Size) it is an unavailable combination.","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},product_url=@td(VARIANT_PICKER_MASTER.url),size=@td(VARIANT_PICKER_MASTER.var3Size),color=@td(VARIANT_PICKER_MASTER.var3Color),other_color=@td(VARIANT_PICKER_MASTER.var2Color),unavailable_color=@td(VARIANT_PICKER_MASTER.var4Color),variation_sku=@td(VARIANT_PICKER_MASTER.var3Sku),variation_price=@td(VARIANT_PICKER_MASTER.var3Price)","1. [NAV] Navigate to {{FRONT_URL}}@td(VARIANT_PICKER_MASTER.url) (the seeded variant-picker master)
 2. [ASSERT] Verify both size and color selectors display
-3. [ACT] Select Size: M
-4. [ASSERT] Verify color options update to only colors available in size M
-5. [ACT] Select Color: Blue
-6. [ASSERT] Verify price updates for M/Blue variant
+3. [ACT] Select Size: @td(VARIANT_PICKER_MASTER.var3Size)
+4. [ASSERT] Verify the colour options update: @td(VARIANT_PICKER_MASTER.var2Color) and @td(VARIANT_PICKER_MASTER.var3Color) stay selectable, @td(VARIANT_PICKER_MASTER.var4Color) (not offered in this size) is marked unavailable
+5. [ACT] Select Color: @td(VARIANT_PICKER_MASTER.var3Color)
+6. [ASSERT] Verify the price updates to @td(VARIANT_PICKER_MASTER.var3Price) (the @td(VARIANT_PICKER_MASTER.var3Size)/@td(VARIANT_PICKER_MASTER.var3Color) variation)
 7. [ASSERT] Verify stock status is shown
 8. [ACT] Click the Increase quantity (+) button to add to cart (B2B store: qty stepper IS add-to-cart)
 9. [NAV] Navigate to cart","[DOM] Both size and color selectors visible
-[STATE] Selecting size M filters color options to valid combinations only
-[FORMAT] Variant-specific price displayed
+[STATE] Selecting size @td(VARIANT_PICKER_MASTER.var3Size) marks the colours it does not carry (@td(VARIANT_PICKER_MASTER.var4Color)) unavailable and leaves @td(VARIANT_PICKER_MASTER.var2Color) and @td(VARIANT_PICKER_MASTER.var3Color) selectable
+[FORMAT] Price displayed after choosing @td(VARIANT_PICKER_MASTER.var3Size)/@td(VARIANT_PICKER_MASTER.var3Color) equals @td(VARIANT_PICKER_MASTER.var3Price)
 [DOM] Stock status shown (In Stock / Low Stock / Out of Stock)
-[STATE] After selecting any one attribute, sidebar shows resolved variant's price and stepper enables; cart line records the actual color+size of the resolved variant
-[DOM] Cart shows: Product - Size: M, Color: Blue
-[DOM] Correct variant SKU and price in cart","[API] mutation errors[] is empty
-[CONSOLE] no uncaught JS errors","Invalid attribute combinations selectable; price not updating on variant change; cart shows wrong SKU or attribute combo","remove item from cart","VCST-4547","Automated"
+[DOM] Cart shows: Product - Size: @td(VARIANT_PICKER_MASTER.var3Size), Color: @td(VARIANT_PICKER_MASTER.var3Color)
+[DOM] Cart line SKU equals @td(VARIANT_PICKER_MASTER.var3Sku) and its price equals @td(VARIANT_PICKER_MASTER.var3Price)","[API] mutation errors[] is empty
+[CONSOLE] no uncaught JS errors",An unavailable colour is not marked as such under the chosen size; price not updating on variant change; cart shows wrong SKU or attribute combo,"remove item from cart","VCST-4547 | Synced: Sprint 26-24 W4 triage (2026-12-09): bound to VARIANT_PICKER_MASTER (was {{TEST_SKU}} with Size M / Colour Blue, which the product does not have - vacuous pass); size, colours, price and SKU now come from the fixture. The old note that one picked attribute alone resolves the variant is dropped: on this non-full matrix size @td(VARIANT_PICKER_MASTER.var3Size) leaves two colours, so price and add-to-cart appear only after the colour pick (KB-07960D14)","Automated"
 "B2C-VAR-004","Product Variations - Out of Stock Variant","B2C Features > Variations","High","BL-B2B-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Product with some variants out of stock","url={{FRONT_URL}},sku={{TEST_SKU}}","1. [NAV] Navigate to configurable product
@@ -113,19 +113,19 @@ Product with multiple variants","url={{FRONT_URL}},user={{USER_EMAIL}},password=
 [CONSOLE] no uncaught JS errors","Variant pre-selected without user action; stepper active before variant selection; wrong variant SKU in cart","remove item from cart","VCST-4547","Manual"
 "B2C-VAR-009","Product Variations - Add Multiple Variants to Cart","B2C Features > Variations","High","BL-B2B-001","ECL-7.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Product with variations","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},sku={{TEST_SKU}}","1. [NAV] Navigate to product
-2. [ACT] Select Size: S, Color: Blue
+Seeded variant-picker master (alias VARIANT_PICKER_MASTER, run `npm run seed:variant-picker`): a Color x Size family of 4 stocked variations with distinct SKUs and prices over a deliberately NON-full matrix (@td(VARIANT_PICKER_MASTER.var1Color)/@td(VARIANT_PICKER_MASTER.var1Size), @td(VARIANT_PICKER_MASTER.var2Color)/@td(VARIANT_PICKER_MASTER.var2Size), @td(VARIANT_PICKER_MASTER.var3Color)/@td(VARIANT_PICKER_MASTER.var3Size), @td(VARIANT_PICKER_MASTER.var4Color)/@td(VARIANT_PICKER_MASTER.var4Size)). Every colour, size, SKU and price below comes from the fixture - never type one. Two variations that differ in BOTH colour and size are used: @td(VARIANT_PICKER_MASTER.var1Color)/@td(VARIANT_PICKER_MASTER.var1Size) (SKU @td(VARIANT_PICKER_MASTER.var1Sku), @td(VARIANT_PICKER_MASTER.var1Price)) and @td(VARIANT_PICKER_MASTER.var3Color)/@td(VARIANT_PICKER_MASTER.var3Size) (SKU @td(VARIANT_PICKER_MASTER.var3Sku), @td(VARIANT_PICKER_MASTER.var3Price)).","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},product_url=@td(VARIANT_PICKER_MASTER.url),first_size=@td(VARIANT_PICKER_MASTER.var1Size),first_color=@td(VARIANT_PICKER_MASTER.var1Color),first_sku=@td(VARIANT_PICKER_MASTER.var1Sku),first_price=@td(VARIANT_PICKER_MASTER.var1Price),second_size=@td(VARIANT_PICKER_MASTER.var3Size),second_color=@td(VARIANT_PICKER_MASTER.var3Color),second_sku=@td(VARIANT_PICKER_MASTER.var3Sku),second_price=@td(VARIANT_PICKER_MASTER.var3Price)","1. [NAV] Navigate to {{FRONT_URL}}@td(VARIANT_PICKER_MASTER.url) (the seeded variant-picker master)
+2. [ACT] Select Size: @td(VARIANT_PICKER_MASTER.var1Size), Color: @td(VARIANT_PICKER_MASTER.var1Color)
 3. [ACT] Click the Increase quantity (+) button to add to cart (B2B store: qty stepper IS add-to-cart)
 4. [WAIT] Wait for cart confirmation
-5. [ACT] Select Size: M, Color: Red (without leaving page)
-6. [ACT] Click the Increase quantity (+) button again for second variant
+5. [ACT] Select Size: @td(VARIANT_PICKER_MASTER.var3Size), Color: @td(VARIANT_PICKER_MASTER.var3Color) (without leaving page)
+6. [ACT] Click the Increase quantity (+) button again for the second variant
 7. [NAV] Navigate to cart
 8. [ASSERT] Verify both variants present as separate line items","[DOM] Cart shows two separate line items
-[DOM] Line 1: Product - Size: S, Color: Blue
-[DOM] Line 2: Product - Size: M, Color: Red
+[DOM] Line 1: Product - Size: @td(VARIANT_PICKER_MASTER.var1Size), Color: @td(VARIANT_PICKER_MASTER.var1Color), SKU @td(VARIANT_PICKER_MASTER.var1Sku)
+[DOM] Line 2: Product - Size: @td(VARIANT_PICKER_MASTER.var3Size), Color: @td(VARIANT_PICKER_MASTER.var3Color), SKU @td(VARIANT_PICKER_MASTER.var3Sku)
 [DOM] Each line has its own quantity field
-[MATH] Subtotal sums both variants correctly","[API] mutation errors[] is empty
-[CONSOLE] no uncaught JS errors","Only one variant shown in cart; variants merged into single line; incorrect subtotal calculation","remove item from cart","VCST-4547","Automated"
+[MATH] Subtotal equals @td(VARIANT_PICKER_MASTER.var1Price) + @td(VARIANT_PICKER_MASTER.var3Price) (one unit of each variant)","[API] mutation errors[] is empty
+[CONSOLE] no uncaught JS errors","Only one variant shown in cart; variants merged into single line; incorrect subtotal calculation","remove item from cart","VCST-4547 | Synced: Sprint 26-24 W4 triage (2026-12-09): bound to VARIANT_PICKER_MASTER (was {{TEST_SKU}} with Size S/M, Colour Blue/Red, which the product does not have - vacuous pass); both variants, their SKUs and the subtotal now come from the fixture","Automated"
 "B2C-VAR-010","Product Variations - Variant URL Parameters","B2C Features > Variations","Medium","BL-B2B-001",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Product with variations","url={{FRONT_URL}},sku={{TEST_SKU}}","1. [NAV] Navigate to product
 2. [ACT] Select Size: L, Color: Black
@@ -428,21 +428,20 @@ User logged in; configurable product in cart; original config price known","url=
 [NETWORK] cart update request returns 200","Cart price unchanged after editing configuration; running total not updating in configurator; cart subtotal not recalculating; original price persisting instead of updated price","remove item from cart","E2E-CONFIG-005","Manual"
 "B2C-VAR-012","Unavailable Variant Combinations - Incompatible Options Disabled","B2C Features > Variations","Medium","BL-B2B-001","ECL-7.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Product page with size and color variations where some combos are unavailable (e.g., XL in Red is out of stock or not offered)","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},sku=@td(CFG_RING.slug)","SEED-REQUIRED: This case needs a variation-parent product with at least one OOS variant combination. PROD_VARIATION_PARENT_SALE has all combos in stock. Either seed a new variation parent with availabilityType=Disabled on some combos, or @td-bind to a different existing product. Until then, mark Automation_Status: Draft.
-1. [NAV] Navigate to a product with size and color variant selectors
+Seeded variant-picker master (alias VARIANT_PICKER_MASTER, run `npm run seed:variant-picker`): a Color x Size family of 4 stocked variations with distinct SKUs and prices over a deliberately NON-full matrix (@td(VARIANT_PICKER_MASTER.var1Color)/@td(VARIANT_PICKER_MASTER.var1Size), @td(VARIANT_PICKER_MASTER.var2Color)/@td(VARIANT_PICKER_MASTER.var2Size), @td(VARIANT_PICKER_MASTER.var3Color)/@td(VARIANT_PICKER_MASTER.var3Size), @td(VARIANT_PICKER_MASTER.var4Color)/@td(VARIANT_PICKER_MASTER.var4Size)). Every colour, size, SKU and price below comes from the fixture - never type one. Size @td(VARIANT_PICKER_MASTER.var3Size) exists only with colours @td(VARIANT_PICKER_MASTER.var2Color) and @td(VARIANT_PICKER_MASTER.var3Color); colour @td(VARIANT_PICKER_MASTER.var4Color) exists only with size @td(VARIANT_PICKER_MASTER.var4Size), so under size @td(VARIANT_PICKER_MASTER.var3Size) the colour @td(VARIANT_PICKER_MASTER.var4Color) is an unavailable combination.","url={{FRONT_URL}},user={{USER_EMAIL}},password={{USER_PASSWORD}},product_url=@td(VARIANT_PICKER_MASTER.url),size=@td(VARIANT_PICKER_MASTER.var3Size),available_color=@td(VARIANT_PICKER_MASTER.var3Color),unavailable_color=@td(VARIANT_PICKER_MASTER.var4Color),other_size=@td(VARIANT_PICKER_MASTER.var4Size)","1. [NAV] Navigate to {{FRONT_URL}}@td(VARIANT_PICKER_MASTER.url) (the seeded variant-picker master)
 2. [ASSERT] Verify both size and color selectors are visible
-3. [ACT] Select size 'XL'
-4. [ASSERT] Verify that color options unavailable in XL (e.g., Red) are visually disabled or crossed-out
-5. [ASSERT] Verify available colors for XL remain selectable
-6. [ACT] Attempt to click a disabled color option (Red)
-7. [ASSERT] Verify click is blocked or a tooltip/message explains unavailability
-8. [ACT] Select a different size (e.g., M)
-9. [ASSERT] Verify Red becomes available again for size M
-10. [ASSERT] Verify Add to Cart is only enabled when a valid combination is fully selected","[DOM] Unavailable variant options are visually indicated: greyed out, crossed-out, or with a disabled state
-[STATE] Clicking a disabled option does nothing OR shows a tooltip such as 'Not available in XL/Red'
-[STATE] Available options for the selected size are clearly interactive and not disabled
-[DOM] When size changes, color availability dynamically updates - Red re-enables for M
-[STATE] Add to Cart button remains disabled until a fully valid combination is selected
-[DOM] No 'Add to Cart' enabled state for an unavailable XL/Red combo","[API] mutation errors[] is empty if any availability lookup is made
+3. [ACT] Select size @td(VARIANT_PICKER_MASTER.var3Size)
+4. [ASSERT] Verify the colour @td(VARIANT_PICKER_MASTER.var4Color) (not offered in size @td(VARIANT_PICKER_MASTER.var3Size)) is marked unavailable - visibly disabled or crossed-out
+5. [ASSERT] Verify the colours @td(VARIANT_PICKER_MASTER.var2Color) and @td(VARIANT_PICKER_MASTER.var3Color) remain selectable
+6. [ACT] Attempt to click the unavailable colour @td(VARIANT_PICKER_MASTER.var4Color)
+7. [ASSERT] Verify the click is blocked or a tooltip/message explains unavailability
+8. [ACT] Select size @td(VARIANT_PICKER_MASTER.var4Size)
+9. [ASSERT] Verify @td(VARIANT_PICKER_MASTER.var4Color) becomes available again
+10. [ASSERT] Verify no purchase control (Add to cart / quantity stepper) is enabled until a valid combination is fully selected","[DOM] The unavailable colour @td(VARIANT_PICKER_MASTER.var4Color) is visually indicated under size @td(VARIANT_PICKER_MASTER.var3Size): greyed out, crossed-out, or with a disabled state
+[STATE] Clicking the unavailable option does nothing OR shows a tooltip such as 'Not available in @td(VARIANT_PICKER_MASTER.var3Size)/@td(VARIANT_PICKER_MASTER.var4Color)' (StorefrontUserGuide: unavailable combinations are visibly disabled) {DOC}
+[STATE] Available colours for size @td(VARIANT_PICKER_MASTER.var3Size) (@td(VARIANT_PICKER_MASTER.var2Color), @td(VARIANT_PICKER_MASTER.var3Color)) are clearly interactive and not disabled
+[DOM] When the size changes to @td(VARIANT_PICKER_MASTER.var4Size), colour availability updates - @td(VARIANT_PICKER_MASTER.var4Color) becomes available again
+[STATE] No purchase control is enabled until a fully valid combination is selected
+[DOM] No purchase control enabled for the unavailable @td(VARIANT_PICKER_MASTER.var3Size)/@td(VARIANT_PICKER_MASTER.var4Color) combination","[API] mutation errors[] is empty if any availability lookup is made
 [CONSOLE] no uncaught JS errors
-[NETWORK] no 4xx errors on variant availability check","Disabled options not visually distinct from available ones; clicking disabled option adds unavailable variant to cart; color availability not updating when size changes; Add to Cart enabled for an unavailable combination","none","VCST-4547","Draft"
+[NETWORK] no 4xx errors on variant availability check",Unavailable option not visually distinct from available ones; clicking an unavailable option adds the unavailable variant to the cart; colour availability not updating when size changes; a purchase control enabled for an unavailable combination,"none","VCST-4547 | Synced: Sprint 26-24 W4 triage (2026-12-09): bound to VARIANT_PICKER_MASTER (was CFG_RING, a configurable product with no variation picker, plus an XL/Red/M example the fixture did not have); the seed-required note is gone with the fixture. The click-blocked expectation is KEPT on the documented rule and NOT rewritten to the build: live, an unavailable value is struck-through and faded but a click is allowed and jumps to the variation holding it (KB-07960D14, 1 observation) - a run that sees that is a finding for product (docs say 'visibly disabled'), not a case defect. Observe before promoting","Draft"
