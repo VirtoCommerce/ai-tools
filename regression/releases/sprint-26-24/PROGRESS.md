@@ -4,13 +4,13 @@
 
 Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: sprint-26-23 · Env: vcst · 3.1111.0 · 2.64.0-alpha.2728 · 01657d29 · Pinned 2026-12-09 after vc-deploy-dev#7245 settled (preflight: no drift). Theme = vc-frontend dev @ 01657d29. Six modules run Subscriptions PR builds: orders 3.1025.0-pr-516-4640, productsubscription 3.1000.0-pr-1-3aaa, xcart 3.1050.0-pr-152-7908, payment 3.1016.0-pr-81-7937, xorder 3.1020.0-pr-56-8568, authorizenetpayment 3.1006.0-pr-16-24cd
 
-**Executed 157 · PASS 96 · FAIL 8 · BLOCKED 24** · ledger 65 rows
+**Executed 384 · PASS 238 · FAIL 21 · BLOCKED 58** · ledger 122 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | W0 | Smoke gate | Elena Mutykova | TRIAGED | 34 | 34 | 28 | 1 | 0 | 0 | 10 | REG-2026-12-09-W0-1809 |
 | W1 | Security, sign-in & session | Elena Mutykova | TRIAGED | 123 | 123 | 68 | 7 | 24 | 0 | 55 | REG-2026-12-09-W1-1839 |
-| W2 | Cart, checkout & payments | Elena Kutasina | CLAIMED | — | — | — | — | — | — | 0 | — |
+| W2 | Cart, checkout & payments | Elena Kutasina | TRIAGED | 227 | 227 | 142 | 13 | 34 | 0 | 57 | REG-2026-12-10-W2-0032 REG-2026-12-10-W2-0337 |
 | W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W4 | Catalog, search & product page | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W5 | Company, members, lists & storefront plugins | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
@@ -21,13 +21,23 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 1 |
+| REAL_BUG | 5 |
 | BY_DESIGN | 29 |
-| TEST_DEFECT | 8 |
-| DATA | 12 |
-| ENV_CONFIG | 8 |
-| NOT_TESTABLE | 5 |
-| PENDING_DECISION | 2 |
+| TEST_DEFECT | 16 |
+| DATA | 24 |
+| ENV_CONFIG | 12 |
+| NOT_TESTABLE | 24 |
+| DUPLICATE | 5 |
+| PENDING_DECISION | 7 |
+
+## Real bugs awaiting filing
+
+| Wave | Case | Summary | New in release | Note |
+|---|---|---|---|---|
+| W2 | PAY-SKY-013 | Declined Skyflow payment: buyer sees no error, silently routed to /checkout/payment | no |  |
+| W2 | PAY-SKY-014 | Declined new-card payment shows no error | no | same defect as PAY-SKY-013, file once |
+| W2 | PAY-SKY-019 | Declined saved card shows no error; the retry paid | no | same defect as PAY-SKY-013, file once |
+| W2 | PAY-AN-012 | Luhn-invalid card: no inline error, Place order creates an unpaid order and silently routes to /checkout/payment | unknown | likely the same error-swallowing as PAY-SKY-013 — decide one ticket or two before filing |
 
 ## Decisions pending
 
@@ -35,5 +45,10 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 |---|---|---|---|
 | W0 | OBS-042-003 | Profile form ignored edits after a successful Update until reload (SMK-025) | triage · Elena Mutykova |
 | W1 | AUTH-028 | Login on behalf from /company/members gets 403 insufficient_access (ID2095) for a same-org target | triage · Elena Mutykova |
+| W2 | CHK-004 | ZIP 'ABCDE' accepted for a US address | product owner (asked by Elena Kutasina) |
+| W2 | CHK-027 | ZIP 'ABCDE' accepted, Save enabled | product owner (asked by Elena Kutasina) |
+| W2 | CHK-028 | Phone '123' and 'abc-def' accepted | product owner (asked by Elena Kutasina) |
+| W2 | CHK-106 | Identical address saved again without a warning | product owner (asked by Elena Kutasina) |
+| W2 | PAY-AN-012 | Luhn-invalid card number shows no inline error; Place order enabled | triage · Elena Kutasina (live check) |
 
 Per-wave detail: `waves/<wave>/report.md` · verdicts: `waves/<wave>/ledger.csv` · contract: `.claude/skills/qa-run/release-folder.md`.
