@@ -2,11 +2,17 @@
   "$schema": "./qa-docs.schema.json",
   "language": "en",
   "style": {
-    "designSystem": "https://claude.ai/artifact/95bwWQ2jrnd9aBmG78qqvR"
+    "designSystem": "https://claude.ai/artifact/95bwWQ2jrnd9aBmG78qqvR",
+    "filmBookends": "https://claude.ai/artifact/Jz92iXNf9omCqHT3VGy5QH"
   },
   "film": {
     "maxSeconds": 90,
-    "maxStories": 10
+    "maxStories": 10,
+    "uiScale": 1.35,
+    "cta": {
+      "label": "Book a demo",
+      "url": "https://virtocommerce.com/request-demo"
+    }
   },
   "candidates": {
     "include": [
