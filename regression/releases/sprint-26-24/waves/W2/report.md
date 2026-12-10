@@ -19,7 +19,7 @@ Total 227: 142 pass, 13 fail, 34 blocked, 38 skipped. 11 of the 029 blocked are 
 
 ## Real bugs (not filed — DRAFT in ledger.csv)
 - **Payment declined, buyer sees nothing** — PAY-SKY-013/014/019: `authorizePayment` returns `isSuccess=false` (code 65), the storefront drops the error and routes silently to /checkout/payment (KB-D1389CF3). Pre-existing; the same defect the W0 ledger (SMK-034) left OPEN. One vc-frontend ticket.
-- **Invalid card number creates an order silently** — PAY-AN-012 (live check in -0337): Luhn-invalid number, no inline error, Place order runs `CreateOrderFromCart` (200), no Authorize.Net request at all, buyer lands on an empty /checkout/payment with no message; order CO261210-00003 left in Payment required. Probably the same error swallowing as above — decide one ticket or two.
+- **Invalid card number creates an order silently** — PAY-AN-012 (live check in -0337): Luhn-invalid number, no inline error, Place order runs `CreateOrderFromCart` (200), no Authorize.Net request at all, buyer lands on an empty /checkout/payment with no message; order CO261210-00003 left in Payment required. Probably the same error swallowing as above — decide one ticket or two. Re-check 2026-12-10: the same on vcptcore_regression (theme 2.59.2), so pre-existing; the Skyflow decline could not be compared there (Skyflow not configured).
 
 ## Already filed (DUPLICATE)
 VCST-6768 quantity commits before blur (CART-066, 130, 131 — 066: typed 1.5 becomes 15); VCST-6820 (CHK-089); VCST-6821 (CHK-096).
@@ -41,7 +41,7 @@ ZIP "ABCDE" / phone "123" accepted (CHK-004/027/028, KB-A370A56A); duplicate-add
 - PAY-AN-017: multi-step checkout off on vcst → ENV_CONFIG. CART-119..123: vc-frontend-next not deployed → NOT_TESTABLE.
 
 ## Before the next owner continues
-- **Cancel in Admin** (unpaid test orders): CO261209-00005, -00006, -00007 (slot account), -00008…-00017; CO261210-00001…-00005.
+- Test orders of this wave (vcst CO261209-00005…-00017, CO261210-00001…-00007; vcptcore_regression CO261210-00001) were cancelled on 2026-12-10 via the Platform API.
 - A test billing address is left on the S2 USER_DEFAULT clone's cart. Another session emptied that shared cart during 011 — S2 has one clone per wave, not per lane.
 - ⚠ kb: the runners' kb captures/confirmations are queued locally — the kb GitHub token was rejected; KB-F54CAFCD is a duplicate capture, drop it.
 - Runner contract: for 100%-browser suites `suites:merge` overwrote -0337 results with BLOCKED (lane_lost); results were rebuilt from `suite-*-cases.jsonl`.
