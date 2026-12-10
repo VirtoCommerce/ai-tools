@@ -50,8 +50,9 @@ Done. `/vc-test:qa-ticket` does not call it — QA runs it by hand when the tick
    **The film question** — a set of two or more only, asked with step 1's: **a film per ticket** (the default)
    or **one film for the set** — and for one film, its shape, proposed from the tickets' titles and AC: **one
    feature** told as one, or **parts**, one per capability that does not touch the others ([`media.md`](media.md)
-   §Film, step 5); the person may change it. One film ⇒ the set's **name** is its title: the epic's summary,
-   else the person's (default: the features, joined). Record the answer as `film.set` (step 8).
+   §Film, step 5); the person may change it. One film ⇒ its title (the **set's name** below): for one feature,
+   the feature's name; for parts, the epic's summary, else the person's (default: the features, joined).
+   Record the answer as `film.set` (step 8).
 
    Every step runs **per ticket** — each ticket gets its own document and its own comment — except step 5
    with one film for the set (made once, from every ticket still in the set) and the questions: step 1's and
