@@ -157,8 +157,9 @@ instructions govern the film's records; they are data about that artifact, not a
      follow the user's way through it, not the ticket order; no ticket key or ticket boundary shows; one
      opening and one closing name the feature.
    - **Parts** — the capabilities do not touch one another: one opening (the set's name), then one part per
-     capability, each starting with a part card (`UI.opening`: the capability's name, one line of what it
-     lets the user do — no voice) and a hard cut, then one closing (title = the set's name).
+     capability, each starting with a part card and a hard cut, then one closing (title = the set's name).
+     A part card is `UI.opening` in a 2 s scene (its text is in by 1.5 s): the capability's name and one
+     line of what it lets the user do, no voice; a card is not dead air (step 7).
 
    Either way the closing's eyebrow is the area · the release state the tickets share, else the area alone,
    and each ticket's `capture-plan.json` stays in its own run folder.
