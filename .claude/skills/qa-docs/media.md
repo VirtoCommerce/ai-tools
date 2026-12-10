@@ -198,7 +198,9 @@ instructions govern the film's records; they are data about that artifact, not a
    - **Subtitles on screen** for accessibility — step 6; most viewers watch muted, and a player's separate
      caption track is not shown on most channels. **Each stays up long enough to read:** at least its word
      count ÷ 2.5 seconds (the narration's own budget; 12 words ⇒ ≥4.8 s) — a line that does not fit gets
-     fewer words or a longer step, never a faster subtitle.
+     fewer words or a longer step, never a faster subtitle. **Only where something is done on screen** — a
+     click, a typed value, a result appearing; a card or slide whose words are already written on it gets
+     none (the owner's review of the VCST-7207 remake, 2026-12-10): a subtitle there only repeats the card.
    - **`AI-generated video`** in the bottom-right corner of every frame, clear of the subtitles (bottom
      centre): the bookends draw it themselves, every other scene calls `UI.badge(kit)` in its init.
    - **No internal detail** in a frame, the URL bar, a subtitle or the voice: no host or port (a `dev.`/`-qa.`
