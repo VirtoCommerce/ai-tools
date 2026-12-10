@@ -12,11 +12,15 @@ After triage (state.json is the source of truth):
 
 Every FAIL and BLOCKED has a ledger row (33 rows). Re-runs: -1041 finished the cases the stalled first run left PENDING;
 -1331 re-ran the cases unblocked by a password reset and a returns re-seed; -1408 re-ran QUOTE-033 on a re-seeded quote.
+SKIPPED (no ledger row): QUOTE-031/032 — /account/quotes has no date filter (search box only); ORD-011 — no buyer
+Cancel on the storefront (BY_DESIGN in sprint 26-23, KB-795F2020).
 
-## Release checks
-- **VCST-7112** (a quote is approved only once / by its owner) — QUOTE-033 PASS: a second Approve from a stale tab shows
-  "The quote cannot be approved", places no second order (New count 19 → 20, one order CO261210-00014), quote Ordered.
-- **VCST-7107** (order status from a guest order id) — ORD-106 PASS on CO261210-00012.
+## Release checks (release.json W3 note)
+- **VCST-7112, one approval per quote** — QUOTE-033 PASS: a second Approve from a stale tab shows "The quote cannot be
+  approved", places no second order (New count 19 → 20, one order CO261210-00014), quote Ordered.
+- **Not checked in W3:** VCST-7112 *owner-only* (the non-owner refusals are in `050r-graphql-xquote`) and VCST-7107
+  (order status from a guest order id: `050c-graphql-xorder`, `058-notifications-triggers`). None of those three suites
+  is in any wave of sprint-26-24 — add them to a wave (or WX) or the two fixes ship without a regression run.
 
 ## Real bugs (pre-existing)
 - **Expired quote can be approved** — [VCST-7280](https://virtocommerce.atlassian.net/browse/VCST-7280), QUOTE-011/022/023: a quote past its expiration date shows "Proposal sent", no
@@ -51,7 +55,7 @@ KB-C621E98C). Decide whether it must, then file a story or drop the assert.
 ## Done during the wave
 - SR_REP_PRIMARY password reset to the stored value (it had drifted; sr-nocustomers and sr-call fail too — not touched).
 - `seed:returns:org --fresh` (fixtures were past the 30-day return window) and `seed:quotes` (TO-ACCEPT quotes Ordered).
-- Test orders cancelled: CO261210-00008, -00011, -00012, -00013, -00014, -00015. Returns RET261210-00004…00014 cancelled.
+- Test orders cancelled: CO261210-00008, -00011, -00012, -00013, -00014, -00015. Returns RET261210-00004 and -00005…00014 (runner probes and drafts) cancelled.
 
 ## Before the next owner continues
 - 014b and 014c were run too (the plan picked them up with 014) but are not W3 suites; their results stay in the run
