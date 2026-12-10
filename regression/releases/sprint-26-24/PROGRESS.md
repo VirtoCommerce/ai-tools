@@ -4,14 +4,14 @@
 
 Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: sprint-26-23 · Env: vcst · 3.1111.0 · 2.64.0-alpha.2728 · 01657d29 · Pinned 2026-12-09 after vc-deploy-dev#7245 settled (preflight: no drift). Theme = vc-frontend dev @ 01657d29. Six modules run Subscriptions PR builds: orders 3.1025.0-pr-516-4640, productsubscription 3.1000.0-pr-1-3aaa, xcart 3.1050.0-pr-152-7908, payment 3.1016.0-pr-81-7937, xorder 3.1020.0-pr-56-8568, authorizenetpayment 3.1006.0-pr-16-24cd
 
-**Executed 1051 · PASS 560 · FAIL 57 · BLOCKED 157** · ledger 259 rows
+**Executed 1155 · PASS 628 · FAIL 67 · BLOCKED 180** · ledger 292 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | W0 | Smoke gate | Elena Mutykova | TRIAGED | 34 | 34 | 28 | 1 | 0 | 0 | 10 | REG-2026-12-09-W0-1809 |
 | W1 | Security, sign-in & session | Elena Mutykova | TRIAGED | 123 | 123 | 68 | 7 | 24 | 0 | 55 | REG-2026-12-09-W1-1839 |
 | W2 | Cart, checkout & payments | Elena Kutasina | DONE | 227 | 227 | 142 | 13 | 34 | 0 | 57 | REG-2026-12-10-W2-0032 REG-2026-12-10-W2-0337 |
-| W3 | Orders & quotes | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
+| W3 | Orders & quotes | Elena Kutasina | TRIAGED | 104 | 104 | 68 | 10 | 23 | 0 | 33 | REG-2026-12-10-W3-0812 REG-2026-12-10-W3-1041 REG-2026-12-10-W3-1331 REG-2026-12-10-W3-1408 |
 | W4 | Catalog, search & product page | Elena Mutykova | TRIAGED | 236 | 236 | 114 | 9 | 22 | 0 | 33 | REG-2026-12-09-W4-2048 |
 | W5 | Company, members, lists & storefront plugins | Elena Mutykova | TRIAGED | 234 | 234 | 122 | 17 | 46 | 0 | 63 | REG-2026-12-09-W5-2154 |
 | W6 | Header, footer, UI kit, a11y & i18n | Elena Kutasina | DONE | 197 | 197 | 86 | 10 | 31 | 0 | 41 | REG-2026-12-10-W6-0836 |
@@ -21,19 +21,20 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 16 |
-| BY_DESIGN | 36 |
-| TEST_DEFECT | 32 |
-| DATA | 48 |
+| REAL_BUG | 20 |
+| BY_DESIGN | 37 |
+| TEST_DEFECT | 48 |
+| DATA | 54 |
 | ENV_CONFIG | 75 |
-| NOT_TESTABLE | 31 |
-| DUPLICATE | 12 |
-| PENDING_DECISION | 9 |
+| NOT_TESTABLE | 34 |
+| DUPLICATE | 13 |
+| PENDING_DECISION | 11 |
 
 ## Real bugs awaiting filing
 
 | Wave | Case | Summary | New in release | Note |
 |---|---|---|---|---|
+| W3 | ORD-014 | Admin Get invoice PDF opens an inline PDF in a new tab after ~60 s; nothing is downloaded | no | check against VCST-7114 (PDF generation moving to a separate module) before filing |
 | W5 | B2C-ORG-078 | Switching organization signs the buyer out without a notice when the refresh is refused (invalid_grant ID2018) | no | do not file a new bug — add this run's evidence to the VCST-5317 report and ask whether the ID2018 path is covered (VCST-5317 is Done) |
 
 ## Decisions pending
@@ -46,6 +47,8 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W2 | CHK-027 | ZIP 'ABCDE' accepted, Save enabled | product owner (asked by Elena Kutasina) |
 | W2 | CHK-028 | Phone '123' and 'abc-def' accepted | product owner (asked by Elena Kutasina) |
 | W2 | CHK-106 | Identical address saved again without a warning | product owner (asked by Elena Kutasina) |
+| W3 | QUOTE-004 | Admin Submit proposal sends the buyer no storefront notification | product owner (Quotes) |
+| W3 | QUOTE-025 | Same as QUOTE-004 | product owner (Quotes) |
 | W4 | CAT-054 | After switching to EUR a USD-only product shows €0.00 with no unavailability message | PO (product owner of VCST-6605) |
 | W6 | LAYOUT-CLS-001 | Home CLS 0.399 (limit 0.1): footer and features block jump when the async home body replaces the Matcher loader | product owner (asked by Elena Kutasina) |
 | W6 | LAYOUT-IMG-001 | Header logo SVG has no reserved width (1 of 53 images) | product owner (asked by Elena Kutasina) |
