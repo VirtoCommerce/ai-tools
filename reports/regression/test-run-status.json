@@ -1,24 +1,55 @@
 {
-  "runId": "REG-2026-12-09-1615",
+  "runId": "REG-2026-12-10-W6-0836",
   "status": "completed",
-  "startedAt": "2026-12-09T15:16:13.000Z",
-  "selection": "030 --ids CART-135,CART-136,CART-137,CART-138,CART-139,CART-140 --no-promote (qa-test-lifecycle suite 030/028/029 scoped run)",
+  "startedAt": "2026-12-10T05:40:08.341Z",
+  "selection": "045,046,048c,070,071 (Sprint 26-24 W6, playwright-edge only)",
   "env": "vcst",
-  "windowStart": "2026-12-09T15:16:13.000Z",
   "suites": {
-    "030": {
+    "070": {
       "status": "done",
       "lane": "browser",
-      "cases": 6,
-      "description": "Cart Merge",
-      "browser": "playwright-chrome",
-      "startedAt": "2026-12-09T15:16:54.156Z",
-      "pass": 5,
+      "cases": 57,
+      "browser": "playwright-edge",
+      "pass": 29,
+      "fail": 1,
+      "blocked": 9
+    },
+    "046": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 41,
+      "browser": "playwright-edge",
+      "pass": 8,
+      "fail": 1,
+      "blocked": 6
+    },
+    "045": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 32,
+      "browser": "playwright-edge",
+      "pass": 2,
       "fail": 0,
-      "blocked": 1,
-      "skipped": 0,
-      "finishedAt": "2026-12-09T15:33:30.513Z"
+      "blocked": 8
+    },
+    "071": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 18,
+      "browser": "playwright-edge",
+      "pass": 11,
+      "fail": 0,
+      "blocked": 5
+    },
+    "048c": {
+      "status": "done",
+      "lane": "deterministic",
+      "cases": 49,
+      "browser": null,
+      "pass": 36,
+      "fail": 8,
+      "blocked": 3
     }
   },
-  "finishedAt": "2026-12-09T15:33:31.804Z"
+  "finishedAt": "2026-12-10T07:00:51.060Z"
 }

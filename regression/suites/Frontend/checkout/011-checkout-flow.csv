@@ -61,18 +61,19 @@ User at checkout shipping address step, address form open","url={{FRONT_URL}}, u
 [API] No API calls made when client-side validation fails","Form advances with empty required fields; no field-level error messages shown","none","VCST-4499","Automated"
 "CHK-005","Checkout - Shipping Method Selection","Checkout > Shipping","High","BL-CHK-002",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Valid shipping address entered at checkout, user at shipping method step","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] Navigate to checkout shipping method step with valid address
-[ASSERT] Verify shipping method list rendered
-[ACT] select 'Ground' shipping option
-[ASSERT] Verify Ground shipping cost displayed
-[ASSERT] Verify order total updates to include shipping cost
-[ACT] select 'Air' or express shipping option
-[ASSERT] Verify cost updates to higher amount
-[ASSERT] Verify delivery estimate displayed for each method","[DOM] Shipping methods listed with name and cost
-[MATH] Order total = subtotal + selected shipping cost
-[DOM] Delivery estimate text shown per method
-[STATE] Switching method updates displayed total","[API] GET /shipping-rates or equivalent returns multiple methods
-[CONSOLE] No errors on method switch","Only one shipping method shown; total does not update when method changes","none","VCST-4499","Automated"
+Valid shipping address entered at checkout, user at shipping method step","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}; method names and prices are read live from the cart (Delivery method list, Order summary), no literal prices","[NAV] Navigate to {{FRONT_URL}}/cart
+[ASSERT] Verify the Delivery method list is rendered with at least two methods, each shown by name (the list carries no per-method price or delivery estimate)
+[ACT] select the first listed delivery method
+[WAIT] wait for Order summary to refresh
+[ASSERT] note Order summary 'Shipping' as SHIP_A and 'Total' as TOTAL_A
+[ACT] select a second listed delivery method
+[WAIT] wait for Order summary to refresh
+[ASSERT] note Order summary 'Shipping' as SHIP_B and 'Total' as TOTAL_B
+[ASSERT] Verify the method with the higher Shipping gives the higher Total","[DOM] 'Delivery method' list contains >= 2 rows, each with a non-empty method name label (no price text asserted inside the list)
+[MATH] After selecting a method, Order summary 'Shipping' equals that method's price; Total = subtotal + tax + shipping
+[STATE] Switching method updates Order summary 'Shipping' and Total
+[MATH] sign(TOTAL_B - TOTAL_A) = sign(SHIP_B - SHIP_A): the method with the higher Shipping gives the higher Total","[API] GET /shipping-rates or equivalent returns multiple methods
+[CONSOLE] No errors on method switch","Only one shipping method shown; total does not update when method changes","none","VCST-4499; KB-1FF0F711 (list shows names/logos only; price appears in Order summary after selection)","Automated"
 "CHK-006","Checkout - Payment Method Selection","Checkout > Payment","Critical","BL-CHK-002",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Shipping address and shipping method configured, user at payment step","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] Navigate to checkout payment step
@@ -480,23 +481,32 @@ password={{ORG_USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}} and proceed to ch
 [NETWORK] no 4xx/5xx on address pagination request","'Show more' or pagination absent despite 22 addresses; clicking pagination causes full page refresh or error; duplicate addresses across pages; addresses not selectable after loading next page","No cleanup required","Coverage Gap Analysis, Synced: VCST-4710 (2026-04-23); Corrected 2026-07-31: the precondition named a seed file that never existed and stated the wrong page size (8) and page count (3); page size is 6, so 22 rows give 4 pages. The server-side-via-cursor note is also wrong - pagination is OFFSET-based (useCustomerAddresses.ts:30 sends after=(page-1)*itemsPerPage; the backend maps Skip/Take) and pages REPLACE rather than accumulate. The cursor/accumulate assertions in this case and in CHK-098 remain UNGROUNDED pending a live check once the 22-address fixture lands. Audited: 2026-07-31 (TCA-2026-07-31-011); Source: vc-frontend useCheckout.ts:32 + useCustomerAddresses.ts:30; Live: GetCurrentOrganizationAddresses first=6 after=6 (offset), page 2 replaced all 6 rows; Docs: N/A - implementation-detail: pagination mechanics","Reviewed"
 "CHK-061","Session Timeout During Checkout - Cart Preserved After Re-authentication","Checkout > Session > Timeout","Medium",,"ECL-1.2","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Session expiry is simulated by removing the access_token / refresh_token cookies: browser_run_code_unsafe with `await page.context().clearCookies({ name: /^(access_token|refresh_token)$/ })` leaves the state an expired session leaves (a declared simulation, name it in the evidence); every action after it is the user's own.","url={{FRONT_URL}}
+Cart has at least 1 item; a second browser tab can be opened in the same lane. Session loss is a real user path: logging out in another tab.","url={{FRONT_URL}}
 user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}} and add items to cart; proceed to checkout payment step
+password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
+[ACT] add items to the cart
+[WAIT] cart count in the header updates
+[NAV] open {{FRONT_URL}}/cart
 [ASSERT] note cart contents (item names, quantities, total)
-[ACT] Simulate session expiry: browser_run_code_unsafe `await page.context().clearCookies({ name: /^(access_token|refresh_token)$/ })` removes the auth cookies the way an expired session does
-[ACT] attempt to interact with checkout (e.g., click 'Place Order')
-[WAIT] wait for response
-[ASSERT] verify user redirected to login page or session expired message shown (not a 500 error)
-[ACT] log in again with {{USER_EMAIL}} and {{USER_PASSWORD}}
-[WAIT] wait for redirect after login
-[ASSERT] verify cart contents preserved (same items and quantities as before session expired)
-[ASSERT] verify user can resume checkout flow","[DOM] session expiry triggers login redirect or graceful message (not 500)
-[STATE] after re-login, cart contains same items and quantities
-[STATE] user can proceed through checkout after re-authentication
-[DOM] no 'internal server error' or blank page on session expiry","[API] requests with expired token return 401 (not 500)
-[CONSOLE] no unhandled exceptions on session timeout; 401 handled gracefully
-[NETWORK] 401 response on expired session; 200 on successful re-auth","500 error on session expiry; cart emptied after re-login; user redirected to homepage with no message; checkout state lost entirely","Clear test cart items; re-login if needed","Coverage Gap Analysis; Was Manual until 2026-11-30 (removing the cookies was refused by the real-user hook); not yet re-run on the new tooling","Draft"
+[ACT] open a second tab in the same browser lane on {{FRONT_URL}}
+[ACT] in the second tab open the header account popup
+[ACT] click 'Logout'
+[WAIT] second tab shows the signed-out storefront
+[ACT] close the second tab
+[ACT] switch to the first tab
+[ACT] reload {{FRONT_URL}}/cart
+[WAIT] wait for the cart page to render
+[ASSERT] verify /cart renders as an anonymous empty cart with a 'Sign in' link; no redirect to /sign-in, no 500 error
+[ACT] click the header 'Sign in' link
+[WAIT] sign-in form is displayed
+[ACT] sign in again as {{USER_EMAIL}}
+[WAIT] wait for redirect after login (lands on /)
+[NAV] navigate explicitly to {{FRONT_URL}}/cart
+[ASSERT] verify cart contents preserved (same items, quantities and total as noted before logout)","[DOM] after the session is lost, reloading /cart renders an anonymous empty cart with a 'Sign in' link (no redirect to /sign-in)
+[DOM] no 'internal server error' or blank page after session loss
+[STATE] after re-login and navigating to /cart, items and quantities are the same as before
+[MATH] total_after = total_before (Total on /cart after re-login equals the Total noted before logout)","[CONSOLE] no unhandled exceptions after session loss
+[NETWORK] no 5xx on reload of /cart; 200 on successful re-login","500 error on session expiry; cart emptied after re-login; user redirected to homepage with no message; checkout state lost entirely","Clear test cart items; re-login if needed","Coverage Gap Analysis; Was Manual until 2026-11-30 (cookie clearing refused by the real-user lane); rewritten 2026-12-10 as a two-tab logout path, not yet re-run; KB-222B85EF, KB-A5347A19","Draft"
 "CHK-062","Browser Back Button After Payment - No Duplicate Order Created","Checkout > Submission > Navigation","High","BL-CHK-002","ECL-1.2","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in; order successfully placed; user is on order confirmation page","url={{FRONT_URL}}
@@ -843,17 +853,17 @@ Build deployed to QA before Defect #1 fix. Verify column header is NOT interacti
 [STATE] address list order does NOT change after clicking column header
 [DOM] no sort indicator arrows appear","[CONSOLE] no click handler fires on column header click; no JS error from unhandled sort
 [NETWORK] no additional /graphql request on column header click","column sort fires and reorders list (would mean Defect #1 is fixed — update test); TypeError on column click","Close popup without selection","Promoted from VCST-4710-SF-008 / TLC-2026-04-23-1230 / BA report 2026-04-23; Defect #1; RETIRED 2026-07-31: VCST-4992 is shipped, so Defect #1 no longer reproduces and this case's premise is false by design. Live 2026-07-31: the Address column header renders as a button (button.vc-table__sort-button) with cursor:pointer, and clicking it reorders the list - which is the exact condition this case's own Failure_Signals named as meaning Defect #1 is fixed and the test must be updated. Superseded by CHK-114 (sort works, ascending + descending). Kept for traceability only; do NOT include in regression selections. Audited: 2026-07-31 (TCA-2026-07-31-011); Source: vc-frontend/client-app/shared/checkout/components/select-address-modal.vue:358-379 + vc-table sort-button; Docs: N/A - implementation-detail: table sort mechanics","Deprecated"
-"CHK-095","Address Popup — Empty State When No Addresses Saved","Checkout > Shipping > Address Popup > Empty States","High","BL-CHK-001","ECL-3.1","[PRE:SIGNIN_AS:USER_DEFAULT]
+"CHK-095","Address Selection - No Saved Addresses Opens Address Dialog Directly","Checkout > Shipping > Address Selection > Empty States","High","BL-CHK-001","ECL-3.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-User logged in with NO saved addresses in account; cart has at least 1 item. Seed data: npm run seed:b2b:addresses (fixture test-data/b2b/addresses.csv) available for seeded account flows.","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/cart logged in as user with no saved addresses
+Personal account with 0 saved addresses (verify on /account/addresses); cart has at least 1 item.","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/cart logged in as a personal account with 0 saved addresses
 [WAIT] cart page loaded
 [ACT] click 'Please select a shipping address' link
-[WAIT] address popup opens","[DOM] popup renders an empty state message (no address rows in the table)
-[DOM] empty state message does NOT say 'Error' or show a stack trace
-[DOM] 'Add New' button or link visible inside popup (to add first address)
-[STATE] popup does not show a loading spinner indefinitely","[API] currentCustomerAddresses called; returns totalCount=0 and items=[]; errors[] is empty
+[WAIT] address dialog opens","[DOM] an address dialog (form) opens directly; the dialog is asserted, not its title (title may be 'Edit address' when the cart pre-fills the last-used address)
+[DOM] no 'Select address' list popup is shown (no address table, no empty-state message)
+[DOM] dialog shows no 'Error' text or stack trace
+[STATE] no loading spinner remains after the dialog opens","[API] currentCustomerAddresses returns totalCount=0 and items=[]; errors[] is empty
 [CONSOLE] no JS errors
-[NETWORK] no 4xx/5xx","popup shows error instead of empty state; spinner never resolves; 'Add New' missing; popup crashes with TypeError","Close popup","Promoted from VCST-4710-SF-009 / TLC-2026-04-23-1230 / BA report 2026-04-23","Reviewed"
+[NETWORK] no 4xx/5xx","Select-address list popup shown for an account with no addresses; dialog does not open; spinner never resolves; popup crashes with TypeError","Close the address dialog without saving","Promoted from VCST-4710-SF-009 / TLC-2026-04-23-1230 / BA report 2026-04-23; KB-6D20A8C3 (no saved addresses: form opens directly)","Reviewed"
 "CHK-096","Address Popup — Empty State When Filters Return No Results","Checkout > Shipping > Address Popup > Empty States","High","BL-CHK-001","ECL-3.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User has 3+ saved addresses; address popup open. Seed data: npm run seed:b2b:addresses (fixture test-data/b2b/addresses.csv).","url={{FRONT_URL}}, user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] {{FRONT_URL}}/cart

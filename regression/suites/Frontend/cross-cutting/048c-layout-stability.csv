@@ -94,14 +94,14 @@
 [NAV] {{FRONT_URL}}/sign-in
 [WAIT] form
 [PROBE:SPACING] form .vc-input, form .vc-input__container, form .vc-input__input","[SPACING] offGrid == 0","auto-captured","Off-scale field padding","none","business-logic.md#bl-ui-002; critical-ui-scope.md VcInput x BL-UI-002","Automated"
-"LAYOUT-COMP-VCINPUT-002","Validation error insertion must not move the submit button","Components > VcInput","P1","BL-UI-003","ECL-1.4","The error message must occupy reserved space. 048b measured a 16px push here and called it 'a small, controlled shift' — BL-UI-003 says the delta must be 0, so this case states the invariant and lets the result speak.","{{FRONT_URL}}/sign-in","[VIEWPORT] 1280x900
+"LAYOUT-COMP-VCINPUT-002","Validation error insertion must not move the submit button","Components > VcInput","P1","BL-UI-003","ECL-1.4","The error message must occupy reserved space. 048b measured a 16px push here and called it 'a small, controlled shift' — BL-UI-003 says the delta must be 0, so this case states the invariant and lets the result speak. /sign-in opens on the password form or, when one-time-code sign-in is on (vcst 2026-12-10), on the code-request email form: each selector names both forms' control, only one is on the page.","{{FRONT_URL}}/sign-in","[VIEWPORT] 1280x900
 [NAV] {{FRONT_URL}}/sign-in
 [WAIT] form
-[SNAP] before = [data-test-id=""login-button""]
-[FILL] [data-test-id=""email-input""] = not-an-email
-[CLICK] [data-test-id=""login-button""]
+[SNAP] before = [data-test-id=""login-button""], [data-test-id=""otp-email-continue-button""]
+[FILL] [data-test-id=""email-input""], [data-test-id=""otp-email-email-input""] = not-an-email
+[CLICK] [data-test-id=""login-button""], [data-test-id=""otp-email-continue-button""]
 [WAIT] 800ms
-[SNAP] after = [data-test-id=""login-button""]","[SHIFT] before vs after topDelta == 0","auto-captured","Submit button pushed down when the inline error renders","none","business-logic.md#bl-ui-003; critical-ui-scope.md VcInput x BL-UI-003; replaces 048b LAYOUT-SHIFT-003","Automated"
+[SNAP] after = [data-test-id=""login-button""], [data-test-id=""otp-email-continue-button""]","[SHIFT] before vs after topDelta == 0","auto-captured","Submit button pushed down when the inline error renders","none","business-logic.md#bl-ui-003; critical-ui-scope.md VcInput x BL-UI-003; replaces 048b LAYOUT-SHIFT-003","Automated"
 "LAYOUT-COMP-VCEXPANSION-001","Catalog facet panels spacing grid","Components > VcWidget (facet filters)","P2","BL-UI-002","ECL-1.5","Catalog renders facet groups as xs collapsible VcWidgets (.facet-filter-widget); /catalog holds no .vc-expansion-panels, so the old probe matched nothing and passed on nothing (re-targeted VCST-6289 2a, 2026-11-06).","{{FRONT_URL}}/catalog","[VIEWPORT] 1280x900
 [NAV] {{FRONT_URL}}/catalog
 [WAIT] .vc-product-card >= 2
