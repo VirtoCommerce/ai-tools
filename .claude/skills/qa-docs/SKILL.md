@@ -1,12 +1,13 @@
 ---
 name: qa-docs
-description: "[QA Method] Use when a ticket in status Tested or Done needs its documentation (one Jira comment that links its Motion film), or when a sprint's or version's tickets need release notes, or its key stories a Slides deck and/or a film. Called by /qa-test at its Stage 5 docs step; run by hand after /vc-test:qa-ticket. Not for BA analysis or user stories (/ba-analyze) or bug reports (/vc-fix:qa-bug)."
-argument-hint: "<TICKET> [--video [<film-link>]] | release --sprint <SprintXX-XX> [--slides] [--film] | release --version <X.Y.Z> | <sprint> [--notes] [--slides] [--film]"
+description: "[QA Method] Use when a ticket, or a set of tickets (keys, an epic, a JQL), needs its documentation (per ticket: one Jira comment that links its Motion film — a film per ticket, or one for the set), or when a sprint's or version's tickets need release notes, or its key stories a Slides deck and/or a film. Called by /qa-test at its Stage 5 docs step; run by hand after /vc-test:qa-ticket. Not for BA analysis or user stories (/ba-analyze) or bug reports (/vc-fix:qa-bug)."
+argument-hint: "<TICKET>[,<TICKET>…] | --epic <KEY> | --jql \"<query>\" [--video [<film-link>]] | release --sprint <SprintXX-XX> [--slides] [--film] | release --version <X.Y.Z> | <sprint> [--notes] [--slides] [--film]"
 ---
 
-# /qa-docs — the documentation of a tested ticket, and of a sprint
+# /qa-docs — the documentation of a ticket or a set of tickets, and of a sprint
 
-One ticket, one document, one comment. The document has three parts — **What's new**, **How to set it
+One ticket, one document, one comment — for a single ticket or for each ticket of a set (the keys named, an
+epic's tickets or a JQL's, step 0); a film per ticket, or one for the whole set, as the person chooses. The document has three parts — **What's new**, **How to set it
 up**, **How it works** — and is written for everyone who reads the ticket; there are no audience
 variants. Its shape is [`template.md`](template.md); what may go into it is [`rules.md`](rules.md); the
 screenshots, GIFs and the film are [`media.md`](media.md); the release aggregate is
@@ -24,8 +25,8 @@ sprint mode only, a Dispatcher, whose brief follows
 
 | Form | Does |
 |---|---|
-| `/qa-docs <TICKET>` | steps 1–8 below |
-| `/qa-docs <TICKET> --video [<film-link>]` | put the film's link into the posted comment — the link given, else `film.url`: [`media.md`](media.md) §Hand-off |
+| `/qa-docs <TICKET>[,<TICKET>…]` · `--epic <KEY>` · `--jql "<query>"` | steps 0–8 below: a document and a comment per ticket; a film per ticket or one for the set |
+| the same set `--video [<film-link>]` | put the film's link into each ticket's posted comment — the link given, else `film.url`: [`media.md`](media.md) §Hand-off |
 | `/qa-docs release --sprint <S>` · `--version <V>` | the plain aggregate, no question and no stand: [`release.md`](release.md) §Aggregate |
 | `/qa-docs <sprint>` [`--notes`] [`--slides`] [`--film`] · `release --sprint <S> --slides` / `--film` | the sprint mode — release notes, slides and/or a film of the sprint's key stories: [`sprint.md`](sprint.md) |
 
@@ -39,24 +40,45 @@ Done. `/vc-test:qa-ticket` does not call it — QA runs it by hand when the tick
 
 ## Steps
 
+0. **Resolve the set.** Keys as given (comma- or space-separated), in that order. `--epic <KEY>`: JQL
+   `parent = <KEY> AND issuetype not in subTaskIssueTypes() ORDER BY key ASC`; no result ⇒ the same with
+   `"Epic Link" = <KEY>` (older company-managed projects). `--jql`: the query as given. Ask the tracker
+   for `summary, status, issuetype` only. **No status filter**: the set is what the person named. Over
+   `config/qa-docs.json` `film.maxStories` tickets ⇒ ask once: narrow it, or go on. One key is a set of one,
+   and nothing below changes for it.
+
+   **The film question** — a set of two or more only, asked with step 1's: **a film per ticket** (the default)
+   or **one film for the set**. One film ⇒ the set's **name** is its title: the epic's summary, else the
+   person's (default: the features, joined). Record the answer as `film.set` (step 8).
+
+   Every step runs **per ticket** — each ticket gets its own document and its own comment — except step 5
+   with one film for the set (made once, from every ticket still in the set) and the questions: step 1's and
+   step 6's are asked **once** for the whole set. A ticket refused at step 1 or 3 leaves the set with its reason (its
+   `documentation.json` records it) and the rest go on; none left ⇒ stop. Show the set as one table before
+   anything is captured — key, title, status, run folder, documentation already on it — and ask step 1's
+   update / make question once for the whole table (per-ticket answers allowed).
+
 1. **Read the run and the ticket.** Bind the run folder (`npm run --silent run:dir -- --ticket <TICKET>`,
    [`run-output.md`](../../knowledge/execution/run-output.md)). Input, either kind:
    - a `/qa-test` run — `summary.json` + `testing-checklist.md`;
    - a `/vc-test:qa-ticket` run — `verdict.json` + `testing-checklist.md` (no `summary.json`, no probed
      versions: §Shipped in in [`rules.md`](rules.md) takes them at capture time).
 
-   Read the ticket's **status live** from the tracker ([`tracker-ops.md`](../../knowledge/execution/tracker-ops.md) §2).
+   Read the ticket's **status live** from the tracker ([`tracker-ops.md`](../../knowledge/execution/tracker-ops.md) §2)
+   and record it (step 8). **No status is refused**: what the document may state is decided by the run's
+   `PASS` rows and the change being on the stand, not by the board — the build check (step 1 of
+   [`media.md`](media.md) §Capture) asks before it captures a stand redeployed since the run.
    Refuse, write nothing, and say why, when:
 
    | Refusal | When |
    |---|---|
    | `no-run` | the bound folder lacks `testing-checklist.md` plus `summary.json` or `verdict.json` — pruned by `reports:prune`, or the folder of another env. Name the folder read |
-   | `not-tested` | the status is neither **Tested** nor **Done** — earlier ones (In Testing, Reopened) were not verified; later ones (Closed, Released) are past documenting. Say which status was read. A Done ticket is safe to document because the build check (step 1 of [`media.md`](media.md) §Capture) asks before it captures a redeployed stand |
    | `not-deployed` | the probed versions do not carry the change ([`rules.md`](rules.md) §Shipped in). A run that probed no versions (a `/vc-test:qa-ticket` run) is judged right after the capture probe (step 1 of [`media.md`](media.md) §Capture), before any frame is taken |
    | `not-user-visible` | no `PASS` row a person can act on ([`rules.md`](rules.md) §Evidence bar) |
    | `build-changed` | the stand runs another build than the run tested, and the person declines to document from it (step 1 of [`media.md`](media.md) §Capture) |
 
-   A refusal is an outcome: no guide and no comment — only `documentation.json` (step 8) records it; then stop.
+   A refusal is an outcome: no guide and no comment — only `documentation.json` (step 8) records it; the
+   ticket leaves the set (step 0).
 
    **Then look for documentation already on the ticket** — it may have been posted from another machine or
    by the old 5-docs, which this checkout's ledger does not know. Read the ticket's comments
@@ -95,11 +117,13 @@ Done. `/vc-test:qa-ticket` does not call it — QA runs it by hand when the tick
    `reports/ba/<Domain>/<ticket>-<slug>-guide.md`. An existing guide for the ticket is amended in place,
    never forked. Check the size cap (§Size cap) and the payload rules (§Payload hygiene) before step 6.
 
-5. **Make the film** — one Motion artifact, its length set by [`media.md`](media.md) §Film, from the same frames, at the pace and with the voice rule of [`media.md`](media.md) §Film.
-   Its link becomes the guide's `Video:` line ([`template.md`](template.md) `{video_line}`) before step 6 renders it.
+5. **Make the film** — one Motion artifact per ticket, or one for the set (step 0), its length set by [`media.md`](media.md) §Film, from the same frames, at the pace and with the voice rule of [`media.md`](media.md) §Film.
+   Its link becomes the guide's `Video:` line ([`template.md`](template.md) `{video_line}`) before step 6 renders
+   it — with one film for the set, every guide's. Then a set's `film-narration.md` goes to the first ticket's run folder.
 
-6. **Post — ask once.** Show the composed comment and the film link, and ask before posting: the comment
-   is an external write, and it is the run's one sanctioned documentation comment
+6. **Post — ask once.** Show the composed comments and film links (one each per ticket), and ask before
+   posting; a yes posts each ticket's comment, a no posts none, and the person may drop single tickets. Each
+   comment is an external write, and it is its run's one sanctioned documentation comment
    ([`tracker-ops.md`](../../knowledge/execution/tracker-ops.md) §0 rule 4). A decline posts nothing.
    With a film, the same question carries its sharing step and the post waits for the answer; a person who
    will not share it gets the comment without the `Video:` line (`film.linked` stays `false`) —
@@ -136,10 +160,11 @@ Done. `/vc-test:qa-ticket` does not call it — QA runs it by hand when the tick
    |---|---|
    | `published` | `true` when the document was written |
    | `files` | the guide path(s) under `reports/ba/` |
-   | `film` | `{ "url": <film artifact URL or null>, "linked": false }` — `linked` turns `true` once the posted comment carries the film link (step 6, or `--video`) |
+   | `status` | the ticket's tracker status read at step 1 |
+   | `film` | `{ "url": <film artifact URL or null>, "linked": false, "set": null }` — `linked` turns `true` once the posted comment carries the film link (step 6, or `--video`); `set` lists the tickets when one film covers the set |
    | `comment_id` | the posted comment's id, or `null` |
    | `comment_posted` | `false` when the person declined the post |
-   | `refusal` | `no-run` · `not-tested` · `not-deployed` · `not-user-visible` · `build-changed` · `null` |
+   | `refusal` | `no-run` · `not-deployed` · `not-user-visible` · `build-changed` · `null` |
    | `versions_source` | `run` or `capture` |
    | `aggregated_into` | set later by `/qa-docs release` — the aggregate file that includes this ticket |
    | `existing` | `true` when step 1 found documentation already on the ticket (its id is `comment_id`) |
@@ -152,7 +177,8 @@ Then give the person the film link — and `--video`, when the comment went with
 
 ## What this skill never does
 
-- Writes documentation for a ticket that is neither Tested nor Done, or an instruction with no `PASS` row.
+- Writes an instruction with no `PASS` row, or documents a change the stand does not carry.
+- Makes one film for several tickets unless the person chose it at step 0.
 - Posts a documentation comment beside one already on the ticket — it updates that one, or leaves it.
 - Creates a video or audio file, renders stills of the film, or attaches a video — the film travels as a link to its artifact.
 - Posts a second documentation comment for the same run — `--video` amends the one there is.
