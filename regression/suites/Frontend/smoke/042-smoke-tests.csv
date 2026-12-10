@@ -353,7 +353,7 @@ Configurable product @td(CFG_LAPTOP.url) with options at different price points"
 [GQL] configured price in cart matches selected option price from PDP
 [CONSOLE] no errors during option switching
 [NETWORK] no 4xx/5xx during option selection",Price unchanged after switching options (stale cache); price missing 2 decimal places (BL-PRICE-003); no DOM change on option selection,none,VCST-4499,Manual
-SMK-020,B2B — Organization Switcher and Cart Isolation,Smoke > B2B,Critical,"BL-B2B-001, BL-CROSS-008",ECL-14.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
+SMK-020,B2B — Organization Switcher and Cart Isolation,Smoke > B2B,Critical,"BL-B2B-001, BL-CROSS-008",ECL-14.3,"[PRE:SIGNIN_AS:MULTI_ORG_USER]
 [PRE:RESET_CART]
 User logged in as {{MULTI_ORG_USER_EMAIL}} — must belong to ≥2 organizations (use {{MULTI_ORG_USER_EMAIL}}, not {{ORG_USER_EMAIL}} which is single-org); 1 item in cart under first org
 The account menu panel (opened from the account avatar `account-button`) holds a head link to the dashboard (`dashboard-link`), the account sections in two columns and a Logout footer; it holds no organization list. The Organizations control (`organizations-button`) is the separate last item in the bottom header, after the account avatar.","email={{MULTI_ORG_USER_EMAIL}}, password={{MULTI_ORG_USER_PASSWORD}}, slug=@td(BUYABLE_NO_MIN_QTY.slug), front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}} (logged in as {{MULTI_ORG_USER_EMAIL}})
@@ -369,7 +369,7 @@ The account menu panel (opened from the account avatar `account-button`) holds a
 [ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) (SKU ALCE0128) to open its PDP
 [WAIT] PDP loaded; 'Increase quantity' stepper visible
 [ACT] click 'Increase quantity' (+) once (B2B-store add-to-cart entry point)
-[WAIT] cart badge > 0
+[WAIT] the cart link in the main menu (data-test-id=""desktop-main-menu-cart-link"") reads 'Cart: <n>' with n > 0
 [ACT] click the Organizations control in the header (data-test-id=""organizations-button"", the last item of the bottom header's right icon group, after the account avatar)
 [WAIT] the Organizations panel (role=dialog) opens with listbox 'Organizations'
 [ACT] click the option for a DIFFERENT organization in listbox 'Organizations'
@@ -377,13 +377,13 @@ The account menu panel (opened from the account avatar `account-button`) holds a
 [ACT] click the account avatar (data-test-id=""account-button"")
 [WAIT] the panel head organization name (data-test-id=""organization-name-label"") updates to the new org","[DOM] the Organizations panel shows listbox 'Organizations' with one option per organization
 [DOM] the account menu panel head organization name (data-test-id=""organization-name-label"") changes to the new org (differs from pre_switch_org)
-[DOM] cart icon badge ('header a[href=""/cart""]') shows '0' after switching organization (BL-B2B-001, BL-CROSS-008)
+[DOM] the cart link in the main menu (data-test-id=""desktop-main-menu-cart-link"", accessible name 'Cart: <n>'; it is not inside <header>) shows no count after switching organization: no label at all = 0 items (BL-B2B-001, BL-CROSS-008)
 [STATE] Org A items do NOT carry over to Org B
 [STATE] the organization name in the account menu panel head reflects the newly selected org","[GQL] cart query under new org context returns empty items[]
 [GQL] me query returns new org in organization.id after switch
 [GQL] addItem (Increase quantity) returns 200, errors[] empty
 [CONSOLE] no errors during org switch
-[NETWORK] no 4xx/5xx on org switch",Org A cart items visible after switching to Org B (BL-B2B-001 critical); cart badge not clearing; organization name in the account menu panel head unchanged after switch; listbox 'Organizations' absent from the Organizations panel,Switch back to original org; remove test item from Org A cart,VCST-4499 | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: vc-frontend#2701 VCST-6239 (2026-12-08),Automated
+[NETWORK] no 4xx/5xx on org switch",Org A cart items visible after switching to Org B (BL-B2B-001 critical); the cart link in the main menu still reads 'Cart: <n>' with n > 0 after the switch; organization name in the account menu panel head unchanged after switch; listbox 'Organizations' absent from the Organizations panel,Switch back to original org; remove test item from Org A cart,"VCST-4499 | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: vc-frontend#2701 VCST-6239 (2026-12-08) | Corrected: 2026-12-09 cart-link selector and persona {OBSERVED} (vcst, theme 2.64.0-alpha.2728, 2026-12-09, REG-2026-12-09-W0-1809): the cart link is data-test-id=""desktop-main-menu-cart-link"" in the main menu, not inside <header>, accessible name 'Cart: <n>' (no label = 0 items); the persona tag named USER_DEFAULT while the case needs the multi-org user (>=2 organizations), the run passed only as MULTI_ORG_USER | Synced: Sprint 26-24 W0/W1 triage (2026-12-09)",Automated
 SMK-021,B2B — Company Members Page Accessible,Smoke > B2B,Critical,BL-B2B-005,ECL-14.3,User logged in as {{ORG_USER_EMAIL}} with org admin or member role; organization account active,"email={{ORG_USER_EMAIL}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/company/members
 [WAIT] Company Members page loads
 [ASSERT] page heading references 'Members' or 'Company'
@@ -513,16 +513,18 @@ vc-frontend build including PR #2234 and PR #2667 (theme >= 2.63.0) deployed; th
 [DOM] no data-test-id values starting with 'main-layout.top-header.' (deprecated prefix removed)","[CONSOLE] no JS errors after page load
 [NETWORK] no 4xx/5xx on page load",Old data-test-id='main-layout.top-header' still present (rename not deployed); preferences-menu-button not found; JS error on page load,none,"vc-frontend PR #2234, VCST-4968 | Synced: VCST-6237 PR vc-frontend#2667 (2026-11-23) | Synced: vc-frontend#2701 VCST-6235 (2026-12-08)",Reviewed
 SMK-028,Smoke: Sign-In Form Data-Test-ID and Email Input Accessible Post-PR-2234,Smoke > Selector Regression,High,BL-AUTH-001,ECL-10.2,"[PRE:CLEAR_SESSION]
-vc-frontend build including PR #2234 deployed; not signed in",store_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}/sign-in
+vc-frontend build including PR #2234 deployed; not signed in","store_url={{FRONT_URL}}, unknown_email=random-data uniqueEmail (AGENT-TEST-SMK028 prefix; a well-formed address that belongs to no account), wrong_password=random-data generated string (never a real password)","[NAV] {{FRONT_URL}}/sign-in
 [ASSERT] sign-in form loads without errors
-[ASSERT] email input present (test-id-input='email-input')
+[ASSERT] email input present (data-test-id='email-input')
 [ASSERT] password input present
-[ACT] fill email input with an invalid-format email (e.g. 'not-an-email')
+[SETUP] Generate with random-data (AGENT-TEST-SMK028 prefix): unknown_email (uniqueEmail), a well-formed address that belongs to no account (an invalid-format value is stopped by client validation and never reaches the server), and wrong_password (a random string, never a real password)
+[ACT] fill the email input with unknown_email
+[ACT] fill the password input with wrong_password
 [ACT] click the 'Sign In' submit button
-[WAIT] error alert renders","[DOM] email input accessible (test-id-input='email-input')
-[DOM] error alert uses data-test-id='sign-in-error-alert' (not 'sign-in-page.sign-in-error-{code}-alert')
-[STATE] sign-in form functional after selector rename","[CONSOLE] no JS errors on sign-in page
-[NETWORK] POST /connect/token responds on failed login",Email input not found via new test-id; error alert uses old dynamic ID pattern; sign-in form broken; JS error on sign-in page,none,"vc-frontend PR #2234, VCST-4968",Reviewed
+[WAIT] error alert renders","[DOM] email input accessible via data-test-id='email-input' (the inputs expose data-test-id, not a 'test-id-input' attribute) {OBSERVED} (vcst, theme 2.64.0-alpha.2728, 2026-12-09, REG-2026-12-09-W0-1809)
+[DOM] after the failed login the error alert is data-test-id='sign-in-error-alert' (not 'sign-in-page.sign-in-error-{code}-alert') and reads 'Login attempt failed. Check your credentials' {OBSERVED} (vcst, theme 2.64.0-alpha.2728, 2026-12-09, REG-2026-12-09-W0-1809; KB-0407F36E)
+[STATE] sign-in form functional after selector rename: a well-formed unknown email with a wrong password is answered by the error alert {OBSERVED} (vcst, theme 2.64.0-alpha.2728, 2026-12-09, REG-2026-12-09-W0-1809; KB-0407F36E)","[CONSOLE] no JS errors on sign-in page
+[NETWORK] POST /connect/token answers 400 on the failed login {OBSERVED} (vcst, theme 2.64.0-alpha.2728, 2026-12-09, REG-2026-12-09-W0-1809; KB-0407F36E)","Email input not found via data-test-id='email-input'; error alert absent after a well-formed wrong-credential submit, or it uses the old dynamic ID pattern; POST /connect/token does not answer 400; sign-in form broken; JS error on sign-in page",none,"vc-frontend PR #2234, VCST-4968 | Synced: Sprint 26-24 W0/W1 triage (2026-12-09)",Reviewed
 SMK-029,Ship-To — Header Selector Opens and Applies Address,Smoke > Ship-To,Critical,BL-SHIP-001,"ECL-10.2, ECL-7.1","[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
