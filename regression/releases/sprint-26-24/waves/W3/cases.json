@@ -1,0 +1,424 @@
+{
+ "suites": {
+  "014": 71,
+  "015": 33
+ },
+ "cases": {
+  "014|CHK-010": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|CHK-011": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|CHK-012": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|CHK-013": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-022": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-023": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-024": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-025": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-039": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-040": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-041": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-042": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-045": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-047": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|CHK-048": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|CHK-049": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-001": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-002": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-003": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-004": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-005": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-006": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-007": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-008": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-009": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-010": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-011": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-012": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-013": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-014": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-015": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-016": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-017": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-018": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-019": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-020": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-021": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-022": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-023": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-024": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-025": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-026": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-027": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-028": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-029": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-030": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-031": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-032": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-034": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-035": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-036": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-084": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-085": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-086": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-087": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-088": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-089": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-090": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-091": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-092": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-093": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-094": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-095": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-096": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-097": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-098": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-099": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-100": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1331"
+  },
+  "014|ORD-104": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "014|ORD-105": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "014|ORD-106": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1041"
+  },
+  "015|QUOTE-001": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-002": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-003": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-004": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-005": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-006": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-007": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-008": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-009": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-010": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-011": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-012": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-013": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-014": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-015": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-016": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-017": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-018": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-019": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-020": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-021": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-022": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-023": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-024": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-025": {
+   "status": "FAIL",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-026": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-027": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-028": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-029": {
+   "status": "BLOCKED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-030": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-031": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-032": {
+   "status": "SKIPPED",
+   "run": "REG-2026-12-10-W3-0812"
+  },
+  "015|QUOTE-033": {
+   "status": "PASS",
+   "run": "REG-2026-12-10-W3-1408"
+  }
+ }
+}
