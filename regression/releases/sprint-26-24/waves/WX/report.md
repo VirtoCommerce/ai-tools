@@ -10,6 +10,7 @@ Three runs, each alone on vcst:
 | `REG-2026-12-10-WX-1516` | 44 `[EXCLUSIVE]` cases of 029, 070, 071, 004, 005, 031, 002, 093b (43 executed, 1 pre-flight skip) | 32 | 1 | 10 |
 | `REG-2026-12-10-WX-1919` | suite 111, MFA platform setting (27 cases) | 0 | 0 | 27 |
 | `REG-2026-12-10-WX-2020` | re-run of AUTH-015, AUTH-019, AUTH-073 (031), whose first runner hung | 0 | 1 | 2 |
+| manual check | storefront MFA sign-in: 5 cases of 111 (MFASF-001, 002, 003, 016, 017), main path only | 5 partial | 0 | — |
 
 The exclusive cases are recorded in their domain waves (W1, W2, W4, W6): `release:split` sends each suite to its own
 wave. WX itself holds only suite 111.
@@ -38,6 +39,8 @@ Repair: mint an admin token before opening any MFA window, or use an admin outsi
 
 While 111 waits for its repair, the storefront MFA sign-in was checked by hand in the chrome lane: B2B-store in
 AdminManaged, one operator-owned account with user mode Required (kept on the stand for further manual checks).
+It partially confirms MFASF-001, 002, 003, 016 and 017 (noted on their ledger rows); they stay BLOCKED until 111 re-runs
+with every assertion.
 
 | Check | Result |
 |---|---|
