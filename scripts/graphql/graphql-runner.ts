@@ -767,6 +767,9 @@ async function runCase(
   // 1. Initial variables bag from Test_Data column, with @td() resolved
   const rawTestData = resolver.resolve(row.Test_Data);
   const variables: Record<string, string> = parseTestData(rawTestData);
+  // {{TIMESTAMP}}: one run-unique suffix per case, also inside Test_Data values (runner doc §3.7).
+  variables.TIMESTAMP ??= process.env.TIMESTAMP || String(Date.now());
+  for (const k of Object.keys(variables)) variables[k] = variables[k].replace(/\{\{TIMESTAMP\}\}/g, variables.TIMESTAMP);
   // also allow env fallback
   for (const key of Object.keys(process.env)) {
     if (variables[key] === undefined && process.env[key] !== undefined) {

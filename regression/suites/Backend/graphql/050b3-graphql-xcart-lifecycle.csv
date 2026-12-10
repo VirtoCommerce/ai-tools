@@ -1,5 +1,5 @@
 ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
-CRL-GQL-070,xCart — removeShipment Happy Path,GraphQL > xCart > removeShipment,High,BL-GQL-001; BL-GQL-004,ECL-10.2; ECL-2.1; ECL-8.1,Runner-native. addItem + set shipment (captures shipmentId from shipments[0].id) + removeShipment → verify shipments[] empty.,—,"[AUTH role=ORG_USER]
+CRL-GQL-070,xCart — removeShipment Happy Path,GraphQL > xCart > removeShipment,High,BL-GQL-001; BL-GQL-004,ECL-10.2; ECL-2.1; ECL-8.1,"Runner-native. addItem + set shipment (captures shipmentId from shipments[0].id) + removeShipment → verify shipments[] empty. Shipment price is the store rate the case reads itself from availableShippingMethods (FixedRate / Ground) after the line is added, so the call is valid under XCart:ClientAmountPolicy Ignore and Accept (observed on vcptcore-qa1 2026-12-09, VCST-7207: Ignore replaces any client price by the rate, Accept keeps a price equal to the rate and refuses a different one or a currency without a price); under Reject every client price is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.",—,"[AUTH role=ORG_USER]
 [GQL-OP setup_me]
   query { me { id } }
 [GQL-EXEC setup_me]
@@ -14,12 +14,16 @@ CRL-GQL-070,xCart — removeShipment Happy Path,GraphQL > xCart > removeShipment
 [GQL-OP add_item]
   mutation { addItem(command: { cartName: ""default""  storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" productId: ""{{PRODUCT_ID}}"" quantity: 1 }) { id } }
 [GQL-EXEC add_item]
+[GQL-OP rates]
+  query { cart(cartName: ""default"" storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" currencyCode: ""USD"") { availableShippingMethods { code optionName price { amount } } } }
+[GQL-EXEC rates]
+[GQL-CAPTURE rates.data.cart.availableShippingMethods[?optionName=Ground].price.amount → RATE_PRICE]
 [GQL-OP set_shipment]
   mutation {
     addOrUpdateCartShipment(command: { cartName: ""default"" 
       storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}""
       shipment: {
-        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150
+        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: {{RATE_PRICE}}
         deliveryAddress: {
           city: ""New York"" countryCode: ""USA"" countryName: ""United States""
           firstName: ""Test"" lastName: ""User"" line1: ""123 Test St""
@@ -283,7 +287,7 @@ CRL-GQL-078,xCart — removeCartItem with Invalid lineItemId,GraphQL > xCart > r
   mutation { clearCart(command: { cartName: ""default""  storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" }) { id } }
 [GQL-EXEC cleanup_clear]","[ERRORS label=remove_bogus] errors[] empty
 [DATA label=remove_bogus] data.removeCartItem.id is non-null",[EVIDENCE] Either errors[] non-empty with not-found OR id non-null with real item preserved (itemsCount unchanged). NO HTTP 500. LINE_ITEM_ID captured synchronously via unSelectAllCartItems mutation response — avoids addItem.items[] eventual-consistency race.,HTTP 500; real item removed by invalid ID (cart data corruption — P0); data.removeCartItem.id is null,none — clearCart at end,"xAPI; graphql-schema.md — Mutation.removeCartItem error contract; Fixed authoring debt (TLC-2026-05-16-0026, 2026-05-16)",synced
-CRL-GQL-079,xCart — addOrUpdateCartShipment Updates Method,GraphQL > xCart > addOrUpdateCartShipment,High,BL-GQL-001; BL-GQL-004,ECL-10.2; ECL-2.1,"Runner-native. Sets FixedRate/Ground, then updates to FixedRate/Air (same method code but different option). Verifies shipment updated in place (not duplicated).",—,"[AUTH role=ORG_USER]
+CRL-GQL-079,xCart — addOrUpdateCartShipment Updates Method,GraphQL > xCart > addOrUpdateCartShipment,High,BL-GQL-001; BL-GQL-004,ECL-10.2; ECL-2.1,"Runner-native. Sets FixedRate/Ground, then updates to FixedRate/Air (same method code but different option). Verifies shipment updated in place (not duplicated). Shipment price is the store rate the case reads itself from availableShippingMethods (FixedRate / Ground) after the line is added, so the call is valid under XCart:ClientAmountPolicy Ignore and Accept (observed on vcptcore-qa1 2026-12-09, VCST-7207: Ignore replaces any client price by the rate, Accept keeps a price equal to the rate and refuses a different one or a currency without a price); under Reject every client price is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.",—,"[AUTH role=ORG_USER]
 [GQL-OP setup_me]
   query { me { id } }
 [GQL-EXEC setup_me]
@@ -298,12 +302,17 @@ CRL-GQL-079,xCart — addOrUpdateCartShipment Updates Method,GraphQL > xCart > a
 [GQL-OP add_item]
   mutation { addItem(command: { cartName: ""default""  storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" productId: ""{{PRODUCT_ID}}"" quantity: 1 }) { id } }
 [GQL-EXEC add_item]
+[GQL-OP rates]
+  query { cart(cartName: ""default"" storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" currencyCode: ""USD"") { availableShippingMethods { code optionName price { amount } } } }
+[GQL-EXEC rates]
+[GQL-CAPTURE rates.data.cart.availableShippingMethods[?optionName=Ground].price.amount → RATE_GROUND]
+[GQL-CAPTURE rates.data.cart.availableShippingMethods[?optionName=Air].price.amount → RATE_AIR]
 [GQL-OP shipment_ground]
   mutation {
     addOrUpdateCartShipment(command: { cartName: ""default"" 
       storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}""
       shipment: {
-        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150
+        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: {{RATE_GROUND}}
         deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" }
       }
     }) { id shipments { id shipmentMethodCode shipmentMethodOption } }
@@ -316,7 +325,7 @@ CRL-GQL-079,xCart — addOrUpdateCartShipment Updates Method,GraphQL > xCart > a
       storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}""
       shipment: {
         id: ""{{SHIPMENT_ID}}""
-        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Air"" price: 250
+        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Air"" price: {{RATE_AIR}}
         deliveryAddress: { city: ""New York"" countryCode: ""USA"" countryName: ""United States"" firstName: ""Test"" lastName: ""User"" line1: ""123 Test St"" postalCode: ""10001"" regionId: ""NY"" regionName: ""New York"" }
       }
     }) { id shipments { id shipmentMethodCode shipmentMethodOption } }

@@ -139,7 +139,8 @@ ORDA-096,Order Product Snapshot — Async Enqueue and Job Succeeds on New Order,
 - [PRECHECK] Module installed: GET {{BACK_URL}}api/platform/modules → VirtoCommerce.ProductSnapshot present with state Installed/Active (capture version); if the module is absent, BLOCK this case as an environment gap — do not report as a defect
 - Platform -> Settings -> Product Snapshot -> General: ProductSnapshot.Enabled = ON (verify via GET {{BACK_URL}}api/platform/settings/modules/VirtoCommerce.ProductSnapshot)
 - At least one product with known SKU exists in the catalog (live-discover)
-- Hangfire dashboard accessible at {{BACK_URL}}/hangfire","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
+- Hangfire dashboard accessible at {{BACK_URL}}/hangfire
+- Shipment price in the request is a client-supplied value read back from the cart in the case: valid under XCart:ClientAmountPolicy Ignore (default) and under Accept (equal to the store rate); under Reject the set_shipment step is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
 [GQL] POST {{BACK_URL}}graphql — query { me { id } } → capture userId
 [GQL] POST {{BACK_URL}}graphql — products(storeId:""B2B-store"" first:1 filter:""status:enabled"") { items { id name } } → capture productId (live-discover: first available in-stock product)
 [GQL] POST {{BACK_URL}}graphql — addItem(command:{ storeId:""B2B-store"" userId:{userId} productId:{productId} quantity:1 currencyCode:""USD"" cultureName:""en-US"" }) { id } → capture cartId
@@ -165,7 +166,8 @@ ORDA-097,Order Product Snapshot — No Job Enqueued When ProductSnapshot.Enabled
 - [PRECHECK] Module installed: GET {{BACK_URL}}api/platform/modules → VirtoCommerce.ProductSnapshot present with state Installed/Active (capture version); if the module is absent, BLOCK this case as an environment gap — do not report as a defect
 - Platform -> Settings -> Product Snapshot -> General: ProductSnapshot.Enabled = OFF (disabled)
 - Verify via GET {{BACK_URL}}api/platform/settings/modules/VirtoCommerce.ProductSnapshot — confirm value = false
-- Hangfire dashboard accessible at {{BACK_URL}}/hangfire","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[NAV] {{BACK_URL}} — Admin SPA
+- Hangfire dashboard accessible at {{BACK_URL}}/hangfire
+- Shipment price in the request is a client-supplied value read back from the cart in the case: valid under XCart:ClientAmountPolicy Ignore (default) and under Accept (equal to the store rate); under Reject the set_shipment step is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[NAV] {{BACK_URL}} — Admin SPA
 [BLADE] Navigate to Settings -> Product Snapshot -> General
 [ASSERT] Confirm ProductSnapshot.Enabled toggle is OFF
 [AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
@@ -189,7 +191,8 @@ ORDA-098,Order Product Snapshot — Modified Order Entry Triggers New Async Snap
 - [PRECHECK] Module installed: GET {{BACK_URL}}api/platform/modules → VirtoCommerce.ProductSnapshot present with state Installed/Active (capture version); if the module is absent, BLOCK this case as an environment gap — do not report as a defect
 - Platform -> Settings -> Product Snapshot -> General: ProductSnapshot.Enabled = ON
 - Hangfire dashboard accessible at {{BACK_URL}}/hangfire
-- At least one product exists in the catalog (live-discover)","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
+- At least one product exists in the catalog (live-discover)
+- Shipment price in the request is a client-supplied value read back from the cart in the case: valid under XCart:ClientAmountPolicy Ignore (default) and under Accept (equal to the store rate); under Reject the set_shipment step is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
 [GQL] POST {{BACK_URL}}graphql — query { me { id } } → capture userId
 [GQL] POST {{BACK_URL}}graphql — products(storeId:""B2B-store"" first:1 filter:""status:enabled"") { items { id } } → capture productId (live-discover)
 [GQL] POST {{BACK_URL}}graphql — addItem(command:{ storeId:""B2B-store"" userId:{userId} productId:{productId} quantity:1 currencyCode:""USD"" cultureName:""en-US"" }) { id } → capture cartId
@@ -230,7 +233,8 @@ ORDA-100,Order Product Snapshot — Order Creation Is Not Blocked by Snapshot Jo
 - [PRECHECK] Module installed: GET {{BACK_URL}}api/platform/modules → VirtoCommerce.ProductSnapshot present with state Installed/Active (capture version); if the module is absent, BLOCK this case as an environment gap — do not report as a defect
 - Platform -> Settings -> Product Snapshot -> General: ProductSnapshot.Enabled = ON
 - At least one product exists in the catalog (live-discover)
-- Hangfire dashboard accessible at {{BACK_URL}}/hangfire","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token; record timestamp T0
+- Hangfire dashboard accessible at {{BACK_URL}}/hangfire
+- Shipment price in the request is a client-supplied value read back from the cart in the case: valid under XCart:ClientAmountPolicy Ignore (default) and under Accept (equal to the store rate); under Reject the set_shipment step is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token; record timestamp T0
 [GQL] POST {{BACK_URL}}graphql — query { me { id } } → capture userId
 [GQL] POST {{BACK_URL}}graphql — products(storeId:""B2B-store"" first:1 filter:""status:enabled"") { items { id } } → capture productId (live-discover)
 [GQL] POST {{BACK_URL}}graphql — addItem(command:{ storeId:""B2B-store"" userId:{userId} productId:{productId} quantity:1 currencyCode:""USD"" cultureName:""en-US"" }) { id } → capture cartId
@@ -252,7 +256,8 @@ ORDA-101,Order Product Snapshot — Snapshot Content Reflects Ordered Product Af
 - [PRECHECK] Module installed: GET {{BACK_URL}}api/platform/modules → VirtoCommerce.ProductSnapshot present with state Installed/Active (capture version); if the module is absent, BLOCK this case as an environment gap — do not report as a defect
 - Platform -> Settings -> Product Snapshot -> General: ProductSnapshot.Enabled = ON
 - At least one product exists in the catalog (live-discover)
-- Hangfire dashboard accessible at {{BACK_URL}}/hangfire","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
+- Hangfire dashboard accessible at {{BACK_URL}}/hangfire
+- Shipment price in the request is a client-supplied value read back from the cart in the case: valid under XCart:ClientAmountPolicy Ignore (default) and under Accept (equal to the store rate); under Reject the set_shipment step is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
 [GQL] POST {{BACK_URL}}graphql — query { me { id } } → capture userId
 [GQL] POST {{BACK_URL}}graphql — products(storeId:""B2B-store"" first:1 filter:""status:enabled"") { items { id name } } → capture productId (live-discover)
 [GQL] POST {{BACK_URL}}graphql — addItem(command:{ storeId:""B2B-store"" userId:{userId} productId:{productId} quantity:1 currencyCode:""USD"" cultureName:""en-US"" }) { id } → capture cartId
@@ -276,7 +281,8 @@ ORDA-102,Order Product Snapshot — All Line Items Snapshotted When Order Has Mu
 - [PRECHECK] Module installed: GET {{BACK_URL}}api/platform/modules → VirtoCommerce.ProductSnapshot present with state Installed/Active (capture version); if the module is absent, BLOCK this case as an environment gap — do not report as a defect
 - Platform -> Settings -> Product Snapshot -> General: ProductSnapshot.Enabled = ON
 - At least two distinct products exist in the catalog (live-discover)
-- Hangfire dashboard accessible at {{BACK_URL}}/hangfire","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
+- Hangfire dashboard accessible at {{BACK_URL}}/hangfire
+- Shipment price in the request is a client-supplied value read back from the cart in the case: valid under XCart:ClientAmountPolicy Ignore (default) and under Accept (equal to the store rate); under Reject the set_shipment step is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
 [GQL] POST {{BACK_URL}}graphql — query { me { id } } → capture userId
 [GQL] POST {{BACK_URL}}graphql — products(storeId:""B2B-store"" first:2 filter:""status:enabled"") { items { id name } } → capture productId1 (items[0].id) and productId2 (items[1].id) — live-discover: must be two distinct products
 [GQL] POST {{BACK_URL}}graphql — addItem(command:{ storeId:""B2B-store"" userId:{userId} productId:{productId1} quantity:1 currencyCode:""USD"" cultureName:""en-US"" }) { id } → capture cartId
@@ -302,7 +308,8 @@ ORDA-103,Order Product Snapshot — Snapshot Job Failure Does Not Invalidate or 
 - Platform -> Settings -> Product Snapshot -> General: ProductSnapshot.Enabled = ON
 - Hangfire dashboard accessible at {{BACK_URL}}/hangfire
 - At least one product exists in the catalog (live-discover)
-- Note: intentional failure simulation is MANUAL — requires Hangfire job manipulation (e.g., delete job between Enqueued→Processing) or temporary catalog disruption post-order-creation; [AutomaticRetry(Attempts=3)] means the job retries up to 3 times before reaching Failed state","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
+- Note: intentional failure simulation is MANUAL — requires Hangfire job manipulation (e.g., delete job between Enqueued→Processing) or temporary catalog disruption post-order-creation; [AutomaticRetry(Attempts=3)] means the job retries up to 3 times before reaching Failed state
+- Shipment price in the request is a client-supplied value read back from the cart in the case: valid under XCart:ClientAmountPolicy Ignore (default) and under Accept (equal to the store rate); under Reject the set_shipment step is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}, store_id=B2B-store","[AUTH] POST {{BACK_URL}}connect/token grant_type=password&username={{AGENT1_EMAIL}}&password={{AGENT1_PASSWORD}}&storeId=B2B-store → capture access_token
 [GQL] POST {{BACK_URL}}graphql — query { me { id } } → capture userId
 [GQL] POST {{BACK_URL}}graphql — products(storeId:""B2B-store"" first:1 filter:""status:enabled"") { items { id } } → capture productId (live-discover)
 [GQL] POST {{BACK_URL}}graphql — addItem(command:{ storeId:""B2B-store"" userId:{userId} productId:{productId} quantity:1 currencyCode:""USD"" cultureName:""en-US"" }) { id } → capture cartId
