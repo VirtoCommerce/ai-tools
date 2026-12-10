@@ -920,7 +920,7 @@ RESTORE: ORD_SCOPE_ORDER_IN ends Cancelled and ORD_MANAGER_ORDER ends at the pro
 [DATA label=fin_mgr] body.status = @td(ORD_MANAGER_ORDER.start_status) {SPEC} (VCST-7107: the dedicated order is back at start_status)
 [DATA label=fin_in] body.status = @td(ORD_SCOPE_ORDER_IN.start_status) {SPEC} (VCST-7107: the dedicated order is back at start_status)
 [DATA label=fin_out] body.status = @td(ORD_SCOPE_ORDER_OUT.start_status) {SPEC} (VCST-7107: the dedicated order is back at start_status)","[ADMIN] every order status is read through REST GET /api/order/customerOrders/{id} as Administrator, independent of the xAPI mutation under test; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal; [ENV] the deployed VirtoCommerce.XOrder version is read from GET /api/platform/modules (the build gate)","the store-scoped manager's New to the probe status is accepted on either order (the rule treats a store-scoped order:update as global); the scoped manager's order changes status after a refusal; the global manager's change is refused or does not persist (a rule that refuses every non-Administrator also passes the scoped arms); the scoped manager's own New to Cancelled is refused (the refusal then came from the access, not from the transition rule, so the pair proves nothing); a refusal answers Unauthorized or Forbidden instead of ValidationError; a dedicated order is not back at start_status after the restore steps",none,VCST-7107 · Archetype:SCOPE · Technique:DT · Catches:VCST-7107 · Purpose:FUNC · Probe:SEC-OBJ · Fail-proof pending,Draft
-ORD-GQL-024,"authorizePayment on a native payment method - MarkPaidOnAuthorization off (default): refused with the store-confirms message, payment stays New and the order stays New",GraphQL > xOrder > Payment > Native Methods,High,BL-PAY-003,,"Runner-native, no browser. NativePaymentMethods.MarkPaidOnAuthorization is a setting of a native payment method per store (default false). The case creates its OWN native method (AGENT_TEST_* code), enables it for {{STORE_ID}} and sets the flag in the SAME PUT /api/payment call - the PUT must carry typeName, storeId and isActive true, and without storeId nothing persists although the call answers 200; POST /api/platform/settings answers 204 for this flag and does not persist it. Order is created through POST /api/order/customerOrders with an inPayment on that method. Needs NativePaymentMethods >= 3.1007.0 (else BLOCKED:NOT_DEPLOYED). Admin REST + xAPI only; no seeded method or order is reused. Starting state: the flag is written false explicitly in Steps, not assumed.",order_number=AGENT-TEST-NATPAY-017-{{TIMESTAMP}},"[AUTH role=ORG_USER]
+ORD-GQL-024,"authorizePayment on a native payment method - MarkPaidOnAuthorization off (default): refused with the store-confirms message, payment stays New and the order stays New",GraphQL > xOrder > Payment > Native Methods,High,BL-PAY-003,,"Runner-native, no browser. NativePaymentMethods.MarkPaidOnAuthorization is a setting of a native payment method per store (default false). The case creates its OWN native method (AGENT_TEST_* code), enables it for {{STORE_ID}} and sets the flag in the SAME PUT /api/payment call - the PUT must carry typeName, storeId and isActive true, and without storeId nothing persists although the call answers 200; POST /api/platform/settings answers 204 for this flag and does not persist it. Order is created through POST /api/order/customerOrders with an inPayment on that method. Needs NativePaymentMethods >= 3.1007.0 (else BLOCKED:NOT_DEPLOYED). Admin REST + xAPI only; no seeded method or order is reused. Starting state: the flag is written false explicitly in Steps, not assumed.",method_code=AGENT_TEST_NATIVE_017_{{TIMESTAMP}}; order_number=AGENT-TEST-NATPAY-017-{{TIMESTAMP}},"[AUTH role=ORG_USER]
 [GQL-OP me]
   query { me { id } }
 [GQL-EXEC me]
@@ -940,22 +940,22 @@ GET {{BACK_URL}}/api/catalog/products/{{P0}}
 [REST-OP mk_method]
 POST {{BACK_URL}}/api/native-payment-methods
 Content-Type: application/json
-Body: {""code"":""AGENT_TEST_NATIVE_017"",""name"":""AGENT_TEST_NATIVE_017"",""isEnabled"":true,""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual""}
+Body: {""code"":""{{method_code}}"",""name"":""{{method_code}}"",""isEnabled"":true,""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual""}
 [REST-EXEC mk_method]
 [REST-OP find_method]
-GET {{BACK_URL}}/api/native-payment-methods?keyword=AGENT_TEST_NATIVE_017
+GET {{BACK_URL}}/api/native-payment-methods?keyword={{method_code}}
 [REST-EXEC find_method]
 [REST-CAPTURE find_method.body.results.0.id → METHOD_ID]
 [REST-OP set_flag]
 PUT {{BACK_URL}}/api/payment
 Content-Type: application/json
-Body: {""code"":""AGENT_TEST_NATIVE_017"",""typeName"":""DynamicPaymentMethod_AGENT_TEST_NATIVE_017"",""isActive"":true,""storeId"":""{{STORE_ID}}"",""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual"",""settings"":[{""name"":""NativePaymentMethods.MarkPaidOnAuthorization"",""valueType"":""Boolean"",""value"":false}]}
+Body: {""code"":""{{method_code}}"",""typeName"":""DynamicPaymentMethod_{{method_code}}"",""isActive"":true,""storeId"":""{{STORE_ID}}"",""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual"",""settings"":[{""name"":""NativePaymentMethods.MarkPaidOnAuthorization"",""valueType"":""Boolean"",""value"":false}]}
 [REST-EXEC set_flag]
 [WAIT seconds=30]
 [REST-OP mk_order]
 POST {{BACK_URL}}/api/order/customerOrders
 Content-Type: application/json
-Body: {""number"":""{{order_number}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""{{USER_ID}}"",""customerName"":""AGENT-TEST"",""currency"":""USD"",""status"":""New"",""items"":[{""productId"":""{{P0}}"",""catalogId"":""{{CATALOG_ID}}"",""categoryId"":""{{CATEGORY_ID}}"",""sku"":""{{PRODUCT_CODE}}"",""name"":""{{PRODUCT_NAME}}"",""quantity"":1,""price"":10,""currency"":""USD""}],""inPayments"":[{""customerId"":""{{USER_ID}}"",""gatewayCode"":""AGENT_TEST_NATIVE_017"",""currency"":""USD"",""sum"":10,""price"":10}]}
+Body: {""number"":""{{order_number}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""{{USER_ID}}"",""customerName"":""AGENT-TEST"",""currency"":""USD"",""status"":""New"",""items"":[{""productId"":""{{P0}}"",""catalogId"":""{{CATALOG_ID}}"",""categoryId"":""{{CATEGORY_ID}}"",""sku"":""{{PRODUCT_CODE}}"",""name"":""{{PRODUCT_NAME}}"",""quantity"":1,""price"":10,""currency"":""USD""}],""inPayments"":[{""customerId"":""{{USER_ID}}"",""gatewayCode"":""{{method_code}}"",""currency"":""USD"",""sum"":10,""price"":10}]}
 [REST-EXEC mk_order]
 [REST-CAPTURE mk_order.body.id → ORDER_ID]
 [REST-CAPTURE mk_order.body.inPayments.0.id → PAYMENT_ID]
@@ -963,6 +963,7 @@ Body: {""number"":""{{order_number}}"",""storeId"":""{{STORE_ID}}"",""customerId
 [GQL-OP authorize]
   mutation { authorizePayment(command: { orderId: ""{{ORDER_ID}}"", paymentId: ""{{PAYMENT_ID}}"", parameters: [] }) { isSuccess errorMessage } }
 [GQL-EXEC authorize]
+[WAIT until=authorize timeout=180 interval=10] data.authorizePayment.errorMessage matches /^(?!Payment method .* is inactive)/
 [AUTH role=ADMIN_DEFAULT]
 [REST-OP order_after]
 GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
@@ -971,10 +972,10 @@ GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
 [DATA label=authorize] data.authorizePayment.isSuccess = false {OBSERVED}
 [DATA label=authorize] data.authorizePayment.errorMessage = The payment is confirmed by the store. {OBSERVED}
 [DATA label=order_after] body.inPayments.0.status = New {OBSERVED}
-[DATA label=order_after] body.status = New {OBSERVED}","[REST] the admin read of the order is the source of the payment status. [EVIDENCE] the refusal is a result (isSuccess false), not a GraphQL error; the paired ORD-GQL-025 changes only the flag and observes the opposite.","isSuccess true with the flag off, payment status Paid, errors[] non-empty, HTTP 5xx on PUT /api/payment, errorMessage ""Payment method ... is inactive"" (the activation did not reach the payment lookup - the store payment-method list is cached: wait longer, do not weaken the assertion)","[AUTH role=ADMIN_DEFAULT]
+[DATA label=order_after] body.status = New {OBSERVED}","[REST] the admin read of the order is the source of the payment status. [EVIDENCE] the refusal is a result (isSuccess false), not a GraphQL error; the paired ORD-GQL-025 changes only the flag and observes the opposite. A new payment method reaches the store's cached method list with a variable delay (on vcptcore-qa1 an authorize 90 s after activation still answered ""Payment method ... is inactive""), so the refusal - which changes nothing - is repeated until it is no longer that answer, up to 180 s.","isSuccess true with the flag off, payment status Paid, errors[] non-empty, HTTP 5xx on PUT /api/payment, errorMessage ""Payment method ... is inactive"" (the activation did not reach the payment lookup - the store payment-method list is cached: wait longer, do not weaken the assertion)","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/order/customerOrders?ids={{ORDER_ID}}]
 [REST DELETE /api/native-payment-methods?ids={{METHOD_ID}}]","VCST-7207 | Purpose:FUNC Archetype:CONFIG Technique:EP Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, XCart 3.1051.0) | the created order is deleted and the native method (with its store link) removed in Cleanup | Promoted: REG-2026-12-09-1606 (2026-12-09)",Automated
-ORD-GQL-025,"authorizePayment on a native payment method - MarkPaidOnAuthorization on: succeeds, payment becomes Paid, order status stays New",GraphQL > xOrder > Payment > Native Methods,High,BL-PAY-003,,"Runner-native, no browser. NativePaymentMethods.MarkPaidOnAuthorization is a setting of a native payment method per store (default false). The case creates its OWN native method (AGENT_TEST_* code), enables it for {{STORE_ID}} and sets the flag in the SAME PUT /api/payment call - the PUT must carry typeName, storeId and isActive true, and without storeId nothing persists although the call answers 200; POST /api/platform/settings answers 204 for this flag and does not persist it. Order is created through POST /api/order/customerOrders with an inPayment on that method. Needs NativePaymentMethods >= 3.1007.0 (else BLOCKED:NOT_DEPLOYED). Admin REST + xAPI only; no seeded method or order is reused. The flag is on only for the case-owned method, which is deleted in Cleanup, so no store-level state is left behind and every checkout case on DefaultManualPaymentMethod keeps its default.",order_number=AGENT-TEST-NATPAY-018-{{TIMESTAMP}},"[AUTH role=ORG_USER]
+ORD-GQL-025,"authorizePayment on a native payment method - MarkPaidOnAuthorization on: succeeds, payment becomes Paid, order status stays New",GraphQL > xOrder > Payment > Native Methods,High,BL-PAY-003,,"Runner-native, no browser. NativePaymentMethods.MarkPaidOnAuthorization is a setting of a native payment method per store (default false). The case creates its OWN native method (AGENT_TEST_* code), enables it for {{STORE_ID}} and sets the flag in the SAME PUT /api/payment call - the PUT must carry typeName, storeId and isActive true, and without storeId nothing persists although the call answers 200; POST /api/platform/settings answers 204 for this flag and does not persist it. Order is created through POST /api/order/customerOrders with an inPayment on that method. Needs NativePaymentMethods >= 3.1007.0 (else BLOCKED:NOT_DEPLOYED). Admin REST + xAPI only; no seeded method or order is reused. The flag is on only for the case-owned method, which is deleted in Cleanup, so no store-level state is left behind and every checkout case on DefaultManualPaymentMethod keeps its default.",method_code=AGENT_TEST_NATIVE_018_{{TIMESTAMP}}; order_number=AGENT-TEST-NATPAY-018-{{TIMESTAMP}},"[AUTH role=ORG_USER]
 [GQL-OP me]
   query { me { id } }
 [GQL-EXEC me]
@@ -994,22 +995,22 @@ GET {{BACK_URL}}/api/catalog/products/{{P0}}
 [REST-OP mk_method]
 POST {{BACK_URL}}/api/native-payment-methods
 Content-Type: application/json
-Body: {""code"":""AGENT_TEST_NATIVE_018"",""name"":""AGENT_TEST_NATIVE_018"",""isEnabled"":true,""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual""}
+Body: {""code"":""{{method_code}}"",""name"":""{{method_code}}"",""isEnabled"":true,""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual""}
 [REST-EXEC mk_method]
 [REST-OP find_method]
-GET {{BACK_URL}}/api/native-payment-methods?keyword=AGENT_TEST_NATIVE_018
+GET {{BACK_URL}}/api/native-payment-methods?keyword={{method_code}}
 [REST-EXEC find_method]
 [REST-CAPTURE find_method.body.results.0.id → METHOD_ID]
 [REST-OP set_flag]
 PUT {{BACK_URL}}/api/payment
 Content-Type: application/json
-Body: {""code"":""AGENT_TEST_NATIVE_018"",""typeName"":""DynamicPaymentMethod_AGENT_TEST_NATIVE_018"",""isActive"":true,""storeId"":""{{STORE_ID}}"",""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual"",""settings"":[{""name"":""NativePaymentMethods.MarkPaidOnAuthorization"",""valueType"":""Boolean"",""value"":true}]}
+Body: {""code"":""{{method_code}}"",""typeName"":""DynamicPaymentMethod_{{method_code}}"",""isActive"":true,""storeId"":""{{STORE_ID}}"",""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual"",""settings"":[{""name"":""NativePaymentMethods.MarkPaidOnAuthorization"",""valueType"":""Boolean"",""value"":true}]}
 [REST-EXEC set_flag]
 [WAIT seconds=30]
 [REST-OP mk_order]
 POST {{BACK_URL}}/api/order/customerOrders
 Content-Type: application/json
-Body: {""number"":""{{order_number}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""{{USER_ID}}"",""customerName"":""AGENT-TEST"",""currency"":""USD"",""status"":""New"",""items"":[{""productId"":""{{P0}}"",""catalogId"":""{{CATALOG_ID}}"",""categoryId"":""{{CATEGORY_ID}}"",""sku"":""{{PRODUCT_CODE}}"",""name"":""{{PRODUCT_NAME}}"",""quantity"":1,""price"":10,""currency"":""USD""}],""inPayments"":[{""customerId"":""{{USER_ID}}"",""gatewayCode"":""AGENT_TEST_NATIVE_018"",""currency"":""USD"",""sum"":10,""price"":10}]}
+Body: {""number"":""{{order_number}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""{{USER_ID}}"",""customerName"":""AGENT-TEST"",""currency"":""USD"",""status"":""New"",""items"":[{""productId"":""{{P0}}"",""catalogId"":""{{CATALOG_ID}}"",""categoryId"":""{{CATEGORY_ID}}"",""sku"":""{{PRODUCT_CODE}}"",""name"":""{{PRODUCT_NAME}}"",""quantity"":1,""price"":10,""currency"":""USD""}],""inPayments"":[{""customerId"":""{{USER_ID}}"",""gatewayCode"":""{{method_code}}"",""currency"":""USD"",""sum"":10,""price"":10}]}
 [REST-EXEC mk_order]
 [REST-CAPTURE mk_order.body.id → ORDER_ID]
 [REST-CAPTURE mk_order.body.inPayments.0.id → PAYMENT_ID]
@@ -1017,13 +1018,14 @@ Body: {""number"":""{{order_number}}"",""storeId"":""{{STORE_ID}}"",""customerId
 [GQL-OP authorize]
   mutation { authorizePayment(command: { orderId: ""{{ORDER_ID}}"", paymentId: ""{{PAYMENT_ID}}"", parameters: [] }) { isSuccess errorMessage } }
 [GQL-EXEC authorize]
+[WAIT until=authorize timeout=180 interval=10] data.authorizePayment.errorMessage matches /^(?!Payment method .* is inactive)/
 [AUTH role=ADMIN_DEFAULT]
 [REST-OP order_after]
 GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
 [REST-EXEC order_after]","[DATA label=mk_order] body.inPayments.0.status = New {OBSERVED}
 [ERRORS label=authorize] errors[] empty {OBSERVED}
-[DATA label=authorize] data.authorizePayment.isSuccess = true {OBSERVED}
+[DATA label=authorize] data.authorizePayment.errorMessage matches /^(?!Payment method .* is inactive)/ {OBSERVED}
 [DATA label=order_after] body.inPayments.0.status = Paid {OBSERVED}
-[DATA label=order_after] body.status = New {OBSERVED}","[REST] the order re-read proves the effect (Paid) and therefore that the flag persisted on the activated method; the order status stays New (marking the payment paid does not move the order). The store payment-method list is cached, so the case waits 15 s after the PUT (an authorize 4 s after it answered ""Payment method ... is inactive"" once).","isSuccess false with the flag on, errorMessage naming an inactive method, order status moved off New, payment still New, errors[] non-empty","[AUTH role=ADMIN_DEFAULT]
+[DATA label=order_after] body.status = New {OBSERVED}","[REST] the order re-read proves the effect (Paid) and therefore that the flag persisted on the activated method; the order status stays New (marking the payment paid does not move the order). A new payment method reaches the store's cached method list with a variable delay (on vcptcore-qa1 an authorize 90 s after activation still answered ""Payment method ... is inactive"", and a success on one call was followed by that answer on the next), so authorize is repeated until the answer is no longer that one, up to 180 s. A repeat after a success answers ""invalid payment status: Paid"", so the verdict is the order re-read (payment Paid), not isSuccess of the last call; with the flag off (ORD-GQL-024) the same flow leaves the payment New.","isSuccess false with the flag on, errorMessage naming an inactive method, order status moved off New, payment still New, errors[] non-empty","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/order/customerOrders?ids={{ORDER_ID}}]
 [REST DELETE /api/native-payment-methods?ids={{METHOD_ID}}]","VCST-7207 | Purpose:FUNC Archetype:CONFIG Technique:EP Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, XCart 3.1051.0) | Promoted: REG-2026-12-09-1606 (2026-12-09)",Automated

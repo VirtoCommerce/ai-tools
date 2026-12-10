@@ -1624,7 +1624,7 @@ WISH-049,changeWishlist legacy sharedWithId on a two-target list — refused eve
 [DATA label=after_rename] data.wishlist.sharingSetting.targets[?id={{orgA}}].id = {{orgA}} {SPEC}
 [DATA label=after_rename] data.wishlist.sharingSetting.targets[?id={{orgB}}].id = {{orgB}} {SPEC}","[API] two identical legacy writes give the same single refusal and the stored set stays two; a rename keeps scope and both targets in the payload and in a fresh read
 [NETWORK] no 5xx on /graphql",the first or the second legacy write answers errors[] empty (the refusal is not deterministic); the set drops to one target after a legacy write (after_legacy shows one); the rename answers in a Private scope or with fewer than two targets (a refused write poisoned the cache or the rename replaced the sharing); the refusal is an HTTP 5xx instead of an in-band errors[] entry,inline — removeWishlist under the rep's own auth (LIST_ID); a case that aborts before the last step leaves one AGENT-TEST-5707-LEGACY2 list for the AGENT-TEST- sweep,"VCST-5707 · Archetype:SILENT · Technique:DT · Test Model VCST-5707 #34 + #32 (round 2) · Catches:VCST-6113 · XCart cd984e3 · sibling WISH-041 (single legacy refusal) Corrected: VCST-5707 (2026-10-05) — RE-BASE pending — existing-target sharedWithId is a no-op since XCart pr-141-b404 (likely VCST-6152 side effect); the protected property (an old client cannot wipe a set) holds; needs dev/PO confirmation. The expectation is NOT rewritten to the build (REG-2026-10-05-1613: sharedWithId = an existing target answers errors[] empty with targets unchanged, a NEW org is refused — 4a-BE R2-E8). A NEW-org leg (BuildRight) is added so the case keeps a discriminating leg.",Draft
-WISH-050,"addWishlistBulkItem - XCart.Limits.MaxListsPerRequest: a request for exactly the limit of lists is accepted, limit+1 is refused with REQUEST_TOO_LARGE and changes no list",GraphQL > Wishlist > Items > Request Limits,High,BL-GQL-001,,"[EXCLUSIVE:global platform setting XCart.Limits.MaxListsPerRequest] Runner-native, no browser. Global setting XCart.Limits.MaxListsPerRequest (default 100) is written as admin through POST {{BACK_URL}}/api/platform/settings with the setting name, valueType PositiveInteger and the new value; the value is read by xAPI within seconds (a cache reset is not part of the recipe - if a run sees the old limit, poll the boundary rather than add one). Writing null does NOT reset a setting: Cleanup writes the explicit default (100) back, also when a step failed. Run alone: the setting is global, so no other suite may add cart or wishlist items while it is lowered. Three AGENT-TEST wishlists are created for the lane user. Needs one priced product from the B2B virtual catalog. XCart >= 3.1051.0.",,"[AUTH role=ORG_USER]
+WISH-050,"addWishlistBulkItem - XCart.Limits.MaxListsPerRequest: a request for exactly the limit of lists is accepted, limit+1 is refused with REQUEST_TOO_LARGE and changes no list",GraphQL > Wishlist > Items > Request Limits,High,BL-GQL-001,,"[EXCLUSIVE:global platform setting XCart.Limits.MaxListsPerRequest] Runner-native, no browser. Global setting XCart.Limits.MaxListsPerRequest (default 100) is written as admin through POST {{BACK_URL}}/api/platform/settings with the setting name, valueType PositiveInteger and the new value; the value is read by xAPI within seconds (a cache reset is not part of the recipe - if a run sees the old limit, poll the boundary rather than add one). Writing null does NOT reset a setting: Cleanup writes back the value read before the case (PRIOR_LISTS_LIMIT; the default 100 on an untouched stand) -- never a literal, also when a step failed. Run alone: the setting is global, so no other suite may add cart or wishlist items while it is lowered. Three AGENT-TEST wishlists are created for the lane user. Needs one priced product from the B2B virtual catalog. XCart >= 3.1051.0.",wl_name=AGENT-TEST-WL-050-{{TIMESTAMP}},"[AUTH role=ORG_USER]
 [GQL-OP me]
   query { me { id } }
 [GQL-EXEC me]
@@ -1634,18 +1634,22 @@ WISH-050,"addWishlistBulkItem - XCart.Limits.MaxListsPerRequest: a request for e
 [GQL-EXEC prods]
 [GQL-CAPTURE prods.data.products.items.0.id → P0]
 [GQL-OP mk_1]
-  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""AGENT-TEST-WL-050-1"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
+  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""{{wl_name}}-1"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
 [GQL-EXEC mk_1]
 [GQL-CAPTURE mk_1.data.createWishlist.id → LIST_1]
 [GQL-OP mk_2]
-  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""AGENT-TEST-WL-050-2"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
+  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""{{wl_name}}-2"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
 [GQL-EXEC mk_2]
 [GQL-CAPTURE mk_2.data.createWishlist.id → LIST_2]
 [GQL-OP mk_3]
-  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""AGENT-TEST-WL-050-3"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
+  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""{{wl_name}}-3"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
 [GQL-EXEC mk_3]
 [GQL-CAPTURE mk_3.data.createWishlist.id → LIST_3]
 [AUTH role=ADMIN_DEFAULT]
+[REST-OP read_limit]
+GET {{BACK_URL}}/api/platform/settings/XCart.Limits.MaxListsPerRequest
+[REST-EXEC read_limit]
+[REST-CAPTURE read_limit.body.value → PRIOR_LISTS_LIMIT]
 [REST-OP set_limit]
 POST {{BACK_URL}}/api/platform/settings
 Content-Type: application/json
@@ -1678,23 +1682,26 @@ Body: [{""name"":""XCart.Limits.MaxListsPerRequest"",""valueType"":""PositiveInt
 [DATA label=read_back] data.wishlists.items[?id={{LIST_1}}].itemsCount = 0 {OBSERVED}
 [DATA label=read_back] data.wishlists.items[?id={{LIST_2}}].itemsCount = 1 {OBSERVED}","[API] errors[] carries the refusal, HTTP 200. LIST_1 sits only in the refused 3-list request: itemsCount 0 afterwards shows the refused request added the product to none of its lists (LIST_2 / LIST_3 were in both requests, so only the accepted one counts for them).","bulk_three succeeds, LIST_1 itemsCount 1, REQUEST_TOO_LARGE on the 2-list request, HTTP 5xx","[AUTH role=ADMIN_DEFAULT]
 [REST POST /api/platform/settings]
-[{""name"":""XCart.Limits.MaxListsPerRequest"",""valueType"":""PositiveInteger"",""value"":100}]
-Lists removed inline (rm_1..rm_3); after an abort remove every list of the lane user named AGENT-TEST-WL-050-*.","VCST-7207 | Purpose:FUNC Archetype:BOUNDARY Technique:BVA Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, XCart 3.1051.0) | Promoted: REG-2026-12-09-1606 (2026-12-09)",Automated
-WISH-051,wishlists query - XCart.Limits.MaxSearchPageSize cuts a larger first: the page is shortened while totalCount still reports every list,GraphQL > Wishlist > Query > Request Limits,High,BL-GQL-001,,"[EXCLUSIVE:global platform setting XCart.Limits.MaxSearchPageSize] Runner-native, no browser. Global setting XCart.Limits.MaxSearchPageSize (default 100) is written as admin through POST {{BACK_URL}}/api/platform/settings with the setting name, valueType PositiveInteger and the new value; the value is read by xAPI within seconds (a cache reset is not part of the recipe - if a run sees the old limit, poll the boundary rather than add one). Writing null does NOT reset a setting: Cleanup writes the explicit default (100) back, also when a step failed. Run alone: the setting is global, so no other suite may add cart or wishlist items while it is lowered. Only the wishlists query was observed to honour this setting; carts / quotes / pickup locations are NOT asserted. Three AGENT-TEST wishlists are created; the lane user may own other lists, so totalCount is compared with the value read BEFORE the limit is lowered. XCart >= 3.1051.0.",,"[AUTH role=ORG_USER]
+[{""name"":""XCart.Limits.MaxListsPerRequest"",""valueType"":""PositiveInteger"",""value"":{{PRIOR_LISTS_LIMIT}}}]
+[AUTH role=ORG_USER]
+[REST POST /graphql]
+{""query"":""mutation { a: removeWishlist(command: { listId: \""{{LIST_1}}\"" }) b: removeWishlist(command: { listId: \""{{LIST_2}}\"" }) c: removeWishlist(command: { listId: \""{{LIST_3}}\"" }) }""}
+Lists are removed inline (rm_1..rm_3) and again here by captured id (a list already removed answers an error that is ignored); after an abort remove every list of the lane user named AGENT-TEST-WL-050-*.","VCST-7207 | Purpose:FUNC Archetype:BOUNDARY Technique:BVA Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, XCart 3.1051.0) | Promoted: REG-2026-12-09-1606 (2026-12-09)",Automated
+WISH-051,wishlists query - XCart.Limits.MaxSearchPageSize cuts a larger first: the page is shortened while totalCount still reports every list,GraphQL > Wishlist > Query > Request Limits,High,BL-GQL-001,,"[EXCLUSIVE:global platform setting XCart.Limits.MaxSearchPageSize] Runner-native, no browser. Global setting XCart.Limits.MaxSearchPageSize (default 100) is written as admin through POST {{BACK_URL}}/api/platform/settings with the setting name, valueType PositiveInteger and the new value; the value is read by xAPI within seconds (a cache reset is not part of the recipe - if a run sees the old limit, poll the boundary rather than add one). Writing null does NOT reset a setting: Cleanup writes back the value read before the case (PRIOR_PAGE_SIZE; the default 100 on an untouched stand) -- never a literal, also when a step failed. Run alone: the setting is global, so no other suite may add cart or wishlist items while it is lowered. Only the wishlists query was observed to honour this setting; carts / quotes / pickup locations are NOT asserted. Three AGENT-TEST wishlists are created; the lane user may own other lists, so totalCount is compared with the value read BEFORE the limit is lowered. XCart >= 3.1051.0.",wl_name=AGENT-TEST-WL-051-{{TIMESTAMP}},"[AUTH role=ORG_USER]
 [GQL-OP me]
   query { me { id } }
 [GQL-EXEC me]
 [GQL-CAPTURE me.data.me.id → USER_ID]
 [GQL-OP mk_1]
-  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""AGENT-TEST-WL-051-1"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
+  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""{{wl_name}}-1"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
 [GQL-EXEC mk_1]
 [GQL-CAPTURE mk_1.data.createWishlist.id → LIST_1]
 [GQL-OP mk_2]
-  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""AGENT-TEST-WL-051-2"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
+  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""{{wl_name}}-2"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
 [GQL-EXEC mk_2]
 [GQL-CAPTURE mk_2.data.createWishlist.id → LIST_2]
 [GQL-OP mk_3]
-  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""AGENT-TEST-WL-051-3"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
+  mutation { createWishlist(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" listName: ""{{wl_name}}-3"" currencyCode: ""USD"" cultureName: ""en-US"" }) { id } }
 [GQL-EXEC mk_3]
 [GQL-CAPTURE mk_3.data.createWishlist.id → LIST_3]
 [GQL-OP before]
@@ -1702,6 +1709,10 @@ WISH-051,wishlists query - XCart.Limits.MaxSearchPageSize cuts a larger first: t
 [GQL-EXEC before]
 [GQL-CAPTURE before.data.wishlists.totalCount → TOTAL_BEFORE]
 [AUTH role=ADMIN_DEFAULT]
+[REST-OP read_limit]
+GET {{BACK_URL}}/api/platform/settings/XCart.Limits.MaxSearchPageSize
+[REST-EXEC read_limit]
+[REST-CAPTURE read_limit.body.value → PRIOR_PAGE_SIZE]
 [REST-OP set_limit]
 POST {{BACK_URL}}/api/platform/settings
 Content-Type: application/json
@@ -1726,5 +1737,8 @@ Body: [{""name"":""XCart.Limits.MaxSearchPageSize"",""valueType"":""PositiveInte
 [COUNT label=capped] data.wishlists.items.length = 1 {OBSERVED}
 [DATA label=capped] data.wishlists.totalCount = {{TOTAL_BEFORE}} {OBSERVED}","[API] errors[] empty on every read. The same query before and after the setting write is the comparison; no literal list names are asserted. items.length 1 with totalCount >= 3 shows the cap, not a lack of lists, shortened the page and that the count is not cut.","capped items.length = min(50, totalCount) (cap not applied), totalCount changed after the write, errors[] on the capped read","[AUTH role=ADMIN_DEFAULT]
 [REST POST /api/platform/settings]
-[{""name"":""XCart.Limits.MaxSearchPageSize"",""valueType"":""PositiveInteger"",""value"":100}]
-Lists removed inline (rm_1..rm_3); after an abort remove every list of the lane user named AGENT-TEST-WL-051-*.","VCST-7207 | Purpose:FUNC Archetype:BOUNDARY Technique:BVA Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, XCart 3.1051.0) | Promoted: REG-2026-12-09-1606 (2026-12-09)",Automated
+[{""name"":""XCart.Limits.MaxSearchPageSize"",""valueType"":""PositiveInteger"",""value"":{{PRIOR_PAGE_SIZE}}}]
+[AUTH role=ORG_USER]
+[REST POST /graphql]
+{""query"":""mutation { a: removeWishlist(command: { listId: \""{{LIST_1}}\"" }) b: removeWishlist(command: { listId: \""{{LIST_2}}\"" }) c: removeWishlist(command: { listId: \""{{LIST_3}}\"" }) }""}
+Lists are removed inline (rm_1..rm_3) and again here by captured id (a list already removed answers an error that is ignored); after an abort remove every list of the lane user named AGENT-TEST-WL-051-*.","VCST-7207 | Purpose:FUNC Archetype:BOUNDARY Technique:BVA Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, XCart 3.1051.0) | Promoted: REG-2026-12-09-1606 (2026-12-09)",Automated
