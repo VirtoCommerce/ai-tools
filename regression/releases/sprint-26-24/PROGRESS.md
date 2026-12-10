@@ -21,9 +21,9 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 11 |
+| REAL_BUG | 10 |
 | BY_DESIGN | 36 |
-| TEST_DEFECT | 19 |
+| TEST_DEFECT | 20 |
 | DATA | 28 |
 | ENV_CONFIG | 56 |
 | NOT_TESTABLE | 6 |
@@ -34,11 +34,8 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Wave | Case | Summary | New in release | Note |
 |---|---|---|---|---|
-| W5 | B2C-ORG-070 | Mobile My organizations: a failed GetOrganizations leaves an uncaught ApolloError and an empty list with no error notice | unknown | needs a live repro and a dedup check against VCST-5317 / VCST-5931, then the owner's yes (vc-frontend, P3) |
+| W5 | B2C-ORG-070 | Mobile My organizations: when GetOrganizations fails the list is empty with end-of-list copy and an uncaught ApolloError page error fires (… | unknown | needs the owner's yes before filing in vc-frontend (Low) |
 | W5 | B2C-ORG-078 | Switching organization signs the buyer out without a notice when the refresh is refused (invalid_grant ID2018) | no | do not file a new bug — add this run's evidence to the VCST-5317 report and ask whether the ID2018 path is covered (VCST-5317 is Done) |
-| W5 | SR-HD-108 | Under Slow 3G the Corporate link shows the raw key Sales_rep.navigation.link for ~8 s | no | one bug for SR-HD-108 + SR-HD-114 (vc-module-sales-rep, P2, host link title in vc-frontend secondary); first ask whether VCST-6015 (Done) c… |
-| W5 | SR-HD-114 | With the sales-rep locale chunk delayed 6 s the hub shows raw keys (SALES_REP.HUB.TITLE, ...DASHBOARD.PAGE.TITLE) for 0.6-7.2 s | no | filed together with SR-HD-108 |
-| W5 | B2C-LIST-035 | At 768/1024 px .link-lists__wrapper has paddingLeft 10px (off the 4 px grid) on /account/lists | unknown | needs a live repro and a check that the build contains the VCST-5111 commit; then the owner's yes (vc-frontend, P3). Separately fix the cas… |
 
 ## Decisions pending
 

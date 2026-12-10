@@ -22,9 +22,9 @@ One shared-cause stop: **008 halted after 3 PASS** (stand setting, below). The u
 | Case | Verdict | What |
 |---|---|---|
 | B2C-ORG-078 | REAL_BUG, known | Switching organization signs the buyer out when the refresh is refused (`invalid_grant` ID2018), no notice. Spec VCST-6237 AC-15. Related **VCST-5317** is Done in Jira: add this run's evidence to the existing report and ask whether the ID2018 path is covered. |
-| B2C-ORG-070 | REAL_BUG, candidate | Mobile My organizations: a failed `GetOrganizations` leaves an uncaught ApolloError and an empty list, no notice (KB-19F3D66A). Simulated fault: needs a live repro first. P3, vc-frontend. |
-| SR-HD-108, SR-HD-114 | REAL_BUG | Raw i18n keys (`Sales_rep.navigation.link`, `SALES_REP.HUB.TITLE`) show for up to 8 s while the sales-rep locale loads. One root cause, file once (vc-module-sales-rep, P2). Origin VCST-6015 is Done, so it may be a regression of a claimed fix. |
-| B2C-LIST-035 | REAL_BUG, candidate | `.link-lists__wrapper` paddingLeft 10 px at 768/1024: the VCST-5111 fix looks reverted. Needs a live repro. P3, vc-frontend. |
+| B2C-ORG-070 | REAL_BUG, reproduced | Mobile My organizations: when `GetOrganizations` fails the list is empty with end-of-list copy and an uncaught ApolloError fires (5 of 5 injections). A global error toast IS shown, so KB-19F3D66A's "no notice" is disputed. New defect, Low, vc-frontend (MEDIUM: source not read). |
+| SR-HD-108, SR-HD-114 | REAL_BUG, known | Raw i18n keys for 1-8 s while the sales-rep locale loads; reproduced live. Already filed as **VCST-6396** (To do, Medium; linked to VCST-6015, VCST-6196): the plugin's init() calls the locale loader without await. The migration (VCST-6015) introduced it. Add this package to VCST-6396 as evidence. |
+| B2C-LIST-035 | TEST_DEFECT | Reproduced live (10 px / 36 px), but BL-UI-002 allows Tailwind half-steps and 36 px is the ui-kit default: not a product bug. The case asserts a 4 px rule the oracle does not have. |
 | B2C-LIST-045, 051, 052, 053, 054, 070, 071 | BY_DESIGN / not implemented | Recipient-page and notification gaps already carried by VCST-5332, VCST-5335, VCST-5724, VCST-6114/5723. LIST-054 needs a PO ruling (read-only recipient page?). |
 | B2C-ORG-037 | TEST_DEFECT | The case asserts a sign-in organization prompt that does not exist (KB-B8AE01A5). |
 | B2C-LIST-072, 074, 079, 080 | TEST_DEFECT | Copy drift ("any time" vs "at any time") and two unsettled `{HYPOTHESIS}` lines (recipient page message, recipient locale). |
@@ -56,5 +56,6 @@ Nothing is left to run in this wave. Open follow-ups, none done:
 - **Decisions:** LIST-054 read-only recipient page, LIST-080 recipient locale, LIST-079 recipient message.
 - **Case repairs through `/qa-review-tests --fix`:** ORG-037, ORG-069, LIST-016..019/023..026/037 (org-member actor + second user), LIST-043, 072, 074, 079, 080, 035's paddingBottom assertion.
 - **Fixtures:** `npm run seed:sales-rep-docs` then `npm run creds:verify` (SR_REP_DOCS); a saved-for-later item for LIST-038.
-- **Filings (DRAFT, each needs the owner's yes):** SR-HD-108 + 114 (one bug), ORG-070 and LIST-035 after a live repro.
+- **Filings (DRAFT, needs the owner's yes):** ORG-070 (reproduced, Low, vc-frontend). SR-HD-108/114 are VCST-6396; B2C-ORG-078 belongs with the VCST-5317 report.
+- **Evidence to attach (tracker writes, not done):** the SR-HD package to VCST-6396; the ORG-078 run to the VCST-5317 report.
 - **WX** must run the one exclusive case, SR-HD-106, plus W4's 15.
