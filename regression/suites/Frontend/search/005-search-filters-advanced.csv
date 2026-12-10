@@ -46,10 +46,10 @@ Search returns multiple products","url={{FRONT_URL}}","[NAV] Navigate to {{FRONT
 [MATH] Result count updates after each filter","[NETWORK] POST /graphql (searchProducts) returns HTTP 200 with filters applied
 [NETWORK] no 4xx/5xx on filter request
 [CONSOLE] no TypeError or JS errors","Sidebar filters absent on search results page; filters not narrowing results; result count unchanged after filter; 4xx on filtered search; console TypeError","none",regression-qa-theme-26.csv | Behavior:srch.results.facets | DataProfile:profile.srch.results-facets,"Automated"
-"SRCH-009","Organization Search - Find Org (Account-Menu Organization Switcher)","Search > Organization","Medium","BL-SRCH-001","","[PRE:SIGNIN_AS:MULTI_ORG_TF_BR_ALT]
-Multi-organization buyer (2+ organizations). The only organization search on the storefront is the text box in the Account menu Organizations listbox (KB-8BE75346) - there is no organization-search page","url={{FRONT_URL}}; email=@td(MULTI_ORG_TF_BR_ALT.email)","[NAV] Navigate to {{FRONT_URL}}/account/dashboard
+"SRCH-009","Organization Search - Find Org (Account-Menu Organization Switcher)","Search > Organization","Medium","BL-SRCH-001","","[PRE:SIGNIN_AS:MULTI_ORG_11]
+Multi-organization buyer with MORE THAN 10 organizations (@td(MULTI_ORG_11.org_count) = 11): the search box exists only above 10 organizations, a 2-org persona gets a plain list without it (KB-00541E16). The only organization search on the storefront is the text box in the Account menu Organizations listbox (KB-8BE75346) - there is no organization-search page",url={{FRONT_URL}}; email=@td(MULTI_ORG_11.email),"[NAV] Navigate to {{FRONT_URL}}/account/dashboard
 [ACT] open the Account menu and its Organizations section
-[ASSERT] the Organizations listbox shows the user's organizations (active one first) and a search box
+[ASSERT] the Organizations listbox shows the user's organizations (active one first) and a 'Search organizations' search box (11 options)
 [ACT] type a known organization name (read from the listbox, never hardcoded) in the organizations search box - it filters while typing, no Enter needed
 [WAIT] list filtered
 [ASSERT] every listed option matches the typed text, except the active organization which always stays first
@@ -61,7 +61,7 @@ Multi-organization buyer (2+ organizations). The only organization search on the
 [DOM] a query matching nothing shows 'No results found'
 [STATE] Clicking an organization result switches the active organization to it (StorefrontUserGuide: select a different company from the list to work in it)
 [DOM] page loads without error after the switch","[NETWORK] search request returns HTTP 200
-[CONSOLE] no TypeError or JS errors","Org search returning no results for a known org; non-matching organizations listed besides the active one; switch not applied; console TypeError","switch back to the organization that was active at the start of the case","tests/VCST-4357-org-search; Corrected: 2026-10-29 (REG-2026-10-28-1915, KB-8BE75346): no organization-search page exists - retargeted to the Account-menu organization switcher text box; demoted to Draft until re-proven on a stand","Draft"
+[CONSOLE] no TypeError or JS errors","Org search returning no results for a known org; non-matching organizations listed besides the active one; switch not applied; console TypeError","switch back to the organization that was active at the start of the case","tests/VCST-4357-org-search; Corrected: 2026-10-29 (REG-2026-10-28-1915, KB-8BE75346): no organization-search page exists - retargeted to the Account-menu organization switcher text box; demoted to Draft until re-proven on a stand | Synced: Sprint 26-24 W4 triage (2026-12-09): rebound from MULTI_ORG_TF_BR_ALT (2 organizations, no search box on that persona, KB-00541E16) to MULTI_ORG_11 (11 organizations, the >10 threshold); the case still asserts the search box exists - only the persona changed","Draft"
 "SRCH-010","Organization Search - Filters","Search > Organization","Medium","BL-SRCH-001","","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 Organizations with different attributes exist; user has org search access","url={{FRONT_URL}}; email=@td(ACME_ADMIN.email); password=@td(ACME_ADMIN.password)","[NAV] Navigate to organization search on {{FRONT_URL}}
 [ACT] Search organizations (generic query or browse)
