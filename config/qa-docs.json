@@ -7,7 +7,11 @@
   },
   "film": {
     "maxSeconds": 90,
-    "maxStories": 10
+    "maxStories": 10,
+    "cta": {
+      "label": "Book a demo",
+      "url": "https://virtocommerce.com/request-demo"
+    }
   },
   "candidates": {
     "include": [

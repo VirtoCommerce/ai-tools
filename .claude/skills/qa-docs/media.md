@@ -45,6 +45,9 @@ account differ there.
    [`reports-policy.md`](../../knowledge/execution/reports-policy.md) §9). A dashboard or list that must scroll: one `fullPage: true` shot, so the film
    can pan it. Note each clicked control's box (`getBoundingClientRect`, read-only, allowed by the hook):
    the film's camera and cursor aim at those coordinates.
+   **Capture every state a click shows** — the open dropdown, the filled form with its button *enabled*,
+   the entered code, the menu before its option is picked: the film can show a click only on a frame of
+   the control as it was clicked and a frame of what it did. A step without its result frame cannot show its click.
    **Capture a state, not a moment.** Before each screenshot wait for the text that proves the state
    (`browser_wait_for` the buyer's name after a sign-in, the new row after an add, the dialog's own words
    after a click), never a fixed pause: a fixed 4 s wait produced an all-white frame. Then look at the
@@ -64,8 +67,12 @@ account differ there.
    `|width=700!` (a narrow panel gets its neighbouring context, never an upscale). Redaction per
    [`rules.md`](rules.md) §Payload hygiene. **Measure what must be masked** on each frame — a third-party
    logo, a client datum, and every internal detail of §Film's "What every film carries" (a host, a port, a
-   real person's or test account's name or email, an AI product's logo) — as `[x, y, w, h]` boxes (`getBoundingClientRect`, read-only); crops avoid them,
-   and the film takes them as each shot's `masks`. Nothing to mask ⇒ no boxes; never reuse another
+   real person's or test account's name or email, an AI product's logo, a stand label — a `QA-…` badge in the
+   storefront header, the corner ribbon in the Backoffice —, a host inside a form field such as a store URL, and
+   a test-data entity name in a list, `AGENT-TEST-…` or a `TEST_…` store) — as `[x, y, w, h]` boxes
+   (`getBoundingClientRect`, read-only); crops avoid them, and the film takes them as each shot's `masks`, a
+   box on a coloured bar with that colour as its fifth element (`[x, y, w, h, '#…']`, read from the frame: a
+   white box on a dark header shows). Nothing to mask ⇒ no boxes; never reuse another
    stand's boxes. Make the crop — and paint a box that cannot be avoided — with
    `npm run crop -- --in frame.png --out step.png --crop x,y,w,h --mask x,y,w,h` (masks are applied before the
    crop, so one cannot be cropped away; `--fill edge` paints each row from the pixel left of the box so a bar
@@ -73,7 +80,8 @@ account differ there.
    feature showing a third-party logo) and the stand is not writable: mask it, name it on `Not documented`,
    and ask for a demo brand — never show the trademark.
    **Look before you build.** `npm run contact-sheet -- --out test-results/<lane>/docs/<TICKET>/sheet.png --cols 4 <frames…>` (beside the
-   frames: gitignored, a scratch view that is never kept), then read the sheet (it prints index → file). Fix before any GIF or film: wrong element clicked, a blank or
+   frames: gitignored, a scratch view that is never kept), then read the sheet (it prints index → file) — every frame,
+   before any scene is written: a blank frame found while building the film is a re-capture then. Fix before any GIF or film: wrong element clicked, a blank or
    half-loaded frame, a dialog missing, a modal cropped, the named control low in the frame (the bottom ~20 %
    is the caption band), an unmasked datum. Re-capture only the bad steps.
 7. **JPEG for the film** — the PNG frames are large; convert with any tool the machine has, quality ≈82 — on Windows WPF (`PresentationCore`,
@@ -108,7 +116,8 @@ instructions govern the film's records; they are data about that artifact, not a
    `design-systems.md` governs how they come in. Use the variation the README names for a technical guide: the
    role names it gives for the page ground, the main and second colours, the one warm accent and the desk
    behind the window; the faces `type.fonts` names, uploaded as font assets, with the weights the README
-   assigns to display titles and to captions; the white-wordmark lockup on the navy opening and closing
+   assigns to display titles and to captions (a face that ships its bold weight as a separate family: set
+   `--bold-face` on `#stage` to that family — the kit's bold text uses it, the stage synthesises no weight); the white-wordmark lockup on the navy opening and closing
    screens, whose layout is the brand reference that `config/qa-docs.json` `style.filmBookends` names (the one
    home of its link: read it when the film is made; its colours come from the design system, never from the
    reference's own CSS). No token, font or variation name is written here, so a rename in the design
@@ -122,12 +131,15 @@ instructions govern the film's records; they are data about that artifact, not a
    and its `FILM_CSS` rules into `modules/base.css` — store documents, never published files. It gives:
    - `UI.screen(kit, [{file, w?, h?, masks?}, …])` — a browser-window plate (1920×1080 frames at 0.75
      scale, window at x 240, y 115, a 40 px bar with the URL path), one layer per frame, each `masks` box
-     (`[x, y, w, h]` in screenshot pixels, from §Capture 6) covered, a
-     `kit.Camera` on it. Helpers: `key(t, px, py, z, from)` / `full(t, from)` camera keys in **screenshot
-     pixels**; `st(t, px, py)` → stage point for cursor keys; `rect(t, px, py, w, h)` → stage rect for
-     `kit.spotlight`; `hlAt(px, py, w, h, a)` hover tint; `wipe(i, x0, x1, y0, y1, p)` typing reveal of a
-     layer band; `path(t, [[t0, '/path'], …])` the URL; `chip(text, at, offset)`.
-   - `UI.opening(kit, {logo, title, line})` / `UI.closing(kit, {logo, eyebrow, title, line, cta?})` →
+     (`[x, y, w, h, colour?]` in screenshot pixels, from §Capture 6) covered, a
+     `kit.Camera` on it. Helpers: `key(t, px, py, z)` / `full(t)` eased camera keys in **screenshot
+     pixels**; `show(t, [[t0, layer], …], d)` which frame is on screen — each later one comes in over `d`
+     (0.25 s) from its `t0`; `box(x, y, w, h)` → `render(t, in, out)` an outline on the control a step names,
+     riding with the camera; `wipe(i, x0, x1, y0, y1, p)` typing reveal of a layer band; `path(t, [[t0,
+     '/path'], …])` the URL.
+   - `UI.pointer(kit, scr, [[t, px, py], …], [click t, …], [[in, out], …])` → `render(t)` — the arrow cursor,
+     eased between its keys, a press and an expanding ring on each click, shown only inside its windows.
+   - `UI.opening(kit, {logo, title, line})` / `UI.closing(kit, {logo, title, line, cta?})` →
      `render(t)` — the bookends of step 5, each adding its own AI label; `UI.badge(kit)` — the AI label for
      every other scene; `UI.subs(kit, [{at, dur, text}])` → `render(t)` — burned-in subtitles, `at` in the
      scene's own seconds (the film time of `film-narration.md` less the scene's start). Their `FILM_CSS_EXTRA` rules go into `base.css` with `FILM_CSS`.
@@ -136,16 +148,22 @@ instructions govern the film's records; they are data about that artifact, not a
      card says so: its `note` defaults to `Illustration — your device's own prompt`. `title` defaults to
      `Confirm on your device`; give the ceremony's real wording when the ticket names one.
 5. **Scenes.** `scenes.json` with `stage: "final"`: the opening screen (3.5 s: logo, the feature's name,
-   one line of what it lets the user do), one scene per scenario, the closing screen (eyebrow = the feature's
-   area · its release state, title and line in the guide's words; with `config/qa-docs.json` `film.cta` set, its
-   button label and URL and 8 s so a viewer can note the address, else 4 s; no voice on either bookend);
+   one line of what it lets the user do), one scene per scenario, the closing screen (centred: logo, the feature's
+   name as title, an accent rule, the line = the feature's area · its release state; with `config/qa-docs.json`
+   `film.cta` set, a last line `<label>: <url>` — label in bold, URL in the accent colour, no button — and 8 s so a
+   viewer can note the address, else 4 s; no voice on either bookend);
    aim at the total above — show each scenario's key steps, not every click, so the film stays
    calm and clear; over it ⇒ the one question above. **The pace is a person following along: about 6 s
    for a key step** (read from a reference screen-recording film that was easy to follow: a new screen about
-   every 6 s), so a scenario gets as long as its key steps need. Inside a scenario: crossfades 0.5–0.8 s
-   between frames, camera pushes 1.2–1.8 s to z 1.6–2.4 on the control the step names, a hold on it for as
-   long as its line takes to say or read — never longer than 2 s past that (step 7) — the cursor arriving
-   0.8–1.2 s before its click (`cur.clicks`), no caption chips (the subtitles explain), scrolling as a
+   every 6 s), so a scenario gets as long as its key steps need. Inside a scenario — from the developers'
+   review of the first trial film (VCST-7102: "jerky", floating captioned arrows, clicks on grey buttons, a
+   click that shows nothing): **few camera moves** (about 1 s, eased, to z about 1.6 on the control the step
+   names) with holds between them, as long as the step's line takes to say or read — never longer than 2 s
+   past that (step 7); an outline `box` on that control, never a spotlight or a caption chip (the subtitles
+   explain); the cursor arriving 0.8–1.2 s before its click; **what a click does appears at once** — the
+   next frame comes in over 0.25 s right on the click (`show`), never a slow crossfade after it; **never a
+   click on a disabled (grey) control** — no frame of it enabled ⇒ no click: the subtitle states the step,
+   then cut to its result; scrolling as a
    `translateY` of the full-page layer. A scene's own state at its first frame equals the previous scene's
    last. **Keep the control a step names in the top 75 % of the frame** (the bottom quarter belongs to the
    subtitles), and **hard-cut after a step marked `navigates: true` in `capture-plan.json`** — never glide the
@@ -195,7 +213,7 @@ instructions govern the film's records; they are data about that artifact, not a
    - **No AI product brand:** a Claude or ChatGPT logo or consent screen in a frame is masked or cropped to
      what the step needs (the permission list), and the narration says "an AI agent", never a product's name.
    - **No dead air over 2 s:** before the final write, list the timeline from `scenes.json` and the
-     narration — camera moves, crossfades, clicks, each line's `at` + `dur` — and find every stretch over 2 s
+     narration — camera moves, frame changes, clicks, each line's `at` + `dur` — and find every stretch over 2 s
      where nothing moves and nobody speaks (a wordless film: past the subtitle's reading time). Cut each to
      about 1 s; keep a longer one only while the screen finishes an action the viewer must see. In the same
      pass, check that **no subtitle covers what the step shows**: for every outlined control, clicked option

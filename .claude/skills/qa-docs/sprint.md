@@ -232,7 +232,7 @@ a ticket film (assets, shared kit, `scenes.json`), from full frames only (`disk`
 these differences:
 
 - the opening screen (title "Sprint <NN-NN>", line "What’s new"; no story count) and the closing screen
-  (eyebrow "Sprint <NN-NN>", title "What’s new", no line) of [`media.md`](media.md) §Film, step 5 (`UI.opening` / `UI.closing` with `UI.badge` and `FILM_CSS_EXTRA`, copied
+  (title "What’s new", line "Sprint <NN-NN>") of [`media.md`](media.md) §Film, step 5 (`UI.opening` / `UI.closing` with `UI.badge` and `FILM_CSS_EXTRA`, copied
   from [`film-kit.js`](film-kit.js) beside `film-layout/`); one scene per story, 6–8 s, its key frames
   in one still browser window; each beat dims the screen except one ringed area and carries ONE caption
   under the window — no camera moves, no plates, nothing else to look at; the ticket key and name are plain
