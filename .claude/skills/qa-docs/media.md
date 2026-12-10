@@ -139,6 +139,9 @@ instructions govern the film's records; they are data about that artifact, not a
      '/path'], …])` the URL.
    - `UI.pointer(kit, scr, [[t, px, py], …], [click t, …], [[in, out], …])` → `render(t)` — the arrow cursor,
      eased between its keys, a press and an expanding ring on each click, shown only inside its windows.
+   - `UI.chapter(kit, id, build, start)` — a scene that is one chapter of a walk on a single timeline: `build(kit)`
+     (kept on `window.W` in `shared.js`) makes the screen, camera, pointer, boxes and subtitles in the walk's own
+     seconds; each chapter renders it from its `start`, so nothing jumps at a chapter cut.
    - `UI.opening(kit, {logo, title, line})` / `UI.closing(kit, {logo, title, line, cta?})` →
      `render(t)` — the bookends of step 5, each adding its own AI label; `UI.badge(kit)` — the AI label for
      every other scene; `UI.subs(kit, [{at, dur, text}])` → `render(t)` — burned-in subtitles, `at` in the
@@ -166,7 +169,11 @@ instructions govern the film's records; they are data about that artifact, not a
    click on a disabled (grey) control** — no frame of it enabled ⇒ no click: the subtitle states the step,
    then cut to its result; scrolling as a
    `translateY` of the full-page layer. A scene's own state at its first frame equals the previous scene's
-   last. **Keep the control a step names in the top 75 % of the frame** (the bottom quarter belongs to the
+   last. **A scene is a chapter**: Motion's timeline shows one block per scene, named by its `name`, and a viewer
+   jumps by them — so name each after its scenario in the guide's words ("Copy it once", "Replace"), never
+   one scene for the whole walk (the VCST-7074 remake had three blocks for 66 s). A scenario over ~15 s splits
+   into chapters at a step boundary; a walk whose camera, pointer or subtitles cross a chapter cut is built
+   once and played through `UI.chapter` (step 4). **Keep the control a step names in the top 75 % of the frame** (the bottom quarter belongs to the
    subtitles), and **hard-cut after a step marked `navigates: true` in `capture-plan.json`** — never glide the
    camera over a page that has just changed.
 6. **Voice.** The team prefers a voiced film, so ask Motion for one whenever it can record it: the `Artifact`

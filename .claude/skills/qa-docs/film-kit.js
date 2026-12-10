@@ -126,6 +126,14 @@ UI.prompt = function (kit, opts) {
   };
 };
 
+// A chapter: one scene of a walk that runs on one timeline across several scenes. build(kit) makes the walk —
+// UI.screen, its camera, UI.pointer, boxes, UI.subs — on the walk's own seconds and returns { render(t) }; each
+// chapter builds it and renders it from its own start, so camera, pointer and subtitles run on across the cut.
+// In a scene module: UI.chapter(kit, 'replace', W.walk, 31.2); the chapter's dur in scenes.json = next start - start.
+UI.chapter = function (kit, id, build, start) {
+  kit.scene(id, { init(k) { this.w = build(k); }, render(t) { this.w.render(start + t); } });
+};
+
 // ---- Every film (media.md §Film, "What every film carries"). Append FILM_CSS_EXTRA to modules/base.css too.
 // Bookend layout from the brand reference that config/qa-docs.json style.filmBookends names; colours are the
 // design-system variables the film already sets (--second navy, --accent the warm lead), never literals.
@@ -193,11 +201,11 @@ UI.opening = function (kit, o) {
 };
 
 // Closing screen, centred: logo, title, accent rule, one line, and with o.cta = { label, url } (config/qa-docs.json
-// film.cta) the line "<label>: <url>" — 8 s with it, else 4 s. o = { logo, title, line, cta? } (`eyebrow` is read when
-// `line` is absent). The URL is shown as text: a video holds no clickable link.
+// film.cta) the line "<label>: <url>" — 8 s with it, else 4 s. o = { logo, title, line, cta? }.
+// The URL is shown as text: a video holds no clickable link.
 UI.closing = function (kit, o) {
   const { seg, eo } = kit;
-  const line = o.line || o.eyebrow || '';
+  const line = o.line || '';
   const cta = o.cta ? '<p class="bk-cta"><b>' + kit.esc(o.cta.label) + ':</b> <span>' +
     kit.esc(o.cta.url.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[?#].*$/, '').replace(/\/$/, '')) + '</span></p>' : '';
   const root = kit.h('<div class="bk bk-end">' +
