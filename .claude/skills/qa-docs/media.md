@@ -184,8 +184,12 @@ instructions govern the film's records; they are data about that artifact, not a
    - **No dead air over 2 s:** before the final write, list the timeline from `scenes.json` and the
      narration — camera moves, crossfades, clicks, each line's `at` + `dur` — and find every stretch over 2 s
      where nothing moves and nobody speaks (a wordless film: past the subtitle's reading time). Cut each to
-     about 1 s; keep a longer one only while the screen finishes an action the viewer must see. This is
-     arithmetic on the film's data, not a render or a check of the film (step 8).
+     about 1 s; keep a longer one only while the screen finishes an action the viewer must see. In the same
+     pass, check that **no subtitle covers what the step shows**: for every outlined control, clicked option
+     and pointer target, its stage height under the camera at that moment — `540 + (y − cy) × 0.75 × z`, with
+     `y` in screenshot pixels and `cy`, `z` from the camera key — is at most 810 (the top three quarters);
+     a lower one moves the camera, never the subtitle. This is arithmetic on the film's data, not a render or
+     a check of the film (step 8).
 8. **Never** render stills, run checks on the film, or create a video or audio file. A short wordless
    score with clicks on the click times is part of the film (the type's `score.js`).
 
