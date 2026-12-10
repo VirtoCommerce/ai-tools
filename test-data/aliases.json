@@ -2334,6 +2334,18 @@
     "category": "Home > Kitchen",
     "notes": "Kitchen-domain search term for SMK-006 / SMK-023, which require a term that returns MULTIPLE results with a facet panel. Live-verified 2026-08-17 via POST {BACK_URL}/graphql products(storeId:\"B2B-store\", query:\"kitchen\", first:3) on BOTH shared QA envs: vcptcore-qa totalCount=31, vcst-qa totalCount=159, in-stock items present on both. Was previously CSV-backed at top-50-amazon SQ-AM-023 (\"coffee maker\"). That corpus is a reference list of real Amazon queries — it never claimed its terms exist in OUR catalog, and the multi-word phrase requires every term to match: on vcptcore-qa \"coffee maker\"=0 while \"coffee\"=3 and \"kitchen\"=31 (vcst-qa \"coffee maker\"=35, so the mismatch was vcptcore-only and invisible from the primary env). That blocked SMK-006/023 in REG-2026-08-17-1030. Made inline — the SEARCH_QUERY precedent below — because the must-return-results contract belongs to the ALIAS, not to the untouched query corpus. Counts are a verification snapshot, NOT an assertion target: per feedback_env_resilience, cases assert >=1 result + a facet panel, never an exact count. Single-word and lowercase so it round-trips through URL/query-string/CSV unescaped. Re-verify with the same query before repointing."
   },
+  "CATALOG_VENDOR_PRODUCT_A": {
+    "_inline": true,
+    "code": "895012",
+    "vendor_name": "Decathlon",
+    "notes": "Vendor-resolving product, Vendor member A (Decathlon). Existing catalog product (not seeded; found via POST /api/catalog/search/products) whose vendor id resolves to a Member, so xAPI Query.products returns vendor{id name} and the storefront cart groups the line under \"Vendor: <vendor_name>\" (KB-83F8B494). Live-verified on vcst 2026-12-10: active, buyable, in stock, priced, minQuantity 1, readable anonymously via xAPI. Look it up at run time with products(filter: \"code:<code>\") and read the id and vendor from the response; env-specific: on a stand without this code the consuming case is BLOCKED (fixture drift), never FAIL. Used by CART-127."
+  },
+  "CATALOG_VENDOR_PRODUCT_B": {
+    "_inline": true,
+    "code": "JEX-60639126",
+    "vendor_name": "VirtoCommerce1",
+    "notes": "Vendor-resolving product, Organization member B (VirtoCommerce1), a vendor DIFFERENT from CATALOG_VENDOR_PRODUCT_A. Existing catalog product (not seeded; found via POST /api/catalog/search/products) whose vendor id resolves to a Member, so xAPI Query.products returns vendor{id name} and the storefront cart groups the line under \"Vendor: <vendor_name>\" (KB-83F8B494). Live-verified on vcst 2026-12-10: active, buyable, in stock, priced, minQuantity 1, readable anonymously via xAPI. Look it up at run time with products(filter: \"code:<code>\") and read the id and vendor from the response; env-specific: on a stand without this code the consuming case is BLOCKED (fixture drift), never FAIL. Used by CART-127."
+  },
   "SEARCH_FITNESS": {
     "file": "search-queries/top-50-amazon",
     "filter": {

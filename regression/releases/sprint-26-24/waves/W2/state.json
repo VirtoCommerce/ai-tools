@@ -1,7 +1,27 @@
 {
   "wave": "W2",
-  "owner": null,
-  "status": "NOT_STARTED",
-  "runIds": [],
-  "updatedAt": "2026-12-09"
+  "owner": "Elena Kutasina",
+  "status": "DONE",
+  "runIds": [
+    "REG-2026-12-10-W2-0032",
+    "REG-2026-12-10-W2-0337"
+  ],
+  "personas": "persona set S2 (clones of the shared accounts, bound with npm run persona:use -- S2 --release sprint-26-24 --wave W2)",
+  "updatedAt": "2026-12-10",
+  "totals": {
+    "planned": 227,
+    "executed": 227,
+    "pass": 142,
+    "fail": 13,
+    "blocked": 34,
+    "skipped": 38,
+    "ambiguous": 0
+  },
+  "untriaged": 0,
+  "reports": {
+    "W2": {
+      "subtask": "114000",
+      "release": "114001"
+    }
+  }
 }

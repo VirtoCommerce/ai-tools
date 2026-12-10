@@ -1,24 +1,60 @@
 {
-  "runId": "REG-2026-12-09-1615",
+  "runId": "REG-2026-12-10-W2-0337",
   "status": "completed",
-  "startedAt": "2026-12-09T15:16:13.000Z",
-  "selection": "030 --ids CART-135,CART-136,CART-137,CART-138,CART-139,CART-140 --no-promote (qa-test-lifecycle suite 030/028/029 scoped run)",
+  "startedAt": "2026-12-10T00:39:54.000Z",
+  "selection": "011,028,029,040c,040b (exact case set, Sprint 26-24 W2 re-run)",
   "env": "vcst",
-  "windowStart": "2026-12-09T15:16:13.000Z",
   "suites": {
-    "030": {
+    "028": {
       "status": "done",
       "lane": "browser",
-      "cases": 6,
-      "description": "Cart Merge",
+      "cases": 3,
       "browser": "playwright-chrome",
-      "startedAt": "2026-12-09T15:16:54.156Z",
-      "pass": 5,
+      "pass": 2,
       "fail": 0,
       "blocked": 1,
-      "skipped": 0,
-      "finishedAt": "2026-12-09T15:33:30.513Z"
+      "finishedAt": "2026-12-10T01:01:14.096Z"
+    },
+    "011": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 3,
+      "browser": "playwright-chrome",
+      "pass": 3,
+      "fail": 0,
+      "blocked": 0,
+      "finishedAt": "2026-12-10T01:01:14.129Z"
+    },
+    "029": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 1,
+      "browser": "playwright-chrome",
+      "pass": 0,
+      "fail": 0,
+      "blocked": 1,
+      "finishedAt": "2026-12-10T01:01:14.182Z"
+    },
+    "040b": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 1,
+      "browser": "playwright-firefox",
+      "pass": 0,
+      "fail": 1,
+      "blocked": 0,
+      "finishedAt": "2026-12-10T01:01:14.190Z"
+    },
+    "040c": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 2,
+      "browser": "playwright-firefox",
+      "pass": 2,
+      "fail": 0,
+      "blocked": 0,
+      "finishedAt": "2026-12-10T01:01:14.195Z"
     }
   },
-  "finishedAt": "2026-12-09T15:33:31.804Z"
+  "finishedAt": "2026-12-10T01:02:29.950Z"
 }
