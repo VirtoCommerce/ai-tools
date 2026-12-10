@@ -21,14 +21,14 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 
 | Verdict | Rows |
 |---|---|
-| REAL_BUG | 5 |
+| REAL_BUG | 6 |
 | BY_DESIGN | 29 |
 | TEST_DEFECT | 16 |
 | DATA | 24 |
 | ENV_CONFIG | 12 |
 | NOT_TESTABLE | 24 |
 | DUPLICATE | 5 |
-| PENDING_DECISION | 7 |
+| PENDING_DECISION | 6 |
 
 ## Real bugs awaiting filing
 
@@ -37,6 +37,7 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W2 | PAY-SKY-013 | Declined Skyflow payment: buyer sees no error, silently routed to /checkout/payment | no |  |
 | W2 | PAY-SKY-014 | Declined new-card payment shows no error | no | same defect as PAY-SKY-013, file once |
 | W2 | PAY-SKY-019 | Declined saved card shows no error; the retry paid | no | same defect as PAY-SKY-013, file once |
+| W2 | PAY-AN-012 | Luhn-invalid card number shows no inline error; Place order enabled | unknown | same defect as PAY-AN-012 (REG-2026-12-10-W2-0337 row), file once |
 | W2 | PAY-AN-012 | Luhn-invalid card: no inline error, Place order creates an unpaid order and silently routes to /checkout/payment | unknown | likely the same error-swallowing as PAY-SKY-013 — decide one ticket or two before filing |
 
 ## Decisions pending
@@ -49,6 +50,5 @@ Ticket: VCST-7097 · Sprint: Sprint26-24 2026-11-30 – 2026-12-14 · Baseline: 
 | W2 | CHK-027 | ZIP 'ABCDE' accepted, Save enabled | product owner (asked by Elena Kutasina) |
 | W2 | CHK-028 | Phone '123' and 'abc-def' accepted | product owner (asked by Elena Kutasina) |
 | W2 | CHK-106 | Identical address saved again without a warning | product owner (asked by Elena Kutasina) |
-| W2 | PAY-AN-012 | Luhn-invalid card number shows no inline error; Place order enabled | triage · Elena Kutasina (live check) |
 
 Per-wave detail: `waves/<wave>/report.md` · verdicts: `waves/<wave>/ledger.csv` · contract: `.claude/skills/qa-run/release-folder.md`.
