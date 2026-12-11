@@ -1,7 +1,7 @@
 {
   "name": "ai-tools",
   "description": "Virto Commerce internal QA tooling, published as a Claude Code marketplace for VC customers running the VC platform.",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "owner": {
     "name": "Virto Commerce",
     "email": "support@virtocommerce.com"
@@ -36,6 +36,11 @@
       "name": "vc-test",
       "source": "./plugins/vc-test",
       "description": "PREVIEW — one testing flow per ticket: /vc-test:ticket-context (one gated context bundle, read from Jira or Azure Boards and GitHub or Azure Repos through vc-init's $VC_RUN bridge, or through the host's MCP servers on a host-governed project), /vc-test:qa-test-strategy (floors, gate, an independent verifier), then scenarios that hunt significant bugs, approved at one human point, one agent each, costed per step. /vc-test:init for its own settings. Depends on vc-init and vc-fix. /vc-test:qa-triage-results runs from the plugin; investigation is vc-fix:qa-investigate. /vc-test:qa-design and the ui-ux-expert agent run the visual lane on a Playwright lane the run leaves free."
+    },
+    {
+      "name": "vc-start",
+      "source": "./plugins/vc-start",
+      "description": "Run a Virto Commerce platform with your module inside a Claude Code cloud routine: a SessionStart hook prepares the VM (dockerd, the proxy CA for containers), and /vc-start:remote composes the routine prompt that installs start-local 2.0 with a binary module, the module from source, or the platform from source. Loaded by the cloud environment; independent of the others. Can make mistakes: open every run's transcript."
     }
   ]
 }

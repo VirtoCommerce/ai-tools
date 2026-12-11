@@ -8,6 +8,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A Virto Commerce platform in a Claude Code cloud routine — `vc-start` `0.1.0` — 2026-12-11
+
+### Added
+
+- **New plugin `vc-start`** (`plugins/vc-start/`): runs a platform with a module inside a Claude Code
+  cloud routine. A SessionStart hook (`hooks/cloud-stack-session.mjs`, cloud sessions only) starts `dockerd`
+  and writes `/work/ca.yml`, which makes the platform container trust the agent proxy's CA.
+  `/vc-start:remote` holds the pre-flight and the routine prompt for three configurations
+  (binary module, module from source, platform from source), installing start-local 2.0 non-interactively;
+  `skills/remote/cloud-routines.md` lists what a routine can and can't do. The cloud environment loads
+  it through `CLAUDE_CODE_PLUGIN_DIRS` (README §Install). start-local 2.0 is unreleased, so the skill installs
+  `VirtoCommerce/start-local` PR #9 (`refs/pull/9/head`) until its release tag exists.
+- **Catalog `0.16.0`:** the listing gained `vc-start`.
+
+### Verified
+
+- `claude plugin eval plugins/vc-start/skills/remote --runs 3 --ablation none`: both cases
+  (module from source, platform from source) score 1.00 in 3 of 3 runs.
+- The hook, run locally: no output and no file outside a cloud session; with `CLAUDE_CODE_REMOTE=true` it
+  writes the override, starts a stand-in `dockerd`, returns once `docker info` answers (~4 s), and reports
+  "already running" on the next start.
+- Not yet verified: a cloud routine run with the plugin loaded through `CLAUDE_CODE_PLUGIN_DIRS`. The recipe
+  itself ran end to end in routines from a module repo's own skill and hook.
+
 ## Screenshots keep their own width in a tracker comment — `vc-fix` `0.21.1` — 2026-12-09
 
 ### Fixed
