@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## `vc-operator` in the marketplace, as a preview — catalog `0.16.0`, `vc-operator` `0.1.0` — 2026-12-14
+## `vc-operator` in the marketplace, as a preview — catalog `0.16.0`, `vc-operator` `0.1.1` — 2026-12-14
 
 ### Added
 - **`vc-operator` (preview):** `/vc-operator:task` carries a vc-frontend or backend module (`vc-module-*`) task from a Jira link or plain words to a pull request, `/vc-operator:setup` readies the operator's machine; independent of the other plugins, ships `defaultEnabled: false`.
