@@ -5,9 +5,9 @@
 // The env-file rule closes direct reads and named paths; the content of a tracked env file (reached through
 // `git grep`, `git log -p`, `git show <rev>` or the API) is outside what a name-based guard can protect.
 import { posix } from "node:path";
-import { isFlowBranch, isInWorktree } from "../lib/state.mjs";
+import { isFlowBranch, isFlowWorktree, isInWorktree, isProtected } from "../lib/state.mjs";
 import { DOTNET, GH, GH_API, GIT, GIT_MODES, parseOptions, V, YARN_BLOCKED, YARN_INSTALL } from "./allow-table.mjs";
-import { scan } from "./shell-split.mjs";
+import { expandBraces, expandWords, scan } from "./shell-split.mjs";
 
 const REASON = {
   push: (ref) => `vc-operator: pushing to ${ref} is not allowed; push the task branch and open a PR`,
@@ -17,23 +17,33 @@ const REASON = {
   outside: (what) => `vc-operator: ${what} is outside what operator mode may do`,
   secret: "vc-operator: the text contains what looks like a secret; remove it",
   workflows: "vc-operator: CI workflows are outside operator mode",
-  env: "vc-operator: environment files other than .env.local stay closed",
-  envGlob: "vc-operator: environment files other than .env.local stay closed; search the directory with a plain glob instead",
+  env: "vc-operator: environment files other than .env.local and .env.example stay closed",
+  envGlob: "vc-operator: environment files other than .env.local and .env.example stay closed; search the directory with a plain glob instead",
+  plugin: "vc-operator: the plugin's own files and its state are outside what operator mode may change",
+  braces: "vc-operator: the command expands to more words than the guard reads; write them out",
   allow: "vc-operator: part of the operator flow",
 };
 const deny = (reason) => ({ decision: "deny", reason });
 // A rule's answer when it denies nothing but the command must not be auto-allowed either.
 const HOLD = Symbol("no allow");
 
+// A value after `token:` / `password=` counts unless it is a CSS custom property, a `var(…)` or a plain
+// lower-case word: design-token prose ("token: `--vc-badge-size`", "token: primary") is not a secret.
+const KEYED = /(?:password|passwd|secret|token)\s*[:=]\s*[`"']?([^\s`"']{6,})/gi;
+const keyedSecret = {
+  test: (text) => [...text.matchAll(KEYED)].some(([, raw]) => {
+    const value = raw.replace(/[.,;:)]+$/, "");
+    return value.length >= 6 && !/^(--|var\()/i.test(value) && !/^[a-z]+(-[a-z]+)*$/.test(value);
+  }),
+};
 const SECRETS = [
   /ghp_[A-Za-z0-9]{20,}/,
   /github_pat_\w{20,}/,
   /xox[abp]-/,
   /AKIA[0-9A-Z]{16}/,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  /(password|passwd|secret|token)\s*[:=]\s*\S{6,}/i,
+  keyedSecret,
 ];
-const isProtected = (ref) => /^(dev|master|main|(support|release)\/.+)$/i.test(ref) || ref.includes("*");
 const DANGEROUS_KEY = /^(alias\..+|remote\..+\.push|push\.default|core\.pager|core\.sshcommand|core\.hookspath)$/i;
 const READERS = new Set(["cat", "type", "head", "tail", "less", "more", "get-content"]);
 // Shell words that may stand before the command itself; a rule looks past them, the allow list does not.
@@ -75,10 +85,14 @@ function inRepo(path, dir, ctx) {
   return real !== null && realTop !== null && within(real, realTop, ctx.host);
 }
 
+// Inside a worktree of the flow by real paths on both sides: a link inside a worktree that leads to another
+// checkout is not the worktree.
 function inWorktree(cwd, ctx) {
   if (cwd === null) return false;
-  const real = ctx.host.realpath(cwd);
-  return [cwd, ...(real ? [slash(real)] : [])].some((c) => isInWorktree(c, ctx.state, ctx.host.platform));
+  const real = realOf(cwd, ctx.host);
+  if (real === null) return false;
+  const roots = ctx.state.worktrees.filter(isFlowWorktree).map((w) => realOf(slash(w), ctx.host)).filter(Boolean);
+  return isInWorktree(real, { worktrees: roots }, ctx.host.platform);
 }
 
 const isWorkflowPath = (p) => /(^|\/)\.github\/workflows\//i.test(posix.normalize(slash(p)));
@@ -100,35 +114,6 @@ const GLOB = /[*?[{]/;
 const namesClosedEnv = (token) =>
   isClosedEnvFile(token) || isClosedEnvFile(pathOf(token)) || (GLOB.test(pathOf(token)) && globReachesEnv(pathOf(token)));
 
-// The words of `{a,b}` groups, as the shell expands them (`{**/,}.env` → `**/.env`, `.env`). Iterative, so
-// no input can exhaust the stack; null past a cap on length, steps or words.
-function expandBraces(glob, cap = 256) {
-  if (glob.length > 4096 && glob.includes("{")) return null;
-  const out = [];
-  const todo = [glob];
-  for (let steps = 0; todo.length; steps++) {
-    if (steps > cap * 4 || todo.length + out.length > cap * 4) return null;
-    const one = todo.pop();
-    const open = one.indexOf("{");
-    const commas = [];
-    let depth = 0;
-    let close = -1;
-    for (let i = open; open >= 0 && i < one.length && close < 0; i++) {
-      if (one[i] === "{") depth++;
-      else if (one[i] === "}" && --depth === 0) close = i;
-      else if (one[i] === "," && depth === 1) commas.push(i);
-    }
-    if (close < 0) {
-      if (out.push(one) > cap) return null;
-      continue;
-    }
-    const cuts = [open, ...commas, close];
-    for (let c = 0; c < cuts.length - 1; c++)
-      todo.push(one.slice(0, open) + one.slice(cuts[c] + 1, cuts[c + 1]) + one.slice(close + 1));
-  }
-  return out;
-}
-
 // A glob as a regular expression source: `*`, `?`, `[...]` (with `!`), `{a,b}`.
 function globSource(glob) {
   let out = "";
@@ -149,6 +134,16 @@ function globSource(glob) {
   return out;
 }
 
+// The glob as an anchored, case-blind expression, or null when it has more wildcards than the guard
+// matches: each `*` is a backtracking point, so a run of `*` and `?` becomes its `?`s and one `*`, and past
+// a few `*` the match could take minutes on a name that does not fit.
+const MAX_STARS = 6;
+function globRegExp(glob) {
+  const collapsed = glob.replace(/[*?]*\*[*?]*/g, (run) => `${"?".repeat(run.replace(/\*/g, "").length)}*`);
+  if (collapsed.split("*").length - 1 > MAX_STARS) return null;
+  return new RegExp(`^${globSource(collapsed)}$`, "i");
+}
+
 // A path or glob whose last segment, in any of its brace expansions, can match a name starting with `.env`
 // (other than .env.local and .env.example): `.env*`, `.e*`, `.[e]nv`, `.?nv`, `.*`, `{**/,}.env`. A last
 // segment of only `*` (`*`, `**`, `src/*`) is a plain glob: it is not taken as one aimed at a dotfile.
@@ -164,8 +159,8 @@ function globReachesEnv(glob, open = OPEN_ENV) {
       const base = one.split("/").pop();
       if (open.test(base) || /^\*+$/.test(base)) return false;
       if (base.toLowerCase().startsWith(".env")) return true;
-      const re = new RegExp(`^${globSource(base)}$`, "i");
-      return names.some((name) => re.test(name));
+      const re = globRegExp(base);
+      return re === null || names.some((name) => re.test(name));
     });
   } catch {
     return true;
@@ -314,8 +309,11 @@ function push(args, dir, ctx) {
   }
   if (all) return deny(REASON.push("all branches"));
 
-  // With --repo the first word may be a refspec or the repository (git takes it as the repository).
-  const specs = repo ? positional : positional.slice(1);
+  // With --repo the first word may be a refspec or the repository (git takes it as the repository). A
+  // refspec is read in every brace expansion, quoted or not: `de{v,}` is dev to the shell.
+  const expanded = (repo ? positional : positional.slice(1)).map((spec) => expandBraces(spec));
+  if (expanded.includes(null)) return deny(REASON.braces);
+  const specs = expanded.flat();
   const dests = [];
   const deletes = [];
   let plus = false;
@@ -343,7 +341,7 @@ function push(args, dir, ctx) {
   if (force || plus) return deny(REASON.force);
   if (lease && [...lease.filter(Boolean), ...resolved].some((ref) => !isFlowBranch(ref, ctx.state)))
     return deny(REASON.force);
-  if (deletes.some((ref) => !isFlowBranch(ref, ctx.state))) return deny(REASON.delete);
+  if (deletes.some((ref) => isProtected(ref) || !isFlowBranch(ref, ctx.state))) return deny(REASON.delete);
   return hold ? HOLD : null;
 }
 
@@ -351,7 +349,7 @@ function branch(args, ctx) {
   const del = args.some((a) => (a.startsWith("--") ? longOption(a, ["--delete"]).length > 0 : /^-[A-Za-z]*[dD]/.test(a)));
   if (!del) return null;
   const names = args.filter((a) => !a.startsWith("-")).map((n) => n.replace(/^refs\/heads\//, ""));
-  return names.some((n) => !isFlowBranch(n, ctx.state)) ? deny(REASON.delete) : null;
+  return names.some((n) => isProtected(n) || !isFlowBranch(n, ctx.state)) ? deny(REASON.delete) : null;
 }
 
 const RESET_LONG = withNegations(
@@ -394,7 +392,8 @@ function git(args, cwd, ctx, env = {}) {
     const name = a.split("=")[0];
     const inline = valueOf(a);
     if (a === "-C") {
-      dir = args[k + 1] === undefined ? null : join(dir, args[k + 1]);
+      // git changes into each -C directory in turn, resolving `..` after links, not lexically.
+      dir = args[k + 1] === undefined || hasDotDot(args[k + 1]) ? null : join(dir, args[k + 1]);
       k += 2;
     } else if (a === "-c") {
       configs.push(args[k + 1] ?? "");
@@ -449,9 +448,9 @@ function gitSubcommand(sub, args, dir, ctx) {
   return null;
 }
 
-// A pathspec whose files the guard cannot list: a glob, any pathspec magic (`:(top)`, `:/`, `:!x`, `:^x`, `:src`),
+// A pathspec whose files the guard cannot list: a glob or brace, any pathspec magic (`:(top)`, `:/`, `:!x`, `:^x`, `:src`),
 // or one reaching . or ..
-const isBroadPathspec = (w) => /[*?[]/.test(w) || w.startsWith(":") || /(^|\/)\.\.?(\/|$)/.test(w);
+const isBroadPathspec = (w) => /[*?[{]/.test(w) || w.startsWith(":") || /(^|\/)\.\.?(\/|$)/.test(w);
 const hasDotDot = (p) => /(^|\/)\.\.(\/|$)/.test(slash(p));
 const fromFile = (a) => a.startsWith("--") && longOption(a, ["--pathspec-from-file"]).length > 0;
 
@@ -574,32 +573,87 @@ const isSafeCd = (args) => args.length === 1;
 
 const isSafeMkcert = (args) => args.every((a) => a === "-install" || a === "-CAROOT" || !a.startsWith("-"));
 
-const isSafeDotnet = ([sub, ...args]) => ["build", "test", "restore"].includes(sub) && parseOptions(args, DOTNET).ok;
+// dotnet builds and tests run the project's own targets: only in a checkout, on at most one project or
+// solution inside it.
+function isSafeDotnet([sub, ...args], cwd, ctx) {
+  if (!["build", "test", "restore"].includes(sub) || cwd === null || !ctx.host.repoRoot(cwd)) return false;
+  const parsed = parseOptions(args, DOTNET);
+  if (!parsed.ok || parsed.afterDash.length || parsed.words.length > 1) return false;
+  return parsed.words.every((w) => !w.startsWith("~") && !hasDotDot(w) && inRepo(join(cwd, w), cwd, ctx));
+}
 
-function isSafeYarn([first, ...args]) {
+// The scripts of the package.json in cwd, when cwd is in a checkout and the file can be read.
+function scriptNames(cwd, ctx) {
+  if (cwd === null || !ctx.host.repoRoot(cwd)) return new Set();
+  try {
+    const { scripts } = JSON.parse(ctx.host.readText(join(cwd, "package.json")) ?? "{}");
+    return new Set(Object.keys(scripts ?? {}).filter((name) => typeof scripts[name] === "string"));
+  } catch {
+    return new Set();
+  }
+}
+// An argument passed on to a script that cannot name a path outside the checkout: no absolute or home path
+// at its start or after `=`, `,`, `:`, `@` or a short option letter, and no `..` segment.
+const staysInCheckout = (arg) =>
+  !/(^|[=,:@]|^-[A-Za-z])(\/|\\|~|[A-Za-z]:[\\/])/.test(arg) && !/(^|[\\/=,:@])\.\.([\\/,:]|$)/.test(arg);
+
+// yarn alone or `yarn install` with its table, or one of the project's own scripts: `yarn <name>` also runs
+// any binary of a dependency (`yarn vite-node -e …`), so a name counts only as a key of `scripts`.
+function isSafeYarn([first, ...args], cwd, ctx) {
   if (first === undefined) return true;
   if (first === "install") {
     const parsed = parseOptions(args, YARN_INSTALL);
     return parsed.ok && !parsed.words.length && !parsed.afterDash.length;
   }
   if (first.startsWith("-") || YARN_BLOCKED.has(first)) return false;
-  const [script] = args;
-  return first !== "run" || script === undefined || !(script.startsWith("-") || YARN_BLOCKED.has(script));
+  const [name, rest] = first === "run" ? [args[0], args.slice(1)] : [first, args];
+  if (name === undefined) return true;
+  if (name.startsWith("-") || YARN_BLOCKED.has(name)) return false;
+  return scriptNames(cwd, ctx).has(name) && rest.every(staysInCheckout);
 }
 
 // Where a git command may name paths it overwrites, they must lie inside the task's worktree; remotes
 // other than origin are not the flow's.
 const originOnly = (words) => words.length === 0 || (words[0] === "origin" && words.slice(1).every((w) => !/[+:]/.test(w)));
+// A branch name as the flow writes it: nothing git would read as an option, a range or a pattern.
+const isRefName = (b) => typeof b === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(b) && !b.includes("..") && !/(\.lock|[/.])$/.test(b);
+// The current branch of dir when it is known and not protected: where the flow merges and rewrites.
+function taskBranch(dir, ctx) {
+  const branch = dir === null ? null : ctx.gitBranch(dir);
+  return branch && !isProtected(branch) ? branch : null;
+}
+// Commits already on origin are never rewritten: a rebase only while origin has no copy of the branch.
+function unpublished(dir, ctx) {
+  const branch = taskBranch(dir, ctx);
+  return branch !== null && ctx.host.remoteBranch(dir, branch) === false;
+}
+function isSafePull({ words, afterDash, values }, dir, ctx) {
+  const names = values.map(([name]) => name);
+  if (afterDash.length || !values.length) return false;
+  if (names.includes("--no-rebase"))
+    return names.length === 1 && words.length === 2 && words[0] === "origin" && isRefName(words[1]) && taskBranch(dir, ctx) !== null;
+  if (!originOnly(words) || words.length > 2) return false;
+  // Rebasing onto the branch's own copy on origin replays only what is not there yet.
+  return !names.includes("--rebase") || (words.length === 2 && words[1] === taskBranch(dir, ctx)) || unpublished(dir, ctx);
+}
+function isSafeMerge(args, dir, ctx) {
+  const [ref, ...more] = args[0] === "--no-edit" ? args.slice(1) : args;
+  return !more.length && ref?.startsWith("origin/") && isRefName(ref.slice("origin/".length)) && taskBranch(dir, ctx) !== null;
+}
+
 function gitPositionsOk(sub, { words, afterDash, values }, dir, ctx) {
   if (sub === "fetch") return originOnly(words) && !afterDash.length;
-  if (sub === "pull") return values.length > 0 && originOnly(words) && words.length <= 2 && !afterDash.length;
-  if (sub === "push") return words.length === 0 || words[0] === "origin";
+  if (sub === "pull") return isSafePull({ words, afterDash, values }, dir, ctx);
+  if (sub === "push") return words.length > 0 && words[0] === "origin";
   // Outside the worktree, checkout takes one word, and only when it is not a path (`git checkout src`
   // discards the changes under src).
   if (sub === "checkout")
     return inWorktree(dir, ctx) || (words.length <= 1 && !afterDash.length && words.every((w) => !exists(w, dir, ctx)));
   if (sub === "restore") return inWorktree(dir, ctx);
-  if (sub === "rebase") return words.length <= 1 && !afterDash.length;
+  if (sub === "rebase") {
+    if (values.some(([name]) => ["--continue", "--abort", "--skip"].includes(name))) return !words.length && !afterDash.length;
+    return words.length <= 1 && !afterDash.length && unpublished(dir, ctx);
+  }
   const all = values.some(([name]) => ["-A", "--all", "-u", "--update", "-a"].includes(name));
   // Staging more than named files (-A, -u, ., a folder, a glob; commit -a or with pathspecs) only while git
   // would stage no env file.
@@ -638,7 +692,7 @@ function isSafeGit(args, cwd, ctx) {
   let dir = cwd;
   let k = 0;
   while (args[k] === "-C") {
-    if (args[k + 1] === undefined) return false;
+    if (args[k + 1] === undefined || hasDotDot(args[k + 1])) return false;
     dir = join(dir, args[k + 1]);
     k += 2;
   }
@@ -647,6 +701,7 @@ function isSafeGit(args, cwd, ctx) {
   if (sub === "config") return isSafeGitConfig(rest);
   if (sub === "remote" && rest.length === 1 && (rest[0] === "-v" || rest[0] === "--verbose")) return true;
   if (sub === "stash" && rest.length === 0) return true;
+  if (sub === "merge") return isSafeMerge(rest, dir, ctx);
   if (GIT_MODES[sub]) {
     const table = GIT_MODES[sub][rest[0]];
     if (!table) return false;
@@ -660,7 +715,7 @@ function isSafeGit(args, cwd, ctx) {
 }
 
 // gh: group and action first (past -R/--repo only), then every option from the pair's table.
-function isSafeGh(args) {
+function isSafeGh(args, cwd, ctx) {
   const words = [];
   let k = 0;
   for (; k < args.length && words.length < 2 && words[0] !== "api"; k++) {
@@ -676,6 +731,12 @@ function isSafeGh(args) {
   }
   const pair = `${group} ${action}`;
   if (pair === "auth status") return rest.length === 0;
+  // Retargeting a stacked part: one PR number and a branch, from a task branch.
+  if (pair === "pr edit" && rest.some((a) => a === "--base" || a.startsWith("--base="))) {
+    const parsed = parseOptions(rest, { "--base": V });
+    return parsed.ok && !parsed.afterDash.length && parsed.values.length === 1 && isRefName(parsed.values[0][1]) &&
+      parsed.words.length === 1 && /^\d+$/.test(parsed.words[0]) && taskBranch(cwd, ctx) !== null;
+  }
   const table = GH[pair];
   if (!table) return false;
   const parsed = parseOptions(rest, { ...table, "-R": V, "--repo": V });
@@ -683,17 +744,19 @@ function isSafeGh(args) {
   return parsed.values.every(([name, value]) => !(name === "--assignee" || name === "-a") || pair !== "pr create" || value === "@me");
 }
 
-// The allow list: known-safe shapes of the flow's own commands, taken literally (no prefix words).
+// The allow list: known-safe shapes of the flow's own commands, taken literally (no prefix words but
+// `TRUST_STORES=none`, which the flow writes before yarn: environment.md, "Certificates").
 // `gh api` passes here only with its table's options; ghApi still withholds the allow from anything but a
 // GET or a read graphql query.
-function isSafeShape([cmd, ...args], cwd, ctx) {
+function isSafeShape(tokens, cwd, ctx) {
+  const [cmd, ...args] = tokens[0] === "TRUST_STORES=none" ? tokens.slice(1) : tokens;
   if (cmd === "cd") return isSafeCd(args);
   if (cmd === "git") return isSafeGit(args, cwd, ctx);
-  if (cmd === "yarn") return isSafeYarn(args);
+  if (cmd === "yarn") return isSafeYarn(args, cwd, ctx);
   if (cmd === "corepack") return args.length === 1 && args[0] === "enable";
-  if (cmd === "gh") return isSafeGh(args);
+  if (cmd === "gh") return isSafeGh(args, cwd, ctx);
   if (cmd === "mkcert") return isSafeMkcert(args);
-  if (cmd === "dotnet") return isSafeDotnet(args);
+  if (cmd === "dotnet") return isSafeDotnet(args, cwd, ctx);
   if (cmd === "node") return isPluginScript(args[0], cwd, ctx.host);
   return false;
 }
@@ -703,12 +766,16 @@ function bash(command, start, ctx) {
   let cwd = start;
   let moved = false;
   let flow = segments.length > 0 && !hidden;
-  for (const { tokens, prev, next, subshell } of segments) {
+  for (const segment of segments) {
+    const { tokens, braced, prev, next, subshell } = segment;
     flow &&= isSafeShape(tokens, cwd, ctx);
-    const cmd = commandOf(tokens);
+    // The rules read the words the shell runs: `git push origin HEAD:{dev,x}` pushes to dev.
+    const words = expandWords(segment);
+    if (words === null) return deny(REASON.braces);
+    const cmd = commandOf(words);
     if (cmd?.name === "cd") {
       // Only `cd dir && …` reliably runs what follows in dir; anything else leaves the cwd unknown.
-      const reliable = !subshell && next === "&&" && prev !== "||" && prev !== "|";
+      const reliable = !subshell && next === "&&" && prev !== "||" && prev !== "|" && !braced.length;
       cwd = reliable ? cd(cwd, cmd.args, ctx.host.home) : null;
       moved = true;
       continue;
@@ -727,12 +794,24 @@ function bash(command, start, ctx) {
   return flow ? { decision: "allow", reason: REASON.allow } : null;
 }
 
+// The plugin's own folder and its state folder, as written or through a link: the guard and the trust it
+// reads from the state must not be rewritten by the session they guard.
+function ownFiles(path, host) {
+  if (path === null) return true;
+  const real = realOf(path, host);
+  return [host.pluginRoot, host.stateDir].filter(Boolean).some((root) => {
+    const realRoot = realOf(posix.normalize(slash(root)), host);
+    return within(path, root, host) || (real !== null && realRoot !== null && within(real, realRoot, host));
+  });
+}
+
 /**
  * @param {{ tool_name: string, tool_input: Record<string, unknown>, cwd?: string }} input
  * @param {{ environments: string[], branches: string[], worktrees: string[] }} state
  * @param {(cwd: string) => string | null} gitBranch
- * @param {{ cwd: string, home: string, platform: string, pluginRoot: string | null,
- *   readText: (path: string) => string | null, realpath: (path: string) => string | null }} host
+ * @param {{ cwd: string, home: string, platform: string, pluginRoot: string | null, stateDir: string | null,
+ *   readText: (path: string) => string | null, realpath: (path: string) => string | null,
+ *   remoteBranch: (cwd: string, branch: string) => boolean | null }} host
  */
 export function decide(input, state, gitBranch, host) {
   if (!input || typeof input !== "object" || !input.tool_input || typeof input.tool_input !== "object") return null;
@@ -741,10 +820,11 @@ export function decide(input, state, gitBranch, host) {
   const cwd = posix.normalize(slash(typeof input.cwd === "string" && input.cwd ? input.cwd : host.cwd));
   if (tool === "Bash") return typeof params.command === "string" ? bash(params.command, cwd, ctx) : null;
   if (tool === "Grep") return [params.path, params.glob].some(grepReachesEnv) ? deny(REASON.envGlob) : null;
-  if (!["Edit", "Write", "NotebookEdit", "Read"].includes(tool)) return null;
+  if (!["Edit", "MultiEdit", "Write", "NotebookEdit", "Read"].includes(tool)) return null;
   const path = tool === "NotebookEdit" ? (params.notebook_path ?? params.file_path) : params.file_path;
   if (typeof path !== "string") return null;
   if (tool !== "Read" && isWorkflowPath(path)) return deny(REASON.workflows);
   if (isClosedEnvFile(path)) return deny(REASON.env);
+  if (tool !== "Read" && ownFiles(join(cwd, path), host)) return deny(REASON.plugin);
   return null;
 }

@@ -1,9 +1,9 @@
 // Persistent store shared by the vc-operator guard hook and skills: environments the operator uses,
 // branches and worktrees the flow created. A missing or damaged file reads as empty and never throws,
 // so the guard fails closed (nothing is known to be a flow branch) instead of crashing.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 const emptyState = () => ({ environments: [], branches: [], worktrees: [] });
 
@@ -50,22 +50,48 @@ export function useEnvironment(url, file = statePath()) {
   return state;
 }
 
+// Branches no flow may push to, force or delete; `*` would match them.
+export const isProtected = (ref) => /^(dev|master|main|(support|release)\/.+)$/i.test(ref) || ref.includes("*");
+
 export function addBranch(name, file = statePath()) {
+  if (!name || isProtected(name)) throw new Error(`not a task branch: ${name}`);
   const state = readState(file);
   if (!state.branches.includes(name)) state.branches.push(name);
   writeState(state, file);
   return state;
 }
 
-export function addWorktree(absPath, file = statePath()) {
+// The shape of a flow worktree: `<main checkout>/.claude/worktrees/<KEY>`.
+export const isFlowWorktree = (p) => /\/\.claude\/worktrees\/(?!\.\.?$)[^/]+$/.test(normalizePath(p));
+
+// Why `p` is not an existing linked worktree of the main checkout at `<main>/.claude/worktrees/<KEY>`,
+// reached without a link, or null: the guard trusts what is listed here with destructive git.
+function worktreeProblem(p, platform) {
+  const fold = platform === "win32" || platform === "darwin" ? (s) => s.toLowerCase() : (s) => s;
+  const main = p.match(/^(.+)\/\.claude\/worktrees\/[^/]+$/)?.[1];
+  if (!isFlowWorktree(p) || !main || resolve(p).replace(/\\/g, "/") !== p) return "not <checkout>/.claude/worktrees/<KEY>";
+  try {
+    if (fold(normalizePath(realpathSync.native(p))) !== fold(p)) return "reached through a link";
+    if (!statSync(join(main, ".git"), { throwIfNoEntry: false })?.isDirectory()) return "not inside a main checkout";
+    const gitdir = readFileSync(join(p, ".git"), "utf8").match(/^gitdir:\s*(.+?)\s*$/m)?.[1];
+    const target = gitdir ? normalizePath(resolve(p, gitdir)) : "";
+    return fold(target).startsWith(fold(`${main}/.git/worktrees/`)) ? null : "not a worktree of that checkout";
+  } catch {
+    return "no such worktree";
+  }
+}
+
+export function addWorktree(absPath, file = statePath(), platform = process.platform) {
   const p = normalizePath(absPath);
+  const problem = worktreeProblem(p, platform);
+  if (problem) throw new Error(`not a task worktree (${problem}): ${p}`);
   const state = readState(file);
   if (!state.worktrees.includes(p)) state.worktrees.push(p);
   writeState(state, file);
   return state;
 }
 
-export const isFlowBranch = (name, state) => state.branches.includes(name);
+export const isFlowBranch = (name, state) => !isProtected(name) && state.branches.includes(name);
 
 export function isInWorktree(cwd, state, platform = process.platform) {
   const fold = platform === "win32" || platform === "darwin" ? (s) => s.toLowerCase() : (s) => s;

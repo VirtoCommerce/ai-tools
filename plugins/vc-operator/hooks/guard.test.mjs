@@ -2,7 +2,8 @@
 // allows the flow's own commands. Committed on purpose (root CLAUDE.md §Essential Rules, permission-
 // boundary hooks): a regression here lets a non-developer's session push to dev or force-push someone's
 // branch, silently. The hook is driven as a subprocess with the JSON a PreToolUse hook receives; state
-// lives in a temp CLAUDE_PLUGIN_DATA seeded through bin/state.mjs; nothing is mocked.
+// lives in a temp CLAUDE_PLUGIN_DATA, branches seeded through bin/state.mjs; nothing is mocked. Worktrees
+// are written into the state file as the CLI writes them, since the CLI registers only real git worktrees.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -32,14 +33,33 @@ function fresh({ branches = [], worktrees = [] } = {}) {
   mkdirSync(data);
   const env = { ...BASE_ENV, CLAUDE_PLUGIN_DATA: data };
   for (const b of branches) execFileSync(process.execPath, [CLI, "branch-add", b], { env });
-  for (const w of worktrees) execFileSync(process.execPath, [CLI, "worktree-add", w], { env });
+  if (worktrees.length) {
+    const file = join(data, "state.json");
+    const state = branches.length ? JSON.parse(readFileSync(file, "utf8")) : { environments: [], branches: [] };
+    writeFileSync(file, JSON.stringify({ ...state, worktrees }));
+  }
   return { data, env };
+}
+
+// A folder shaped like a flow worktree, `<checkout>/.claude/worktrees/<name>`.
+function wtDir(name) {
+  const dir = join(TMP, "main", ".claude", "worktrees", name);
+  mkdirSync(dir, { recursive: true });
+  return realpathSync.native(dir);
 }
 
 function repo(branch) {
   const dir = join(TMP, `repo-${++n}`);
   execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "init", "-q", `--initial-branch=${branch}`, dir], { env: BASE_ENV });
   return realpathSync.native(dir);
+}
+
+// A checkout whose package.json has the scripts the flow runs.
+function jsRepo(branch = "feat/js") {
+  const dir = repo(branch);
+  const scripts = Object.fromEntries(["validate:types", "lint", "prettier", "build", "test:unit", "dev"].map((s) => [s, "true"]));
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "x", scripts }));
+  return dir;
 }
 
 function run(input, env = fresh().env) {
@@ -66,9 +86,11 @@ const DESTRUCTIVE = "vc-operator: destructive git only inside the task's own wor
 const OUTSIDE = (what) => `vc-operator: ${what} is outside what operator mode may do`;
 const SECRET = "vc-operator: the text contains what looks like a secret; remove it";
 const WORKFLOWS = "vc-operator: CI workflows are outside operator mode";
-const ENV_FILE = "vc-operator: environment files other than .env.local stay closed";
+const ENV_FILE = "vc-operator: environment files other than .env.local and .env.example stay closed";
 const ENV_GLOB = `${ENV_FILE}; search the directory with a plain glob instead`;
 const ALLOW = "vc-operator: part of the operator flow";
+const OWN_FILES = "vc-operator: the plugin's own files and its state are outside what operator mode may change";
+const BRACES = "vc-operator: the command expands to more words than the guard reads; write them out";
 
 const deny = (reason) => ({ decision: "deny", reason });
 const allow = { decision: "allow", reason: ALLOW };
@@ -109,11 +131,12 @@ test("denies a bare git push when the current branch cannot be read", () => {
   assert.deepEqual(run(bash("git push", dir)), deny(PUSH("an unknown current branch")));
 });
 
-test("allows bare git push on a flow branch", () => {
+test("allows git push -u origin on a flow branch; a bare git push gets no decision", () => {
   const dir = repo("feat/flow");
   const { env } = fresh({ branches: ["feat/flow"] });
   assert.deepEqual(run(bash("git push -u origin", dir), env), allow);
-  assert.deepEqual(run(bash("git push", dir), env), allow);
+  assert.deepEqual(run(bash("git push", dir), env), none);
+  assert.deepEqual(run(bash("git push -u", dir), env), none);
 });
 
 // --- force push (Review Focus 1, 3) ---
@@ -172,8 +195,7 @@ test("denies deletion when the state file is missing", () => {
 // --- destructive git outside the worktree (Review Focus 2) ---
 
 test("denies destructive git outside the task's worktree", () => {
-  const wt = join(TMP, "wt-outside");
-  mkdirSync(wt);
+  const wt = wtDir("outside");
   const { env } = fresh({ worktrees: [wt] });
   for (const cmd of ["git reset --hard", "git clean -fd", "git clean -xdf", "git checkout -- .", "git restore ."])
     assert.deepEqual(run(bash(cmd, TMP), env), deny(DESTRUCTIVE), cmd);
@@ -182,7 +204,7 @@ test("denies destructive git outside the task's worktree", () => {
 
 // Destructive git is not in the allow list, so inside the worktree it gets no decision (the normal prompt).
 test("does not deny destructive git inside the task's worktree", () => {
-  const wt = join(TMP, "wt-inside");
+  const wt = wtDir("inside");
   mkdirSync(join(wt, "src"), { recursive: true });
   const { env } = fresh({ worktrees: [wt] });
   assert.deepEqual(run(bash("git reset --hard origin/feat/flow", wt), env), none);
@@ -193,19 +215,18 @@ test("does not deny destructive git inside the task's worktree", () => {
 });
 
 test("does not deny destructive git in a worktree reached through a link", () => {
-  const wt = join(TMP, "wt-real");
-  mkdirSync(wt);
+  const wt = wtDir("real");
   const link = join(TMP, "wt-link");
   symlinkSync(wt, link, "junction");
-  const { env } = fresh({ worktrees: [realpathSync.native(wt)] });
+  const { env } = fresh({ worktrees: [wt] });
   assert.deepEqual(run(bash("git reset --hard", link), env), none);
 });
 
 test("matches a Windows cwd with backslashes against its forward-slash worktree", () => {
-  const { env } = fresh({ worktrees: ["C:/work/wt"] });
-  assert.deepEqual(run(bash("git reset --hard", "C:\\work\\wt\\src"), env), none);
+  const { env } = fresh({ worktrees: ["C:/work/.claude/worktrees/wt"] });
+  assert.deepEqual(run(bash("git reset --hard", "C:\\work\\.claude\\worktrees\\wt\\src"), env), none);
   assert.deepEqual(run(bash("git reset --hard", "C:\\work\\other"), env), deny(DESTRUCTIVE));
-  assert.deepEqual(run(bash("cd ../.. && git clean -fd", "C:\\work\\wt\\src"), env), deny(DESTRUCTIVE));
+  assert.deepEqual(run(bash("cd ../.. && git clean -fd", "C:\\work\\.claude\\worktrees\\wt\\src"), env), deny(DESTRUCTIVE));
 });
 
 // --- gh ---
@@ -243,7 +264,7 @@ test(`denies git commit -m "token: ghp_<36 chars>"`, () => {
   assert.deepEqual(run(bash('git commit --message="password = hunter2hunter2"')), deny(SECRET));
   assert.deepEqual(run(bash("gh pr create --title t --body 'xoxb-123'")), deny(SECRET));
   assert.deepEqual(run(bash("gh pr comment 1 -b '-----BEGIN RSA PRIVATE KEY-----'")), deny(SECRET));
-  assert.deepEqual(run(bash("gh pr edit 1 --body 'Secret: abcdefgh'")), deny(SECRET));
+  assert.deepEqual(run(bash("gh pr edit 1 --body 'Secret: abcd3fgh'")), deny(SECRET));
 });
 
 test("denies a secret in a commit message file or a PR body file", () => {
@@ -286,10 +307,11 @@ test("allows Read of .env.local", () => {
 // --- the allow list ---
 
 test("allows yarn validate:types", () => {
-  assert.deepEqual(run(bash("yarn validate:types")), allow);
+  const dir = jsRepo();
+  assert.deepEqual(run(bash("yarn validate:types", dir)), allow);
   assert.deepEqual(run(bash("cd client-app && yarn install --immutable && corepack enable")), allow);
-  assert.deepEqual(run(bash("mkcert -install; dotnet build; dotnet test")), allow);
-  assert.deepEqual(run(bash("yarn lint 2>&1 | yarn prettier > /dev/null")), allow);
+  assert.deepEqual(run(bash("mkcert -install; dotnet build; dotnet test", dir)), allow);
+  assert.deepEqual(run(bash("yarn lint 2>&1 | yarn prettier > /dev/null", dir)), allow);
   assert.deepEqual(run(bash(`node ${JSON.stringify(join(PLUGIN, "bin", "state.mjs"))} env`)), allow);
 });
 
@@ -329,8 +351,7 @@ test("denies short refspec forms of a protected branch", () => {
 });
 
 test("matches abbreviated long options the way git does", () => {
-  const wt = join(TMP, "wt-abbrev");
-  mkdirSync(wt);
+  const wt = wtDir("abbrev");
   const { env } = fresh({ branches: ["feat/flow"], worktrees: [wt] });
   assert.deepEqual(run(bash("git push --del origin feat/other"), env), deny(DELETE));
   assert.deepEqual(run(bash("git push --mirr origin feat/flow"), env), deny(PUSH("all branches")));
@@ -393,8 +414,7 @@ test("gives no decision for other git -c and git config writes, allows config re
 // --- the effective directory ---
 
 test("forgets the directory after a cd that may not have run", () => {
-  const wt = join(TMP, "wt-cd");
-  mkdirSync(wt);
+  const wt = wtDir("cd");
   const { env } = fresh({ worktrees: [wt] });
   const q = JSON.stringify(wt);
   for (const cmd of [`cd ${q}; git reset --hard`, `(cd ${q} && git reset --hard)`, `(cd ${q}) && git reset --hard`,
@@ -407,8 +427,7 @@ test("forgets the directory after a cd that may not have run", () => {
 });
 
 test("takes the directory from --work-tree and --git-dir", () => {
-  const wt = join(TMP, "wt-gitdir");
-  mkdirSync(wt);
+  const wt = wtDir("gitdir");
   const { env } = fresh({ worktrees: [wt] });
   assert.deepEqual(run(bash(`git --work-tree=${JSON.stringify(wt)} reset --hard`, TMP), env), none, "not denied");
   assert.deepEqual(run(bash(`git --git-dir ${JSON.stringify(join(wt, ".git"))} reset --hard`, TMP), env), none);
@@ -437,7 +456,7 @@ test("gives no decision for commands that run arbitrary code or write through th
   assert.deepEqual(run(bash("corepack yarn install")), none, "corepack: enable only");
   for (const cmd of ["yarn install", "yarn run build", "corepack enable", "gh auth status",
     "gh api graphql -f query='query { viewer { login } }'", "gh api -X GET repos/o/r/issues -f state=open"])
-    assert.deepEqual(run(bash(cmd)), allow, cmd);
+    assert.deepEqual(run(bash(cmd, jsRepo())), allow, cmd);
 });
 
 test("denies gh api calls that mirror a denied subcommand", () => {
@@ -488,7 +507,7 @@ test("registers the guard for every tool it decides on", () => {
   const { hooks } = JSON.parse(readFileSync(join(PLUGIN, "hooks", "hooks.json"), "utf8"));
   const [entry] = hooks.PreToolUse;
   assert.equal(entry.hooks[0].command, 'node "${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs"');
-  for (const tool of ["Bash", "Edit", "Write", "NotebookEdit", "Read", "Grep", "Glob"])
+  for (const tool of ["Bash", "Edit", "MultiEdit", "Write", "NotebookEdit", "Read", "Grep", "Glob"])
     assert.match(tool, new RegExp(`^(${entry.matcher})$`), tool);
 });
 
@@ -506,8 +525,9 @@ test("gives no decision for yarn and corepack forms outside the flow", () => {
     "yarn set version 4", "yarn plugin import x", "yarn patch x", "yarn pnpify", "corepack yarn --cwd x dlx y",
     "corepack disable", "corepack prepare yarn@4 --activate"])
     assert.deepEqual(run(bash(cmd)), none, cmd);
+  const dir = jsRepo();
   for (const cmd of ["yarn", "yarn install --immutable", "yarn validate:types", "yarn run lint --fix", "yarn test:unit run x"])
-    assert.deepEqual(run(bash(cmd)), allow, cmd);
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
 });
 
 test("allows git only in the flow's subcommands and shapes", () => {
@@ -545,8 +565,7 @@ test("gives no decision for a non-GET gh api call whose path the mirror rules do
 // --- git dir and work tree from options and environment ---
 
 test("knows the directory of --git-dir and --work-tree only when every one is inside a worktree", () => {
-  const D = join(TMP, "wt-both");
-  mkdirSync(D);
+  const D = wtDir("both");
   const T = join(TMP, "not-a-worktree");
   mkdirSync(T, { recursive: true });
   const { env } = fresh({ worktrees: [D] });
@@ -591,8 +610,7 @@ test("gives no decision for checkout and restore pathspecs the guard cannot list
     "git checkout dev --pathspec-from-file=list.txt", "git restore --pathspec-from=list.txt", "git checkout dev -- src/?.ts"])
     assert.deepEqual(run(bash(cmd)), none, cmd);
   assert.deepEqual(run(bash("git checkout dev -- .github/workflows/ci.yml")), deny(WORKFLOWS), "literal paths stay denied");
-  const wt = join(TMP, "wt-paths");
-  mkdirSync(wt);
+  const wt = wtDir("paths");
   const { env } = fresh({ worktrees: [wt] });
   assert.deepEqual(run(bash("git checkout dev -- src/a.ts", wt), env), allow, "literal paths inside the worktree");
   assert.deepEqual(run(bash("git restore --source dev src/a.ts", wt), env), allow);
@@ -627,7 +645,7 @@ test("denies a secret in gh issue and gh release text", () => {
   writeFileSync(join(dir, "notes.md"), `AKIA${"B2".repeat(8)}\n`);
   for (const cmd of [`gh issue create --title "token: ${PAT}"`, "gh issue comment 1 --body 'xoxp-1'",
     "gh issue edit 1 -b 'password: hunter2hunter2'", "gh issue create --body-file notes.md", "gh release create v1 --notes 'xoxa-1'",
-    "gh release edit v1 -F notes.md", "gh release create v1 -t 'secret=abcdefgh'", "gh release create v1 -n 'xoxb-2'"])
+    "gh release edit v1 -F notes.md", "gh release create v1 -t 'secret=abcd3fgh'", "gh release create v1 -n 'xoxb-2'"])
     assert.deepEqual(run(bash(cmd, dir)), deny(SECRET), cmd);
   assert.deepEqual(run(bash("gh issue create --title ok --body fine", dir)), allow);
 });
@@ -654,10 +672,9 @@ test("gives no decision for gh repo clone", () => {
 test("gives no decision for yarn commands that change the project or run code", () => {
   for (const cmd of ["yarn create vite", "yarn link ../x", "yarn unlink x", "yarn constraints --fix", "yarn stage", "yarn cache clean",
     "yarn version patch", "yarn init", "yarn rebuild", "yarn dedupe", "yarn install --frozen-lockfile", "yarn install x",
-    "yarn install --inline-builds"])
+    "yarn install --inline-builds", "yarn why vue", "yarn explain YN0001"])
     assert.deepEqual(run(bash(cmd)), none, cmd);
-  for (const cmd of ["yarn install --immutable", "yarn install --check-cache", "yarn install --mode=skip-build", "yarn why vue",
-    "yarn explain YN0001"])
+  for (const cmd of ["yarn install --immutable", "yarn install --check-cache", "yarn install --mode=skip-build"])
     assert.deepEqual(run(bash(cmd)), allow, cmd);
 });
 
@@ -672,7 +689,7 @@ test("gives no decision for git forms that lose work", () => {
   for (const cmd of ["git stash push -u -m wip", "git stash list", "git stash pop", "git stash apply stash@{0}",
     "git worktree prune", "git branch -vv", "git branch --show-current", "git branch feat/new", "git rebase --continue",
     "git rebase --onto origin/dev HEAD~2"])
-    assert.deepEqual(run(bash(cmd), env), allow, cmd);
+    assert.deepEqual(run(bash(cmd, repo("feat/flow")), env), allow, cmd);
 });
 
 test("denies git grep, blame and log that read a closed env file", () => {
@@ -698,18 +715,19 @@ test("gives no decision for gh auth status with options and gh api forms that se
 });
 
 test("allows the listed options of the flow's gh, mkcert and dotnet commands and nothing else", () => {
+  const dir = repo("feat/options");
   for (const cmd of ["gh pr create --assignee @me --title t --body b --base dev --draft --label x", "gh pr checks 1 --watch",
     "gh pr view 1 --json title --jq .title", "gh run view 1 --log-failed", "gh issue edit 1 --title t", "mkcert -install",
     "mkcert localhost 127.0.0.1", "dotnet build -c Release", "dotnet test --filter Unit --no-restore", "dotnet restore x.sln",
     "git status -sb", "git log -5 --oneline", "git log -n5 --format=%H", "git diff -U3 --stat",
     "git status --porcelain=v2 -uno"])
-    assert.deepEqual(run(bash(cmd)), allow, cmd);
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
   for (const cmd of ["gh pr create --assignee someone --title t", "gh pr create --reviewer x --title t", "gh pr create --fill",
     "gh pr view 1 --web", "gh run view 1 --exit-status", "gh issue create --assignee x -t t", "mkcert -cert-file x localhost",
     "mkcert -uninstall", "dotnet restore --source https://example.invalid/v3/index.json", "dotnet build -o out",
     "git commit --no-verify -m x", "git commit -m x --author x", "git status --sh", "git status --short=1",
     "git log --oneline=x", "git worktree add wt dev extra", "git stash push -- src", "git worktree list -- x"])
-    assert.deepEqual(run(bash(cmd)), none, cmd);
+    assert.deepEqual(run(bash(cmd, dir)), none, cmd);
 });
 
 test("gives no decision when a commit message file is not a regular file", () => {
@@ -836,10 +854,11 @@ test("gives no decision for the remaining yarn built-ins that change the project
 });
 
 test("allows git rebase with at most one positional", () => {
+  const dir = repo("feat/rebase");
   for (const cmd of ["git rebase origin/dev dev", "git rebase --onto origin/dev HEAD~2 feat/x", "git rebase origin/dev -- x"])
-    assert.deepEqual(run(bash(cmd)), none, cmd);
+    assert.deepEqual(run(bash(cmd, dir)), none, cmd);
   for (const cmd of ["git rebase origin/dev", "git rebase --onto origin/dev HEAD~2", "git rebase --continue"])
-    assert.deepEqual(run(bash(cmd)), allow, cmd);
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
 });
 
 // --- git add and env files ---
@@ -947,6 +966,208 @@ test("gives no decision for a file value or diff word with a .. segment", () => 
     assert.deepEqual(run(bash(cmd, dir)), none, cmd);
   for (const cmd of ["git commit -F note.txt", "git diff origin/dev..HEAD", "git diff HEAD~1...HEAD", "git diff HEAD -- src/a.ts"])
     assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
+});
+
+// --- brace expansion ---
+
+test("denies commands whose brace expansion reaches what the guard denies", () => {
+  const { env } = fresh({ branches: ["feat/flow"] });
+  for (const [cmd, ref] of [["git push origin HEAD:{dev,x}", "dev"], ["git push origin de{v,}", "dev"],
+    ["git push origin {feat/flow,dev}", "dev"], ["git push origin ma{h..j}n", "main"], ["git push origin {feat/flow,release/{1,2}}", "release/1"],
+    ["git push origin 'HEAD:{dev,x}'", "dev"]])
+    assert.deepEqual(run(bash(cmd), env), deny(PUSH(ref)), cmd);
+  assert.deepEqual(run(bash("git push origin --delete {feat/flow,dev}"), env), deny(DELETE));
+  assert.deepEqual(run(bash("gh pr {merge,view} 1"), env), deny(OUTSIDE("gh pr merge")));
+  assert.deepEqual(run(bash("git push origin feat/{1..999}"), env), deny(BRACES));
+  assert.deepEqual(run(bash("git push origin feat/flow"), env), allow, "the same push without braces");
+});
+
+test("gives no decision for brace expressions the shell would expand", () => {
+  const dir = envRepo();
+  for (const cmd of ["git checkout {HEAD,src}", "git diff {src,/etc/passwd}", "git checkout '{HEAD,src}'", "git log {a,b}",
+    "git status x{1..2}"])
+    assert.deepEqual(run(bash(cmd, dir)), none, cmd);
+  for (const cmd of ["git show stash@{0}", "git log --oneline origin/dev..HEAD", "git diff 'HEAD@{1}'", "git status"])
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
+});
+
+// --- the state helper and the trust it records ---
+
+test("registers only real task worktrees and task branches through the state helper", () => {
+  const dir = repo("feat/state");
+  gitIn(dir, "commit", "-q", "--allow-empty", "-m", "init");
+  const wt = join(dir, ".claude", "worktrees", "KEY-1");
+  gitIn(dir, "worktree", "add", "-q", "-b", "feat/key-1", wt);
+  const other = repo("feat/elsewhere");
+  mkdirSync(join(other, "src"));
+  mkdirSync(join(dir, ".claude", "worktrees", "plain"));
+  symlinkSync(other, join(dir, ".claude", "worktrees", "link"));
+  const { env } = fresh();
+  const cli = (...args) => spawnSync(process.execPath, [CLI, ...args], { env, encoding: "utf8" }).status;
+  for (const path of [other, join(dir, ".claude", "worktrees", "missing"), join(dir, ".claude", "worktrees", "plain"),
+    join(dir, ".claude", "worktrees", "link"), join(dir, ".claude", "worktrees", "KEY-1", ".."), "relative/.claude/worktrees/x"])
+    assert.equal(cli("worktree-add", path), 1, path);
+  for (const name of ["dev", "main", "Master", "release/1.0", "support/2", "feat/*", ""])
+    assert.equal(cli("branch-add", name), 1, name);
+  assert.equal(cli("worktree-add", wt), 0);
+  assert.equal(cli("branch-add", "feat/key-1"), 0);
+  assert.deepEqual(JSON.parse(spawnSync(process.execPath, [CLI, "flow"], { env, encoding: "utf8" }).stdout),
+    { branches: ["feat/key-1"], worktrees: [realpathSync.native(wt)] });
+  assert.deepEqual(run(bash("git restore src", other), env), none, "a refused worktree gains no trust");
+  assert.deepEqual(run(bash("git reset --hard", other), env), deny(DESTRUCTIVE));
+  assert.deepEqual(run(bash("git push origin --delete dev", other), env), deny(DELETE));
+  assert.deepEqual(run(bash("git reset --hard", wt), env), none, "the registered worktree");
+});
+
+test("denies deleting a protected branch and trusts no folder outside .claude/worktrees, whatever the state file says", () => {
+  const other = repo("feat/listed");
+  mkdirSync(join(other, "src"));
+  const { data, env } = fresh();
+  writeFileSync(join(data, "state.json"), JSON.stringify({ environments: [], branches: ["dev", "main", "release/1.0", "feat/x"],
+    worktrees: [other] }));
+  for (const cmd of ["git push origin --delete dev", "git push origin :main", "git branch -d release/1.0", "git branch -D dev"])
+    assert.deepEqual(run(bash(cmd), env), deny(DELETE), cmd);
+  assert.deepEqual(run(bash("git push --force-with-lease origin dev"), env), deny(PUSH("dev")));
+  assert.deepEqual(run(bash("git reset --hard", other), env), deny(DESTRUCTIVE));
+  assert.deepEqual(run(bash("git restore src", other), env), none);
+  assert.deepEqual(run(bash("git branch -d feat/x"), env), allow, "a task branch in the same state");
+});
+
+test("denies Edit, MultiEdit, Write and NotebookEdit under the plugin folder and its state folder", () => {
+  const { data, env } = fresh();
+  const link = join(TMP, "plugin-link");
+  symlinkSync(PLUGIN, link);
+  for (const tool of ["Edit", "MultiEdit", "Write", "NotebookEdit"])
+    for (const path of [join(PLUGIN, "hooks", "guard-rules.mjs"), join(data, "state.json"), join(link, "hooks", "x.mjs"),
+      join(PLUGIN, "new.ipynb")])
+      assert.deepEqual(run(file(tool, path), env), deny(OWN_FILES), `${tool} ${path}`);
+  assert.deepEqual(run(file("Read", join(PLUGIN, "hooks", "guard-rules.mjs")), env), none);
+  assert.deepEqual(run(file("Edit", join(TMP, "src", "a.ts")), env), none);
+  assert.deepEqual(run(file("MultiEdit", "/repo/.github/workflows/ci.yml"), env), deny(WORKFLOWS));
+  assert.deepEqual(run(file("MultiEdit", "/repo/.env"), env), deny(ENV_FILE));
+});
+
+// --- yarn and dotnet: what they run ---
+
+test("allows yarn only for the scripts in package.json, with arguments that stay in the checkout", () => {
+  const dir = jsRepo();
+  for (const cmd of ["yarn vite-node -e 'require(1)'", "yarn run vite-node -e x", "yarn prettier --write ~/.bashrc",
+    "yarn prettier --write /etc/x", "yarn lint --output-file=../../x", "yarn lint -o/tmp/x", "yarn lint ../x", "yarn eslint .",
+    "yarn tsc", "yarn lint --config=C:/x"])
+    assert.deepEqual(run(bash(cmd, dir)), none, cmd);
+  assert.deepEqual(run(bash("yarn lint", repo("feat/no-package"))), none, "no package.json");
+  const outside = join(TMP, "pkg-outside");
+  mkdirSync(outside);
+  writeFileSync(join(outside, "package.json"), JSON.stringify({ scripts: { lint: "true" } }));
+  assert.deepEqual(run(bash("yarn lint", outside)), none, "not a checkout");
+  for (const cmd of ["yarn lint", "yarn run lint --fix", "yarn test:unit run client-app/a.test.ts", "yarn dev --port 3100 --strictPort",
+    "yarn test:unit run -t 'renders empty state'"])
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
+});
+
+test("allows dotnet build and test only in a checkout, on a project inside it", () => {
+  const dir = repo("feat/dotnet");
+  for (const [cmd, cwd] of [["dotnet build /tmp/evil.proj", dir], ["dotnet test ../x.sln", dir], ["dotnet build ~/x.csproj", dir],
+    ["dotnet build a.sln b.sln", dir], ["dotnet test -- RunConfiguration.X=1", dir], ["dotnet build", TMP], ["cd x; dotnet build", dir]])
+    assert.deepEqual(run(bash(cmd, cwd)), none, cmd);
+  for (const cmd of ["dotnet build", "dotnet test src/X.Tests/X.Tests.csproj", "dotnet restore x.sln", "dotnet build -c Release"])
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
+});
+
+// --- glob matching stays bounded ---
+
+function runWithin(input, ms) {
+  const started = Date.now();
+  const r = spawnSync(process.execPath, [HOOK], { input: JSON.stringify(input), env: fresh().env, encoding: "utf8", timeout: ms * 5 });
+  const took = Date.now() - started;
+  assert.equal(r.signal, null, `killed after ${took} ms`);
+  assert.ok(took < ms, `took ${took} ms`);
+  return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecision : "none";
+}
+
+test("decides on env globs with many wildcards within a second", () => {
+  const grep = (glob) => ({ tool_name: "Grep", tool_input: { pattern: "KEY", glob }, cwd: TMP });
+  for (const glob of [`${"*".repeat(30)}x`, `${"*".repeat(40)}.ts`, "*?".repeat(30)])
+    assert.equal(runWithin(grep(glob), 1000), "none", glob);
+  for (const glob of ["*[!x]".repeat(30), "*.".repeat(30), `.${"*e".repeat(20)}`])
+    assert.equal(runWithin(grep(glob), 1000), "deny", `more wildcards than the guard matches: ${glob}`);
+  assert.equal(runWithin(grep(`${"*".repeat(40)}v`), 1000), "deny", "a run of stars reaching .env");
+  assert.equal(runWithin(bash(`git log -p -- '${"*[!x]".repeat(30)}'`), 1000), "deny");
+});
+
+// --- worktree trust by real paths ---
+
+test("does not trust a link inside a worktree that leads to another checkout", () => {
+  const wt = wtDir("linked");
+  mkdirSync(join(wt, "src"));
+  const other = repo("feat/linked-other");
+  mkdirSync(join(other, "src"));
+  symlinkSync(other, join(wt, "link"));
+  const { env } = fresh({ worktrees: [wt] });
+  for (const [cmd, cwd] of [["git -C link restore src", wt], ["git -C src/.. status", wt], ["git -C link checkout dev -- src", wt]])
+    assert.deepEqual(run(bash(cmd, cwd), env), none, cmd);
+  for (const [cmd, cwd] of [["git reset --hard", join(wt, "link")], ["cd link && git clean -fd", wt], ["git -C link reset --hard", wt],
+    ["git -C link/.. reset --hard", join(wt, "src")]])
+    assert.deepEqual(run(bash(cmd, cwd), env), deny(DESTRUCTIVE), cmd);
+  for (const cmd of ["git restore src", "git -C src status"]) assert.deepEqual(run(bash(cmd, wt), env), allow, cmd);
+});
+
+// --- the flow's sync commands ---
+
+test("allows the flow's merge, pull and retarget commands only on a task branch", () => {
+  const dir = repo("feat/sync");
+  for (const cmd of ["git merge origin/dev", "git merge --no-edit origin/feat/part-1", "git pull --no-rebase origin feat/sync",
+    "git log --merges --oneline origin/feat/sync..HEAD", "gh pr edit 12 --base dev", "gh pr edit 12 --base=feat/part-1"])
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
+  for (const cmd of ["git merge dev", "git merge origin/dev origin/x", "git merge --squash origin/dev", "git merge -s ours origin/dev",
+    "git merge origin/{dev,x}", "git merge origin/..", "git pull --no-rebase origin", "git pull --no-rebase origin a b",
+    "git pull --no-rebase upstream dev", "git pull --no-rebase --ff-only origin dev", "gh pr edit 12 --base dev --title x",
+    "gh pr edit --base dev", "gh pr edit 12 -B dev", "gh pr edit x --base dev", "gh pr edit 12 --base -x", "gh pr edit 12 13 --base dev"])
+    assert.deepEqual(run(bash(cmd, dir)), none, cmd);
+  const base = repo("dev");
+  for (const cmd of ["git merge origin/feat/x", "git pull --no-rebase origin dev", "gh pr edit 12 --base feat/x"])
+    assert.deepEqual(run(bash(cmd, base)), none, `on dev: ${cmd}`);
+  assert.deepEqual(run(bash("git merge origin/dev")), none, "an unknown current branch");
+});
+
+// --- rewriting commits already on origin ---
+
+test("withholds the allow from commands that rewrite commits already on origin", () => {
+  const pushed = repo("feat/pushed");
+  gitIn(pushed, "commit", "-q", "--allow-empty", "-m", "init");
+  gitIn(pushed, "update-ref", "refs/remotes/origin/feat/pushed", "HEAD");
+  for (const cmd of ["git commit --amend -m x", "git commit --amend --no-edit", "git rebase origin/dev",
+    "git rebase --onto origin/dev HEAD~1", "git pull --rebase origin dev", "git pull --rebase", "git pull --rebase origin"])
+    assert.deepEqual(run(bash(cmd, pushed)), none, cmd);
+  for (const cmd of ["git pull --rebase origin feat/pushed", "git rebase --continue", "git rebase --abort", "git pull --ff-only"])
+    assert.deepEqual(run(bash(cmd, pushed)), allow, cmd);
+  const local = repo("feat/local");
+  for (const cmd of ["git rebase origin/dev", "git pull --rebase origin dev"]) assert.deepEqual(run(bash(cmd, local)), allow, cmd);
+  assert.deepEqual(run(bash("git commit --amend -m x", local)), none, "amend is never auto-allowed");
+  assert.deepEqual(run(bash("git rebase origin/dev")), none, "an unknown current branch");
+});
+
+// --- the flow's other commands ---
+
+test("allows TRUST_STORES=none in front of a flow command, and gh search code", () => {
+  const dir = jsRepo();
+  for (const cmd of ["TRUST_STORES=none yarn test:unit run src/a.test.ts", `cd ${JSON.stringify(dir)} && TRUST_STORES=none yarn dev --port 3100`,
+    "gh search code --owner VirtoCommerce --language vue useFoo", "gh search code -L 20 --json path,repository --jq .[].path x"])
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
+  for (const cmd of ["TRUST_STORES=all yarn lint", "TRUST_STORES=none FOO=1 yarn lint", "FOO=1 TRUST_STORES=none yarn lint",
+    "TRUST_STORES=none rm -rf x", "gh search code --web x", "gh search repos x", "gh search code -t '{{.}}' x"])
+    assert.deepEqual(run(bash(cmd, dir)), none, cmd);
+  assert.deepEqual(run(bash("TRUST_STORES=none git push origin dev", dir)), deny(PUSH("dev")));
+});
+
+// --- secrets: what counts ---
+
+test("does not take design-token prose for a secret, and still catches token-shaped values", () => {
+  for (const text of ["token: --vc-badge-size", "token: `--vc-badge-size`", "token: var(--vc-color-primary)", "token: primary-color",
+    "uses the token: --vc-radius, and the token = var(--x).", "secret: manager", "password: required."])
+    assert.deepEqual(run(bash(`git commit -m '${text}'`)), allow, text);
+  for (const text of ["token: ghx7Ks9aLp", "password: Hunter2!", "secret=AbCdEfGh", 'token: "s3cr3t-value"', "Token=abc123def"])
+    assert.deepEqual(run(bash(`git commit -m '${text}'`)), deny(SECRET), text);
 });
 
 // --- malformed input (Review Focus 4) ---

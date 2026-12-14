@@ -2,11 +2,11 @@
 // PreToolUse hook of vc-operator: reads the tool call from stdin, prints the guard's decision or nothing.
 // Always exits 0 and never writes to stderr: malformed input means no decision (the normal permission
 // flow), never a stack trace in the operator's chat. Everything the rules need from the machine is here.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { readState } from "../lib/state.mjs";
+import { readState, statePath } from "../lib/state.mjs";
 import { decide } from "./guard-rules.mjs";
 
 function gitBranch(cwd) {
@@ -52,17 +52,28 @@ function stageableEnvFiles(top) {
   return out.split("\0").filter(Boolean);
 }
 
+// Whether origin has a copy of the branch: git exits 1 when the ref is missing; anything else (not a
+// repository, a timeout) is unknown.
+function remoteBranch(cwd, branch) {
+  const r = spawnSync("git", ["-C", cwd, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`], {
+    timeout: 3000, stdio: "ignore",
+  });
+  return r.status === 0 ? true : r.status === 1 ? false : null;
+}
+
 const host = {
   cwd: process.cwd(),
   home: homedir(),
   platform: process.platform,
   pluginRoot: process.env.CLAUDE_PLUGIN_ROOT || null,
+  stateDir: slash(dirname(statePath())),
   // Only regular files: a FIFO or a device could block or stand for stdin.
   readText: orNull((path) => (statSync(path).isFile() ? readFileSync(path, "utf8") : null)),
   realpath: orNull((path) => realpathSync.native(path)),
   repoRoot: orNull(repoRoot),
   stageableEnvFiles: orNull(stageableEnvFiles),
   isDirectory: (path) => orNull((p) => statSync(p).isDirectory())(path) === true,
+  remoteBranch: (cwd, branch) => orNull((c) => remoteBranch(c, branch))(cwd),
 };
 
 try {
