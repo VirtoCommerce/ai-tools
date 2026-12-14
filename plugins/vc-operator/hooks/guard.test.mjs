@@ -177,29 +177,30 @@ test("denies destructive git outside the task's worktree", () => {
   assert.deepEqual(run(bash(`cd ${JSON.stringify(wt)} && cd .. && git reset --hard`), env), deny(DESTRUCTIVE));
 });
 
-test("allows destructive git inside the task's worktree", () => {
+// Destructive git is not in the allow list, so inside the worktree it gets no decision (the normal prompt).
+test("does not deny destructive git inside the task's worktree", () => {
   const wt = join(TMP, "wt-inside");
   mkdirSync(join(wt, "src"), { recursive: true });
   const { env } = fresh({ worktrees: [wt] });
-  assert.deepEqual(run(bash("git reset --hard origin/feat/flow", wt), env), allow);
-  assert.deepEqual(run(bash("git clean -fd", join(wt, "src")), env), allow);
-  assert.deepEqual(run(bash(`cd ${JSON.stringify(wt)} && git checkout -- .`), env), allow);
-  assert.deepEqual(run(bash("cd src && git restore .", wt), env), allow);
-  assert.deepEqual(run(bash(`git -C ${JSON.stringify(wt)} reset --hard`, TMP), env), allow);
+  assert.deepEqual(run(bash("git reset --hard origin/feat/flow", wt), env), none);
+  assert.deepEqual(run(bash("git clean -fd", join(wt, "src")), env), none);
+  assert.deepEqual(run(bash(`cd ${JSON.stringify(wt)} && git checkout -- .`), env), none);
+  assert.deepEqual(run(bash("cd src && git restore .", wt), env), none);
+  assert.deepEqual(run(bash(`git -C ${JSON.stringify(wt)} reset --hard`, TMP), env), none);
 });
 
-test("allows destructive git in a worktree reached through a link", () => {
+test("does not deny destructive git in a worktree reached through a link", () => {
   const wt = join(TMP, "wt-real");
   mkdirSync(wt);
   const link = join(TMP, "wt-link");
   symlinkSync(wt, link, "junction");
   const { env } = fresh({ worktrees: [realpathSync.native(wt)] });
-  assert.deepEqual(run(bash("git reset --hard", link), env), allow);
+  assert.deepEqual(run(bash("git reset --hard", link), env), none);
 });
 
 test("matches a Windows cwd with backslashes against its forward-slash worktree", () => {
   const { env } = fresh({ worktrees: ["C:/work/wt"] });
-  assert.deepEqual(run(bash("git reset --hard", "C:\\work\\wt\\src"), env), allow);
+  assert.deepEqual(run(bash("git reset --hard", "C:\\work\\wt\\src"), env), none);
   assert.deepEqual(run(bash("git reset --hard", "C:\\work\\other"), env), deny(DESTRUCTIVE));
   assert.deepEqual(run(bash("cd ../.. && git clean -fd", "C:\\work\\wt\\src"), env), deny(DESTRUCTIVE));
 });
@@ -226,7 +227,7 @@ test("allows gh api repos/o/r/pulls/1/comments", () => {
   assert.deepEqual(run(bash("gh api repos/o/r/pulls/1/comments")), allow);
   assert.deepEqual(run(bash("gh api repos/o/r/branches/dev/protection")), allow, "GET is a read");
   assert.deepEqual(run(bash("gh pr create --title x --body y")), allow);
-  assert.deepEqual(run(bash("gh workflow list")), allow);
+  assert.deepEqual(run(bash("gh workflow list")), none, "not one of the flow's gh commands");
 });
 
 // --- secrets in commit and PR text ---
@@ -250,7 +251,7 @@ test("denies a secret in a commit message file or a PR body file", () => {
   assert.deepEqual(run(bash("git commit -F msg.txt", dir)), deny(SECRET));
   assert.deepEqual(run(bash("gh pr create --body-file msg.txt", dir)), deny(SECRET));
   assert.deepEqual(run(bash("git commit -F clean.txt", dir)), allow);
-  assert.deepEqual(run(bash("git commit -F missing.txt", dir)), allow, "an unreadable file scans nothing");
+  assert.deepEqual(run(bash("git commit -F missing.txt", dir)), none, "an unreadable file is not auto-allowed");
 });
 
 // --- CI workflows and environment files (Review Focus 2) ---
@@ -335,7 +336,7 @@ test("matches abbreviated long options the way git does", () => {
   assert.deepEqual(run(bash("git push --forc origin feat/flow"), env), deny(FORCE));
   assert.deepEqual(run(bash("git reset --har", TMP), env), deny(DESTRUCTIVE));
   assert.deepEqual(run(bash("git clean --forc", TMP), env), deny(DESTRUCTIVE));
-  assert.deepEqual(run(bash("git reset --har", wt), env), allow);
+  assert.deepEqual(run(bash("git reset --har", wt), env), none);
   assert.deepEqual(run(bash(`git commit --mess="token: ${`ghp_${"a1B2".repeat(9)}`}"`), env), deny(SECRET));
   assert.deepEqual(run(bash("git push --set-up origin feat/flow"), env), allow, "an unambiguous harmless prefix");
 });
@@ -382,8 +383,9 @@ test("gives no decision for other git -c and git config writes, allows config re
   assert.deepEqual(run(bash("git config --unset user.name")), none);
   assert.deepEqual(run(bash("git config user.name")), allow);
   assert.deepEqual(run(bash("git config --get remote.origin.url")), allow);
-  assert.deepEqual(run(bash("git config get alias.p")), allow);
-  assert.deepEqual(run(bash("git config --get-urlmatch http https://example.invalid")), allow);
+  assert.deepEqual(run(bash("git config -l")), allow);
+  assert.deepEqual(run(bash("git config get alias.p")), none, "only --get, --list, -l or a bare key");
+  assert.deepEqual(run(bash("git config --get-urlmatch http https://example.invalid")), none);
 });
 
 // --- the effective directory ---
@@ -397,7 +399,7 @@ test("forgets the directory after a cd that may not have run", () => {
     `cd ${q} & git reset --hard`, `cd ${q} | git reset --hard`, `false || cd ${q} && git reset --hard`,
     `cd ${q} && git status; git reset --hard`, `cd ${q} && git status || git reset --hard`])
     assert.deepEqual(run(bash(cmd, TMP), env), deny(DESTRUCTIVE), cmd);
-  assert.deepEqual(run(bash(`cd ${q} && git status && git log | git reset --hard`, TMP), env), allow);
+  assert.deepEqual(run(bash(`cd ${q} && git status && git log | git reset --hard`, TMP), env), none, "not denied");
   const dev = repo("dev");
   assert.deepEqual(run(bash(`cd ${JSON.stringify(dev)}; git push`)), deny(PUSH("an unknown current branch")));
 });
@@ -406,12 +408,12 @@ test("takes the directory from --work-tree and --git-dir", () => {
   const wt = join(TMP, "wt-gitdir");
   mkdirSync(wt);
   const { env } = fresh({ worktrees: [wt] });
-  assert.deepEqual(run(bash(`git --work-tree=${JSON.stringify(wt)} reset --hard`, TMP), env), allow);
-  assert.deepEqual(run(bash(`git --git-dir ${JSON.stringify(join(wt, ".git"))} reset --hard`, TMP), env), allow);
+  assert.deepEqual(run(bash(`git --work-tree=${JSON.stringify(wt)} reset --hard`, TMP), env), none, "not denied");
+  assert.deepEqual(run(bash(`git --git-dir ${JSON.stringify(join(wt, ".git"))} reset --hard`, TMP), env), none);
   assert.deepEqual(run(bash(`git --work-tree ${JSON.stringify(TMP)} reset --hard`, wt), env), deny(DESTRUCTIVE));
   assert.deepEqual(run(bash(`git --git-dir=${JSON.stringify(join(TMP, ".git"))} clean -fd`, wt), env), deny(DESTRUCTIVE));
   const dev = repo("dev");
-  assert.deepEqual(run(bash(`git --git-dir=${JSON.stringify(join(dev, ".git"))} push`)), deny(PUSH("dev")));
+  assert.deepEqual(run(bash(`git --git-dir=${JSON.stringify(join(dev, ".git"))} push`)), deny(PUSH("an unknown current branch")));
 });
 
 // --- gh: flags, narrowed allow, api mirrors ---
@@ -430,7 +432,8 @@ test("gives no decision for commands that run arbitrary code or write through th
     "gh api repos/o/r/issues -f title=x", "gh api --input body.json repos/o/r/issues",
     "gh api graphql -f query='mutation { addStar(input: {}) { clientMutationId } }'", "gh api graphql --input -"])
     assert.deepEqual(run(bash(cmd)), none, cmd);
-  for (const cmd of ["yarn install", "yarn run build", "corepack enable", "corepack yarn install", "gh auth status",
+  assert.deepEqual(run(bash("corepack yarn install")), none, "corepack: enable only");
+  for (const cmd of ["yarn install", "yarn run build", "corepack enable", "gh auth status",
     "gh api graphql -f query='query { viewer { login } }'", "gh api -X GET repos/o/r/issues -f state=open"])
     assert.deepEqual(run(bash(cmd)), allow, cmd);
 });
@@ -473,9 +476,10 @@ test("denies Grep naming a closed env file; Glob gets no decision", () => {
   assert.deepEqual(run(grep({ path: "C:\\repo\\.Env.Prod" })), deny(ENV_FILE));
   for (const glob of [".env", ".env*", ".env.*", "**/.env.production", "config/.ENV.{a,b}"])
     assert.deepEqual(run(grep({ glob })), deny(ENV_FILE), glob);
-  for (const input of [{ path: "/repo/.env.local" }, { glob: "*.ts" }, { glob: ".envrc" }, { glob: ".env.example" }, {}])
+  for (const input of [{ path: "/repo/.env.local" }, { glob: "*.ts" }, { glob: ".env.example" }, {}])
     assert.deepEqual(run(grep(input)), none, JSON.stringify(input));
   assert.deepEqual(run({ tool_name: "Glob", tool_input: { pattern: "**/.env" }, cwd: TMP }), none);
+  assert.deepEqual(run(grep({ glob: ".envrc" })), deny(ENV_FILE), "any glob containing .env");
 });
 
 test("registers the guard for every tool it decides on", () => {
@@ -490,6 +494,131 @@ test("gives no decision for commit and PR text read from stdin", () => {
   assert.deepEqual(run(bash("git commit -F -")), none);
   assert.deepEqual(run(bash("git commit --file=/dev/stdin")), none);
   assert.deepEqual(run(bash("gh pr create --title t --body-file -")), none);
+});
+
+// --- allow only known-safe shapes ---
+
+test("gives no decision for yarn and corepack forms outside the flow", () => {
+  for (const cmd of ["yarn --cwd x dlx y", "yarn workspace a dlx b", "yarn workspaces foreach run x", "yarn run dlx x",
+    "yarn run --inspect x", "yarn up", "yarn add left-pad", "yarn remove x", "yarn config set x y", "yarn npm publish",
+    "yarn set version 4", "yarn plugin import x", "yarn patch x", "yarn pnpify", "corepack yarn --cwd x dlx y",
+    "corepack disable", "corepack prepare yarn@4 --activate"])
+    assert.deepEqual(run(bash(cmd)), none, cmd);
+  for (const cmd of ["yarn", "yarn install --immutable", "yarn validate:types", "yarn run lint --fix", "yarn test:unit run x"])
+    assert.deepEqual(run(bash(cmd)), allow, cmd);
+});
+
+test("allows git only in the flow's subcommands and shapes", () => {
+  for (const cmd of ["git status", "git -C wt log --oneline", "git fetch origin", "git pull --ff-only", "git pull --rebase origin dev",
+    "git add -A", "git switch -c feat/x", "git checkout feat/x", "git restore src/a.ts", "git worktree add ../wt -b feat/x origin/dev",
+    "git worktree list", "git rebase origin/dev", "git stash", "git rev-parse HEAD", "git merge-base HEAD origin/dev",
+    "git remote -v", "git remote get-url origin", "git ls-files", "git blame a.ts", "git cat-file -p HEAD", "git grep foo",
+    "git diff origin/dev...HEAD", "git config --get user.email"])
+    assert.deepEqual(run(bash(cmd)), allow, cmd);
+  for (const cmd of ["git --no-pager log", "git -p log", "git pull", "git pull --no-rebase", "git rebase -i HEAD~2",
+    "git rebase --interactive HEAD~2", "git rebase --exec 'make' HEAD~2", "git rebase -x make HEAD~2", "git rebase --inter HEAD~2",
+    "git remote add x y", "git remote", "git worktree move a b", "git merge dev", "git cherry-pick abc", "git tag v1",
+    "git gc", "git submodule update", "git grep --untracked foo", "git grep --no-index foo", "git config user.name x"])
+    assert.deepEqual(run(bash(cmd)), none, cmd);
+});
+
+test("allows gh only in the flow's group and action pairs", () => {
+  for (const cmd of ["gh pr view 1", "gh pr checks 1", "gh pr list", "gh pr diff 1", "gh pr status", "gh pr ready 1",
+    "gh pr edit 1 --add-label x", "gh pr comment 1 --body ok", "gh issue view 1", "gh issue list", "gh run view 1",
+    "gh run list", "gh run watch 1", "gh repo view", "gh repo clone o/r", "gh auth status", "gh pr -R o/r view 1"])
+    assert.deepEqual(run(bash(cmd)), allow, cmd);
+  for (const cmd of ["gh pr close 1", "gh pr reopen 1", "gh pr review 1 --approve", "gh issue create -t x", "gh issue close 1",
+    "gh run rerun 1", "gh run cancel 1", "gh repo fork", "gh repo create x", "gh release create v1", "gh auth login",
+    "gh auth logout", "gh label create x", "gh copilot suggest x", "gh codespace create", "gh pr --title view merge 1"])
+    assert.notDeepEqual(run(bash(cmd)), allow, cmd);
+});
+
+test("gives no decision for a non-GET gh api call whose path the mirror rules do not parse", () => {
+  assert.deepEqual(run(bash("gh api -X DELETE repos//o/r")), none);
+  assert.deepEqual(run(bash("gh api -X DELETE repos/o/r/git/refs/heads/release%2F1.0")), none);
+});
+
+// --- git dir and work tree from options and environment ---
+
+test("knows the directory of --git-dir and --work-tree only when every one is inside a worktree", () => {
+  const D = join(TMP, "wt-both");
+  mkdirSync(D);
+  const T = join(TMP, "not-a-worktree");
+  mkdirSync(T, { recursive: true });
+  const { env } = fresh({ worktrees: [D] });
+  const q = JSON.stringify;
+  for (const [cmd, cwd] of [
+    [`git --git-dir=${q(join(D, ".git"))} --work-tree=${q(T)} reset --hard`, D],
+    [`git --work-tree=${q(T)} --git-dir=${q(join(D, ".git"))} reset --hard`, D],
+    [`git --git-dir=${q(join(T, ".git"))} --work-tree=${q(D)} reset --hard`, D],
+    [`git --work-tree=${q(D)} --git-dir=${q(join(T, ".git"))} clean -fd`, D],
+    [`GIT_DIR=${q(join(T, ".git"))} git reset --hard`, D],
+    [`GIT_WORK_TREE=${q(T)} git reset --hard`, D],
+    [`env GIT_DIR=${q(join(T, ".git"))} git clean -fd`, D],
+    [`GIT_DIR=${q(join(D, ".git"))} git --work-tree=${q(T)} reset --hard`, D],
+  ])
+    assert.deepEqual(run(bash(cmd, cwd), env), deny(DESTRUCTIVE), cmd);
+  assert.deepEqual(run(bash(`git --git-dir=${q(join(D, ".git"))} --work-tree=${q(D)} reset --hard`, TMP), env), none);
+  assert.deepEqual(run(bash(`GIT_WORK_TREE=${q(D)} git reset --hard`, TMP), env), none);
+});
+
+// --- text the guard cannot read ---
+
+test("gives no decision when commit or PR text comes from a file the guard cannot read", () => {
+  const dir = join(TMP, "unseen");
+  mkdirSync(dir);
+  writeFileSync(join(dir, "q.graphql"), "query { viewer { login } }");
+  writeFileSync(join(dir, "m.graphql"), "mutation { x }");
+  writeFileSync(join(dir, "-"), "a clean file named like stdin");
+  const stdin = `${"../".repeat(40)}dev/stdin`;
+  for (const cmd of ["git commit -F /dev/fd/0", "git commit --file /proc/self/fd/0", "git commit -F missing.txt", `git commit -F ${stdin}`,
+    "gh pr create --body-file /dev/stdin", "gh pr edit 1 -F missing.md", "gh api graphql -F query=@-",
+    "gh api graphql -F query=@/dev/stdin", "gh api graphql -F query=@missing.graphql", "gh api graphql --input missing.json",
+    "gh api graphql -F query=@m.graphql", "gh api graphql", "git commit -F -", "gh pr create --body-file -"])
+    assert.deepEqual(run(bash(cmd, dir)), none, cmd);
+  assert.deepEqual(run(bash("gh api graphql -F query=@q.graphql", dir)), allow);
+  assert.deepEqual(run(bash("cd x; git commit -F msg.txt", dir)), none, "an unknown cwd cannot read the file");
+});
+
+// --- checkout/restore pathspecs and git grep ---
+
+test("gives no decision for checkout and restore pathspecs the guard cannot list", () => {
+  for (const cmd of ["git checkout dev -- '*.yml'", "git checkout dev -- '.git*'", "git restore --source dev ':(glob)**'",
+    "git restore -s dev ':/src'", "git checkout dev -- ..", "git checkout dev -- ../x", "git restore --source dev src/[ab].ts",
+    "git checkout dev --pathspec-from-file=list.txt", "git restore --pathspec-from=list.txt", "git checkout dev -- src/?.ts"])
+    assert.deepEqual(run(bash(cmd)), none, cmd);
+  assert.deepEqual(run(bash("git checkout dev -- .github/workflows/ci.yml")), deny(WORKFLOWS), "literal paths stay denied");
+  assert.deepEqual(run(bash("git checkout dev -- src/a.ts")), allow);
+});
+
+test("denies git grep over a closed env file", () => {
+  for (const cmd of ["git grep KEY -- .env", "git grep -e KEY HEAD -- config/.env.production", "git grep KEY -- '.env*'"])
+    assert.deepEqual(run(bash(cmd)), deny(ENV_FILE), cmd);
+  assert.deepEqual(run(bash("git grep .env -- src")), allow, "a pattern that mentions .env is not a path");
+});
+
+// --- Grep tool ---
+
+test("denies Grep paths and globs that may reach an env file", () => {
+  const grep = (tool_input) => ({ tool_name: "Grep", tool_input: { pattern: "KEY", ...tool_input }, cwd: TMP });
+  for (const input of [{ glob: "**/.env.local.bak" }, { glob: "*.[e]nv" }, { glob: ".[e]nv" }, { glob: "{.env,x}" }, { glob: "[.]env" }, { glob: "?env*" }, { glob: "*.[jt]s" },
+    { glob: "**/{x,ENV}" }, { path: "/repo/.env.d/a" }, { path: "/repo/config/.env" }])
+    assert.deepEqual(run(grep(input)), deny(ENV_FILE), JSON.stringify(input));
+  for (const input of [{ glob: "*.{ts,vue}" }, { glob: "src/**/*.ts" }, { path: "/repo/.env.local" }, { glob: "**/.env.example" }])
+    assert.deepEqual(run(grep(input)), none, JSON.stringify(input));
+});
+
+// --- secrets in issue and release text ---
+
+test("denies a secret in gh issue and gh release text", () => {
+  const dir = join(TMP, "notes");
+  mkdirSync(dir);
+  writeFileSync(join(dir, "notes.md"), `AKIA${"B2".repeat(8)}\n`);
+  for (const cmd of [`gh issue create --title "token: ${PAT}"`, "gh issue comment 1 --body 'xoxp-1'",
+    "gh issue edit 1 -b 'password: hunter2hunter2'", "gh issue create --body-file notes.md", "gh release create v1 --notes 'xoxa-1'",
+    "gh release edit v1 -F notes.md", "gh release create v1 -t 'secret=abcdefgh'", "gh release create v1 -n 'xoxb-2'"])
+    assert.deepEqual(run(bash(cmd, dir)), deny(SECRET), cmd);
+  assert.deepEqual(run(bash("gh issue create --title ok --body fine", dir)), none, "not denied; not in the allow list");
 });
 
 // --- malformed input (Review Focus 4) ---

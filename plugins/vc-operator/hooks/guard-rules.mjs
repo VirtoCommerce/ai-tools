@@ -68,6 +68,16 @@ function globNamesClosedEnv(glob) {
   return /^\.env($|\.|[*?[{])/i.test(base) && !/^\.env\.(local|example)$/i.test(base);
 }
 
+// A Grep path or glob that may reach an env file: one naming `.env` other than .env.local / .env.example,
+// any `.[` class, or a glob character together with `env` (`{.env,x}`, `[.]env`, `?env`, `*env`).
+function grepReachesEnv(value) {
+  if (typeof value !== "string") return false;
+  const open = /\.env\.(local|example)(?=$|\/)/gi;
+  const rest = value.replace(open, "");
+  if (/\.env/i.test(rest) || rest.includes(".[")) return true;
+  return /[[{?*]/.test(rest) && /env/i.test(rest);
+}
+
 // --- options ---
 
 // The long options a token may stand for: an exact name, else every name it is a prefix of (git accepts
@@ -80,19 +90,24 @@ function longOption(token, names) {
 const valueOf = (token) => (token.includes("=") ? token.slice(token.indexOf("=") + 1) : undefined);
 const withNegations = (names, negatable) => [...names, ...negatable.map((n) => `--no-${n.slice(2)}`)];
 
+// A file whose text the guard cannot see: stdin and its aliases, an unknown cwd, a file it cannot read.
+const STREAM = /^(\/dev\/stdin|\/dev\/fd\/\d+|\/proc\/[^/]+\/fd\/\d+)$/;
+function readFileText(value, cwd, ctx) {
+  if (value === "-") return null;
+  const path = join(cwd, value);
+  return path === null || STREAM.test(path) ? null : ctx.host.readText(path);
+}
+
 // Text given to a command through options: spec.long / spec.short map an option to "text" or "file".
+// `unseen` is true when some of it came from a file the guard could not read.
 function optionTexts(args, cwd, spec, ctx) {
   const texts = [];
-  let stdin = false;
+  let unseen = false;
   const take = (kind, value) => {
     if (value === undefined) return;
-    if (kind === "text") texts.push(value);
-    else if (value === "-" || value === "/dev/stdin") stdin = true;
-    else {
-      const path = join(cwd, value);
-      const text = path === null ? null : ctx.host.readText(path);
-      if (text) texts.push(text);
-    }
+    const text = kind === "text" ? value : readFileText(value, cwd, ctx);
+    if (text === null) unseen = true;
+    else texts.push(text);
   };
   for (let k = 0; k < args.length; k++) {
     const a = args[k];
@@ -112,17 +127,21 @@ function optionTexts(args, cwd, spec, ctx) {
       }
     }
   }
-  return { texts, stdin };
+  return { texts, unseen };
 }
-function textRule({ texts, stdin }) {
+function textRule({ texts, unseen }) {
   if (texts.some((t) => SECRETS.some((re) => re.test(t)))) return deny(REASON.secret);
-  return stdin ? HOLD : null;
+  return unseen ? HOLD : null;
 }
 
 const COMMIT_TEXT = { long: { "--message": "text", "--file": "file" }, short: { m: "text", F: "file" } };
 const PR_TEXT = {
   long: { "--body": "text", "--title": "text", "--body-file": "file" },
   short: { b: "text", t: "text", F: "file" },
+};
+const RELEASE_TEXT = {
+  long: { "--notes": "text", "--title": "text", "--notes-file": "file" },
+  short: { n: "text", t: "text", F: "file" },
 };
 
 // --- git ---
@@ -252,10 +271,11 @@ function config(args) {
   return key ? deny(REASON.outside(`git config ${key}`)) : HOLD;
 }
 
-function git(args, cwd, ctx) {
+function git(args, cwd, ctx, env = {}) {
   let dir = cwd;
   let k = 0;
   const configs = [];
+  const repoDirs = { gitDir: env.GIT_DIR, workTree: env.GIT_WORK_TREE };
   while (k < args.length && args[k].startsWith("-")) {
     const a = args[k];
     const name = a.split("=")[0];
@@ -269,10 +289,17 @@ function git(args, cwd, ctx) {
     } else if (name === "--config-env" || name === "--git-dir" || name === "--work-tree") {
       const value = inline ?? args[k + 1];
       if (name === "--config-env") configs.push(value ?? "");
-      else dir = value === undefined ? null : join(dir, value);
+      else repoDirs[name === "--git-dir" ? "gitDir" : "workTree"] = value ?? null;
       k += inline === undefined ? 2 : 1;
     } else if ((name === "--namespace" || name === "--super-prefix") && inline === undefined) k += 2;
     else k++;
+  }
+  // With a separate git dir or work tree, git acts where they point: known only when every one is inside
+  // a worktree of the flow, in any order.
+  const given = [repoDirs.workTree, repoDirs.gitDir].filter((d) => d !== undefined);
+  if (given.length) {
+    const resolved = given.map((d) => (d === null ? null : join(dir, d)));
+    dir = resolved.every((d) => d !== null && inWorktree(d, ctx)) ? resolved[0] : null;
   }
   for (const c of configs) {
     const key = c.split("=")[0];
@@ -291,9 +318,22 @@ function gitSubcommand(sub, args, dir, ctx) {
   if (sub === "config") return config(args);
   if (["show", "cat-file", "diff"].includes(sub) && words.some(namesClosedEnv)) return deny(REASON.env);
   if (sub === "diff" && args.some((a) => a.startsWith("--") && longOption(a, ["--no-index"]).length)) return HOLD;
+  if (sub === "grep") return grep(args);
   if ((sub === "checkout" || sub === "restore") && words.some(isWorkflowTarget)) return deny(REASON.workflows);
   if (isDestructive(sub, args) && !inWorktree(dir, ctx)) return deny(REASON.destructive);
+  if ((sub === "checkout" || sub === "restore") && (words.some(isBroadPathspec) || args.some(fromFile))) return HOLD;
   return null;
+}
+
+// A pathspec whose files the guard cannot list: a glob, pathspec magic, or one reaching . or ..
+const isBroadPathspec = (w) => /[*?[]/.test(w) || w.startsWith(":(") || w.startsWith(":/") || /(^|\/)\.\.?(\/|$)/.test(w);
+const fromFile = (a) => a.startsWith("--") && longOption(a, ["--pathspec-from-file"]).length > 0;
+
+// --no-index and --untracked are kept out of the allow list by safeGitArgs.
+function grep(args) {
+  const dash = args.indexOf("--");
+  const paths = dash < 0 ? [] : args.slice(dash + 1);
+  return paths.some((p) => namesClosedEnv(p) || globNamesClosedEnv(p)) ? deny(REASON.env) : null;
 }
 
 // --- gh ---
@@ -348,18 +388,13 @@ function ghApi(args, cwd, ctx) {
     if (mirrors.some(Boolean)) return deny(REASON.outside("gh api"));
   }
   if (path === "graphql") {
-    let stdin = input === "-";
-    const read = (file) => {
-      if (file === "-") stdin = true;
-      const full = file === "-" ? null : join(cwd, file);
-      return full === null ? "" : (ctx.host.readText(full) ?? "");
-    };
     const bodies = fields.map(({ typed, value }) => {
       const v = valueOf(value) ?? value;
-      return typed && v.startsWith("@") ? read(v.slice(1)) : v;
+      return typed && v.startsWith("@") ? readFileText(v.slice(1), cwd, ctx) : v;
     });
-    if (input !== null) bodies.push(read(input));
-    return stdin || bodies.some((b) => /\bmutation\b/i.test(b)) ? HOLD : null;
+    if (input !== null) bodies.push(readFileText(input, cwd, ctx));
+    const seen = bodies.length > 0 && bodies.every((b) => b !== null);
+    return seen && !bodies.some((b) => /\bmutation\b/i.test(b)) ? null : HOLD;
   }
   return verb === "GET" ? null : HOLD;
 }
@@ -371,7 +406,9 @@ function gh(args, cwd, ctx) {
   if (group === "repo" && (action === "edit" || action === "delete")) return deny(REASON.outside(`gh repo ${action}`));
   if (group === "secret" || group === "variable") return deny(REASON.outside(`gh ${group}`));
   if (group === "workflow" && ["enable", "disable", "run"].includes(action)) return deny(REASON.outside(`gh workflow ${action}`));
-  if (group === "pr" && ["create", "edit", "comment"].includes(action)) return textRule(optionTexts(args, cwd, PR_TEXT, ctx));
+  if ((group === "pr" || group === "issue") && ["create", "edit", "comment"].includes(action))
+    return textRule(optionTexts(args, cwd, PR_TEXT, ctx));
+  if (group === "release" && ["create", "edit"].includes(action)) return textRule(optionTexts(args, cwd, RELEASE_TEXT, ctx));
   if (["extension", "extensions", "ext", "alias"].includes(group) || (group === "auth" && action === "token")) return HOLD;
   if (group === "api") return ghApi(args.slice(words[0] + 1), cwd, ctx);
   return null;
@@ -382,11 +419,16 @@ const reader = (args) => (args.some((a) => !a.startsWith("-") && isClosedEnvFile
 // --- commands ---
 
 function commandOf(tokens) {
+  const env = {};
   let k = 0;
-  while (k < tokens.length && (PREFIXES.has(tokens[k]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[k]))) k++;
+  for (; k < tokens.length; k++) {
+    const assignment = tokens[k].match(/^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s);
+    if (assignment) env[assignment[1]] = assignment[2];
+    else if (!PREFIXES.has(tokens[k])) break;
+  }
   if (k >= tokens.length) return null;
   const name = slash(tokens[k]).split("/").pop().toLowerCase().replace(/\.exe$/, "");
-  return { name, args: tokens.slice(k + 1) };
+  return { name, args: tokens.slice(k + 1), env };
 }
 
 function cd(cwd, args, home) {
@@ -397,7 +439,7 @@ function cd(cwd, args, home) {
   return join(cwd, dir);
 }
 
-// --- the allow list: every segment must be one of the flow's own commands, taken literally ---
+// --- the allow list ---
 
 function isPluginScript(path, cwd, host) {
   if (!host.pluginRoot || !path) return false;
@@ -407,18 +449,80 @@ function isPluginScript(path, cwd, host) {
   return fold(full).startsWith(`${fold(posix.normalize(slash(host.pluginRoot))).replace(/\/+$/, "")}/`);
 }
 
-const RUNS_ANYTHING = new Set(["dlx", "exec", "node"]);
-function isFlowCommand([cmd, ...args], cwd, host) {
-  const firstWord = (list) => list.find((a) => !a.startsWith("-"));
-  if (cmd === "yarn") return !RUNS_ANYTHING.has(firstWord(args));
-  if (cmd === "corepack") {
-    const tool = firstWord(args)?.split("@")[0];
-    if (["npx", "pnpx", "npm", "pnpm"].includes(tool)) return false;
-    return tool !== "yarn" || !RUNS_ANYTHING.has(firstWord(args.slice(args.findIndex((a) => !a.startsWith("-")) + 1)));
+// git subcommands the flow uses; what each may carry is checked by safeGitArgs.
+const SAFE_GIT = new Set(["status", "diff", "log", "show", "fetch", "pull", "add", "commit", "push", "switch", "checkout",
+  "restore", "worktree", "branch", "rebase", "stash", "rev-parse", "merge-base", "remote", "ls-files", "blame", "cat-file",
+  "grep", "config"]);
+const hasLong = (args, names) => args.some((a) => a.startsWith("--") && longOption(a.split("=")[0], names).length > 0);
+
+function safeGitArgs(sub, args) {
+  const flags = args.filter((a) => a.startsWith("-"));
+  const words = args.filter((a) => !a.startsWith("-"));
+  switch (sub) {
+    case "diff":
+      return !hasLong(args, ["--no-index"]);
+    case "pull":
+      return flags.length > 0 && flags.every((f) => f === "--ff-only" || f === "--rebase");
+    case "worktree":
+      return ["add", "list", "remove", "prune"].includes(args[0]);
+    case "rebase":
+      return !hasLong(args, ["--interactive", "--exec"]) && !flags.some((f) => !f.startsWith("--") && /[ix]/.test(f.slice(1)));
+    case "remote":
+      return (args.length === 1 && (args[0] === "-v" || args[0] === "--verbose")) || ["get-url", "show"].includes(args[0]);
+    case "grep":
+      return !hasLong(args, ["--no-index", "--untracked"]);
+    case "config":
+      return flags.every((f) => ["--get", "--list", "-l"].includes(f)) && (flags.length ? words.length <= 2 : words.length === 1);
+    default:
+      return true;
   }
-  if (["git", "gh", "mkcert"].includes(cmd)) return true;
-  if (cmd === "dotnet") return ["build", "test", "restore"].includes(args[0]);
+}
+
+function isSafeGit(args) {
+  let k = 0;
+  while (args[k] === "-C" && args[k + 1] !== undefined) k += 2;
+  const sub = args[k];
+  return SAFE_GIT.has(sub) && safeGitArgs(sub, args.slice(k + 1));
+}
+
+const YARN_BLOCKED = new Set(["dlx", "exec", "node", "workspace", "workspaces", "set", "plugin", "config", "npm", "pnpify",
+  "up", "add", "remove", "patch"]);
+function isSafeYarn([first, second]) {
+  if (first === undefined) return true;
+  if (first.startsWith("-") || YARN_BLOCKED.has(first)) return false;
+  return first !== "run" || second === undefined || !(second.startsWith("-") || YARN_BLOCKED.has(second));
+}
+
+const SAFE_GH = {
+  pr: ["create", "view", "edit", "comment", "checks", "list", "diff", "status", "ready"],
+  issue: ["view", "list"],
+  run: ["view", "list", "watch"],
+  repo: ["view", "clone"],
+  auth: ["status"],
+};
+// Group and action must come before any flag other than -R/--repo/--hostname, so that no flag value
+// is read as a subcommand.
+function isSafeGh(args) {
+  const words = [];
+  for (let k = 0; k < args.length && words.length < 2 && words[0] !== "api"; k++) {
+    if (GH_VALUED.has(args[k])) k++;
+    else if (args[k].startsWith("-")) return false;
+    else words.push(args[k]);
+  }
+  const [group, action] = words;
+  return group === "api" || (SAFE_GH[group]?.includes(action) ?? false);
+}
+
+// The allow list: known-safe shapes of the flow's own commands, taken literally (no prefix words).
+// `gh api` is safe here because ghApi already withholds the allow from anything but a GET or a read query.
+function isSafeShape([cmd, ...args], cwd, host) {
   if (cmd === "cd") return args.length === 1;
+  if (cmd === "git") return isSafeGit(args);
+  if (cmd === "yarn") return isSafeYarn(args);
+  if (cmd === "corepack") return args.length === 1 && args[0] === "enable";
+  if (cmd === "gh") return isSafeGh(args);
+  if (cmd === "mkcert") return true;
+  if (cmd === "dotnet") return ["build", "test", "restore"].includes(args[0]);
   if (cmd === "node") return isPluginScript(args[0], cwd, host);
   return false;
 }
@@ -429,7 +533,7 @@ function bash(command, start, ctx) {
   let moved = false;
   let flow = segments.length > 0 && !hidden;
   for (const { tokens, prev, next, subshell } of segments) {
-    flow &&= isFlowCommand(tokens, cwd, ctx.host);
+    flow &&= isSafeShape(tokens, cwd, ctx.host);
     const cmd = commandOf(tokens);
     if (cmd?.name === "cd") {
       // Only `cd dir && …` reliably runs what follows in dir; anything else leaves the cwd unknown.
@@ -439,7 +543,7 @@ function bash(command, start, ctx) {
       continue;
     }
     let verdict = null;
-    if (cmd?.name === "git") verdict = git(cmd.args, cwd, ctx);
+    if (cmd?.name === "git") verdict = git(cmd.args, cwd, ctx, cmd.env);
     else if (cmd?.name === "gh") verdict = gh(cmd.args, cwd, ctx);
     else if (cmd && READERS.has(cmd.name)) verdict = reader(cmd.args);
     if (verdict === HOLD) flow = false;
@@ -465,11 +569,7 @@ export function decide(input, state, gitBranch, host) {
   const ctx = { state, gitBranch, host };
   const cwd = posix.normalize(slash(typeof input.cwd === "string" && input.cwd ? input.cwd : host.cwd));
   if (tool === "Bash") return typeof params.command === "string" ? bash(params.command, cwd, ctx) : null;
-  if (tool === "Grep") {
-    const closed = (typeof params.path === "string" && isClosedEnvFile(params.path))
-      || (typeof params.glob === "string" && globNamesClosedEnv(params.glob));
-    return closed ? deny(REASON.env) : null;
-  }
+  if (tool === "Grep") return [params.path, params.glob].some(grepReachesEnv) ? deny(REASON.env) : null;
   if (!["Edit", "Write", "NotebookEdit", "Read"].includes(tool)) return null;
   const path = tool === "NotebookEdit" ? (params.notebook_path ?? params.file_path) : params.file_path;
   if (typeof path !== "string") return null;
