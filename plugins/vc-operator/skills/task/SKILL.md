@@ -86,8 +86,8 @@ decide the repository, and spot early whether the server side has to change.
    ```
    `<branch>` is `feat/<KEY>-<slug>` for a feature or change, `fix/<KEY>-<slug>` for a defect; `<slug>` is two to
    five lowercase English words from the summary, joined by `-`, with no customer or environment name. All paths
-   absolute, with `/`. If the worktree for this key already exists, the task is resuming: continue there and read
-   the task notes.
+   absolute, with `/`. If the worktree for this key already exists, the task is resuming: continue there, read
+   the task notes and sync it (pull-request.md, "Staying in sync").
 2. **Environment.** Certificates, backend and `.env.local` per [environment.md](environment.md).
 3. **Read the repository's own rules** in the worktree: `CLAUDE.md`, `AGENTS.md`, the `<worktree>/.claude/rules/`
    files that match what you will touch, and follow `<worktree>/.claude/skills/implement/SKILL.md` from its first
@@ -127,6 +127,7 @@ decide the repository, and spot early whether the server side has to change.
 
 ### 4 · Build
 
+- **Sync first**, and again whenever a task resumes in a new session: pull-request.md, "Staying in sync".
 - **Before look** (a visible change), before editing anything: start the dev server (environment.md) while the
   worktree still matches `origin/dev`, open the page, take a screenshot and write in the task notes what it shows. If
   the chosen environment has a live storefront showing the same page, note its address too (ask the operator once for

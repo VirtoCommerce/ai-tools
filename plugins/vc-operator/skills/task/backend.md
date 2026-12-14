@@ -72,6 +72,8 @@ office. Never ask the operator about types, endpoints, migrations or names.
 
 ## 4 · Build
 
+- Sync first, and again on resuming in a new session (pull-request.md, "Staying in sync", with
+  `origin/<default branch>`).
 - Implement the plan; comments only where they answer why or what for (output style, "Working rules").
 - New behaviour gets a unit test in the module's own test project, in its style (framework, mocks, naming).
 - A schema change gets a migration for **every** database provider the module ships (SqlServer, PostgreSql, MySql
@@ -115,7 +117,8 @@ module differences below.
   (pull-request.md, "Title").
 - **Body:** per pull-request.md, "The PR body", "A `vc-module-*` pull request": the platform's PR description guide
   read fresh, plus the module's own template.
-- **Base:** the module's default branch (`--base <default branch>`, rebase onto `origin/<default branch>`).
+- **Base:** the module's default branch (`--base <default branch>`; syncing per pull-request.md, "Staying in sync",
+  with `origin/<default branch>`).
 
 ## Paired pull requests
 

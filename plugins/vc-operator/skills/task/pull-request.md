@@ -17,15 +17,27 @@ and replies on it are in English. No environment address, account or customer na
   `<worktree>/.claude/tmp/`.
 - The repository's commit hooks (lint-staged, commitlint) must pass. A failing hook is fixed; never `--no-verify`.
 
-## Before pushing
+## Staying in sync
+
+Developers may push technical changes to the base branch and to the task's own branch. So before every change
+session (starting phase 4, resuming a task in a new session, every phase 8 round of edits) and before every push,
+in the task worktree:
 
 ```
 cd <worktree> && git fetch origin
+cd <worktree> && git branch -r --list origin/<branch>
+cd <worktree> && git pull --rebase origin <branch>
 cd <worktree> && git rebase origin/dev
 ```
 
-(For a module, its default branch instead of `dev`.) Resolve any conflict in the code, keeping both sides' intent. If
-anything came in, re-run the phase 4 checks.
+The second line tells whether the branch is on origin yet; the third (the branch's own remote commits first) runs
+only when it is. The base comes last (for a module, `origin/<default branch>` instead of `origin/dev`).
+
+- **Conflicts:** resolve them in the code, keeping the developers' changes and fitting the task's change around
+  them. A conflict that is a product question (two different behaviours for the user) goes to the operator as in
+  SKILL.md phase 3.
+- **Never push over someone else's commits.** `--force-with-lease` only after rebasing the flow's own branch
+  ("Push" below); a plain force push never.
 
 ## Push
 
@@ -160,12 +172,13 @@ Then, one question at a time:
 
 ## Keeping it alive (phase 8)
 
-Each event the PR monitoring brings back (CI failure, merge conflict, review comment) is yours:
+Each event the PR monitoring brings back (CI failure, merge conflict, review comment) is yours. Every round of edits
+starts with "Staying in sync" (above).
 
 - **CI failure:** read the failing check's log (`gh pr checks <number>`, then `gh run view <run id> --log-failed`),
   fix the cause in the worktree, re-run the phase 4 checks, commit, push. A failure unrelated to the change (a flaky
   job, a broken `dev`) is not fixed in this PR: say so in a PR comment and to the operator in one sentence.
-- **Merge conflict:** fetch, rebase onto `origin/dev`, resolve, re-run the checks, push with `--force-with-lease`.
+- **Merge conflict:** sync per "Staying in sync", resolve, re-run the checks, push with `--force-with-lease`.
 - **Review comment:** fix what the reviewer asks the way the repository does it, re-run the checks, commit, push, and
   reply on the PR as a developer would: short, what changed and in which commit, or why not, with the reason from
   the code or the rules. Write the reply to a file and post it with
