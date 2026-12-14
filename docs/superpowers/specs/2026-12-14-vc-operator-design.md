@@ -187,7 +187,7 @@ classification script, no tiers, no units, no map or seam agents, no agent budge
   template or style change, `ui` for templates and messages, `ui-kit` for `client-app/ui-kit/**`, `consumers` for
   anything exported from `shared/*/index.ts`, `core`, `core-api` or the kit, `architecture`/`design` for new files
   or a new pattern, `security` for `v-html`, URLs, auth, permissions, `commerce` for cart, checkout, prices,
-  orders, `tests` for changed tests. A small change runs its lenses in one agent; a large one runs one agent per
+  orders, `tests` for changed tests. A small change runs its lenses in one agent (except `styles`, and `ui-kit` and `consumers` for kit files, which get their own, §2b–2c); a large one runs one agent per
   lens (at most five at once).
 - **Conventions rule file by rule file**, with a ledger of which section covered which lines; a violation only
   with the rule quoted.
@@ -232,7 +232,34 @@ preset goes through this, in build and in review:
   hand-built copy of a kit component, no one-off value where a token exists. When the kit cannot do what the design
   shows, that is the §3 product decision for the operator, not a local patch.
 - **Review:** the `styles` lens always runs in its own reviewer agent on the session's model when such a line
-  changed, never folded into a combined pass, and its findings are fixed regardless of severity.
+  changed, never folded into a combined pass, and its findings are fixed regardless of severity. Kit files get the
+  same for `ui-kit` and `consumers` (§2c).
+
+### 2c. UI-kit components get their own care
+
+`client-app/ui-kit/**` is a public contract: themes, customer storefronts and Module Federation plugins use its
+components, props, slots, emits, CSS classes and `--vc-*` tokens, and the repo cannot see them (`ui-kit.md`). A
+change there breaks people nobody can test. Any change that touches a kit component goes through this, in plan,
+build and review:
+
+- **Not without need.** Change a kit component only when the task cannot be done in app code with what the kit
+  already offers (its props, slots, modifiers and tokens). Wrapping, composing or configuring the kit from the app
+  comes first. The plan names why the kit itself has to change; "it was easier" is not a reason.
+- **Backward compatible by default.** Existing props, slots, emits, classes, tokens and default looks keep working
+  exactly as before: add, never rename, remove, retype or change a default. An addition is optional and its absence
+  gives today's result. If the task truly needs a breaking change, the agent does not make it: it is the §3 product
+  decision for the operator, told plainly ("this would change something other shops rely on"), with a ready
+  message for the developers (§5a).
+- **Thought through and checked.** Before writing: read `ui-kit.md`, `ui-kit-internals.md`, the component, its
+  story, its tests and `llms/ui-kit/llms-detailed.txt`; find every consumer in the repo with Grep. After writing:
+  the component's own tests and stories still pass, new behaviour has a test, the story and JSDoc and the llms
+  summary are updated (`ui-kit-internals.md`), and every consumer found renders as before (visual check across
+  designs, presets and dark).
+- **Visible to the reviewer.** Every addition to the kit's public surface is listed under **New public surface**
+  with what it controls and why nothing existing fits; "Breaking changes" in the PR body says `None` and means it.
+- **Review:** the `ui-kit` and `consumers` lenses always run, each in its own reviewer agent on the session's
+  model, whenever a kit file changed, never folded into a combined pass, and their findings are fixed regardless
+  of severity.
 
 ### 3. Decisions the agent makes in place of "ask the developer"
 

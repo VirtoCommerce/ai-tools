@@ -52,7 +52,7 @@ section(s) from [lenses.md](lenses.md) copied in verbatim, and the path of [agen
 Copy nothing else in, and never your own opinion of the code.
 
 - **Small change** (at most 3 changed non-test files and at most 150 changed lines): one `reviewer` runs all
-  chosen lenses except `styles`.
+  chosen lenses except `styles`, and except `ui-kit` and `consumers` when a kit file changed.
 - **Larger change:** one `reviewer` per lens, at most five running at once; start the rest as slots free up.
 - **`styles` always has its own `reviewer`, on the session's model** (no `model` override, no cheaper
   model), whenever a style line changed (defined under the table), and is never folded into a combined pass. It gets the style
@@ -67,6 +67,17 @@ phase (type checks, the story or route to look at, `yarn validate:core-types`), 
 finding. Items under `## Needs context` that you can answer from the repository or the backend you have,
 answer; the rest go to the operator only if they are a product question.
 
+- **When a file under `client-app/ui-kit/**` changed, `ui-kit` and `consumers` each get their own
+  `reviewer`, on the session's model**, exactly like `styles`: never folded into a combined pass, also on
+  a small change, and their findings are fixed whatever their severity. The kit is a public contract that
+  themes, customer storefronts and Module Federation plugins use; give them `ui-kit.md`,
+  `ui-kit-internals.md` and `client-app/ui-kit/DEPRECATION.md` from `rules/`.
+- **A breaking change to the kit's public surface is never fixed by making it.** A renamed, removed or
+  retyped prop, slot, emit, class or `--vc-*` token, or a changed default, makes the agent stop: it goes to
+  the operator as a phase 3 product decision, in plain terms ("this would change something other shops
+  rely on"), with a recommendation and a ready message for the developers. Follow the answer; a finding
+  here is solved by the backward-compatible alternative, never by shipping the break.
+
 ## 4. Merge and refute
 
 Merge duplicates across reviewers into one finding listing every lens that found it. Then start one
@@ -80,6 +91,8 @@ behind a flag that is off by default.
 
 - Fix every surviving `high` and `medium`.
 - Fix `low` when the fix is cheap; otherwise leave it. Nothing is shown to the operator.
+- Fix every surviving `ui-kit` and `consumers` finding (kit files changed), whatever its severity, by the
+  backward-compatible form: add, never rename, remove, retype or change a default.
 - Fix every surviving `styles` finding, whatever its severity, by the repository's own way: the
   nearest existing component or the named kit prop, slot or token. Never with `!important`, restyling a
   kit component from outside, or a hand-built copy of one; when the kit cannot do what the design
