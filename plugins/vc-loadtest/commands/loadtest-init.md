@@ -30,7 +30,7 @@ the same way. Do not guess, complete or "fix" a value; the script checks them.
 ## 3. Write the settings
 
 ```bash
-node "$pluginRoot/scripts/init.mjs" --repo-url "<repository>" --stand-url "<stand>" --admin-login "<login>"
+node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stand>' --admin-login '<login>'
 ```
 
 - `status: "ready-for-token"` — show in one short table the code host it read from the link (GitHub or Azure
@@ -38,7 +38,8 @@ node "$pluginRoot/scripts/init.mjs" --repo-url "<repository>" --stand-url "<stan
   as a code block**, to run in a terminal: the first stores the token (a hidden prompt), the second (when present)
   approves the declaration — `trust` shows what it approves. Say that the token never goes into this chat.
 - `status: "stopped"` — exit 3: the `error` names the answer that was refused; ask only that question again (step 2,
-  one question) and re-run. Exit 2: a plugin is missing or too old; relay the error and stop.
+  one question) and re-run. Exit 2: init cannot go on (a plugin missing or too old, an unreadable profile, access
+  recorded as a session login, a vc-init write that failed); relay the error and stop.
 
 Re-running is safe: an existing profile is kept (only its `loadtest` block changes), and an unchanged declaration
 needs no new `trust`.

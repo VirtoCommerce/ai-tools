@@ -37,5 +37,6 @@ The stand URL is `https://<host>` (a DNS name, no port, no path) or `http://loca
 stand. An existing profile whose access to that code host is a session login (gh-cli / az-login) stops init: change
 it to a PAT with `/project-init` first.
 
-Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login`; one JSON report; exit 2 = a plugin missing or too
-old, 3 = an answer refused).
+Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login`; one JSON report; exit 2 = cannot go on — a plugin
+missing or too old, an unreadable profile, a session-login axis, a failed vc-init write: relay and stop; 3 = an
+answer refused: ask it again). A GitHub MCP server the project already declares is kept as it is.

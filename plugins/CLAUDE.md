@@ -57,4 +57,3 @@ Depends on vc-init ≥ 0.12.0 and vc-secrets; [`vc-loadtest/README.md`](vc-loadt
 
 - **It never writes `project-profile.json` itself.** The short profile comes from vc-init's `profile-minimal.mjs`, its block from `profile-set.mjs --merge loadtest=…`; a new field in the block needs nothing in vc-init (an open map), a new field anywhere else does.
 - **No committed tests** (NO CODE ⇒ NO UNIT TEST); temporary ones while building a script.
-

@@ -11,10 +11,11 @@
 // - the token for that host is declared in vc-secrets (vc-init write-secrets-decl.mjs --from-profile); the operator
 //   stores it in a terminal with the command this prints. No password or token passes through here.
 //
-// Prints one JSON report and exits 0; 2 = a dependency is missing (vc-init, its bridge, vc-secrets);
-// 3 = an answer is refused (a bad URL or login). Node built-ins only.
+// Prints one JSON report and exits 0; 2 = cannot go on — relay and stop (a dependency missing or too old: vc-init,
+// its bridge, vc-secrets; an unreadable or newer profile; a session-login axis; a vc-init write that failed);
+// 3 = an answer is refused (a bad repository URL, stand URL or login) — ask it again. Node built-ins only.
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 class Stop extends Error {
@@ -59,7 +60,7 @@ export function standOrigin(raw) {
   if (host === "localhost" || host === "127.0.0.1") return u.port && /^https?:$/.test(u.protocol) ? u.origin : null;
   if (u.protocol !== "https:" || u.port) return null;
   if (/^\d+(\.\d+){3}$/.test(host) || host.startsWith("[")) return null;
-  return /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host) ? u.origin : null;
+  return /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/.test(host) ? u.origin : null;
 }
 
 /** An admin login: a user name or an e-mail — no spaces, no control characters. Pure. */
@@ -89,6 +90,22 @@ function where(bridge) {
   return w;
 }
 
+const TOO_OLD = "this vc-init does not know vc-loadtest yet — update vc-init (≥ 0.12.0) and restart Claude Code";
+
+/**
+ * write-secrets-decl's --github-mcp value: the project's own `servers.github` entry when its declaration has one
+ * (kept as it is), else "none" (vc-loadtest adds no GitHub MCP server).
+ */
+function githubMcpArg() {
+  try {
+    const gh = JSON.parse(readFileSync(join(root, ".claude", "vc-secrets.local.json"), "utf8"))?.servers?.github;
+    if (gh && typeof gh === "object") return JSON.stringify(gh);
+  } catch {
+    // no declaration yet, or one write-secrets-decl itself will refuse
+  }
+  return "none";
+}
+
 /** Run one of vc-init's onboarding scripts in the project folder: its JSON report and the exit code. */
 function vcInit(vcInitRoot, name, args) {
   const r = spawnSync(process.execPath, [join(vcInitRoot, "skills", "project-init", name), ...args], { cwd: root, encoding: "utf8", env: { ...process.env, VC_FIX_HOME: root } });
@@ -113,10 +130,13 @@ function main() {
   const w = where(bridge);
 
   // 1. The repository → the code host, and the short profile when there is none (vc-init decides both).
+  if (!existsSync(join(w.vcInit, "skills", "project-init", "profile-minimal.mjs"))) throw new Stop(TOO_OLD, 2);
   const min = vcInit(w.vcInit, "profile-minimal.mjs", ["--for", "loadtest", "--repo-url", f["repo-url"]]);
   if (min.code !== 0 || !min.out?.repo) {
-    if (min.out?.status === "refused" && /--for/.test(min.out.error || "")) throw new Stop("this vc-init does not know vc-loadtest yet — update vc-init (≥ 0.12.0) and restart Claude Code", 2);
-    throw new Stop(min.out?.error || min.text || "vc-init could not read the repository URL", min.code === 2 ? 2 : 3);
+    if (min.out?.status === "refused" && /--for/.test(min.out.error || "")) throw new Stop(TOO_OLD, 2);
+    // Only a refused repository URL is an answer to ask again (exit 3); a newer schema or an unreadable profile is not.
+    if (min.out?.status === "refused") throw new Stop(min.out.error || "vc-init could not read the repository URL", 3);
+    throw new Stop(`vc-init could not read or write project-profile.json: ${min.out?.error || min.text || `exit ${min.code}`}`, 2);
   }
   const repo = min.out.repo;
   const created = min.out.status === "created";
@@ -125,17 +145,20 @@ function main() {
   // vc-loadtest needs a PAT, and changing the profile's auth is /project-init's.
   const axis = repo.host === "github" ? "github" : "ado";
   if (!created && min.out.auth && min.out.auth.mode !== "pat") {
-    throw new Stop(`project-profile.json records ${axis === "github" ? "GitHub" : "Azure DevOps"} access as "${min.out.auth.mode || "not used"}", not a stored token — run /project-init and choose a PAT for it, then /loadtest-init again`, 3);
+    throw new Stop(`project-profile.json records ${axis === "github" ? "GitHub" : "Azure DevOps"} access as "${min.out.auth.mode || "not used"}", not a stored token — run /project-init and choose a PAT for it, then /loadtest-init again`, 2);
   }
 
-  // 2. vc-loadtest's block, through vc-init's profile-set (the only writer).
+  // 2. vc-loadtest's block, through vc-init's profile-set (the only writer). The values are checked above, so a
+  //    refusal here is never an answer to ask again.
   const block = { repo, stand: { url: stand, adminLogin } };
   const set = vcInit(w.vcInit, "profile-set.mjs", ["--merge", `loadtest=${JSON.stringify(block)}`]);
-  if (set.code !== 0) throw new Stop(`vc-init did not write the settings: ${set.out?.error || set.text}`, set.code === 2 ? 2 : 3);
+  if (set.code !== 0) throw new Stop(`vc-init did not write the settings: ${set.out?.error || set.text}`, 2);
 
   // 3. The token's declaration for that host — the bridge this session runs with is the one the task starts.
-  const decl = vcInit(w.vcInit, "write-secrets-decl.mjs", ["--from-profile", "--github-mcp", "none", "--shim", bridge]);
-  if (decl.code !== 0 || !decl.out) throw new Stop(`vc-init did not declare the token: ${decl.text}`, 3);
+  //    vc-loadtest needs no GitHub MCP server, but a project onboarded by /project-init may declare one: keep that
+  //    entry exactly as it is ("none" would delete it and break the project's .mcp.json server).
+  const decl = vcInit(w.vcInit, "write-secrets-decl.mjs", ["--from-profile", "--github-mcp", githubMcpArg(), "--shim", bridge]);
+  if (decl.code !== 0 || !decl.out) throw new Stop(`vc-init did not declare the token: ${decl.text}`, 2);
 
   const secret = axis === "github" ? "github-pat" : "ado-pat";
   const scope = axis === "github"
@@ -167,6 +190,5 @@ function emit(report, code = 0) {
 try {
   main();
 } catch (e) {
-  if (e instanceof Stop) emit({ status: "stopped", error: e.message }, e.code);
-  throw e;
+  emit({ status: "stopped", error: e instanceof Stop ? e.message : `unexpected: ${e?.message || e}` }, e instanceof Stop ? e.code : 2);
 }
