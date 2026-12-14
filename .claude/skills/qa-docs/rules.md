@@ -5,8 +5,8 @@ sections by name.
 
 ## Evidence bar
 
-- **Only for a tested ticket.** The gate is the ticket's tracker status **Tested** or **Done**, read live —
-  any other status is the refusal `not-tested` (`SKILL.md` step 1).
+- **Any tracker status.** The gate is the evidence, not the board: the run's `PASS` rows (below) and the
+  change on the stand (§Shipped in). The status read at `SKILL.md` step 1 is recorded, never refused.
 - **Every instruction maps to a `PASS` row** of the run's `testing-checklist.md`: each step, each setting,
   each "you can now…". A condition that is `UNCOVERED`, or carries a `PASS WITH NOTES` note, is left out
   and named on the `Not documented` line. Padding is worse than leaving out: it puts an unverified
@@ -51,6 +51,8 @@ film alike:
    — scrub every client host, path, identifier and datum. A payload that cannot be shown clean is described
    in prose; a frame that carries a real customer record is cropped or not used. A third-party trademark
    on the stand (a store logo) is masked.
+4. **A film shows nothing internal** — no host, port, stand name, colleague's or test account's name, and no
+   AI product's logo or name: [`media.md`](media.md) §Film, step 7.
 
 ## Truth guardrail
 

@@ -450,6 +450,11 @@ export interface ContentAuditResult {
  * is best-effort; a host or file whose ending is not in it is a false offender, so extend it rather than relax
  * the assertion. Text under `code` / `pre` is never read.
  *
+ * midWrap: a whitespace-free value containing a digit whose characters sit on more than one line. One exemption:
+ * a list of codes wrapping at a slash (`5G/A15/A24` → `…/A24` | `/A33`), where every code stays whole — the codes
+ * on both sides of that slash hold a letter and the one after it starts with one. A date, a fraction or a unit
+ * price split at its slash (`12/10/` | `2026`, `€12.50/` | `pc`), or a break anywhere else, still counts.
+ *
  * A scope that matches nothing returns `scopeMatched: false`; the runner reports the case BLOCKED.
  */
 export function contentAuditSnippet(scope: string = "body"): string {
@@ -470,6 +475,26 @@ export function contentAuditSnippet(scope: string = "body"): string {
   };
   const where = (el) => (el.tagName || '').toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '');
   const push = (list, text, el) => { if (list.length < 25) list.push({ text: String(text).slice(0, 120), where: where(el) }); };
+  // A list of codes ("A15/A24/A33") may wrap at a slash that starts a letter-led code: each code stays whole.
+  // A date, fraction, unit price or measure ("12/10/2026", "USD12.50/pc", "1kg/pc") split at its slash is still a mid-value wrap.
+  const codeBreak = (value, k) => {
+    const s = value[k] === '/' ? k : value[k - 1] === '/' ? k - 1 : -1;
+    if (s < 0) return false;
+    const before = value.slice(value.lastIndexOf('/', s - 1) + 1, s);
+    return /^[A-Za-z]/.test(before) && !/[.,]\\d/.test(before) && /[A-Za-z]/.test(value[s + 1] || '');
+  };
+  const breaksOnlyAtSlash = (node, start, value) => {
+    let prev = null;
+    for (let k = 0; k < value.length; k++) {
+      const r = document.createRange(); r.setStart(node, start + k); r.setEnd(node, start + k + 1);
+      const rect = Array.from(r.getClientRects()).find((x) => x.width > 0);
+      if (!rect) continue;
+      const top = Math.round(rect.top);
+      if (prev !== null && top !== prev && !codeBreak(value, k)) return false;
+      prev = top;
+    }
+    return true;
+  };
   const keysIn = (text, el) => {
     for (const m of text.matchAll(KEY)) if (!NOT_KEY.test(m[2])) push(out.rawKeys, m[2], el);
   };
@@ -488,7 +513,7 @@ export function contentAuditSnippet(scope: string = "body"): string {
       const range = document.createRange();
       range.setStart(n, m.index); range.setEnd(n, m.index + m[0].length);
       const tops = new Set(Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top)));
-      if (tops.size > 1) push(out.midWrap, m[0], el);
+      if (tops.size > 1 && !breaksOnlyAtSlash(n, m.index, m[0])) push(out.midWrap, m[0], el);
     }
   }
   for (const el of root.querySelectorAll('[aria-label],[title],[placeholder],img[alt]')) {

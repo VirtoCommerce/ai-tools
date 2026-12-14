@@ -131,23 +131,37 @@ Each primitive is a UI-only sequence. No JS shortcuts unless explicitly noted.
 ### DISPOSABLE_CUSTOMER <kind>
 
 **Purpose:** give the case its OWN customer, created for it and deleted after it — no shared account, so no
-other run can lock it (a stale password locks a shared account for everyone), fill its cart or change its
-state. `<kind>` is `personal` (no organization) or `orgMember` (the only member of an organization created
-with it). The one non-UI primitive: it runs a repo script, not the browser.
+other run can lock it (a stale password locks a shared account for everyone), fill its cart, change its
+password or leave a membership locked. The one non-UI primitive: it runs a repo script, not the browser.
+Anything after the kind in the tag is passed to the CLI as flags (`[PRE:DISPOSABLE_CUSTOMER:multiOrg --pin a]`).
+
+| Kind (+ flags) | What exists after create |
+|---|---|
+| `personal` | a customer with no organization |
+| `orgMember` | the only member of an organization created for it; a membership row only with `--role` |
+| `orgMember --org <id\|exact name> [--role employee\|maintainer\|purchasing-agent] [--blocked]` | JOINS that existing org: `contact.organizations=[org]` + a membership row (default employee, status Approved); `--blocked` then locks it (read back). The org is never modified or deleted |
+| `multiOrg [--role-a <r>] [--role-b <r>] [--pin a\|b\|none]` | ONE buyer in TWO organizations created for it, a membership row in each (default A = maintainer, B = employee), both Approved and unlocked; `--pin` sets `contact.currentOrganizationId` and the create FAILS if it does not read back |
 
 **Steps:**
-1. `npm run td:customer -- create --kind <kind>` (TEST_ENV = the run's env). It prints one JSON line:
-   `email`, `userId`, `memberId`, `organizationId` (orgMember) and `passwordKey`. Keep the `email` for the
-   whole case: it is `DISPOSABLE_CUSTOMER` from here on.
+1. `npm run td:customer -- create --kind <kind> [flags]` (TEST_ENV = the run's env). It prints one JSON line:
+   always `email`, `userId`, `memberId` (the CONTACT id — what xAPI `lockOrganizationContact(command:{memberId})`
+   takes), `storeId` (send it as `storeId` on a password grant), `currentOrganizationId`, `passwordKey`;
+   orgMember adds `organizationId`, `organizationName`, `joinedExistingOrg`, `membershipId`, `role`, `blocked`;
+   multiOrg adds `organizationIds`, `pin`, `orgAId`/`orgAName`/`orgARole`/`orgAMembershipId` and the same four
+   for B; both add `organizations[]` (per org: id, name, createdHere, role, membershipId, status, isLocked).
+   Address the fixture by these fields — never by a search. Keep the `email` for the whole case: it is
+   `DISPOSABLE_CUSTOMER` from here on.
 2. Do NOT sign in here. `[PRE:SIGNIN_AS:DISPOSABLE_CUSTOMER]` (or a Steps line that signs in "as the
    disposable customer") does that: type the `email` as plain text and the password by the NAME
    `passwordKey` names (`DEFAULT_TEST_PASSWORD`), in the form the brief's Passwords slot gives — e.g.
    `DEFAULT_TEST_PASSWORD_VCST` on the combined file ([`browser-lanes.md`](browser-lanes.md) §Browser login secrets).
 3. At Cleanup — also when the case FAILED or was BLOCKED after step 1 — run
-   `npm run td:customer -- delete --email <email>`. It deletes the account, its contact and its organization.
+   `npm run td:customer -- delete --email <email>`. It deletes the account (its membership rows go with it,
+   locked or not — no unlock first), its contact and every organization created FOR it; a joined org is kept.
 
 **Failure handling:** create fails → `BLOCKED` with reason `PRECONDITION_UNMET:DISPOSABLE_CUSTOMER`. A crashed
-run's leftovers (`AGENT-TEST-SPEC-*`) are reclaimed by `npm run td:customer -- sweep`. The Playwright specs get
+run's leftovers (`AGENT-TEST-SPEC-*` accounts and organizations older than 2 h) are reclaimed by
+`npm run td:customer -- sweep`. The Playwright specs get
 the same account from the `disposableCustomer` fixture (regression/lib/fixtures.ts), through the same
 create path (scripts/lib/disposable-customer.mjs).
 

@@ -103,9 +103,9 @@ store_url: {{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}} and switch language t
 [ASSERT] Verify 'Pay Now' button label is in French (e.g. 'Payer maintenant')
 [ACT] Select payment method containing 'Datatrans' (displayed as 'Bank card (Datatrans)'); Datatrans lightbox opens
 [ASSERT] Verify lightbox title and field labels are in French (e.g. 'Méthode de paiement')
-[ASSERT] Verify no English-language labels appear in the lightbox","[DOM] 'Payer maintenant' or French equivalent visible on Pay Now button
+[ASSERT] Verify lightbox title, field labels and pay button are in French; the Datatrans-hosted footer and the PayPal SDK button are third-party UI and out of scope","[DOM] 'Payer maintenant' or French equivalent visible on Pay Now button
 [DOM] Datatrans lightbox labels are French (not English)
-[DOM] No English label leakage inside lightbox
+[DOM] Lightbox title, field labels and pay button are in French; the Datatrans-hosted footer and the PayPal SDK button are third-party UI and out of scope
 [STATE] storefront locale is fr","[NETWORK] POST /graphql (initializeCartPayment) request includes cultureName: 'fr'
 [CONSOLE] No JS errors during lightbox load","Pay Now button still in English; lightbox shows English labels; cultureName not sent in API call","Close tab; restore locale to English",VCST-4893 | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),"Automated"
 "PAY-DT-007","Datatrans Lightbox - German locale renders German labels","Datatrans > Localization","High","","ECL-7.2","[PRE:CLEAR_SESSION]
@@ -121,7 +121,7 @@ store_url: {{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}} and switch language t
 [ASSERT] Verify 'Pay Now' button label is in German (e.g. 'Jetzt bezahlen')
 [ACT] Select payment method containing 'Datatrans' (displayed as 'Bank card (Datatrans)'); Datatrans lightbox opens
 [ASSERT] Verify lightbox field labels are in German
-[ASSERT] Verify no English labels appear inside lightbox","[DOM] German 'Jetzt bezahlen' or equivalent visible on Pay Now button
+[ASSERT] Verify lightbox title, field labels and pay button are in German; the Datatrans-hosted footer and the PayPal SDK button are third-party UI and out of scope","[DOM] German 'Jetzt bezahlen' or equivalent visible on Pay Now button
 [DOM] Datatrans lightbox labels are German
 [STATE] storefront locale is de","[NETWORK] POST /graphql (initializeCartPayment) request includes cultureName: 'de'
 [CONSOLE] No JS errors during lightbox load","Pay Now button in English; lightbox in English; cultureName missing from API call","Close tab; restore locale to English",VCST-4893 | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),"Automated"

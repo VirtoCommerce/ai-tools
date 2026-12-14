@@ -1,7 +1,23 @@
 {
   "wave": "W3",
-  "owner": null,
-  "status": "NOT_STARTED",
-  "runIds": [],
-  "updatedAt": "2026-12-09"
+  "owner": "Elena Kutasina",
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-10-W3-0812",
+    "REG-2026-12-10-W3-1041",
+    "REG-2026-12-10-W3-1331",
+    "REG-2026-12-10-W3-1408"
+  ],
+  "personas": "persona set S3 (clones of the shared accounts, bound with npm run persona:use -- S3 --release sprint-26-24 --wave W3)",
+  "updatedAt": "2026-12-10",
+  "totals": {
+    "planned": 104,
+    "executed": 104,
+    "pass": 68,
+    "fail": 10,
+    "blocked": 23,
+    "skipped": 3,
+    "ambiguous": 0
+  },
+  "untriaged": 0
 }
