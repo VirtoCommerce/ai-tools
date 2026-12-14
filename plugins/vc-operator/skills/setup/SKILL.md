@@ -121,10 +121,13 @@ The module clone itself is made by the task skill (backend.md); this section cov
   distribution's `dotnet-sdk-<major>.0` on Linux, `brew install --cask dotnet-sdk` (the newest) on macOS, or the
   versioned formula brew offers when `global.json` pins an older major.
 - **The `review-pr-virto` skill.** The backend self-review uses it (task skill, review.md). Look for it in this
-  session's skill list, possibly with a prefix such as `review-pr-virto:review-pr-virto`. If it is missing, it is a
-  plugin of the same `ai-tools` marketplace: say "One more tool for checking server-side code: please run these two
-  lines in the terminal, then start a new session and tell me." and give them
-  `claude plugin install review-pr-virto@ai-tools` and `claude plugin enable review-pr-virto@ai-tools`.
+  session's skill list, possibly with a prefix such as `review-pr-virto:review-pr-virto`. If it is missing, ask in
+  one plain sentence: "One more tool for checking server-side code: please add the review-pr-virto skill, which the
+  team shares with the Virto organisation, in the app's skills settings, then tell me." If they cannot find it, give
+  them this message for the team, in English:
+
+  > Please share the review-pr-virto skill (it ships in the VirtoCommerce/ai-tools repository) with me so the
+  > operator mode can review backend changes.
 
   Never copy the skill or review without it. The skill needs the GitHub CLI 2.48 or newer (the doctor's `gh`
   detail). Its code-navigation tool, Serena, is not installed; the task skill's review.md says how the agent reads
