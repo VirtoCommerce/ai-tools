@@ -214,6 +214,26 @@ The lens briefs are a copy inside vc-operator (ai-tools plugins duplicate rather
 from `feat/vc-frontend-code-review` at `66a2566b`; the first line names that source and commit. *(Builder-check
 call: a pinned commit, because the branch is unmerged. If it merges, later edits follow the merged copy.)*
 
+### 2b. Styles get their own care
+
+Styles are where a non-developer's PR most often goes wrong, and where the styles reviewer (goldenmaya) spends
+most of her comments. Any change that touches a template's classes, a `<style>` block, a stylesheet, a design or a
+preset goes through this, in build and in review:
+
+- **Before writing:** read `styles.md`, `markup.md`, `ui-kit.md`, `designs-and-presets.md` and the "Where does my
+  change go?" table in `client-app/assets/styles/README.md`. Find how the nearest existing component solves the
+  same thing and do it the same way. The few rules she enforces that no rule file holds yet are added to the repo's
+  own rule files by a separate vc-frontend PR, so the plugin keeps reading only the repo (Constraints).
+- **Nothing new without need:** no new `--vc-*` token, modifier scheme, mixin, utility or pattern when an existing
+  one does the job. A new kit token is right when the only alternative is overriding the kit from app code; it
+  then reaches every state, has a consumer in the same PR that sets it, and is named and justified under **New
+  public surface** (what it controls, why nothing existing fits).
+- **No workarounds** (§5a applies in full): no `!important`, no restyling a kit component from outside, no
+  hand-built copy of a kit component, no one-off value where a token exists. When the kit cannot do what the design
+  shows, that is the §3 product decision for the operator, not a local patch.
+- **Review:** the `styles` lens always runs in its own reviewer agent on the session's model when such a line
+  changed, never folded into a combined pass, and its findings are fixed regardless of severity.
+
 ### 3. Decisions the agent makes in place of "ask the developer"
 
 The repo's `implement` skill stops and asks the developer in a few places. In operator mode:
@@ -281,11 +301,13 @@ Active only where the plugin is enabled.
   flow did not create).
 - The repo's own hooks (`guard-styles`) keep working as they are.
 
-**Permission prompts.** The operator runs in **auto mode**, and `setup` writes once into their user settings an
-allowlist of the commands the flow runs (git, yarn, corepack, node, gh, the dev server, the installers it uses), so
-the operator never meets an "Allow …?" prompt — that would be a technical question in disguise. The hooks above
-are the real guard; the allowlist only removes friction. `setup` tells the operator in one sentence what it
-switched on and why.
+**Permission prompts.** The operator runs in **auto mode** (`setup` asks them to pick it once in the app, as one
+click), and the plugin's own `PreToolUse` hook **allows** the commands the flow runs (git, yarn, corepack, gh,
+mkcert, dotnet, the plugin's own scripts) after its deny rules have passed, so the operator never meets an
+"Allow …?" prompt — that would be a technical question in disguise. The allowlist lives in the hook rather than in
+the operator's settings file: an agent rewriting its user's permission settings is a change it should not make
+on its own, while a hook arrives with the plugin the operator chose to install and leaves with it. The deny rules
+are the real guard; the allow rules only remove friction.
 
 No limit on diff size, files touched, or dependencies added — dependencies are a review matter (the PR template's
 **New dependencies** section) rather than a hook.
