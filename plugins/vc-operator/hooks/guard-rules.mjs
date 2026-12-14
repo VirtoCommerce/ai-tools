@@ -2,6 +2,8 @@
 // flow's own commands so the operator never meets a permission prompt; anything else gets no decision
 // and goes through the normal permission flow. Pure: the disk, the platform, the plugin root and the
 // current branch all come in through `gitBranch` and `host` (see guard.mjs).
+// The env-file rule closes direct reads and named paths; the content of a tracked env file (reached through
+// `git grep`, `git log -p`, `git show <rev>` or the API) is outside what a name-based guard can protect.
 import { posix } from "node:path";
 import { isFlowBranch, isInWorktree } from "../lib/state.mjs";
 import { scan } from "./shell-split.mjs";
@@ -48,6 +50,30 @@ function join(base, p) {
   return posix.normalize(`${base}/${rel}`);
 }
 
+const fold = (p, host) => (host.platform === "win32" || host.platform === "darwin" ? p.toLowerCase() : p);
+function within(path, root, host) {
+  const [p, r] = [fold(slash(path), host), fold(slash(root), host).replace(/\/+$/, "")];
+  return p === r || p.startsWith(`${r}/`);
+}
+// The real path of `path` through its deepest existing ancestor, so a link part-way down still counts.
+function realOf(path, host) {
+  let tail = "";
+  for (let head = path; ; head = posix.dirname(head)) {
+    const real = host.realpath(head);
+    if (real !== null) return posix.join(slash(real), tail);
+    if (posix.dirname(head) === head) return null;
+    tail = posix.join(posix.basename(head), tail);
+  }
+}
+// A path inside the checkout of `dir`, both as written and as the real path it leads to.
+function inRepo(path, dir, ctx) {
+  if (path === null || dir === null) return false;
+  const repo = ctx.host.repoRoot(dir);
+  if (!repo || !within(path, repo.top, ctx.host)) return false;
+  const [real, realTop] = [realOf(path, ctx.host), realOf(repo.top, ctx.host)];
+  return real !== null && realTop !== null && within(real, realTop, ctx.host);
+}
+
 function inWorktree(cwd, ctx) {
   if (cwd === null) return false;
   const real = ctx.host.realpath(cwd);
@@ -67,12 +93,32 @@ function pathOf(token) {
   if (token.startsWith(":")) return token.replace(/^:[/!^]*/, "");
   return token.includes(":") ? token.slice(token.indexOf(":") + 1) : token;
 }
+// A git word naming a closed env file: a path, `rev:path`, pathspec magic, or a glob that can match one
+// (the shell expands `.en?`, git expands a quoted `'.e*'`).
+const GLOB = /[*?[{]/;
 const namesClosedEnv = (token) =>
-  isClosedEnvFile(token) || isClosedEnvFile(pathOf(token)) || globNamesClosedEnv(pathOf(token));
-// A Grep glob that names an env file: `.env`, `.env.prod`, `.env*`, `**/.env.{a,b}`, but not `.envrc`.
-function globNamesClosedEnv(glob) {
-  const base = slash(glob).split("/").pop();
-  return /^\.env($|\.|[*?[{])/i.test(base) && !/^\.env\.(local|example)$/i.test(base);
+  isClosedEnvFile(token) || isClosedEnvFile(pathOf(token)) || (GLOB.test(pathOf(token)) && globReachesEnv(pathOf(token)));
+
+// The words of `{a,b}` groups, as the shell expands them (`{**/,}.env` → `**/.env`, `.env`); null past a cap.
+function expandBraces(glob, cap = 256) {
+  const open = glob.indexOf("{");
+  if (open < 0) return [glob];
+  const commas = [];
+  let depth = 0;
+  let close = -1;
+  for (let i = open; i < glob.length && close < 0; i++) {
+    if (glob[i] === "{") depth++;
+    else if (glob[i] === "}" && --depth === 0) close = i;
+    else if (glob[i] === "," && depth === 1) commas.push(i);
+  }
+  if (close < 0) return [glob];
+  const cuts = [open, ...commas, close];
+  const out = [];
+  for (let c = 0; c < cuts.length - 1; c++) {
+    const expanded = expandBraces(glob.slice(0, open) + glob.slice(cuts[c] + 1, cuts[c + 1]) + glob.slice(close + 1), cap);
+    if (expanded === null || out.push(...expanded) > cap) return null;
+  }
+  return out;
 }
 
 // A glob as a regular expression source: `*`, `?`, `[...]` (with `!`), `{a,b}`.
@@ -95,20 +141,25 @@ function globSource(glob) {
   return out;
 }
 
-// A Grep path or glob whose last segment can match a name starting with `.env` (other than .env.local
-// and .env.example): `.env*`, `.e*`, `.[e]nv`, `.?nv`, `.*`, `{.env,x}`, `*`.
-function grepReachesEnv(value) {
-  if (typeof value !== "string") return false;
-  const base = slash(value).split("/").pop();
-  if (/^\.env\.(local|example)$/i.test(base)) return false;
-  if (base.toLowerCase().startsWith(".env")) return true;
-  try {
-    const re = new RegExp(`^${globSource(base)}$`, "i");
-    return [".env", ".env.production"].some((name) => re.test(name));
-  } catch {
-    return true;
-  }
+// A path or glob whose last segment, in any of its brace expansions, can match a name starting with `.env`
+// (other than .env.local and .env.example): `.env*`, `.e*`, `.[e]nv`, `.?nv`, `.*`, `{**/,}.env`. A last
+// segment of only `*` (`*`, `**`, `src/*`) is a plain glob: it is not taken as one aimed at a dotfile.
+function globReachesEnv(glob) {
+  const expanded = expandBraces(slash(glob));
+  if (expanded === null) return true;
+  return expanded.some((one) => {
+    const base = one.split("/").pop();
+    if (/^\.env\.(local|example)$/i.test(base) || /^\*+$/.test(base)) return false;
+    if (base.toLowerCase().startsWith(".env")) return true;
+    try {
+      const re = new RegExp(`^${globSource(base)}$`, "i");
+      return [".env", ".env.production"].some((name) => re.test(name));
+    } catch {
+      return true;
+    }
+  });
 }
+const grepReachesEnv = (value) => typeof value === "string" && globReachesEnv(value);
 
 // --- options ---
 
@@ -236,24 +287,34 @@ const GH = {
 const GH_API = { "-X": V, "--method": V, "-f": V, "--raw-field": V, "-F": V, "--field": V, "-q": V, "--jq": V,
   "--paginate": F, "-i": F, "--include": F, "--silent": F, "-H": V, "--header": V };
 
-// A file whose text the guard cannot see: stdin and its aliases, an unknown cwd, a file it cannot read.
+// A file named by a file-valued option (`-F`, `--file`, `--body-file`, `--notes-file`, `--input`, a gh api
+// `@file` field). `env` when it, or what it links to, is a closed env file. `text` is null when the guard
+// cannot see it: stdin, an unknown cwd, a path outside the checkout of the effective directory, any `.env*`
+// file (a PR body must not be an env file, .env.local included), a file it cannot read.
 const STREAM = /^(\/dev\/stdin|\/dev\/fd\/\d+|\/proc\/[^/]+\/fd\/\d+)$/;
-function readFileText(value, cwd, ctx) {
-  if (value === "-") return null;
-  const path = join(cwd, value);
-  return path === null || STREAM.test(path) ? null : ctx.host.readText(path);
+function optionFile(value, cwd, ctx) {
+  const path = value === "-" ? null : join(cwd, value);
+  const real = path === null ? null : ctx.host.realpath(path);
+  const named = [value, path, real].filter((p) => p !== null);
+  if (named.some(isClosedEnvFile)) return { env: true, text: null };
+  const seen = path !== null && !STREAM.test(path) && !value.startsWith("~") && inRepo(path, cwd, ctx) &&
+    !named.some((p) => /^\.env(\.|$)/i.test(slash(p).split("/").pop()));
+  return { env: false, text: seen ? ctx.host.readText(path) : null };
 }
 
 // Text given to a command through options: spec.long / spec.short map an option to "text" or "file".
-// `unseen` is true when some of it came from a file the guard could not read.
+// `unseen` is true when some of it came from a file the guard could not read; `env` when a file option
+// names a closed env file.
 function optionTexts(args, cwd, spec, ctx) {
   const texts = [];
   let unseen = false;
+  let env = false;
   const take = (kind, value) => {
     if (value === undefined) return;
-    const text = kind === "text" ? value : readFileText(value, cwd, ctx);
-    if (text === null) unseen = true;
-    else texts.push(text);
+    const file = kind === "text" ? { env: false, text: value } : optionFile(value, cwd, ctx);
+    if (file.env) env = true;
+    else if (file.text === null) unseen = true;
+    else texts.push(file.text);
   };
   for (let k = 0; k < args.length; k++) {
     const a = args[k];
@@ -273,9 +334,10 @@ function optionTexts(args, cwd, spec, ctx) {
       }
     }
   }
-  return { texts, unseen };
+  return { texts, unseen, env };
 }
-function textRule({ texts, unseen }) {
+function textRule({ texts, unseen, env }) {
+  if (env) return deny(REASON.env);
   if (texts.some((t) => SECRETS.some((re) => re.test(t)))) return deny(REASON.secret);
   return unseen ? HOLD : null;
 }
@@ -533,10 +595,12 @@ function ghApi(args, cwd, ctx) {
   // escape a mutation.)
   const key = (field) => field.value.split("=")[0];
   const fileField = (field) => field.typed && (valueOf(field.value) ?? "").startsWith("@");
+  const files = [...fields.filter(fileField).map((f) => valueOf(f.value).slice(1)), ...(input === null ? [] : [input])];
+  if (files.some((f) => optionFile(f, cwd, ctx).env)) return deny(REASON.env);
   if (/^https?:/i.test(endpoint ?? "")) return HOLD;
   if (path === "graphql") {
     if (!fields.some((f) => key(f) === "query") || fields.some((f) => fileField(f) && key(f) !== "query")) return HOLD;
-    const bodies = fields.map((f) => (fileField(f) ? readFileText(valueOf(f.value).slice(1), cwd, ctx) : (valueOf(f.value) ?? "")));
+    const bodies = fields.map((f) => (fileField(f) ? optionFile(valueOf(f.value).slice(1), cwd, ctx).text : (valueOf(f.value) ?? "")));
     return bodies.every((b) => b !== null) && !bodies.some((b) => /\bmutation\b/i.test(b)) ? null : HOLD;
   }
   return verb === "GET" && !fields.some(fileField) ? null : HOLD;
@@ -588,8 +652,7 @@ function isPluginScript(path, cwd, host) {
   if (!host.pluginRoot || !path) return false;
   const full = join(cwd, path);
   if (full === null) return false;
-  const fold = (p) => (host.platform === "win32" || host.platform === "darwin" ? p.toLowerCase() : p);
-  return fold(full).startsWith(`${fold(posix.normalize(slash(host.pluginRoot))).replace(/\/+$/, "")}/`);
+  return fold(full, host).startsWith(`${fold(posix.normalize(slash(host.pluginRoot)), host).replace(/\/+$/, "")}/`);
 }
 
 const isSafeCd = (args) => args.length === 1;
@@ -601,7 +664,7 @@ const isSafeDotnet = ([sub, ...args]) => ["build", "test", "restore"].includes(s
 
 const YARN_BLOCKED = new Set(["dlx", "exec", "node", "workspace", "workspaces", "set", "plugin", "config", "npm", "pnpify",
   "up", "add", "remove", "patch", "create", "link", "unlink", "constraints", "stage", "cache", "version", "init", "rebuild",
-  "dedupe"]);
+  "dedupe", "unplug", "upgrade-interactive", "pack", "patch-commit"]);
 const YARN_INSTALL = { "--immutable": F, "--mode": V, "--check-cache": F };
 function isSafeYarn([first, ...args]) {
   if (first === undefined) return true;
@@ -621,9 +684,25 @@ function gitPositionsOk(sub, { words, afterDash, values }, dir, ctx) {
   if (sub === "fetch") return originOnly(words) && !afterDash.length;
   if (sub === "pull") return values.length > 0 && originOnly(words) && words.length <= 2 && !afterDash.length;
   if (sub === "push") return words.length === 0 || words[0] === "origin";
-  if (sub === "checkout") return (words.length <= 1 && !afterDash.length) || inWorktree(dir, ctx);
+  // Outside the worktree, checkout takes one word, and only when it is not a path (`git checkout src`
+  // discards the changes under src).
+  if (sub === "checkout")
+    return inWorktree(dir, ctx) || (words.length <= 1 && !afterDash.length && words.every((w) => !exists(w, dir, ctx)));
   if (sub === "restore") return inWorktree(dir, ctx);
+  if (sub === "rebase") return words.length <= 1 && !afterDash.length;
+  // With paths, diff falls back to --no-index (reading any two files) outside the checkout.
+  if (sub === "diff") return [...words, ...afterDash].every((w) => !/^(\.\.|~)/.test(w) && inRepo(join(dir, w), dir, ctx));
   return true;
+}
+const exists = (word, dir, ctx) => dir === null || ctx.host.realpath(join(dir, word)) !== null;
+
+// The flow's worktrees live in `<main checkout>/.claude/worktrees/<KEY>` (spec §2, phase 3).
+function isFlowWorktreePath(path, dir, ctx) {
+  const main = dir === null || path === undefined ? null : ctx.host.repoRoot(dir)?.main;
+  if (!main) return false;
+  const target = join(dir, path);
+  const base = `${main}/.claude/worktrees`;
+  return within(target, base, ctx.host) && /^\/[^/]+$/.test(target.slice(base.length));
 }
 
 function isSafeGitConfig(args) {
@@ -649,6 +728,7 @@ function isSafeGit(args, cwd, ctx) {
     const table = GIT_MODES[sub][rest[0]];
     if (!table) return false;
     const parsed = parseOptions(rest.slice(1), table);
+    if (sub === "worktree" && rest[0] === "add" && !isFlowWorktreePath(parsed.words[0], dir, ctx)) return false;
     return parsed.ok && !parsed.afterDash.length && parsed.words.length <= 2;
   }
   if (!GIT[sub]) return false;
@@ -672,7 +752,6 @@ function isSafeGh(args) {
     return parsed.ok && parsed.words.length === 1 && !parsed.afterDash.length;
   }
   const pair = `${group} ${action}`;
-  if (pair === "repo clone") return args.slice(k).length >= 1 && args.slice(k).length <= 2 && args.slice(k).every((a) => !a.startsWith("-"));
   if (pair === "auth status") return rest.length === 0;
   const table = GH[pair];
   if (!table) return false;

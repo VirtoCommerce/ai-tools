@@ -5,6 +5,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { readState } from "../lib/state.mjs";
 import { decide } from "./guard-rules.mjs";
 
@@ -27,6 +28,23 @@ const orNull = (fn) => (path) => {
   }
 };
 
+const slash = (p) => p.replace(/\\/g, "/");
+
+// The checkout a directory belongs to: `top` holds its `.git`; `main` is the main checkout, the same
+// folder unless `.git` is a file naming `<main>/.git/worktrees/<name>` (a linked worktree).
+function repoRoot(dir) {
+  for (let d = resolve(dir); ; d = dirname(d)) {
+    const dotGit = statSync(join(d, ".git"), { throwIfNoEntry: false });
+    if (dotGit?.isDirectory()) return { top: slash(d), main: slash(d) };
+    if (dotGit?.isFile()) {
+      const gitdir = readFileSync(join(d, ".git"), "utf8").match(/^gitdir:\s*(.+?)\s*$/m)?.[1];
+      const main = gitdir ? slash(resolve(d, gitdir)).match(/^(.*)\/\.git\/worktrees\/[^/]+$/)?.[1] : undefined;
+      return { top: slash(d), main: main ?? null };
+    }
+    if (dirname(d) === d) return null;
+  }
+}
+
 const host = {
   cwd: process.cwd(),
   home: homedir(),
@@ -35,6 +53,7 @@ const host = {
   // Only regular files: a FIFO or a device could block or stand for stdin.
   readText: orNull((path) => (statSync(path).isFile() ? readFileSync(path, "utf8") : null)),
   realpath: orNull((path) => realpathSync.native(path)),
+  repoRoot: orNull(repoRoot),
 };
 
 try {
