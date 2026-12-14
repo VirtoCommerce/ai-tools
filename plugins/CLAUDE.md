@@ -3,7 +3,7 @@
 Loaded when working under `plugins/`. Repo-wide rules (incl. the self-diagnostics lock-step rule and
 per-plugin versioning/tagging) stay in the root [`../CLAUDE.md`](../CLAUDE.md) §Project Overview.
 The roster is [`../.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json); `vc-secrets`,
-`vc-frontend` and `vc-test` are described by their own `README.md` — the sections below hold only what bites
+`vc-frontend`, `vc-test` and `vc-operator` are described by their own `README.md` — the sections below hold only what bites
 when you edit them.
 
 ## Why `vc-fix` duplicates rather than references the repo root
@@ -50,3 +50,13 @@ Depends on nothing; installs disabled. [`vc-frontend/README.md`](vc-frontend/REA
 - **Its skills write into the customer's repo, never this one.** `fork-map.json`, the `upstream-merges/<date>-<slug>.md` log and `*.upstream.test.ts` land in the fork; `mf-new-plugin` edits the module repo and never commits. A change here is a prompt or script change — no fixture, test or output for it is committed in this repo.
 - **No footprint in the fork's manifest.** `visual/setup.mjs` installs Playwright, pixelmatch and pngjs into the fork's `node_modules/.cache/`, never its `package.json`, and the plugin has no `package.json` of its own — keep both true.
 - **The "can make mistakes" warning** is in the README, `plugin.json` and the `marketplace.json` entry; keep all three.
+
+## `vc-operator` — the preview operator mode
+
+`/vc-operator:task` takes a designer's or PM's request from a Jira link or plain words to a pull request, and `/vc-operator:setup` readies their machine. Independent of the other plugins, no `package.json`; ships `defaultEnabled: false`. [`vc-operator/README.md`](vc-operator/README.md) is the normative file map — read it before editing. The rules that bite when you change something here:
+
+- **The guard and the state store are the safety net.** `hooks/guard*.mjs`, `hooks/shell-split.mjs` and `lib/state.mjs` carry committed suites (`*.test.mjs`) that run on all three OS legs in `unit-tests.yml`; a change to a rule comes with its test. They import only Node built-ins.
+- **`skills/task/lenses.md` and `agent-brief.md` are adapted (trimmed) copies** of the same files in the vc-frontend plugin's `code-review` skill at ai-tools `66a2566b` (branch `feat/vc-frontend-code-review`). Edit them only together with their source and update the commit in their first line and in the README.
+- **Backend modules are in scope** (`skills/task/backend.md`). Their self-review is the org-shared `review-pr-virto` skill, required for backend tasks and run on a Draft PR; their PR body follows vc-platform's `pr-description-guide.md`, read at run time. Never copy either into the plugin.
+- **Prompts are English; the operator is answered in their own language.** No customer name, environment URL or account in any file: the repo is public.
+- Everything else follows NO CODE ⇒ NO UNIT TEST (root [`../CLAUDE.md`](../CLAUDE.md) §Essential Rules).

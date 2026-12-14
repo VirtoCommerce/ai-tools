@@ -8,6 +8,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## `vc-operator` in the marketplace, as a preview — catalog `0.16.0`, `vc-operator` `0.1.1` — 2026-12-14
+
+### Added
+- **`vc-operator` (preview):** `/vc-operator:task` carries a vc-frontend or backend module (`vc-module-*`) task from a Jira link or plain words to a pull request, `/vc-operator:setup` readies the operator's machine; independent of the other plugins, ships `defaultEnabled: false`.
+- **A guard hook** denies pushes to protected branches, merges, CI workflow edits, env-file reads and secrets in text, and auto-allows the flow's own commands; it and the state store carry committed suites that run on all three OS legs.
+
+### Changed
+- **Committed-test exceptions** (`CLAUDE.md` §Essential Rules, `.claude/knowledge/execution/when-to-write-a-test.md`) now name `plugins/vc-operator/` — the guard and the state store — as a permission boundary, beside `review-pr-allow`.
+- **Catalog `0.16.0`:** the marketplace lists `vc-operator`.
+
 ## Screenshots keep their own width in a tracker comment — `vc-fix` `0.21.1` — 2026-12-09
 
 ### Fixed
