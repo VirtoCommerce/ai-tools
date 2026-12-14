@@ -95,7 +95,8 @@ decide the repository, and spot early whether the server side has to change.
 4. **Reuse first, precedent named.** The reuse inventory from `implement` (kit components with their stories,
    composables, helpers). Anything on it gets reused, never hand-rolled. Find how the repository already does the
    same thing and do it that way; when it has no precedent, look in other VirtoCommerce repositories (the search
-   commands are in backend.md, "Find the precedent"). The plan names it: "done the way <component or module> does
+   commands are in backend.md, "Find the precedent", with `--language vue` or `--language typescript` for
+   vc-frontend, never `"C#"`). The plan names it: "done the way <component or module> does
    it", and the task notes keep it.
 5. **Kit components (`client-app/ui-kit/**`) only when unavoidable.** Change one only when the task cannot be done
    in app code with what the kit already offers (props, slots, modifiers, tokens); wrapping, composing or

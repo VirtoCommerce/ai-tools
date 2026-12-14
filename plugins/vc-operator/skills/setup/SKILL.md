@@ -111,7 +111,8 @@ this setting yourself and never edit settings files to do it.
 
 - **The module clone.** Next to the vc-frontend clone, if it is not there yet:
   `git clone https://github.com/VirtoCommerce/<module>.git <parent of the vc-frontend clone>/<module>`. Say: "I'm
-  downloading the server-side project." Then run the doctor with `--repo <module clone> --module`; for that run its
+  downloading the server-side project." Right after cloning, add the line `.claude/` to
+  `<module clone>/.git/info/exclude` with the Edit tool (local, never committed, shared by its worktrees). Then run the doctor with `--repo <module clone> --module`; for that run its
   `yarn` and `deps` checks describe vc-frontend and are ignored.
 - **The .NET SDK the module targets.** Read the module's `global.json` (its `sdk.version`) or, without one, the
   `<TargetFramework>` of its projects (`net8.0` needs SDK 8 or newer). The doctor's `dotnet` check runs in the
@@ -130,8 +131,8 @@ this setting yourself and never edit settings files to do it.
   > operator mode can review backend changes.
 
   Never copy the skill or review without it. The skill needs the GitHub CLI 2.48 or newer (the doctor's `gh`
-  detail). Nothing else is installed for it: its optional code-navigation tool is not needed (the task skill's
-  review.md says how the agent reads the code instead).
+  detail). Its code-navigation tool, Serena, is not installed; the task skill's review.md says how the agent reads
+  code instead.
 - **A local platform, only offered.** Ask once per backend task whether to set up the platform on this computer to
   see the change running, with "Not now" recommended: "Not now: the tests prove it, and you'll see it once it is on a
   test environment." On a yes, follow the platform's official developer guide for running it locally (its

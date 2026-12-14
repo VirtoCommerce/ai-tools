@@ -73,7 +73,9 @@ only product questions and makes every technical decision itself, the way the re
   connector (and Figma through the Figma connector), so the operator manages no tokens.
 - **No dependency on other ai-tools plugins** (vc-fix/vc-init pull in a profile wizard and a secrets store that
   a designer should not face), and no dependency on superpowers or other user-level plugins the operator will not
-  have. Whatever process the flow needs ships inside this plugin.
+  have. Whatever process the flow needs ships inside this plugin. One exception: a backend task needs the
+  `review-pr-virto` skill, which the team shares with the Virto organisation and the operator installs next to
+  this plugin (§2d); it is used as it is, never copied in.
 
 ## Approaches
 
@@ -168,7 +170,8 @@ simplification pass follows. The operator sees only "проверка кода �
 agent stops and asks for it per §5, never a fork or another detour), open the PR with the template filled per
 the guide (screenshots in Description for a visible change, `None` where a section does not apply, full Jira link,
 the Artifact URL line left empty). Ready for review when phases 4–6 are green; Draft otherwise, with the reason
-told to the operator. CODEOWNERS assigns reviewers; the agent does not pick them.
+told to the operator. CODEOWNERS assigns reviewers; the agent does not pick them. A module PR is titled
+`VCST-1234: <Sentence-case summary>` and always opens as Draft first, for the `review-pr-virto` review (§2d).
 
 **8 · Keep it alive.** Bind the PR to the desktop app's PR monitoring (Auto-fix) so CI failures, conflicts and review
 comments come back to the session. The agent fixes them, replies on the PR as a developer would, and tells the

@@ -23,21 +23,24 @@ office. Never ask the operator about types, endpoints, migrations or names.
 ## 3 · Plan
 
 1. **Clone and worktree.** If the module is not cloned next to vc-frontend, clone it there:
-   `git clone https://github.com/VirtoCommerce/<module>.git <parent of the vc-frontend clone>/<module>`. Find its
-   default branch with `gh repo view VirtoCommerce/<module> --json defaultBranchRef --jq .defaultBranchRef.name`.
-   Run the doctor with `--repo <module clone> --module` and read its `gh-access`, `clone` and `dotnet` checks
-   (`yarn` and `deps` describe vc-frontend; ignore them here). A failed one, or a session without the
+   `git clone https://github.com/VirtoCommerce/<module>.git <parent of the vc-frontend clone>/<module>`. Right after
+   cloning, add the line `.claude/` to `<module clone>/.git/info/exclude` with the Edit tool: it is local, never
+   committed, and shared by the clone's worktrees, so the flow's worktrees and scratch files stay out of git. Find
+   its default branch with `gh repo view VirtoCommerce/<module> --json defaultBranchRef --jq .defaultBranchRef.name`.
+   Run the doctor, `node "<plugin folder>/skills/setup/doctor.mjs" --repo <module clone> --module`, and read its
+   `gh-access`, `clone` and `dotnet` checks (`yarn` and `deps` describe vc-frontend; ignore them here). A failed one, or a session without the
    `review-pr-virto` skill, goes to `vc-operator:setup` ("A backend task"). Then the SKILL.md phase 3 workspace
    commands, with the module clone as `<repo>` and `origin/<default branch>` in place of `origin/dev`; skip
-   `yarn install`. Branch names as in SKILL.md unless the module's own `CLAUDE.md` says otherwise. The module may
-   not ignore `<worktree>/.claude/tmp/`: never stage anything there.
+   `yarn install`. Branch names as in SKILL.md unless the module's own `CLAUDE.md` says otherwise. Stage only the
+   task's own files, never anything under `<worktree>/.claude/tmp/`.
 2. **Read the module's own rules** in the worktree, every task: `CLAUDE.md`, `AGENTS.md`, `README.md`, any rule
    files, `CONTRIBUTING.md`, and the code around the change (the service, its interface in `.Core`, its tests).
 3. **Find the precedent before writing anything.** First in this module, then in the platform and the other
    modules, which solve most things already:
-   - search the VirtoCommerce organisation: `gh search code --owner VirtoCommerce --language "C#" <terms> --limit 30`
-     (terms are type, interface or method names: `AbstractTypeFactory`, `OverrideType`, `ISearchService`,
-     `SettingDescriptor`, a builder or handler base class);
+   - search the VirtoCommerce organisation: `gh search code --owner VirtoCommerce --language <language> <terms>
+     --limit 30`. The language follows the repository: `"C#"` for a module, `vue` or `typescript` for vc-frontend
+     (SKILL.md phase 3). Terms are type, interface or method names: `AbstractTypeFactory`, `OverrideType`,
+     `ISearchService`, `SettingDescriptor`, a builder or handler base class;
    - read what it found with a GET, quoting the path:
      `gh api "repos/VirtoCommerce/<repo>/contents/<path>" -H "Accept: application/vnd.github.raw"`;
    - when you need more than a few files of one repository, a shallow clone into the worktree's scratch folder:

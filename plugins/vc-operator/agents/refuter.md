@@ -25,6 +25,16 @@ For each finding:
   and per-instance state then cannot be seen by the next instance. Does the late result write state the next
   instance sees? If neither, there is no race.
 
+Three kinds of finding are judged differently:
+
+- **A comment** (lens `comments`, quoting `rules/comments.md`): the comment line is its own trigger. Only **Rule**
+  and **Existed before** apply.
+- **A public contract in a `vc-module-*` repository:** a change to a public or `protected virtual` member, the xAPI
+  schema, a REST contract, settings, permissions or the database schema of a shipped package has a concrete trigger
+  by definition: any downstream project that uses it. Only **Existed before** and **Guard** apply.
+- **A finding from `review-pr-virto`** already carries `file:line` evidence: do not re-litigate its **Path**; apply
+  the other checks.
+
 Keep a finding only if it survives all of these with a concrete trigger. Return, for each finding: kept or
 dropped, the one check that decided it, and the file and line you read. For a kept finding, state the
 severity by the scale in `agent-brief.md`: a page that crashes for a whole class of users, or a payment or

@@ -40,7 +40,7 @@
     {
       "name": "vc-operator",
       "source": "./plugins/vc-operator",
-      "description": "PREVIEW — Operator mode for designers and PMs: carry a vc-frontend task from a Jira ticket or a plain request to a pull request through the agent, with a guard that keeps it off protected branches, CI workflows and secrets. Can make mistakes: every PR it opens is reviewed by a developer before merging."
+      "description": "PREVIEW — Operator mode for designers and PMs: carry a vc-frontend or backend module (vc-module-*) task from a Jira ticket or a plain request to a pull request through the agent, with a guard that keeps it off protected branches, CI workflows and secrets. Can make mistakes: every PR it opens is reviewed by a developer before merging."
     }
   ]
 }

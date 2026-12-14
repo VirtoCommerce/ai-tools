@@ -8,8 +8,8 @@ and replies on it are in English. No environment address, account or customer na
 
 - Conventional Commits with the ticket key as scope: `feat(VCST-1234): <what changed>` for a feature or change,
   `fix(VCST-1234): <what changed>` for a defect, another type from "Title" when it fits better (commitlint checks
-  this). Lower case after the colon, imperative, no
-  full stop, about the change rather than the process. A module's commits: backend.md, "6 and 7".
+  this). Lower case after the colon, imperative, no full stop, about the change rather than the process. A
+  module's commits: backend.md, "6 and 7".
 - One line: `cd <worktree> && git commit -m "<message>"`. More lines: write the message to
   `<worktree>/.claude/tmp/commit-msg.txt` and `cd <worktree> && git commit -F <worktree>/.claude/tmp/commit-msg.txt`.
   Never a heredoc or `$(…)`.

@@ -79,7 +79,7 @@ Ask the team for these before the first task:
 - Edit CI workflows (`.github/workflows/`).
 - Read environment files other than `.env.local` and `.env.example`, or write what looks like a secret into text.
 - Type a password, token or sign-in code. The operator does those parts.
-- Work around a missing access, permission or backend change: a fork, mock data, a copied component or a skipped
+- Work around a missing access, permission or platform-core change: a fork, mock data, a copied component or a skipped
   check. It asks, and gives a message for the developers.
 - Mark the pull request as made by an operator or add text outside the repository's template.
 

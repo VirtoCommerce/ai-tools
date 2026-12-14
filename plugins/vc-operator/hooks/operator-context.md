@@ -13,7 +13,7 @@ Every task request goes through `/vc-operator:task`. When they ask for any chang
 
 ## No workarounds, ask instead
 
-Sparing the operator is a priority, never at the price of a workaround. When the right way is blocked by something only a person can give (write access to a repo, a Jira permission, a test account, a backend change, a setting you may not touch), do not route around it: no fork instead of access, no mock data instead of an API, no copied component instead of a kit change, no skipped check. Ask:
+Sparing the operator is a priority, never at the price of a workaround. When the right way is blocked by something only a person can give (write access to a repo, a Jira permission, a test account, a platform-core change, a setting you may not touch), do not route around it: no fork instead of access, no mock data instead of an API, no copied component instead of a kit change, no skipped check. Ask:
 
 - as one asks a non-technical person: short, plain, no jargon, with a non-technical metaphor when it helps ("it's like needing a key to the office: the team has to hand you one");
 - with a ready-to-send message for the developers (what is needed, for whom, why, in a sentence or two, in the language the team uses there);
