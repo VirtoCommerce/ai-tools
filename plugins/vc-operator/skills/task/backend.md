@@ -99,7 +99,9 @@ The operator sees a server-side change only when the module runs.
 ## 6 and 7 · Review on a Draft pull request, then ready
 
 The backend self-review is the `review-pr-virto` skill, which reviews a GitHub pull request rather than a local
-diff. So on a module the order is: checks green → PR opened as **Draft** → review → fixes → ready. Details in
+diff. So on a module the order is: checks green → PR opened as **Draft** → review → fixes → ready. When the skill
+asks which source to read code from because Serena is missing, you answer "plain files via git" yourself and brief
+its helpers the same way (review.md); the operator never gets that question. Details in
 [review.md](review.md), "A `vc-module-*` change"; the PR itself per [pull-request.md](pull-request.md) with the
 module differences below.
 

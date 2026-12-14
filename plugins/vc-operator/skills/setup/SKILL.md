@@ -129,11 +129,9 @@ this setting yourself and never edit settings files to do it.
   > Please share the review-pr-virto skill (it ships in the VirtoCommerce/ai-tools repository) with me so the
   > operator mode can review backend changes.
 
-  Never copy the skill or review without it. The skill needs the GitHub CLI 2.48 or newer (the doctor's `gh` detail)
-  and the Serena code-navigation tool: when this session has no Serena tools, say "The code checker needs one helper
-  installed: please type `/plugin install serena@claude-plugins-official` in this chat, press Enter, then restart the
-  app." Serena needs `uv`, installed first under the rules of section 2 (`brew install uv`, `winget install
-  astral-sh.uv`, the distribution's `uv` package).
+  Never copy the skill or review without it. The skill needs the GitHub CLI 2.48 or newer (the doctor's `gh`
+  detail). Nothing else is installed for it: its optional code-navigation tool is not needed (the task skill's
+  review.md says how the agent reads the code instead).
 - **A local platform, only offered.** Ask once per backend task whether to set up the platform on this computer to
   see the change running, with "Not now" recommended: "Not now: the tests prove it, and you'll see it once it is on a
   test environment." On a yes, follow the platform's official developer guide for running it locally (its

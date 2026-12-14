@@ -142,11 +142,17 @@ checks it). It reviews a GitHub pull request, not a local diff, so the order on 
    `review-pr-virto:review-pr-virto`), with its three inputs written out: the repository name, the PR number and
    the module clone's path, for example "Review PR 123 in vc-module-catalog; the local clone is at <path>. Deliver
    the review here; post nothing." Its findings come back to you; never ask it to post, and post nothing it drafts.
-   What the skill would ask its user (a missing input, a code-navigation fallback, a clone that is not at its
-   base) you answer yourself, as the developer it expects, never the operator: prefer its first offer (clone the
-   missing repository); fast-forward a module clone that is behind its base branch with
-   `cd <module clone> && git pull --ff-only` (the flow keeps all work in worktrees, so the clone holds none); a
-   missing Serena goes to `vc-operator:setup`.
+   What the skill would ask its user (a missing input, a code-navigation source, a clone that is not at its base)
+   you answer yourself, as the developer it expects, never the operator:
+   - **No Serena, or an empty Serena result:** answer "plain files via git". The PR's state is read as files in
+     the skill's detached worktree at the PR head; the baseline with `git show origin/<base>:<path>` and
+     `git grep <term> origin/<base>` in the module clone; a claim about the platform from a local clone of
+     `vc-platform` if one exists next to the module. Brief every helper the skill starts the same way, and treat a
+     text match as a candidate until you have checked it is the same symbol (type, overload). Never install a
+     tool for it or ask the operator.
+   - **A clone behind its base branch:** fast-forward it with `cd <module clone> && git pull --ff-only` (the flow
+     keeps all work in worktrees, so the clone holds none).
+   - **A missing repository:** clone it next to the module, as the skill offers first.
 4. **Alongside it, one `vc-operator:reviewer`** over a scratch directory prepared as in step 1 (with the
    module's default branch and its own `CLAUDE.md`, `AGENTS.md` and rule files in `rules/`), with the comments
    check above, `conventions` from [lenses.md](lenses.md) when the module has written rules of its own, and this

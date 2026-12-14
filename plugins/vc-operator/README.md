@@ -70,8 +70,7 @@ Ask the team for these before the first task:
 - **The Figma connector**, when the task comes with designs.
 - A **backend** to run the preview against, when the task needs real data.
 - **For backend tasks, the `review-pr-virto` skill**, which the team shares with the Virto organisation (it ships
-  in the ai-tools repository), and the Serena plugin it navigates code with. The agent never reviews a backend
-  change without it.
+  in the ai-tools repository). The agent never reviews a backend change without it.
 
 ## What it never does
 
