@@ -144,22 +144,31 @@ function globSource(glob) {
 // A path or glob whose last segment, in any of its brace expansions, can match a name starting with `.env`
 // (other than .env.local and .env.example): `.env*`, `.e*`, `.[e]nv`, `.?nv`, `.*`, `{**/,}.env`. A last
 // segment of only `*` (`*`, `**`, `src/*`) is a plain glob: it is not taken as one aimed at a dotfile.
-function globReachesEnv(glob) {
+// `open` names the env files a caller leaves open (git add leaves only .env.example open).
+const OPEN_ENV = /^\.env\.(local|example)$/i;
+function globReachesEnv(glob, open = OPEN_ENV) {
   const expanded = expandBraces(slash(glob));
   if (expanded === null) return true;
+  const names = [".env", ".env.production", ".env.local"].filter((name) => !open.test(name));
   return expanded.some((one) => {
     const base = one.split("/").pop();
-    if (/^\.env\.(local|example)$/i.test(base) || /^\*+$/.test(base)) return false;
+    if (open.test(base) || /^\*+$/.test(base)) return false;
     if (base.toLowerCase().startsWith(".env")) return true;
     try {
       const re = new RegExp(`^${globSource(base)}$`, "i");
-      return [".env", ".env.production"].some((name) => re.test(name));
+      return names.some((name) => re.test(name));
     } catch {
       return true;
     }
   });
 }
 const grepReachesEnv = (value) => typeof value === "string" && globReachesEnv(value);
+
+// git add stages into what the PR publishes: every `.env*` file but .env.example stays out, .env.local included.
+const ADD_OPEN = /^\.env\.example$/i;
+const isStagedEnvName = (p) => /^\.env(\..+)?$/i.test(slash(p).split("/").pop()) && !ADD_OPEN.test(slash(p).split("/").pop());
+const addNamesEnv = (token) =>
+  isStagedEnvName(token) || isStagedEnvName(pathOf(token)) || (GLOB.test(pathOf(token)) && globReachesEnv(pathOf(token), ADD_OPEN));
 
 // --- options ---
 
@@ -526,6 +535,10 @@ function gitSubcommand(sub, args, dir, ctx) {
   if (sub === "config") return config(args);
   if (["show", "cat-file", "diff"].includes(sub) && words.some(namesClosedEnv)) return deny(REASON.env);
   if (sub === "diff" && args.some((a) => a.startsWith("--") && longOption(a, ["--no-index"]).length)) return HOLD;
+  if (sub === "add") {
+    const { words: free, afterDash } = parseOptions(args, GIT.add);
+    if ([...free, ...afterDash].some(addNamesEnv)) return deny(REASON.env);
+  }
   if (sub === "grep" || sub === "log" || sub === "blame") {
     const { words: free, afterDash } = parseOptions(args, GIT[sub], { numeric: sub === "log" });
     if ([...free, ...afterDash].some(namesClosedEnv)) return deny(REASON.env);
@@ -690,11 +703,21 @@ function gitPositionsOk(sub, { words, afterDash, values }, dir, ctx) {
     return inWorktree(dir, ctx) || (words.length <= 1 && !afterDash.length && words.every((w) => !exists(w, dir, ctx)));
   if (sub === "restore") return inWorktree(dir, ctx);
   if (sub === "rebase") return words.length <= 1 && !afterDash.length;
+  // Staging more than named files (-A, -u, ., a folder, a glob; commit -a) only while git would stage no env file.
+  const all = values.some(([name]) => ["-A", "--all", "-u", "--update", "-a"].includes(name));
+  if ((sub === "add" && (all || [...words, ...afterDash].some((w) => isBroadAdd(w, dir, ctx)))) || (sub === "commit" && all))
+    return !stagesEnvFile(dir, ctx);
   // With paths, diff falls back to --no-index (reading any two files) outside the checkout.
   if (sub === "diff") return [...words, ...afterDash].every((w) => !/^(\.\.|~)/.test(w) && inRepo(join(dir, w), dir, ctx));
   return true;
 }
 const exists = (word, dir, ctx) => dir === null || ctx.host.realpath(join(dir, word)) !== null;
+const isBroadAdd = (w, dir, ctx) => isBroadPathspec(w) || dir === null || ctx.host.isDirectory(join(dir, w));
+function stagesEnvFile(dir, ctx) {
+  const repo = dir === null ? null : ctx.host.repoRoot(dir);
+  const files = repo ? ctx.host.stageableEnvFiles(repo.top) : null;
+  return files === null || files.some(isStagedEnvName);
+}
 
 // The flow's worktrees live in `<main checkout>/.claude/worktrees/<KEY>` (spec §2, phase 3).
 function isFlowWorktreePath(path, dir, ctx) {

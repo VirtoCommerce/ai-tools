@@ -701,7 +701,7 @@ test("allows the listed options of the flow's gh, mkcert and dotnet commands and
   for (const cmd of ["gh pr create --assignee @me --title t --body b --base dev --draft --label x", "gh pr checks 1 --watch",
     "gh pr view 1 --json title --jq .title", "gh run view 1 --log-failed", "gh issue edit 1 --title t", "mkcert -install",
     "mkcert localhost 127.0.0.1", "dotnet build -c Release", "dotnet test --filter Unit --no-restore", "dotnet restore x.sln",
-    "git status -sb", "git log -5 --oneline", "git log -n5 --format=%H", "git diff -U3 --stat", "git commit -am x",
+    "git status -sb", "git log -5 --oneline", "git log -n5 --format=%H", "git diff -U3 --stat",
     "git status --porcelain=v2 -uno"])
     assert.deepEqual(run(bash(cmd)), allow, cmd);
   for (const cmd of ["gh pr create --assignee someone --title t", "gh pr create --reviewer x --title t", "gh pr create --fill",
@@ -841,6 +841,52 @@ test("allows git rebase with at most one positional", () => {
     assert.deepEqual(run(bash(cmd)), none, cmd);
   for (const cmd of ["git rebase origin/dev", "git rebase --onto origin/dev HEAD~2", "git rebase --continue"])
     assert.deepEqual(run(bash(cmd)), allow, cmd);
+});
+
+// --- git add and env files ---
+
+const gitIn = (dir, ...args) =>
+  execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-C", dir, ...args], { env: BASE_ENV, stdio: "ignore" });
+
+test("denies git add naming an env file other than .env.example", () => {
+  const dir = repo("feat/add");
+  for (const cmd of ["git add .env", "git add .env.local", "git add .env.production", "git add config/.ENV.staging",
+    "git add -- .env", "git add -N .env", "git add -f .env", "git add src/a.ts .env", "git add ':(top).env'", "git add ':/.env.local'",
+    "git add .e*", "git add '.en?'", "git add '{.env.local,x}'", "git add -- '?env.local'", "git add '**/.env*'"])
+    assert.deepEqual(run(bash(cmd, dir)), deny(ENV_FILE), cmd);
+  for (const cmd of ["git add .env.example", "git add src/a.ts", "git add src/env.ts"])
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
+});
+
+test("gives no decision for broad git add while git would stage an env file", () => {
+  const dir = repo("feat/broad");
+  mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "src", "a.ts"), "export {};\n");
+  writeFileSync(join(dir, ".gitignore"), ".env.local\n");
+  writeFileSync(join(dir, ".env.local"), "X=1\n");
+  const broad = ["git add -A", "git add --all", "git add .", "git add -u", "git add src", "git add '*.ts'", "git add ':/'",
+    "git commit -am x", "git commit --all -m x"];
+  for (const cmd of broad) assert.deepEqual(run(bash(cmd, dir)), allow, `ignored .env.local only: ${cmd}`);
+
+  writeFileSync(join(dir, ".env.production"), "DB=x\n");
+  for (const cmd of broad) assert.deepEqual(run(bash(cmd, dir)), none, `untracked .env.production: ${cmd}`);
+  assert.deepEqual(run(bash("git add src/a.ts", dir)), allow, "a named file stages nothing else");
+  rmSync(join(dir, ".env.production"));
+
+  mkdirSync(join(dir, "client-app"));
+  writeFileSync(join(dir, "client-app", ".env.staging"), "X=1\n");
+  assert.deepEqual(run(bash("git add -A", join(dir, "src"))), none, "an env file in another folder");
+  rmSync(join(dir, "client-app"), { recursive: true });
+
+  writeFileSync(join(dir, ".env"), "A=1\n");
+  gitIn(dir, "add", ".env", ".gitignore");
+  gitIn(dir, "commit", "-q", "-m", "init");
+  assert.deepEqual(run(bash("git add -A", dir)), allow, "a tracked, unmodified .env");
+  writeFileSync(join(dir, ".env"), "A=2\n");
+  for (const cmd of ["git add -u", "git commit -am x"]) assert.deepEqual(run(bash(cmd, dir)), none, `modified .env: ${cmd}`);
+
+  for (const cmd of ["git add -A", "git commit -am x"]) assert.deepEqual(run(bash(cmd)), none, `outside a checkout: ${cmd}`);
+  assert.deepEqual(run(bash("cd x; git add -A", dir)), none, "an unknown cwd");
 });
 
 // --- malformed input (Review Focus 4) ---

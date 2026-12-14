@@ -45,6 +45,13 @@ function repoRoot(dir) {
   }
 }
 
+// Env files `git add -A` would stage in the checkout at `top`: untracked and not ignored, or modified.
+function stageableEnvFiles(top) {
+  const out = execFileSync("git", ["-C", top, "ls-files", "-z", "--others", "--modified", "--exclude-standard", "--",
+    ":(glob,icase)**/.env", ":(glob,icase)**/.env.*"], { encoding: "utf8", timeout: 3000, stdio: ["ignore", "pipe", "ignore"] });
+  return out.split("\0").filter(Boolean);
+}
+
 const host = {
   cwd: process.cwd(),
   home: homedir(),
@@ -54,6 +61,8 @@ const host = {
   readText: orNull((path) => (statSync(path).isFile() ? readFileSync(path, "utf8") : null)),
   realpath: orNull((path) => realpathSync.native(path)),
   repoRoot: orNull(repoRoot),
+  stageableEnvFiles: orNull(stageableEnvFiles),
+  isDirectory: (path) => orNull((p) => statSync(p).isDirectory())(path) === true,
 };
 
 try {
