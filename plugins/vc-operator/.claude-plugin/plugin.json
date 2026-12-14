@@ -1,0 +1,23 @@
+{
+  "name": "vc-operator",
+  "description": "Operator mode for designers and PMs: carry a vc-frontend task from a Jira ticket or a plain request to a pull request through the agent, with a guard that keeps it off protected branches, CI workflows and secrets. Can make mistakes: every PR it opens is reviewed by a developer before merging.",
+  "version": "0.1.0",
+  "displayName": "Virto Commerce Operator Mode",
+  "author": {
+    "name": "Virto Commerce",
+    "email": "support@virtocommerce.com"
+  },
+  "homepage": "https://github.com/VirtoCommerce/ai-tools",
+  "repository": "https://github.com/VirtoCommerce/ai-tools",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "vc-frontend",
+    "operator",
+    "designer",
+    "product-manager",
+    "pull-request",
+    "guard",
+    "virtocommerce"
+  ],
+  "defaultEnabled": false
+}

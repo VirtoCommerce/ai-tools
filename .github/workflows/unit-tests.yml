@@ -104,6 +104,17 @@ jobs:
           count=$(node -e 'console.log(require("node:fs").globSync(process.argv[1]).length)' "$pattern")
           test "$count" -gt 0 || { echo "vc-test: no test file matches $pattern" >&2; exit 1; }
           node --test "$pattern"
+      # The vc-operator guard is a permission boundary (a PreToolUse hook that denies pushes to protected
+      # branches and allows the flow's commands) with its state store: committed tests, the same empty-glob
+      # floor. All three legs: operators run it on macOS too, and it imports only Node's own modules.
+      - name: vc-operator guard suite
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          pattern="plugins/vc-operator/**/*.test.mjs"
+          count=$(node -e 'console.log(require("node:fs").globSync(process.argv[1]).length)' "$pattern")
+          test "$count" -gt 0 || { echo "vc-operator: no test file matches $pattern" >&2; exit 1; }
+          node --test "$pattern"
       # Typecheck is a SEPARATE, narrower gate: ci/tsconfig.json covers ci/*.ts + ci/lib/ +
       # scripts/**/*.ts only. Stated explicitly because a green "typecheck" on a change that is all
       # .mjs proves nothing about that change — a claim made, and wrongly relied on, in this very PR.
