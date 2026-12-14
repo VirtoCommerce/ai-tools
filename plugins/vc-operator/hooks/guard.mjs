@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // PreToolUse hook of vc-operator: reads the tool call from stdin, prints the guard's decision or nothing.
 // Always exits 0 and never writes to stderr: malformed input means no decision (the normal permission
-// flow), never a stack trace in the operator's chat.
+// flow), never a stack trace in the operator's chat. Everything the rules need from the machine is here.
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { readState } from "../lib/state.mjs";
 import { decide } from "./guard-rules.mjs";
 
@@ -18,8 +19,25 @@ function gitBranch(cwd) {
   }
 }
 
+const orNull = (fn) => (path) => {
+  try {
+    return fn(path);
+  } catch {
+    return null;
+  }
+};
+
+const host = {
+  cwd: process.cwd(),
+  home: homedir(),
+  platform: process.platform,
+  pluginRoot: process.env.CLAUDE_PLUGIN_ROOT || null,
+  readText: orNull((path) => readFileSync(path, "utf8")),
+  realpath: orNull((path) => realpathSync.native(path)),
+};
+
 try {
-  const verdict = decide(JSON.parse(readFileSync(0, "utf8")), readState(), gitBranch);
+  const verdict = decide(JSON.parse(readFileSync(0, "utf8")), readState(), gitBranch, host);
   if (verdict) {
     process.stdout.write(JSON.stringify({
       hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: verdict.decision, permissionDecisionReason: verdict.reason },

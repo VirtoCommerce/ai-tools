@@ -1,32 +1,47 @@
 // Shell-style tokeniser for the vc-operator guard. It splits a Bash command into its simple commands and
 // tokenises each one, so a rule sees `git push origin dev` in `cd wt && git push origin dev` and does not
-// see it inside a quoted commit message. Nothing is expanded: what the shell would compute or write out of
-// sight (substitutions, variables, heredocs, a redirect into a file) is reported by hasHiddenEffects, and
-// redirections are dropped from the tokens so `dev>/dev/null` still reads as `dev`.
+// see it inside a quoted commit message. Nothing is expanded. scan() also reports what a rule needs about
+// the shell around the words: the separator before and after each command, whether it runs in a ( )
+// subshell, the files written through a redirect, and `hidden` — something the shell would compute or
+// write out of sight (a substitution, a variable, a heredoc, a redirect into a file). Redirections are
+// dropped from the tokens, so `dev>/dev/null` still reads as `dev`.
 
 const isExpansion = (c) => c !== undefined && /[A-Za-z0-9_{(@*#?$!'"-]/.test(c);
 
-function scan(command) {
+/**
+ * @returns {{ segments: Array<{ tokens: string[], prev: string | null, next: string | null, subshell: boolean }>,
+ *   hidden: boolean, writes: string[] }}
+ */
+export function scan(command) {
   const s = String(command);
   const segments = [];
+  const writes = [];
   let tokens = [];
   let hidden = false;
+  let depth = 0;
+  let startDepth = 0;
+  let prev = null;
   let i = 0;
 
-  const endSegment = () => {
-    if (tokens.length) segments.push(tokens);
+  const endSegment = (sep) => {
+    if (tokens.length) segments.push({ tokens, prev, next: sep, subshell: startDepth > 0 });
     tokens = [];
+    prev = sep;
+  };
+  const push = (token) => {
+    if (!tokens.length) startDepth = depth;
+    tokens.push(token);
   };
 
-  // Copies a balanced (...) starting at s[i] === "(" into the word and moves past it.
+  // Copies a balanced (...) starting at s[i] === "(" and moves past it.
   const balanced = () => {
-    let depth = 0;
+    let level = 0;
     let out = "";
     do {
-      if (s[i] === "(") depth++;
-      else if (s[i] === ")") depth--;
+      if (s[i] === "(") level++;
+      else if (s[i] === ")") level--;
       out += s[i++];
-    } while (i < s.length && depth > 0);
+    } while (i < s.length && level > 0);
     return out;
   };
 
@@ -77,13 +92,14 @@ function scan(command) {
     return { out, quoted };
   };
 
-  // At a redirection operator: consume it and its target; only a write to /dev/null or an fd stays visible.
+  // At a redirection operator: consume it and its target; a write to anything but /dev/null or an fd is
+  // recorded and makes the command hidden.
   const redirect = () => {
     const first = s[i];
     if (s[i + 1] === "(") {
       hidden = true;
       i++;
-      tokens.push(first + balanced());
+      push(first + balanced());
       return;
     }
     let op = s[i++];
@@ -92,26 +108,37 @@ function scan(command) {
     while (s[i] === " " || s[i] === "\t") i++;
     const target = word().out;
     if (!op.includes(">")) return;
-    const harmless = target === "/dev/null" || (op.endsWith("&") && /^(\d+|-)$/.test(target));
-    if (!harmless) hidden = true;
+    if (target === "/dev/null" || (op.endsWith("&") && /^(\d+|-)$/.test(target))) return;
+    hidden = true;
+    writes.push(target);
   };
 
   while (i < s.length) {
     const c = s[i];
-    if (c === "\n" || c === ";" || c === "(" || c === ")") {
-      endSegment();
+    if (c === "\n" || c === ";") {
+      endSegment(c);
+      i++;
+    } else if (c === "(") {
+      endSegment(c);
+      depth++;
+      i++;
+    } else if (c === ")") {
+      endSegment(c);
+      depth = Math.max(0, depth - 1);
       i++;
     } else if (c === "&") {
       if (s[i + 1] === ">") {
         i++;
         redirect();
       } else {
-        endSegment();
-        i += s[i + 1] === "&" ? 2 : 1;
+        const sep = s[i + 1] === "&" ? "&&" : "&";
+        endSegment(sep);
+        i += sep.length;
       }
     } else if (c === "|") {
-      endSegment();
-      i += s[i + 1] === "|" ? 2 : 1;
+      const sep = s[i + 1] === "|" ? "||" : "|";
+      endSegment(sep);
+      i += sep.length;
     } else if (c === " " || c === "\t" || c === "\r") {
       i++;
     } else if (c === "<" || c === ">") {
@@ -123,13 +150,11 @@ function scan(command) {
       const w = word();
       if (i === start) i++;
       if (!w.quoted && /^\d+$/.test(w.out) && (s[i] === "<" || s[i] === ">")) redirect();
-      else tokens.push(w.out);
+      else push(w.out);
     }
   }
-  endSegment();
-  return { segments, hidden };
+  endSegment(null);
+  return { segments, hidden, writes };
 }
 
-export const splitCommands = (command) => scan(command).segments;
-
-export const hasHiddenEffects = (command) => scan(command).hidden;
+export const splitCommands = (command) => scan(command).segments.map((segment) => segment.tokens);
