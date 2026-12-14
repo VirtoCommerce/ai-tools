@@ -1,0 +1,314 @@
+# vc-operator — operator mode for non-developers
+
+Status: for approval · 2026-12-14 · builder check done, its open questions answered by Ivan
+
+## Intent
+
+A designer or a product manager at Virto takes a task — a Jira link or a few sentences — and carries it to a pull
+request on review **entirely through the agent**. They know nothing about the repositories, git, the code layout or
+the toolchain, and they should never need to. What reaches the reviewer must be indistinguishable from a
+developer's pull request: same conventions, same checks, same PR description.
+
+The operator acts as the **product owner** of the task; the agent acts as the **development team**. The agent asks
+only product questions and makes every technical decision itself, the way the repository already does things.
+
+## Users and setting
+
+- Virto designers and PMs (internal only; no customers, no forks of the theme, no Azure DevOps).
+- Claude desktop app, Code tab, running locally on the operator's machine (macOS or Windows most likely, Linux possible).
+- Task sources: a Jira VCST link, or free text (optionally with a screenshot or a Figma link).
+- Task size: anything from a style tweak to a multi-part feature with business logic.
+- Target repositories: **vc-frontend** (`VirtoCommerce/vc-frontend`) first and in depth; `vc-module-*` repositories
+  with basic support.
+
+## Goals
+
+1. Task in → PR open for review, with the operator never touching a terminal, git, an editor or a file.
+2. Code quality equal to a developer's: repo rules followed, existing components reused, every repo check green,
+   an independent review passed before the PR opens.
+3. The operator controls the **result**, not the code: they see it working (live page in the browser pane,
+   screenshots) at the checkpoints and say "yes" or "change this".
+4. After the PR opens, the agent keeps it alive: CI failures and review comments are handled by the agent and
+   explained to the operator in plain words.
+5. Developers' own Claude sessions are unaffected.
+
+## Non-goals
+
+- Merging, releasing, deploying.
+- Replacing the human code review (CODEOWNERS `@VirtoCommerce/storefront-reviewers` still reviews).
+- Changing the backend for a frontend task (see Escalation).
+- Supporting customer teams, theme forks, other trackers.
+
+## Anti-goals — failure even if the PR gets made
+
+- The operator is asked a technical question (which file, which component, which name, which branch, which
+  library, "should I run the tests").
+- Code, paths, diffs, stack traces, git vocabulary in the conversation unless the operator asked for them.
+- Giving up or handing off as a normal outcome of a hard task.
+- A workaround in place of asking for what is missing (§5a): a fork instead of access, mock data instead of an
+  API, a detour around a check or a rule.
+- A PR a developer has to rewrite: hand-rolled copies of existing kit components or composables, ignored rules,
+  skipped checks, a PR body that does not follow the template.
+- Operator-mode restrictions leaking into developers' sessions.
+- Artificial limits on the size of the change. Large PRs are fine.
+- Marking the PR as operator-made, adding sections or labels outside the repo's template.
+
+## Constraints
+
+- **Repo knowledge stays in the repo.** vc-frontend already carries `CLAUDE.md`, `AGENTS.md`, 12 path-scoped rule
+  files in `.claude/rules/`, the `implement` skill (reuse inventory → checks), the `guard-styles` PreToolUse hook,
+  `.github/pull_request_template.md` and `docs/prompts/pr-description-guide.md`. The plugin reads these at run
+  time and never copies them. A `vc-module-*` repo is handled the same way through its own `CLAUDE.md`.
+- **vc-frontend conventions the flow must honour:** default branch `dev`; branches `feat/VCST-1234-slug`,
+  `fix/VCST-1234-slug`; Conventional Commits with the ticket as scope (`feat(VCST-1234): …`, commitlint); Node 22
+  (`.nvmrc`), Yarn 4 via corepack; `yarn dev` serves https://localhost:3000 through mkcert and proxies to
+  `APP_BACKEND_URL` in `.env.local`; PR body per the template and the guide (every section answered, `None` where
+  it does not apply, full Jira URL, the line after `Artifact URL:` left for CI); an open PR notifies reviewers in
+  Teams, so a PR that is not ready is opened as Draft.
+- **vc-frontend is public.** Nothing from a customer, no private environment URL, no credential goes into a commit,
+  a branch name or a PR body.
+- **ai-tools is a public marketplace.** The plugin's own text carries no secrets or private URLs either.
+- **Safety rules of the agent.** It cannot type passwords or tokens: GitHub sign-in (`gh auth login`) is done by
+  the operator, with the agent saying exactly what to click. Jira is read through the claude.ai Atlassian
+  connector (and Figma through the Figma connector), so the operator manages no tokens.
+- **No dependency on other ai-tools plugins** (vc-fix/vc-init pull in a profile wizard and a secrets store that
+  a designer should not face), and no dependency on superpowers or other user-level plugins the operator will not
+  have. Whatever process the flow needs ships inside this plugin.
+
+## Approaches
+
+| | Approach | Trade-off | Verdict |
+|---|---|---|---|
+| A | **Standalone plugin `vc-operator` in ai-tools**, installed only on operators' machines; process, guardrails and communication in the plugin, repo knowledge read from the target repo | Process and repo knowledge live apart: a change to the repo's `implement` skill can need a plugin update | **Chosen** — operator mode exists only where the plugin is enabled, so developers are untouched; modules work without copies |
+| B | Everything in vc-frontend's `.claude/` (an `operator` skill + project hooks) | Versioned with the code, but project hooks fire for developers too (needs a mode switch), and every module repo needs its own copy | Rejected |
+| C | Extend vc-fix's `/qa-fix` (already fixes and opens PRs) | Bug-shaped, not feature-shaped; requires `/project-init`, a profile and vc-secrets | Rejected |
+
+## Design
+
+### 1. What the plugin ships
+
+| Part | Role |
+|---|---|
+| Entry skill `task` (`/vc-operator:task <jira-url or text>`) | Runs the whole flow below. Also the target when an operator just writes "сделай …" / "do …" in a session where the plugin is on. |
+| Skill `setup` | First-run and on-demand environment doctor (phase 0). Called by `task` when something is missing. |
+| Output style `operator` with `force-for-plugin: true` | How to talk to the operator (§4). Claude Code applies a plugin's forced style whenever the plugin is enabled, overriding the user's own choice — so it is on for operators and absent for developers. |
+| `SessionStart` hook | Injects the operator-mode context (`additionalContext`): who the user is, that every task goes through `task`, the decision policy (§3). Applies even when the operator just starts typing without `/task`. |
+| Guardrail hooks | `PreToolUse` checks (§6): deny by reading `tool_input.command` / the file path. |
+| Agent `reviewer` + `lenses.md` | Independent code review before the PR (§2 phase 6, §2a). |
+| Agent `visual-check` | Looks at the running result against the task / mockup, takes the screenshots (phase 5). |
+
+Plugin paths go through `${CLAUDE_PLUGIN_ROOT}` (resolved in hooks, skills and agents, not in the Bash tool's
+environment); anything the plugin installs or caches goes under `${CLAUDE_PLUGIN_DATA}`.
+
+### 2. The flow
+
+The operator sees each phase as one plain-language step in the desktop app's task list.
+
+**0 · Ready the machine** (first run, or when a check fails). Verify and, where missing, install: git, Node 22,
+corepack/Yarn 4, GitHub CLI and its sign-in, mkcert, a clone of the target repo (default location chosen by the
+plugin, e.g. `~/vc/vc-frontend`), `yarn install`. The backend is not part of setup — see "Choosing the backend" below. Installs that need the operator (an OS installer, `gh auth login`) are explained as clicks, one at a
+time. Setup is idempotent and quick when everything is in place.
+
+**1 · Take the task.** Jira link → read the issue (summary, description, acceptance criteria, attachments, linked
+Figma) through the connectors. Text → the agent first asks whether a ticket already exists (it may just have been
+forgotten), offering any open VCST issues that look like the same task; with a link given, it continues as for a
+Jira link. Otherwise it files a VCST issue through the Atlassian connector once phase 2 has settled
+what the task is, so branch, commit scope and the PR's Jira link carry a key as usual. *(Builder-check call:)* the
+issue type follows the task (a defect → Bug, anything else → Story or Task, whichever the project offers); the
+agent reads the project's required fields from Jira at run time and fills them from the conversation, asking the
+operator only for content it cannot know; the summary and description are written as the team writes them, in
+English, with the operator's screenshots attached. **The ticket follows the work:** at the start the agent assigns the issue to the
+operator and moves it to In Progress (an issue already assigned to someone else is reassigned only after asking the
+operator). Moving it to In Review is never automatic, because edits often follow the PR: when the PR opens, and
+again when a round of review fixes lands, the agent asks the operator whether to move it. Decide the target repo
+(vc-frontend unless the task is clearly about a module) and whether the task needs backend changes (see Escalation).
+
+**2 · Understand.** Play the task back in plain words: what changes for the shopper or the store operator. Ask only
+the product questions the task leaves open and that change the result — empty states, errors, mobile, B2B roles
+and permissions, languages, which pages. Each question comes with the agent's recommended answer (buttons). For a
+feature, write a short product description (what the user will see and do, step by step) and get a "yes". The
+operator may answer "decide yourself"; the agent then decides and says what it chose.
+
+**3 · Plan (internal).** Fresh branch from `origin/dev` in its own worktree, so several tasks can run side by side.
+Explore the repo, follow the repo's `implement` skill (reuse inventory, where a style change goes), make the
+technical plan. A large feature is split into stages that each end in something the operator can see. If the repo
+convention calls for a design spec next to the code (`client-app/modules/<module>/specs/<TICKET>-<topic>/`), write
+it as a developer would.
+
+**4 · Build.** Implement, with subagents for independent parts of a large feature. Tests where the repo's
+`tests.md` rule expects them. Run every check the repo's `implement` skill lists for the change; a red check is
+fixed, never skipped or reported away.
+
+**Choosing the backend** (before the first run of a task). The environment can differ from task to task, and no
+environment address ships in the plugin (ai-tools and vc-frontend are public). The agent asks which backend to
+use, offering the ones the operator used before with the last one first; a new one is typed in once. Choices are
+remembered on the operator's machine (under `${CLAUDE_PLUGIN_DATA}`), never in a repo. The task's worktree gets
+its `.env.local` with that `APP_BACKEND_URL`.
+
+**Signing in.** The agent does not type passwords. For a page that needs a signed-in user, the agent opens it in
+the browser pane and asks the operator to sign in there with the test account they use; the pane keeps the
+sign-in for later runs on the same environment.
+
+**Environment settings.** When a feature is invisible without a store or module setting, the agent may change it
+on the chosen environment **only with the operator's yes**, after explaining in one or two plain sentences what it
+will switch, where, and why (and that the environment is shared, when it is). When the task no longer needs it, the
+agent asks whether to switch it back, and does so on a yes. It changes nothing else. How it reaches the setting
+(the platform's tools if connected, otherwise the admin UI in the browser pane) is the builder's.
+
+**5 · Show.** Run the dev server, open the result in the browser pane, take before/after screenshots. For visual
+changes, also the checks `implement` asks for (another preset, dark mode, every design). The operator says "yes"
+or what to change; changes loop back to phase 4. For a staged feature this happens after every stage.
+
+**6 · Review.** Independent review by lenses (§2a), then refutation; surviving findings are fixed by the builder,
+the checks re-run, and the review repeats on what changed until nothing of `medium` or `high` survives. A
+simplification pass follows. The operator sees only "проверка кода — исправлено N замечаний".
+
+**7 · Open the PR.** Conventional commit(s), push the branch to origin (write access to the repo is a basic requirement; without it the
+agent stops and asks for it per §5, never a fork or another detour), open the PR with the template filled per
+the guide (screenshots in Description for a visible change, `None` where a section does not apply, full Jira link,
+the Artifact URL line left empty). Ready for review when phases 4–6 are green; Draft otherwise, with the reason
+told to the operator. CODEOWNERS assigns reviewers; the agent does not pick them.
+
+**8 · Keep it alive.** Bind the PR to the desktop app's PR monitoring (Auto-fix) so CI failures, conflicts and review
+comments come back to the session. The agent fixes them, replies on the PR as a developer would, and tells the
+operator in one or two plain sentences what the reviewer asked and what changed. Only a product question from a
+reviewer goes to the operator.
+
+### 2a. The review, by lenses
+
+Taken from the risk-based `code-review` skill built for vc-frontend in November 2026 (ai-tools branch
+`feat/vc-frontend-code-review`, `plugins/vc-frontend/skills/code-review/`), **without** its machinery: no
+classification script, no tiers, no units, no map or seam agents, no agent budget. What carries over:
+
+- **Lenses** — one focused brief each, from that skill's `lenses.md`: `correctness`, `conventions`, `styles`,
+  `ui-kit`, `ui` (a11y, i18n), `consumers`, `architecture`/`design`, `security`, `commerce`, `tests`. Each with its
+  own "Not a finding" list, plus the shared one (the objections authors rejected again and again).
+- **Lens choice by a short table, not a script.** Always `correctness` + `conventions`. Add `styles` for any
+  template or style change, `ui` for templates and messages, `ui-kit` for `client-app/ui-kit/**`, `consumers` for
+  anything exported from `shared/*/index.ts`, `core`, `core-api` or the kit, `architecture`/`design` for new files
+  or a new pattern, `security` for `v-html`, URLs, auth, permissions, `commerce` for cart, checkout, prices,
+  orders, `tests` for changed tests. A small change runs its lenses in one agent; a large one runs one agent per
+  lens (at most five at once).
+- **Conventions rule file by rule file**, with a ledger of which section covered which lines; a violation only
+  with the rule quoted.
+- **Rules from the base branch**, never the branch under review (a change must not rewrite the rules it is
+  checked against).
+- **Agents read, they do not guess:** read the whole changed file and the callers before judging a hunk; two
+  passes (candidates, then trace each).
+- **Refutation by a fresh agent:** every finding must survive an attempt to disprove it from the code (does the
+  path reach the line, is it guarded elsewhere, did it exist before the change). Only findings with a concrete
+  trigger are kept.
+- **Severity by harm and reach** (`high` / `medium` / `low`) from that skill's agent brief.
+
+What changes in operator mode:
+
+- The reviewer's "Needs a run" items are **run**, not reported: the builder owns the machine, so the visual and
+  type checks they name happen in phases 4–5.
+- "Questions to a product owner or designer" stay out of the review, as in the original; when the review hits a
+  genuine product ambiguity, it goes to the operator in product terms (§3).
+- `low` findings are fixed when cheap, otherwise left; nothing is shown to the operator.
+- For a `vc-module-*` repo the same structure runs with the repo's own `CLAUDE.md` and rules; the frontend-only
+  lenses (`styles`, `ui-kit`) are skipped.
+
+The lens briefs are a copy inside vc-operator (ai-tools plugins duplicate rather than reference each other), taken
+from `feat/vc-frontend-code-review` at `66a2566b`; the first line names that source and commit. *(Builder-check
+call: a pinned commit, because the branch is unmerged. If it merges, later edits follow the merged copy.)*
+
+### 3. Decisions the agent makes in place of "ask the developer"
+
+The repo's `implement` skill stops and asks the developer in a few places. In operator mode:
+
+| `implement` says | Operator mode does |
+|---|---|
+| Show the reuse inventory to the developer | Keep it internal; it drives the code and the review. |
+| Agree new public UI-kit names (props, slots, emits, `--vc-*` tokens) with the developer first | Choose names per `ui-kit.md` / `ui-kit-internals.md`, list them under **New public surface** in the PR; the human reviewer has the final word. |
+| A kit component looks different in the mockup than in the kit: stop and tell the developer | This is a product decision and the operator is the right person for it. Explain in their terms ("the design shows a different button than the design system's standard one: use the standard one, or change the design system for everyone?") with a recommendation, then follow the answer. |
+
+Anything else the repo leaves to "the developer" is decided by the agent, by precedent in the repo, and recorded in
+the PR where the template has a place for it.
+
+### 4. How the agent talks to the operator
+
+- In the operator's language (Russian or English, whichever they write in).
+- No code, file paths, diffs, command output or git terms unless asked. Progress is the task list; results are
+  screenshots and one-line summaries.
+- Questions only about the product; one at a time; each with a recommended answer and buttons.
+- Plain honesty: if something could not be done or checked, say so in one sentence and what it means for the task.
+- Technical detail goes to the PR and the commits, where the reviewer reads it.
+
+### 5. Escalation — almost never
+
+The agent does not hand off because a task is hard: it retries, takes another approach, gets a second opinion.
+The one ordinary stop is a **frontend task that needs a backend change** (an API or field that does not exist, a
+module that must change). Then the agent:
+
+1. tells the operator in two sentences what the server side lacks and what that means;
+2. gives a ready-to-paste message for a developer (and offers to file it as a Jira issue through the connector,
+   linked to the original);
+3. does the frontend part when it is useful on its own, and says what will work once the backend lands.
+
+A task explicitly about a `vc-module-*` repo runs the same flow on that repo, with the repo's own build and test
+commands and its `CLAUDE.md`. *(Builder-check call, "basic" defined:)* setup adds the .NET SDK only when a module
+task first needs it; no local platform, no database. The "show" phase for server-side code is the tests and a
+plain-words account of the new behaviour; a module's storefront plugin (`StorefrontApp/`) is shown through the
+storefront dev server like any frontend change.
+
+### 5a. No workarounds — ask instead
+
+Sparing the operator is a priority, but **never at the price of a workaround.** When the right way is blocked by
+something only a person can give — write access to a repo, a Jira permission, a test account, a backend
+change, a setting the agent may not touch — the agent does not route around it (no fork instead of access, no
+mock data instead of an API, no copied component instead of a kit change, no skipped check). It asks:
+
+- as one would ask a non-technical person: short, plain, no jargon; a non-technical metaphor when it helps
+  ("it's like needing a key to the office: the team has to hand you one");
+- with a ready-to-send message for the developers (what is needed, for whom, why, in a sentence or two, in the
+  language the team uses there);
+- and it waits, or carries on with the parts of the task that do not depend on it, saying which.
+
+A workaround that "works for now" is an anti-goal even when it would spare the operator a step.
+
+### 6. Guardrails (hooks, enforced, not advisory)
+
+Active only where the plugin is enabled.
+
+- No push to `dev`, `master`, `main`, `support/*`, `release/*`; no force push except `--force-with-lease` to a
+  branch this flow created.
+- No `gh pr merge`, no change to branch protection, repo settings or GitHub Actions workflows (`.github/workflows/**`).
+- No edits to `.env*` files other than the `.env.local` that setup writes, and no secrets printed into the chat or
+  written into commits / PR bodies.
+- No destructive git outside the task's own worktree (`reset --hard`, `clean -fd`, branch deletion of branches the
+  flow did not create).
+- The repo's own hooks (`guard-styles`) keep working as they are.
+
+**Permission prompts.** The operator runs in **auto mode**, and `setup` writes once into their user settings an
+allowlist of the commands the flow runs (git, yarn, corepack, node, gh, the dev server, the installers it uses), so
+the operator never meets an "Allow …?" prompt — that would be a technical question in disguise. The hooks above
+are the real guard; the allowlist only removes friction. `setup` tells the operator in one sentence what it
+switched on and why.
+
+No limit on diff size, files touched, or dependencies added — dependencies are a review matter (the PR template's
+**New dependencies** section) rather than a hook.
+
+### 7. Distribution
+
+- New `plugins/vc-operator/` in ai-tools, a `marketplace.json` entry, own `plugin.json` version and
+  `vc-operator--v{version}` tag per `docs/release-process.md`; `README.md` is the normative description and carries
+  the "can make mistakes" warning like the other plugins.
+- Operators install it with two commands (add the marketplace, install the plugin) — written up in the README as a
+  click-by-click guide for a non-developer, including what `setup` will ask of them.
+
+### 8. How we know it works
+
+- Replay 10–15 closed VCST tickets of mixed size (style, copy, component, feature with logic) from their parent
+  commit: the PR is one the original reviewer would accept with at most minor comments.
+- Pilot with two or three designers/PMs on real tasks; count technical questions asked of them (target: zero) and
+  escalations (target: only genuine backend needs).
+
+## Left to the builder
+
+- Plugin file layout, prompt wording, how the lens briefs are trimmed from the source skill.
+- How screenshots get into the PR description (GitHub has no CLI image upload): choose a mechanism that keeps
+  them out of the repo's history.
+- Where the worktrees and the clone live, and how the dev server port is chosen per worktree.
+- How `setup` installs prerequisites on each OS.
