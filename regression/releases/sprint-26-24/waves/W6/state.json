@@ -1,7 +1,26 @@
 {
-  "wave": "W6",
-  "owner": null,
-  "status": "NOT_STARTED",
-  "runIds": [],
-  "updatedAt": "2026-12-09"
+ "wave": "W6",
+ "owner": "Elena Kutasina",
+ "status": "DONE",
+ "runIds": [
+  "REG-2026-12-10-W6-0836"
+ ],
+ "personas": "persona set S5 (clones of the shared accounts, bound with npm run persona:use -- S5 --release sprint-26-24 --wave W6)",
+ "updatedAt": "2026-12-10",
+ "totals": {
+  "planned": 197,
+  "executed": 197,
+  "pass": 86,
+  "fail": 10,
+  "blocked": 31,
+  "skipped": 68,
+  "ambiguous": 2
+ },
+ "untriaged": 0,
+ "reports": {
+  "W6": {
+   "subtask": "114010",
+   "release": "114011"
+  }
+ }
 }

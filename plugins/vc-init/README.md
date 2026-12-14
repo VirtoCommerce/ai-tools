@@ -11,6 +11,12 @@ Two rules shape it (VCST-6402):
   "run /project-init" when it is missing; there are no silent native-platform defaults. A plugin that
   must persist something writes through `skills/project-init/profile-set.mjs` (`/qa-bug`'s first-run field
   answers, `/perf-init`'s `perf` block).
+- **A short profile for a plugin that needs only a code host.** `skills/project-init/profile-minimal.mjs
+  --for <plugin> --repo-url <url>` (first user: vc-loadtest's `/loadtest-init`): with no profile yet, vc-init
+  writes one with the code host read from the URL (GitHub or Azure Repos), its token axis and
+  `onboarding: { complete: false, by: "<plugin>" }`; an existing profile is left as it is. vc-fix, vc-test and
+  vc-perf stop on a short profile ("run /project-init to complete it"); the full `/project-init` keeps that
+  plugin's block and sets `onboarding.complete: true`.
 - **No token in any file.** GitHub, Azure DevOps and Jira tokens are stored in
   [`vc-secrets`](../vc-secrets/README.md) by the operator, in a terminal, at a hidden prompt — never typed
   into the chat, never written to `.env.local`, `.mcp.json` or a settings `env`. A process receives a token

@@ -1,60 +1,55 @@
 {
-  "runId": "REG-2026-12-10-W2-0337",
+  "runId": "REG-2026-12-10-W6-0836",
   "status": "completed",
-  "startedAt": "2026-12-10T00:39:54.000Z",
-  "selection": "011,028,029,040c,040b (exact case set, Sprint 26-24 W2 re-run)",
+  "startedAt": "2026-12-10T05:40:08.341Z",
+  "selection": "045,046,048c,070,071 (Sprint 26-24 W6, playwright-edge only)",
   "env": "vcst",
   "suites": {
-    "028": {
+    "070": {
       "status": "done",
       "lane": "browser",
-      "cases": 3,
-      "browser": "playwright-chrome",
-      "pass": 2,
-      "fail": 0,
-      "blocked": 1,
-      "finishedAt": "2026-12-10T01:01:14.096Z"
-    },
-    "011": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 3,
-      "browser": "playwright-chrome",
-      "pass": 3,
-      "fail": 0,
-      "blocked": 0,
-      "finishedAt": "2026-12-10T01:01:14.129Z"
-    },
-    "029": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 1,
-      "browser": "playwright-chrome",
-      "pass": 0,
-      "fail": 0,
-      "blocked": 1,
-      "finishedAt": "2026-12-10T01:01:14.182Z"
-    },
-    "040b": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 1,
-      "browser": "playwright-firefox",
-      "pass": 0,
+      "cases": 57,
+      "browser": "playwright-edge",
+      "pass": 29,
       "fail": 1,
-      "blocked": 0,
-      "finishedAt": "2026-12-10T01:01:14.190Z"
+      "blocked": 9
     },
-    "040c": {
+    "046": {
       "status": "done",
       "lane": "browser",
-      "cases": 2,
-      "browser": "playwright-firefox",
+      "cases": 41,
+      "browser": "playwright-edge",
+      "pass": 8,
+      "fail": 1,
+      "blocked": 6
+    },
+    "045": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 32,
+      "browser": "playwright-edge",
       "pass": 2,
       "fail": 0,
-      "blocked": 0,
-      "finishedAt": "2026-12-10T01:01:14.195Z"
+      "blocked": 8
+    },
+    "071": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 18,
+      "browser": "playwright-edge",
+      "pass": 11,
+      "fail": 0,
+      "blocked": 5
+    },
+    "048c": {
+      "status": "done",
+      "lane": "deterministic",
+      "cases": 49,
+      "browser": null,
+      "pass": 36,
+      "fail": 8,
+      "blocked": 3
     }
   },
-  "finishedAt": "2026-12-10T01:02:29.950Z"
+  "finishedAt": "2026-12-10T07:00:51.060Z"
 }
