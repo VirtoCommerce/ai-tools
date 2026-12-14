@@ -13,6 +13,7 @@ same as for vc-frontend: a developer reading the PR cannot tell an agent wrote i
   task then needs **both** repositories. Run this flow on the module and the SKILL.md flow on vc-frontend, each in
   its own worktree, and pair the pull requests ("Paired pull requests" below).
 - Only what "When to stop" lists ends the server-side part. A hard change is not one of them.
+- A module task may be split into parts like a storefront one (SKILL.md, "A task in parts").
 
 ## 2 · Understand
 

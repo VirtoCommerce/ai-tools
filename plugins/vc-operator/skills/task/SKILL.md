@@ -37,7 +37,8 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   bare `yarn test:unit` (watch mode never ends); environment.md, "Certificates", says why the prefix.
 - **Task notes.** Keep `<worktree>/.claude/tmp/task-notes.md` (ignored by git): ticket key, repository, branch,
   backend address, dev server port, environment settings you changed, the operator's product answers and the
-  stage you are on. Update it as they change; read it first when a task resumes.
+  stage you are on; for a task in parts, the parts too ("A task in parts"). Update it as they change; read it first
+  when a task resumes.
 
 ## The phases
 
@@ -68,6 +69,15 @@ decide the repository, and spot early whether the server side has to change.
 - For a feature, write a short product description (what the user will see and do, step by step) and get a "yes".
 - "Decide yourself" is a valid answer: decide by precedent in the product and say in one line what you chose.
 - Without a ticket, file it now (intake.md, "Filing a ticket"), so the branch, commits and PR carry its key.
+- **Offer parts only for a clean seam.** Once the task is clear, look for a split into two or three parts where each
+  part can be reviewed on its own and, merged alone, leaves the product working (the old behaviour stays until the
+  next part lands). Typical seams: the look, then the behaviour; the server side, then the storefront using it;
+  tidying the existing code, then the feature on top. Never split for its own sake: a small task stays whole. When
+  there is such a seam, offer it with your recommendation: what each part contains, what the operator will see after
+  each, and why (smaller pull requests, faster review), for example "This splits cleanly in two: first the new look
+  of the configurator, which works as today; then the rule that a choice in one section changes the options in the
+  others. Each part goes to review on its own, so reviews are smaller and faster." On "no" the task runs as one; on
+  "yes", "A task in parts" below.
 
 ### 3 · Plan (internal; the operator sees only the task-list line)
 
@@ -82,7 +92,8 @@ decide the repository, and spot early whether the server side has to change.
    `<branch>` is `feat/<KEY>-<slug>` for a feature or change, `fix/<KEY>-<slug>` for a defect; `<slug>` is two to
    five lowercase English words from the summary, joined by `-`, with no customer or environment name. All paths
    absolute, with `/`. If the worktree for this key already exists, the task is resuming: continue there, read
-   the task notes and sync it once (pull-request.md, "Staying in sync").
+   the task notes and sync it once (pull-request.md, "Staying in sync"). A later part of a task in parts gets its
+   workspace from pull-request.md, "Parts stacked on each other".
 2. **Environment.** Certificates, backend and `.env.local` per [environment.md](environment.md).
 3. **Read the repository's own rules** in the worktree, once per task and never from memory: `CLAUDE.md` (or
    `AGENTS.md` when there is no `CLAUDE.md`), the `<worktree>/.claude/rules/` files that match what you will touch,
@@ -178,8 +189,26 @@ conventions. A task that needs both repositories (a storefront change that consu
 action) runs both flows, each in its own worktree, and pairs the pull requests (backend.md, "Paired pull
 requests").
 
+## A task in parts
+
+When the operator agreed to a split (phase 2), it stays one task under one ticket: no sub-tasks, no new tickets, and
+every part's commits and pull request carry the same key.
+
+- **Record the split** in part 1's task notes (`<repo>/.claude/worktrees/<KEY>/.claude/tmp/task-notes.md`): the parts
+  in order, what each contains, each part's branch, worktree and pull request once they exist, and which part is
+  current. A later part's own notes name the part and point there. A resumed task reads part 1's notes first and
+  continues at the current part.
+- **Phases 3 to 8 run per part, in order.** Each part is planned, built, shown, reviewed and opened on its own and
+  passes its own checks. The next part starts as soon as the previous part's pull request is open; its "before" is the
+  previous part's result. Where a later part starts, how it stays in sync, its pull request's base and what happens
+  when the previous part is merged: pull-request.md, "Parts stacked on each other".
+- **The operator** hears one line when a part's pull request opens and the next part starts, for example "The new
+  look is waiting for review; I'm starting on the rule for the options."
+- A task that changes a module and the storefront is already two pull requests in two repositories and keeps
+  "Backend modules" above; a split inside one repository stacks as described here.
+
 ## Finishing
 
-When the operator is done with the task (the PR is merged or closed, or they say so): ask whether to switch back any
-environment setting you changed (environment.md), stop the dev server you started, and tell them in one line where
-things stand. Leave the worktree in place while the PR is open: review fixes happen there.
+When the operator is done with the task (the PR is merged or closed, or they say so; in parts, every part's PR): ask
+whether to switch back any environment setting you changed (environment.md), stop the dev server you started, and
+tell them in one line where things stand. Leave the worktree in place while the PR is open: review fixes happen there.

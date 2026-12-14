@@ -39,6 +39,53 @@ rewritten. In the task worktree, with the base `origin/dev` (a module: `origin/<
   them. A conflict that is a product question (two different behaviours for the user) goes to the operator as in
   SKILL.md phase 3.
 
+## Parts stacked on each other
+
+A task the operator agreed to split (SKILL.md, "A task in parts") ships as two or three pull requests under one
+ticket, each part built on the one before it, so the reviewer of a later part sees only that part. "Staying in sync"
+holds for every part, with these differences:
+
+- **Part 1** is an ordinary task: its branch starts from `origin/dev`.
+- **A later part** starts as soon as the previous part's pull request is open, without waiting for its review. Its
+  branch starts from the previous part's branch on origin, in a worktree of its own (`<N>` is the part's number,
+  `<branch>` is named after the part's own outcome as in SKILL.md phase 3):
+  ```
+  cd <repo> && git fetch origin
+  cd <repo> && git worktree add -b <branch> <repo>/.claude/worktrees/<KEY>-<N> origin/<previous part's branch>
+  node "<plugin folder>/bin/state.mjs" worktree-add <repo>/.claude/worktrees/<KEY>-<N>
+  node "<plugin folder>/bin/state.mjs" branch-add <branch>
+  ```
+  then `yarn install --immutable` in it, as in SKILL.md phase 3.
+- **Its base is the previous part's branch**, and it is never rebased, not even before its first push. Before each
+  round of changes and before each push:
+  ```
+  cd <worktree> && git fetch origin
+  cd <worktree> && git pull --rebase origin <branch>
+  cd <worktree> && git merge origin/<previous part's branch>
+  ```
+  (the `git pull` only once this part is on origin). That is how review fixes and developers' pushes on the previous
+  part reach this one. When the merge brought anything in and this part is on origin, run the phase 4 checks and push
+  right away, before new work, so that a later `git pull --rebase` never replays the merged commits.
+- **Comparing with the base.** Wherever the flow compares with `origin/dev` to find the task's own change (the
+  "before" look in SKILL.md phase 4, `full.diff` and `base/` in review.md, the description check in "Keeping it
+  alive"), a later part compares with `origin/<previous part's branch>`, so it sees only its own part. The
+  repository's rules are still read from `origin/dev`.
+- **Its pull request** opens on the previous part's branch ("Open it").
+- **When the previous part is merged.** GitHub moves this part's pull request onto the base by itself when the merged
+  branch is deleted. Check with `gh pr view <number> --json baseRefName --jq .baseRefName`; if it still names the
+  previous part's branch, `cd <worktree> && gh pr edit <number> --base dev`. Then bring the base in:
+  ```
+  cd <worktree> && git fetch origin
+  cd <worktree> && git pull --rebase origin <branch>
+  cd <worktree> && git merge origin/dev
+  ```
+  After a squash merge the previous part's lines can conflict although their content is already in the base: keep
+  the base's version of the previous part with this part's changes on top. A conflict that is a product question
+  goes to the operator, as above. Run the phase 4 checks, commit, push. From then on this part follows "Staying in
+  sync" with `origin/dev` as its base.
+
+A module uses `origin/<default branch>` wherever this section says `origin/dev` or `dev`, and skips `yarn install`.
+
 ## Push
 
 ```
@@ -63,9 +110,11 @@ Build it fresh each time from the repository, never from memory:
    - **Description:** what changed for the shopper or the store operator, the defect it fixes. For a visible change,
      where it shows (design `classic`, `soft` or both; one preset or all; light and dark) and what was checked, in
      words: the pages and states you looked at when showing the result and what `vc-operator:visual-check` covered.
-     A companion backend PR or issue, if any. The guide's "no new surface" line where it is true (no backend bump,
-     no new settings, no new public API, no facade change, no new dependencies). If anything in building, showing or
-     review is not green, what is open.
+     A companion backend PR or issue, if any. A part of a split task starts with `Part N of M`, what each other
+     part does in one line and the links of those already open; when a later part's PR opens, add its link to every
+     earlier part's body ("Changing the body later"). The guide's "no new surface" line where it is true (no
+     backend bump, no new settings, no new public API, no facade change, no new dependencies). If anything in
+     building, showing or review is not green, what is open.
    - **Backend requirements**, **Settings**, **Plugins (@vc-frontend/core)**, **New dependencies**: per the guide,
      `None` when nothing applies.
    - **New public surface:** what a fork or a plugin may now use, phrased from the reader: new kit props, slots,
@@ -101,7 +150,7 @@ These two shapes are the rule:
   `VCST-6376: Do not rewrite linked products when moving categories`. No ticket: `fix: <Sentence-case summary>`.
   One ticket per title.
 - **Both:** the outcome in product terms, in English; no file names, no trailing full stop, no "WIP" or "[Draft]"
-  (Draft is the PR's state, not its title).
+  (Draft is the PR's state, not its title). Each part of a split task is titled by its own outcome, never "part 1".
 
 ## A `vc-module-*` pull request
 
@@ -133,7 +182,8 @@ cd <worktree> && gh pr create --base dev --head <branch> --title "<title>" --bod
 not make pass, a review finding still open after three rounds, a look at the result that could not be done. An open
 PR notifies reviewers, so a PR that is not ready is a Draft. Tell the operator in one plain sentence what is still
 open, and offer to keep working on it. Ready otherwise. CODEOWNERS picks reviewers; you do not. Turn a Draft ready
-later with `gh pr ready <number>` once the gap is closed.
+later with `gh pr ready <number>` once the gap is closed. A later part of a split task opens with
+`--base <previous part's branch>`, and Ready or Draft follows that part's own phases 4–6.
 
 ## Changing the body later
 
@@ -165,10 +215,12 @@ Then, one question at a time:
    is not bound to this session, bind it by its URL (`bind_pr`); then turn on Auto-fix for it (`set_monitor` with
    `auto_fix` and `address_comments` on, and the PR's URL). The app may ask the operator to approve: say so first in
    one sentence. If the status carries a `policy`, Auto-fix is not available: tell the operator to come back to this
-   conversation and say "check the pull request" when they want an update, and handle it then.
+   conversation and say "check the pull request" when they want an update, and handle it then. In a split task,
+   asked once at the first part; each later part's PR is watched the same way as it opens.
 2. **The ticket.** Only when the ticket is the operator's (intake.md): ask "Move the ticket to In Review?" (recommend
    yes when they said the result is right). Move it on a yes, by the transition that leads to In Review. Ask again
-   after each round of review fixes lands, since edits often follow the PR.
+   after each round of review fixes lands, since edits often follow the PR. In a split task, first asked once the
+   last part's PR is open.
 
 ## Keeping it alive (phase 8)
 
@@ -193,4 +245,5 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
   first item. Fix per "Changing the body later".
 - After each round, tell the operator in one or two plain sentences what the reviewer asked and what changed, then ask
   the In Review question again (above).
-- When the PR is merged or closed: tell the operator, and follow SKILL.md, "Finishing".
+- When the PR is merged or closed: tell the operator, and follow SKILL.md, "Finishing". When a part of a split task is
+  merged, the next part follows "Parts stacked on each other", "When the previous part is merged".

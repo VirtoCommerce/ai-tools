@@ -311,6 +311,25 @@ constraint, a workaround for an external bug with its link. Short, plain, one li
 that repeat the code, narrate the change, name the ticket or the agent, or mark sections. This applies to every
 language and both repositories, and the review treats an unneeded comment as a finding to fix.
 
+### 2f. A task in parts
+
+Once the task is understood (phase 2), the agent offers to split it only when it sees a clean seam: two or three
+parts, each reviewable on its own, and each leaving `dev` working when merged alone (the old behaviour stays until
+the next part lands). Typical seams are the look, then the behaviour; the server contract, then the storefront using
+it; a refactor, then the feature. A small task stays whole, and a split is never made for its own sake. The offer is
+in plain words (what each part holds, what the operator sees after each, smaller and faster reviews); the operator
+decides, and "no" runs the task as one.
+
+- **One ticket.** No sub-tasks or new tickets: every part's commits and PR carry the same key. Each PR title states
+  that part's own outcome; the body says "Part N of M" and links the other parts' PRs. The In Review question comes
+  once, after the last part's PR is open.
+- **Stacked branches.** Part 1 starts from `origin/dev`; each later part starts from the previous part's branch in its
+  own worktree, right after the previous PR opens, and its PR targets that branch, so the reviewer sees only that
+  part. Changes to an earlier part reach the later one by merge, never by rebase or force push. When the earlier
+  part merges, the later PR is retargeted to `dev` (if GitHub has not done it) and `dev` is merged in.
+- **Per part.** Phases 3 to 8 (show, review, Ready or Draft) run for each part on its own. The task notes record
+  the parts, their branches and PRs and which part is current, so a new session resumes at the right part.
+
 ### 3. Decisions the agent makes in place of "ask the developer"
 
 The repo's `implement` skill stops and asks the developer in a few places. In operator mode:

@@ -39,7 +39,8 @@ The agent plays the development team and the operator plays the product owner.
 3. **Plans, builds and shows**: works in its own copy of the repository, follows the precedent the repository (or
    another VirtoCommerce repository) already sets, runs the project's checks, starts the local preview, and shows
    screenshots. A backend module change (`vc-module-*`, .NET) is built and tested the same way, alone or paired with
-   a storefront change.
+   a storefront change. A task that splits cleanly (the look first, then the behaviour) can, if the operator agrees,
+   go out as two or three smaller pull requests under one ticket, each built on the one before.
 4. **Reviews its own code** with several independent reviewers, then tries to refute their findings; a backend
    change is reviewed by the `review-pr-virto` skill on a Draft pull request. A simplification pass follows.
 5. **Opens the pull request** following the repository's template, and keeps it alive afterwards (answers review
