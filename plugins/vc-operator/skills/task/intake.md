@@ -5,6 +5,14 @@ Jira is reached only through the Atlassian connector (tools named like `getJiraI
 not connected, ask the operator to connect it in the app's connector settings ([asking.md](asking.md)); never read
 Jira or Figma some other way. Everything you write to Jira is in **English**, whatever language the operator uses.
 
+## Resuming
+
+As soon as the ticket key is known (a link, or a ticket picked from the search), look for
+`<repo>/.claude/worktrees/<KEY>` in the repository's clone (a task in parts: part 1's folder, whose notes name the
+current part). If it exists, the task is resuming: read `<worktree>/.claude/tmp/task-notes.md` and jump to the stage
+it records, in the current part's worktree. Skip re-reading the ticket, the phase 2 questions and the split offer;
+sync the branch once per pull-request.md, "Staying in sync". Otherwise carry on below.
+
 ## A Jira link
 
 1. Take the key from the link (`VCST-1234`).
@@ -61,7 +69,8 @@ The ticket follows the work. At the start:
 vc-frontend unless the task is clearly about a backend module: it names a `vc-module-*` repository, or the change is
 in server behaviour, the platform's back office, or a module's own storefront plugin (`StorefrontApp/`). When unsure,
 it is vc-frontend: the storefront is what the operator sees. A module task follows [backend.md](backend.md); a task
-that needs both repositories runs both flows (SKILL.md, "Backend modules").
+that needs both repositories runs both flows (SKILL.md, "Backend modules"). With the repository decided, phase 0
+(SKILL.md) runs the doctor.
 
 ## Backend needed
 

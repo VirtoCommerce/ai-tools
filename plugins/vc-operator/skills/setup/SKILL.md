@@ -90,8 +90,8 @@ it when the doctor is green.
 
 Skip this when `<clone>/.certificates/rootCA.pem` already exists (check with Glob). The project's preview makes its
 own local certificate and has to install it with the computer's password, which only the operator may type, so the
-operator runs the preview once in the app's terminal. Say: "One step for you, so your browser trusts the local
-preview: open the terminal in this app, type the line below and press Enter. Your computer may ask you to trust a
+operator runs the preview once in the app's terminal. Say: "One step for you, once, so the local preview opens in
+the browser: open the terminal in this app, type the line below and press Enter. Your computer may ask you to trust a
 certificate or for your computer password: please confirm. When you see the word ready, press Ctrl+C and tell me."
 Give them the line with the clone's path spelled out:
 

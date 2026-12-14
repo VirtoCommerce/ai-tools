@@ -20,24 +20,27 @@ and replies on it are in English. No environment address, account or customer na
 ## Staying in sync
 
 Developers may push technical changes to the base branch and to the task's own branch, so their commits are never
-rewritten. In the task worktree, with the base `origin/dev` (a module: `origin/<default branch>`):
+rewritten. In the task worktree, with the base `origin/dev` (a module: `origin/<default branch>`). The task notes
+record whether the branch is on origin yet (write it down after the first push).
 
-- **Before the branch is on origin** (`cd <worktree> && git branch -r --list origin/<branch>` prints nothing):
-  right before the first push, and once when the task resumes in a new session:
+- **Before the branch is on origin:** rebase right before the first push:
   ```
   cd <worktree> && git fetch origin
   cd <worktree> && git rebase origin/dev
   ```
-- **Once the branch is on origin**, never rebase it again and never force-push. Before each push, and once when the
-  task resumes in a new session, fetch and look for a merge commit that is not on origin yet:
+- **Once the branch is on origin**, never rebase it again and never force-push. Sync **once at the start of each
+  change session**: when the task resumes, at each round of phase 8 changes, and before a stacked part's next change
+  ("Parts stacked on each other"). Not before every push. Fetch and look for a merge commit that is not on origin yet:
   ```
   cd <worktree> && git fetch origin
   cd <worktree> && git log --merges --oneline origin/<branch>..HEAD
   ```
   If it prints nothing, `cd <worktree> && git pull --rebase origin <branch>`. If it prints a commit,
   `cd <worktree> && git pull --no-rebase origin <branch>`: a rebase would flatten the merge and replay the merged
-  commits. Push a merge as soon as its conflicts are resolved and the phase 4 checks pass. The base comes in only
-  when the PR reports a conflict: `cd <worktree> && git merge origin/dev`.
+  commits. Then work and push directly. A push the remote rejects means someone pushed in between: repeat these
+  steps (fetch, merge check, the matching pull) and push again. Push a merge as soon as its conflicts are resolved and
+  the phase 4 checks pass. The base comes in only when the PR reports a conflict:
+  `cd <worktree> && git merge origin/dev`.
 - **Conflicts:** resolve them in the code, keeping the developers' changes and fitting the task's change around
   them. A conflict that is a product question (two different behaviours for the user) goes to the operator as in
   SKILL.md phase 3.
@@ -46,7 +49,7 @@ rewritten. In the task worktree, with the base `origin/dev` (a module: `origin/<
 
 A task the operator agreed to split (SKILL.md, "A task in parts") ships as two or three pull requests under one
 ticket, each part built on the one before it, so the reviewer of a later part sees only that part. "Staying in sync"
-holds for every part, with these differences:
+holds for every part, with these differences. This section owns everything about a later part.
 
 - **Part 1** is an ordinary task: its branch starts from `origin/dev`.
 - **A later part** starts as soon as the previous part's pull request is open, without waiting for its review. Its
@@ -58,14 +61,18 @@ holds for every part, with these differences:
   node "<plugin folder>/bin/state.mjs" worktree-add <repo>/.claude/worktrees/<KEY>-<N>
   node "<plugin folder>/bin/state.mjs" branch-add <branch>
   ```
-  then `yarn install --immutable` in it, as in SKILL.md phase 3.
-- **Its base is the previous part's branch**, and it is never rebased, not even before its first push. Before each
-  round of changes and before each push: `cd <worktree> && git fetch origin`; once this part is on origin, take
-  others' pushes to it as "Staying in sync" says; then
-  `cd <worktree> && git merge origin/<previous part's branch>`. That is how review fixes and developers' pushes on
-  the previous part reach this one. When the merge brought anything in and this part is on origin, push it as
-  "Staying in sync" says for a merge commit, before new work. If the previous part's branch is gone from origin, it
-  was merged: "When the previous part is merged" below.
+  then `TRUST_STORES=none yarn install --immutable` in it, as in SKILL.md phase 3. It has its own dev server on its
+  own port.
+- **What it carries over from part 1**, with no new question or search: `.env.local` and the backend choice (the
+  backend is asked once per task), the `.certificates/` folder (copied from the main clone into this part's own
+  worktree, environment.md), the reading of the repository's rules, the precedent search, and the "before": part 1's
+  result approved in phase 5 (a fresh "before" only for pages part 1 did not show).
+- **Its base is the previous part's branch**, and it is never rebased, not even before its first push. Before a round
+  of changes, `cd <worktree> && git fetch origin`; once this part is on origin, take others' pushes to it as "Staying
+  in sync" says. Merge `origin/<previous part's branch>` only after the agent pushed a change to that part, or when
+  this part's PR reports a conflict: `cd <worktree> && git merge origin/<previous part's branch>`. Run the phase 4
+  checks after such a merge only if it had conflicts. When the merge brought anything in and this part is on origin,
+  push it as "Staying in sync" says for a merge commit, before new work.
 - **Comparing with the base.** Wherever the flow compares with `origin/dev` to find the task's own change (the
   "before" look in SKILL.md phase 4, `full.diff` and `base/` in review.md, the description check in "Keeping it
   alive"), a later part compares with `origin/<previous part's branch>`, so it sees only its own part. The
@@ -73,9 +80,9 @@ holds for every part, with these differences:
 - **Its pull request** opens on the previous part's branch ("Open it"), as a Draft. In vc-frontend the lint, build
   and unit-test checks run on a PR into any branch, but the end-to-end tests run only on a PR into `dev`, so a later
   part stays Draft until its PR targets `dev` and those pass.
-- **When the previous part is merged.** GitHub moves this part's pull request onto the base by itself when the merged
-  branch is deleted. Check with `gh pr view <number> --json baseRefName --jq .baseRefName`; if it still names the
-  previous part's branch, `cd <worktree> && gh pr edit <number> --base dev`. Only the next part moves: with three
+- **When the previous part is merged**, the monitor reports a merged event; a branch missing from origin is not taken
+  as merged on its own. GitHub moves this part's pull request onto the base by itself when the merged branch is
+  deleted; if it did not, `cd <worktree> && gh pr edit <number> --base dev`. Only the next part moves: with three
   parts, when part 1 is merged, part 2 moves onto `dev` and part 3 stays on part 2. Then bring the base in:
   `cd <worktree> && git fetch origin`, others' pushes to this part as "Staying in sync" says, then
   `cd <worktree> && git merge origin/dev`.
@@ -96,9 +103,8 @@ cd <worktree> && git push -u origin <branch>
 
 Only the task's own branch. A rejection for missing rights means no write access: stop, tell the operator with the
 metaphor and the developers' message from [asking.md](asking.md) (the `vc-operator:setup` skill has the exact
-message), and wait. Never a fork or another repository. Before every push, "Staying in sync"; never a force push.
-A push rejected because the branch moved means someone pushed in between: repeat "Staying in sync" (with its merge
-check) and push again.
+message), and wait. Never a fork or another repository. Never a force push. A push rejected because the branch moved:
+"Staying in sync".
 
 ## The PR body
 
@@ -197,8 +203,8 @@ append their own blocks. A body prepared from an earlier draft silently reverts 
 
 1. Read the live body immediately before writing: `gh pr view <number> --json body --jq .body`.
 2. Change only your own lines in that text; keep every other writer's block and CI's Artifact URL line as they are.
-3. Write it to a file and post it with `gh pr edit <number> --body-file <file>`.
-4. Read it back with the same `gh pr view` and check that your change landed and nothing else moved.
+3. Write it to a file and post it with `gh pr edit <number> --body-file <file>`. Trust the command's exit status; no
+   read-back.
 
 ## Screenshots
 
@@ -217,14 +223,14 @@ Your browser-pane screenshots come back to you as images, not files, so you cann
 Tell the operator in one line that the pull request is open and waiting for a developer's review, with its link.
 Then, one question at a time:
 
-1. **Watching the PR.** Ask: "Shall I keep watching the pull request and handle the checks and the reviewers' comments
-   for you?" (recommended: yes). On yes: read the session's PR status (`get_status` of the app's PR tools); if the PR
-   is not bound to this session, bind it by its URL (`bind_pr`); then turn on Auto-fix for it (`set_monitor` with
-   `auto_fix` and `address_comments` on, and the PR's URL). The app may ask the operator to approve: say so first in
-   one sentence. If the status carries a `policy`, or `bind_pr` refuses because this session does not run in the
-   pull request's repository folder (a module's pull request, or a session started elsewhere), Auto-fix is not
-   available: tell the operator to come back to this conversation and say "check the pull request" when they want an
-   update, and handle it then. In a split task, asked once at the first part; on yes, each later part's PR is bound
+1. **Watching the PR.** When the PR's repository is not the session's working folder (a module's pull request, or a
+   session started elsewhere), skip the question, `get_status` and `bind_pr`, and say one line: "Say 'check the pull
+   request' for an update", then handle it when they do. Otherwise ask: "Shall I keep watching the pull request and
+   handle the checks and the reviewers' comments for you?" (recommended: yes). On yes: read the session's PR status
+   (`get_status` of the app's PR tools); if the PR is not bound to this session, bind it by its URL (`bind_pr`); then
+   turn on Auto-fix for it (`set_monitor` with `auto_fix` and `address_comments` on, and the PR's URL). The app may
+   ask the operator to approve: say so first in one sentence. If the status carries a `policy`, Auto-fix is not
+   available: say the same line. In a split task, asked once at the first part; on yes, each later part's PR is bound
    and gets Auto-fix as it opens, without asking again.
 2. **The ticket.** Only when the ticket is the operator's (intake.md): ask "Move the ticket to In Review?" (recommend
    yes when they said the result is right). Move it on a yes, by the transition that leads to In Review. Ask again
@@ -236,10 +242,13 @@ Then, one question at a time:
 Each event the PR monitoring brings back (CI failure, merge conflict, review comment) is yours.
 
 - **CI failure:** read the failing check's log (`gh pr checks <number>`, then `gh run view <run id> --log-failed`),
-  fix the cause in the worktree, re-run the phase 4 checks, commit, push. A failure unrelated to the change (a flaky
+  fix the cause in the worktree, run lint, the failing check and the tests of the touched files (CI runs the rest),
+  commit, push. A failure unrelated to the change (a flaky
   job, a broken `dev`) is not fixed in this PR: say so in a PR comment and to the operator in one sentence.
-- **Merge conflict:** bring the base in by merge ("Staying in sync"), resolve, re-run the checks, commit, push.
-- **Review comment:** fix what the reviewer asks the way the repository does it, re-run the checks, commit, push, and
+- **Merge conflict:** bring the base in by merge ("Staying in sync"), resolve, re-run the phase 4 checks, commit,
+  push.
+- **Review comment:** fix what the reviewer asks the way the repository does it, run lint and the tests of the touched
+  files, commit, push, and
   reply on the PR as a developer would: short, what changed and in which commit, or why not, with the reason from
   the code or the rules. Write the reply to a file and post it with
   `gh pr comment <number> --body-file <file>`, quoting the comment it answers. A finding you disagree with gets a

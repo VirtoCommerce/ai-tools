@@ -106,7 +106,7 @@ environment); anything the plugin installs or caches goes under `${CLAUDE_PLUGIN
 
 The operator sees each phase as one plain-language step in the desktop app's task list.
 
-**0 · Ready the machine** (first run, or when a check fails). Verify and, where missing, install: git, Node 22,
+**0 · Ready the machine** (first run, or when a check fails; it runs once the repository is decided, and a module task runs only the module doctor). Verify and, where missing, install: git, Node 22,
 corepack/Yarn 4, GitHub CLI and its sign-in, mkcert, a clone of the target repo (default location chosen by the
 plugin, e.g. `~/vc/vc-frontend`), `yarn install`; for a backend task the .NET SDK the module targets and the
 `review-pr-virto` skill (§2d). The backend is not part of setup — see "Choosing the backend" below. Installs that need the operator (an OS installer, `gh auth login`) are explained as clicks, one at a
@@ -162,12 +162,12 @@ agent asks whether to switch it back, and does so on a yes. It changes nothing e
 
 **5 · Show.** Run the dev server, open the result in the browser pane, take before/after screenshots (the before is
 the dev server at `origin/dev`). For visual
-changes, also the checks `implement` asks for (another preset, dark mode, every design). The operator says "yes"
+changes that touch a style line, also the checks `implement` asks for (another preset, dark mode, every design); the visual check runs first and its findings are fixed before the operator is asked. The operator says "yes"
 or what to change; changes loop back to phase 4. For a staged feature this happens after every stage.
 
 **6 · Review.** Independent review by lenses (§2a), then refutation; surviving findings are fixed by the builder (lint
 and the unit tests of touched files between rounds), and the review repeats on what changed until nothing of `medium`
-or `high` survives. A simplification pass follows, then the full checks once. The operator sees only "проверка кода —
+or `high` survives. A simplification pass follows, then the full checks once, only if review or the pass changed code. The operator sees only "проверка кода —
 исправлено N замечаний".
 
 **7 · Open the PR.** Conventional commit(s), push the branch to origin (write access to the repo is a basic

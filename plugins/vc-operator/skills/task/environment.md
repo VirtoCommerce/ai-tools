@@ -5,6 +5,9 @@ plugin, and none ever goes into a commit, a branch name, a PR or a Jira ticket: 
 
 ## Choosing the backend (once per task, before the first run)
 
+Asked once per task: a later part of a task in parts reuses the first part's choice and `.env.local`
+(pull-request.md, "Parts stacked on each other").
+
 `<plugin folder>` below is the plugin's folder, spelled out exactly as SKILL.md's commands show it.
 
 1. Read what the operator used before:
@@ -40,9 +43,12 @@ clone, by the operator (the `vc-operator:setup` skill, "Local preview certificat
   first.
 - Copy the whole folder (authority and certificate together, never one file alone) into the worktree before its
   first run: `cp -R <repo>/.certificates <repo>/.claude/worktrees/<KEY>/.certificates`.
-- Start everything that runs the dev tooling in the worktree (the dev server, unit tests, Storybook) with
-  `TRUST_STORES=none` in front. The authority is already trusted, so this only skips the re-install that would wait
-  for a password. It is the repository's own practice for worktrees, not a workaround.
+- **Every `yarn` command in a task worktree** (install, scripts such as `check-locales`, unit tests, the dev server,
+  Storybook) starts with `TRUST_STORES=none`, from the first call. The authority is already trusted, so this only
+  skips the re-install that would wait for a password; without it a script can fail on the certificate tool. It is
+  the repository's own practice for worktrees, not a workaround.
+- If you have to mention this to the operator, say only: "a one-time step so the local preview opens in the
+  browser". No word about certificates, secure connections or trust.
 
 ## Dev server, one per worktree
 
