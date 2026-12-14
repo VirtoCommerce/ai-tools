@@ -14,6 +14,7 @@
  *   - repos:       the discovered client/platform repo map
  *   - perf:        vc-perf's block (written through profile-set.mjs by /perf-init)
  *   - test:        vc-test's block (written through profile-set.mjs by /vc-test:init)
+ *   - loadtest:    vc-loadtest's block (written through profile-set.mjs by /loadtest-init)
  *
  * vc-init is the ONLY writer (VCST-6402): `/project-init` (gen-profile.mjs, reconcile-profile.mjs)
  * and profile-set.mjs, which /qa-bug and /perf-init call instead of editing the file. vc-fix and
@@ -38,6 +39,7 @@
  *   login. "" ⇒ the axis does not apply to this deployment (e.g. `ado` on Jira + GitHub).
  * @property {Record<string, any>} perf  vc-perf's block — an open map, kept wholesale by reconcile
  * @property {Record<string, any>} test  vc-test's block — an open map, kept wholesale by reconcile
+ * @property {Record<string, any>} loadtest  vc-loadtest's block — an open map, kept wholesale by reconcile
  * @property {{host:string|null, secrets:"host"|"vc-secrets", servers:Record<string,string|string[]>, stand:{writable:boolean, envs:string[]|null}, websiteAuth:""|"host-secrets"|"manual-operator", envs:Record<string,string>, codeAccess:""|"none"|"read"|"write"}} governance
  *   a host-governed project (schema 3): see the PROFILE_DEFAULTS comment
  * @property {"platform"|"client"} projectType
@@ -284,6 +286,18 @@ export const PROFILE_DEFAULTS = {
   // `perf`: `/vc-test:init` writes it through profile-set.mjs `--merge test=<json>`.
   test: {},
 
+  // loadtest — vc-loadtest's block: the harness repository ({ host, url, name }), the stand (url, admin login, name),
+  // the optional Jira site/project/e-mail for the report, the test-mode baseRef. An OPEN MAP, like `perf`:
+  // `/loadtest-init` writes it through profile-set.mjs `--merge loadtest=<json>`. No security pin lives here
+  // (repository, workflows, stand host): those are args of the vc-secrets task declarations.
+  loadtest: {},
+
+  // onboarding — has /project-init run in full? `complete: false` marks a SHORT profile another plugin's init
+  // asked vc-init for (skills/project-init/profile-minimal.mjs; `by` names that plugin, e.g. "loadtest"): only
+  // the code host, its auth axis and that plugin's block are real, everything else is a default. Every consumer
+  // but `by` stops on it ("run /project-init to complete it"); the full /project-init writes `complete: true`.
+  onboarding: { complete: true, by: "" },
+
   // governance — a HOST-GOVERNED project (VCST-6402 step 8): the client runs its own governance
   // plugin (rules, approved MCP servers, its own secret wrapper) and our plugins are a guest.
   //   host:    the host plugin's id, `<plugin>@<marketplace>` (found by vc-init lib/governance.mjs) | null (= not governed)
@@ -327,9 +341,11 @@ export function deepMerge(base, override) {
  * caller with the one instruction that fixes it.
  */
 export class ProfileMissingError extends Error {
-  constructor(path) {
-    super(`No deployment profile at ${path} — run /project-init (the vc-init plugin) in this project first. ` +
-      "vc-fix no longer falls back to the native-platform / Jira / GitHub defaults.");
+  constructor(path, shortFor = null) {
+    super(shortFor
+      ? `The deployment profile at ${path} is a short one, set up for ${shortFor} only (onboarding.complete false) — run /project-init (the vc-init plugin) in this project to complete it. vc-fix does not run on its defaults.`
+      : `No deployment profile at ${path} — run /project-init (the vc-init plugin) in this project first. ` +
+        "vc-fix no longer falls back to the native-platform / Jira / GitHub defaults.");
     this.name = "ProfileMissing";
     this.code = "VC_PROFILE_MISSING";
     this.path = path;
@@ -405,6 +421,11 @@ export function loadProjectProfile(repoRoot = process.cwd(), { optional = false,
     throw new ProfileVersionError(path, typeof version === "number" && version > PROFILE_SCHEMA_VERSION
       ? `schemaVersion ${version} was written by a newer vc-init than this vc-fix understands (up to ${PROFILE_SCHEMA_VERSION}). Update vc-fix.`
       : `schemaVersion ${JSON.stringify(version)} is not one this vc-fix understands (${SUPPORTED_SCHEMA_VERSIONS.join(", ")}). Run /project-init --check.`);
+  }
+  // A short profile (vc-init profile-minimal.mjs): only its plugin's block is real — the same as no profile here.
+  if (raw.onboarding?.complete === false) {
+    if (optional) return null;
+    throw new ProfileMissingError(path, String(raw.onboarding.by || "another plugin"));
   }
   const profile = deepMerge(PROFILE_DEFAULTS, raw);
   _cache.set(path, profile);

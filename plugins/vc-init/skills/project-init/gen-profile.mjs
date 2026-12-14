@@ -205,6 +205,7 @@ async function main() {
     base = { ...PROFILE_DEFAULTS };
     if (existing.perf && typeof existing.perf === "object") base.perf = existing.perf;
     if (existing.test && typeof existing.test === "object") base.test = existing.test; // vc-test's, like perf
+    if (existing.loadtest && typeof existing.loadtest === "object") base.loadtest = existing.loadtest; // vc-loadtest's, like perf
     if (existing.governance && typeof existing.governance === "object") base = deepMerge(base, { governance: existing.governance });
   }
   if (args.governance !== undefined && args.governance !== "none" && !resolveHostId(args.governance)) {
@@ -496,6 +497,9 @@ async function main() {
     profile = declared.profile;
     for (const l of declared.lines) console.log(`[gen-profile] ${l}`);
   }
+
+  // The full interview ran: a short profile (profile-minimal.mjs, onboarding.complete false) is complete now.
+  profile.onboarding = { complete: true, by: "" };
 
   const withMeta = {
     _meta: {
