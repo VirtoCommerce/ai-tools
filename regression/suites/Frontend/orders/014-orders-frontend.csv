@@ -316,7 +316,7 @@ Buyer logged in as {{USER_EMAIL}}; order placed via CHK-022 or any New order exi
 [DOM] confirmation dialog shown
 [DOM] reason field present
 [STATE] order status = cancelled value after confirmation
-[STATE] order shows cancelled in orders list",[API] cancelOrder mutation response errors[] is empty; [CONSOLE] no errors; [NETWORK] 2xx on cancel endpoint,'Cancel Order' button absent when buyer-cancel feature is enabled; reason field missing; status not updated after confirmation,none — cancellation is final,Coverage Gap Analysis,Draft
+[STATE] order shows cancelled in orders list",[API] cancelOrder mutation response errors[] is empty; [CONSOLE] no errors; [NETWORK] 2xx on cancel endpoint,'Cancel Order' button absent when buyer-cancel feature is enabled; reason field missing; status not updated after confirmation,none — cancellation is final,"Coverage Gap Analysis | Deprecated 2026-12-09: premise contradicted - the storefront offers a buyer no Cancel order action and no setting enables one (vc-frontend 2.64.0 order-details.vue: Print order, Reorder all, Pay now only; no cancelOrder or changeOrderStatus call; STORE_CONFIG_BUYER_CANCEL does not exist; StorefrontUserGuide Orders lists no cancel; KB-795F2020; live vcst 2026-12-09, theme 2.64.0-alpha.2728). An order is cancelled only in the back office; replaced by ORD-106 (admin cancel shown to the buyer)",Deprecated
 ORD-012,Order Cancellation - Cancel Button Absent on Completed Order,Orders > Cancellation,High,BL-ORD-002,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 @td(SHIPPED_ORDER.number) env var set; buyer logged in as {{USER_EMAIL}}",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};completed_order=@td(COMPLETED_ORDER.number),"[NAV] Navigate to /account/orders
 [ACT] click on an order with status 'Completed'
@@ -961,3 +961,46 @@ Buyer logged in as {{USER_EMAIL}}; mobile viewport (375px width); account has or
 [DOM] that accessible name names the filters control: it is the desktop button's label 'Filters' or a label containing it (not an exact match) {OBSERVED} (the desktop control is named 'Filters')
 [DOM] the search icon button next to the 'Search orders' input at 375px exposes a non-empty accessible name (the pattern the filter button must follow) {OBSERVED}",[CONSOLE] no JS errors on the orders page at mobile viewport,"the filter icon button appears as an unnamed button in the accessibility snapshot at 375px; screen-reader users get an unlabelled control
 axe-core 'button-name' violation reported for the orders toolbar at 375px",none,"Catches: VCST-6482 (real a11y defect, KB-BC61FC6B: vc-frontend orders-mobile-filters.vue L2-6 passes no aria-label to VcButton; the case must keep failing until it is fixed); split from ORD-027 (VCST-6042, run REG-2026-10-15-W3); source vc-frontend@2.59.0 orders-mobile-filters.vue, orders.vue | Archetype:PARITY | Technique:EG",Draft
+ORD-106,Order cancelled in the back office — the buyer's order page shows it Cancelled with the administrator's reason,Orders > Cancellation,Medium,BL-ORD-009,,"Buyer {{USER_EMAIL}} (default B2B buyer). A per-run order is needed: it is placed in the run, then cancelled through the Platform API with the cancelled flag, the status and a reason, as the Admin order Cancel does (the storefront offers a buyer no Cancel order action: KB-795F2020, live vcst 2026-12-09). Setting only the status is not a cancellation, so the helper sets isCancelled and cancelReason too and reads the order back. The reason is a unique per-run string (REASON = 'AGENT-TEST ORD-106 ' + the run handle), so the text on the page can only have come from this cancellation.",buyer={{USER_EMAIL}},"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:USER]
+[PRE:RESET_CART]
+--- SCREEN: place an order ---
+[NAV] {{FRONT_URL}}/
+[ACT] open the first buyable in-stock product of the catalog listing (discovered at run time)
+[WAIT] the product page is rendered
+[ACT] press 'Add to Cart'
+[WAIT] the cart shows the product
+[ACT] open the cart
+[WAIT] the cart page is rendered
+[ACT] press 'Go to checkout'
+[WAIT] the checkout page is rendered
+[ACT] complete every checkout step with the first payment method that needs no card entry
+[WAIT] the order confirmation page is rendered
+[KEY] record the order number (ORDER_NO)
+--- SCREEN: order details before the cancellation ---
+[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the orders list is rendered
+[ACT] open the row of ORDER_NO
+[WAIT] the order details page is rendered
+[KEY] record the order id from the page URL /account/orders/{id} (ORDER_ID)
+[KEY] record the status label (STATUS_BEFORE), whether any alert holding a cancel reason is shown (ALERT_BEFORE) and the action buttons (ACTIONS_BEFORE)
+--- SCREEN: cancel the order as an administrator ---
+[SETUP] with the Platform API cancel ORDER_ID the way the Admin Cancel does: TEST_ENV={{TEST_ENV}} node scripts/seed-data/orders/set-order-status.mjs <ORDER_ID> Cancelled --cancel '<REASON>' (admin credentials from the env loader); it reads the order back and fails unless status is Cancelled and isCancelled is true
+--- SCREEN: order details after the cancellation ---
+[NAV] {{FRONT_URL}}/account/orders/<ORDER_ID>
+[WAIT] the order details page is rendered
+[KEY] record the status label (STATUS_AFTER), the text of the alert holding the cancel reason (ALERT_AFTER) and the action buttons (ACTIONS_AFTER)
+--- SCREEN: orders list after the cancellation ---
+[NAV] {{FRONT_URL}}/account/orders
+[WAIT] the orders list is rendered
+[KEY] record the status label of the row of ORDER_NO (LIST_STATUS)","[STATE] STATUS_BEFORE is not the Cancelled label and ALERT_BEFORE is false: the control, so the alert and the label below can only come from the cancellation {DOC}
+[REL] ALERT_AFTER contains REASON verbatim: the alert shows the reason the administrator gave, not a generic text and not another order's reason {DOC}
+[REL] STATUS_AFTER equals the label the orderStatuses dictionary gives for Cancelled in the page's language, not the raw system value {BL}
+[STATE] ACTIONS_AFTER holds no 'Pay now': a cancelled order cannot be paid {DOC}
+[REL] LIST_STATUS == STATUS_AFTER: the orders list and the details page agree on the status {HYPOTHESIS}","[API] the helper's read-back of ORDER_ID returns status Cancelled, isCancelled true and cancelReason == REASON
+[CONSOLE] no TypeError or JS error on the order pages
+[NETWORK] no 4xx/5xx on /graphql","the details page still shows the old status after the cancellation
+no alert or an empty alert on the cancelled order
+the alert shows a reason other than REASON
+'Pay now' still offered on the cancelled order
+Spinner visible >10s, console TypeError, 4xx/5xx on /graphql","none - orders cannot be deleted from the storefront; the cancelled per-run order stays in the buyer's history, and an extra cancelled order changes no figure another case reads as an absolute value","story: StorefrontUserGuide Orders - a buyer views an order's details and status · Archetype:LIFECYCLE · Technique:FLOW · Catches: a cancelled order shown to the buyer as still open or payable, or without the reason the administrator gave · {DOC} source: KB-795F2020 (order-details.vue renders cancelReason only when the order is Cancelled) and vc-frontend 2.64.0 order-details.vue (Pay now shown only for New or Payment required) · Replaces ORD-011, ORD-044, ORD-046, ORD-047 (deprecated 2026-12-09: the storefront has no buyer cancel) · Fail-proof pending",Draft

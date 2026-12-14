@@ -67,31 +67,29 @@
 [NETWORK] POST /connect/token returns HTTP 200 on re-login
 [CONSOLE] no TypeError or JS errors
 [NETWORK] no 4xx/5xx on /graphql after re-auth","Cart empty after re-authentication; checkout sections missing on /cart after re-login; 4xx/5xx on cart query after re-auth; /cart still shows the authenticated header after the session is cleared; console TypeError","Remove @td(BUYABLE_PRICED_PRODUCT.sku) from the cart after the test","E2E-AUTH-001 | Behavior:auth.session.establish.expiry | DataProfile:profile.auth.session-expiry | 2026-11-26 (Sprint 26-23 W1 triage): after session loss /cart is anonymous with no redirect to /sign-in on a guest-checkout store; added the post-re-login cart check on /cart; the /product/{{TEST_SKU}} NAV replaced by a header-search step (KB-A5347A19); passed in REG-2026-11-26-1100-W1R on a simple product, add via the quantity stepper","Automated"
-"AUTH-049","Concurrent Sessions - Both Active Independently","Session > Concurrent","High","BL-AUTH-003","ECL-4.2","Valid user account; two browser contexts available","email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}}","[NAV] In Browser A: Navigate to {{FRONT_URL}}/sign-in
+"AUTH-049","Concurrent Sessions - Both Active Independently","Session > Concurrent","High","BL-AUTH-003","ECL-4.2","Valid user account. Browser A is the storefront UI session (the one Playwright lane, one browser context); Browser B is a second PLATFORM PASSWORD GRANT of the same user with storeId (an independent session with its own refresh token), not a second browser context. The check that Browser A's own token no longer resolves the user needs persistent token validation active on the stand (off: that one assertion is BLOCKED, not FAIL; KB-7564A9BF)",email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}};back_url={{BACK_URL}};store_id={{STORE_ID}},"[NAV] In Browser A: Navigate to {{FRONT_URL}}/sign-in
 [ACT] Fill 'Email': {{USER_EMAIL}}
 [ACT] Fill 'Password': {{USER_PASSWORD}}
 [ACT] Click 'Sign In'
 [WAIT] Wait for redirect to account or home page
 [ASSERT] User authenticated in Browser A
-[NAV] In Browser B: Navigate to {{FRONT_URL}}/sign-in
-[ACT] Fill 'Email': {{USER_EMAIL}}
-[ACT] Fill 'Password': {{USER_PASSWORD}}
-[ACT] Click 'Sign In'
-[WAIT] Wait for redirect to account or home page
-[ASSERT] User authenticated in Browser B
+[ACT] In Browser A: capture A_ACCESS_TOKEN from the /connect/token response of this sign-in (network tab)
+[HTTP] Browser B: POST {{BACK_URL}}/connect/token (password grant for {{USER_EMAIL}} with {{USER_PASSWORD}}, storeId={{STORE_ID}}, scope offline_access) gives B_ACCESS_TOKEN and B_REFRESH_TOKEN
+[ASSERT] Browser B's grant answers HTTP 200 and B_ACCESS_TOKEN resolves me as the same user on {{BACK_URL}}/graphql ({ me { userName } })
 [NAV] In Browser A: Navigate to {{FRONT_URL}}/account
 [WAIT] Wait for account page to load
-[ASSERT] Browser A still authenticated
+[ASSERT] Browser A still authenticated (B's grant did not end A)
 [ACT] In Browser A: click account menu avatar (data-test-id=""account-button"") in the bottom header to open account-menu popup, then click Logout inside popup (BL-AUTH-007; data-test-id=""sign-out-button"")
 [WAIT] Wait for logout to complete and redirect
-[NAV] In Browser B: Navigate to {{FRONT_URL}}/account
-[WAIT] Wait for account page to load","[STATE] Both Browser A and Browser B are authenticated simultaneously
-[STATE] Browser A session is independent of Browser B
-[STATE] After logout in Browser A user is redirected to login/home
-[STATE] Browser B remains authenticated after Browser A logs out
-[NAV] Browser B can still access /account after Browser A logout","[NETWORK] POST /connect/token returns HTTP 200 in both browsers
-[CONSOLE] no TypeError or JS errors in either browser
-[NETWORK] Browser B GET /account returns HTTP 200 after Browser A logout","Login in Browser B invalidates Browser A session; Browser B loses session after Browser A logout; 4xx on account page in either browser; console TypeError","Logout from both browser contexts after test",E2E-AUTH-007 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),"Semi-Automated"
+[ASSERT] Browser A shows the signed-out state (login or home page)
+[HTTP] Browser B: POST {{BACK_URL}}/graphql with B_ACCESS_TOKEN and { me { userName } }
+[HTTP] Browser B: POST {{BACK_URL}}/connect/token grant_type=refresh_token with B_REFRESH_TOKEN
+[HTTP] Browser A's token: POST {{FRONT_URL}}/graphql with A_ACCESS_TOKEN and { me { userName } }","[STATE] Both sessions are authenticated at the same time: Browser A (storefront UI sign-in) and Browser B (its own password grant of the same user), each with its own token {OBSERVED} (vcst, 2026-12-09; KB-7564A9BF)
+[STATE] Browser A session is independent of Browser B: B's grant does not end A, A is still authenticated on /account afterwards {DOC} (Manage Active Sessions: the Security module lists and terminates a user's sessions one by one)
+[STATE] After Browser A logs out (POST /revoke/token 200, session-scoped) Browser B's access token still resolves the same user, not 'Anonymous', on {{BACK_URL}}/graphql and B's refresh grant still answers 200: signing out one session does not end the user's other sessions {OBSERVED} (vcst, 2026-12-09; KB-10CA57B4, KB-7564A9BF)
+[STATE] Browser A's own token no longer resolves the user after its logout (me.userName 'Anonymous' on {{FRONT_URL}}/graphql) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)","[NETWORK] POST /connect/token returns HTTP 200 for both sessions (the storefront sign-in and B's password grant) {OBSERVED} (vcst, 2026-12-09; KB-7564A9BF)
+[CONSOLE] no TypeError or JS errors in Browser A
+[NETWORK] Browser B's POST /graphql after Browser A's logout returns HTTP 200 {OBSERVED} (vcst, 2026-12-09; KB-10CA57B4)",B's grant ends Browser A's session (A not authenticated on /account after B's grant); Browser B loses its session after Browser A logs out (B's token resolves Anonymous or B's refresh grant fails); 4xx on the account page in Browser A before logout; console TypeError,Revoke Browser B's session (POST {{BACK_URL}}/revoke/token with B_REFRESH_TOKEN); sign out Browser A if still signed in,"E2E-AUTH-007 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: Sprint 26-24 W0/W1 triage (2026-12-09): AUTH-049: the lane has one browser context, so Browser B is a second platform password grant with storeId instead of a second context; observations KB-10CA57B4, KB-7564A9BF","Semi-Automated"
 "AUTH-050","Remember Me - Session Persistence Across Browser Restart","Session > Persistence","High","BL-AUTH-003","ECL-4.2","Login page accessible; 'Remember me' checkbox present on login form","email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ASSERT] 'Remember me' checkbox visible on login form
 [ACT] Fill 'Email': {{USER_EMAIL}}
@@ -122,7 +120,8 @@
 [NAV] User is redirected to login page from /account
 [STATE] Session-only cookies are cleared on browser close","[NETWORK] GET /account returns 302 redirect to login
 [CONSOLE] no TypeError or JS errors","User remains authenticated without Remember Me after browser restart; session cookie persists as permanent cookie; console TypeError","none",E2E-AUTH-006 | Behavior:auth.session.establish.remember-me | DataProfile:profile.auth.session-remember-me,"Semi-Automated"
-"AUTH-057","Token Replay After Logout - API Rejection","Session > Token Security","High","BL-AUTH-003","ECL-4.3","Valid user account; ability to capture network requests","email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}};back_url={{BACK_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
+"AUTH-057","Token Replay After Logout - API Rejection","Session > Token Security","High","BL-AUTH-003","ECL-4.3","Valid user account; ability to capture network requests
+Persistent token validation is active on the stand (Authorization__EnablePersistentStorageTokenValidation, a deploy-config property: it is not a registered platform setting, so it is known from the deploy config, the operator, or a behavioural probe: a separately minted session of the same user is terminated through the platform session API and its token replayed on {{FRONT_URL}}/graphql). With it off an issued access token keeps working until expires_in, so the post-logout replay cannot discriminate: record BLOCKED (condition not met), never FAIL (KB-7564A9BF)","email={{USER_EMAIL}};password={{USER_PASSWORD}};front_url={{FRONT_URL}};back_url={{BACK_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form is shown (the Password field is visible)
 [ACT] Fill 'Email': {{USER_EMAIL}}
@@ -131,19 +130,22 @@
 [WAIT] Wait for successful login
 [ACT] Capture the access_token from /connect/token response in network tab
 [ASSERT] access_token captured successfully
+[ACT] Execute fetch request to {{FRONT_URL}}/graphql (the host that issued the token) with the captured token in the Authorization header, query: { me { userName } } (pre-logout control)
+[ASSERT] HTTP 200 and me.userName is the signed-in user, not 'Anonymous' (the control that makes the post-logout 'Anonymous' meaningful)
 [ACT] Click account menu avatar (data-test-id=""account-button"") in the bottom header to open account-menu popup (BL-AUTH-007 — no /sign-out page)
 [WAIT] the account menu popup is open
 [ACT] Click Logout button inside popup (data-test-id=""sign-out-button"")
 [WAIT] Wait for logout to complete
 [ASSERT] User is redirected to login or home page
-[ACT] Execute fetch request to {{BACK_URL}}/graphql with captured token in Authorization header
-[WAIT] Wait for API response","[STATE] Logout completes and user session is terminated
-[STATE] API call with old token returns 401 Unauthorized
-[STATE] Old token cannot access protected resources after logout
-[STATE] Token revocation is immediate (not delayed)","[NETWORK] POST /revoke/token called during logout returns HTTP 200
-[NETWORK] API call with revoked token returns HTTP 401
-[API] GraphQL response with old token returns authentication error
-[CONSOLE] no TypeError or JS errors","Old token still accepted after logout (token not revoked); API returns 200 with old token; logout does not call revocation endpoint; console TypeError","none",Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),"Semi-Automated"
+[ACT] Execute fetch request to {{FRONT_URL}}/graphql (the issuing host, never {{BACK_URL}}) with the captured token in the Authorization header, query: { me { userName } }
+[ACT] Execute fetch request to {{FRONT_URL}}/graphql with the same token, query: { orders(first: 1) { totalCount } }
+[WAIT] Wait for API response","[STATE] Logout completes and the user session is terminated: the account-menu Logout fires POST /revoke/token and it answers 200 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATE] pre-logout control: the captured token replayed on {{FRONT_URL}}/graphql answers HTTP 200 with me.userName = the signed-in user {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATE] after logout the same token replayed on {{FRONT_URL}}/graphql answers HTTP 200 with me.userName 'Anonymous': the revoked token no longer resolves the buyer {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATE] after logout the same token on Query.orders returns errors[] with code Unauthorized ('Anonymous access denied or access token has expired or is invalid.') and no order data {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATE] Token revocation is immediate (not delayed): the replay is made straight after Logout with no wait {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)","[NETWORK] POST /revoke/token called during logout returns HTTP 200 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[API] post-logout replay: HTTP 200, me.userName 'Anonymous', Query.orders errors[] code Unauthorized; xAPI signals a revoked token inside HTTP 200, never HTTP 401 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[CONSOLE] no TypeError or JS errors","Old token still resolves the buyer after logout (me.userName is the user, or Query.orders returns the buyer's orders): token not revoked; the pre-logout control already answers Anonymous (token or host wrong: replay on the issuing host); logout does not call the revocation endpoint; console TypeError","none","Behavior:auth.session.signout.token-revoked | DataProfile:profile.auth.signout-token-revoked | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: Sprint 26-24 W0/W1 triage (2026-12-09): AUTH-057: replay moved from BACK_URL to the issuing host FRONT_URL (a BACK_URL replay answered Anonymous even before logout, so it could never discriminate); the HTTP 401 expectation replaced - xAPI answers a revoked token with HTTP 200 as Anonymous (KB-10CA57B4)","Semi-Automated"
 "AUTH-058","RBAC - Customer Cannot Access Admin API","Authorization > RBAC","High","BL-AUTH-005","ECL-4.3","Valid customer (non-admin) account; backend URL accessible","email={{USER_EMAIL}};password={{USER_PASSWORD}};back_url={{BACK_URL}};front_url={{FRONT_URL}}","[NAV] Navigate to {{FRONT_URL}}/sign-in
 [ACT] If the one-time-code form is shown (the store has OTP sign-in on), click 'Sign in with a password instead' (data-test-id=""otp-email-switch-to-password-link"")
 [WAIT] the password form is shown (the Password field is visible)
@@ -223,25 +225,28 @@
 [BODY] errors[] absent or empty in GraphQL response","[API] Token successfully authorizes xAPI query
 [NETWORK] No 4xx/5xx on either request
 [CONSOLE] No server errors","POST /connect/token returns non-200; access_token absent; POST /graphql returns 401 for valid active token; me query returns null or errors[]","none",VCST-4576 | Behavior:auth.session.establish.token-validation,"Draft"
-"AUTH-063","Persistent Token Validation — Revoked Token Returns 401 on xAPI","Session > Token Validation > State: Revoked","Critical","BL-AUTH-005, BL-AUTH-006","ECL-3.1, ECL-4.3","[PRE:CLEAR_SESSION]
-- Authorization__EnablePersistentStorageTokenValidation=true configured
+"AUTH-063","Persistent Token Validation — Revoked Token Resolves Anonymous on xAPI (HTTP 200, no buyer data)","Session > Token Validation > State: Revoked","Critical","BL-AUTH-005, BL-AUTH-006","ECL-3.1, ECL-4.3","[PRE:CLEAR_SESSION]
+- Authorization__EnablePersistentStorageTokenValidation=true configured (off = the token works until expires_in: BLOCKED, condition not met, not FAIL; KB-7564A9BF)
 - BACK_URL and STORE_ID accessible
-- TECHFLOW_BUYER account available (separate from agent pool active sessions)","back_url={{BACK_URL}};email=@td(TECHFLOW_BUYER.email);password=@td(TECHFLOW_BUYER.password)","[HTTP] POST {{BACK_URL}}/connect/token for @td(TECHFLOW_BUYER.email) — obtain Token-A
+- TECHFLOW_BUYER account available (separate from agent pool active sessions)",back_url={{BACK_URL}};email=@td(TECHFLOW_BUYER.email);password=@td(TECHFLOW_BUYER.password);store_id={{STORE_ID}},"[HTTP] POST {{BACK_URL}}/connect/token (password grant, scope offline_access, storeId={{STORE_ID}}) for @td(TECHFLOW_BUYER.email) — obtain Token-A
 [WAIT] Receive Token-A access_token + refresh_token
-[HTTP] POST {{BACK_URL}}/connect/token for same user — obtain Token-B (distinct authorization entry)
+[HTTP] POST {{BACK_URL}}/connect/token (same grant) for same user — obtain Token-B (distinct authorization entry)
 [WAIT] Receive Token-B
 [HTTP] POST {{BACK_URL}}/revoke/token token=<Token-A refresh_token> token_type_hint=refresh_token Authorization: Bearer <Token-A access_token>
 [WAIT] Revocation returns HTTP 200
-[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-A access_token> body: {""query"": ""{ me { id } }""}
-[WAIT] Response (expect HTTP 401)
-[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id } }""}
-[WAIT] Response (expect HTTP 200 — Token-B unaffected)","[STATUS] POST /revoke/token returns HTTP 200
-[STATUS] POST /graphql with revoked Token-A returns HTTP 401 — NOT 200 (persistent validation enforced)
-[BODY] 401 response does not contain user data
-[STATUS] POST /graphql with active Token-B returns HTTP 200
-[BODY] Token-B response data.me.id is non-null","[API] Token-A rejected on xAPI immediately after revocation (no request-level cache when EnablePersistentStorageTokenValidation=true)
-[API] Token-B unaffected — scoped revocation
-[NETWORK] No 5xx on any request","Token-A still returns 200 on xAPI after revocation (persistent validation not active — VCST-4576 regression); Token-B also rejected after Token-A revocation (over-broad); 500 on revocation endpoint","none — Token-A already revoked; Token-B cleanup on next session","VCST-4576; Synced: VCST-5281 (2026-08-04) — endpoint corrected: /connect/revocation does not exist on this platform (404, probed alongside /connect/revoke and /connect/token/revoke); the working revocation path is /revoke/token, already used by AUTH-024 and AUTH-057 in this same suite. The wrong literal is what caused prior runs to re-file the 404 as a security P1 | Behavior:auth.session.establish.token-validation","Draft"
+[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-A access_token> body: {""query"": ""{ me { id userName } }""}
+[WAIT] Response (expect HTTP 200 with me.userName 'Anonymous' — the revoked token no longer resolves the buyer)
+[HTTP] POST {{BACK_URL}}/graphql Authorization: Bearer <Token-B access_token> body: {""query"": ""{ me { id userName } }""}
+[WAIT] Response (expect HTTP 200 with me resolved as the buyer — Token-B unaffected)
+[HTTP] POST {{BACK_URL}}/connect/token grant_type=refresh_token with Token-A's revoked refresh_token
+[WAIT] Response (expect HTTP 400 invalid_grant)","[STATUS] POST /revoke/token returns HTTP 200 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATUS] POST /graphql with revoked Token-A returns HTTP 200 (not 401) and data.me.userName is 'Anonymous' (persistent validation enforced) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[BODY] the Token-A response carries no buyer data: data.me.userName is 'Anonymous' and data.me.id is not the buyer's id (the id Token-B resolves) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATUS] POST /graphql with active Token-B returns HTTP 200 {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[BODY] Token-B response data.me.id is non-null and data.me.userName is the buyer {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[STATUS] the refresh grant with Token-A's revoked refresh_token answers HTTP 400 invalid_grant (ID2018) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)","[API] Token-A no longer resolves the buyer on xAPI immediately after revocation, signalled as anonymous inside HTTP 200 (no request-level cache when EnablePersistentStorageTokenValidation=true) {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[API] Token-B unaffected — scoped revocation {OBSERVED} (vcst, platform 3.1111.0, theme 2.64.0-alpha.2728, 2026-12-09; KB-10CA57B4)
+[NETWORK] No 5xx on any request","Token-A still resolves the buyer on xAPI after revocation (me.userName is the buyer, or buyer data returned; persistent validation not active — VCST-4576 regression); Token-A's refresh grant still answers 200; Token-B also Anonymous after Token-A revocation (over-broad); 500 on revocation endpoint","none — Token-A already revoked; Token-B cleanup on next session","VCST-4576; Synced: VCST-5281 (2026-08-04) — endpoint corrected: /connect/revocation does not exist on this platform (404, probed alongside /connect/revoke and /connect/token/revoke); the working revocation path is /revoke/token, already used by AUTH-024 and AUTH-057 in this same suite. The wrong literal is what caused prior runs to re-file the 404 as a security P1 | Behavior:auth.session.establish.token-validation | Synced: Sprint 26-24 W0/W1 triage (2026-12-09): AUTH-063: stale HTTP 401 expectation replaced — xAPI answers a revoked token with HTTP 200 and me Anonymous, errors[] Unauthorized on protected fields, refresh grant 400 invalid_grant ID2018 (KB-10CA57B4); grants carry storeId (alias notes, KB-7564A9BF)","Draft"
 "AUTH-064","Session Invalidation After Password Change — Other-Device Token Invalidated (xAPI)","Session > Session Management > Password Change","Critical","BL-AUTH-003","ECL-3.1, ECL-4.3","[PRE:CLEAR_SESSION]
 - Authorization__EnablePersistentStorageTokenValidation=true configured
 - BACK_URL and STORE_ID accessible

@@ -205,6 +205,7 @@ async function main() {
     base = { ...PROFILE_DEFAULTS };
     if (existing.perf && typeof existing.perf === "object") base.perf = existing.perf;
     if (existing.test && typeof existing.test === "object") base.test = existing.test; // vc-test's, like perf
+    if (existing.loadtest && typeof existing.loadtest === "object") base.loadtest = existing.loadtest; // vc-loadtest's, like perf
     if (existing.governance && typeof existing.governance === "object") base = deepMerge(base, { governance: existing.governance });
   }
   if (args.governance !== undefined && args.governance !== "none" && !resolveHostId(args.governance)) {
@@ -496,6 +497,16 @@ async function main() {
     profile = declared.profile;
     for (const l of declared.lines) console.log(`[gen-profile] ${l}`);
   }
+
+  // Only the interview's authoritative write completes a SHORT profile (profile-minimal.mjs, onboarding.complete
+  // false): step 6's --repos-json from the scan, or a host-governed project's write (--governance <host>, which may
+  // have no scan at all — code access none). Any earlier write — step 0b's self-diagnostics stub — keeps it short
+  // and keeps its code host and token axis, so an interview stopped half-way leaves every consumer stopping, never
+  // running on the defaults.
+  const short = existing?.onboarding?.complete === false;
+  const authoritative = args["repos-json"] !== undefined || (args.governance !== undefined && args.governance !== "none");
+  if (!short || authoritative) profile.onboarding = { complete: true, by: "" };
+  else profile = deepMerge(profile, { vcs: existing.vcs || {}, auth: existing.auth || {}, onboarding: existing.onboarding });
 
   const withMeta = {
     _meta: {

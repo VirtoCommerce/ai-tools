@@ -70,7 +70,7 @@ live counts; they are never transcribed here — `CLAUDE.md` §Where the rules l
 | **Analyze test coverage gaps** | `/qa-coverage-gap analyze \| generate \| validate \| full \| domain <name> \| suite <ID>` | Skill |
 | **Review test-case quality / triangulate staleness** | `/qa-review-tests suite <ID> \| file <path> \| diff \| --triangulate \| --fix` | Skill |
 | **Create Postman collections** | `/qa-postman create <purpose> \| env <profile> \| verify <collection>` | Skill |
-| **Document a tested ticket** (What's new · How to set it up · How it works, one Jira comment, a Motion film) | `/qa-docs <TICKET> [--video]` · `/qa-docs release --sprint <S> \| --version <V>` | Skill |
+| **Document a tested ticket** (What's new · How to set it up · How it works, one Jira comment, a Motion film) | `/qa-docs <TICKET>[,<TICKET>…] \| --epic <KEY> \| --jql "<q>" [--video]` (a set: a film per ticket or one for the set) · `/qa-docs release --sprint <S> \| --version <V>` | Skill |
 | **Show a sprint's key stories** — release notes, a Slides deck (editable in PowerPoint) and/or a short film, from real stand frames | `/qa-docs <sprint> [--notes] [--slides] [--film]` | Skill |
 | **Look up VC documentation** | VirtoOZ connector — `knowledge/execution/doc-sources.md` | Knowledge |
 

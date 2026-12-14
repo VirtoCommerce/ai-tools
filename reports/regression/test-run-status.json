@@ -1,33 +1,55 @@
 {
-  "runId": "REG-2026-12-08-2053",
+  "runId": "REG-2026-12-10-W6-0836",
   "status": "completed",
-  "startedAt": "2026-12-08T19:53:31.606Z",
-  "selection": "030,050b3 --ids (030 all + 050b3 mergeCart)",
+  "startedAt": "2026-12-10T05:40:08.341Z",
+  "selection": "045,046,048c,070,071 (Sprint 26-24 W6, playwright-edge only)",
   "env": "vcst",
-  "windowStart": "2026-12-08T19:53:31.606Z",
   "suites": {
-    "030": {
+    "070": {
       "status": "done",
       "lane": "browser",
-      "cases": 21,
-      "description": "Cart Merge",
-      "browser": "playwright-chrome",
+      "cases": 57,
+      "browser": "playwright-edge",
+      "pass": 29,
+      "fail": 1,
+      "blocked": 9
+    },
+    "046": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 41,
+      "browser": "playwright-edge",
+      "pass": 8,
+      "fail": 1,
+      "blocked": 6
+    },
+    "045": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 32,
+      "browser": "playwright-edge",
       "pass": 2,
       "fail": 0,
-      "blocked": 2,
-      "skipped": 17
+      "blocked": 8
     },
-    "050b3": {
+    "071": {
       "status": "done",
-      "lane": "fastpath",
-      "cases": 7,
-      "description": "GraphQL xCart — Shipment, Payment, Merge, Remove",
-      "browser": null,
-      "pass": 7,
+      "lane": "browser",
+      "cases": 18,
+      "browser": "playwright-edge",
+      "pass": 11,
       "fail": 0,
-      "blocked": 0,
-      "skipped": 0
+      "blocked": 5
+    },
+    "048c": {
+      "status": "done",
+      "lane": "deterministic",
+      "cases": 49,
+      "browser": null,
+      "pass": 36,
+      "fail": 8,
+      "blocked": 3
     }
   },
-  "finishedAt": "2026-12-08T20:02:55.720Z"
+  "finishedAt": "2026-12-10T07:00:51.060Z"
 }

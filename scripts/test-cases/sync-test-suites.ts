@@ -37,6 +37,7 @@ import { CLASSIFIER_VERSION } from "../lib/case-classifier.js";
 import { classifySuiteCases, type ClassifiableRow } from "../lib/case-classifier.js";
 import { strengthLine } from "../detection/assertion-strength.ts";
 import { lintRequirements } from "../regression/requirements-lint.ts";
+import { offlineGate } from "./stale-notes.ts";
 
 const MANIFEST_PATH = join("config", "test-suites.json");
 const CHECK_MODE = process.argv.includes("--check");
@@ -990,6 +991,18 @@ function main(): void {
     console.error(`Fix the CSV, or (only if genuinely pre-existing) add its id to CSV_LINT_BASELINE in scripts/sync-test-suites.ts.`);
     process.exit(1);
   }
+
+  // STALE-A2 / STALE-B1: a note that says a defect is open without a ticket, or an [EXCLUSIVE:appsettings …] tag that
+  // config/suite-requirements.json already declares. Ratcheted (only NEW ones fail); the Jira / stand half is
+  // `npm run suites:stale-notes`, which needs credentials this run does not have.
+  const stale = offlineGate(process.cwd());
+  if (stale.fresh.length > 0) {
+    console.error(`[suites:lint] FAIL — ${stale.fresh.length} NEW stale-note finding(s)${stale.noBaseline ? " (no baseline file)" : " (not in the baseline)"}:`);
+    for (const f of stale.fresh) console.error(`  - ${f.code} ${f.suite}/${f.caseId}: ${f.message}\n      "${f.excerpt}"`);
+    console.error(`Fix the note in the case; the baseline (scripts/test-cases/.stale-notes-baseline.json) only shrinks. Details: .claude/knowledge/execution/regression-suites.md §Stale notes.`);
+    process.exit(1);
+  }
+  if (stale.gone > 0) console.warn(`[suites:lint] ${stale.gone} baselined stale-note finding(s) are fixed — \`npm run suites:stale-notes -- --update-baseline\` shrinks the baseline.`);
 
   const { next, drift } = regenerate(manifest);
 

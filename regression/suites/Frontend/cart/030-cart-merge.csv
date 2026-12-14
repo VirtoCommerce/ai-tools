@@ -1,20 +1,22 @@
 ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
 CART-100,Cart Merge - Anonymous Then Register,Cart > Merge,High,BL-CART-008,"ECL-7.3, ECL-14.1","[PRE:CLEAR_SESSION]
-[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Product available in stock; user is not yet registered; browsing store anonymously. NOTE: Registration requires email verification — auto-login does NOT occur immediately; user must verify email first, then sign in manually.",url={{FRONT_URL}},"[NAV] navigate to {{FRONT_URL}} without signing in (guest session)
-[ACT] add Product_1 to cart with qty=2
+Product available in stock; no account is signed in; the new account is registered with a unique AGENT-TEST- email (random-data) on a mailbox domain npm run email can read; browsing store anonymously. NOTE: Registration requires email verification — auto-login does NOT occur immediately; user must verify email first, then sign in manually.","url={{FRONT_URL}}
+reg_email=random-data AGENT-TEST- email (unique per run)
+reg_password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+product_1=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] navigate to {{FRONT_URL}} without signing in (guest session)
+[ACT] add product_1 (@td(BUYABLE_NO_MIN_QTY.sku)) to cart with qty=2
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ASSERT] verify cart badge shows 2
 [ACT] navigate to registration page
 [CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before the registration is submitted
-[ACT] register a new account with valid credentials
+[ACT] register a new account with reg_email, reg_password (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [WAIT] wait for 'verify your email' confirmation screen (NOT auto-login)
 [ASSERT] verify storefront shows email verification prompt (cart not yet merged)
 [SETUP] read verification link for the new account's email (npm run email -- link --to <the new account's email> --type ConfirmationEmailNotification --match confirm --after mailAfter): no mail within 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL (confirming the account in Admin instead is the manual fallback)
 [NAV] open the verification link read above
 [WAIT] wait for the confirmed action to complete
-[ACT] sign in with the newly registered account credentials
+[ACT] sign in with reg_email (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] guest cart items preserved after registration + email verification + manual sign-in
 [DOM] Product_1 listed with qty=""2"" in cart
 [STATE] cart badge reflects merged item count
@@ -23,13 +25,13 @@ Product available in stock; user is not yet registered; browsing store anonymous
 [STATE] verify cart badge shows correct count","[API] mergeCart or equivalent mutation response errors[] is empty
 [CONSOLE] no JS errors during registration and cart merge
 [NETWORK] no 4xx/5xx during merge
-[API] addItem mutation response errors[] is empty",guest items lost after registration; cart empty for new account; qty mismatch after merge,Remove items from cart; delete test account if needed,C389651; VCST-2976 | Synced: VCST-7087 (2026-12-02),Manual
+[API] addItem mutation response errors[] is empty",guest items lost after registration; cart empty for new account; qty mismatch after merge,Remove items from cart; delete the registered account reg_email (npm run td:customer -- delete --email <reg_email>; in Admin > Contacts if the CLI refuses it),C389651; VCST-2976 | Synced: VCST-7087 (2026-12-02) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-101,Cart Merge - No Duplicate SKUs,Cart > Merge,High,"BL-CART-008, BL-CART-007","ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Same Product A exists in both anonymous cart and registered user cart; user currently signed out
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add Product A to cart with qty=2
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
@@ -49,33 +51,32 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [STATE] verify no duplicate line items","[API] mergeCart mutation response errors[] is empty
 [CONSOLE] no JS errors on sign-in and cart page
 [NETWORK] no 4xx/5xx during merge
-[API] addItem mutation response errors[] is empty",duplicate line items created for same SKU; qty not summed (shows 1 or 2 instead of 3); two separate entries in cart,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398783; VCST-2674 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
-CART-102,Cart Merge - Currency Mismatch,Cart > Merge,High,"BL-CART-008, BL-CART-004","ECL-4.1, ECL-7.3, ECL-14.4","[PRE:SIGNIN_AS:USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",duplicate line items created for same SKU; qty not summed (shows 1 or 2 instead of 3); two separate entries in cart,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398783; VCST-2674 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-102,Cart Merge - Currency Mismatch,Cart > Merge,High,"BL-CART-008, BL-CART-004","ECL-4.1, ECL-7.3, ECL-14.4","[PRE:CLEAR_SESSION]
 [PRE:RESET_CART]
-SEED REQUIRED: A registered user account whose default currency is EUR must exist in QA. Set {{EUR_USER_EMAIL}} and {{EUR_USER_PASSWORD}} env vars. Standard {{USER_EMAIL}} uses USD default — this user is insufficient. Verify EUR price list exists for test products.","url={{FRONT_URL}}
-user={{EUR_USER_EMAIL}}
-password={{EUR_USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}} as guest with USD currency
+SEED REQUIRED: the EUR-currency account @td(USER_EUR.email) (USR-011) must exist in QA (npm run creds:check; BLOCKED, never FAIL, when it does not). The standard shopper uses a USD default — it is insufficient. Verify a EUR price list exists for the test products.","url={{FRONT_URL}}
+user=@td(USER_EUR.email)
+password=type by NAME: EUR_USER_PASSWORD_<ENV>","[NAV] navigate to {{FRONT_URL}} as guest with USD currency
 [ACT] add products to cart in USD as anonymous user
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ASSERT] verify guest cart shows USD prices
-[ACT] sign in as {{USER_EMAIL}} whose default currency is EUR
+[ACT] sign in as the EUR account (the user above, password typed by NAME: EUR_USER_PASSWORD_<ENV>) whose default currency is EUR
 [WAIT] wait for cart merge and currency switch
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] all products from both carts present after merge
-[DOM] prices displayed in customer default currency (EUR) (visible)
-[STATE] products without EUR price show warning 'This product is no longer available for purchase' or similar
-[MATH] cart totals calculated in single currency = subtotal + shipping + tax − discount (2 decimal places, per BL-CHK-006)
-[STATE] verify all products merged into single currency cart
-[STATE] verify prices display in customer default currency (EUR)
-[STATE] if product unavailable in EUR, verify warning message shown","[API] mergeCart mutation response errors[] is empty
+[NAV] navigate to {{FRONT_URL}}/cart","[STATE] all products from both carts present after merge {BL}
+[DOM] prices displayed in customer default currency (EUR) (visible) {HYPOTHESIS}
+[STATE] a product with no price in the account currency remains in the cart with a zero price and disabled quantity controls, and the line shows the CART_PRODUCT_UNAVAILABLE message ('The product is no longer available for purchase') {OBSERVED} (vcst 2026-12-09, triangulation)
+[MATH] cart totals calculated in single currency = subtotal + shipping + tax − discount (2 decimal places, per BL-CHK-006) {HYPOTHESIS}
+[STATE] verify all products merged into single currency cart {HYPOTHESIS}
+[STATE] verify prices display in customer default currency (EUR) {HYPOTHESIS}","[API] mergeCart mutation response errors[] is empty
 [CONSOLE] no JS errors during currency merge
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",mixed currencies in merged cart; USD prices shown instead of EUR; products silently dropped without warning; cart totals in wrong currency,Remove items from cart,C398784; VCST-2961,Manual
+[API] addItem mutation response errors[] is empty",mixed currencies in merged cart; USD prices shown instead of EUR; products silently dropped without warning; cart totals in wrong currency,Remove items from cart,C398784; VCST-2961 | Synced: lifecycle suite 030/028/029 (2026-12-09) | Audited: Dim-11 2026-12-09 (BL-CART-008 / vc-module-x-cart 3.1050.0 CartAggregate; triangulation vcst 2026-12-09),Draft
 CART-103,Cart Merge - Persists After Logout and Re-login,Cart > Merge,High,BL-CART-008,"ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Anonymous user adds products; user logs in (merge happens); merged cart established
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] navigate to {{FRONT_URL}} as guest
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] navigate to {{FRONT_URL}} as guest
 [ACT] add Product B to cart as guest
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] sign in as the disposable customer (triggers merge)
@@ -95,39 +96,44 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] navigate to {{FRONT_URL}} a
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
 [API] mergeCart mutation response errors[] is empty
-[API] addItem mutation response errors[] is empty",merged items lost after logout; cart empty on re-login; items duplicated after re-login; subtotal mismatch,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398785; VCST-2977 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] addItem mutation response errors[] is empty",merged items lost after logout; cart empty on re-login; items duplicated after re-login; subtotal mismatch,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398785; VCST-2977 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-104,Cart Merge - Different Product Types,Cart > Merge,Medium,"BL-CART-008, BL-CART-007","ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
-SEED REQUIRED: A configurable product with selectable variant (size or color, not just quantity) must exist in QA catalog and B2B virtual catalog. Set @td(CFG_HAT.slug) env var. Simple product {{TEST_SKU}} also required. The disposable customer logged in.
+SEED REQUIRED: the Configurable Hat @td(CFG_HAT.url) (a REQUIRED 'Color *' section with at least 2 options) and a simple product @td(BUYABLE_NO_MIN_QTY.sku) exist in QA catalog and B2B virtual catalog. The disposable customer starts with an empty cart.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
-[ACT] add a configurable product (with size/color variant selected) to cart
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+hat_url={{FRONT_URL}}@td(CFG_HAT.url)
+simple_sku=@td(BUYABLE_NO_MIN_QTY.sku)","[NAV] log in to {{FRONT_URL}} as the disposable customer
+[NAV] open the Configurable Hat PDP at hat_url
+[WAIT] 'Configure the parameters' widget visible
+[ACT] choose an option in the 'Color' section (note its label as option_label)
+[ACT] click Add to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
 [NAV] navigate to {{FRONT_URL}} as guest
-[ACT] add a simple product to cart as guest
+[ACT] add simple_sku (@td(BUYABLE_NO_MIN_QTY.sku)) to cart as guest
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] sign in as the disposable customer
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] simple product from guest cart present in merged cart
-[STATE] configurable product from user cart present with correct variant attributes
-[DOM] variant attributes (size, color) on the merged configurable line item match the options selected before merge (visible)
+[STATE] configurable product from user cart present with its chosen configuration
+[DOM] with the 'Components list' expanded, the merged configurable line shows option_label in the Color section, as selected before the merge (visible)
 [STATE] no missing or mismatched products after merge
 [STATE] verify both simple and configurable products present
-[STATE] verify configurable product retains variant attributes (size, color)
+[STATE] verify configurable product retains its chosen Color option
 [STATE] verify no missing or mismatched products","[API] mergeCart mutation response errors[] is empty
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",configurable product loses variant attributes after merge; simple product missing; product types confused or swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398786 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] addItem mutation response errors[] is empty",configurable product loses variant attributes after merge; simple product missing; product types confused or swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C398786 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-105,Cart Merge - Smart Merge Failure Handling,Cart > Merge,Medium,BL-CART-008,"ECL-7.3, ECL-14.2","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Normal (non-malformed) sign-in merge flow only. The API-negative half (malformed mergeCart mutation) is split out to CART-118 — a browser lane cannot exercise a deliberately malformed GraphQL payload as part of a UI journey. Split: 2026-09-07 (REG-2026-09-07-1342).
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] navigate to {{FRONT_URL}} as guest
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] navigate to {{FRONT_URL}} as guest
 [ACT] add products to cart as anonymous user
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] sign in as the disposable customer (normal merge)
@@ -135,13 +141,13 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] navigate to {{FRONT_URL}} a
 [STATE] no JS unhandled exception displayed to user
 [CONSOLE] no unhandled JS exceptions during normal sign-in merge flow","[CONSOLE] no unhandled JS exceptions
 [NETWORK] no 500 on merge API response for normal sign-in flow
-[API] addItem mutation response errors[] is empty",page crashes on sign-in; cart inaccessible after login,none (verify cart state); delete the disposable customer (npm run td:customer -- delete --email <email>),C396997 | Split: 2026-09-07 (REG-2026-09-07-1342) — API-negative malformed-mutation assertion moved to CART-118 (browser lane cannot execute it as part of a UI journey),Manual
+[API] addItem mutation response errors[] is empty",page crashes on sign-in; cart inaccessible after login,none (verify cart state); delete the disposable customer (npm run td:customer -- delete --email <email>),C396997 | Split: 2026-09-07 (REG-2026-09-07-1342) — API-negative malformed-mutation assertion moved to CART-118 (browser lane cannot execute it as part of a UI journey) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-106,Cart Merge Selection - Empty Cart + Selected All (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Default 'Selected for checkout' = ON in store settings; Cart1 (user) is empty; Cart2 (guest) has items with all selected
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ASSERT] ensure cart is empty
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
@@ -161,13 +167,13 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
 [API] mergeCart mutation response errors[] is empty
-[API] addItem mutation response errors[] is empty",items not selected after merge; Proceed to Checkout disabled; items missing from merged cart,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389850 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] addItem mutation response errors[] is empty",items not selected after merge; Proceed to Checkout disabled; items missing from merged cart,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389850; VCST-2976 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-107,Cart Merge Selection - Both Selected All (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Default 'Selected for checkout' = ON; Cart1 (user) has items all selected; Cart2 (guest) has items all selected
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add items to cart (all selected)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
@@ -185,13 +191,13 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [STATE] verify Order Summary reflects all items","[API] getCart returns all items with selectedForCheckout=true
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",some items deselected after merge; Order Summary only includes partial items; items missing,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389851 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] addItem mutation response errors[] is empty",some items deselected after merge; Order Summary only includes partial items; items missing,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389851 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-108,Cart Merge Selection - Both Unselected All (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Precondition: store setting 'Default selected for checkout' = ON (verify in Admin > Stores > Cart Settings). User has items manually unselected via checkbox; guest has items manually unselected. If store setting differs from ON, this case is N/A.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add items to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect all items in cart (uncheck checkboxes)
@@ -203,23 +209,26 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect all
 [ACT] sign in as the disposable customer
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] items from both carts merged
-[DOM] selection state consistent with merge logic (either all unselected preserved or reset to default ON) (visible)
-[STATE] Order Summary totals reflect only selected items
-[STATE] Proceed to Checkout button state matches selection
-[STATE] verify items from both carts present
-[STATE] verify selection state after merge (check if unselected state preserved or reset to default ON)
-[STATE] verify Proceed to Checkout behavior with selection state","[API] getCart returns items with correct selectedForCheckout values
+[NAV] navigate to {{FRONT_URL}}/cart","[STATE] items from both carts merged {BL}
+[STATE] every merged line stays unselected (the store default is not re-applied on merge) {OBSERVED} (vcst 2026-12-09, triangulation)
+[MATH] Subtotal = 0 and Place order disabled {OBSERVED} (vcst 2026-12-09, triangulation)
+[STATE] Order Summary totals reflect only selected items {HYPOTHESIS}
+[STATE] Proceed to Checkout button state matches selection {HYPOTHESIS}
+[STATE] verify items from both carts present {BL}
+[STATE] verify Proceed to Checkout behavior with selection state {HYPOTHESIS}","[API] getCart returns items with correct selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",items missing after merge; selection state inconsistent; Order Summary incorrect,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389852 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] addItem mutation response errors[] is empty",items missing after merge; selection state inconsistent; Order Summary incorrect,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389852 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Audited: Dim-11 2026-12-09 (BL-CART-008 / vc-module-x-cart 3.1050.0 CartAggregate; triangulation vcst 2026-12-09) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-109,Cart Merge Selection - Selected + Unselected (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Preconditions note: state from CART-108 (same guest+user merge mechanics; CART-108 unselects items in BOTH carts, this case keeps the USER cart items selected and only unselects the GUEST cart — part of the same pairwise selection-state matrix, kept independently executable).
-Default 'Selected for checkout' = ON; Cart1 (user) has all items selected; Cart2 (guest) has all items unselected
+Default 'Selected for checkout' = ON; Cart1 (user) has all items selected; Cart2 (guest) has all items unselected.
+Selection-state data: the guest cart must hold at least one product the account cart lacks (guest-only) and at least one product that is also in the account cart with the OPPOSITE selected state, otherwise every merged line comes out selected.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+cart_overlap=a product present in both carts (account line selected, guest line unselected)
+cart_guest_only=a product present only in the guest cart (unselected)","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add items to cart (keep selected)
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
@@ -230,23 +239,26 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect all
 [ACT] sign in as the disposable customer
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] user cart items selected; guest items selection per merge rules
-[MATH] Order Summary subtotal = sum of selected items only
-[DOM] checkboxes reflect correct per-item selection state (visible)
-[STATE] mixed selection state preserved per item (not forced to a single all-selected or all-unselected value)
-[STATE] verify items from both carts present
-[STATE] verify user cart items retain selected state
-[STATE] verify guest cart items selection state after merge
-[STATE] verify Order Summary reflects only selected items","[API] getCart returns correct per-item selectedForCheckout values
+[NAV] navigate to {{FRONT_URL}}/cart","[STATE] a line whose product is in both carts keeps the account line's selected state; a line whose product is only in the guest cart keeps its guest state {OBSERVED} (vcst 2026-12-09, triangulation)
+[MATH] Subtotal = sum of selected lines only {OBSERVED} (vcst 2026-12-09, triangulation)
+[DOM] checkboxes reflect correct per-item selection state (visible) {HYPOTHESIS}
+[STATE] mixed selection state preserved per item (not forced to a single all-selected or all-unselected value) {HYPOTHESIS}
+[STATE] verify items from both carts present {BL}
+[STATE] verify user cart items retain selected state {HYPOTHESIS}
+[STATE] verify guest cart items selection state after merge {HYPOTHESIS}
+[STATE] verify Order Summary reflects only selected items {HYPOTHESIS}","[API] getCart returns correct per-item selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",all items forced to same selection state; Order Summary wrong; selection states swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389853 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] addItem mutation response errors[] is empty",all items forced to same selection state; Order Summary wrong; selection states swapped,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389853 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09) | Audited: Dim-11 2026-12-09 (BL-CART-008 / vc-module-x-cart 3.1050.0 CartAggregate; triangulation vcst 2026-12-09),Draft
 CART-110,Cart Merge Selection - Mixed + Mixed (ON),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 Precondition: store setting 'Default selected for checkout' = ON (verify in Admin > Stores > Cart Settings). Cart1 (user) has mix of selected and unselected items; Cart2 (guest) has mix of selected and unselected items. If store setting differs, this case is N/A.
+Selection-state data: the guest cart must hold at least one product the account cart lacks (guest-only) and at least one product that is also in the account cart with the OPPOSITE selected state, otherwise every merged line comes out selected.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as the disposable customer
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+cart_overlap=a product present in both carts (opposite selected state in the two carts)
+cart_guest_only=a product present only in the guest cart","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [ACT] add 3+ items to cart
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] unselect some items (create mixed state)
@@ -257,28 +269,39 @@ password=type by NAME: DEFAULT_TEST_PASSWORD","[NAV] log in to {{FRONT_URL}} as 
 [NAV] add 3+ items to cart as guest
 [ACT] unselect some guest items (create mixed state)
 [ACT] sign in as the disposable customer
-[NAV] navigate to {{FRONT_URL}}/cart","[STATE] items from both carts merged with correct per-item selection
-[MATH] Order Summary = sum of only selected items
-[DOM] each item checkbox reflects its individual selection state (visible)
-[STATE] no blanket select/deselect override on merge
-[STATE] verify all items from both carts present
-[STATE] verify per-item selection state after merge
-[STATE] verify Order Summary reflects only selected items","[API] getCart returns correct per-item selectedForCheckout values
+[NAV] navigate to {{FRONT_URL}}/cart","[STATE] per-line selection after the merge: product in both carts keeps the account line's state; product only in the guest cart keeps the guest state; account-only keeps its state; no blanket select-all or deselect-all and the store default is not re-applied {OBSERVED} (vcst 2026-12-09, triangulation)
+[MATH] Order Summary = sum of only selected items {HYPOTHESIS}
+[DOM] each item checkbox reflects its individual selection state (visible) {HYPOTHESIS}
+[STATE] no blanket select/deselect override on merge {HYPOTHESIS}
+[STATE] verify all items from both carts present {BL}
+[STATE] verify per-item selection state after merge {HYPOTHESIS}
+[STATE] verify Order Summary reflects only selected items {HYPOTHESIS}","[API] getCart returns correct per-item selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",all items forced selected or deselected; per-item state lost; Order Summary miscalculated,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389854 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
-CART-111,Cart Merge Selection - Empty + Unselected All (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:SIGNIN_AS:USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",all items forced selected or deselected; per-item state lost; Order Summary miscalculated,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),C389854 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09) | Audited: Dim-11 2026-12-09 (BL-CART-008 / vc-module-x-cart 3.1050.0 CartAggregate; triangulation vcst 2026-12-09),Draft
+CART-111,Cart Merge Selection - Empty + Unselected All (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
-ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF in Admin > Stores > Cart Settings. QA default is ON — this test is BLOCKED unless config is changed for this run. SEED: document config change and restore in Cleanup.","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
+ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF in Admin > Stores > Cart Settings. QA default is ON; the case sets it OFF in Steps (recording the original value S0 first) and restores it in Cleanup. BLOCKED, never FAIL, if the back-office sign-in or the setting is unavailable. Runs alone (EXCLUSIVE).
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>","[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] open Stores > the storefront store > Cart Settings, record the current value of 'Default selected for checkout' (store setting XPurchase.IsSelectedForCheckout) as S0, set it to OFF, save
+[WAIT] wait for the setting to take effect (reload the storefront every 15s for up to 90s; BLOCKED, never FAIL, if it does not)
+[NAV] sign in to {{FRONT_URL}} as the disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [ASSERT] ensure cart is empty
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
 [WAIT] wait for the account menu popup to open
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
 [NAV] add items to cart as guest (default unselected per OFF setting)
-[ACT] sign in as {{USER_EMAIL}}
+[ACT] sign in as the disposable customer
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] guest items merged into user cart
 [DOM] all items unchecked (unselected for checkout per OFF default) (visible)
 [STATE] Proceed to Checkout disabled or shows warning
@@ -289,12 +312,23 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
 [API] mergeCart mutation response errors[] is empty
-[API] addItem mutation response errors[] is empty",items auto-selected despite OFF setting; Proceed to Checkout active with no selection,Remove items from cart; restore store setting to ON,C389916 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
-CART-112,Cart Merge Selection - Both Selected All (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:SIGNIN_AS:USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",items auto-selected despite OFF setting; Proceed to Checkout active with no selection,Remove items from cart; restore the store setting to its recorded value S0 (assert it); delete the disposable customer (npm run td:customer -- delete --email <email>),C389916 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-112,Cart Merge Selection - Both Selected All (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
-ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF. QA default is ON — BLOCKED unless config is changed for this run. Restore config in Cleanup.","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
+ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF. QA default is ON; the case sets it OFF in Steps (recording the original value S0 first) and restores it in Cleanup. BLOCKED, never FAIL, if the back-office sign-in or the setting is unavailable. Runs alone (EXCLUSIVE).
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>","[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] open Stores > the storefront store > Cart Settings, record the current value of 'Default selected for checkout' (store setting XPurchase.IsSelectedForCheckout) as S0, set it to OFF, save
+[WAIT] wait for the setting to take effect (reload the storefront every 15s for up to 90s; BLOCKED, never FAIL, if it does not)
+[NAV] sign in to {{FRONT_URL}} as the disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [ACT] add items, manually select all
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] click the account button in the bottom header (BL-AUTH-007, data-test-id=""account-button"")
@@ -302,7 +336,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [ACT] click 'Logout' in the account menu popup (data-test-id=""sign-out-button"")
 [WAIT] wait for signed-out state confirmed
 [NAV] add items as guest, manually select all
-[ACT] sign in as {{USER_EMAIL}}
+[ACT] sign in as the disposable customer
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] items from both carts merged
 [DOM] all items checked (manually selected state preserved)
 [MATH] Order Summary subtotal = sum of all items
@@ -312,12 +346,23 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [STATE] verify Order Summary includes all items","[API] getCart returns items with selectedForCheckout=true
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",manually selected items reset to unselected after merge; Order Summary empty despite selections,Remove items from cart; restore store setting to ON,C389917 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
-CART-113,Cart Merge Selection - Mixed + Mixed (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:SIGNIN_AS:USER_DEFAULT]
+[API] addItem mutation response errors[] is empty",manually selected items reset to unselected after merge; Order Summary empty despite selections,Remove items from cart; restore the store setting to its recorded value S0 (assert it); delete the disposable customer (npm run td:customer -- delete --email <email>),C389917 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
+CART-113,Cart Merge Selection - Mixed + Mixed (OFF),Cart > Merge > Selection,Medium,BL-CART-008,ECL-14.1,"[EXCLUSIVE:store setting XPurchase.IsSelectedForCheckout] [PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
-ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF. QA default is ON — BLOCKED unless config is changed for this run. Restore config in Cleanup.","url={{FRONT_URL}}
-user={{USER_EMAIL}}
-password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
+ADMIN-CONFIG REQUIRED: Store setting 'Default selected for checkout' must be set to OFF. QA default is ON; the case sets it OFF in Steps (recording the original value S0 first) and restores it in Cleanup. BLOCKED, never FAIL, if the back-office sign-in or the setting is unavailable. Runs alone (EXCLUSIVE).
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+admin_url={{BACK_URL}}
+admin login=ADMIN (plain text from the env)
+admin password=type by NAME: ADMIN_PASSWORD_<ENV>","[NAV] open {{BACK_URL}}
+[ACT] type ADMIN as plain text into the back-office login field
+[ACT] type the password by NAME (ADMIN_PASSWORD_<ENV>) into the back-office password field
+[ACT] submit the back-office sign-in form
+[WAIT] the back-office home page is shown (allow up to 15s)
+[ACT] open Stores > the storefront store > Cart Settings, record the current value of 'Default selected for checkout' (store setting XPurchase.IsSelectedForCheckout) as S0, set it to OFF, save
+[WAIT] wait for the setting to take effect (reload the storefront every 15s for up to 90s; BLOCKED, never FAIL, if it does not)
+[NAV] sign in to {{FRONT_URL}} as the disposable customer (password typed by NAME: DEFAULT_TEST_PASSWORD_<ENV>)
 [ACT] add 3+ items
 [WAIT] wait for the cart mutation to settle (cart badge updates or items[] reflects the new/updated line — addItem async settle)
 [ACT] manually select some, leave others unselected
@@ -327,7 +372,7 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [WAIT] wait for signed-out state confirmed
 [NAV] add 3+ items as guest
 [ACT] manually select some, leave others unselected
-[ACT] sign in as {{USER_EMAIL}}
+[ACT] sign in as the disposable customer
 [NAV] navigate to {{FRONT_URL}}/cart","[STATE] all items merged with correct per-item selection
 [MATH] Order Summary = sum of only selected items
 [DOM] each item checkbox reflects individual state (visible)
@@ -337,14 +382,14 @@ password={{USER_PASSWORD}}","[NAV] log in to {{FRONT_URL}}
 [STATE] verify Order Summary reflects only selected items","[API] getCart returns correct per-item selectedForCheckout values
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] addItem mutation response errors[] is empty",per-item selection lost; all forced to unselected; Order Summary wrong,Remove items from cart; restore store setting to ON,C389920 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] addItem mutation response errors[] is empty",per-item selection lost; all forced to unselected; Order Summary wrong,Remove items from cart; restore the store setting to its recorded value S0 (assert it); delete the disposable customer (npm run td:customer -- delete --email <email>),C389920 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-114,"Cart Merge - Configurable Product, Different Options Create Separate Lines",Cart > Merge,High,"BL-CART-008, BL-CART-007, BL-CAT-006","ECL-7.1, ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:CLEAR_SESSION]
 [PRE:RESET_CART]
 SEED REQUIRED: Configurable Hat product (alias CFG_HAT) available with at least 2 selectable Product-section options in the REQUIRED 'Color *' section (observed 2026-07-27: 'Black hat', 'Green hat' (default-selected), 'Red hat', 'Beige hat'). Resolve the PDP via @td(CFG_HAT.url) — never hand-compose /product/<sku>, which renders a client-side soft-404 behind HTTP 200. The disposable customer exists with empty persisted cart. NOTE: do NOT hardcode option prices — env catalog data may change; assert structural invariants (distinct lines, distinct totals) instead.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
 hat_slug=@td(CFG_HAT.slug)
 hat_url={{FRONT_URL}}@td(CFG_HAT.url)
 optionA=Black hat
@@ -382,13 +427,13 @@ optionB=Green hat","[NAV] navigate to {{FRONT_URL}} as guest (unauthenticated se
 [API] getCart returns items[] of length 2 with distinct configurationItems values per line
 [CONSOLE] no JS errors during sign-in and cart merge
 [NETWORK] no 4xx/5xx on cart fetch or merge mutation
-[API] add-to-cart (configured item) mutation response errors[] is empty",2 lines collapsed into 1 with summed qty after merge; configurationItems mismatched or swapped between lines; one configuration dropped silently; cart badge shows 1 instead of 2 after sign-in,Remove all items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-001; VCST-4071,Manual
+[API] add-to-cart (configured item) mutation response errors[] is empty",2 lines collapsed into 1 with summed qty after merge; configurationItems mismatched or swapped between lines; one configuration dropped silently; cart badge shows 1 instead of 2 after sign-in,Remove all items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-001; VCST-4071 | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-115,Cart Merge - Same Configurable Product Same Configuration Stays Separate Lines (VCST-5053),Cart > Merge,High,"BL-CART-008, BL-CART-007, BL-CAT-006","ECL-7.1, ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 SEED REQUIRED: Configurable Hat product (alias CFG_HAT) available; the disposable customer starts with empty persisted cart. The user-cart configuration and the guest-cart configuration MUST be byte-identical (same option in the REQUIRED 'Color *' section, same/empty 'Your text' section, same 'Print' state). Observed 2026-07-27: sections are 'Color *' (required), 'Print', 'Your text'. DESIGN (VCST-5053, vc-module-x-cart >=3.1012.0): configured line items ALWAYS stay separate lines on merge — identical configs are NOT consolidated or quantity-summed (CartAggregate.InnerAddLineItemAsync short-circuits on IsConfigured; no config-content equality exists). Assert two separate lines, not a summed single line.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
 hat_url={{FRONT_URL}}@td(CFG_HAT.url)
 option=Black hat","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [NAV] open Configurable Hat PDP
@@ -424,13 +469,13 @@ option=Black hat","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [API] getCart returns items[] of length 2, both IsConfigured with matching configurationItems (quantity 1 and quantity 2 respectively)
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] add-to-cart (configured item) mutation response errors[] is empty","two configured lines collapsed into one summed line (pre-VCST-5053 behavior, now incorrect); line count not equal to 2; configuration option lost or replaced on merge",Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-002; VCST-5053 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] add-to-cart (configured item) mutation response errors[] is empty","two configured lines collapsed into one summed line (pre-VCST-5053 behavior, now incorrect); line count not equal to 2; configuration option lost or replaced on merge",Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-002; VCST-5053 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-116,"Cart Merge - Configurable Product, Different Configs Across User and Guest Carts",Cart > Merge,Medium,"BL-CART-008, BL-CART-007, BL-CAT-006","ECL-7.1, ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 SEED REQUIRED: Configurable Hat product (alias CFG_HAT) with at least 2 distinct Product-section options. The disposable customer starts with empty persisted cart.
 Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
 user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
-password=type by NAME: DEFAULT_TEST_PASSWORD
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
 hat_url={{FRONT_URL}}@td(CFG_HAT.url)
 optionA=Black hat
 optionB=Green hat","[NAV] log in to {{FRONT_URL}} as the disposable customer
@@ -464,7 +509,7 @@ optionB=Green hat","[NAV] log in to {{FRONT_URL}} as the disposable customer
 [API] getCart returns items[] of length 2 with distinct configurationItems values per line
 [CONSOLE] no JS errors
 [NETWORK] no 4xx/5xx
-[API] add-to-cart (configured item) mutation response errors[] is empty",2 configurations collapsed into 1 line after merge; configuration data swapped or lost between lines; one of the two lines dropped; quantities summed instead of separate lines preserved,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-003 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Manual
+[API] add-to-cart (configured item) mutation response errors[] is empty",2 configurations collapsed into 1 line after merge; configuration data swapped or lost between lines; one of the two lines dropped; quantities summed instead of separate lines preserved,Remove items from cart; delete the disposable customer (npm run td:customer -- delete --email <email>),GAP-CART-MERGE-CFG-003 | Synced: vc-frontend#2701 VCST-6236 (2026-12-08) | Synced: lifecycle suite 030/028/029 (2026-12-09),Draft
 CART-098,"Cart Merge - Combined Quantity Exceeding Available Stock Is Retained But Explicitly Flagged, Not Silently Oversold (Boundary)",Cart > Merge,High,"BL-CART-001, BL-CART-008","ECL-2.1, ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
 [PRE:RESET_CART]
 SEED REQUIRED: low-stock fixture @td(PROD_LOW_STOCK.sku) (stock <= 10) exists in catalog and B2B virtual catalog. The disposable customer starts with this SKU already in their account cart at a quantity such that adding the guest-cart quantity on merge would exceed available stock. Design Technique: Boundary Value Analysis (merge-time quantity summation crossing the stock ceiling).
@@ -571,3 +616,357 @@ Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creat
 [STATE] the guest cart no longer resolves after the merge, by id or by name (deleteAfterMerge true) {OBSERVED} (VCST-6185)
 [API] the addItem and removeCart setup mutations return errors[] empty {OBSERVED} (VCST-6185)
 [NETWORK] no 5xx on /graphql during the case {OBSERVED} (VCST-6185)",[CONSOLE] no new JS errors beyond known storefront 404s,Forbidden or Unauthorized on the guest cart (the fix also locks out guest carts — breaks guest-to-account merge); guest product missing in the merged target; guest cart still present,"removeCart on the target (last API step); the guest cart is consumed by the merge, leftover AGENT-TEST-MERGEAUTH-BR-GUEST swept by the AGENT-TEST- teardown; sign out; delete the disposable customer (npm run td:customer -- delete --email <email>)","VCST-6185; vc-module-x-cart#153; Mutation.mergeCart; KB-EB4DECDC; KB-B4490B0B | Archetype:SCOPE · Technique:EP · Catches:VCST-6185 | Observed: VF-VCST-6185 vcst 2026-11-03 XCart 3.1045.0-pr-153-ec03 (USER2 merging an isAnonymous=true guest cart by secondCartId — allowed, item arrived). Walked live 2026-11-03 vcst (qa-suite-sync Phase 5, playwright-firefox, theme 2.62.0-pr-2600): all five assertions confirmed on the anonymous-guest-id design, evidence phase5/CART-119-120-browser-evidence.json. Behaviour note: the storefront sends an explicit GraphQL MergeCart at sign-in on theme 2.62.0-pr-2600 (KB-07721573; KB-B4490B0B disputed) — a guest cart created under the session's own id was consumed into USER2's default cart at sign-in, which is why this case uses a separate random guest id | Walked live round 2: qa-suite-sync Phase 5 VCST-6185, evidence phase5/round2/CART-119-120-round2-evidence.json (2026-11-03) | Promoted: VCST-6185 (2026-11-03) | Fixture names separated from 050b3 (2026-11-03) | VCST-6818 (2026-11-12): signed-in steps did not name the token, so a literal run merged guest into guest and passed vacuously; they now send the bearer and guard the target isAnonymous = false",Reviewed
+CART-135,"[JOURNEY] Cart Merge - Guest Adds Lines, Signs In, the Merged Cart Matches the Account Cart Plus the Guest Lines, and Survives a Sign-Out and Return Visit",Cart > Merge > [JOURNEY],High,BL-CART-008; BL-CART-007,"ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:CLEAR_SESSION]
+[PRE:RESET_CART]
+The value chain this journey crosses: guest adds lines (trigger) -> sign-in merges them into the account cart (effect) -> the account cart is persisted server-side (state) -> /cart shows the merged lines and totals (surface) -> a later sign-out and sign-in shows the same cart (what it unlocks: the customer can continue the purchase on a return visit). Two different products are used so that a same-product line (quantities add, no duplicate) and a different-product line (kept as its own line) are both exercised. Allow up to 10s for each page render.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+product_a=@td(BUYABLE_NO_MIN_QTY.sku) (account adds 2 units, guest adds 1 unit)
+product_b=@td(PROD_TIER_PRICED.sku) at @td(PROD_TIER_PRICED.url) (guest adds 1 unit; below its tier threshold, so no tier price changes the figures)","--- SCREEN: Sign in (the account side of the cart) ---
+[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+[ASSERT] the account button is shown and the 'Sign in' link is gone (signed in)
+--- SCREEN: Product page (the account adds product_a) ---
+[NAV] open {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' twice
+[WAIT] settle: the header cart badge shows 2 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[ASSERT] the 'Product quantity' control shows 2 and the header cart badge shows 2
+--- SCREEN: Account menu (sign out, the account cart stays on the server) ---
+[ACT] click the account button in the header (data-test-id=""account-button"")
+[WAIT] the account menu is open
+[ACT] click 'Logout' in the account menu (data-test-id=""sign-out-button"")
+[WAIT] the header shows the 'Sign in' link and no account button
+[ASSERT] signed out: the guest header cart badge shows no count (the guest cart is empty)
+--- SCREEN: Product page (the guest adds product_a again and product_b) ---
+[NAV] open {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' once
+[WAIT] settle: the header cart badge shows 1 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}@td(PROD_TIER_PRICED.url)
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' once
+[WAIT] settle: the header cart badge shows 2 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[ASSERT] the guest header cart badge shows 2
+--- SCREEN: Cart (guest) ---
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] exactly two lines: product_a with quantity 1 and product_b with quantity 1
+--- SCREEN: Sign in (the merge happens here) ---
+[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+--- SCREEN: Cart (merged) ---
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] exactly two lines: product_a with quantity 3 (2 from the account + 1 from the guest) and product_b with quantity 1; product_a is NOT listed twice
+[ASSERT] the header cart badge shows 4
+[ASSERT] note each line's Total (L_a, L_b) and the 'Subtotal:' under the list as S_merged
+[ASSERT] in ORDER SUMMARY note Subtotal, Discount, Tax and Shipping cost and Total; the 'Place order' button is shown (disabled until the shipping and payment details are filled in: not part of this journey)
+--- SCREEN: Account menu (return visit begins) ---
+[ACT] click the account button in the header (data-test-id=""account-button"")
+[WAIT] the account menu is open
+[ACT] click 'Logout' in the account menu (data-test-id=""sign-out-button"")
+[WAIT] the header shows the 'Sign in' link and no account button
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the page shows the empty state (allow up to 10s)
+[ASSERT] the guest cart is empty: 'Your cart is empty' (the merge consumed the guest cart, nothing is left in both places)
+--- SCREEN: Sign in (return visit) ---
+[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+--- SCREEN: Cart (restored) ---
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] the same two lines with the same quantities (product_a 3, product_b 1) and the 'Subtotal:' equals S_merged","[STATE] after the merge sign-in the cart holds exactly two lines, product_a at quantity 3 and product_b at quantity 1, no duplicate line for product_a {BL}
+[STATE] the account's earlier line was kept and the guest's lines were added to it: neither cart replaced the other (quantity 3, not 1 and not 2) {BL}
+[MATH] each line Total = unit price x quantity, and the 'Subtotal:' under the list = L_a + L_b (2 decimal places) {OBSERVED}
+[MATH] ORDER SUMMARY Subtotal - Discount + Tax + Shipping cost = Total {OBSERVED}
+[STATE] the header cart badge counts units: 4 after the merge, none shown for the empty guest cart {OBSERVED}
+[STATE] after sign-out the guest cart is empty ('Your cart is empty'), so the merged lines live only in the account cart {OBSERVED}
+[STATE] after the return-visit sign-in the cart equals the merged cart: same lines, same quantities, same Subtotal {BL}","[API] Mutation.mergeCart is sent at the merge sign-in with errors[] empty (storefront sends it with the guest cart as secondCartId)
+[API] Query.cart after the return-visit sign-in returns the same items and quantities as /cart showed after the merge
+[CONSOLE] no JS errors on the sign-in and cart pages
+[NETWORK] no 4xx/5xx on /graphql during the merge and return visit",MID-JOURNEY: the header badge or the cart goes empty right after the merge sign-in (the account cart was replaced by the empty guest cart); product_a shows quantity 1 or 2 instead of 3 (one cart overwrote the other); product_a appears as two lines; the guest cart still holds lines after the merge (merged AND left behind); the return-visit cart differs from the merged cart (lines or Subtotal); a leave-page confirmation dialog blocks a navigation (an add was still pending: the settle wait was skipped),"Clear the cart ('Clear cart' > 'Yes' in the confirmation dialog) if it still holds lines, sign out through the account menu, then delete the disposable customer (npm run td:customer -- delete --email <email>); runs even if the case aborted midway",VCST-2674; VCST-2977 | Technique:FLOW | Archetype:SESSION | Catches:VCST-2674 Catches:VCST-2977,Draft
+CART-136,Cart Merge - A Coupon Applied on the Account Cart Survives the Guest Merge and Its Discount Re-prices Against the Merged Subtotal,Cart > Merge > Coupon,High,BL-CART-008; BL-CART-003; BL-CART-009,"ECL-7.3, ECL-1.3","[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:CLEAR_SESSION]
+[PRE:RESET_CART]
+SEED: the percentage coupon @td(COUPON_10PCT.code) (COU-001, 10% off the cart, test-data/promotions/coupons.csv) is seeded and active with eligible products; verify with npm run td:reconcile. FIFTH RULE: the coupon's state can be changed by the environment (end date, another suite), so the case checks it right before the merge needs it: if the code is rejected on apply, or the Discount line stays at $0.00 after a successful apply (the cart is not eligible), the case is BLOCKED with the observed message, never FAIL. The case creates the cart lines, the applied coupon and the customer, and Cleanup removes all three. Percentage, not fixed amount: a fixed-amount coupon cannot show a re-priced discount.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}/cart
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+coupon_code=@td(COUPON_10PCT.code)
+product_a=@td(BUYABLE_NO_MIN_QTY.sku) (account adds 2 units, guest adds 3 units)","[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+[NAV] open {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' twice
+[WAIT] settle: the header cart badge shows 2 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ACT] type @td(COUPON_10PCT.code) into the 'Custom code' input (placeholder 'Enter custom code') in 'Discount & coupons'
+[ACT] click 'Apply coupon'
+[WAIT] the 'Custom code' card shows the applied state
+[ASSERT] the coupon is applied and the ORDER SUMMARY 'Discount' is greater than $0.00 - otherwise BLOCKED (coupon not live or cart not eligible), never FAIL
+[ASSERT] note ORDER SUMMARY Subtotal as S1 and Discount as D1
+[ACT] click the account button in the header (data-test-id=""account-button"")
+[WAIT] the account menu is open
+[ACT] click 'Logout' in the account menu (data-test-id=""sign-out-button"")
+[WAIT] the header shows the 'Sign in' link and no account button
+[NAV] open {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' three times
+[WAIT] settle: the header cart badge shows 3 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] the guest cart carries no coupon: ORDER SUMMARY 'Discount' is $0.00 (the coupon exists only on the account side)
+[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] one line for product_a with quantity 5 (2 + 3)
+[ASSERT] note ORDER SUMMARY Subtotal as S2 and Discount as D2","[STATE] the coupon is still applied after the merge: the 'Custom code' card is in the applied state with the coupon code shown and 'Remove coupon' available, not silently cleared {BL}
+[STATE] ORDER SUMMARY shows a 'Discount' line and D2 > $0.00 {BL}
+[MATH] S2 = unit price x 5 and S2 > S1 (the merged subtotal is larger than the account-only subtotal) {OBSERVED}
+[MATH] D2 is re-priced against the merged subtotal: D2 > D1 and D2 / S2 = D1 / S1 within one cent of rounding (a percentage coupon scales with the subtotal); D2 is NOT frozen at D1 {BL}
+[MATH] ORDER SUMMARY Subtotal - Discount + Tax + Shipping cost = Total (per BL-CHK-006) {OBSERVED}","[API] Mutation.mergeCart errors[] empty; the cart read after it lists the coupon with isAppliedSuccessfully = true
+[API] cart.discountTotal after the merge equals the 'Discount' shown in ORDER SUMMARY
+[CONSOLE] no JS errors
+[NETWORK] no 4xx/5xx on /graphql","MID-JOURNEY: after the merge sign-in the 'Custom code' card is back in its empty state or the 'Discount' line is $0.00 (the coupon was dropped by the merge); D2 equals D1 while S2 is larger (frozen pre-merge discount); the guest cart already shows a discount before the sign-in (the coupon was never account-only); the apply is rejected before the merge (BLOCKED, not a merge defect)","Remove the coupon from the cart ('Remove coupon' on the 'Custom code' card), then: Clear the cart ('Clear cart' > 'Yes' in the confirmation dialog) if it still holds lines, sign out through the account menu, then delete the disposable customer (npm run td:customer -- delete --email <email>); runs even if the case aborted midway",VCST-4896 (coupons section) | Technique:DT | Archetype:SILENT | Static proof only (no live run: coupon eligibility is the FIFTH RULE guard),Draft
+CART-137,Cart Merge - Two Quantities Below the Tier Threshold Whose Sum Reaches It Merge Into One Line Priced at the Tier Price for Every Unit,Cart > Merge > Tier Pricing,High,BL-PRICE-004; BL-CART-008,"ECL-7.3, ECL-4.1","[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:CLEAR_SESSION]
+[PRE:RESET_CART]
+Fixture: @td(PROD_TIER_PRICED.sku) (PROD-104): list price for 1-9 units, a lower sale price from 10 units (test-data/products/test-products.csv; applied at create time from standard-specs.mjs SPEC_OVERLAYS). The PDP shows only the list price, so the threshold is a fixture fact, not a UI read: 6 units on each side is below it and 6 + 6 = 12 is above it (the divergence the SECOND RULE needs: right and wrong implementations give different unit prices). BLOCKED, never FAIL, when the 6-unit line already shows a struck-through list price (the fixture's tier was changed).
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+tier_product=@td(PROD_TIER_PRICED.sku) at @td(PROD_TIER_PRICED.url)
+qty_each_side=6 (below the tier threshold; the sum 12 is above it)","[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+[NAV] open {{FRONT_URL}}@td(PROD_TIER_PRICED.url)
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] type 6 into the 'Product quantity' control
+[KEY] press Tab
+[WAIT] settle: the header cart badge shows 6 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] one line for tier_product with quantity 6; note its unit price as P6 and its Total as L6; P6 has no struck-through price beside it
+[ACT] click the account button in the header (data-test-id=""account-button"")
+[WAIT] the account menu is open
+[ACT] click 'Logout' in the account menu (data-test-id=""sign-out-button"")
+[WAIT] the header shows the 'Sign in' link and no account button
+[NAV] open {{FRONT_URL}}@td(PROD_TIER_PRICED.url)
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] type 6 into the 'Product quantity' control
+[KEY] press Tab
+[WAIT] settle: the header cart badge shows 6 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] one line for tier_product with quantity 12 (6 + 6)
+[ASSERT] note the unit price as P12 (with the list price struck through beside it) and the line Total as L12
+[ASSERT] in ORDER SUMMARY note Subtotal and Discount","[STATE] a single line with quantity 12, not two lines of 6 {BL}
+[MATH] P12 < P6 and P12 = the tier unit price: the merged quantity crossed the tier boundary and the lower price now applies {BL}
+[MATH] L12 = 12 x P12: every unit takes the tier price, no split pricing (not 6 x P6 + 6 x P12 and not 12 x P6) {BL}
+[DOM] the line shows P12 with the list price (P6) struck through beside it (visible) {OBSERVED}
+[MATH] ORDER SUMMARY Subtotal - Discount = L12: the summary carries the tier saving as its Discount line (Subtotal is 12 x list price) {OBSERVED}","[API] Mutation.mergeCart errors[] empty; the merged line quantity = 12 and its listPrice is the list price, salePrice the tier price
+[CONSOLE] no JS errors
+[NETWORK] no 4xx/5xx on /graphql",MID-JOURNEY: the merged line keeps P6 at quantity 12 (the merge summed quantities without re-pricing); L12 = 6 x P6 + 6 x P12 (split pricing); two lines of 6 instead of one of 12; the line total and the summary Subtotal - Discount disagree,"Clear the cart ('Clear cart' > 'Yes' in the confirmation dialog) if it still holds lines, sign out through the account menu, then delete the disposable customer (npm run td:customer -- delete --email <email>); runs even if the case aborted midway","VCST-1820 | Technique:BVA | Archetype:BOUNDARY | 6 + 6 crosses the 10-unit tier boundary | Live author proof 2026-12-09: PASS (12 units, 26.99 each, struck-through 29.99, line 323.88)",Draft
+CART-138,"Cart Merge - A Failed Password Sign-In Neither Merges Nor Loses the Guest Cart, and the Next Successful Sign-In Then Merges It",Cart > Merge > Sign-In Failure,Medium,BL-CART-008,ECL-7.3,"[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:CLEAR_SESSION]
+[PRE:RESET_CART]
+Exactly ONE failed attempt is made, on a disposable customer, so no shared account is locked and the lockout counter is never approached. The wrong password is a random AGENT-TEST- value (random-data), never the account's own password and never typed from a file. The account cart is empty (RESET_CART).
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+wrong_password=random-data AGENT-TEST- value (fresh per run)
+product_a=@td(BUYABLE_NO_MIN_QTY.sku) (guest adds 2 units)","[NAV] open {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' twice
+[WAIT] settle: the header cart badge shows 2 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s)
+[ACT] if the page opens on the one-time-code view, click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type wrong_password into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the sign-in error is shown
+[ASSERT] the form shows the error 'Login attempt failed. Check your credentials' and the page is still /sign-in
+[ASSERT] still a guest: the header shows the 'Sign in' link and no account button; the header cart badge still shows 2
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] the guest cart is intact: one line for product_a with quantity 2
+[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] signed in, and the cart holds one line for product_a with quantity 2 (the guest cart merged on the successful sign-in)","[STATE] the failed attempt shows 'Login attempt failed. Check your credentials' and leaves the customer on /sign-in as a guest {OBSERVED}
+[STATE] the guest cart is untouched by the failed attempt: same line, same quantity 2, badge 2 {OBSERVED}
+[STATE] the failed attempt does NOT merge and does NOT empty the guest cart: no mergeCart request is sent and the badge is still 2, not 0 {OBSERVED}
+[MATH] the quantity of product_a after the successful sign-in equals the quantity before it (2 = 2): nothing lost, nothing doubled {BL}
+[STATE] the next successful sign-in carries the guest cart into the account: one line for product_a, quantity 2 {BL}","[API] the failed attempt: POST /connect/token answers 400; NO Mutation.mergeCart request is sent between the failed attempt and the successful sign-in
+[API] the successful sign-in: POST /connect/token 200, then Mutation.mergeCart with errors[] empty
+[CONSOLE] the failed sign-in logs one expected error; no other JS errors",MID-JOURNEY: the guest cart is empty or the badge drops after the failed attempt (the cart was lost or merged into a session that never signed in); a mergeCart request fires on the failed attempt; the failed attempt signs the customer in; the successful sign-in leaves the cart empty or doubled,"Clear the cart ('Clear cart' > 'Yes' in the confirmation dialog) if it still holds lines, sign out through the account menu, then delete the disposable customer (npm run td:customer -- delete --email <email>); runs even if the case aborted midway",Technique:EG | Archetype:SESSION | failure path between add and merge | Live author proof 2026-12-09: PASS,Draft
+CART-139,Cart Merge - A Guest Cart's Free-Gift Line Is Not Folded Into a Paid Line of the Same Product When It Merges Into the Account Cart (VCST-5801),Cart > Merge > Gift,High,BL-CART-008,"ECL-7.3, ECL-14.1","[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:CLEAR_SESSION]
+[PRE:RESET_CART]
+FIFTH RULE: this case needs a gift-reward promotion that is active in the store, and promotions are environment state, so it is checked, never assumed: after the first line is added, the cart page must list a gift product under '+ Add a gift'. If it does not, the case is BLOCKED (no gift promotion active), never FAIL. No gift fixture alias exists yet, so the gift product G is discovered from that section at run time (live-discover), never typed. The case creates the cart lines and the customer and Cleanup removes both. G must be purchasable (it has a price on its PDP); BLOCKED otherwise.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+product_a=@td(BUYABLE_NO_MIN_QTY.sku)
+gift_product_G=live-discover: the product named in the cart page's '+ Add a gift' section","[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+[NAV] open {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' once
+[WAIT] settle: the header cart badge shows 1 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] the '+ Add a gift' section lists a gift product; read its name as G - otherwise BLOCKED (no gift promotion active), never FAIL
+[NAV] open {{FRONT_URL}}/search?q=<the name of G>
+[ACT] click the product card for G to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' once
+[WAIT] settle: the header cart badge shows 2 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] the account cart holds product_a x1 and G as a PAID line x1 (with its price), and the '+ Add a gift' section lists G as a separate free line with its quantity control disabled; note the paid G line Total as L_G and the 'Subtotal:' as S1
+[ACT] click the account button in the header (data-test-id=""account-button"")
+[WAIT] the account menu is open
+[ACT] click 'Logout' in the account menu (data-test-id=""sign-out-button"")
+[WAIT] the header shows the 'Sign in' link and no account button
+[NAV] open {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' once
+[WAIT] settle: the header cart badge shows 1 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] the guest cart holds product_a x1 and the '+ Add a gift' section lists G (the gift line that will merge)
+[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] note the paid lines and the '+ Add a gift' section after the merge","[STATE] the paid G line is unchanged by the merge: quantity 1 (not 2) and Total = L_G (not free, not doubled) {BL}
+[STATE] the gift stays a separate free line under '+ Add a gift': G listed once, quantity 1, quantity control disabled; it is not folded into the paid G line {BL}
+[STATE] product_a merged by adding quantities: one line, quantity 2 {BL}
+[MATH] the 'Subtotal:' = product_a x 2 + L_G, so the gift line adds nothing to it; ORDER SUMMARY Subtotal equals the same sum {OBSERVED}
+[STATE] the header cart badge counts the paid units only (3: product_a x2 + G x1), not the gift {OBSERVED}","[API] Mutation.mergeCart errors[] empty; in the cart read after it the gift line has isGift = true and a zero price, and the paid G line is a different line item id with isGift = false
+[CONSOLE] no JS errors
+[NETWORK] no 4xx/5xx on /graphql","MID-JOURNEY: after the merge the paid G line shows quantity 2 or a $0.00 price (the gift line was folded into the paid line, or the paid line became free); G is listed twice under '+ Add a gift'; the Subtotal drops by the price of G (the paid line was consumed as a gift); the gift section is empty after the merge","Clear the cart ('Clear cart' > 'Yes' in the confirmation dialog) if it still holds lines, sign out through the account menu, then delete the disposable customer (npm run td:customer -- delete --email <email>); runs even if the case aborted midway","VCST-5801 | Technique:EG | Archetype:SILENT | line-semantics regression | Catches:VCST-5801 | Live author proof 2026-12-09: variant without the account-side product_a line PASS (paid Canon x1 189.00, separate gift line, Subtotal 248.99)",Draft
+CART-140,Cart Merge - Signing In With a One-Time Code Merges the Guest Cart the Same Way a Password Sign-In Does,Cart > Merge > OTP Sign-In,Medium,BL-CART-008; BL-AUTH-015,ECL-7.3,"[PRE:DISPOSABLE_CUSTOMER:personal]
+[PRE:CLEAR_SESSION]
+[PRE:RESET_CART]
+Store setting OtpSignIn.Enabled is on for the store (Admin: Stores > the store > Settings > OTP Sign-In > General) and the storefront ingress routes /api/otp (a 405 on Continue is a deployment defect, not a merge defect: BLOCKED). The page opens on the one-time-code view when it is on; if it opens straight on the password form the case is BLOCKED. The code is read from the mail: npm run email reads it from a test mailbox; on a stand whose notification journal redacts the content and has no test mailbox the read exits 3 (or 1 when nothing arrives in 90s) and the case is BLOCKED with the CLI JSON, never FAIL. The account side is set up with a password sign-in so only the merge sign-in uses the code.
+Runs on a DISPOSABLE personal customer: [PRE:DISPOSABLE_CUSTOMER:personal] creates it for this case (npm run td:customer -- create) and Cleanup deletes it, so no shared account is signed in, locked or left with cart state. The executable spec gets the same account from the disposableCustomer fixture.","url={{FRONT_URL}}
+user=DISPOSABLE_CUSTOMER (email printed by npm run td:customer -- create)
+password=type by NAME: DEFAULT_TEST_PASSWORD_<ENV>
+product_a=@td(BUYABLE_NO_MIN_QTY.sku) (account adds 1 unit, guest adds 1 unit)","[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the 'Sign in' form is shown (allow up to 10s: the page renders blank for a few seconds first)
+[ACT] if the page opens on the one-time-code view (""We'll email you a code. No password needed.""), click 'Sign in with a password instead'
+[WAIT] the 'Email' and 'Password' fields are shown
+[ACT] type the disposable customer's email as plain text into 'Email'
+[ACT] type the password by NAME (DEFAULT_TEST_PASSWORD_<ENV>) into 'Password'
+[ACT] click 'Sign in'
+[WAIT] the page leaves /sign-in and the account button (data-test-id=""account-button"") is shown in the header
+[NAV] open {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' once
+[WAIT] settle: the header cart badge shows 1 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[ACT] click the account button in the header (data-test-id=""account-button"")
+[WAIT] the account menu is open
+[ACT] click 'Logout' in the account menu (data-test-id=""sign-out-button"")
+[WAIT] the header shows the 'Sign in' link and no account button
+[NAV] open {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN_QTY.sku)
+[ACT] click the product card for @td(BUYABLE_NO_MIN_QTY.sku) to open its PDP
+[WAIT] the PDP is shown with the 'Product quantity' control (allow up to 10s)
+[ACT] click 'Increase quantity' once
+[WAIT] settle: the header cart badge shows 1 (the badge counts units). Do not navigate away while the add is still pending: the browser raises a leave-page confirmation dialog
+[NAV] open {{FRONT_URL}}/sign-in
+[WAIT] the page shows the one-time-code view (""We'll email you a code. No password needed."", 'Email', 'Continue') (allow up to 10s) - otherwise BLOCKED
+[ACT] type the disposable customer's email as plain text into 'Email'
+[CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before 'Continue' is clicked
+[ACT] click 'Continue'
+[WAIT] the 'Check your email' step is shown with the masked address and six code cells
+[ACT] read the sign-in code for the disposable customer's email into code (npm run email -- code --to <the disposable customer's email> --type OtpSignInEmailNotification --after mailAfter): no code in 90s (exit 1) or a redacting journal with no test mailbox (exit 3) = BLOCKED with the CLI JSON, never FAIL
+[ACT] type the 6 digits of code into the code cells (the 6th digit auto-submits)
+[WAIT] the page leaves /sign-in and the account button is shown in the header
+[NAV] open {{FRONT_URL}}/cart
+[WAIT] the cart lines are shown (allow up to 10s)
+[ASSERT] one line for product_a with quantity 2 (1 from the account + 1 from the guest) and the header cart badge shows 2","[STATE] after the code sign-in the cart holds ONE line for product_a with quantity 2: the guest line was added to the account line, no duplicate, neither cart lost {BL}
+[STATE] the code sign-in leaves /sign-in and shows the account button, so the merge ran for a customer who never typed a password {OBSERVED}
+[MATH] quantity of product_a after the merge = 1 (account) + 1 (guest) = 2, not 1 (guest cart dropped) and not 3 (counted twice) {BL}
+[STATE] the header cart badge equals the line quantity (2) {OBSERVED}","[API] POST /api/otp/request -> 200 succeeded=true; POST /connect/token grant_type=otp_email -> 200; then Mutation.mergeCart with errors[] empty
+[EMAIL] the OtpSignInEmailNotification message for the customer appears in the notification journal with status Sent
+[CONSOLE] no JS errors
+[NETWORK] no 4xx/5xx on /graphql or /api/otp/request",MID-JOURNEY: after the code is accepted the cart shows quantity 1 (the guest cart was not merged on the OTP path) or is empty; the merge request is missing after the otp_email token; 405 or 'Something went wrong' after Continue (ingress route missing); the page stays on /sign-in after the 6th digit,"Clear the cart ('Clear cart' > 'Yes' in the confirmation dialog) if it still holds lines, sign out through the account menu, then delete the disposable customer (npm run td:customer -- delete --email <email>); runs even if the case aborted midway","VCST-5748 | Technique:PW | Archetype:SESSION | sign-in method x merge | Live author proof 2026-12-09: reached 'Check your email' (notification journaled, status Sent), code unreadable: npm run email exit 3 (redacting journal, no test mailbox) = BLOCKED as written",Draft

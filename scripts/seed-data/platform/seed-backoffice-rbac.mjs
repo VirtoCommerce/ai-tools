@@ -10,6 +10,13 @@
  *      `catalog:categories:link` (can link products/items, cannot link categories).
  *   ...and one STOREFRONT fixture: AGENT_TEST_IMP_CUSTOMER (IMP-038, suite 082) -- a Customer with a
  *   personal Contact whose only loginOnBehalf source is the global role AGENT-TEST-imp-role.
+ *   ...and four STANDING fixtures (no AGENT-TEST- prefix, never swept): ORD_READONLY_USER (ORDA-126,
+ *   order:read only), STORE_SCOPED_ADMIN (STORE-076..078, store:read + store:update scoped to its
+ *   own dedicated store; owns a second, foreign store as the divergent pair), and the VCST-7107 order
+ *   managers ORD_MANAGER_SCOPED_USER (order:update scoped to QA-ORDER-SCOPE-IN; owns both order-scope
+ *   stores and ORD_SCOPE_ORDER_IN/_OUT) and ORD_MANAGER_USER (global order:update; owns ORD_MANAGER_ORDER).
+ *
+ *   TEST_ENV=vcst npm run seed:rbac -- --only ORD_READONLY_USER,STORE_SCOPED_ADMIN,ORD_MANAGER_SCOPED_USER,ORD_MANAGER_USER --verify
  *
  * Idempotent find-or-create per fixture; writes each runtime platform user id + role id to
  * aliases.<env>.json; ships a reverse --teardown (AGENT-TEST only, zero-residue) and a per-fixture
@@ -68,7 +75,18 @@ import {
   SETTINGS_SCHEMA_ENDPOINT, USERS_SEARCH_ENDPOINT, ROLES_SEARCH_ENDPOINT, SHELL_SEARCH_EXPECTED_STATUS,
   IMP_OPERATOR_ROLE, IMP_OPERATOR_ACCOUNT, IMP_OPERATOR_REQUIRED_PERMISSIONS, assertImpOperatorRolePermissions, contactBodyFor,
   resolveRoleScopes,
+  ORD_READONLY_ROLE, ORD_READONLY_ACCOUNT, ORD_READONLY_REQUIRED_PERMISSIONS, ORD_READONLY_EXCLUDED_PERMISSIONS,
+  ORD_READONLY_EXCLUDED_PERMISSION, assertOrdReadOnlyRolePermissions, ORDER_SEARCH_ENDPOINT, ORDER_PAYMENTS_DELETE_ENDPOINT,
+  STORE_SCOPED_ADMIN_ROLE, STORE_SCOPED_ADMIN_ACCOUNT, STORE_SCOPED_ADMIN_REQUIRED_PERMISSIONS,
+  STORE_SCOPED_ADMIN_EXCLUDED_PERMISSIONS, STORE_SCOPED_ADMIN_EXCLUDED_PERMISSION, storeScopedAdminProblems,
+  SCOPED_ADMIN_OWN_STORE, SCOPED_ADMIN_FOREIGN_STORE, buildFixtureStoreBody, STORE_BY_ID_ENDPOINT,
+  ORDER_MANAGER_ROLE, ORDER_MANAGER_ACCOUNT, ORDER_MANAGER_SCOPED_ROLE, ORDER_MANAGER_SCOPED_ACCOUNT,
+  ORDER_MANAGER_REQUIRED_PERMISSIONS, ORDER_MANAGER_EXCLUDED_PERMISSIONS, orderManagerProblems,
+  ORDER_SCOPE_IN_STORE, ORDER_FIXTURE_START_STATUS, ORDER_FIXTURE_PROBE_STATUS, ORDER_FIXTURE_STOREFRONT_STATUS,
+  XORDER_VCST7107_RELEASE, XORDER_VCST7107_PR, xorderHasVcst7107,
+  buildFixtureOrderBody, changeOrderStatusMutation,
 } from './backoffice-rbac-specs.mjs';
+import { findOrdersByExactNumber } from '../../lib/seed-common.mjs';
 import { putScopedRole, scopedStoresOf, missingScopes, assertScopeAvailable } from '../../lib/role-scopes.mjs';
 import { STORE as BARCODE_STORE } from '../catalog/barcode-specs.mjs';
 import { passwordFor, accountSet, accountUnset } from '../../lib/user-provision.mjs';
@@ -110,7 +128,7 @@ async function ensureRole(role, assertPerms, excluded) {
     // and reads the role back by name (the only read carrying permissions), throwing if the scope is missing.
     if (!DRY_RUN) {
       const list = await api('GET', '/api/platform/security/permissions');
-      for (const p of Object.keys(role.storeScopes)) assertScopeAvailable(list, p);
+      for (const p of Object.keys(role.storeScopes)) assertScopeAvailable(list, p, role.scopeTypes?.[p]);
     }
     const { role: got, puts } = await putScopedRole(api, body, getRoleByName, { dryRun: DRY_RUN });
     log(`${exists ? '↻ update' : '✓ create'} role ${role.role_id} (${role.permissions.join(', ')}) scoped ${JSON.stringify(resolveRoleScopes(role, STORE_ID))}${puts > 1 ? ' (scopes saved by the 2nd PUT — VCST-7161)' : ''} — EXCLUDES ${excluded}`);
@@ -142,17 +160,72 @@ async function ensureContact(account, linkedMemberId) {
   return id;
 }
 
+// --- dedicated stores a fixture owns (account.stores) — created from the env store's catalog/lang/currency ---
+async function ensureFixtureStores(account) {
+  if (!account.stores?.length) return;
+  const source = await api('GET', STORE_BY_ID_ENDPOINT(STORE_ID)); // read only
+  for (const store of account.stores) {
+    const existing = await api('GET', STORE_BY_ID_ENDPOINT(store.id), null, { expectStatus: [200, 204, 404] });
+    if (!existing?.id) {
+      await api('POST', '/api/stores', buildFixtureStoreBody(store, source), { expectStatus: [200, 201, 204] });
+      log(`✓ create store ${store.id} ("${store.name}") → catalog ${source.catalog} (${source.defaultLanguage} / ${source.defaultCurrency})`);
+      continue;
+    }
+    // Never adopt a store somebody else made under this id.
+    if (existing.name !== store.name && existing.url !== store.url) throw new Error(`store ${store.id} exists but is not this fixture ("${existing.name}", ${existing.url}) — refusing to touch it`);
+    verbose(`↻ reuse store ${store.id}`);
+  }
+}
+
+// --- dedicated status-fixture orders (account.orders): find by EXACT number, create, else reset to the start status ---
+async function findFixtureOrder(order) {
+  const hits = await findOrdersByExactNumber(api, order.number);
+  return hits.length ? api('GET', `/api/order/customerOrders/${hits[0].id}`) : null;
+}
+async function setOrderStatus(full, status) {
+  if (full.status === status) return false;
+  await api('PUT', '/api/order/customerOrders', { ...full, status }, { expectStatus: [200, 204] });
+  return true;
+}
+// Each order is OWNED by the account that probes it (customerId = its user id): CanAccessOrder lets a
+// non-administrator reach only an own or own-organization order. Runs AFTER ensureAccount.
+async function ensureFixtureOrders(account, ownerId) {
+  if (!account.orders?.length) return {};
+  const ids = {};
+  for (const order of account.orders) {
+    const store = await api('GET', STORE_BY_ID_ENDPOINT(order.store.id), null, { expectStatus: [200, 204, 404] });
+    if (!store?.id && !DRY_RUN) throw new Error(`order ${order.number}: store ${order.store.id} does not exist — seed the fixture that owns it first (FIXTURES order)`);
+    let full = await findFixtureOrder(order);
+    if (full && full.storeId !== order.store.id) throw new Error(`order ${order.number} exists in store ${full.storeId}, not ${order.store.id} — refusing to adopt it`);
+    if (!full) {
+      if (DRY_RUN) { log(`✓ create order (dry) ${order.number} in ${order.store.id}, owner ${account.email}`); continue; }
+      const created = await api('POST', '/api/order/customerOrders', buildFixtureOrderBody(order, { currency: store.defaultCurrency, ownerId, ownerName: account.email }), { expectStatus: [200, 201] });
+      full = await api('GET', `/api/order/customerOrders/${created.id}`);
+      log(`✓ create order ${order.number} (${full.id}) in ${order.store.id} [${full.status}], owner ${account.email}`);
+    } else if (!DRY_RUN && (full.customerId !== ownerId || full.status !== ORDER_FIXTURE_START_STATUS)) {
+      await api('PUT', '/api/order/customerOrders', { ...full, customerId: ownerId, customerName: account.email, status: ORDER_FIXTURE_START_STATUS }, { expectStatus: [200, 204] });
+      log(`↻ order ${order.number}: owner → ${account.email}, status ${full.status} → ${ORDER_FIXTURE_START_STATUS} (reset)`);
+    } else verbose(`↻ reuse order ${order.number} [${full.status}]`);
+    ids[order.aliasName] = full.id;
+  }
+  return ids;
+}
+
 async function ensureAccount(account, role, roleId) {
   const email = account.email;
   const password = resolvePassword(account);
+  const storeId = account.storeId || STORE_ID;
   const existing = await findUser(email);
   if (existing?.id) {
-    // Reconcile: ensure the restricted role is attached and NO administrator flag crept in.
+    // Reconcile: ensure the restricted role is attached and NO administrator flag crept in. A standing
+    // fixture holds EXACTLY its one role (another role could grant what the case proves absent).
     if (!DRY_RUN) {
       const full = await getUserById(existing.id) || existing;
       let dirty = false;
       const hasRole = (full.roles || []).some((r) => r.id === roleId || r.name === role.role_name);
-      if (!hasRole) { full.roles = [{ id: roleId, name: role.role_name }]; dirty = true; }
+      const onlyRole = (full.roles || []).length === 1 && hasRole;
+      if (!hasRole || (account.standing && !onlyRole)) { full.roles = [{ id: roleId, name: role.role_name }]; dirty = true; }
+      if (account.standing && full.storeId !== storeId) { full.storeId = storeId; dirty = true; }
       if (full.isAdministrator) { full.isAdministrator = false; dirty = true; }
       if (account.contact && !full.memberId) { full.memberId = await ensureContact(account, null); dirty = true; }
       if (dirty) { await api('PUT', '/api/platform/security/users', full, { expectStatus: [200, 204] }); log(`↻ reconciled account ${email} (role + isAdministrator=false)`); }
@@ -161,7 +234,7 @@ async function ensureAccount(account, role, roleId) {
     return existing.id;
   }
   const memberId = await ensureContact(account, null);
-  const res = await api('POST', '/api/platform/security/users/create', accountBody({ email, password, roleId, roleName: role.role_name, storeId: STORE_ID, account, memberId }));
+  const res = await api('POST', '/api/platform/security/users/create', accountBody({ email, password, roleId, roleName: role.role_name, storeId, account, memberId }));
   if (res && res.succeeded === false) throw new Error(`create ${email}: ${JSON.stringify(res.errors)}`);
   if (DRY_RUN) { log(`✓ create account (dry) ${email}`); return `dry-${email}`; }
   const fresh = await findUser(email);
@@ -499,6 +572,181 @@ async function verifyImpOperator() {
   return false;
 }
 
+/** Read a role back by NAME (the only read carrying permissions + scopes) and the user's role assignment. */
+async function readBack(role, account) {
+  const live = await getRoleByName(role.role_name);
+  const perms = (live?.permissions || []).map((p) => p.name || p.id).sort();
+  const user = await findUser(account.email);
+  const full = user?.id ? (await getUserById(user.id)) || user : null;
+  const roles = (full?.roles || []).map((r) => r.name || r.id);
+  return { live, perms, roles, full };
+}
+
+// --- VCST-7115 ORDA-126: the order reader is provably delete-free ---------------------------------
+// (1) the role READ BACK holds exactly [order:read] — no other permission, no scope; (2) the user holds
+// exactly that one role, isAdministrator=false; (3) /currentuser: order:read present, every order/payment
+// write absent; (4) order search 200 (a working reader, so a later 403 is about the write); (5) DELETE
+// api/order/payments?ids=<dummy> → 403. A dummy id is deliberate: a broken gate deletes nothing. Only 403
+// counts — a 2xx/404 means the handler ran before (or without) the gate, and the boundary is UNPROVEN.
+async function verifyOrderReader() {
+  const role = ORD_READONLY_ROLE; const account = ORD_READONLY_ACCOUNT;
+  log(`\n  [verify] ORDA-126 — ${account.aliasName}: role read back, delete-free, payments DELETE → 403`);
+  const { live, perms, roles, full } = await readBack(role, account);
+  const exact = perms.join(',') === [...role.permissions].sort().join(',');
+  const scoped = (live?.permissions || []).filter((p) => (p.assignedScopes || []).length).map((p) => p.name);
+  log(`  ${exact && !scoped.length ? '✓' : '✗'} role "${role.role_name}" read back: permissions [${perms.join(', ')}], scoped [${scoped.join(', ')}]`);
+  const oneRole = roles.length === 1 && roles[0] === role.role_name && full?.isAdministrator === false;
+  log(`  ${oneRole ? '✓' : '✗'} user ${account.email}: roles [${roles.join(', ')}], isAdministrator=${full?.isAdministrator}`);
+  const tok = await loginToken(account.email, resolvePassword(account));
+  if (!tok) return false;
+  // One sign-in first: a refused password grant stops here — never a second attempt (five lock the account).
+  const eff = await verifyEffectivePermissions(account, ORD_READONLY_REQUIRED_PERMISSIONS, ORD_READONLY_EXCLUDED_PERMISSIONS, 'order reader (order:read only)');
+  const h = { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' };
+  const s = await fetch(`${BACK_URL}${ORDER_SEARCH_ENDPOINT}`, { method: 'POST', headers: h, body: JSON.stringify({ take: 1 }) });
+  log(`  ${s.status === 200 ? '✓' : '✗'} POST ${ORDER_SEARCH_ENDPOINT} → ${s.status} (expected 200 — the reader reads orders)`);
+  const d = await fetch(`${BACK_URL}${ORDER_PAYMENTS_DELETE_ENDPOINT('qa-nonexistent-payment')}`, { method: 'DELETE', headers: h });
+  log(`  ${d.status === 403 ? '✓' : '✗'} DELETE /api/order/payments?ids=<dummy> → ${d.status} (expected 403 — lacks ${ORD_READONLY_EXCLUDED_PERMISSION})${d.status === 403 ? '' : ' — boundary UNPROVEN'}`);
+  return exact && !scoped.length && oneRole && eff && s.status === 200 && d.status === 403;
+}
+
+// --- VCST-7106 STORE-076..078: the store admin is scoped to ONE store ----------------------------
+// (1) the role READ BACK scopes store:read AND store:update to exactly [own] and holds nothing else;
+// (2) the user holds exactly that role, storeId = own, isAdministrator=false; (3) probes that change
+// nothing: GET own 200 / GET foreign 403, and a PATCH that replaces `name` with its CURRENT value (a
+// no-op even if a gate were broken) — own 2xx, foreign 403.
+async function verifyStoreScopedAdmin() {
+  const role = STORE_SCOPED_ADMIN_ROLE; const account = STORE_SCOPED_ADMIN_ACCOUNT;
+  const own = SCOPED_ADMIN_OWN_STORE.id; const foreign = SCOPED_ADMIN_FOREIGN_STORE.id;
+  log(`\n  [verify] STORE-076..078 — ${account.aliasName}: store:read + store:update scoped to ${own} only`);
+  const problems = storeScopedAdminProblems();
+  if (problems.length) { log(`  ✗ spec: ${problems.join('; ')}`); return false; }
+  const { live, perms, roles, full } = await readBack(role, account);
+  const exact = perms.join(',') === [...role.permissions].sort().join(',');
+  const gaps = live ? missingScopes(live, resolveRoleScopes(role, STORE_ID)) : ['role not found'];
+  const scopeOf = (p) => (live ? scopedStoresOf(live, p) : []);
+  const onlyOwn = role.permissions.every((p) => { const s = scopeOf(p); return s.length === 1 && s[0].toLowerCase() === own.toLowerCase(); });
+  log(`  ${exact && onlyOwn && !gaps.length ? '✓' : '✗'} role "${role.role_name}" read back: permissions [${perms.join(', ')}]; ${role.permissions.map((p) => `${p} → [${scopeOf(p).join(', ')}]`).join('; ')}${gaps.length ? ` — ${gaps.join('; ')}` : ''}`);
+  const userOk = roles.length === 1 && roles[0] === role.role_name && full?.isAdministrator === false && full?.storeId === own;
+  log(`  ${userOk ? '✓' : '✗'} user ${account.email}: roles [${roles.join(', ')}], storeId ${full?.storeId}, isAdministrator=${full?.isAdministrator}`);
+  const tok = await loginToken(account.email, resolvePassword(account));
+  if (!tok) return false;
+  // One sign-in first: a refused password grant stops here — never a second attempt (five lock the account).
+  const eff = await verifyEffectivePermissions(account, STORE_SCOPED_ADMIN_REQUIRED_PERMISSIONS, STORE_SCOPED_ADMIN_EXCLUDED_PERMISSIONS, 'store-scoped admin');
+  const h = { Authorization: `Bearer ${tok}` };
+  const names = {};
+  for (const id of [own, foreign]) names[id] = (await api('GET', STORE_BY_ID_ENDPOINT(id), null, { expectStatus: [200, 404] }))?.name;
+  if (!names[own] || !names[foreign]) { log(`  ✗ a fixture store is missing (${own}: ${names[own] ?? '—'}, ${foreign}: ${names[foreign] ?? '—'}) — UNPROVEN`); return false; }
+  const patch = (id) => fetch(`${BACK_URL}${STORE_BY_ID_ENDPOINT(id)}`, {
+    method: 'PATCH', headers: { ...h, 'Content-Type': 'application/json-patch+json' },
+    body: JSON.stringify([{ op: 'replace', path: '/name', value: names[id] }]),
+  }).then((r) => r.status);
+  const got = {
+    getOwn: (await fetch(`${BACK_URL}${STORE_BY_ID_ENDPOINT(own)}`, { headers: h })).status,
+    getForeign: (await fetch(`${BACK_URL}${STORE_BY_ID_ENDPOINT(foreign)}`, { headers: h })).status,
+    patchOwn: await patch(own),
+    patchForeign: await patch(foreign),
+  };
+  const probesOk = got.getOwn === 200 && got.getForeign === 403 && got.patchOwn >= 200 && got.patchOwn < 300 && got.patchForeign === 403;
+  log(`  ${probesOk ? '✓' : '✗'} GET own ${got.getOwn} · GET foreign ${got.getForeign} · PATCH own (no-op) ${got.patchOwn} · PATCH foreign (no-op) ${got.patchForeign} (expected 200 / 403 / 2xx / 403)`);
+  for (const id of [own, foreign]) {
+    const after = (await api('GET', STORE_BY_ID_ENDPOINT(id)))?.name;
+    if (after !== names[id]) { log(`  ✗ store ${id} name changed by the probe ("${names[id]}" → "${after}")`); return false; }
+  }
+  return exact && onlyOwn && !gaps.length && userOk && eff && probesOk;
+}
+
+// --- VCST-7107: order managers and xAPI changeOrderStatus ------------------------------------------
+// The storefront xAPI token is minted the way the GraphQL runner mints it for a role with no email_env
+// (scripts/lib/graphql-auth.ts acquireToken): password grant, scope offline_access, storeId = {{STORE_ID}}.
+// It is requested ONCE; a refusal stops the proof (never a second attempt).
+async function xapiToken(email, password) {
+  const res = await fetch(`${BACK_URL}/connect/token`, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'password', username: email, password, scope: 'offline_access', storeId: STORE_ID }),
+  });
+  if (!res.ok) { log(`  ✗ xAPI token (password grant + storeId ${STORE_ID}) REFUSED ${res.status} for ${email} — not retried`); return null; }
+  log(`  ✓ xAPI token (password grant + storeId ${STORE_ID}) 200 for ${email}`);
+  return (await res.json()).access_token;
+}
+async function changeStatus(tok, orderId, status) {
+  const r = await fetch(`${BACK_URL}/graphql`, {
+    method: 'POST', headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: changeOrderStatusMutation(orderId, status) }),
+  });
+  const j = await r.json().catch(() => ({}));
+  const err = (j.errors || []).map((e) => e.extensions?.code || e.message).join('; ');
+  return { http: r.status, ok: j?.data?.changeOrderStatus === true && !err, err };
+}
+/** One status change with `tok`, read back through admin REST, then restore the start status. */
+async function tryStatus(tok, order, id, status) {
+  const res = await changeStatus(tok, id, status);
+  const after = await api('GET', `/api/order/customerOrders/${id}`);
+  const observed = res.ok && after.status === status ? 'changed'
+    : !res.ok && after.status === ORDER_FIXTURE_START_STATUS ? 'refused' : `inconsistent (result ${res.ok}, status ${after.status})`;
+  if (await setOrderStatus(after, ORDER_FIXTURE_START_STATUS)) verbose(`  ↻ ${order.number} restored to ${ORDER_FIXTURE_START_STATUS}`);
+  return { ...res, observed, status: after.status };
+}
+/** The deployed vc-module-x-order version, and whether it carries VCST-7107 (true / false / null = unknown). */
+async function deployedXOrder() {
+  const mods = await api('GET', '/api/platform/modules', null, { expectStatus: [200] });
+  const version = (Array.isArray(mods) ? mods : mods?.results || []).find((m) => m.id === 'VirtoCommerce.XOrder')?.version;
+  return { version, has7107: xorderHasVcst7107(version) };
+}
+/**
+ * Probe each order the account owns: New -> Processing (expect per order on a stock VCST-7107 build), plus the
+ * storefront control New -> Cancelled where the order asks for it. On a build without VCST-7107 the observations
+ * are logged but nothing is PROVEN (the pre-7107 handler lets an owner set any status).
+ */
+async function probeOrders(tok, account, xorder) {
+  let good = true;
+  for (const order of account.orders || []) {
+    const before = await findFixtureOrder(order);
+    if (!before?.id) { log(`  ✗ fixture order ${order.number} missing — UNPROVEN`); good = false; continue; }
+    if (before.status !== ORDER_FIXTURE_START_STATUS) await setOrderStatus(before, ORDER_FIXTURE_START_STATUS);
+    const p = await tryStatus(tok, order, before.id, ORDER_FIXTURE_PROBE_STATUS);
+    let ok = p.observed === order.expect;
+    log(`  ${xorder.has7107 !== true ? '·' : ok ? '✓' : '✗'} changeOrderStatus ${order.number} (${order.store.id}) ${ORDER_FIXTURE_START_STATUS} → ${ORDER_FIXTURE_PROBE_STATUS}: HTTP ${p.http}, ${p.ok ? 'true' : `refused [${p.err || 'false'}]`}, status ${p.status} → ${p.observed} (expected ${order.expect})`);
+    if (order.storefrontControl) {
+      const c = await tryStatus(tok, order, before.id, ORDER_FIXTURE_STOREFRONT_STATUS);
+      const cOk = c.observed === 'changed';
+      log(`  ${xorder.has7107 !== true ? '·' : cOk ? '✓' : '✗'} control: ${order.number} ${ORDER_FIXTURE_START_STATUS} → ${ORDER_FIXTURE_STOREFRONT_STATUS} (storefront transition): ${c.ok ? 'true' : `refused [${c.err || 'false'}]`} → ${c.observed} (expected changed — the order is reachable)`);
+      ok = ok && cOk;
+    }
+    good = good && ok;
+  }
+  if (xorder.has7107 !== true) {
+    log(`  ✗ UNPROVEN — deployed VirtoCommerce.XOrder ${xorder.version || '(not found)'} ${xorder.has7107 === false ? 'lacks' : 'may lack'} VCST-7107 (release ${XORDER_VCST7107_RELEASE} / PR #${XORDER_VCST7107_PR}); the observations above are not a verdict on the fixture`);
+    return false;
+  }
+  return good;
+}
+async function verifyOrderManager(role, account, label) {
+  log(`\n  [verify] VCST-7107 — ${account.aliasName}: ${label}`);
+  const p = orderManagerProblems();
+  if (p.length) { log(`  ✗ spec: ${p.join('; ')}`); return false; }
+  const { live, perms, roles, full } = await readBack(role, account);
+  const exact = perms.join(',') === [...role.permissions].sort().join(',');
+  const upd = live ? scopedStoresOf(live, 'order:update') : [];
+  const rd = live ? scopedStoresOf(live, 'order:read') : [];
+  const updType = (live?.permissions || []).find((x) => x.name === 'order:update')?.assignedScopes?.map((s) => s.type) || [];
+  const wantUpd = (role.storeScopes?.['order:update'] || []);
+  const scopeOk = rd.length === 0 && upd.join() === wantUpd.join() && (wantUpd.length ? updType.join() === 'OrderSelectedStoreScope' : true);
+  log(`  ${exact && scopeOk ? '✓' : '✗'} role "${role.role_name}" read back: permissions [${perms.join(', ')}]; order:read scoped [${rd.join(', ')}]; order:update scoped [${upd.join(', ')}] ${updType.length ? `(${updType.join(', ')})` : ''}`);
+  const oneRole = roles.length === 1 && roles[0] === role.role_name && full?.isAdministrator === false;
+  log(`  ${oneRole ? '✓' : '✗'} user ${account.email}: roles [${roles.join(', ')}], isAdministrator=${full?.isAdministrator}`);
+  const tok = await loginToken(account.email, resolvePassword(account));
+  if (!tok) return false;
+  const eff = await verifyEffectivePermissions(account, ORDER_MANAGER_REQUIRED_PERMISSIONS, ORDER_MANAGER_EXCLUDED_PERMISSIONS, `${account.aliasName} (order:read + order:update)`);
+  const owned = [];
+  for (const o of account.orders || []) owned.push((await findFixtureOrder(o))?.customerId === full?.id);
+  const ownOk = owned.length > 0 && owned.every(Boolean);
+  log(`  ${ownOk ? '✓' : '✗'} ${account.aliasName} owns its fixture orders ${(account.orders || []).map((o) => o.number).join(', ')} (CanAccessOrder reaches an own order only)`);
+  const xtok = await xapiToken(account.email, resolvePassword(account));
+  if (!xtok) return false;
+  const probes = await probeOrders(xtok, account, await deployedXOrder());
+  return exact && scopeOk && oneRole && eff && ownOk && probes;
+}
+
 async function loginToken(email, password) {
   try {
     const res = await fetch(`${BACK_URL}/connect/token`, {
@@ -537,14 +785,41 @@ async function teardownFixture(role, account) {
     log(`✗ deleted role ${role.role_name}`);
   } else verbose(`role ${role.role_name} already gone`);
 
+  // Dedicated fixture orders, then their stores. An order is deleted only when it sits in this fixture's store.
+  for (const order of [...(account.orders || [])].reverse()) {
+    for (const h of await findOrdersByExactNumber(api, order.number, { withPrototypes: true })) {
+      const full = await api('GET', `/api/order/customerOrders/${h.id}`, null, { expectStatus: [200, 404] });
+      if (full?.storeId !== order.store.id) { log(`⚠ order ${order.number} (${h.id}) is in ${full?.storeId}, not this fixture's store — left alone`); process.exitCode = 1; continue; }
+      await api('DELETE', `/api/order/customerOrders?ids=${encodeURIComponent(h.id)}`, null, { expectStatus: [200, 204, 404] });
+      log(`✗ deleted order ${order.number}`);
+    }
+  }
+  if (!DRY_RUN && account.orders?.length) writeEnvAliasOverride(Object.fromEntries(account.orders.map((o) => [o.aliasName, { id: '' }])));
+
+  // Dedicated fixture stores go last (the role scoped to them is already gone). Only a store that is
+  // still this fixture (name or url match) is deleted.
+  for (const store of [...(account.stores || [])].reverse()) {
+    const live = await api('GET', STORE_BY_ID_ENDPOINT(store.id), null, { expectStatus: [200, 204, 404] });
+    if (!live?.id) { verbose(`store ${store.id} already gone`); continue; }
+    if (live.name !== store.name && live.url !== store.url) { log(`⚠ store ${store.id} is not this fixture ("${live.name}") — left alone`); process.exitCode = 1; continue; }
+    // Another fixture's order may still sit here (ORD_MANAGER_ORDER): never orphan it.
+    const inStore = await api('POST', ORDER_SEARCH_ENDPOINT, { storeIds: [store.id], take: 1, withPrototypes: true }, { expectStatus: [200] });
+    if (DRY_RUN ? false : (inStore?.totalCount ?? 0) > 0) { log(`⚠ store ${store.id} still holds ${inStore.totalCount} order(s) — left alone (tear down ORD_MANAGER_USER first)`); process.exitCode = 1; continue; }
+    await api('DELETE', `/api/stores?ids=${encodeURIComponent(store.id)}`, null, { expectStatus: [200, 204, 404] });
+    log(`✗ deleted store ${store.id}`);
+  }
+
   if (!DRY_RUN) {
     const acctLeft = await findUser(email);
     const roleLeft = await findRole(role);
     const contactLeft = account.contact ? await findContactByEmail(email) : null;
-    if (acctLeft?.id || roleLeft?.id || contactLeft?.id) {
-      log(`⚠ residue: ${acctLeft ? 'account ' : ''}${contactLeft ? 'contact ' : ''}${roleLeft ? 'role' : ''} still present for ${role.role_name}`);
+    const storesLeft = [];
+    for (const s of account.stores || []) if ((await api('GET', STORE_BY_ID_ENDPOINT(s.id), null, { expectStatus: [200, 204, 404] }))?.id) storesLeft.push(s.id);
+    for (const o of account.orders || []) if ((await findOrdersByExactNumber(api, o.number, { withPrototypes: true })).length) storesLeft.push(`order ${o.number}`);
+    if (acctLeft?.id || roleLeft?.id || contactLeft?.id || storesLeft.length) {
+      log(`⚠ residue: ${acctLeft ? 'account ' : ''}${contactLeft ? 'contact ' : ''}${roleLeft ? 'role ' : ''}${storesLeft.length ? `stores ${storesLeft.join(', ')}` : ''} still present for ${role.role_name}`);
       process.exitCode = 1;
-    } else log(`✓ teardown zero-residue for ${role.role_name} (account${account.contact ? ' + contact' : ''} + role removed)`);
+    } else log(`✓ teardown zero-residue for ${role.role_name} (account${account.contact ? ' + contact' : ''} + role${account.stores ? ` + ${account.stores.length} store(s)` : ''} removed)`);
   }
 }
 
@@ -610,6 +885,31 @@ const FIXTURES = [
     role: IMP_OPERATOR_ROLE, account: IMP_OPERATOR_ACCOUNT,
     assertPerms: assertImpOperatorRolePermissions, excluded: '(none — positive operator; IMP-038 removes loginOnBehalf itself)', verify: verifyImpOperator,
   },
+  // STANDING fixtures (sprint 26-24) — no AGENT-TEST- prefix, see the spec module.
+  {
+    role: ORD_READONLY_ROLE, account: ORD_READONLY_ACCOUNT,
+    assertPerms: assertOrdReadOnlyRolePermissions, excluded: ORD_READONLY_EXCLUDED_PERMISSIONS.join(', '), verify: verifyOrderReader,
+  },
+  {
+    role: STORE_SCOPED_ADMIN_ROLE, account: STORE_SCOPED_ADMIN_ACCOUNT,
+    assertPerms: () => { const p = storeScopedAdminProblems(); if (p.length) throw new Error(p.join('; ')); },
+    excluded: STORE_SCOPED_ADMIN_EXCLUDED_PERMISSIONS.join(', '), verify: verifyStoreScopedAdmin,
+  },
+  // Scoped BEFORE global: the scoped fixture owns the two stores; the global manager's order sits in one of them.
+  // Teardown runs in reverse, so the global manager's order is gone before the stores are deleted.
+  {
+    role: ORDER_MANAGER_SCOPED_ROLE, account: ORDER_MANAGER_SCOPED_ACCOUNT,
+    assertPerms: () => { const p = orderManagerProblems(); if (p.length) throw new Error(p.join('; ')); },
+    excluded: ORDER_MANAGER_EXCLUDED_PERMISSIONS.join(', '),
+    verify: () => verifyOrderManager(ORDER_MANAGER_SCOPED_ROLE, ORDER_MANAGER_SCOPED_ACCOUNT,
+      `order:update scoped to ${ORDER_SCOPE_IN_STORE.id}: Processing refused in BOTH stores (no store scope honoured by default), Cancelled allowed`),
+  },
+  {
+    role: ORDER_MANAGER_ROLE, account: ORDER_MANAGER_ACCOUNT,
+    assertPerms: () => { const p = orderManagerProblems(); if (p.length) throw new Error(p.join('; ')); },
+    excluded: ORDER_MANAGER_EXCLUDED_PERMISSIONS.join(', '),
+    verify: () => verifyOrderManager(ORDER_MANAGER_ROLE, ORDER_MANAGER_ACCOUNT, 'global order:update sets Processing on its own order'),
+  },
 ];
 
 // --only <ALIAS[,ALIAS]> scopes seed / teardown / --verify to those accounts
@@ -636,8 +936,14 @@ async function main() {
   }
 
   for (const { role, account, assertPerms, excluded } of SELECTED()) {
+    await ensureFixtureStores(account); // a store a role scope names must exist before the role
     const roleId = await ensureRole(role, assertPerms, excluded);
     const userId = await ensureAccount(account, role, roleId);
+    const orderIds = await ensureFixtureOrders(account, userId); // owned by the account (needs its id)
+    if (!DRY_RUN && Object.keys(orderIds).length) {
+      writeEnvAliasOverride(Object.fromEntries(Object.entries(orderIds).map(([alias, id]) => [alias, { _inline: true, id }])));
+      log(`✓ aliases.${process.env.TEST_ENV || 'vcst'}.json: wrote ${Object.keys(orderIds).map((a) => `${a}.id`).join(', ')}`);
+    }
 
     if (!DRY_RUN && userId && !String(userId).startsWith('dry-')) {
       writeEnvAliasOverride({

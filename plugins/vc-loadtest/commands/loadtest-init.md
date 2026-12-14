@@ -1,0 +1,45 @@
+---
+description: "Set up vc-loadtest in this project folder (an empty one is fine) — three answers: the harness repository URL, the stand URL, the stand's admin login. The code host (GitHub or Azure Repos) is read from the link; vc-init writes a short project profile, so the full /project-init is not needed; ends with the command that stores the repository token in vc-secrets."
+disable-model-invocation: true
+---
+
+# /loadtest-init
+
+Write to the operator in the language they write in. Never ask for, accept or type a password or token: a token
+is stored by the operator in a terminal with the command step 3 prints.
+
+## 1. Resolve `$pluginRoot`
+
+`$pluginRoot/knowledge/plugin-root.md`. The scripts run from the working folder — the project folder; it may be empty.
+
+## 2. Three answers — one AskUserQuestion form
+
+One AskUserQuestion call with three questions. Each value is **typed by the operator** in the form's free-text
+field («Other»); the two options of each question only show the accepted shapes (the tool needs at least two), and
+the question text says so:
+
+| Header | Question | The two options (shapes, not values) |
+|---|---|---|
+| Repository | The URL of the repository that holds the load-test harness — type it in «Other». | `https://github.com/<owner>/<repo>` · `https://dev.azure.com/<org>/<project>/_git/<repo>` |
+| Stand | The URL of the stand under load — type it in «Other». | `https://<host>` (no port, no path) · `http://localhost:<port>` (a local copy) |
+| Admin | The stand's admin login (not the password) — type it in «Other». | a user name · an e-mail |
+
+An answer that is one of the options rather than a typed value is not an answer: ask that one question again, in
+the same way. Do not guess, complete or "fix" a value; the script checks them.
+
+## 3. Write the settings
+
+```bash
+node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stand>' --admin-login '<login>'
+```
+
+- `status: "ready-for-token"` — show in one short table the code host it read from the link (GitHub or Azure
+  Repos), the repository and the stand, then the `token` it needs (`secret`, `scope`) and `operatorSteps` **exactly,
+  as a code block**, to run in a terminal: the first stores the token (a hidden prompt), the second (when present)
+  approves the declaration — `trust` shows what it approves. Say that the token never goes into this chat.
+- `status: "stopped"` — exit 3: the `error` names the answer that was refused; ask only that question again (step 2,
+  one question) and re-run. Exit 2: init cannot go on (a plugin missing or too old, an unreadable profile, access
+  recorded as a session login, a vc-init write that failed); relay the error and stop.
+
+Re-running is safe: an existing profile is kept (only its `loadtest` block changes), and an unchanged declaration
+needs no new `trust`.
