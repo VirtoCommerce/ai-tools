@@ -9,16 +9,20 @@ The delivered message is read from a test mailbox the stand's SMTP sends to (EMA
 [WAIT] the '...: Template' blade opens
 [CAPTURE] mailAfter = the current time as an ISO-8601 timestamp, taken immediately before 'Send test email' is clicked
 [ACT] click 'Send test email' in the blade toolbar
-[WAIT] the recipient prompt is shown
-[ACT] fill 'Email': {{ADMIN_EMAIL}}
-[ACT] click 'Send'
-[WAIT] a notification about the send result appears
+[WAIT] the 'Confirm share notification preview' dialog is shown with the recipient prefilled with the signed-in admin email
+[ACT] clear the text field of the 'Confirm share notification preview' dialog
+[WAIT] the text field is empty
+[ACT] fill the text field of the 'Confirm share notification preview' dialog with {{ADMIN_EMAIL}}
+[WAIT] the text field holds the typed address
+[ACT] click 'Confirm'
+[WAIT] a result modal with an 'OK' button appears
 [ACT] read the delivered test message (npm run email -- body --to {{ADMIN_EMAIL}} --after mailAfter - no --type, a test send is not known to be journaled)
 [NOTE] no mail in 90 s (exit 1) or a redacting stand with no test mailbox (exit 3) = the content assertions are BLOCKED with the CLI JSON, never FAIL","[DOM] 'Send test email' in the blade toolbar is enabled while the template body is non-empty
-[TOAST] a notification reports the send was accepted and no error dialog is present
-[BLADE] the '...: Template' blade is still open after the send","[NETWORK] the send request returns 2xx with no 4xx/5xx
+[DOM] the result modal is shown and its title is not 'Error' (the Error modal shows the failure text); clicking 'OK' closes it
+[BLADE] the '...: Template' blade is still open after the send","[NETWORK] POST /api/notifications/OrderCreateEmailNotification/templates/default/sharepreview returns HTTP 200 with isSuccess true (isSuccess false with an errorMessage on a failing sender is BLOCKED env, never FAIL)
 [EMAIL] exactly one test message to {{ADMIN_EMAIL}} is delivered after mailAfter (BL-NOTIF-001): the read step returns it (exit 0) and a second read with --exclude <its id> --timeout 20 finds none (exit 1); no test mailbox = BLOCKED, never FAIL
-[CONSOLE] no JS errors in the Admin SPA during the send","'Send test email' disabled on a valid template; red 5xx toast on send; spinner visible >5s; zero or duplicate test messages received","Close the Template and Details blades with the blade close control without saving; template content left unmodified",C207375 VCST-5557 Synced: VCST-5557 / PR #202 (2026-07-29) | Lane: playwright-edge or playwright-chrome (NOT firefox - Phase 5 2026-07-29) | Synced: VCST-7087 (2026-12-02),""
+[CONSOLE] no JS errors in the Admin SPA during the send","'Send test email' disabled on a valid template; red 5xx toast on send; spinner visible >5s; zero or duplicate test messages received; Error modal after 'Confirm' on a stand whose sender works","Close the Template and Details blades with the blade close control without saving; template content left unmodified
+click 'OK' on the result modal","C207375 VCST-5557 Synced: VCST-5557 / PR #202 (2026-07-29) | Lane: playwright-edge or playwright-chrome (NOT firefox - Phase 5 2026-07-29) | Synced: VCST-7087 (2026-12-02) | Synced: VCST-7225 (2026-12-11)",
 "NOTIF-002","Send template for concrete localization","Notification Send","Medium","BL-NOTIF-002","ECL-12.1","state from NOTIF-001 (Admin signed in at {{BACK_URL}}, the '...: Details' blade open for 'OrderCreateEmailNotification' with its Templates grid listed); that notification type has templates for at least two languages and the additional language is registered under Settings > Notifications > Languages
 The delivered message is read from a test mailbox the stand's SMTP sends to (EMAIL_SOURCE=mailbox, .claude/knowledge/execution/reading-email.md): from Notifications 3.1022.0 / 3.1018.3 no journal or feed entry holds a body (VCST-7087, BL-NOTIF-008)","back_url={{BACK_URL}}, admin_email={{ADMIN_EMAIL}}, admin_password={{ADMIN_PASSWORD}}","[ACT] click the template row of the additional non-default language
 [WAIT] the '...: Template' blade opens
