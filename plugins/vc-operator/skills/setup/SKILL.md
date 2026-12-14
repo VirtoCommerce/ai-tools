@@ -21,7 +21,7 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 Spell `${CLAUDE_PLUGIN_ROOT}` out as its expanded path in the command you run. Pass `--repo <path>` when the
 operator already keeps vc-frontend somewhere else, and `--module` when the task touches a backend module.
 
-It prints `{ ok, checks: [{ id, ok, detail }] }`. If `ok` is true, say "Everything is ready." and stop. Otherwise
+It prints `{ ok, checks: [{ id, ok, detail }] }`. If `ok` is true, do section 3, then section 5. Otherwise
 handle each failed check below, top to bottom.
 
 ## 2. Fix the failed checks
@@ -85,13 +85,29 @@ first with the distribution's package manager (the password rule above applies).
 trust a local certificate. This is safe and only for your own machine: please confirm." Do this once; do not repeat
 it when the doctor is green.
 
-## 3. Permission mode, once
+## 3. Local preview certificate, once
+
+Skip this when `<clone>/.certificates/rootCA.pem` already exists (check with Glob). The project's preview makes its
+own local certificate and has to install it with the computer's password, which only the operator may type, so the
+operator runs the preview once in the app's terminal. Say: "One step for you, so your browser trusts the local
+preview: open the terminal in this app, type the line below and press Enter. Your computer may ask you to trust a
+certificate or for your computer password: please confirm. When you see the word ready, press Ctrl+C and tell me."
+Give them the line with the clone's path spelled out:
+
+```
+cd <clone> && yarn dev
+```
+
+(If a Windows terminal refuses `&&`, give it as two lines: `cd <clone>`, then `yarn dev`.) When they are done, check
+that `<clone>/.certificates/rootCA.pem` now exists; if not, ask once more and say what you saw.
+
+## 4. Permission mode, once
 
 When everything else is fine, ask the operator to switch the app's permission mode to **Auto**, one click. Say: "Please
 choose Auto in the permission mode selector. It lets me work without asking you about every step." You cannot change
 this setting yourself and never edit settings files to do it.
 
-## 4. Finish
+## 5. Finish
 
 Rerun the doctor. When `ok` is true, say "Everything is ready." and hand control back to the skill that called you
 (usually `task`). If a check still fails, say which in one plain sentence and what you need from them.

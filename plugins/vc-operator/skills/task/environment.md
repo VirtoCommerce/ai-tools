@@ -5,9 +5,11 @@ plugin, and none ever goes into a commit, a branch name, a PR or a Jira ticket: 
 
 ## Choosing the backend (once per task, before the first run)
 
+`<plugin folder>` below is the plugin's folder, spelled out exactly as SKILL.md's commands show it.
+
 1. Read what the operator used before:
    ```
-   node "${CLAUDE_PLUGIN_ROOT}/bin/state.mjs" env
+   node "<plugin folder>/bin/state.mjs" env
    ```
    It prints a JSON list of addresses, the last used first.
 2. Ask which backend this task should use: the remembered addresses as answers, the last one first and recommended,
@@ -16,7 +18,7 @@ plugin, and none ever goes into a commit, a branch name, a PR or a Jira ticket: 
    ([asking.md](asking.md)).
 3. Remember the choice:
    ```
-   node "${CLAUDE_PLUGIN_ROOT}/bin/state.mjs" env-use <url>
+   node "<plugin folder>/bin/state.mjs" env-use <url>
    ```
    If it refuses the address (not an http or https link), ask again in plain words.
 4. Write `<worktree>/.env.local` with the Write tool, one line:
@@ -29,23 +31,25 @@ Switching backends mid-task: repeat the steps above and restart the dev server.
 
 ## Certificates (before the worktree's first `yarn dev` or unit-test run)
 
-The dev server serves https with a local certificate kept in the folder's `.certificates/`. A new worktree would make
-its own, which the computer does not trust yet. Share one certificate across all worktrees:
+The dev server serves https with a certificate authority kept in the folder's own `.certificates/`, and on every
+start it tries to install that authority into the computer's trust store. Installing needs the operator's computer
+password and a terminal, which a background run does not have. So the authority is made and trusted once, in the main
+clone, by the operator (the `vc-operator:setup` skill, "Local preview certificate"), and every worktree reuses it:
 
-- If the main clone has `<repo>/.certificates/`, copy the whole folder (authority and certificate together, never one
-  file alone) into the worktree before the first run:
-  `cp -R <repo>/.certificates <repo>/.claude/worktrees/<KEY>/.certificates`.
-- If it has none yet, the worktree's first run creates one and the computer asks once to trust it. Warn the operator
-  first: "Your computer will ask whether to trust a local certificate. This is safe and only for your own machine:
-  please confirm." Afterwards copy the worktree's `.certificates` folder to `<repo>/.certificates`, so later
-  worktrees reuse it and the question never comes back.
+- `<repo>/.certificates/rootCA.pem` must exist. If it does not, run the `vc-operator:setup` skill for that one step
+  first.
+- Copy the whole folder (authority and certificate together, never one file alone) into the worktree before its
+  first run: `cp -R <repo>/.certificates <repo>/.claude/worktrees/<KEY>/.certificates`.
+- Start everything that runs the dev tooling in the worktree (the dev server, unit tests, Storybook) with
+  `TRUST_STORES=none` in front. The authority is already trusted, so this only skips the re-install that would wait
+  for a password. It is the repository's own practice for worktrees, not a workaround.
 
 ## Dev server, one per worktree
 
 - Port: the first free one from 3100 upward. Start it in the background (the Bash tool's background mode) with
   `--strictPort`, so a busy port fails at once instead of moving silently:
   ```
-  cd <repo>/.claude/worktrees/<KEY> && yarn dev --port 3100 --strictPort
+  cd <repo>/.claude/worktrees/<KEY> && TRUST_STORES=none yarn dev --port 3100 --strictPort
   ```
   If the output says the port is in use, try 3101, then 3102, and so on. Wait until the output shows the local
   address, then use `https://localhost:<port>`. Write the port into the task notes.
@@ -56,9 +60,18 @@ its own, which the computer does not trust yet. Share one certificate across all
   minutes.").
 - Stop it when the task is finished (SKILL.md, "Finishing").
 
+## The browser pane
+
+Open a page for the operator with the browser pane's `preview_start` tool given the `url` (it opens the pane; no
+launch configuration is needed) when the pane is not open yet, and with `navigate` when it is.
+
+If the pane refuses the dev server's certificate (a privacy or security warning instead of the page): never click
+past the warning and never switch to `http`. Treat it as a missing access per [asking.md](asking.md): tell the operator
+plainly that the preview is not trusted on their computer yet, and give them a ready message for the developers.
+
 ## Signing in
 
-You never type a password. When a page needs a signed-in user, open it in the browser pane and ask: "Please sign in
+You never type a password. When a page needs a signed-in user, open it in the browser pane (above) and ask: "Please sign in
 here with the test account you use for this store, then tell me." The pane keeps the sign-in for later runs on the
 same environment. A role the task needs (for example a B2B organization admin) that their account does not have is a
 missing access: ask for it with the developers' message ([asking.md](asking.md)); never fake the role in the code.
@@ -71,7 +84,7 @@ When the feature is invisible without a store or module setting:
    when it is: "To show the new filter I need to turn on 'Product filters' in the test store's settings. Other people
    use this store too, so I'll ask you to switch it back when we're done. May I?"
 2. Change it **only after a yes**, and change nothing else. Use the platform's tools when they are connected,
-   otherwise the platform's admin pages in the browser pane (sign-in as above).
+   otherwise the platform's admin pages in the browser pane (opened and signed in as above).
 3. Write what you changed and its old value into the task notes.
 4. When the task no longer needs it, ask whether to switch it back, and do so on a yes.
 

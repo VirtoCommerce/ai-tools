@@ -20,8 +20,11 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
 
 ## Ground rules
 
-- **Commands.** `${CLAUDE_PLUGIN_ROOT}` is not set in the shell: spell it out as its expanded path in every command
-  you run. Write every command with literal values: no shell variables, no `$(…)`, no heredocs. Multi-line text for
+- **Commands.** The plugin's commands below start with the plugin folder, written `${CLAUDE_PLUGIN_ROOT}`; the app
+  fills it in when it loads this file, but the shell does not have it. If you still see the variable, the plugin
+  folder is two levels above this skill's base directory. Spell the folder out in every command you run. The
+  reference files, which are read without that filling-in, write it as `<plugin folder>`: use the same path as here.
+  Write every command with literal values: no shell variables, no `$(…)`, no heredocs. Multi-line text for
   git or GitHub goes into a file first (commit: `git commit -F <file>`; PR body: `--body-file <file>`). Run a command
   in a folder as `cd <folder> && <command>`. The plugin's guard auto-allows these shapes and denies what operator
   mode must never do (protected branches, force pushes, merges, CI workflows, `.env*` files other than
@@ -31,8 +34,8 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
 - **Never give up as a normal outcome.** A hard task means another approach, a second look, more reading. The only
   ordinary stop is a frontend task that needs a backend change (intake.md, "Backend needed").
 - **Long commands** (`yarn install`, `yarn build`, `yarn validate:types`, unit tests) get a long Bash timeout (up to
-  10 minutes). Unit tests always one-shot: `yarn test:unit run <paths>`, never bare `yarn test:unit` (watch mode
-  never ends).
+  10 minutes). Unit tests always one-shot: `TRUST_STORES=none yarn test:unit run <paths>` in the worktree, never
+  bare `yarn test:unit` (watch mode never ends); environment.md, "Certificates", says why the prefix.
 - **Task notes.** Keep `<worktree>/.claude/tmp/task-notes.md` (ignored by git): ticket key, repository, branch,
   backend address, dev server port, environment settings you changed, the operator's product answers and the
   stage you are on. Update it as they change; read it first when a task resumes.
@@ -49,7 +52,9 @@ Put the phases into the task list at the start, one plain line each in the opera
 node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 ```
 
-Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). If `ok` is false, run the
+Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). For a module task the doctor runs
+with `--repo <module clone> --module`, and its `yarn` and `deps` checks are ignored there (they describe
+vc-frontend; see "A task on a `vc-module-*` repository"). If `ok` is false otherwise, run the
 `vc-operator:setup` skill and come back when it reports everything ready. A failed check that waits on a person
 (write access) does not stop phases 1–2; it is asked for per [asking.md](asking.md).
 
@@ -115,6 +120,10 @@ decide the repository, and spot early whether the server side has to change.
 
 ### 4 · Build
 
+- **Before look** (a visible change), before editing anything: start the dev server (environment.md) while the
+  worktree still matches `origin/dev`, open the page, take a screenshot and write in the task notes what it shows. If
+  the chosen environment has a live storefront showing the same page, note its address too (ask the operator once for
+  the store's web address if you do not know it): that is the "before" for visual-check later.
 - Implement the plan, stage by stage. Independent parts of a large feature may go to subagents, each told the
   worktree path, the rules to read and the part it owns; you integrate and check their work.
 - **Styles** (any change to a template's classes, a `<style>` block, a stylesheet, a design or a preset): before
@@ -136,12 +145,13 @@ decide the repository, and spot early whether the server side has to change.
 
 ### 5 · Show
 
-Follow [environment.md](environment.md) for the dev server and sign-in. Take the "before" look at the start of
-phase 4, while the worktree still matches `origin/dev`.
+Follow [environment.md](environment.md) for the dev server, the browser pane and sign-in.
 
-- Open the changed page in the browser pane so the operator sees it live; say in one line what to look at.
+- Open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is open) so
+  the operator sees it live; say in one line what to look at.
 - For a visible change, start `vc-operator:visual-check` with the route (or story), the task in plain words, any
-  Figma frame, the worktree path and the dev server address. It checks another preset, dark mode and every design.
+  Figma frame, the worktree path, the dev server address and the "before" from phase 4 (the live storefront address,
+  or the notes' description of what the page showed). It checks another preset, dark mode and every design.
   Fix what it finds before asking the operator.
 - Ask: does it look right? "Yes" moves on; "change this" goes back to phase 4. A staged feature does this after every
   stage.

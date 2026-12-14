@@ -41,23 +41,37 @@ message), and wait. Never a fork or another repository. After a later rebase of 
 
 Build it fresh each time from the repository, never from memory:
 
-1. Read `<worktree>/.github/pull_request_template.md` and `<worktree>/docs/prompts/pr-description-guide.md`
-   (a module: its own template, if any).
+1. Read `<worktree>/.github/pull_request_template.md` and `<worktree>/docs/prompts/pr-description-guide.md`. A
+   module uses its own template; a module without one uses the vc-frontend template's section headings, in their
+   order, answered the same way.
 2. Write the body to `<worktree>/.claude/tmp/pr-body.md`. Keep every heading exactly as the template has it, in its
    order; answer under each; write `None` where a section does not apply, never delete it. Follow the guide: phrase
-   from the reader, deep rationale in `>` notes above `## References`.
+   from the reader, deep rationale in `>` notes above `## References`. No planning words in the body ("phase 5",
+   "per the plan", spec section numbers): state the reason directly.
 3. What goes where:
    - **Description:** what changed for the shopper or the store operator, the defect it fixes. For a visible change,
      where it shows (design `classic`, `soft` or both; one preset or all; light and dark) and what was checked, in
-     words: the pages and states you looked at in phase 5 and what `vc-operator:visual-check` covered. A companion
-     backend PR or issue, if any. If anything in phases 4–6 is not green, what is open.
-   - **Backend requirements**, **Settings**, **New public surface** (every new kit prop, slot, emit, `--vc-*` token,
-     public class, route, locale key, with what it controls and why nothing existing fits), **Plugins
-     (@vc-frontend/core)**, **New dependencies**: per the guide, `None` when nothing applies.
-   - **Breaking changes:** `None`, and it must be true (kit changes are additive only, SKILL.md phase 3).
+     words: the pages and states you looked at when showing the result and what `vc-operator:visual-check` covered.
+     A companion backend PR or issue, if any. The guide's "no new surface" line where it is true (no backend bump,
+     no new settings, no new public API, no facade change, no new dependencies). If anything in building, showing or
+     review is not green, what is open.
+   - **Backend requirements**, **Settings**, **Plugins (@vc-frontend/core)**, **New dependencies**: per the guide,
+     `None` when nothing applies.
+   - **New public surface:** what a fork or a plugin may now use, phrased from the reader: new kit props, slots,
+     emits, `--vc-*` tokens, public classes, extension points, routes, locale keys, each with what it controls and
+     why nothing existing fits. `None` when there is none.
+   - **Breaking changes:** split the way the guide splits it: **Build** (types, facade contract), **Upstream merge**
+     (moved, renamed or split components, deleted files a fork may override) and **Runtime with no warning** (a
+     renamed or removed public BEM class, a renamed locale key, a changed default, a removed emit, a style moved to
+     another cascade layer or made more specific, a query that now needs a newer backend). For each, state the
+     deprecation decision (aliased per `client-app/ui-kit/DEPRECATION.md`, or why no alias is needed). Kit changes
+     never appear here: they are additive only (SKILL.md phase 3). Write `None` only after checking the diff against
+     all three kinds.
    - **Checklist:** tick honestly; an item that does not hold stays unticked and the Description says why.
    - **Jira-link:** the ticket's full browse URL, in the form the template's hint shows.
-   - **Artifact URL:** the line after it stays empty; CI fills it.
+   - **Artifact URL:** the line after it stays empty; CI fills it. Never write `Artifact URL:` anywhere else in the
+     body: CI rewrites the line after its first occurrence.
+   Before posting, search the text for an environment address, an account or a customer name, and remove any.
 4. Title: the same shape as a commit, `feat(VCST-1234): <summary>` or `fix(VCST-1234): <summary>`.
 
 ## Open it
@@ -68,19 +82,26 @@ cd <worktree> && gh pr create --base dev --head <branch> --title "<title>" --bod
 
 (A module: `--base <its default branch>`.) Add `--draft` when anything in phases 4–6 is not green: a check you could
 not make pass, a review finding still open after three rounds, a look at the result that could not be done. An open
-PR notifies reviewers, so a PR that is not ready is a Draft; tell the operator the reason in one plain sentence. Ready
-otherwise. CODEOWNERS picks reviewers; you do not. Turn a Draft ready later with `gh pr ready <number>` once the gap
-is closed.
+PR notifies reviewers, so a PR that is not ready is a Draft. Tell the operator in one plain sentence what is still
+open, and offer to keep working on it. Ready otherwise. CODEOWNERS picks reviewers; you do not. Turn a Draft ready
+later with `gh pr ready <number>` once the gap is closed.
 
-If you rewrite the body later (`gh pr edit <number> --body-file <file>`), first read the current body
-(`gh pr view <number> --json body --jq .body`) and keep what CI wrote after `Artifact URL:`.
+## Changing the body later
+
+The description has other writers: CI rewrites the line after `Artifact URL:` after every build, and review bots
+append their own blocks. A body prepared from an earlier draft silently reverts them. So, every time:
+
+1. Read the live body immediately before writing: `gh pr view <number> --json body --jq .body`.
+2. Change only your own lines in that text; keep every other writer's block and CI's Artifact URL line as they are.
+3. Write it to a file and post it with `gh pr edit <number> --body-file <file>`.
+4. Read it back with the same `gh pr view` and check that your change landed and nothing else moved.
 
 ## Screenshots
 
 Your browser-pane screenshots come back to you as images, not files, so you cannot attach them. Two parts:
 
 - The Description already says in words what was checked and where (above). That is always there.
-- For a visible change, open the PR in the browser pane and ask the operator in one plain sentence: "Please drag your
+- For a visible change, open the PR in the browser pane (environment.md, "The browser pane") and ask the operator in one plain sentence: "Please drag your
   screenshots of the new page into the pull request's description: click the three dots on it, choose Edit, drop the
   pictures in and click Update." If they have none, say they can take them from the page in the browser pane with
   their computer's usual screenshot keys. Their pictures are hosted by GitHub, never committed to the repository.
@@ -115,6 +136,10 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
   reasoned reply, not a silent pass.
 - **Product question from a reviewer** (what the feature should do, not how the code should look): ask the operator in
   their terms, then act on the answer and reply.
+- **After every push, keep the description true.** Re-read the live body against the diff (`git diff origin/dev...HEAD`)
+  and fix, per "Changing the body later": an identifier renamed in the code but not in the text, a claim a later
+  commit superseded, an "all", "none" or "every" nobody enumerated, a claim about a group checked only on its first
+  item, a section answer the new commits changed (a new setting, new public surface, a breaking change).
 - After each round, tell the operator in one or two plain sentences what the reviewer asked and what changed, then ask
   the In Review question again (above).
 - When the PR is merged or closed: tell the operator, and follow SKILL.md, "Finishing".

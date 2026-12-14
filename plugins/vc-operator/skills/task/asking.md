@@ -50,6 +50,8 @@ operator a step. Always ask for:
 - **A connector that is not connected** (Atlassian, Figma): ask the operator to connect it in the app's connector
   settings. Never read Jira or Figma another way.
 - **A Figma file or a page you cannot open.** Never guess the design.
+- **A preview the browser pane does not trust** (a certificate warning): never click past it, never switch to `http`
+  (environment.md, "The browser pane").
 - **A test account or a role** the task needs. Never type a password; never fake a role in the code.
 - **A backend change** (an API, a field, a module change): intake.md, "Backend needed". Never mock data or invent an
   API.

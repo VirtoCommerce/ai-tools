@@ -38,7 +38,7 @@ Jira or Figma some other way. Everything you write to Jira is in **English**, wh
   of the same type and follow their shape (for a Bug: steps, actual, expected; for a Story: what the user gets, and
   the acceptance criteria from phase 2). No environment address, account or customer name: the public PR links to it.
 - The operator's screenshots belong on the ticket. If the connector cannot attach files, open the new ticket in the
-  browser pane and ask in one sentence: "Please drag your screenshot onto the ticket I just opened."
+  browser pane (environment.md, "The browser pane") and ask in one sentence: "Please drag your screenshot onto the ticket I just opened."
 - Tell the operator in one line: "I filed VCST-1234 for this: <summary>." Then "Taking the ticket".
 
 ## Taking the ticket
@@ -72,10 +72,19 @@ field, a filter, a query or mutation, a rule the server must enforce, or a modul
 - **Settle it in phase 3, from the code, before telling the operator anything:** look for the field, query or
   mutation in the generated GraphQL types (`client-app/core/api/graphql/types.ts` and
   `client-app/modules/*/api/graphql/types.ts`). They are generated from the backend, so a name missing there is a
-  strong sign; before concluding, check whether a newer version of the module already serves it (its repository on
-  GitHub, read with `gh`). Never invent the API, mock its data or fake it on the client: that is the workaround §5a
-  forbids.
-- **When it is real** (spec §5):
+  strong sign; before concluding, check whether a released version of the module already serves it (its repository
+  and releases on GitHub, read with `gh`). Never invent the API, mock its data or fake it on the client: that is the
+  workaround §5a forbids.
+- **A released module version already has it:** the task stays frontend-only, nothing to escalate.
+  1. Raise that module's version in `backend-packages.json` to the release that serves it (only that entry).
+  2. Make sure the chosen environment runs that version: regenerate the types with the repository's own command
+     (`yarn generate:graphql-types`, which reads `APP_BACKEND_URL` from `.env.local`) and check that the field now
+     appears. It never appears by editing `types.ts` by hand (the repository's `data-graphql.md` rule). If it does not
+     appear, the environment runs an older version: ask the operator for an environment that has it, or give them the
+     developers' message asking for the update ([asking.md](asking.md)). Commit the regenerated file as the command
+     wrote it; if it changed far more than that module's part, say so in the PR's Description.
+  3. Fill the PR's **Backend requirements** with the module and version.
+- **When no released version has it** (spec §5):
   1. Tell the operator in two plain sentences what the server side lacks and what that means for the task.
   2. Give a ready-to-paste message for the developers ([asking.md](asking.md), template), in English, and offer to
      file it as a VCST issue linked to the original ticket (relates to / is blocked by).
