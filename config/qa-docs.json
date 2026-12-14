@@ -8,6 +8,8 @@
   "film": {
     "maxSeconds": 90,
     "maxStories": 10,
+    "maxSetTickets": 10,
+    "maxSetSeconds": 180,
     "uiScale": 1.35,
     "cta": {
       "label": "Book a demo",

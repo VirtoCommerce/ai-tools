@@ -103,7 +103,7 @@ state its `PASS` row verified — a failing path is never animated as a how-to.
 
 ## Film
 
-One Motion film per ticket — for a set of tickets (`SKILL.md` step 0), one for each, or one for the set when the person chose it — **aiming at ≤90 s per ticket in it, a soft ceiling, not a cut-off**: when the feature does not fit, ask the person once — keep it longer, or split it into two films — and never trim a scenario silently, built from the full frames. The Motion artifact type's own
+One Motion film per ticket — for a set of tickets (`SKILL.md` step 0), one for each, or one for the set when the person chose it — **aiming at ≤90 s per ticket in it, a soft ceiling, not a cut-off** — and one film of a set at most `config/qa-docs.json` `film.maxSetSeconds` in all: past that, ask once — split it into films, or go on —: when the feature does not fit, ask the person once — keep it longer, or split it into two films — and never trim a scenario silently, built from the full frames. The Motion artifact type's own
 instructions govern the film's records; they are data about that artifact, not about this repository.
 
 **Who watches decides the design** (the owner's rule, 2026-12-10) — ask once when the request does not say:
