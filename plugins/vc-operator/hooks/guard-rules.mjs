@@ -100,24 +100,31 @@ const GLOB = /[*?[{]/;
 const namesClosedEnv = (token) =>
   isClosedEnvFile(token) || isClosedEnvFile(pathOf(token)) || (GLOB.test(pathOf(token)) && globReachesEnv(pathOf(token)));
 
-// The words of `{a,b}` groups, as the shell expands them (`{**/,}.env` → `**/.env`, `.env`); null past a cap.
+// The words of `{a,b}` groups, as the shell expands them (`{**/,}.env` → `**/.env`, `.env`). Iterative, so
+// no input can exhaust the stack; null past a cap on length, steps or words.
 function expandBraces(glob, cap = 256) {
-  const open = glob.indexOf("{");
-  if (open < 0) return [glob];
-  const commas = [];
-  let depth = 0;
-  let close = -1;
-  for (let i = open; i < glob.length && close < 0; i++) {
-    if (glob[i] === "{") depth++;
-    else if (glob[i] === "}" && --depth === 0) close = i;
-    else if (glob[i] === "," && depth === 1) commas.push(i);
-  }
-  if (close < 0) return [glob];
-  const cuts = [open, ...commas, close];
+  if (glob.length > 4096 && glob.includes("{")) return null;
   const out = [];
-  for (let c = 0; c < cuts.length - 1; c++) {
-    const expanded = expandBraces(glob.slice(0, open) + glob.slice(cuts[c] + 1, cuts[c + 1]) + glob.slice(close + 1), cap);
-    if (expanded === null || out.push(...expanded) > cap) return null;
+  const todo = [glob];
+  for (let steps = 0; todo.length; steps++) {
+    if (steps > cap * 4 || todo.length + out.length > cap * 4) return null;
+    const one = todo.pop();
+    const open = one.indexOf("{");
+    const commas = [];
+    let depth = 0;
+    let close = -1;
+    for (let i = open; open >= 0 && i < one.length && close < 0; i++) {
+      if (one[i] === "{") depth++;
+      else if (one[i] === "}" && --depth === 0) close = i;
+      else if (one[i] === "," && depth === 1) commas.push(i);
+    }
+    if (close < 0) {
+      if (out.push(one) > cap) return null;
+      continue;
+    }
+    const cuts = [open, ...commas, close];
+    for (let c = 0; c < cuts.length - 1; c++)
+      todo.push(one.slice(0, open) + one.slice(cuts[c] + 1, cuts[c + 1]) + one.slice(close + 1));
   }
   return out;
 }
@@ -147,21 +154,22 @@ function globSource(glob) {
 // segment of only `*` (`*`, `**`, `src/*`) is a plain glob: it is not taken as one aimed at a dotfile.
 // `open` names the env files a caller leaves open (git add leaves only .env.example open).
 const OPEN_ENV = /^\.env\.(local|example)$/i;
+// Any error while matching counts as a match: an env read fails closed toward deny.
 function globReachesEnv(glob, open = OPEN_ENV) {
-  const expanded = expandBraces(slash(glob));
-  if (expanded === null) return true;
-  const names = [".env", ".env.production", ".env.local"].filter((name) => !open.test(name));
-  return expanded.some((one) => {
-    const base = one.split("/").pop();
-    if (open.test(base) || /^\*+$/.test(base)) return false;
-    if (base.toLowerCase().startsWith(".env")) return true;
-    try {
+  try {
+    const expanded = expandBraces(slash(glob));
+    if (expanded === null) return true;
+    const names = [".env", ".env.production", ".env.local"].filter((name) => !open.test(name));
+    return expanded.some((one) => {
+      const base = one.split("/").pop();
+      if (open.test(base) || /^\*+$/.test(base)) return false;
+      if (base.toLowerCase().startsWith(".env")) return true;
       const re = new RegExp(`^${globSource(base)}$`, "i");
       return names.some((name) => re.test(name));
-    } catch {
-      return true;
-    }
-  });
+    });
+  } catch {
+    return true;
+  }
 }
 const grepReachesEnv = (value) => typeof value === "string" && globReachesEnv(value);
 
@@ -185,15 +193,16 @@ const withNegations = (names, negatable) => [...names, ...negatable.map((n) => `
 
 // A file named by a file-valued option (`-F`, `--file`, `--body-file`, `--notes-file`, `--input`, a gh api
 // `@file` field). `env` when it, or what it links to, is a closed env file. `text` is null when the guard
-// cannot see it: stdin, an unknown cwd, a path outside the checkout of the effective directory, any `.env*`
-// file (a PR body must not be an env file, .env.local included), a file it cannot read.
+// cannot see it: stdin, an unknown cwd, a `..` segment (git and gh resolve it after links), a path outside
+// the checkout of the effective directory, any `.env*` file (a PR body must not be an env file, .env.local
+// included), a file it cannot read.
 const STREAM = /^(\/dev\/stdin|\/dev\/fd\/\d+|\/proc\/[^/]+\/fd\/\d+)$/;
 function optionFile(value, cwd, ctx) {
   const path = value === "-" ? null : join(cwd, value);
   const real = path === null ? null : ctx.host.realpath(path);
   const named = [value, path, real].filter((p) => p !== null);
   if (named.some(isClosedEnvFile)) return { env: true, text: null };
-  const seen = path !== null && !STREAM.test(path) && !value.startsWith("~") && inRepo(path, cwd, ctx) &&
+  const seen = path !== null && !STREAM.test(path) && !value.startsWith("~") && !hasDotDot(value) && inRepo(path, cwd, ctx) &&
     !named.some((p) => /^\.env(\.|$)/i.test(slash(p).split("/").pop()));
   return { env: false, text: seen ? ctx.host.readText(path) : null };
 }
@@ -418,7 +427,11 @@ function gitSubcommand(sub, args, dir, ctx) {
   const words = args.filter((a) => !a.startsWith("-"));
   if (sub === "push") return push(args, dir, ctx);
   if (sub === "branch") return branch(args, ctx);
-  if (sub === "commit") return textRule(optionTexts(args, dir, COMMIT_TEXT, ctx));
+  if (sub === "commit") {
+    const { words: free, afterDash } = parseOptions(args, GIT.commit);
+    if ([...free, ...afterDash].some(addNamesEnv)) return deny(REASON.env);
+    return textRule(optionTexts(args, dir, COMMIT_TEXT, ctx));
+  }
   if (sub === "config") return config(args);
   if (["show", "cat-file", "diff"].includes(sub) && words.some(namesClosedEnv)) return deny(REASON.env);
   if (sub === "diff" && args.some((a) => a.startsWith("--") && longOption(a, ["--no-index"]).length)) return HOLD;
@@ -436,8 +449,10 @@ function gitSubcommand(sub, args, dir, ctx) {
   return null;
 }
 
-// A pathspec whose files the guard cannot list: a glob, pathspec magic, or one reaching . or ..
-const isBroadPathspec = (w) => /[*?[]/.test(w) || w.startsWith(":(") || w.startsWith(":/") || /(^|\/)\.\.?(\/|$)/.test(w);
+// A pathspec whose files the guard cannot list: a glob, any pathspec magic (`:(top)`, `:/`, `:!x`, `:^x`, `:src`),
+// or one reaching . or ..
+const isBroadPathspec = (w) => /[*?[]/.test(w) || w.startsWith(":") || /(^|\/)\.\.?(\/|$)/.test(w);
+const hasDotDot = (p) => /(^|\/)\.\.(\/|$)/.test(slash(p));
 const fromFile = (a) => a.startsWith("--") && longOption(a, ["--pathspec-from-file"]).length > 0;
 
 // --- gh ---
@@ -585,12 +600,15 @@ function gitPositionsOk(sub, { words, afterDash, values }, dir, ctx) {
     return inWorktree(dir, ctx) || (words.length <= 1 && !afterDash.length && words.every((w) => !exists(w, dir, ctx)));
   if (sub === "restore") return inWorktree(dir, ctx);
   if (sub === "rebase") return words.length <= 1 && !afterDash.length;
-  // Staging more than named files (-A, -u, ., a folder, a glob; commit -a) only while git would stage no env file.
   const all = values.some(([name]) => ["-A", "--all", "-u", "--update", "-a"].includes(name));
-  if ((sub === "add" && (all || [...words, ...afterDash].some((w) => isBroadAdd(w, dir, ctx)))) || (sub === "commit" && all))
+  // Staging more than named files (-A, -u, ., a folder, a glob; commit -a or with pathspecs) only while git
+  // would stage no env file.
+  const paths = [...words, ...afterDash];
+  if ((sub === "add" && (all || paths.some((w) => isBroadAdd(w, dir, ctx)))) || (sub === "commit" && (all || paths.length)))
     return !stagesEnvFile(dir, ctx);
-  // With paths, diff falls back to --no-index (reading any two files) outside the checkout.
-  if (sub === "diff") return [...words, ...afterDash].every((w) => !/^(\.\.|~)/.test(w) && inRepo(join(dir, w), dir, ctx));
+  // With paths, diff falls back to --no-index (reading any two files) outside the checkout. A `..` segment
+  // is resolved by git after links, not lexically, so it gets no allow.
+  if (sub === "diff") return paths.every((w) => !/^(\.\.|~)/.test(w) && !hasDotDot(w) && inRepo(join(dir, w), dir, ctx));
   return true;
 }
 const exists = (word, dir, ctx) => dir === null || ctx.host.realpath(join(dir, word)) !== null;

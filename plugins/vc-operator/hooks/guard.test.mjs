@@ -754,8 +754,7 @@ test("gives no decision for file options outside the checkout or naming .env.loc
     "gh pr create -t t --body-file ../outside.txt", "gh api graphql -F query=@../outside.graphql", "gh pr create -t t -F .env.local",
     `git -C ${JSON.stringify(TMP)} commit -F outside.txt`])
     assert.deepEqual(run(bash(cmd, dir)), none, cmd);
-  for (const cmd of ["git commit -F msg.txt", "gh pr create -t t --body-file msg.txt", "gh api graphql -F query=@q.graphql",
-    "git commit -F src/../msg.txt"])
+  for (const cmd of ["git commit -F msg.txt", "gh pr create -t t --body-file msg.txt", "gh api graphql -F query=@q.graphql"])
     assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
 });
 
@@ -887,6 +886,67 @@ test("gives no decision for broad git add while git would stage an env file", ()
 
   for (const cmd of ["git add -A", "git commit -am x"]) assert.deepEqual(run(bash(cmd)), none, `outside a checkout: ${cmd}`);
   assert.deepEqual(run(bash("cd x; git add -A", dir)), none, "an unknown cwd");
+});
+
+// --- brace bombs, short pathspec magic, commit pathspecs, `..` segments ---
+
+test("denies env globs whose braces the guard will not expand", () => {
+  const bomb = `${"{}".repeat(5000)}.env`;
+  const grep = (input) => ({ tool_name: "Grep", tool_input: { pattern: "KEY", ...input }, cwd: TMP });
+  for (const input of [{ glob: bomb }, { path: bomb }, { glob: `${"{".repeat(3000)}${"}".repeat(3000)}.env` },
+    { glob: `${"{a,b}".repeat(9)}.ts` }, { glob: `${"{".repeat(1500)}${"}".repeat(1500)}x.ts` }, { glob: `{${Array.from({ length: 2000 }, (_, i) => `a${i}`).join(",")}}` }])
+    assert.deepEqual(run(grep(input)), deny(ENV_GLOB), JSON.stringify(input).slice(0, 60));
+  for (const cmd of [`git log -p -- '${bomb}'`, `git grep KEY -- '${bomb}'`, `git add '${bomb}'`])
+    assert.deepEqual(run(bash(cmd, repo("feat/bomb"))), deny(ENV_FILE), cmd.slice(0, 40));
+  assert.deepEqual(run(grep({ glob: `${"{a,b}".repeat(8)}.ts` })), none, "within the cap");
+});
+
+test("treats short pathspec magic as a broad pathspec", () => {
+  const dir = envRepo();
+  const wt = join(dir, ".claude", "worktrees", "magic");
+  mkdirSync(join(wt, "src"), { recursive: true });
+  const { env } = fresh({ worktrees: [wt] });
+  for (const [cmd, cwd] of [["git checkout ':src'", dir], ["git checkout ':!nothing'", dir], ["git checkout ':^x'", dir],
+    ["git checkout ':src/a.ts'", dir], ["git restore ':src'", dir], ["git checkout dev -- ':src'", dir], ["git checkout ':src'", wt]])
+    assert.deepEqual(run(bash(cmd, cwd), env), none, `${cmd} in ${cwd === wt ? "the worktree" : "the checkout"}`);
+  for (const cmd of ["git add ':!src'", "git add ':^x'", "git add :src", "git add ':src/a.ts'"])
+    assert.deepEqual(run(bash(cmd, dir)), none, `untracked .env: ${cmd}`);
+  const clean = repo("feat/magic-clean");
+  for (const cmd of ["git add ':!src'", "git add :src"]) assert.deepEqual(run(bash(cmd, clean)), allow, `no env file: ${cmd}`);
+});
+
+test("denies commit pathspecs naming an env file and holds the others while an env file would be committed", () => {
+  const dir = repo("feat/commit-paths");
+  mkdirSync(join(dir, "src"));
+  writeFileSync(join(dir, "src", "a.ts"), "export {};\n");
+  for (const cmd of ["git commit -m x .env", "git commit -m x -- .env", "git commit -m x .env.local", "git commit -m x src/.ENV.prod",
+    "git commit -m x ':(top).env'", "git commit -m x '.e*'", "git commit -am x -- .env.production"])
+    assert.deepEqual(run(bash(cmd, dir)), deny(ENV_FILE), cmd);
+  for (const cmd of ["git commit -m x .", "git commit -m x src/a.ts", "git commit -m x -- src", "git commit -m .env"])
+    assert.deepEqual(run(bash(cmd, dir)), allow, `no env file: ${cmd}`);
+  writeFileSync(join(dir, ".env"), "A=1\n");
+  gitIn(dir, "add", ".env");
+  gitIn(dir, "commit", "-q", "-m", "init");
+  writeFileSync(join(dir, ".env"), "A=2\n");
+  for (const cmd of ["git commit -m x .", "git commit -m x src/a.ts", "git commit -m x -- src"])
+    assert.deepEqual(run(bash(cmd, dir)), none, `modified .env: ${cmd}`);
+  assert.deepEqual(run(bash("git commit -m x", dir)), allow, "the index only");
+  assert.deepEqual(run(bash("git commit -m x .")), none, "outside a checkout");
+});
+
+test("gives no decision for a file value or diff word with a .. segment", () => {
+  const dir = envRepo();
+  const far = join(TMP, "dotdot-far", "a");
+  mkdirSync(join(far, "b"), { recursive: true });
+  writeFileSync(join(far, "note.txt"), `AKIA${"C3".repeat(8)}\n`);
+  writeFileSync(join(dir, "note.txt"), "fix: thing\n");
+  symlinkSync(join(far, "b"), join(dir, "deep"));
+  for (const cmd of ["git commit -F deep/../note.txt", "git commit -F src/../msg.txt", "gh pr create -t t --body-file src/../msg.txt",
+    "gh api graphql -F query=@src/../q.graphql", "git diff deep/../note.txt src/a.ts", "git diff src/../src/a.ts",
+    "git diff HEAD -- src/../src/a.ts"])
+    assert.deepEqual(run(bash(cmd, dir)), none, cmd);
+  for (const cmd of ["git commit -F note.txt", "git diff origin/dev..HEAD", "git diff HEAD~1...HEAD", "git diff HEAD -- src/a.ts"])
+    assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
 });
 
 // --- malformed input (Review Focus 4) ---
