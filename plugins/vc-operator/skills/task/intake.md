@@ -1,0 +1,83 @@
+# Phase 1 — take the task
+
+Jira is reached only through the Atlassian connector (tools named like `getJiraIssue`, `searchJiraIssuesUsingJql`,
+`editJiraIssue`, `transitionJiraIssue`, `createJiraIssue`), Figma only through the Figma connector. If a connector is
+not connected, ask the operator to connect it in the app's connector settings ([asking.md](asking.md)); never read
+Jira or Figma some other way. Everything you write to Jira is in **English**, whatever language the operator uses.
+
+## A Jira link
+
+1. Take the key from the link (`VCST-1234`).
+2. Read the **whole** issue: all fields with their names (the field list `*all`, names expanded), not the default
+   set. VCST keeps the acceptance criteria in a custom field named like "Acceptance Criteria"; find it by its name.
+   Read the summary, description, acceptance criteria, comments, linked issues (a parent, a "blocked by"), and the
+   attachments the connector shows. If a screenshot attached to the ticket matters and you cannot see it, ask the
+   operator to paste it into the chat.
+3. Figma links in the description, comments or attachments: open each through the Figma connector (the frame's
+   screenshot and design context). A Figma file you cannot open is a missing access ([asking.md](asking.md)).
+4. Continue with "Taking the ticket".
+
+## Plain words
+
+1. First ask whether a ticket already exists: it may have been filed and forgotten. Search open VCST issues that look
+   like the same task, for example
+   `project = VCST AND statusCategory != Done AND text ~ "<two or three key words>" ORDER BY updated DESC`, and offer
+   up to four as answers ("VCST-1234: <summary>"), plus "None of these: it's new" and "I have a link". A ticket picked
+   or linked continues as "A Jira link".
+2. No ticket: keep going with phase 2 on the operator's words, screenshots and Figma links, and file the ticket at the
+   end of phase 2 ("Filing a ticket"), before any branch exists.
+
+## Filing a ticket
+
+- Project VCST. The issue type follows the task: a defect is **Bug**; anything else is **Story** (new behaviour a
+  user sees) or **Task** (everything else), whichever the project offers. Read the project's issue types and each
+  type's required fields from Jira's create metadata at run time; never assume them.
+- Fill the required fields from the conversation. Ask the operator only for content you cannot know, in product
+  terms ("Which release should this go into?"), with your recommendation.
+- Summary and description in English, written the way the team writes them: look at two or three recent VCST issues
+  of the same type and follow their shape (for a Bug: steps, actual, expected; for a Story: what the user gets, and
+  the acceptance criteria from phase 2). No environment address, account or customer name: the public PR links to it.
+- The operator's screenshots belong on the ticket. If the connector cannot attach files, open the new ticket in the
+  browser pane and ask in one sentence: "Please drag your screenshot onto the ticket I just opened."
+- Tell the operator in one line: "I filed VCST-1234 for this: <summary>." Then "Taking the ticket".
+
+## Taking the ticket
+
+The ticket follows the work. At the start:
+
+- Find who the operator is in Jira (the connector's current-user info).
+- **Unassigned, or already the operator's:** assign it to the operator and move it to **In Progress** (read the
+  issue's available transitions and take the one that leads to In Progress; if it is already there, do nothing).
+- **Assigned to someone else:** change nothing on it without asking. Ask: "This ticket is assigned to <name>. Shall I
+  take it over for you?" (recommend "Yes" only when the conversation shows the operator owns the work). On "no",
+  leave the ticket exactly as it is, no transition either, and carry on with the work.
+- A Jira edit or transition refused for lack of rights is a missing access: say so plainly and give the developers'
+  message ([asking.md](asking.md)); the work itself carries on.
+- Moving the ticket to **In Review** is never automatic: pull-request.md asks.
+- Never edit, comment on or transition someone else's ticket (including a linked one) without asking first.
+
+## Which repository
+
+vc-frontend unless the task is clearly about a backend module: it names a `vc-module-*` repository, or the change is
+in server behaviour, the platform's back office, or a module's own storefront plugin (`StorefrontApp/`). When unsure,
+it is vc-frontend: the storefront is what the operator sees. A module task follows SKILL.md, "A task on a
+`vc-module-*` repository".
+
+## Backend needed
+
+A frontend task needs a backend change when it asks for data or an action the storefront's API does not offer: a
+field, a filter, a query or mutation, a rule the server must enforce, or a module change.
+
+- **Spot it early (here):** note any data or action the task needs that the storefront does not show or do today.
+- **Settle it in phase 3, from the code, before telling the operator anything:** look for the field, query or
+  mutation in the generated GraphQL types (`client-app/core/api/graphql/types.ts` and
+  `client-app/modules/*/api/graphql/types.ts`). They are generated from the backend, so a name missing there is a
+  strong sign; before concluding, check whether a newer version of the module already serves it (its repository on
+  GitHub, read with `gh`). Never invent the API, mock its data or fake it on the client: that is the workaround §5a
+  forbids.
+- **When it is real** (spec §5):
+  1. Tell the operator in two plain sentences what the server side lacks and what that means for the task.
+  2. Give a ready-to-paste message for the developers ([asking.md](asking.md), template), in English, and offer to
+     file it as a VCST issue linked to the original ticket (relates to / is blocked by).
+  3. Do the frontend part when it is useful on its own, and say in one line what will work once the backend lands.
+     The PR's **Backend requirements** section names the missing piece.
