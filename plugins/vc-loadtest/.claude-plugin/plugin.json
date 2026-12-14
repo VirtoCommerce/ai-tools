@@ -1,0 +1,18 @@
+{
+  "name": "vc-loadtest",
+  "description": "Load testing for Virto Commerce — first stage: /loadtest-init sets the project up from an empty folder. Three answers (the harness repository URL, the stand URL, the stand's admin login); the code host (GitHub or Azure Repos) is read from the link; vc-init writes a short project profile, so the full /project-init is not needed; the token is stored by the operator in vc-secrets with the command it prints. Depends on vc-init and vc-secrets. Can make mistakes: check what it writes before relying on it.",
+  "version": "0.1.0",
+  "displayName": "Virto Commerce Load Testing",
+  "author": {
+    "name": "Virto Commerce",
+    "email": "support@virtocommerce.com"
+  },
+  "homepage": "https://github.com/VirtoCommerce/ai-tools",
+  "repository": "https://github.com/VirtoCommerce/ai-tools",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": ["load-test", "k6", "performance", "virtocommerce"],
+  "dependencies": [
+    { "name": "vc-init", "version": ">=0.12.0" },
+    { "name": "vc-secrets", "version": ">=0.1.0" }
+  ]
+}
