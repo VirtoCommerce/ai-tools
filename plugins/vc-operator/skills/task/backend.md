@@ -23,18 +23,19 @@ office. Never ask the operator about types, endpoints, migrations or names.
 ## 3 · Plan
 
 1. **Clone and worktree.** If the module is not cloned next to vc-frontend, clone it there:
-   `git clone https://github.com/VirtoCommerce/<module>.git <parent of the vc-frontend clone>/<module>`. Right after
-   cloning, add the line `.claude/` to `<module clone>/.git/info/exclude` with the Edit tool: it is local, never
-   committed, and shared by the clone's worktrees, so the flow's worktrees and scratch files stay out of git. Find
-   its default branch with `gh repo view VirtoCommerce/<module> --json defaultBranchRef --jq .defaultBranchRef.name`.
-   Run the doctor, `node "<plugin folder>/skills/setup/doctor.mjs" --repo <module clone> --module`, and read its
-   `gh-access`, `clone` and `dotnet` checks (`yarn` and `deps` describe vc-frontend; ignore them here). A failed one, or a session without the
-   `review-pr-virto` skill, goes to `vc-operator:setup` ("A backend task"). Then the SKILL.md phase 3 workspace
-   commands, with the module clone as `<repo>` and `origin/<default branch>` in place of `origin/dev`; skip
-   `yarn install`. Branch names as in SKILL.md unless the module's own `CLAUDE.md` says otherwise. Stage only the
-   task's own files, never anything under `<worktree>/.claude/tmp/`.
-2. **Read the module's own rules** in the worktree, every task: `CLAUDE.md`, `AGENTS.md`, `README.md`, any rule
-   files, `CONTRIBUTING.md`, and the code around the change (the service, its interface in `.Core`, its tests).
+   `git clone https://github.com/VirtoCommerce/<module>.git <parent of the vc-frontend clone>/<module>`. At the
+   start of every module task, make sure `<module clone>/.git/info/exclude` has the line `.claude/` (add it with
+   the Edit tool when missing): it is local, never committed, and shared by the clone's worktrees, so the flow's
+   worktrees and scratch files stay out of git. Find the default branch with
+   `gh repo view VirtoCommerce/<module> --json defaultBranchRef --jq .defaultBranchRef.name`. Run the doctor,
+   `node "<plugin folder>/skills/setup/doctor.mjs" --repo <module clone> --module`; a failed check, or a session
+   without the `review-pr-virto` skill, goes to `vc-operator:setup` ("A backend task"). Then the SKILL.md phase 3
+   workspace commands, with the module clone as `<repo>` and `origin/<default branch>` in place of `origin/dev`;
+   skip `yarn install`. Branch names as in SKILL.md unless the module's own `CLAUDE.md` says otherwise. Stage only
+   the task's own files, never anything under `<worktree>/.claude/tmp/`.
+2. **Read the module's own rules** in the worktree, once per task: `CLAUDE.md` (or `AGENTS.md` when there is no
+   `CLAUDE.md`), `README.md`, any rule files, `CONTRIBUTING.md`, and the code around the change (the service, its
+   interface in `.Core`, its tests).
 3. **Find the precedent before writing anything.** First in this module, then in the platform and the other
    modules, which solve most things already:
    - search the VirtoCommerce organisation: `gh search code --owner VirtoCommerce --language <language> <terms>
@@ -72,8 +73,6 @@ office. Never ask the operator about types, endpoints, migrations or names.
 
 ## 4 · Build
 
-- Sync first, and again on resuming in a new session (pull-request.md, "Staying in sync", with
-  `origin/<default branch>`).
 - Implement the plan; comments only where they answer why or what for (output style, "Working rules").
 - New behaviour gets a unit test in the module's own test project, in its style (framework, mocks, naming).
 - A schema change gets a migration for **every** database provider the module ships (SqlServer, PostgreSql, MySql
@@ -103,22 +102,9 @@ The operator sees a server-side change only when the module runs.
 
 ## 6 and 7 · Review on a Draft pull request, then ready
 
-The backend self-review is the `review-pr-virto` skill, which reviews a GitHub pull request rather than a local
-diff. So on a module the order is: checks green → PR opened as **Draft** → review → fixes → ready. When the skill
-asks which source to read code from because Serena is missing, you answer "plain files via git" yourself and brief
-its helpers the same way (review.md); the operator never gets that question. Details in
-[review.md](review.md), "A `vc-module-*` change"; the PR itself per [pull-request.md](pull-request.md) with the
-module differences below.
-
-- **Commits:** `VCST-1234: <Sentence-case summary>`, the same shape as the PR title below, unless the module's
-  `CLAUDE.md` names another.
-- **Title:** `VCST-1234: <Sentence-case summary of what changes>`, for example
-  `VCST-7158: Read catalogs and dictionary items page by page`; no ticket: `fix: <Sentence-case summary>`
-  (pull-request.md, "Title").
-- **Body:** per pull-request.md, "The PR body", "A `vc-module-*` pull request": the platform's PR description guide
-  read fresh, plus the module's own template.
-- **Base:** the module's default branch (`--base <default branch>`; syncing per pull-request.md, "Staying in sync",
-  with `origin/<default branch>`).
+The module's review runs on a Draft pull request: [review.md](review.md), "A `vc-module-*` change". The PR itself
+(title, body from the platform's guide, base, sync) follows [pull-request.md](pull-request.md). Commits use the
+title's shape, `VCST-1234: <Sentence-case summary>`, unless the module's `CLAUDE.md` names another.
 
 ## Paired pull requests
 

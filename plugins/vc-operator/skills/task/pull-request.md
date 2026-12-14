@@ -19,25 +19,25 @@ and replies on it are in English. No environment address, account or customer na
 
 ## Staying in sync
 
-Developers may push technical changes to the base branch and to the task's own branch. So before every change
-session (starting phase 4, resuming a task in a new session, every phase 8 round of edits) and before every push,
-in the task worktree:
+Developers may push technical changes to the base branch and to the task's own branch, so their commits are never
+rewritten. In the task worktree, with the base `origin/dev` (a module: `origin/<default branch>`):
 
-```
-cd <worktree> && git fetch origin
-cd <worktree> && git branch -r --list origin/<branch>
-cd <worktree> && git pull --rebase origin <branch>
-cd <worktree> && git rebase origin/dev
-```
-
-The second line tells whether the branch is on origin yet; the third (the branch's own remote commits first) runs
-only when it is. The base comes last (for a module, `origin/<default branch>` instead of `origin/dev`).
-
+- **Before the branch is on origin** (`cd <worktree> && git branch -r --list origin/<branch>` prints nothing):
+  right before the first push, and once when the task resumes in a new session:
+  ```
+  cd <worktree> && git fetch origin
+  cd <worktree> && git rebase origin/dev
+  ```
+- **Once the branch is on origin**, never rebase it again and never force-push. Before each push, and once when the
+  task resumes in a new session:
+  ```
+  cd <worktree> && git fetch origin
+  cd <worktree> && git pull --rebase origin <branch>
+  ```
+  The base comes in only when the PR reports a conflict: `cd <worktree> && git merge origin/dev`.
 - **Conflicts:** resolve them in the code, keeping the developers' changes and fitting the task's change around
   them. A conflict that is a product question (two different behaviours for the user) goes to the operator as in
   SKILL.md phase 3.
-- **Never push over someone else's commits.** `--force-with-lease` only after rebasing the flow's own branch
-  ("Push" below); a plain force push never.
 
 ## Push
 
@@ -47,8 +47,7 @@ cd <worktree> && git push -u origin <branch>
 
 Only the task's own branch. A rejection for missing rights means no write access: stop, tell the operator with the
 metaphor and the developers' message from [asking.md](asking.md) (the `vc-operator:setup` skill has the exact
-message), and wait. Never a fork or another repository. After a later rebase of an already pushed branch:
-`cd <worktree> && git push --force-with-lease origin <branch>`; never a plain force push.
+message), and wait. Never a fork or another repository. Before every push, "Staying in sync"; never a force push.
 
 ## The PR body
 
@@ -106,8 +105,9 @@ These two shapes are the rule:
 
 ## A `vc-module-*` pull request
 
-A module's description follows the platform's PR description guide, which lives in the vc-platform repository and
-is read fresh before every module PR body, never from memory or a copy:
+A module's description follows the platform's PR description guide, which lives in the vc-platform repository. Read
+it once per task, never from memory or a copy in this plugin, and save it with the Write tool as
+`<worktree>/.claude/tmp/pr-description-guide.md` for the rest of the task:
 
 ```
 gh api "repos/VirtoCommerce/vc-platform/contents/docs/prompts/pr-description-guide.md?ref=dev" -H "Accept: application/vnd.github.raw"
@@ -172,13 +172,12 @@ Then, one question at a time:
 
 ## Keeping it alive (phase 8)
 
-Each event the PR monitoring brings back (CI failure, merge conflict, review comment) is yours. Every round of edits
-starts with "Staying in sync" (above).
+Each event the PR monitoring brings back (CI failure, merge conflict, review comment) is yours.
 
 - **CI failure:** read the failing check's log (`gh pr checks <number>`, then `gh run view <run id> --log-failed`),
   fix the cause in the worktree, re-run the phase 4 checks, commit, push. A failure unrelated to the change (a flaky
   job, a broken `dev`) is not fixed in this PR: say so in a PR comment and to the operator in one sentence.
-- **Merge conflict:** sync per "Staying in sync", resolve, re-run the checks, push with `--force-with-lease`.
+- **Merge conflict:** bring the base in by merge ("Staying in sync"), resolve, re-run the checks, commit, push.
 - **Review comment:** fix what the reviewer asks the way the repository does it, re-run the checks, commit, push, and
   reply on the PR as a developer would: short, what changed and in which commit, or why not, with the reason from
   the code or the rules. Write the reply to a file and post it with
@@ -186,10 +185,12 @@ starts with "Staying in sync" (above).
   reasoned reply, not a silent pass.
 - **Product question from a reviewer** (what the feature should do, not how the code should look): ask the operator in
   their terms, then act on the answer and reply.
-- **After every push, keep the description true.** Re-read the live body against the diff (`git diff origin/dev...HEAD`)
-  and fix, per "Changing the body later": an identifier renamed in the code but not in the text, a claim a later
-  commit superseded, an "all", "none" or "every" nobody enumerated, a claim about a group checked only on its first
-  item, a section answer the new commits changed (a new setting, new public surface, a breaking change).
+- **After every push, keep the description true.** Check that round's own commits against the body: an identifier
+  renamed in the code but not in the text, a claim the commits superseded, a section answer they changed (a new
+  setting, new public surface, a breaking change). Re-read the whole live body against the diff
+  (`git diff origin/dev...HEAD`) only when the round touched names, settings or public surface the body mentions;
+  then also look for an "all", "none" or "every" nobody enumerated and a claim about a group checked only on its
+  first item. Fix per "Changing the body later".
 - After each round, tell the operator in one or two plain sentences what the reviewer asked and what changed, then ask
   the In Review question again (above).
 - When the PR is merged or closed: tell the operator, and follow SKILL.md, "Finishing".

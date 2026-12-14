@@ -10,7 +10,7 @@ The operator is not a developer. Every message below is plain and short, with no
 language. Say what is happening in one sentence before each step. Never type, ask for or show a password, token or
 code: the operator does those parts themselves.
 
-Fix problems one at a time, in the order below, and run the doctor again after each fix.
+Fix problems one at a time, in the order below, and run the doctor again only after a fix.
 
 ## 1. Run the doctor
 
@@ -19,10 +19,11 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 ```
 
 Spell `${CLAUDE_PLUGIN_ROOT}` out as its expanded path in the command you run. Pass `--repo <path>` when the
-operator already keeps vc-frontend somewhere else, and `--module` when the task touches a backend module.
+operator already keeps vc-frontend somewhere else. For a backend task the task skill has already run it with
+`--repo <module clone> --module` (its backend.md), and you work from that output.
 
-It prints `{ ok, checks: [{ id, ok, detail }] }`. If `ok` is true, do section 3, then section 5 for a backend
-task, then section 6. Otherwise handle each failed check below, top to bottom.
+It prints `{ ok, checks: [{ id, ok, detail }] }`. If `ok` is true, do section 3, section 4 when it applies,
+section 5 for a backend task, then section 6. Otherwise handle each failed check below, top to bottom.
 
 ## 2. Fix the failed checks
 
@@ -55,8 +56,8 @@ or, on Windows, ask them to run `corepack enable` in a terminal opened as admini
 choose GitHub.com, then HTTPS, then Login with a web browser. Tell me when you are done." Never type tokens or
 codes for them. Then rerun the doctor.
 
-**`gh-access` false.** First rerun the doctor once and look at `gh-auth`: a failed sign-in, an expired sign-in or no
-network also make this check false, and none of those is a missing right. Fix `gh-auth` or the connection first.
+**`gh-access` false.** Look at `gh-auth` in the same output: a failed sign-in, an expired sign-in or no network
+also make this check false, and none of those is a missing right. Fix `gh-auth` or the connection first.
 Only when `gh-auth` is ok and `gh-access` is still false, stop here: do not work around it (no fork, no other repository). Tell the operator in one
 plain line with a metaphor, for example: "You need a key to the team's shared folder, and only the team can hand
 it to you." Get their GitHub login with `gh api user --jq .login`, and give them this message to send to the team,
@@ -103,17 +104,15 @@ that `<clone>/.certificates/rootCA.pem` now exists; if not, ask once more and sa
 
 ## 4. Permission mode, once
 
-When everything else is fine, ask the operator to switch the app's permission mode to **Auto**, one click. Say: "Please
-choose Auto in the permission mode selector. It lets me work without asking you about every step." You cannot change
-this setting yourself and never edit settings files to do it.
+Only when permission prompts have been appearing in this session (the app asked the operator to allow commands),
+ask them to switch the app's permission mode to **Auto**, one click; when the session already runs without them,
+skip this. Say: "Please choose Auto in the permission mode selector. It lets me work without asking you about every
+step." You cannot change this setting yourself and never edit settings files to do it.
 
 ## 5. A backend task (only when the task changes a `vc-module-*` repository)
 
-- **The module clone.** Next to the vc-frontend clone, if it is not there yet:
-  `git clone https://github.com/VirtoCommerce/<module>.git <parent of the vc-frontend clone>/<module>`. Say: "I'm
-  downloading the server-side project." Right after cloning, add the line `.claude/` to
-  `<module clone>/.git/info/exclude` with the Edit tool (local, never committed, shared by its worktrees). Then run the doctor with `--repo <module clone> --module`; for that run its
-  `yarn` and `deps` checks describe vc-frontend and are ignored.
+The module clone itself is made by the task skill (backend.md); this section covers the rest.
+
 - **The .NET SDK the module targets.** Read the module's `global.json` (its `sdk.version`) or, without one, the
   `<TargetFramework>` of its projects (`net8.0` needs SDK 8 or newer). The doctor's `dotnet` check runs in the
   module clone, so a `global.json` pin counts: its detail is the SDK in use, or the pinned one that is missing.
@@ -141,5 +140,6 @@ this setting yourself and never edit settings files to do it.
 
 ## 6. Finish
 
-Rerun the doctor. When `ok` is true, say "Everything is ready." and hand control back to the skill that called you
-(usually `task`). If a check still fails, say which in one plain sentence and what you need from them.
+When you fixed something, rerun the doctor. When `ok` is true, say "Everything is ready." and hand control back to the
+skill that called you (usually `task`). If a check still fails, say which in one plain sentence and what you need from
+them.

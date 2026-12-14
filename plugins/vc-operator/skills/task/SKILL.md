@@ -29,12 +29,9 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   in a folder as `cd <folder> && <command>`. The plugin's guard auto-allows these shapes and denies what operator
   mode must never do (protected branches, force pushes, merges, CI workflows, `.env*` files other than
   `.env.local`, secrets in text). A denial is a signal you went the wrong way, never something to route around.
-- **No workarounds** (§5a in [asking.md](asking.md)): when something only a person can give is missing, ask for it;
-  never a fork, mock data, a copied component, a skipped check or a detour around a rule.
-- **Never give up as a normal outcome.** A hard task means another approach, a second look, more reading. A backend
-  change is part of the work (backend.md). The only ordinary stops are what the operator cannot get through the
-  flow: a platform core change, an environment that must run an unreleased module, access the team must grant
-  (backend.md, "When to stop").
+- **No workarounds:** [asking.md](asking.md), "Always asked, never worked around".
+- **Never give up as a normal outcome.** A hard task means another approach, a second look, more reading; a backend
+  change is part of the work. The only ordinary stops: backend.md, "When to stop".
 - **Long commands** (`yarn install`, `yarn build`, `yarn validate:types`, unit tests) get a long Bash timeout (up to
   10 minutes). Unit tests always one-shot: `TRUST_STORES=none yarn test:unit run <paths>` in the worktree, never
   bare `yarn test:unit` (watch mode never ends); environment.md, "Certificates", says why the prefix.
@@ -54,9 +51,7 @@ Put the phases into the task list at the start, one plain line each in the opera
 node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 ```
 
-Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). For a module task the doctor runs
-with `--repo <module clone> --module`, and its `yarn` and `deps` checks are ignored there (they describe
-vc-frontend; see [backend.md](backend.md)). If `ok` is false otherwise, run the
+Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). If `ok` is false, run the
 `vc-operator:setup` skill and come back when it reports everything ready. A failed check that waits on a person
 (write access) does not stop phases 1–2; it is asked for per [asking.md](asking.md).
 
@@ -87,11 +82,15 @@ decide the repository, and spot early whether the server side has to change.
    `<branch>` is `feat/<KEY>-<slug>` for a feature or change, `fix/<KEY>-<slug>` for a defect; `<slug>` is two to
    five lowercase English words from the summary, joined by `-`, with no customer or environment name. All paths
    absolute, with `/`. If the worktree for this key already exists, the task is resuming: continue there, read
-   the task notes and sync it (pull-request.md, "Staying in sync").
+   the task notes and sync it once (pull-request.md, "Staying in sync").
 2. **Environment.** Certificates, backend and `.env.local` per [environment.md](environment.md).
-3. **Read the repository's own rules** in the worktree: `CLAUDE.md`, `AGENTS.md`, the `<worktree>/.claude/rules/`
-   files that match what you will touch, and follow `<worktree>/.claude/skills/implement/SKILL.md` from its first
-   step. Read them every task; never rely on memory of them. Where `implement` says to ask or show the developer, apply the table below.
+3. **Read the repository's own rules** in the worktree, once per task and never from memory: `CLAUDE.md` (or
+   `AGENTS.md` when there is no `CLAUDE.md`), the `<worktree>/.claude/rules/` files that match what you will touch,
+   and `<worktree>/.claude/skills/implement/SKILL.md`, which you follow from its first step. For a style change
+   that includes the style set: `styles.md`, `markup.md`, `ui-kit.md`, `designs-and-presets.md` and the "Where does
+   my change go?" table in `client-app/assets/styles/README.md`. For a kit change, the kit set: `ui-kit.md`,
+   `ui-kit-internals.md` and `llms/ui-kit/llms-detailed.txt`. Where `implement` says to ask or show the developer,
+   apply step 6.
 4. **Reuse first, precedent named.** The reuse inventory from `implement` (kit components with their stories,
    composables, helpers). Anything on it gets reused, never hand-rolled. Find how the repository already does the
    same thing and do it that way; when it has no precedent, look in other VirtoCommerce repositories (the search
@@ -101,22 +100,14 @@ decide the repository, and spot early whether the server side has to change.
 5. **Kit components (`client-app/ui-kit/**`) only when unavoidable.** Change one only when the task cannot be done
    in app code with what the kit already offers (props, slots, modifiers, tokens); wrapping, composing or
    configuring it from the app comes first. The plan names why the kit itself has to change ("it was easier" is not
-   a reason). Before planning the change, read `ui-kit.md`, `ui-kit-internals.md`, the component, its story, its
-   tests and `llms/ui-kit/llms-detailed.txt`, and find every consumer in the repository with Grep. The change is **additive only**: add, never rename, remove, retype or
-   change a default; an addition is optional and its absence gives today's result. A change that cannot be made that
-   way is not made: it is the product decision below, with a ready message for the developers.
+   a reason). Before planning the change, read the component, its story and its tests, and find every consumer in
+   the repository with Grep. The change is **additive only**: add, never rename, remove, retype or change a
+   default; an addition is optional and its absence gives today's result. A change that cannot be made that way is
+   not made: it is a product decision (step 6), with a ready message for the developers.
 6. **Product decisions found while planning go to the operator here**, in their terms, with your recommendation
-   (review.md sends them back to this phase too):
-
-   | `implement` or the review says | You do |
-   |---|---|
-   | Show the reuse inventory to the developer | Keep it internal; it drives the code and the review. |
-   | Agree new public kit names (props, slots, emits, `--vc-*` tokens) with the developer | Choose them per `ui-kit.md` / `ui-kit-internals.md`; list them under **New public surface** in the PR. |
-   | A kit component looks different in the mockup than in the kit: stop and tell the developer | Ask the operator: "The design shows a different button than the design system's standard one. Use the standard one, or change the design system for every shop?" Recommend; follow the answer. |
-   | A kit change would break something others rely on | Do not make it. Tell the operator plainly ("this would change something other shops rely on"), recommend the compatible way, and give a ready message for the developers ([asking.md](asking.md)). |
-
-   Anything else the repository leaves to "the developer" you decide by precedent in the repository and record in
-   the PR where the template has a place for it.
+   (review.md sends them back to this phase too). What is the operator's and what you decide yourself is the
+   decision table in the operator-mode briefing injected at session start (`<plugin folder>/hooks/operator-context.md`;
+   read it if you do not see it).
 7. **Confirm the server side.** If intake flagged a possible backend gap, settle it now from the code (intake.md,
    "Backend needed") before telling the operator anything: a released module already serves it, the module changes
    too ("Backend modules" below), or it is one of the stops in backend.md.
@@ -127,28 +118,26 @@ decide the repository, and spot early whether the server side has to change.
 
 ### 4 · Build
 
-- **Sync first**, and again whenever a task resumes in a new session: pull-request.md, "Staying in sync".
 - **Before look** (a visible change), before editing anything: start the dev server (environment.md) while the
-  worktree still matches `origin/dev`, open the page, take a screenshot and write in the task notes what it shows. If
-  the chosen environment has a live storefront showing the same page, note its address too (ask the operator once for
-  the store's web address if you do not know it): that is the "before" for visual-check later.
+  worktree still matches `origin/dev`, open the page, take a screenshot and write in the task notes what it shows:
+  that is the "before" for visual-check later.
 - Implement the plan, stage by stage. Independent parts of a large feature may go to subagents, each told the
   worktree path, the rules to read and the part it owns; you integrate and check their work.
-- **Styles** (any change to a template's classes, a `<style>` block, a stylesheet, a design or a preset): before
-  writing, read `styles.md`, `markup.md`, `ui-kit.md`, `designs-and-presets.md` and the "Where does my change go?"
-  table in `client-app/assets/styles/README.md`. Find how the nearest existing component solves the same thing and
-  do it the same way. Nothing new without need: no new `--vc-*` token, modifier scheme, mixin, utility or pattern
-  when an existing one does the job; a new kit token only when the alternative is overriding the kit from app code,
-  and then it reaches every state, has a consumer in the same PR and is justified under **New public surface**. No
-  `!important`, no restyling a kit component from outside, no hand-built copy of a kit component, no one-off value
-  where a token exists. When the kit cannot do what the design shows, that is the phase 3 decision, not a patch.
+- **Styles** (any change to a template's classes, a `<style>` block, a stylesheet, a design or a preset): by the style
+  set from phase 3. Find how the nearest existing component solves the same thing and do it the same way. Nothing new
+  without need: no new `--vc-*` token, modifier scheme, mixin, utility or pattern when an existing one does the job; a
+  new kit token only when the alternative is overriding the kit from app code, and then it reaches every state, has a
+  consumer in the same PR and is justified under **New public surface**. No `!important`, no restyling a kit component
+  from outside, no hand-built copy of a kit component, no one-off value where a token exists. When the kit cannot do
+  what the design shows, that is the phase 3 decision, not a patch.
 - **Kit components:** after the change, the component's own tests and stories still pass, new behaviour has a test,
   its story, JSDoc and the llms summary are updated (`ui-kit-internals.md`), and every consumer you found is looked at
   in phase 5 across designs, presets and dark mode.
 - **Tests** where the repository's `tests.md` rule expects them.
-- **Checks:** run every check `implement` lists for this change (lint, types, build, design checks, the look at the
-  result) and the unit tests of what you touched. A red check is fixed, never skipped, silenced or explained away. If
-  a check truly cannot run (no backend reachable), note which and why for the PR.
+- **Checks** (the phase 4 checks): the command checks `implement` lists for this change (lint, types or build,
+  design checks) and the unit tests of what you touched. When `yarn build` runs, skip a separate
+  `yarn validate:types`: the build runs it. The look at the result is phase 5. A red check is fixed, never skipped,
+  silenced or explained away. If a check truly cannot run (no backend reachable), note which and why for the PR.
 - Commit as you go when a stage is complete (pull-request.md, "Commits").
 
 ### 5 · Show
@@ -158,8 +147,8 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
 - Open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is open) so
   the operator sees it live; say in one line what to look at.
 - For a visible change, start `vc-operator:visual-check` with the route (or story), the task in plain words, any
-  Figma frame, the worktree path, the dev server address and the "before" from phase 4 (the live storefront address,
-  or the notes' description of what the page showed). It checks another preset, dark mode and every design.
+  Figma frame, the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
+  what the page showed at `origin/dev`). It checks another preset, dark mode and every design.
   Fix what it finds before asking the operator.
 - Ask: does it look right? "Yes" moves on; "change this" goes back to phase 4. A staged feature does this after every
   stage.
@@ -168,7 +157,7 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
 ### 6 · Review
 
 Follow [review.md](review.md). Tell the operator only one line in their language, like "Code check: fixed 4
-findings." Re-show (phase 5) only when the fixes changed what is visible.
+findings." Re-showing after review fixes: review.md, "Visual check".
 
 ### 7 · Open the pull request
 

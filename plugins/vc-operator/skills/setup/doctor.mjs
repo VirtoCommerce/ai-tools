@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Machine readiness probe for the vc-operator plugin. Prints one JSON object, always exits 0.
 // Usage: node doctor.mjs [--repo <path>] [--module]
+// --module: the repo is a vc-module-* clone; the Node toolchain checks (corepack, yarn, deps) are skipped.
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -51,11 +52,13 @@ try {
   const major = Number(/^v?(\d+)/.exec(node.out)?.[1] ?? 0);
   add("node22", node.ok && major >= 22, node.ok ? node.out : "node not found");
 
-  const corepack = run("corepack", ["--version"]);
-  add("corepack", corepack.ok, corepack.ok ? corepack.out : "corepack not found");
+  if (!withModule) {
+    const corepack = run("corepack", ["--version"]);
+    add("corepack", corepack.ok, corepack.ok ? corepack.out : "corepack not found");
 
-  const yarn = run("yarn", ["--version"], cwd);
-  add("yarn", yarn.ok, yarn.ok ? yarn.out : "yarn not available");
+    const yarn = run("yarn", ["--version"], cwd);
+    add("yarn", yarn.ok, yarn.ok ? yarn.out : "yarn not available");
+  }
 
   const gh = run("gh", ["--version"]);
   add("gh", gh.ok, gh.ok ? firstLine(gh.out) : "gh not found");
@@ -85,7 +88,7 @@ try {
 
   add("clone", hasRepo && originOk, hasRepo ? `${repo} (${slug})` : `no clone at ${repo}`);
 
-  add("deps", existsSync(join(repo, "node_modules", ".yarn-state.yml")), join(repo, "node_modules"));
+  if (!withModule) add("deps", existsSync(join(repo, "node_modules", ".yarn-state.yml")), join(repo, "node_modules"));
 
   if (withModule) {
     // Run in the module clone so a global.json SDK pin is honoured.
@@ -95,8 +98,9 @@ try {
     add("dotnet", dotnet.ok, dotnet.ok ? dotnet.out : missing);
   }
 } catch (e) {
-  const expected = ["git", "node22", "corepack", "yarn", "gh", "gh-auth", "gh-access", "mkcert", "clone", "deps"];
-  if (withModule) expected.push("dotnet");
+  const expected = withModule
+    ? ["git", "node22", "gh", "gh-auth", "gh-access", "mkcert", "clone", "dotnet"]
+    : ["git", "node22", "corepack", "yarn", "gh", "gh-auth", "gh-access", "mkcert", "clone", "deps"];
   for (const id of expected) {
     if (!checks.some((c) => c.id === id)) add(id, false, `not checked: ${e?.message ?? e}`);
   }

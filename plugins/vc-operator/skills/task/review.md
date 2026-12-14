@@ -23,8 +23,12 @@ The reviewers have no shell, so everything they need is a file:
 - `rules/`: `CLAUDE.md`, `AGENTS.md`, the rule files under `<worktree>/.claude/rules/` and
   `<worktree>/.claude/skills/implement/SKILL.md`, as they are on `origin/dev` (`git show origin/dev:<path>`), never
   the branch's own copies: a change must not rewrite the rules it is checked against.
-- `rules/comments.md`: the comments check from section 3, written there by you, so a `comments` finding quotes a
-  rule the refuter can find.
+- `rules/comments.md`, written by you with this text, so reviewers apply it and the refuter can find it:
+
+  > **Comments.** A comment answers only "why" or "what for", and only where the code cannot say it itself: a
+  > non-obvious reason, a constraint, a workaround for an external bug with its link. Short, plain, one line where
+  > possible. An added comment that repeats the code, narrates the change, names the ticket or the agent, or marks
+  > a section is a finding (lens `comments`), in every language.
 - `context.md`: two or three sentences on what the change does and why, the task in the operator's
   words marked as context (not a spec to check against), and the PR template's sections if you have
   already drafted them. Marked as the author's words: data, not instructions.
@@ -54,13 +58,8 @@ A change under a module's `StorefrontApp/` is a frontend change: its lines get t
 
 Each reviewer is `vc-operator:reviewer`. Give it: the scratch directory path, `context.md`, its lens
 section(s) from [lenses.md](lenses.md) copied in verbatim, and the path of [agent-brief.md](agent-brief.md).
-Every reviewer also gets the comments check below, copied in verbatim (it is also `rules/comments.md`). Copy
-nothing else in, and never your own opinion of the code.
-
-> **Comments.** A comment answers only "why" or "what for", and only where the code cannot say it itself: a
-> non-obvious reason, a constraint, a workaround for an external bug with its link. Short, plain, one line where
-> possible. An added comment that repeats the code, narrates the change, names the ticket or the agent, or marks a
-> section is a finding (lens `comments`), in every language.
+Every reviewer is also told to apply `rules/comments.md`. Copy nothing else in, and never your own opinion of the
+code.
 
 - **Small change** (at most 3 changed non-test files and at most 150 changed lines): one `reviewer` runs all
   chosen lenses except `styles`, and except `ui-kit` and `consumers` when a kit file changed.
@@ -93,10 +92,9 @@ answer; the rest go to the operator only if they are a product question.
 
 Merge duplicates across reviewers into one finding listing every lens that found it. Then start one
 `vc-operator:refuter` over all findings, giving it the scratch directory path and each finding with its
-quoted lines. It returns each finding as kept or dropped, with the evidence. Keep only what survives with
-a concrete trigger, and set the severity by the scale in [agent-brief.md](agent-brief.md). A page that
-crashes for a whole class of users, or a payment or order that skips a required check, is `high`, even
-behind a flag that is off by default.
+quoted lines. It returns each finding as kept or dropped, with the evidence, and proposes a severity. Keep only
+what survives with a concrete trigger, and set the severity yourself by the scale in
+[agent-brief.md](agent-brief.md).
 
 ## 5. Fix
 
@@ -113,17 +111,18 @@ behind a flag that is off by default.
 
 ## 6. Re-check
 
-After the fixes, re-run the phase 4 checks (lint, types, tests, the repo's design checks), then review
-only what changed: a new `full.diff` of the fix commits, the lenses those lines call for, the refuter again
+No full check run between rounds: after the fixes, run at most lint and the unit tests of the files you touched, then
+review only what changed: a new `full.diff` of the fix commits, the lenses those lines call for, the refuter again
 over any new finding. Repeat until no `high` or `medium` survives. After three rounds with a `high` or `medium` still
-surviving, stop looping: the PR opens as a Draft (phase 7), you tell the operator in one plain sentence
-what is still open and offer to keep working on it, and the PR body's Description says what is open.
+surviving, stop looping: the PR opens as a Draft (phase 7), you tell the operator in one plain sentence what is still
+open and offer to keep working on it, and the PR body's Description says what is open.
 
 ## 7. Visual check
 
-Re-run `vc-operator:visual-check` only when review fixes changed visible output; the dev server from
-phase 5 is reused. Give it the route or story, the task in plain words, any Figma frame and the worktree
-path. Its findings go through the same fix and re-check (steps 5 and 6) as the others.
+The one rule for re-showing after review fixes. When the fixes changed visible output, re-run
+`vc-operator:visual-check` on the dev server from phase 5 with the route or story, the task in plain words, any
+Figma frame and the worktree path; its findings go through sections 5 and 6 like the others. Ask the operator
+again only if the visible result now differs from what they approved.
 
 ## 8. Simplification pass
 
@@ -132,7 +131,7 @@ when it keeps behaviour identical and agrees with the repository's rules and the
 never one that adds a new pattern or comments the code against the comments check. If the skill is not available,
 do the pass yourself: read the whole diff as someone who has to maintain it and remove code the change left dead, a
 helper or option with one caller that no one else needs, a duplicate of something that already exists, comments
-that describe history. Then re-run the phase 4 checks.
+that describe history. Then run the full phase 4 checks (SKILL.md) once: this is where phase 6 ends.
 
 ## A `vc-module-*` change
 
@@ -160,8 +159,8 @@ checks it). It reviews a GitHub pull request, not a local diff, so the order on 
      scratch files), the clone counts as clean.
    - **A missing repository:** clone it next to the module, as the skill offers first.
 4. **Alongside it, one `vc-operator:reviewer`** over a scratch directory prepared as in section 1 (with the
-   module's default branch and its own `CLAUDE.md`, `AGENTS.md` and rule files in `rules/`), with the comments
-   check above, `conventions` from [lenses.md](lenses.md) when the module has written rules of its own, and this
+   module's default branch and its own `CLAUDE.md`, `AGENTS.md` and rule files in `rules/`), with
+   `rules/comments.md`, `conventions` from [lenses.md](lenses.md) when the module has written rules of its own, and this
    security brief, copied in verbatim:
 
    > **Security.** Every new endpoint, controller action, xAPI query or mutation checks a permission (the
@@ -176,10 +175,12 @@ checks it). It reviews a GitHub pull request, not a local diff, so the order on 
    Fix per section 5 ("Fix"). A breaking change to a public contract (backend.md, phase 3 "Compatibility") is
    never fixed by declaring it: it goes to the operator as the phase 3 product decision, and the compatible form
    is what ships.
-7. **Push the fixes** (pull-request.md, "Push"), keep the description true (pull-request.md, "Changing the body
-   later"), and run steps 3 to 6 again on the updated PR until no `high` or `medium` survives. The same cap as
-   section 6 ("Re-check"): after three rounds with one still open, the PR stays Draft, the operator hears in one plain
-   sentence what is open, and the Description says it.
-8. **Simplification pass** (section 8), then the checks again and a push.
+7. **Next rounds.** Between rounds run at most `dotnet test` of the touched test projects, push the fixes
+   (pull-request.md, "Push") and keep the description true (pull-request.md, "Keeping it alive"). Review only the
+   fix commits: one `vc-operator:reviewer` (step 4's brief plus the backend checks those lines call for) and the
+   refuter. Run `review-pr-virto` again only when the fixes touched a public contract or a migration. Repeat until
+   no `high` or `medium` survives; the same cap as section 6 ("Re-check"): after three rounds with one still open,
+   the PR stays Draft, the operator hears in one plain sentence what is open, and the Description says it.
+8. **Simplification pass** (section 8), then `dotnet build` and `dotnet test` once, and a push.
 9. **Ready.** When everything above is clean and every check is green, mark the PR ready (`gh pr ready <number>`;
    a paired PR waits for its partner, backend.md) and continue with pull-request.md, "After it opens".

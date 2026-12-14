@@ -34,9 +34,9 @@ Jira or Figma some other way. Everything you write to Jira is in **English**, wh
   type's required fields from Jira's create metadata at run time; never assume them.
 - Fill the required fields from the conversation. Ask the operator only for content you cannot know, in product
   terms ("Which release should this go into?"), with your recommendation.
-- Summary and description in English, written the way the team writes them: look at two or three recent VCST issues
-  of the same type and follow their shape (for a Bug: steps, actual, expected; for a Story: what the user gets, and
-  the acceptance criteria from phase 2). No environment address, account or customer name: the public PR links to it.
+- Summary and description in English, in the team's shape: a **Bug** has steps, actual and expected; a **Story**
+  has what the user gets and the acceptance criteria from phase 2; a **Task** has what changes, why, and when it is
+  done. No environment address, account or customer name: the public PR links to it.
 - The operator's screenshots belong on the ticket. If the connector cannot attach files, open the new ticket in the
   browser pane (environment.md, "The browser pane") and ask in one sentence: "Please drag your screenshot onto the ticket I just opened."
 - Tell the operator in one line: "I filed VCST-1234 for this: <summary>." Then "Taking the ticket".
@@ -74,7 +74,7 @@ field, a filter, a query or mutation, a rule the server must enforce, or a modul
   `client-app/modules/*/api/graphql/types.ts`). They are generated from the backend, so a name missing there is a
   strong sign; before concluding, check whether a released version of the module already serves it (its repository
   and releases on GitHub, read with `gh`). Never invent the API, mock its data or fake it on the client: that is the
-  workaround §5a forbids.
+  workaround asking.md forbids.
 - **A released module version already has it:** the task stays frontend-only, nothing to escalate.
   1. Raise that module's version in `backend-packages.json` to the release that serves it (only that entry).
   2. Make sure the chosen environment runs that version: regenerate the types with the repository's own command
@@ -86,8 +86,6 @@ field, a filter, a query or mutation, a rule the server must enforce, or a modul
   3. Fill the PR's **Backend requirements** with the module and version.
 - **When no released version has it:** the task no longer stops here. The module changes too, in the same task:
   find which module owns the data or action (the module whose xAPI serves the nearest existing query or type), and
-  run [backend.md](backend.md) on it next to the storefront flow (SKILL.md, "Backend modules"). Only the stops in
-  backend.md, "When to stop" (a platform core change, an environment that must run an unreleased module, access the
-  team must grant) end that part, and then as backend.md says: two plain sentences to the operator, a ready message
-  for the developers offered as a linked VCST issue, the parts that do not depend on it done. The PR's **Backend
-  requirements** names the module PR or the missing piece.
+  run [backend.md](backend.md) on it next to the storefront flow (SKILL.md, "Backend modules"). Only backend.md,
+  "When to stop" ends that part, and then as it says. The PR's **Backend requirements** names the module PR or the
+  missing piece.

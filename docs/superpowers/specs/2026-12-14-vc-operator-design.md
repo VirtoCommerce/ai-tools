@@ -114,17 +114,18 @@ time. Setup is idempotent and quick when everything is in place.
 
 **1 · Take the task.** Jira link → read the issue (summary, description, acceptance criteria, attachments, linked
 Figma) through the connectors. Text → the agent first asks whether a ticket already exists (it may just have been
-forgotten), offering any open VCST issues that look like the same task; with a link given, it continues as for a
-Jira link. Otherwise it files a VCST issue through the Atlassian connector once phase 2 has settled
-what the task is, so branch, commit scope and the PR's Jira link carry a key as usual. *(Builder-check call:)* the
-issue type follows the task (a defect → Bug, anything else → Story or Task, whichever the project offers); the
-agent reads the project's required fields from Jira at run time and fills them from the conversation, asking the
-operator only for content it cannot know; the summary and description are written as the team writes them, in
-English, with the operator's screenshots attached. **The ticket follows the work:** at the start the agent assigns the issue to the
-operator and moves it to In Progress (an issue already assigned to someone else is reassigned only after asking the
-operator). Moving it to In Review is never automatic, because edits often follow the PR: when the PR opens, and
-again when a round of review fixes lands, the agent asks the operator whether to move it. Decide the target repo
-(vc-frontend unless the task is clearly about a module) and whether the task needs backend changes (§2d).
+forgotten), offering any open VCST issues that look like the same task; with a link given, it continues as for a Jira
+link. Otherwise it files a VCST issue through the Atlassian connector once phase 2 has settled what the task is, so
+branch, commit scope and the PR's Jira link carry a key as usual. *(Builder-check call:)* the issue type follows the
+task (a defect → Bug, anything else → Story or Task, whichever the project offers); the agent reads the project's
+required fields from Jira at run time and fills them from the conversation, asking the operator only for content it
+cannot know; the summary and description follow the team's shape for the type (Bug: steps, actual, expected; Story:
+what the user gets and acceptance criteria; Task: what changes, why, done when), in English, with the operator's
+screenshots attached. **The ticket follows the work:** at the start the agent assigns the issue to the operator and
+moves it to In Progress (an issue already assigned to someone else is reassigned only after asking the operator).
+Moving it to In Review is never automatic, because edits often follow the PR: when the PR opens, and again when a
+round of review fixes lands, the agent asks the operator whether to move it. Decide the target repo (vc-frontend
+unless the task is clearly about a module) and whether the task needs backend changes (§2d).
 
 **2 · Understand.** Play the task back in plain words: what changes for the shopper or the store operator. Ask only
 the product questions the task leaves open and that change the result — empty states, errors, mobile, B2B roles
@@ -139,8 +140,9 @@ convention calls for a design spec next to the code (`client-app/modules/<module
 it as a developer would.
 
 **4 · Build.** Implement, with subagents for independent parts of a large feature. Tests where the repo's
-`tests.md` rule expects them. Run every check the repo's `implement` skill lists for the change; a red check is
-fixed, never skipped or reported away.
+`tests.md` rule expects them. Run every command check the repo's `implement` skill lists for the change (lint,
+types or build, design checks, unit tests; the look at the result is phase 5); a red check is fixed, never skipped
+or reported away.
 
 **Choosing the backend** (before the first run of a task). The environment can differ from task to task, and no
 environment address ships in the plugin (ai-tools and vc-frontend are public). The agent asks which backend to
@@ -158,18 +160,21 @@ will switch, where, and why (and that the environment is shared, when it is). Wh
 agent asks whether to switch it back, and does so on a yes. It changes nothing else. How it reaches the setting
 (the platform's tools if connected, otherwise the admin UI in the browser pane) is the builder's.
 
-**5 · Show.** Run the dev server, open the result in the browser pane, take before/after screenshots. For visual
+**5 · Show.** Run the dev server, open the result in the browser pane, take before/after screenshots (the before is
+the dev server at `origin/dev`). For visual
 changes, also the checks `implement` asks for (another preset, dark mode, every design). The operator says "yes"
 or what to change; changes loop back to phase 4. For a staged feature this happens after every stage.
 
-**6 · Review.** Independent review by lenses (§2a), then refutation; surviving findings are fixed by the builder,
-the checks re-run, and the review repeats on what changed until nothing of `medium` or `high` survives. A
-simplification pass follows. The operator sees only "проверка кода — исправлено N замечаний".
+**6 · Review.** Independent review by lenses (§2a), then refutation; surviving findings are fixed by the builder (lint
+and the unit tests of touched files between rounds), and the review repeats on what changed until nothing of `medium`
+or `high` survives. A simplification pass follows, then the full checks once. The operator sees only "проверка кода —
+исправлено N замечаний".
 
-**7 · Open the PR.** Conventional commit(s), push the branch to origin (write access to the repo is a basic requirement; without it the
-agent stops and asks for it per §5, never a fork or another detour), open the PR with the template filled per
-the guide (screenshots in Description for a visible change, `None` where a section does not apply, full Jira link,
-the Artifact URL line left empty). Ready for review when phases 4–6 are green; Draft otherwise, with the reason
+**7 · Open the PR.** Conventional commit(s), push the branch to origin (write access to the repo is a basic
+requirement; without it the agent stops and asks for it per §5, never a fork or another detour; once on origin the
+branch is never rebased or force-pushed, so developers' commits on it stay intact), open the PR with the template
+filled per the guide (screenshots in Description for a visible change, `None` where a section does not apply, full
+Jira link, the Artifact URL line left empty). Ready for review when phases 4–6 are green; Draft otherwise, with the reason
 told to the operator. CODEOWNERS assigns reviewers; the agent does not pick them. A module PR is titled
 `VCST-1234: <Sentence-case summary>` and always opens as Draft first, for the `review-pr-virto` review (§2d).
 
@@ -366,7 +371,7 @@ A workaround that "works for now" is an anti-goal even when it would spare the o
 Active only where the plugin is enabled.
 
 - No push to `dev`, `master`, `main`, `support/*`, `release/*`; no force push except `--force-with-lease` to a
-  branch this flow created.
+  branch this flow created (the flow itself never force-pushes, phase 7).
 - No `gh pr merge`, no change to branch protection, repo settings or GitHub Actions workflows (`.github/workflows/**`).
 - No edits to `.env*` files other than the `.env.local` that setup writes, and no secrets printed into the chat or
   written into commits / PR bodies.
