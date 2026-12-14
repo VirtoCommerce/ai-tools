@@ -3,7 +3,7 @@
 // Always exits 0 and never writes to stderr: malformed input means no decision (the normal permission
 // flow), never a stack trace in the operator's chat. Everything the rules need from the machine is here.
 import { execFileSync } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { readState } from "../lib/state.mjs";
 import { decide } from "./guard-rules.mjs";
@@ -32,7 +32,8 @@ const host = {
   home: homedir(),
   platform: process.platform,
   pluginRoot: process.env.CLAUDE_PLUGIN_ROOT || null,
-  readText: orNull((path) => readFileSync(path, "utf8")),
+  // Only regular files: a FIFO or a device could block or stand for stdin.
+  readText: orNull((path) => (statSync(path).isFile() ? readFileSync(path, "utf8") : null)),
   realpath: orNull((path) => realpathSync.native(path)),
 };
 
