@@ -38,6 +38,14 @@
       "properties": {
         "maxSeconds": { "type": "integer", "minimum": 10 },
         "maxStories": { "type": "integer", "minimum": 1 },
+        "maxSetTickets": {
+          "description": "Most tickets in one /qa-docs set before the person is asked to narrow it (SKILL.md step 0). Separate from maxStories, the sprint film's story limit.",
+          "type": "integer", "minimum": 1
+        },
+        "maxSetSeconds": {
+          "description": "Ceiling on one film for a set of tickets, in seconds; past it the person is asked once to split it or go on (media.md §Film).",
+          "type": "integer", "minimum": 30
+        },
         "uiScale": {
           "description": "How many times its real size a captured screen shows while a step is on screen (1.35: the Backoffice's small type reads). The film kit's camera zoom is this divided by the window's 0.75 scale. Read by media.md §Film, step 5.",
           "type": "number", "minimum": 1, "maximum": 2.5

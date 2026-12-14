@@ -44,7 +44,7 @@ One ticket, one strategy-driven path, six stages. The approved test strategy
 | Verdict rules (`close-out.md`) | always |
 | Page + the one tracker comment (`/vc-fix:qa-report`) | always; the post only after a yes |
 | Status transition (`reporting.md` §5-status) | always asked; never past `TESTED` |
-| Documentation (`/qa-docs`) | ticket ends in Tested or Done |
+| Documentation (`/qa-docs`) | this run takes the ticket to Tested or Done (`/qa-test`'s trigger; `/qa-docs` itself has no status gate) |
 | Domain-map write-back (`reporting.md` §5-docs-map) | a map exists and the run established something; non-blocking |
 | kb confirm / dispute / capture | each platform behaviour the verdict states |
 | Candidate and stale cases → `/qa-test-lifecycle` (ONE question) | either list non-empty |

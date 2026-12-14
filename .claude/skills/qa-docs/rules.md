@@ -5,8 +5,8 @@ sections by name.
 
 ## Evidence bar
 
-- **Only for a tested ticket.** The gate is the ticket's tracker status **Tested** or **Done**, read live —
-  any other status is the refusal `not-tested` (`SKILL.md` step 1).
+- **Any tracker status.** The gate is the evidence, not the board: the run's `PASS` rows (below) and the
+  change on the stand (§Shipped in). The status read at `SKILL.md` step 1 is recorded, never refused.
 - **Every instruction maps to a `PASS` row** of the run's `testing-checklist.md`: each step, each setting,
   each "you can now…". A condition that is `UNCOVERED`, or carries a `PASS WITH NOTES` note, is left out
   and named on the `Not documented` line. Padding is worse than leaving out: it puts an unverified
