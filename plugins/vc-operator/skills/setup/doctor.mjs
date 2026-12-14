@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Machine readiness probe for the vc-operator plugin. Prints one JSON object, always exits 0.
 // Usage: node doctor.mjs [--repo <path>] [--module]
-import { execFileSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -12,20 +12,24 @@ const isWin = process.platform === "win32";
 
 const args = process.argv.slice(2);
 const repoFlag = args.indexOf("--repo");
-const repo = repoFlag >= 0 && args[repoFlag + 1] ? args[repoFlag + 1] : join(homedir(), "vc", "vc-frontend");
+const repoValue = repoFlag >= 0 ? args[repoFlag + 1] : undefined;
+const repo = repoValue && !repoValue.startsWith("--") ? repoValue : join(homedir(), "vc", "vc-frontend");
 const withModule = args.includes("--module");
 
 /** Runs a command; returns { ok, out }. Never throws. */
 function run(cmd, cmdArgs, cwd) {
   try {
-    const out = execFileSync(cmd, cmdArgs, {
+    const opts = {
       cwd,
       encoding: "utf8",
       timeout: TIMEOUT_MS,
       stdio: ["ignore", "pipe", "pipe"],
-      shell: isWin, // npm shims (corepack, yarn) are .cmd files on Windows
       windowsHide: true,
-    });
+    };
+    // npm shims (corepack, yarn) are .cmd files on Windows and need a shell; pass one quoted string there.
+    const out = isWin
+      ? execSync([cmd, ...cmdArgs].map((a) => `"${String(a).replaceAll('"', '\\"')}"`).join(" "), opts)
+      : execFileSync(cmd, cmdArgs, opts);
     return { ok: true, out: String(out).trim() };
   } catch (e) {
     return { ok: false, out: String(e?.stdout ?? e?.message ?? "").trim() };
@@ -88,7 +92,11 @@ try {
     add("dotnet", dotnet.ok, dotnet.ok ? dotnet.out : "dotnet not found");
   }
 } catch (e) {
-  add("git", false, `doctor failed: ${e?.message ?? e}`);
+  const expected = ["git", "node22", "corepack", "yarn", "gh", "gh-auth", "gh-access", "mkcert", "clone", "deps"];
+  if (withModule) expected.push("dotnet");
+  for (const id of expected) {
+    if (!checks.some((c) => c.id === id)) add(id, false, `not checked: ${e?.message ?? e}`);
+  }
 }
 
 process.stdout.write(`${JSON.stringify({ ok: checks.every((c) => c.ok), checks }, null, 2)}\n`);

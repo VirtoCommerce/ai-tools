@@ -28,19 +28,36 @@ handle each failed check below, top to bottom.
 
 **`git`, `node22`, `gh`, `mkcert`, and `dotnet` (only with `--module`) missing.** Install with the OS package
 manager: `brew install` on macOS, `winget install` on Windows, the distribution's own (`apt`, `dnf`, `pacman`) on
-Linux. Node 22 is `node@22` on brew, `OpenJS.NodeJS.22` on winget. Before running an installer, say: "I'm
-installing <tool>. Your computer will ask you to approve it: please click Allow." An installer gets a normal
-permission prompt (it is not on the auto-allow list), and the operator approves it. If no package manager exists
-(no `brew` on a Mac), say so plainly and ask the operator to install it, with the link from its official site.
+Linux. Node 22 is `node@22` on brew (it is keg-only: follow it with `brew link --overwrite --force node@22`, or
+`node` stays off the PATH) and `OpenJS.NodeJS.22` on winget. Before running an installer, say: "I'm installing
+<tool>. Your computer will ask you to approve it: please click Allow." An installer gets a normal permission prompt
+(it is not on the auto-allow list), and the operator approves it. If no package manager exists (no `brew` on a Mac),
+say so plainly and ask the operator to install it, with the link from its official site.
+
+- **Installer needs a password** (Linux `sudo`, some `brew` installs): you cannot and must not type it. Say: "This
+  step needs your computer password, which only you should type. Open the terminal in this app and run this one
+  line, then tell me when it finishes." Give the exact command (for example `sudo apt install -y git`). Then rerun
+  the doctor.
+- **Stale PATH after an installer.** The running app may not see a tool installed a moment ago. Rerun the doctor.
+  If the tool is still missing, look for it at its usual install location (for example `/opt/homebrew/bin`,
+  `/usr/local/bin`, `C:\Program Files\Git\cmd`, `C:\Program Files\GitHub CLI`). If it is there, say: "The
+  tool is installed, but this app does not see it yet. Please close and reopen the app, then tell me, and I will
+  carry on." Ask for the restart once; after the restart continue from the doctor, and do not repeat the install
+  or the request. If it is not at its usual location, treat the install as failed and say so.
 
 **`corepack` or `yarn`.** Run `corepack enable`, then `yarn --version` inside the clone. If corepack itself is
-missing, Node 22 is not installed properly: go back to `node22`.
+missing, Node 22 is not installed properly: go back to `node22`. If `corepack enable` fails with a permission error
+(EACCES), do not retry or work around it: say "This step needs your computer's permission. Open the terminal in
+this app and run this one line, then tell me when it finishes." and give them `sudo corepack enable` (macOS, Linux)
+or, on Windows, ask them to run `corepack enable` in a terminal opened as administrator.
 
 **`gh-auth`.** Say: "I need you to sign in to GitHub once. Open the terminal in this app, type `gh auth login`, and
 choose GitHub.com, then HTTPS, then Login with a web browser. Tell me when you are done." Never type tokens or
 codes for them. Then rerun the doctor.
 
-**`gh-access` false.** Stop here: do not work around it (no fork, no other repository). Tell the operator in one
+**`gh-access` false.** First rerun the doctor once and look at `gh-auth`: a failed sign-in, an expired sign-in or no
+network also make this check false, and none of those is a missing right. Fix `gh-auth` or the connection first.
+Only when `gh-auth` is ok and `gh-access` is still false, stop here: do not work around it (no fork, no other repository). Tell the operator in one
 plain line with a metaphor, for example: "You need a key to the team's shared folder, and only the team can hand
 it to you." Get their GitHub login with `gh api user --jq .login`, and give them this message to send to the team,
 in English, with the login filled in:
@@ -63,7 +80,8 @@ git clone https://github.com/VirtoCommerce/vc-frontend.git ~/vc/vc-frontend
 **`deps`.** Run `yarn install --immutable` inside the clone. Say: "I'm installing the project's parts. This takes a
 few minutes."
 
-**`mkcert`, once after it is installed.** Run `mkcert -install`. Warn first: "Your computer will ask whether to
+**`mkcert`, once after it is installed.** On Linux, `mkcert -install` needs `libnss3-tools` (`certutil`): install it
+first with the distribution's package manager (the password rule above applies). Run `mkcert -install`. Warn first: "Your computer will ask whether to
 trust a local certificate. This is safe and only for your own machine: please confirm." Do this once; do not repeat
 it when the doctor is green.
 
