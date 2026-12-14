@@ -69,11 +69,13 @@ decide the repository, and spot early whether the server side has to change.
 - For a feature, write a short product description (what the user will see and do, step by step) and get a "yes".
 - "Decide yourself" is a valid answer: decide by precedent in the product and say in one line what you chose.
 - Without a ticket, file it now (intake.md, "Filing a ticket"), so the branch, commits and PR carry its key.
-- **Offer parts only for a clean seam.** Once the task is clear, look for a split into two or three parts where each
-  part can be reviewed on its own and, merged alone, leaves the product working (the old behaviour stays until the
-  next part lands). Typical seams: the look, then the behaviour; the server side, then the storefront using it;
-  tidying the existing code, then the feature on top. Never split for its own sake: a small task stays whole. When
-  there is such a seam, offer it with your recommendation: what each part contains, what the operator will see after
+- **Offer parts only for a clean seam.** Once the task is clear, offer a split into two or three parts only when
+  both hold: one pull request would be hard to review in one sitting (it spans several areas or makes a long change),
+  and there is a seam where each part can be reviewed on its own, gives the operator something to see, and, merged
+  alone, leaves the product working (the old behaviour stays until the next part lands). Typical seams: the look,
+  then the behaviour; the server side, then the storefront using it; tidying the existing code, then the feature on
+  top. Never split for its own sake: a small task stays whole, and when unsure, keep it whole. When there is such a
+  split, offer it with your recommendation: what each part contains, what the operator will see after
   each, and why (smaller pull requests, faster review), for example "This splits cleanly in two: first the new look
   of the configurator, which works as today; then the rule that a choice in one section changes the options in the
   others. Each part goes to review on its own, so reviews are smaller and faster." On "no" the task runs as one; on
@@ -91,9 +93,10 @@ decide the repository, and spot early whether the server side has to change.
    ```
    `<branch>` is `feat/<KEY>-<slug>` for a feature or change, `fix/<KEY>-<slug>` for a defect; `<slug>` is two to
    five lowercase English words from the summary, joined by `-`, with no customer or environment name. All paths
-   absolute, with `/`. If the worktree for this key already exists, the task is resuming: continue there, read
-   the task notes and sync it once (pull-request.md, "Staying in sync"). A later part of a task in parts gets its
-   workspace from pull-request.md, "Parts stacked on each other".
+   absolute, with `/`. If the worktree for this key already exists, the task is resuming: continue there (a task
+   in parts: at its current part, "A task in parts"), read the task notes and sync it once (pull-request.md,
+   "Staying in sync"). A later part of a task in parts gets its workspace from pull-request.md, "Parts stacked on
+   each other".
 2. **Environment.** Certificates, backend and `.env.local` per [environment.md](environment.md).
 3. **Read the repository's own rules** in the worktree, once per task and never from memory: `CLAUDE.md` (or
    `AGENTS.md` when there is no `CLAUDE.md`), the `<worktree>/.claude/rules/` files that match what you will touch,
@@ -131,7 +134,8 @@ decide the repository, and spot early whether the server side has to change.
 
 - **Before look** (a visible change), before editing anything: start the dev server (environment.md) while the
   worktree still matches `origin/dev`, open the page, take a screenshot and write in the task notes what it shows:
-  that is the "before" for visual-check later.
+  that is the "before" for visual-check later. A later part of a task in parts takes it at the previous part's
+  branch instead (pull-request.md, "Parts stacked on each other").
 - Implement the plan, stage by stage. Independent parts of a large feature may go to subagents, each told the
   worktree path, the rules to read and the part it owns; you integrate and check their work.
 - **Styles** (any change to a template's classes, a `<style>` block, a stylesheet, a design or a preset): by the style
@@ -159,7 +163,8 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
   the operator sees it live; say in one line what to look at.
 - For a visible change, start `vc-operator:visual-check` with the route (or story), the task in plain words, any
   Figma frame, the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
-  what the page showed at `origin/dev`). It checks another preset, dark mode and every design.
+  what the page showed at `origin/dev`, or at the previous part's branch for a later part). It checks another
+  preset, dark mode and every design.
   Fix what it finds before asking the operator.
 - Ask: does it look right? "Yes" moves on; "change this" goes back to phase 4. A staged feature does this after every
   stage.

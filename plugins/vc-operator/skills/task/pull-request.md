@@ -35,6 +35,9 @@ rewritten. In the task worktree, with the base `origin/dev` (a module: `origin/<
   cd <worktree> && git pull --rebase origin <branch>
   ```
   The base comes in only when the PR reports a conflict: `cd <worktree> && git merge origin/dev`.
+- **A merge commit is never rebased.** `git pull --rebase` would flatten it and replay the merged commits. Between a
+  merge and its push, take others' pushes with `cd <worktree> && git pull --no-rebase origin <branch>` instead, and
+  push the merge as soon as its conflicts are resolved and the phase 4 checks pass.
 - **Conflicts:** resolve them in the code, keeping the developers' changes and fitting the task's change around
   them. A conflict that is a product question (two different behaviours for the user) goes to the operator as in
   SKILL.md phase 3.
@@ -57,32 +60,29 @@ holds for every part, with these differences:
   ```
   then `yarn install --immutable` in it, as in SKILL.md phase 3.
 - **Its base is the previous part's branch**, and it is never rebased, not even before its first push. Before each
-  round of changes and before each push:
-  ```
-  cd <worktree> && git fetch origin
-  cd <worktree> && git pull --rebase origin <branch>
-  cd <worktree> && git merge origin/<previous part's branch>
-  ```
-  (the `git pull` only once this part is on origin). That is how review fixes and developers' pushes on the previous
-  part reach this one. When the merge brought anything in and this part is on origin, run the phase 4 checks and push
-  right away, before new work, so that a later `git pull --rebase` never replays the merged commits.
+  round of changes and before each push: `cd <worktree> && git fetch origin`; once this part is on origin, take
+  others' pushes to it as "Staying in sync" says; then
+  `cd <worktree> && git merge origin/<previous part's branch>`. That is how review fixes and developers' pushes on
+  the previous part reach this one. When the merge brought anything in and this part is on origin, push it as
+  "Staying in sync" says for a merge commit, before new work. If the previous part's branch is gone from origin, it
+  was merged: "When the previous part is merged" below.
 - **Comparing with the base.** Wherever the flow compares with `origin/dev` to find the task's own change (the
   "before" look in SKILL.md phase 4, `full.diff` and `base/` in review.md, the description check in "Keeping it
   alive"), a later part compares with `origin/<previous part's branch>`, so it sees only its own part. The
   repository's rules are still read from `origin/dev`.
-- **Its pull request** opens on the previous part's branch ("Open it").
+- **Its pull request** opens on the previous part's branch ("Open it"), as a Draft. In vc-frontend the lint, build
+  and unit-test checks run on a PR into any branch, but the end-to-end tests run only on a PR into `dev`, so a later
+  part stays Draft until its PR targets `dev` and those pass.
 - **When the previous part is merged.** GitHub moves this part's pull request onto the base by itself when the merged
   branch is deleted. Check with `gh pr view <number> --json baseRefName --jq .baseRefName`; if it still names the
-  previous part's branch, `cd <worktree> && gh pr edit <number> --base dev`. Then bring the base in:
-  ```
-  cd <worktree> && git fetch origin
-  cd <worktree> && git pull --rebase origin <branch>
-  cd <worktree> && git merge origin/dev
-  ```
+  previous part's branch, `cd <worktree> && gh pr edit <number> --base dev`. Only the next part moves: with three
+  parts, when part 1 is merged, part 2 moves onto `dev` and part 3 stays on part 2. Then bring the base in:
+  `cd <worktree> && git fetch origin`, others' pushes to this part as "Staying in sync" says, then
+  `cd <worktree> && git merge origin/dev`.
   After a squash merge the previous part's lines can conflict although their content is already in the base: keep
   the base's version of the previous part with this part's changes on top. A conflict that is a product question
-  goes to the operator, as above. Run the phase 4 checks, commit, push. From then on this part follows "Staying in
-  sync" with `origin/dev` as its base.
+  goes to the operator, as above. Run the phase 4 checks, commit and push the merge ("Staying in sync"). From then on
+  this part follows "Staying in sync" with `origin/dev` as its base.
 
 A module uses `origin/<default branch>` wherever this section says `origin/dev` or `dev`, and skips `yarn install`.
 
@@ -183,7 +183,8 @@ not make pass, a review finding still open after three rounds, a look at the res
 PR notifies reviewers, so a PR that is not ready is a Draft. Tell the operator in one plain sentence what is still
 open, and offer to keep working on it. Ready otherwise. CODEOWNERS picks reviewers; you do not. Turn a Draft ready
 later with `gh pr ready <number>` once the gap is closed. A later part of a split task opens with
-`--base <previous part's branch>`, and Ready or Draft follows that part's own phases 4–6.
+`--base <previous part's branch>` and `--draft` ("Parts stacked on each other"); otherwise Ready or Draft follows
+that part's own phases 4–6.
 
 ## Changing the body later
 
@@ -216,7 +217,8 @@ Then, one question at a time:
    `auto_fix` and `address_comments` on, and the PR's URL). The app may ask the operator to approve: say so first in
    one sentence. If the status carries a `policy`, Auto-fix is not available: tell the operator to come back to this
    conversation and say "check the pull request" when they want an update, and handle it then. In a split task,
-   asked once at the first part; each later part's PR is watched the same way as it opens.
+   asked once at the first part; on yes, each later part's PR is bound and gets Auto-fix as it opens, without asking
+   again.
 2. **The ticket.** Only when the ticket is the operator's (intake.md): ask "Move the ticket to In Review?" (recommend
    yes when they said the result is right). Move it on a yes, by the transition that leads to In Review. Ask again
    after each round of review fixes lands, since edits often follow the PR. In a split task, first asked once the

@@ -20,6 +20,8 @@ The reviewers have no shell, so everything they need is a file:
 - `full.diff`: `git diff origin/dev...HEAD` (use the repo's default branch if it is not `dev`).
 - `base/`: every changed file as it was at the merge-base, same relative paths. Two steps, with no `$(…)`:
   `git merge-base origin/dev HEAD` prints a commit id; then `git show <that id>:<path>` with the id written out.
+- A later part of a task in parts takes `full.diff` and `base/` against `origin/<previous part's branch>` instead
+  ([pull-request.md](pull-request.md), "Parts stacked on each other"); `rules/` stays on `origin/dev`.
 - `rules/`: `CLAUDE.md`, `AGENTS.md`, the rule files under `<worktree>/.claude/rules/` and
   `<worktree>/.claude/skills/implement/SKILL.md`, as they are on `origin/dev` (`git show origin/dev:<path>`), never
   the branch's own copies: a change must not rewrite the rules it is checked against.
