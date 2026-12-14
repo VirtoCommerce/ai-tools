@@ -29,14 +29,18 @@ Always `correctness` and `conventions`. Add the rest from the table:
 
 | Add | When the diff has |
 |---|---|
-| `styles` | any template or style change (class bindings, a `<style>` block, a stylesheet, a design, a preset, the Tailwind config) |
-| `ui` | templates and messages (accessibility, i18n) |
-| `ui-kit` | anything under `client-app/ui-kit/**` |
+| `styles` | any template or style change |
+| `ui` | templates and messages |
+| `ui-kit` | `client-app/ui-kit/**` |
 | `consumers` | anything exported from `shared/*/index.ts`, `core`, `core-api` or the kit |
-| `architecture`, `design` | new files or a new pattern |
+| `architecture` / `design` | new files or a new pattern |
 | `security` | `v-html`, URLs, auth, permissions |
 | `commerce` | cart, checkout, prices, orders |
 | `tests` | changed tests |
+
+**A style line changed** means: a class binding, a `<style>` block, a stylesheet, a design, a preset or the
+Tailwind config changed. That is what "a template or style change" means for the `styles` lens, and the
+same condition gives `styles` its own reviewer below.
 
 For a `vc-module-*` repository the same structure runs with the repository's own `CLAUDE.md` and rules,
 and `styles` and `ui-kit` are dropped.
@@ -51,7 +55,7 @@ Copy nothing else in, and never your own opinion of the code.
   chosen lenses except `styles`.
 - **Larger change:** one `reviewer` per lens, at most five running at once; start the rest as slots free up.
 - **`styles` always has its own `reviewer`, on the session's model** (no `model` override, no cheaper
-  model), whenever a style line changed, and is never folded into a combined pass. It gets the style
+  model), whenever a style line changed (defined under the table), and is never folded into a combined pass. It gets the style
   rule files from `rules/` named by the lens (`styles.md`, `ui-kit.md`, `markup.md`,
   `designs-and-presets.md`, `client-app/assets/styles/README.md`) and the principle "nothing new without
   need": a new token, modifier scheme, mixin, utility or pattern is a finding when an existing one does the
@@ -86,15 +90,15 @@ behind a flag that is off by default.
 
 After the fixes, re-run the phase 4 checks (lint, types, tests, the repo's design checks), then review
 only what changed: a new `full.diff` of the fix commits, the lenses those lines call for, the refuter again
-over any new finding. Repeat until no `high` or `medium` survives. If a third round still finds one, stop
-and treat it as a blocker for phase 7 rather than looping.
+over any new finding. Repeat until no `high` or `medium` survives. After three rounds with a `high` or `medium` still
+surviving, stop looping: the PR opens as a Draft (phase 7), you tell the operator in one plain sentence
+what is still open and that a developer will finish it, and the PR body's Description says what is open.
 
 ## 7. Visual check
 
-When the diff changed anything a user sees (a template, a style, a design or a preset), start
-`vc-operator:visual-check` with the route or story, the task in plain words, any Figma frame, and the
-worktree path, after the dev server is running. Anything it reports as different from the task or broken
-in another preset, dark mode or design is a finding, fixed like the others.
+Re-run `vc-operator:visual-check` only when review fixes changed visible output; the dev server from
+phase 5 is reused. Give it the route or story, the task in plain words, any Figma frame and the worktree
+path. Its findings go through the same fix and re-check (steps 5 and 6) as the others.
 
 ## 8. Simplification pass
 
