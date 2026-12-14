@@ -29,15 +29,15 @@ rewritten. In the task worktree, with the base `origin/dev` (a module: `origin/<
   cd <worktree> && git rebase origin/dev
   ```
 - **Once the branch is on origin**, never rebase it again and never force-push. Before each push, and once when the
-  task resumes in a new session:
+  task resumes in a new session, fetch and look for a merge commit that is not on origin yet:
   ```
   cd <worktree> && git fetch origin
-  cd <worktree> && git pull --rebase origin <branch>
+  cd <worktree> && git log --merges --oneline origin/<branch>..HEAD
   ```
-  The base comes in only when the PR reports a conflict: `cd <worktree> && git merge origin/dev`.
-- **A merge commit is never rebased.** `git pull --rebase` would flatten it and replay the merged commits. Between a
-  merge and its push, take others' pushes with `cd <worktree> && git pull --no-rebase origin <branch>` instead, and
-  push the merge as soon as its conflicts are resolved and the phase 4 checks pass.
+  If it prints nothing, `cd <worktree> && git pull --rebase origin <branch>`. If it prints a commit,
+  `cd <worktree> && git pull --no-rebase origin <branch>`: a rebase would flatten the merge and replay the merged
+  commits. Push a merge as soon as its conflicts are resolved and the phase 4 checks pass. The base comes in only
+  when the PR reports a conflict: `cd <worktree> && git merge origin/dev`.
 - **Conflicts:** resolve them in the code, keeping the developers' changes and fitting the task's change around
   them. A conflict that is a product question (two different behaviours for the user) goes to the operator as in
   SKILL.md phase 3.
@@ -95,6 +95,8 @@ cd <worktree> && git push -u origin <branch>
 Only the task's own branch. A rejection for missing rights means no write access: stop, tell the operator with the
 metaphor and the developers' message from [asking.md](asking.md) (the `vc-operator:setup` skill has the exact
 message), and wait. Never a fork or another repository. Before every push, "Staying in sync"; never a force push.
+A push rejected because the branch moved means someone pushed in between: repeat "Staying in sync" (with its merge
+check) and push again.
 
 ## The PR body
 
