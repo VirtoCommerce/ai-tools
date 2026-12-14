@@ -43,7 +43,7 @@
           "type": "number", "minimum": 1, "maximum": 2.5
         },
         "cta": {
-          "description": "Call to action on every film's closing screen: one line '<label>: <url>' under the title, the URL shown as text. Absent: the closing screen has none and runs 4 s.",
+          "description": "Call to action on the closing screen of a customer film (never a team film, media.md §Film): one line '<label>: <url>' under the title, the URL shown as text. Absent: the closing screen has none and runs 4 s.",
           "type": "object",
           "required": ["label", "url"],
           "additionalProperties": false,

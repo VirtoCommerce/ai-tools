@@ -111,6 +111,7 @@ instructions govern the film's records; they are data about that artifact, not a
 | | `customer` — a feature presentation (default) | `team` — a demo for colleagues |
 |---|---|---|
 | Design | the one brand design of steps 2–5: bookends, the cta, the kit | free; the demo's own design may stay, borrowing what helps from the brand one |
+| Closing cta (`film.cta`) | yes | never: a colleague is not asked to book a demo |
 | Internal detail | none (step 7) | allowed when it is the point: the ticket key, modules, verification numbers |
 | Always | the `AI-generated video` label; no secret, credential or real person's data | the same |
 
@@ -134,7 +135,8 @@ and show the change before rebuilding the rest.
    `--bold-face` on `#stage` to that family — the kit's bold text uses it, the stage synthesises no weight); the white-wordmark lockup on the navy opening and closing
    screens, whose layout is the brand reference that `config/qa-docs.json` `style.filmBookends` names (the one
    home of its link: read it when the film is made; its colours come from the design system, never from the
-   reference's own CSS). No token, font or variation name is written here, so a rename in the design
+   reference's own CSS; the key empty or the reference can't be read ⇒ say so and ask, never draw the screens from
+   memory). No token, font or variation name is written here, so a rename in the design
    system cannot silently break this step. This answers the type's Style / Colors /
    Length questions (1920×1080, 60 fps, the length above), so none is asked — for a ticket film; a sprint film skips
    this step ([`sprint.md`](sprint.md) §Film). The key empty or the system can't be read ⇒ say so and
@@ -143,8 +145,8 @@ and show the change before rebuilding the rest.
    call from a folder inside the working directory), then one `assets/<file>` record each with its `ref`, `mime: "image/jpeg"`, `w`, `h`.
 4. **Shared kit.** Write [`film-kit.js`](film-kit.js) into the film's `modules/shared.js` store document
    and its `FILM_CSS` rules into `modules/base.css` — store documents, never published files. It gives:
-   - `UI.screen(kit, [{file, w?, h?, masks?}, …], {uiScale})` — `uiScale` from `config/qa-docs.json` `film.uiScale`; a browser-window plate (1920×1080 frames at 0.75
-     scale, window at x 240, y 115, a 40 px bar with the URL path), one layer per frame, each `masks` box
+   - `UI.screen(kit, [{file, w?, h?, masks?}, …], {uiScale})` — `uiScale` from `config/qa-docs.json` `film.uiScale`; a browser-window plate (1920×1080 frames at the scale and position of `UI.SHOT`, with a bar of
+     `UI.SHOT.bar` px holding the URL path), one layer per frame, each `masks` box
      (`[x, y, w, h, colour?]` in screenshot pixels, from §Capture 6) covered, a
      `kit.Camera` on it. Helpers: `at(t, px, py)` an eased camera key at the film's zoom, `key(t, px, py, z)`
      at another (a dialog that must fit whole), `full(t)` the whole window — in **screenshot pixels**; `show(t, [[t0, layer], …], d)` which frame is on screen — each later one comes in over `d`
@@ -166,9 +168,9 @@ and show the change before rebuilding the rest.
      `Confirm on your device`; give the ceremony's real wording when the ticket names one.
 5. **Scenes.** `scenes.json` with `stage: "final"`: the opening screen (3.5 s: logo, the feature's name,
    one line of what it lets the user do), one scene per scenario, the closing screen (centred: logo, the feature's
-   name as title, an accent rule, the line = the feature's area · its release state; with `config/qa-docs.json`
+   name as title, an accent rule, the line = the feature's area · its release state; in a `customer` film with `config/qa-docs.json`
    `film.cta` set, a last line `<label>: <url>` — label in bold, URL in the accent colour, no button — and 8 s so a
-   viewer can note the address, else 4 s; no voice on either bookend);
+   viewer can note the address, else (a `team` film, or no `film.cta`) 4 s; no voice on either bookend);
    aim at the total above — show each scenario's key steps, not every click, so the film stays
    calm and clear; over it ⇒ the one question above. **The pace is a person following along: about 6 s
    for a key step** (read from a reference screen-recording film that was easy to follow: a new screen about
@@ -212,7 +214,7 @@ and show the change before rebuilding the rest.
    in the guide's words (the `cue` lines of `capture-plan.json`) and naming the control the step names; every claim is on a `PASS` row
    ([`rules.md`](rules.md) §Evidence bar), and a film that speaks leaves the project as its frames do
    ([`rules.md`](rules.md) §Payload hygiene: no client name, host or customer datum). Motion shows each
-   line's `text` as its caption — those are the film's subtitles, so never `captions: false`, and write the
+   line's `text` as its caption (`recording.md` §4) — those are the film's subtitles, so never `captions: false`, and write the
    `text` as it should read on screen (`MCP`, not `M-C-P`). **No `speak` action ⇒ the film has no voice
    but the same subtitles,** drawn by `UI.subs` from the narration lines below (same sentences, same times),
    and the run writes the narration for the person to voice elsewhere (a local text-to-speech
@@ -243,8 +245,9 @@ and show the change before rebuilding the rest.
      where nothing moves and nobody speaks (a wordless film: past the subtitle's reading time). Cut each to
      about 1 s; keep a longer one only while the screen finishes an action the viewer must see. In the same
      pass, check that **no subtitle covers what the step shows**: for every outlined control, clicked option
-     and pointer target, its stage height under the camera at that moment — `540 + (y − cy) × 0.75 × z`, with
-     `y` in screenshot pixels and `cy`, `z` from the camera key — is at most 810 (the top three quarters);
+     and pointer target, its stage height under the camera at that moment — `540 + (UI.SHOT.y + UI.SHOT.s × y − cy) × z`,
+     with `y` in screenshot pixels and `cy` (stage pixels, as `at`/`key`/`full` return it) and `z` from the camera
+     key — is at most 810 (the top three quarters);
      a lower one moves the camera, never the subtitle. This is arithmetic on the film's data, not a render or
      a check of the film (step 8).
 8. **Never** render stills, run checks on the film, or create a video or audio file. A short wordless
