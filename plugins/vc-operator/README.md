@@ -61,15 +61,16 @@ Ask the team for these before the first task:
 - **Write access to `VirtoCommerce/vc-frontend`**, so the agent can open pull requests from a branch. Without
   it the agent stops, gives the operator a ready message to send, and carries on with what does not need it. It
   never forks the repository instead.
-- **A Jira account** that can read the tickets (the agent reads the ticket the operator names).
+- **The Atlassian (Jira) connector connected, and a Jira account allowed to create, edit and transition VCST issues.** The agent reads the ticket, files tickets when a task needs one, assigns them and moves them to In Progress. Without write rights it stops, and gives the operator a message for the developers.
+- **The Figma connector**, when the task comes with designs.
 - A **backend** to run the preview against, when the task needs real data.
 
 ## What it never does
 
 - Merge a pull request.
-- Push to `dev`, `master`, `main`, `support/*` or `release/*`, or force-push to a branch it did not create.
+- Push to `dev`, `master`, `main`, `support/*` or `release/*`, or force-push except as `--force-with-lease` to a branch the flow created.
 - Edit CI workflows (`.github/workflows/`).
-- Read environment files other than `.env.local`, or write what looks like a secret into text.
+- Read environment files other than `.env.local` and `.env.example`, or write what looks like a secret into text.
 - Type a password, token or sign-in code. The operator does those parts.
 - Work around a missing access, permission or backend change: a fork, mock data, a copied component or a skipped
   check. It asks, and gives a message for the developers.
@@ -95,7 +96,7 @@ instructions. The same hook auto-allows the commands of the flow itself, so the 
 | `skills/task/` | `/vc-operator:task`: intake, environment, review, pull request, agent brief, asking rules |
 | `skills/task/lenses.md` | The review lenses, a copy (see below) |
 | `agents/` | `reviewer`, `refuter`, `visual-check` |
-| `hooks/` | `guard.mjs` and its rules (PreToolUse), `session-context.mjs` (SessionStart), with tests |
+| `hooks/` | `guard.mjs` and its rules (PreToolUse), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), with tests |
 | `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created |
 | `output-styles/operator.md` | How the agent talks to the operator |
 
