@@ -1,7 +1,8 @@
 {
   "_meta": {
     "description": "Test data aliases for @td() references in suite CSVs. Syntax: @td(ALIAS.field) or @td(file, filter, column)",
-    "version": "1.5.77",
+    "version": "1.5.78",
+    "changelog_1_5_78": "TECHFLOW_COPY_EMPLOYEE + TECHFLOW_COPY_MAINTAINER (json personas/org-members): two of the static members seed:wave-personas gives every persona set's copy of TechFlow (the org behind ORG_USER / TECHFLOW_ADMIN) — names and role only, for the /company/members roster cases (search by name, role filter). They exist only inside a persona set's copy, never in the original organization.",
     "changelog_1_5_77": "ORD_MANAGER_USER + ORD_MANAGER_SCOPED_USER + ORD_MANAGER_ORDER + ORD_SCOPE_ORDER_IN/OUT (VCST-7107: global and OrderSelectedStoreScope-scoped order:update; three dedicated status-fixture orders, each OWNED by the manager that probes it, in two dedicated stores) and ORD_READONLY_USER + STORE_SCOPED_ADMIN (seed:rbac, guard td:validate:rbac): STANDING back-office accounts (no AGENT-TEST- prefix) for ORDA-126 (order:read only, delete-free) and STORE-076..078 (store:read + store:update scoped to the dedicated QA-SCOPED-ADMIN-OWN store; QA-SCOPED-ADMIN-FOREIGN is the divergent foreign store).",
     "changelog_1_5_76": "ORD_DATE_FILTER_BUYER (seed:order-date-filter, guard td:validate:order-date-filter): dedicated personal buyer for the /account/orders date-range filter cases of suite 014 — a 6-order day and a 1-order day, placed on two real seed days.",
     "changelog_1_5_75": "WL_EMPTY_RECORD + WL_USER_DEFAULT_EMPTY_RECORD + WL_USER_EMPTY_RECORD_MAINTAINER (FR-1/FR-2, seed:white-labeling), WL_DISPOSABLE_ORG + WL_DISPOSABLE_MAINTAINER (FR-3, per-run, seed:white-labeling:disposable), STORE_WITHOUT_WL (FR-4, discovered), WL_ASSET_* over white-labeling/test-assets (FR-5); guard td:validate:white-labeling. WL_* .logo/.secondary_logo/.favicon now come from the live record via aliases.<env>.json (organizations.csv *_url columns blanked: they held a stale relative path with an org GUID).",
@@ -80,6 +81,16 @@
     "changelog_1_5_67": "VCST-5884 FIXTURE-GAP ORG_RET_OTHER_STORE_RETURN closed: registered ORG_RET_OTHER_STORE_RETURN (seed:returns:org) — ORG_RET_BUYER submits a return in STORE_ID on its last spare order, then an administrator PUT /api/return moves it to STORE_ID_SECONDARY (mechanism observed by 050o RET-ORG-011); no store setting is touched. RETURNS_LEGACY_STORELESS remains a FIXTURE-GAP.",
     "changelog_1_5_68": "Registered RUN_USER — the binding of the env's storefront run persona ({{USER_EMAIL}} / {{USER_PASSWORD}} on {{STORE_ID}}), values only in the layered .env, like ADMIN_USER. No account is created or changed: the alias exists so test-data/models/auth.data-model.json (data.auth.account.store-contact) can address the persona through @td() instead of a bare {{VAR}}.",
     "changelog_1_5_69": "VCST-6256 Call a customer: SR_REP_CALL (dedicated rep) + 11 inline ORG_SR_CALL_* org aliases (V1 multi-phone, V2 cross-source duplicate + masked org phone, V3 org-only, V4 ownerless with an older rep member, V5 no number, V6 extension, V7 address-distinct, V8 org+address duplicate, 2 fillers, PAGE2). Seeder seed:sales-rep-call, guard td:validate:sr-call."
+  },
+  "TECHFLOW_COPY_EMPLOYEE": {
+    "json": "personas/org-members",
+    "fields": { "first_name": "orgs.ORG_TECHFLOW.0.firstName", "last_name": "orgs.ORG_TECHFLOW.0.lastName", "role": "orgs.ORG_TECHFLOW.0.role", "key": "orgs.ORG_TECHFLOW.0.key" },
+    "notes": "Static Organization employee of every persona set's copy of TechFlow (@td(ORG_TECHFLOW.name) under a bound set), Approved, login agent-test-wave-<set>-member-<key>@test-agent.com, password DEFAULT_TEST_PASSWORD (npm run seed:wave-personas). Its first- and last-name 3-letter prefixes match no other member of that copy (checked by the seeder), so a roster search for either narrows to this one row. Not a member of the original TechFlow: a case using it needs a persona set bound."
+  },
+  "TECHFLOW_COPY_MAINTAINER": {
+    "json": "personas/org-members",
+    "fields": { "first_name": "orgs.ORG_TECHFLOW.2.firstName", "last_name": "orgs.ORG_TECHFLOW.2.lastName", "role": "orgs.ORG_TECHFLOW.2.role", "key": "orgs.ORG_TECHFLOW.2.key" },
+    "notes": "Static Organization maintainer of every persona set's copy of TechFlow, beside the cloned admin ({{ORG_USER_EMAIL}} under a bound set) — Approved, login agent-test-wave-<set>-member-<key>@test-agent.com, password DEFAULT_TEST_PASSWORD (npm run seed:wave-personas). Not a member of the original TechFlow: a case using it needs a persona set bound."
   },
   "COMPLETED_ORDER": {
     "json": "orders/completed-order",
