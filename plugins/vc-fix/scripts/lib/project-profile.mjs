@@ -423,10 +423,8 @@ export function loadProjectProfile(repoRoot = process.cwd(), { optional = false,
       : `schemaVersion ${JSON.stringify(version)} is not one this vc-fix understands (${SUPPORTED_SCHEMA_VERSIONS.join(", ")}). Run /project-init --check.`);
   }
   // A short profile (vc-init profile-minimal.mjs): only its plugin's block is real — the same as no profile here.
-  if (raw.onboarding?.complete === false) {
-    if (optional) return null;
-    throw new ProfileMissingError(path, String(raw.onboarding.by || "another plugin"));
-  }
+  // `optional` covers a MISSING file only: a short one is a file that exists, so its reason is never hidden.
+  if (raw.onboarding?.complete === false) throw new ProfileMissingError(path, String(raw.onboarding.by || "another plugin"));
   const profile = deepMerge(PROFILE_DEFAULTS, raw);
   _cache.set(path, profile);
   return profile;

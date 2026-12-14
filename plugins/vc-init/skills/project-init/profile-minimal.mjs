@@ -17,7 +17,8 @@
  * - a profile exists ⇒ changes NOTHING (the topology is /project-init's) and only returns the parsed repository.
  *
  * The plugin then writes its own block through profile-set.mjs `--merge <for>=…`.
- * Prints one JSON report: { status: "created"|"exists", path, repo: { host, url, name }, onboarding }.
+ * Prints one JSON report: { status: "created"|"exists", path, repo: { host, url, name }, onboarding } (+ for
+ * "exists": codeHost and auth { axis, mode } — what that profile already says about the repository's host).
  * Exit 0 ok, 1 refused (a bad URL, an unknown --for, a newer schema), 2 an unreadable profile.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -133,7 +134,10 @@ function main() {
       emit({ status: "error", path: out, error: `parse: ${e.message} — fix it or run /project-init --check` }, 2);
     }
     if (typeof raw.schemaVersion === "number" && raw.schemaVersion > PROFILE_SCHEMA_VERSION) emit({ status: "newer-schema", path: out, error: `schemaVersion ${raw.schemaVersion} was written by a newer vc-init — update vc-init` }, 1);
-    emit({ status: "exists", path: out, repo: shown, onboarding: raw.onboarding || { complete: true, by: "" } }, 0);
+    // What the existing profile says about this repository's host: its token axis may not be a PAT (gh-cli /
+    // az-login), or the project's code host may be the other one — the caller decides, nothing is changed here.
+    const axis = repo.host === "github" ? "github" : "ado";
+    emit({ status: "exists", path: out, repo: shown, onboarding: raw.onboarding || { complete: true, by: "" }, codeHost: raw.vcs?.clientHost ?? null, auth: { axis, mode: raw.auth?.[axis] ?? null } }, 0);
   }
   const profile = minimalProfile(repo, args.for);
   const ignored = ensureProjectIgnores(outputRoot());
