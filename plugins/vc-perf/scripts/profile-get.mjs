@@ -61,6 +61,10 @@ const version = profile.schemaVersion === undefined ? 1 : profile.schemaVersion;
 if (typeof version !== "number" || version < 1 || version > SUPPORTED_SCHEMA) {
   stop(3, `${path} is schemaVersion ${JSON.stringify(version)}; this vc-perf reads up to ${SUPPORTED_SCHEMA} — update vc-perf, or run /project-init --check`);
 }
+// A short profile (vc-init profile-minimal.mjs): set up for another plugin only — a STOP, like no profile.
+if (profile.onboarding?.complete === false) {
+  stop(2, `${path} is a short profile, set up for ${profile.onboarding.by || "another plugin"} only — run /project-init (vc-init) to complete it, then /perf-init`);
+}
 if (check) process.exit(0);
 
 const [dotted, fallback] = rest;

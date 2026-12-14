@@ -1,0 +1,42 @@
+# vc-loadtest — load testing for Virto Commerce (first stage: init)
+
+**This file is the plugin's normative description.** Change it in the same commit as the behaviour it describes.
+
+> Can make mistakes: check what it writes before relying on it.
+
+This stage ships one command. The load-test cycle (script check, stand data, the CI run, the report) comes in later
+stages, one at a time.
+
+## Install
+
+Not in the ai-tools catalog yet. Load it from a checkout, together with its dependencies:
+
+```bash
+claude --plugin-dir <ai-tools>/plugins/vc-loadtest --plugin-dir <ai-tools>/plugins/vc-init --plugin-dir <ai-tools>/plugins/vc-secrets
+```
+
+Depends on **vc-init ≥ 0.12.0** (the short profile, profile-set, the secret declarations, the `$VC_RUN` bridge) and
+**vc-secrets**. Node ≥ 22, built-ins only — nothing to install.
+
+## `/loadtest-init`
+
+Run in the project folder; an empty folder is fine.
+
+1. One form, three typed answers: the **harness repository URL**, the **stand URL**, the **stand's admin login**.
+2. vc-init reads the code host from the link — `github.com` ⇒ GitHub, `dev.azure.com` / `<org>.visualstudio.com` ⇒
+   Azure Repos, anything else is refused — and, with no `project-profile.json` yet, writes a **short** one
+   (`onboarding: { complete: false, by: "loadtest" }`); an existing profile is kept. vc-fix, vc-test and vc-perf
+   stop on a short profile and ask for the full `/project-init`, which completes it.
+3. The settings go to the profile's `loadtest` block through vc-init's `profile-set.mjs`:
+   `{ repo: { host, url, name }, stand: { url, adminLogin } }`.
+4. The repository token is declared in vc-secrets (`github-pat` or `ado-pat`, through vc-init's
+   `write-secrets-decl.mjs --from-profile`), and the command prints the two terminal commands that store and approve
+   it. The token never passes through the chat or a file of this project.
+
+The stand URL is `https://<host>` (a DNS name, no port, no path) or `http://localhost:<port>` for a local copy of a
+stand. An existing profile whose access to that code host is a session login (gh-cli / az-login) stops init: change
+it to a PAT with `/project-init` first.
+
+Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login`; one JSON report; exit 2 = cannot go on — a plugin
+missing or too old, an unreadable profile, a session-login axis, a failed vc-init write: relay and stop; 3 = an
+answer refused: ask it again). A GitHub MCP server the project already declares is kept as it is.

@@ -41,6 +41,10 @@ export function loadProfile({ root = outputRoot() } = {}) {
   if (typeof version !== "number" || version > SUPPORTED_SCHEMA) {
     throw new ProfileError(3, `${path} is schemaVersion ${JSON.stringify(version)}, newer than vc-test reads (${SUPPORTED_SCHEMA}) — update vc-test`);
   }
+  // A short profile (vc-init profile-minimal.mjs): set up for another plugin only — a STOP, like no profile (U19).
+  if (profile.onboarding?.complete === false) {
+    throw new ProfileError(2, `${path} is a short profile, set up for ${profile.onboarding.by || "another plugin"} only — run /project-init (vc-init) to complete it, then /vc-test:init`);
+  }
   return profile;
 }
 
