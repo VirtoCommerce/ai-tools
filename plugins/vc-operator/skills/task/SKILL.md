@@ -38,7 +38,7 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   never ends). Every `yarn` command in a task worktree carries the `TRUST_STORES=none` prefix from the first call;
   environment.md, "Certificates", owns why.
 - **Task notes.** Keep `<worktree>/.claude/tmp/task-notes.md` (ignored by git): ticket key, repository, branch,
-  backend address, dev server port, environment settings you changed, the operator's product answers and the
+  whether the branch is on origin yet, backend address, dev server port, environment settings you changed, the operator's product answers and the
   stage you are on; for a task in parts, the parts too ("A task in parts"). Update it as they change; read it first
   when a task resumes.
 

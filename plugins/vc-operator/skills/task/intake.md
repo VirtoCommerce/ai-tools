@@ -8,10 +8,15 @@ Jira or Figma some other way. Everything you write to Jira is in **English**, wh
 ## Resuming
 
 As soon as the ticket key is known (a link, or a ticket picked from the search), look for
-`<repo>/.claude/worktrees/<KEY>` in the repository's clone (a task in parts: part 1's folder, whose notes name the
-current part). If it exists, the task is resuming: read `<worktree>/.claude/tmp/task-notes.md` and jump to the stage
-it records, in the current part's worktree. Skip re-reading the ticket, the phase 2 questions and the split offer;
-sync the branch once per pull-request.md, "Staying in sync". Otherwise carry on below.
+`<repo>/.claude/worktrees/<KEY>` in the frontend clone and, when the ticket or notes name a module, in that module's
+clone (a task in parts: part 1's folder, whose notes name the current part). If it exists, the task is resuming: read
+`<worktree>/.claude/tmp/task-notes.md` and jump to the stage it records, in the current part's worktree. Skip
+re-reading the ticket, the phase 2 questions and the split offer; sync the branch once per pull-request.md, "Staying
+in sync". Otherwise carry on below.
+
+When the operator asks to continue without naming the task, run `node "<plugin folder>/bin/state.mjs" flow`, read
+the task notes of the worktrees it lists, and offer those tasks (key and one-line summary) as answers; a pick
+continues as above.
 
 ## A Jira link
 
