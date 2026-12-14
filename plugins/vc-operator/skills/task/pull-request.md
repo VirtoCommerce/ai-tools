@@ -7,8 +7,9 @@ and replies on it are in English. No environment address, account or customer na
 ## Commits
 
 - Conventional Commits with the ticket key as scope: `feat(VCST-1234): <what changed>` for a feature or change,
-  `fix(VCST-1234): <what changed>` for a defect (commitlint checks this). Lower case after the colon, imperative, no
-  full stop, about the change rather than the process.
+  `fix(VCST-1234): <what changed>` for a defect, another type from "Title" when it fits better (commitlint checks
+  this). Lower case after the colon, imperative, no
+  full stop, about the change rather than the process. A module's commits: backend.md, "6 and 7".
 - One line: `cd <worktree> && git commit -m "<message>"`. More lines: write the message to
   `<worktree>/.claude/tmp/commit-msg.txt` and `cd <worktree> && git commit -F <worktree>/.claude/tmp/commit-msg.txt`.
   Never a heredoc or `$(…)`.
@@ -42,8 +43,7 @@ message), and wait. Never a fork or another repository. After a later rebase of 
 Build it fresh each time from the repository, never from memory:
 
 1. Read `<worktree>/.github/pull_request_template.md` and `<worktree>/docs/prompts/pr-description-guide.md`. A
-   module uses its own template; a module without one uses the vc-frontend template's section headings, in their
-   order, answered the same way.
+   module reads other sources: "A `vc-module-*` pull request" below.
 2. Write the body to `<worktree>/.claude/tmp/pr-body.md`. Keep every heading exactly as the template has it, in its
    order; answer under each; write `None` where a section does not apply, never delete it. Follow the guide: phrase
    from the reader, deep rationale in `>` notes above `## References`. No planning words in the body ("phase 5",
@@ -72,7 +72,43 @@ Build it fresh each time from the repository, never from memory:
    - **Artifact URL:** the line after it stays empty; CI fills it. Never write `Artifact URL:` anywhere else in the
      body: CI rewrites the line after its first occurrence.
    Before posting, search the text for an environment address, an account or a customer name, and remove any.
-4. Title: the same shape as a commit, `feat(VCST-1234): <summary>` or `fix(VCST-1234): <summary>`.
+4. Title: "Title" below.
+
+## Title
+
+These two shapes are the rule:
+
+- **vc-frontend:** `<type>(VCST-1234): <lower-case summary of the result>`, where `<type>` is the Conventional
+  Commits type that fits the change (`feat`, `fix`, `chore`, `refactor`, `docs`, `test`, `ci`, `perf`, `style`,
+  `build`, `revert`; mostly `feat`, `fix` or `chore`), for example
+  `feat(VCST-1234): soft category page cards and sidebar layout` or
+  `fix(VCST-1234): expose VcSwitch on/off state to screen readers`. No ticket: an area as scope
+  (`fix(ui-kit): …`) or no scope (`chore: …`). The title becomes the squash commit, so it must pass the
+  repository's commitlint.
+- **vc-platform and `vc-module-*`:** `VCST-1234: <Sentence-case summary of what changes>`, for example
+  `VCST-7158: Read catalogs and dictionary items page by page` or
+  `VCST-6376: Do not rewrite linked products when moving categories`. No ticket: `fix: <Sentence-case summary>`.
+  One ticket per title.
+- **Both:** the outcome in product terms, in English; no file names, no trailing full stop, no "WIP" or "[Draft]"
+  (Draft is the PR's state, not its title).
+
+## A `vc-module-*` pull request
+
+A module's description follows the platform's PR description guide, which lives in the vc-platform repository and
+is read fresh before every module PR body, never from memory or a copy:
+
+```
+gh api "repos/VirtoCommerce/vc-platform/contents/docs/prompts/pr-description-guide.md?ref=dev" -H "Accept: application/vnd.github.raw"
+```
+
+(or WebFetch of `https://raw.githubusercontent.com/VirtoCommerce/vc-platform/refs/heads/dev/docs/prompts/pr-description-guide.md`).
+Read the module's own template too, if it has one (`<worktree>/.github/pull_request_template.md`, in any letter
+case, or a file under `.github/PULL_REQUEST_TEMPLATE/`). Follow both exactly: every section answered, `None` where
+it does not apply, the full Jira link, and the breaking changes for downstream projects checked and stated as the
+guide asks. The rules of step 2 above (headings kept, no planning words, nothing private) hold here too. If the guide
+cannot be read, stop and tell the operator plainly that the description rules could not be loaded and you will try
+again; never improvise a body. A paired storefront PR is named in the description (backend.md, "Paired pull
+requests").
 
 ## Open it
 
@@ -80,7 +116,8 @@ Build it fresh each time from the repository, never from memory:
 cd <worktree> && gh pr create --base dev --head <branch> --title "<title>" --body-file <worktree>/.claude/tmp/pr-body.md
 ```
 
-(A module: `--base <its default branch>`.) Add `--draft` when anything in phases 4–6 is not green: a check you could
+(A module: `--base <its default branch>`, and always `--draft` at first: its review runs on the Draft, review.md,
+"A `vc-module-*` change".) Add `--draft` when anything in phases 4–6 is not green: a check you could
 not make pass, a review finding still open after three rounds, a look at the result that could not be done. An open
 PR notifies reviewers, so a PR that is not ready is a Draft. Tell the operator in one plain sentence what is still
 open, and offer to keep working on it. Ready otherwise. CODEOWNERS picks reviewers; you do not. Turn a Draft ready

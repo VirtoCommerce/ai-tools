@@ -31,8 +31,9 @@ One or two sentences, answering: **what** is needed, **for whom**, **why**.
 
 > Please give <GitHub login> write access to VirtoCommerce/vc-frontend so I can open pull requests.
 
-> The storefront needs the product's delivery date in the catalog API for VCST-1234 (show the delivery date on the
-> product card); the field is not in the GraphQL schema today. Could someone from the backend team add it?
+> The storefront change for VCST-1234 (show the delivery date on the product card) needs the catalog module from
+> pull request <link> running on a test environment before it can be finished and checked. Could someone deploy
+> its build to one and tell me which?
 
 Tell the operator in one line who to send it to (the team chat, the ticket's reporter, the person who gave them the
 task) and say what you will do meanwhile.
@@ -53,8 +54,8 @@ operator a step. Always ask for:
 - **A preview the browser pane does not trust** (a certificate warning): never click past it, never switch to `http`
   (environment.md, "The browser pane").
 - **A test account or a role** the task needs. Never type a password; never fake a role in the code.
-- **A backend change** (an API, a field, a module change): intake.md, "Backend needed". Never mock data or invent an
-  API.
+- **What the flow cannot reach** (a platform core change, an environment that runs an unreleased module): backend.md,
+  "When to stop". A module change is not asked for: you make it (backend.md). Never mock data or invent an API.
 - **An environment setting**: only with the operator's yes (environment.md). A setting you may not touch is asked
   for, never faked in the code.
 - **A kit change that would break other shops**, and **a mockup that differs from the design system**: the product

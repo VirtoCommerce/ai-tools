@@ -8,6 +8,9 @@ found here goes to the operator in product terms, as in phase 3 of the `task` sk
 Files next to this one: [lenses.md](lenses.md) (one brief per lens), [agent-brief.md](agent-brief.md)
 (how every review agent works, severity scale, output format).
 
+Steps 1 to 8 describe a vc-frontend change. A `vc-module-*` change is reviewed by the `review-pr-virto` skill on a
+Draft pull request instead: "A `vc-module-*` change" at the end of this file.
+
 ## 1. Prepare a scratch directory
 
 Outside the repository, for example `<worktree>/.claude/tmp/review/` (already untracked). The reviewers
@@ -42,14 +45,19 @@ Always `correctness` and `conventions`. Add the rest from the table:
 Tailwind config changed. That is what "a template or style change" means for the `styles` lens, and the
 same condition gives `styles` its own reviewer below.
 
-For a `vc-module-*` repository the same structure runs with the repository's own `CLAUDE.md` and rules,
-and `styles` and `ui-kit` are dropped.
+A change under a module's `StorefrontApp/` is a frontend change: its lines get the lenses from this table.
 
 ## 3. Start the reviewers
 
 Each reviewer is `vc-operator:reviewer`. Give it: the scratch directory path, `context.md`, its lens
 section(s) from [lenses.md](lenses.md) copied in verbatim, and the path of [agent-brief.md](agent-brief.md).
-Copy nothing else in, and never your own opinion of the code.
+Every reviewer also gets the comments check below, copied in verbatim. Copy nothing else in, and never your own
+opinion of the code.
+
+> **Comments.** A comment answers only "why" or "what for", and only where the code cannot say it itself: a
+> non-obvious reason, a constraint, a workaround for an external bug with its link. Short, plain, one line where
+> possible. An added comment that repeats the code, narrates the change, names the ticket or the agent, or marks a
+> section is a finding (lens `comments`), in every language.
 
 - **Small change** (at most 3 changed non-test files and at most 150 changed lines): one `reviewer` runs all
   chosen lenses except `styles`, and except `ui-kit` and `consumers` when a kit file changed.
@@ -97,6 +105,7 @@ behind a flag that is off by default.
   nearest existing component or the named kit prop, slot or token. Never with `!important`, restyling a
   kit component from outside, or a hand-built copy of one; when the kit cannot do what the design
   shows, that is a product decision for the operator, not a local patch.
+- Fix every surviving `comments` finding, whatever its severity: delete the comment, or cut it to the reason.
 - A finding you cannot fix without a product decision goes to the operator, in their terms.
 
 ## 6. Re-check
@@ -115,6 +124,49 @@ path. Its findings go through the same fix and re-check (steps 5 and 6) as the o
 
 ## 8. Simplification pass
 
-When review is clean, read the whole diff once more as someone who has to maintain it: remove code the
-change left dead, a helper or option with one caller that no one else needs, a duplicate of something that
-already exists, comments that describe history. Keep behaviour identical, then re-run the phase 4 checks.
+When review is clean, run the built-in `simplify` skill on the change (both repositories). Take a suggestion only
+when it keeps behaviour identical and agrees with the repository's rules and the precedent the change follows;
+never one that adds a new pattern or comments the code against the comments check. If the skill is not available,
+do the pass yourself: read the whole diff as someone who has to maintain it and remove code the change left dead, a
+helper or option with one caller that no one else needs, a duplicate of something that already exists, comments
+that describe history. Then re-run the phase 4 checks.
+
+## A `vc-module-*` change
+
+The backend self-review is the `review-pr-virto` skill, which the operator installs next to this plugin (setup
+checks it). It reviews a GitHub pull request, not a local diff, so the order on a module is:
+
+1. **Checks green** (backend.md, phase 4: `dotnet build`, `dotnet test`).
+2. **Open the PR as Draft** (pull-request.md, "Open it", with the module's base and title).
+3. **Run `review-pr-virto` on that PR** (the Skill tool; the name as the session lists it, possibly
+   `review-pr-virto:review-pr-virto`), with its three inputs written out: the repository name, the PR number and
+   the module clone's path, for example "Review PR 123 in vc-module-catalog; the local clone is at <path>. Deliver
+   the review here; post nothing." Its findings come back to you; never ask it to post, and post nothing it drafts.
+   What the skill would ask its user (a missing input, a code-navigation fallback, a clone that is not at its
+   base) you answer yourself, as the developer it expects, never the operator: prefer its first offer (clone the
+   missing repository); fast-forward a module clone that is behind its base branch with
+   `cd <module clone> && git pull --ff-only` (the flow keeps all work in worktrees, so the clone holds none); a
+   missing Serena goes to `vc-operator:setup`.
+4. **Alongside it, one `vc-operator:reviewer`** over a scratch directory prepared as in step 1 (with the
+   module's default branch and its own `CLAUDE.md`, `AGENTS.md` and rule files in `rules/`), with the comments
+   check above, `conventions` from [lenses.md](lenses.md) when the module has written rules of its own, and this
+   security brief, copied in verbatim:
+
+   > **Security.** Every new endpoint, controller action, xAPI query or mutation checks a permission (the
+   > module's permission constants, or the authorization of the xAPI builder base it derives from), not just
+   > `[Authorize]`. No secret in code, settings defaults or logs. Input is validated the way the module validates
+   > the same kind of input. Every list is paged. Lens `security`.
+
+5. **Refute.** Every finding, from the skill and from the reviewer, goes to `vc-operator:refuter` with the scratch
+   directory (step 4 of this file). A finding without a concrete trigger is dropped.
+6. **Severity** of the skill's findings: `blocker` is `high`, `major` is `medium`, `minor` and `nit` are `low`.
+   Fix per step 5 of this file. A breaking change to a public contract (backend.md, phase 3 "Compatibility") is
+   never fixed by declaring it: it goes to the operator as the phase 3 product decision, and the compatible form
+   is what ships.
+7. **Push the fixes** (pull-request.md, "Push"), keep the description true (pull-request.md, "Changing the body
+   later"), and run steps 3 to 6 again on the updated PR until no `high` or `medium` survives. The same cap as
+   step 6 of this file: after three rounds with one still open, the PR stays Draft, the operator hears in one plain
+   sentence what is open, and the Description says it.
+8. **Simplification pass** (step 8 of this file), then the checks again and a push.
+9. **Ready.** When everything above is clean and every check is green, mark the PR ready (`gh pr ready <number>`;
+   a paired PR waits for its partner, backend.md) and continue with pull-request.md, "After it opens".

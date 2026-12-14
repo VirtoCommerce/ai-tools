@@ -16,7 +16,7 @@ language, no code, paths, commands or git words, one question at a time with you
 
 Files next to this one: [intake.md](intake.md) (phase 1), [environment.md](environment.md) (backend, dev server,
 sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-request.md) (phases 7 and 8),
-[asking.md](asking.md).
+[backend.md](backend.md) (phases 2 to 7 on a `vc-module-*` repository), [asking.md](asking.md).
 
 ## Ground rules
 
@@ -31,8 +31,10 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   `.env.local`, secrets in text). A denial is a signal you went the wrong way, never something to route around.
 - **No workarounds** (§5a in [asking.md](asking.md)): when something only a person can give is missing, ask for it;
   never a fork, mock data, a copied component, a skipped check or a detour around a rule.
-- **Never give up as a normal outcome.** A hard task means another approach, a second look, more reading. The only
-  ordinary stop is a frontend task that needs a backend change (intake.md, "Backend needed").
+- **Never give up as a normal outcome.** A hard task means another approach, a second look, more reading. A backend
+  change is part of the work (backend.md). The only ordinary stops are what the operator cannot get through the
+  flow: a platform core change, an environment that must run an unreleased module, access the team must grant
+  (backend.md, "When to stop").
 - **Long commands** (`yarn install`, `yarn build`, `yarn validate:types`, unit tests) get a long Bash timeout (up to
   10 minutes). Unit tests always one-shot: `TRUST_STORES=none yarn test:unit run <paths>` in the worktree, never
   bare `yarn test:unit` (watch mode never ends); environment.md, "Certificates", says why the prefix.
@@ -54,7 +56,7 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 
 Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). For a module task the doctor runs
 with `--repo <module clone> --module`, and its `yarn` and `deps` checks are ignored there (they describe
-vc-frontend; see "A task on a `vc-module-*` repository"). If `ok` is false otherwise, run the
+vc-frontend; see [backend.md](backend.md)). If `ok` is false otherwise, run the
 `vc-operator:setup` skill and come back when it reports everything ready. A failed check that waits on a person
 (write access) does not stop phases 1–2; it is asked for per [asking.md](asking.md).
 
@@ -90,8 +92,11 @@ decide the repository, and spot early whether the server side has to change.
 3. **Read the repository's own rules** in the worktree: `CLAUDE.md`, `AGENTS.md`, the `<worktree>/.claude/rules/`
    files that match what you will touch, and follow `<worktree>/.claude/skills/implement/SKILL.md` from its first
    step. Read them every task; never rely on memory of them. Where `implement` says to ask or show the developer, apply the table below.
-4. **Reuse first.** The reuse inventory from `implement` (kit components with their stories, composables, helpers).
-   Anything on it gets reused, never hand-rolled.
+4. **Reuse first, precedent named.** The reuse inventory from `implement` (kit components with their stories,
+   composables, helpers). Anything on it gets reused, never hand-rolled. Find how the repository already does the
+   same thing and do it that way; when it has no precedent, look in other VirtoCommerce repositories (the search
+   commands are in backend.md, "Find the precedent"). The plan names it: "done the way <component or module> does
+   it", and the task notes keep it.
 5. **Kit components (`client-app/ui-kit/**`) only when unavoidable.** Change one only when the task cannot be done
    in app code with what the kit already offers (props, slots, modifiers, tokens); wrapping, composing or
    configuring it from the app comes first. The plan names why the kit itself has to change ("it was easier" is not
@@ -112,7 +117,8 @@ decide the repository, and spot early whether the server side has to change.
    Anything else the repository leaves to "the developer" you decide by precedent in the repository and record in
    the PR where the template has a place for it.
 7. **Confirm the server side.** If intake flagged a possible backend gap, settle it now from the code (intake.md,
-   "Backend needed") before telling the operator anything.
+   "Backend needed") before telling the operator anything: a released module already serves it, the module changes
+   too ("Backend modules" below), or it is one of the stops in backend.md.
 8. **Plan the stages.** A large feature is split into stages, each ending in something the operator can see
    (phase 5). There is no limit on the size of the change: a large PR is fine, a cut-down feature is not. If the repository's convention asks for a design spec next to the code (vc-frontend:
    `client-app/modules/<module>/specs/<KEY>-<topic>/`, core: `client-app/core/specs/`), write it as a developer
@@ -172,22 +178,14 @@ screenshots, the In Review question.
 Follow [pull-request.md](pull-request.md), "After it opens": PR monitoring, CI failures, conflicts and review comments
 handled by you, explained to the operator in one or two plain sentences.
 
-## A task on a `vc-module-*` repository (basic support)
+## Backend modules
 
-When intake decides the task is about a backend module:
-
-- Clone it next to vc-frontend if it is not there: `git clone https://github.com/VirtoCommerce/<module>.git
-  <parent of the vc-frontend clone>/<module>`. Find its default branch with `gh repo view VirtoCommerce/<module>
-  --json defaultBranchRef --jq .defaultBranchRef.name`.
-- Run the doctor with `--repo <module clone> --module`. Read its `gh-access`, `clone` and `dotnet` checks; `yarn` and
-  `deps` there describe vc-frontend and do not apply to a module. A missing .NET SDK goes to `vc-operator:setup`.
-- Phase 3 as above, but the worktree branches from `origin/<default branch>`, and you read the module's own
-  `CLAUDE.md` (and `AGENTS.md`, rules) instead of vc-frontend's. Build and test with the commands its `CLAUDE.md`
-  names.
-- Phase 5 is the test results plus a plain-words account of the new behaviour, except a change under
-  `StorefrontApp/`, which is shown through the storefront dev server like any frontend change.
-- Phase 6 drops the `styles` and `ui-kit` lenses (review.md). Phase 7 targets the module's default branch and its own
-  PR template, if it has one.
+When intake decides the task is about a backend module, follow [backend.md](backend.md) for phases 2 to 7 on that
+module: the precedent search across VirtoCommerce, the platform's patterns, compatibility, security and performance,
+`dotnet build` and `dotnet test`, the review by the `review-pr-virto` skill on a Draft PR, and the module's PR
+conventions. A task that needs both repositories (a storefront change that consumes a new server-side field or
+action) runs both flows, each in its own worktree, and pairs the pull requests (backend.md, "Paired pull
+requests").
 
 ## Finishing
 

@@ -1,6 +1,6 @@
 ---
 name: setup
-description: "Use on the operator's first run, when they ask to set up or ready their machine, or when the task skill's doctor reports a failed check. Installs and verifies git, Node 22, Yarn, the GitHub CLI and its sign-in, repo write access, mkcert, the vc-frontend clone and its dependencies."
+description: "Use on the operator's first run, when they ask to set up or ready their machine, or when the task skill's doctor reports a failed check. Installs and verifies git, Node 22, Yarn, the GitHub CLI and its sign-in, repo write access, mkcert, the vc-frontend clone and its dependencies; for a backend task also the module clone, its .NET SDK and the review-pr-virto skill."
 argument-hint: "[--module]"
 ---
 
@@ -21,14 +21,14 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 Spell `${CLAUDE_PLUGIN_ROOT}` out as its expanded path in the command you run. Pass `--repo <path>` when the
 operator already keeps vc-frontend somewhere else, and `--module` when the task touches a backend module.
 
-It prints `{ ok, checks: [{ id, ok, detail }] }`. If `ok` is true, do section 3, then section 5. Otherwise
-handle each failed check below, top to bottom.
+It prints `{ ok, checks: [{ id, ok, detail }] }`. If `ok` is true, do section 3, then section 5 for a backend
+task, then section 6. Otherwise handle each failed check below, top to bottom.
 
 ## 2. Fix the failed checks
 
-**`git`, `node22`, `gh`, `mkcert`, and `dotnet` (only with `--module`) missing.** Install with the OS package
-manager: `brew install` on macOS, `winget install` on Windows, the distribution's own (`apt`, `dnf`, `pacman`) on
-Linux. Node 22 is `node@22` on brew (it is keg-only: follow it with `brew link --overwrite --force node@22`, or
+**`git`, `node22`, `gh`, `mkcert`, and `dotnet` (only with `--module`; section 5 says which version) missing.**
+Install with the OS package manager: `brew install` on macOS, `winget install` on Windows, the distribution's own
+(`apt`, `dnf`, `pacman`) on Linux. Node 22 is `node@22` on brew (it is keg-only: follow it with `brew link --overwrite --force node@22`, or
 `node` stays off the PATH) and `OpenJS.NodeJS.22` on winget. Before running an installer, say: "I'm installing
 <tool>. Your computer will ask you to approve it: please click Allow." An installer gets a normal permission prompt
 (it is not on the auto-allow list), and the operator approves it. If no package manager exists (no `brew` on a Mac),
@@ -107,7 +107,40 @@ When everything else is fine, ask the operator to switch the app's permission mo
 choose Auto in the permission mode selector. It lets me work without asking you about every step." You cannot change
 this setting yourself and never edit settings files to do it.
 
-## 5. Finish
+## 5. A backend task (only when the task changes a `vc-module-*` repository)
+
+- **The module clone.** Next to the vc-frontend clone, if it is not there yet:
+  `git clone https://github.com/VirtoCommerce/<module>.git <parent of the vc-frontend clone>/<module>`. Say: "I'm
+  downloading the server-side project." Then run the doctor with `--repo <module clone> --module`; for that run its
+  `yarn` and `deps` checks describe vc-frontend and are ignored.
+- **The .NET SDK the module targets.** Read the module's `global.json` (its `sdk.version`) or, without one, the
+  `<TargetFramework>` of its projects (`net8.0` needs SDK 8 or newer). The doctor's `dotnet` check runs in the
+  module clone, so a `global.json` pin counts: its detail is the SDK in use, or the pinned one that is missing.
+  Install a missing or older SDK with the OS package manager under the rules of section 2: `<major>` is the
+  pinned version's, otherwise the target's or newer. `winget install Microsoft.DotNet.SDK.<major>` on Windows, the
+  distribution's `dotnet-sdk-<major>.0` on Linux, `brew install --cask dotnet-sdk` (the newest) on macOS, or the
+  versioned formula brew offers when `global.json` pins an older major.
+- **The `review-pr-virto` skill.** The backend self-review uses it (task skill, review.md). Look for it in this
+  session's skill list, possibly with a prefix such as `review-pr-virto:review-pr-virto`. If it is missing, ask in
+  one plain sentence: "One more tool for checking server-side code: please add the review-pr-virto skill, which the
+  team shares with the Virto organisation, in the app's skills settings, then tell me." If they cannot find it, give
+  them this message for the team, in English:
+
+  > Please share the review-pr-virto skill (it ships in the VirtoCommerce/ai-tools repository) with me so the
+  > operator mode can review backend changes.
+
+  Never copy the skill or review without it. The skill needs the GitHub CLI 2.48 or newer (the doctor's `gh` detail)
+  and the Serena code-navigation tool: when this session has no Serena tools, say "The code checker needs one helper
+  installed: please type `/plugin install serena@claude-plugins-official` in this chat, press Enter, then restart the
+  app." Serena needs `uv`, installed first under the rules of section 2 (`brew install uv`, `winget install
+  astral-sh.uv`, the distribution's `uv` package).
+- **A local platform, only offered.** Ask once per backend task whether to set up the platform on this computer to
+  see the change running, with "Not now" recommended: "Not now: the tests prove it, and you'll see it once it is on a
+  test environment." On a yes, follow the platform's official developer guide for running it locally (its
+  prerequisites, such as a database server, go through the rules of section 2), and write the platform's folder and
+  address into the task notes. It is never required: a failure here does not stop the task.
+
+## 6. Finish
 
 Rerun the doctor. When `ok` is true, say "Everything is ready." and hand control back to the skill that called you
 (usually `task`). If a check still fails, say which in one plain sentence and what you need from them.

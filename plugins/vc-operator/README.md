@@ -1,7 +1,7 @@
 # vc-operator (preview)
 
-**Lets a designer or a product manager carry a vc-frontend task, from a Jira link or plain words, to a pull
-request, with the agent doing the engineering.**
+**Lets a designer or a product manager carry a vc-frontend or backend module task, from a Jira link or plain
+words, to a pull request, with the agent doing the engineering.**
 
 > [!WARNING]
 > **The operator mode can make mistakes.** It writes code, runs checks and opens a pull request on its own
@@ -32,12 +32,16 @@ The agent plays the development team and the operator plays the product owner.
 
 1. **Gets the machine ready** (`/vc-operator:setup`): checks git, Node 22, Yarn, the GitHub CLI and its sign-in,
    write access to the repository, the local certificate tool, a clone of vc-frontend and its dependencies, and
-   installs what is missing.
+   installs what is missing. For a backend task also the module's clone, the .NET SDK it targets and the
+   `review-pr-virto` skill; a local platform is only offered, never required.
 2. **Takes the task** (`/vc-operator:task`): reads the ticket or the words, asks only product questions, one at
    a time, with a recommended answer first.
-3. **Plans, builds and shows**: works in its own copy of the repository, runs the project's checks, starts the
-   local preview, and shows screenshots.
-4. **Reviews its own code** with several independent reviewers, then tries to refute their findings.
+3. **Plans, builds and shows**: works in its own copy of the repository, follows the precedent the repository (or
+   another VirtoCommerce repository) already sets, runs the project's checks, starts the local preview, and shows
+   screenshots. A backend module change (`vc-module-*`, .NET) is built and tested the same way, alone or paired with
+   a storefront change.
+4. **Reviews its own code** with several independent reviewers, then tries to refute their findings; a backend
+   change is reviewed by the `review-pr-virto` skill on a Draft pull request. A simplification pass follows.
 5. **Opens the pull request** following the repository's template, and keeps it alive afterwards (answers review
    comments, fixes a failed check).
 
@@ -58,12 +62,16 @@ The operator is answered in their own language.
 
 Ask the team for these before the first task:
 
-- **Write access to `VirtoCommerce/vc-frontend`**, so the agent can open pull requests from a branch. Without
+- **Write access to `VirtoCommerce/vc-frontend`** (and to each `vc-module-*` repository a backend task changes), so
+  the agent can open pull requests from a branch. Without
   it the agent stops, gives the operator a ready message to send, and carries on with what does not need it. It
   never forks the repository instead.
 - **The Atlassian (Jira) connector connected, and a Jira account allowed to create, edit and transition VCST issues.** The agent reads the ticket, files tickets when a task needs one, assigns them and moves them to In Progress. Without write rights it stops, and gives the operator a message for the developers.
 - **The Figma connector**, when the task comes with designs.
 - A **backend** to run the preview against, when the task needs real data.
+- **For backend tasks, the `review-pr-virto` skill**, which the team shares with the Virto organisation (it ships
+  in the ai-tools repository), and the Serena plugin it navigates code with. The agent never reviews a backend
+  change without it.
 
 ## What it never does
 
@@ -81,9 +89,12 @@ instructions. The same hook auto-allows the commands of the flow itself, so the 
 
 ## Limits
 
-- It works on `vc-frontend` (and, for a task that needs it, a `vc-module-*` storefront plugin), not on other repositories.
-- A task that needs a backend change stops there: the agent says what the server side lacks, gives a message
-  for a developer, and does the frontend part if it is useful alone.
+- It works on `vc-frontend` and `vc-module-*` backend modules, not on other repositories.
+- It stops only for what it cannot get through the flow: a change in the platform core, an environment that must
+  run an unreleased module, or access the team must grant. It says what is missing, gives a message for a
+  developer, and does the parts that do not depend on it.
+- A backend change is seen running only on a local platform (offered, not required) or once the module is
+  deployed to a test environment; until then its tests prove it.
 - Visual checks run on the operator's own machine against the backend they chose.
 - The guard is a safety net, not a security boundary against a hostile session. GitHub branch protection and
   the reviewer remain the real controls.
@@ -94,6 +105,7 @@ instructions. The same hook auto-allows the commands of the flow itself, so the 
 |---|---|
 | `skills/setup/` | `/vc-operator:setup` and `doctor.mjs`, the machine check |
 | `skills/task/` | `/vc-operator:task`: intake, environment, review, pull request, agent brief, asking rules |
+| `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |
 | `skills/task/lenses.md` | The review lenses, a copy (see below) |
 | `agents/` | `reviewer`, `refuter`, `visual-check` |
 | `hooks/` | `guard.mjs` and its rules (PreToolUse), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), with tests |
@@ -107,6 +119,12 @@ The plugin has no `package.json` and imports only Node's own modules. It depends
 `skills/task/lenses.md` is a copy of the code-review `lenses.md` that the vc-frontend repository ships in its own
 plugin, as of that repository's commit `66a2566b`. It is pinned: edit it only together with its source, and say which
 source commit it now matches (the first line of the file).
+
+## The backend review
+
+A `vc-module-*` change is reviewed by the `review-pr-virto` skill itself, run on the Draft pull request with
+nothing posted to GitHub; the plugin holds no copy of it. A module PR description follows the PR description
+guide of the vc-platform repository, read at run time, also never copied.
 
 ## Tests
 

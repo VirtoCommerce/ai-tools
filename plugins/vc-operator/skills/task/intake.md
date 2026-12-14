@@ -60,8 +60,8 @@ The ticket follows the work. At the start:
 
 vc-frontend unless the task is clearly about a backend module: it names a `vc-module-*` repository, or the change is
 in server behaviour, the platform's back office, or a module's own storefront plugin (`StorefrontApp/`). When unsure,
-it is vc-frontend: the storefront is what the operator sees. A module task follows SKILL.md, "A task on a
-`vc-module-*` repository".
+it is vc-frontend: the storefront is what the operator sees. A module task follows [backend.md](backend.md); a task
+that needs both repositories runs both flows (SKILL.md, "Backend modules").
 
 ## Backend needed
 
@@ -84,9 +84,10 @@ field, a filter, a query or mutation, a rule the server must enforce, or a modul
      developers' message asking for the update ([asking.md](asking.md)). Commit the regenerated file as the command
      wrote it; if it changed far more than that module's part, say so in the PR's Description.
   3. Fill the PR's **Backend requirements** with the module and version.
-- **When no released version has it** (spec §5):
-  1. Tell the operator in two plain sentences what the server side lacks and what that means for the task.
-  2. Give a ready-to-paste message for the developers ([asking.md](asking.md), template), in English, and offer to
-     file it as a VCST issue linked to the original ticket (relates to / is blocked by).
-  3. Do the frontend part when it is useful on its own, and say in one line what will work once the backend lands.
-     The PR's **Backend requirements** section names the missing piece.
+- **When no released version has it:** the task no longer stops here. The module changes too, in the same task:
+  find which module owns the data or action (the module whose xAPI serves the nearest existing query or type), and
+  run [backend.md](backend.md) on it next to the storefront flow (SKILL.md, "Backend modules"). Only the stops in
+  backend.md, "When to stop" (a platform core change, an environment that must run an unreleased module, access the
+  team must grant) end that part, and then as backend.md says: two plain sentences to the operator, a ready message
+  for the developers offered as a linked VCST issue, the parts that do not depend on it done. The PR's **Backend
+  requirements** names the module PR or the missing piece.

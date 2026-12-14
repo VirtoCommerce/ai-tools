@@ -16,7 +16,7 @@ const repoValue = repoFlag >= 0 ? args[repoFlag + 1] : undefined;
 const repo = repoValue && !repoValue.startsWith("--") ? repoValue : join(homedir(), "vc", "vc-frontend");
 const withModule = args.includes("--module");
 
-/** Runs a command; returns { ok, out }. Never throws. */
+/** Runs a command; returns { ok, out } (plus err on failure). Never throws. */
 function run(cmd, cmdArgs, cwd) {
   try {
     const opts = {
@@ -32,7 +32,7 @@ function run(cmd, cmdArgs, cwd) {
       : execFileSync(cmd, cmdArgs, opts);
     return { ok: true, out: String(out).trim() };
   } catch (e) {
-    return { ok: false, out: String(e?.stdout ?? e?.message ?? "").trim() };
+    return { ok: false, out: String(e?.stdout ?? e?.message ?? "").trim(), err: String(e?.stderr ?? "") };
   }
 }
 
@@ -88,8 +88,11 @@ try {
   add("deps", existsSync(join(repo, "node_modules", ".yarn-state.yml")), join(repo, "node_modules"));
 
   if (withModule) {
-    const dotnet = run("dotnet", ["--version"]);
-    add("dotnet", dotnet.ok, dotnet.ok ? dotnet.out : "dotnet not found");
+    // Run in the module clone so a global.json SDK pin is honoured.
+    const dotnet = run("dotnet", ["--version"], cwd);
+    const pinned = /Requested SDK version:\s*(\S+)/.exec(`${dotnet.out}\n${dotnet.err ?? ""}`)?.[1];
+    const missing = pinned ? `SDK ${pinned} (global.json) not installed` : "dotnet not found";
+    add("dotnet", dotnet.ok, dotnet.ok ? dotnet.out : missing);
   }
 } catch (e) {
   const expected = ["git", "node22", "corepack", "yarn", "gh", "gh-auth", "gh-access", "mkcert", "clone", "deps"];

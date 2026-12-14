@@ -57,5 +57,6 @@ Depends on nothing; installs disabled. [`vc-frontend/README.md`](vc-frontend/REA
 
 - **The guard and the state store are a permission boundary.** `hooks/guard*.mjs`, `hooks/shell-split.mjs` and `lib/state.mjs` carry committed suites (`*.test.mjs`) that run on all three OS legs in `unit-tests.yml`; a change to a rule comes with its test. They import only Node built-ins.
 - **`skills/task/lenses.md` is a pinned copy** of vc-frontend's `code-review/lenses.md`. Edit it only together with its source and update the commit in its first line and in the README.
+- **Backend modules are in scope** (`skills/task/backend.md`). Their self-review is the org-shared `review-pr-virto` skill, required for backend tasks and run on a Draft PR; their PR body follows vc-platform's `pr-description-guide.md`, read at run time. Never copy either into the plugin.
 - **Prompts are English; the operator is answered in their own language.** No customer name, environment URL or account in any file: the repo is public.
 - Everything else follows NO CODE ⇒ NO UNIT TEST (root [`../CLAUDE.md`](../CLAUDE.md) §Essential Rules).

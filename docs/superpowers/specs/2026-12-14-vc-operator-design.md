@@ -18,8 +18,8 @@ only product questions and makes every technical decision itself, the way the re
 - Claude desktop app, Code tab, running locally on the operator's machine (macOS or Windows most likely, Linux possible).
 - Task sources: a Jira VCST link, or free text (optionally with a screenshot or a Figma link).
 - Task size: anything from a style tweak to a multi-part feature with business logic.
-- Target repositories: **vc-frontend** (`VirtoCommerce/vc-frontend`) first and in depth; `vc-module-*` repositories
-  with basic support.
+- Target repositories: **vc-frontend** (`VirtoCommerce/vc-frontend`) and `vc-module-*` backend modules (.NET), with
+  the same quality bar (§2d).
 
 ## Goals
 
@@ -36,7 +36,7 @@ only product questions and makes every technical decision itself, the way the re
 
 - Merging, releasing, deploying.
 - Replacing the human code review (CODEOWNERS `@VirtoCommerce/storefront-reviewers` still reviews).
-- Changing the backend for a frontend task (see Escalation).
+- Changing the platform core (`vc-platform`); see Escalation.
 - Supporting customer teams, theme forks, other trackers.
 
 ## Anti-goals — failure even if the PR gets made
@@ -94,7 +94,7 @@ only product questions and makes every technical decision itself, the way the re
 | Output style `operator` with `force-for-plugin: true` | How to talk to the operator (§4). Claude Code applies a plugin's forced style whenever the plugin is enabled, overriding the user's own choice — so it is on for operators and absent for developers. |
 | `SessionStart` hook | Injects the operator-mode context (`additionalContext`): who the user is, that every task goes through `task`, the decision policy (§3). Applies even when the operator just starts typing without `/task`. |
 | Guardrail hooks | `PreToolUse` checks (§6): deny by reading `tool_input.command` / the file path. |
-| Agent `reviewer` + `lenses.md` | Independent code review before the PR (§2 phase 6, §2a). |
+| Agent `reviewer` + `lenses.md` | Independent code review before the PR (§2 phase 6, §2a); a module change is reviewed by the `review-pr-virto` skill (§2d). |
 | Agent `visual-check` | Looks at the running result against the task / mockup, takes the screenshots (phase 5). |
 
 Plugin paths go through `${CLAUDE_PLUGIN_ROOT}` (resolved in hooks, skills and agents, not in the Bash tool's
@@ -106,7 +106,8 @@ The operator sees each phase as one plain-language step in the desktop app's tas
 
 **0 · Ready the machine** (first run, or when a check fails). Verify and, where missing, install: git, Node 22,
 corepack/Yarn 4, GitHub CLI and its sign-in, mkcert, a clone of the target repo (default location chosen by the
-plugin, e.g. `~/vc/vc-frontend`), `yarn install`. The backend is not part of setup — see "Choosing the backend" below. Installs that need the operator (an OS installer, `gh auth login`) are explained as clicks, one at a
+plugin, e.g. `~/vc/vc-frontend`), `yarn install`; for a backend task the .NET SDK the module targets and the
+`review-pr-virto` skill (§2d). The backend is not part of setup — see "Choosing the backend" below. Installs that need the operator (an OS installer, `gh auth login`) are explained as clicks, one at a
 time. Setup is idempotent and quick when everything is in place.
 
 **1 · Take the task.** Jira link → read the issue (summary, description, acceptance criteria, attachments, linked
@@ -121,7 +122,7 @@ English, with the operator's screenshots attached. **The ticket follows the work
 operator and moves it to In Progress (an issue already assigned to someone else is reassigned only after asking the
 operator). Moving it to In Review is never automatic, because edits often follow the PR: when the PR opens, and
 again when a round of review fixes lands, the agent asks the operator whether to move it. Decide the target repo
-(vc-frontend unless the task is clearly about a module) and whether the task needs backend changes (see Escalation).
+(vc-frontend unless the task is clearly about a module) and whether the task needs backend changes (§2d).
 
 **2 · Understand.** Play the task back in plain words: what changes for the shopper or the store operator. Ask only
 the product questions the task leaves open and that change the result — empty states, errors, mobile, B2B roles
@@ -207,8 +208,7 @@ What changes in operator mode:
 - "Questions to a product owner or designer" stay out of the review, as in the original; when the review hits a
   genuine product ambiguity, it goes to the operator in product terms (§3).
 - `low` findings are fixed when cheap, otherwise left; nothing is shown to the operator.
-- For a `vc-module-*` repo the same structure runs with the repo's own `CLAUDE.md` and rules; the frontend-only
-  lenses (`styles`, `ui-kit`) are skipped.
+- A `vc-module-*` change is reviewed per §2d instead.
 
 The lens briefs are a copy inside vc-operator (ai-tools plugins duplicate rather than reference each other), taken
 from `feat/vc-frontend-code-review` at `66a2566b`; the first line names that source and commit. *(Builder-check
@@ -261,6 +261,48 @@ build and review:
   model, whenever a kit file changed, never folded into a combined pass, and their findings are fixed regardless
   of severity.
 
+### 2d. Backend modules (vc-module-*, .NET)
+
+The pilot includes backend changes, so a task may change a Virto Commerce backend module, alone or together with
+the frontend. The bar is the same as for the frontend: a developer reading the PR cannot tell an agent wrote it.
+
+- **Before writing — find the precedent.** Read the module's own `CLAUDE.md`/`AGENTS.md`/README and the code around
+  the change. Then find how the platform and other modules solve the same thing: search across the VirtoCommerce
+  organisation (`gh search code --owner VirtoCommerce …`, then read the files found with `gh api` GET or a shallow
+  clone into a scratch folder) and copy the established pattern — project layout and naming (`.Core`, `.Data`,
+  `.Web`, `.Xapi`), extension points (`AbstractTypeFactory`, module `Initialize`/`PostInitialize`, overrides via
+  `OverrideType`, events and handlers, settings declared in `ModuleConstants`), repositories and migrations, xAPI
+  queries and builders, permissions. No legacy pattern when the platform has moved on; no new pattern when one
+  exists. The plan names the precedent it follows ("done the way vc-module-X does Y").
+- **Compatibility.** Public types, xAPI schema, REST contracts, settings, permissions and database schema are
+  public contracts for downstream projects nobody here can see: additive only, the same rule as §2c. A migration
+  is additive and reversible. A breaking change is the §3 product decision for the operator with a ready message
+  for developers.
+- **Security and performance** are reviewed on every backend change: authorization on every new endpoint or
+  query (permission checks, not just `[Authorize]`), no secrets in code or logs, input validated, no N+1 queries,
+  paging on lists, caching where the platform caches the same kind of data.
+- **Build and tests.** `dotnet build` and `dotnet test` of the module pass; new behaviour has a unit test in the
+  module's own test project and style.
+- **Review.** The `review-pr-virto` skill itself (shared with the Virto organisation and installed next to this
+  plugin, never copied into it) reviews the module PR, which opens as Draft once build and tests pass; nothing is
+  posted to GitHub. Its findings go through the same refute pass and fix loop as §2a, plus a simplification pass.
+  Findings of `high`/`medium` are fixed before the PR is marked ready.
+- **Seeing it.** The operator sees a backend change only when the module runs. If a local platform is set up
+  (setup offers it as an optional step for backend tasks), the agent runs the module there and shows the result
+  in the browser pane; otherwise the PR says what tests proved it, and the operator is told plainly that the
+  visible check happens once the module is deployed to a test environment.
+- **Paired PRs.** When frontend and backend change together, the frontend PR's Backend requirements names the
+  module PR; both open as Draft until both are green.
+- **Escalation (§5)** now covers only what the operator cannot get through the flow: a change in the platform
+  core, an environment that must run an unreleased module, or access the team must grant.
+
+### 2e. Comments in code
+
+Comments answer only "why" or "what for", and only where the code cannot say it itself: a non-obvious reason, a
+constraint, a workaround for an external bug with its link. Short, plain, one line where possible. No comments
+that repeat the code, narrate the change, name the ticket or the agent, or mark sections. This applies to every
+language and both repositories, and the review treats an unneeded comment as a finding to fix.
+
 ### 3. Decisions the agent makes in place of "ask the developer"
 
 The repo's `implement` skill stops and asks the developer in a few places. In operator mode:
@@ -286,24 +328,25 @@ the PR where the template has a place for it.
 ### 5. Escalation — almost never
 
 The agent does not hand off because a task is hard: it retries, takes another approach, gets a second opinion.
-The one ordinary stop is a **frontend task that needs a backend change** (an API or field that does not exist, a
-module that must change). Then the agent:
+A backend change is part of the work (§2d): a frontend task that needs one changes the module too, and a task about
+a `vc-module-*` repo runs the flow there. The only ordinary stops are what the operator cannot get through the
+flow: a change in the platform core (`vc-platform`), an environment that must run an unreleased module, or access
+the team must grant. Then the agent:
 
-1. tells the operator in two sentences what the server side lacks and what that means;
+1. tells the operator in two sentences what is missing and what that means;
 2. gives a ready-to-paste message for a developer (and offers to file it as a Jira issue through the connector,
    linked to the original);
-3. does the frontend part when it is useful on its own, and says what will work once the backend lands.
+3. does the parts that do not depend on it, and says what will work once it lands.
 
-A task explicitly about a `vc-module-*` repo runs the same flow on that repo, with the repo's own build and test
-commands and its `CLAUDE.md`. *(Builder-check call, "basic" defined:)* setup adds the .NET SDK only when a module
-task first needs it; no local platform, no database. The "show" phase for server-side code is the tests and a
-plain-words account of the new behaviour; a module's storefront plugin (`StorefrontApp/`) is shown through the
-storefront dev server like any frontend change.
+Setup adds the .NET SDK the module targets only when a backend task first needs it; a local platform is offered,
+never required. Without one, the "show" phase for server-side code is the tests and a plain-words account of the
+new behaviour (§2d, "Seeing it"); a module's storefront plugin (`StorefrontApp/`) is shown through the storefront
+dev server like any frontend change.
 
 ### 5a. No workarounds — ask instead
 
 Sparing the operator is a priority, but **never at the price of a workaround.** When the right way is blocked by
-something only a person can give — write access to a repo, a Jira permission, a test account, a backend
+something only a person can give — write access to a repo, a Jira permission, a test account, a platform-core
 change, a setting the agent may not touch — the agent does not route around it (no fork instead of access, no
 mock data instead of an API, no copied component instead of a kit change, no skipped check). It asks:
 
@@ -352,7 +395,7 @@ No limit on diff size, files touched, or dependencies added — dependencies are
 - Replay 10–15 closed VCST tickets of mixed size (style, copy, component, feature with logic) from their parent
   commit: the PR is one the original reviewer would accept with at most minor comments.
 - Pilot with two or three designers/PMs on real tasks; count technical questions asked of them (target: zero) and
-  escalations (target: only genuine backend needs).
+  escalations (target: only the stops of §5).
 
 ## Left to the builder
 
