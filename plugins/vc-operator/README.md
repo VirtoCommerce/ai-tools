@@ -20,13 +20,16 @@ The agent plays the development team and the operator plays the product owner.
 
 ## Install for a designer or PM
 
-1. Open the Claude app and start a session in any empty folder.
+1. Open the Claude app and start a session in any empty folder (the first time only, see step 7).
 2. Add the marketplace: type `/plugin marketplace add VirtoCommerce/ai-tools` and press Enter.
 3. Install the plugin: `/plugin install vc-operator@ai-tools`.
 4. Enable it in `/plugin` (it installs disabled, so developers who add the marketplace are not affected).
 5. Restart the app, or run `/reload-plugins`.
 6. Write what you want done, for example a Jira link or "make the cart button blue". Setup runs by itself the
-   first time.
+   first time and downloads vc-frontend into a folder it names.
+7. From then on, start each task's session in that vc-frontend folder: the app watches a pull request for you only
+   from a session in the repository's folder. A backend module's pull request may still not be watchable that way;
+   then the agent checks it whenever you ask in the conversation.
 
 ## What it does
 
@@ -76,16 +79,19 @@ Ask the team for these before the first task:
 ## What it never does
 
 - Merge a pull request.
-- Push to `dev`, `master`, `main`, `support/*` or `release/*`, or force-push except as `--force-with-lease` to a branch the flow created.
+- Push to `dev`, `master`, `main`, `support/*` or `release/*`, or force-push. The guard denies every force push
+  except `--force-with-lease` to a branch the flow created, which it leaves to the app's permission prompt.
 - Edit CI workflows (`.github/workflows/`).
-- Read environment files other than `.env.local` and `.env.example`, or write what looks like a secret into text.
+- Open environment files other than `.env.local` and `.env.example`: the guard denies reads, edits and searches that
+  name one by path or glob.
+- Write what looks like a secret into a commit or pull request text.
 - Type a password, token or sign-in code. The operator does those parts.
 - Work around a missing access, permission or platform-core change: a fork, mock data, a copied component or a skipped
   check. It asks, and gives a message for the developers.
 - Mark the pull request as made by an operator or add text outside the repository's template.
 
-These are enforced by a guard hook (`hooks/guard.mjs`) that denies such commands before they run, not only by
-instructions. The same hook auto-allows the commands of the flow itself, so the operator is not interrupted.
+A guard hook (`hooks/guard.mjs`) is the safety net under these, not only instructions: it denies such commands
+before they run. The same hook auto-allows the commands of the flow itself, so the operator is not interrupted.
 
 ## Limits
 
@@ -106,7 +112,7 @@ instructions. The same hook auto-allows the commands of the flow itself, so the 
 | `skills/setup/` | `/vc-operator:setup` and `doctor.mjs`, the machine check |
 | `skills/task/` | `/vc-operator:task`: intake, environment, review, pull request, agent brief, asking rules |
 | `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |
-| `skills/task/lenses.md` | The review lenses, a copy (see below) |
+| `skills/task/lenses.md` | The review lenses, an adapted copy (see below) |
 | `agents/` | `reviewer`, `refuter`, `visual-check` |
 | `hooks/` | `guard.mjs` and its rules (PreToolUse), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), with tests |
 | `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created |
@@ -116,9 +122,10 @@ The plugin has no `package.json` and imports only Node's own modules. It depends
 
 ## The lens copy
 
-`skills/task/lenses.md` is a copy of the code-review `lenses.md` that the vc-frontend repository ships in its own
-plugin, as of that repository's commit `66a2566b`. It is pinned: edit it only together with its source, and say which
-source commit it now matches (the first line of the file).
+`skills/task/lenses.md` and `skills/task/agent-brief.md` are adapted (trimmed) copies of the files of the same names
+in the vc-frontend plugin's `code-review` skill in this repository, as of ai-tools commit `66a2566b` on the
+`feat/vc-frontend-code-review` branch. Edit them only together with their source, and say which
+source commit they now match (the first line of each file).
 
 ## The backend review
 
@@ -128,5 +135,5 @@ guide of the vc-platform repository, read at run time, also never copied.
 
 ## Tests
 
-The guard and the state store are a permission boundary and carry committed tests:
+The guard and the state store are the safety net and carry committed tests:
 `node --test "plugins/vc-operator/**/*.test.mjs"`. They run on all three operating systems in CI.

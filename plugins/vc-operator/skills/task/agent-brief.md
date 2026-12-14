@@ -1,4 +1,4 @@
-<!-- copied from plugins/vc-frontend/skills/code-review/agent-brief.md at 66a2566b -->
+<!-- adapted (trimmed) copy of plugins/vc-frontend/skills/code-review/agent-brief.md at ai-tools 66a2566b -->
 # How every review agent works
 
 ## Reading
@@ -7,8 +7,8 @@
   they were before the change (`base/`) and the rules (`rules/`) are already under the scratch
   directory named above.
 - Every turn re-reads your whole context, so read in batches: put several Read and Grep calls in one
-  turn. Read what this brief lists first; it already holds your lens checklists, so do not open
-  `lenses.md`.
+  turn. Read what this brief lists first; it already holds your lens checklists and the shared "Not a
+  finding" list, so do not open `lenses.md`.
 - **A hunk is not reviewed until you can say what it changes for a user.** Read the whole changed
   file, then the definitions of names on the changed lines first, then the callers of the changed
   symbol, which you find with Grep (Vue templates need a grep of their own).

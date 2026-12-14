@@ -59,7 +59,8 @@ A change under a module's `StorefrontApp/` is a frontend change: its lines get t
 ## 3. Start the reviewers
 
 Each reviewer is `vc-operator:reviewer`. Give it: the scratch directory path, `context.md`, its lens
-section(s) from [lenses.md](lenses.md) copied in verbatim, and the path of [agent-brief.md](agent-brief.md).
+section(s) from [lenses.md](lenses.md) copied in verbatim, the section "Not a finding, for every lens" from
+[lenses.md](lenses.md) copied in verbatim, and the path of [agent-brief.md](agent-brief.md).
 Every reviewer is also told to apply `rules/comments.md`. Copy nothing else in, and never your own opinion of the
 code.
 

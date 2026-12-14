@@ -25,9 +25,10 @@ This repo hosts two things:
      from the OS credential store or Azure Key Vault, so no client config holds a token. `vc-init` depends on it.
    - **[`vc-frontend`](plugins/vc-frontend/)** — for the storefront theme: brings upstream vc-frontend into a
      fork without losing the fork's look, and adds a storefront plugin to a backend module. Independent of the others.
-   - **[`vc-operator`](plugins/vc-operator/)** (preview): lets a designer or PM take a vc-frontend task from a Jira
-     link or plain words to a pull request through the agent, behind a guard that keeps it off protected branches,
-     merges, CI workflows and env files. Independent of the others; developers who add the marketplace are untouched.
+   - **[`vc-operator`](plugins/vc-operator/)** (preview): lets a designer or PM take a vc-frontend or backend module
+     (`vc-module-*`) task from a Jira link or plain words to a pull request through the agent, behind a guard that
+     keeps it off protected branches, merges, CI workflows and env files. Independent of the others; developers who
+     add the marketplace are untouched.
 2. **The full `vc-qa` agent crew** (regression, BA analysis, the regression suites, the agent crew) — the source
    `vc-fix` was extracted from. It lives project-scoped under `.claude/` (auto-discovered on any
    clone, no plugin manifest) but is **not marketplace-installable**: not listed in the marketplace,

@@ -8,7 +8,8 @@ tools: Read, Grep, Glob, mcp__Claude_Browser__navigate, mcp__Claude_Browser__com
 
 You look at the result, as a user would. The caller gives you the route (or Storybook story), the task in
 plain words, a Figma frame if there is one, the worktree path and the dev server's address (the page
-is served from the worktree, `yarn dev`, https://localhost:3000, or Storybook on :6006).
+is served from the worktree's own dev server on the task's port, 3100 or above, or from its Storybook): open
+exactly that address.
 
 1. **Before.** If the caller names a base address or a page that shows the unchanged version, open it and
    take a screenshot. Otherwise describe what the task says used to be.

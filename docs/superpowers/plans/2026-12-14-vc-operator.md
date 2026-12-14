@@ -226,7 +226,7 @@ The replay of 10–15 closed tickets (spec §8) is a separate, costly run: ask b
 
 ### Task 9: vc-frontend — write down the unwritten styling rules (separate PR, independent of Tasks 1–8)
 
-**Repo:** `/home/ivan/vc/vc-theme-b2b-vue` (`VirtoCommerce/vc-frontend`), its own worktree and branch from `origin/dev`, e.g. `docs/styling-rules-from-review`.
+**Repo:** `~/vc/vc-theme-b2b-vue` (`VirtoCommerce/vc-frontend`), its own worktree and branch from `origin/dev`, e.g. `docs/styling-rules-from-review`.
 
 **Files:**
 - Modify: `.claude/rules/styles.md` (BEM migration of a small touched file; element names by role and shared role classes; call-site `class` collisions after a migration; a duplicated layout box → shared mixin)
@@ -234,5 +234,5 @@ The replay of 10–15 closed tickets (spec §8) is a separate, costly run: ask b
 
 - [ ] **Step 1:** Add each rule from the "Not written down yet" table of `docs/superpowers/plans/2026-12-14-vc-operator-styles-mining.md` (ai-tools) to the section of the file above where it belongs, in that file's voice and numbering; no PR numbers or reviewer names in the rule text.
 - [ ] **Step 2: Verify** — `git diff --stat` touches only the two rule files; every new rule sits under a section whose `paths:` front matter covers the files it governs.
-- [ ] **Step 3: Commit** `docs: styling rules the styles review enforces, written into the rule files` and open the PR as Draft per the repo template, with `goldenmaya` asked to confirm the wording.
+- [ ] **Step 3: Commit** `docs: styling rules the styles review enforces, written into the rule files` and open the PR as Draft per the repo template, with the styles reviewer asked to confirm the wording.
 

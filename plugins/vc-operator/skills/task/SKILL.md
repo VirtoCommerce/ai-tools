@@ -28,7 +28,8 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   git or GitHub goes into a file first (commit: `git commit -F <file>`; PR body: `--body-file <file>`). Run a command
   in a folder as `cd <folder> && <command>`. The plugin's guard auto-allows these shapes and denies what operator
   mode must never do (protected branches, force pushes, merges, CI workflows, `.env*` files other than
-  `.env.local`, secrets in text). A denial is a signal you went the wrong way, never something to route around.
+  `.env.local` and `.env.example`, secrets in text). A denial is a signal you went the wrong way, never something
+  to route around.
 - **No workarounds:** [asking.md](asking.md), "Always asked, never worked around".
 - **Never give up as a normal outcome.** A hard task means another approach, a second look, more reading; a backend
   change is part of the work. The only ordinary stops: backend.md, "When to stop".
@@ -93,8 +94,9 @@ decide the repository, and spot early whether the server side has to change.
    ```
    `<branch>` is `feat/<KEY>-<slug>` for a feature or change, `fix/<KEY>-<slug>` for a defect; `<slug>` is two to
    five lowercase English words from the summary, joined by `-`, with no customer or environment name. All paths
-   absolute, with `/`. If the worktree for this key already exists, the task is resuming: continue there (a task
-   in parts: at its current part, "A task in parts"), read the task notes and sync it once (pull-request.md,
+   absolute, with `/`. `node "${CLAUDE_PLUGIN_ROOT}/bin/state.mjs" flow` prints the branches and worktrees the flow
+   remembers; if the worktree for this key is among them or already exists, the task is resuming: continue there
+   (a task in parts: at its current part, "A task in parts"), read the task notes and sync it once (pull-request.md,
    "Staying in sync"). A later part of a task in parts gets its workspace from pull-request.md, "Parts stacked on
    each other".
 2. **Environment.** Certificates, backend and `.env.local` per [environment.md](environment.md).

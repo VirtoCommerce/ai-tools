@@ -1,4 +1,4 @@
-<!-- copied from plugins/vc-frontend/skills/code-review/lenses.md at 66a2566b -->
+<!-- adapted (trimmed) copy of plugins/vc-frontend/skills/code-review/lenses.md at ai-tools 66a2566b -->
 # Review lenses
 
 Each section is a brief for one subagent. Give it verbatim. Every lens shares the "Not a finding"

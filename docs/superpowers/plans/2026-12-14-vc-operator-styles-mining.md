@@ -1,7 +1,7 @@
-# Styling rules from goldenmaya's reviews — input for the vc-frontend rules PR (plan Task 9)
+# Styling rules from the styles reviewer's reviews — input for the vc-frontend rules PR (plan Task 9)
 
-Source: her inline comments and review bodies on VirtoCommerce/vc-frontend PRs, 2026-08-01 … 2026-12-11 (537
-inline comments across 70 PRs; rules drawn only from her comments on other people's PRs). Compared against
+Source: the styles reviewer's inline comments and review bodies on VirtoCommerce/vc-frontend PRs, 2026-08-01 …
+2026-12-11 (rules drawn only from comments on other people's PRs). Compared against
 `.claude/rules/styles.md`, `designs-and-presets.md`, `ui-kit.md`, `ui-kit-internals.md`, `markup.md`,
 `client-app/assets/styles/README.md` and the `styles` / `ui-kit` lenses at ai-tools `66a2566b`.
 
@@ -21,7 +21,7 @@ inline comments across 70 PRs; rules drawn only from her comments on other peopl
 Left out on purpose: "rename the new block instead of the file when the file rename would touch routes or the
 facade" (#2602) — it contradicts styles.md §6 and was a one-off judgement.
 
-## Written down, and the ones she repeats most
+## Written down, and the ones the styles reviewer repeats most
 
 1. Kit restyled from app code by any route — ui-kit.md §9–11 (#2452, #2514, #2527, #2602, #2644; often a blocker).
 2. Contrast in every preset, light and dark, hover and selected fills — styles.md §29 (#2476, #2514, #2548, #2568).
@@ -35,10 +35,10 @@ facade" (#2602) — it contradicts styles.md §6 and was a one-off judgement.
 Close behind: `text-[--link-color]` over `text-primary`, `rounded-[--vc-radius]`, skeleton line boxes matching the
 real card.
 
-## Her stance on new tokens and patterns
+## The styles reviewer's stance on new tokens and patterns
 
 A new kit token is the right fix when the alternative is overriding the kit from app code (#2514), but it must
 reach every state (#2452) and have a consumer that sets it (#2618); deferring is fine only as `TODO(VCST-xxxx)`
-(#2514). For patterns she asks for what the kit already has over anything hand-built (`VcBadge`'s dot in #2644,
+(#2514). For patterns the styles reviewer asks for what the kit already has over anything hand-built (`VcBadge`'s dot in #2644,
 `VcTable` and `useHorizontalScrollSync` in #2452), and in a design file a written-out value rather than `var()` of
 another component's token (#2654).

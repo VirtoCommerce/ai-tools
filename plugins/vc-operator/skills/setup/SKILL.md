@@ -140,6 +140,7 @@ The module clone itself is made by the task skill (backend.md); this section cov
 
 ## 6. Finish
 
-When you fixed something, rerun the doctor. When `ok` is true, say "Everything is ready." and hand control back to the
-skill that called you (usually `task`). If a check still fails, say which in one plain sentence and what you need from
-them.
+When you fixed something, rerun the doctor. When `ok` is true, say "Everything is ready." When this run cloned
+vc-frontend, add one plain line with the folder spelled out: from now on, start each new task's session in that
+folder, so the app can watch its pull request. Then hand control back to the skill that called you (usually
+`task`). If a check still fails, say which in one plain sentence and what you need from them.

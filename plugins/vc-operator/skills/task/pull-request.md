@@ -82,7 +82,9 @@ holds for every part, with these differences:
   After a squash merge the previous part's lines can conflict although their content is already in the base: keep
   the base's version of the previous part with this part's changes on top. A conflict that is a product question
   goes to the operator, as above. Run the phase 4 checks, commit and push the merge ("Staying in sync"). From then on
-  this part follows "Staying in sync" with `origin/dev` as its base.
+  this part follows "Staying in sync" with `origin/dev` as its base. Once it targets `dev` and its checks, the
+  end-to-end tests included, are green (`gh pr checks <number>`), turn it ready:
+  `cd <worktree> && gh pr ready <number>`, unless its own phases 4–6 left something open ("Open it").
 
 A module uses `origin/<default branch>` wherever this section says `origin/dev` or `dev`, and skips `yarn install`.
 
@@ -203,9 +205,11 @@ append their own blocks. A body prepared from an earlier draft silently reverts 
 Your browser-pane screenshots come back to you as images, not files, so you cannot attach them. Two parts:
 
 - The Description already says in words what was checked and where (above). That is always there.
-- For a visible change, open the PR in the browser pane (environment.md, "The browser pane") and ask the operator in one plain sentence: "Please drag your
-  screenshots of the new page into the pull request's description: click the three dots on it, choose Edit, drop the
-  pictures in and click Update." If they have none, say they can take them from the page in the browser pane with
+- For a visible change, open the PR in the browser pane (environment.md, "The browser pane"). If GitHub shows its
+  sign-in page there instead of the pull request, first ask the operator to sign in to github.com in the pane with
+  their own account, as environment.md, "Signing in", says for any page. Then ask the operator in one plain sentence:
+  "Please drag your screenshots of the new page into the pull request's description: click the three dots on it,
+  choose Edit, drop the pictures in and click Update." If they have none, say they can take them from the page in the browser pane with
   their computer's usual screenshot keys. Their pictures are hosted by GitHub, never committed to the repository.
 
 ## After it opens
@@ -217,10 +221,11 @@ Then, one question at a time:
    for you?" (recommended: yes). On yes: read the session's PR status (`get_status` of the app's PR tools); if the PR
    is not bound to this session, bind it by its URL (`bind_pr`); then turn on Auto-fix for it (`set_monitor` with
    `auto_fix` and `address_comments` on, and the PR's URL). The app may ask the operator to approve: say so first in
-   one sentence. If the status carries a `policy`, Auto-fix is not available: tell the operator to come back to this
-   conversation and say "check the pull request" when they want an update, and handle it then. In a split task,
-   asked once at the first part; on yes, each later part's PR is bound and gets Auto-fix as it opens, without asking
-   again.
+   one sentence. If the status carries a `policy`, or `bind_pr` refuses because this session does not run in the
+   pull request's repository folder (a module's pull request, or a session started elsewhere), Auto-fix is not
+   available: tell the operator to come back to this conversation and say "check the pull request" when they want an
+   update, and handle it then. In a split task, asked once at the first part; on yes, each later part's PR is bound
+   and gets Auto-fix as it opens, without asking again.
 2. **The ticket.** Only when the ticket is the operator's (intake.md): ask "Move the ticket to In Review?" (recommend
    yes when they said the result is right). Move it on a yes, by the transition that leads to In Review. Ask again
    after each round of review fixes lands, since edits often follow the PR. In a split task, first asked once the

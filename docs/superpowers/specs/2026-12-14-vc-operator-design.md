@@ -97,7 +97,7 @@ only product questions and makes every technical decision itself, the way the re
 | `SessionStart` hook | Injects the operator-mode context (`additionalContext`): who the user is, that every task goes through `task`, the decision policy (§3). Applies even when the operator just starts typing without `/task`. |
 | Guardrail hooks | `PreToolUse` checks (§6): deny by reading `tool_input.command` / the file path. |
 | Agent `reviewer` + `lenses.md` | Independent code review before the PR (§2 phase 6, §2a); a module change is reviewed by the `review-pr-virto` skill (§2d). |
-| Agent `visual-check` | Looks at the running result against the task / mockup, takes the screenshots (phase 5). |
+| Agent `visual-check` | Looks at the running result against the task / mockup and reports in words what it saw (phase 5); the PR's screenshots come from the operator. |
 
 Plugin paths go through `${CLAUDE_PLUGIN_ROOT}` (resolved in hooks, skills and agents, not in the Bash tool's
 environment); anything the plugin installs or caches goes under `${CLAUDE_PLUGIN_DATA}`.
@@ -224,13 +224,13 @@ call: a pinned commit, because the branch is unmerged. If it merges, later edits
 
 ### 2b. Styles get their own care
 
-Styles are where a non-developer's PR most often goes wrong, and where the styles reviewer (goldenmaya) spends
-most of her comments. Any change that touches a template's classes, a `<style>` block, a stylesheet, a design or a
+Styles are where a non-developer's PR most often goes wrong, and where the styles reviewer spends
+most review comments. Any change that touches a template's classes, a `<style>` block, a stylesheet, a design or a
 preset goes through this, in build and in review:
 
 - **Before writing:** read `styles.md`, `markup.md`, `ui-kit.md`, `designs-and-presets.md` and the "Where does my
   change go?" table in `client-app/assets/styles/README.md`. Find how the nearest existing component solves the
-  same thing and do it the same way. The few rules she enforces that no rule file holds yet are added to the repo's
+  same thing and do it the same way. The few rules the styles reviewer enforces that no rule file holds yet are added to the repo's
   own rule files by a separate vc-frontend PR, so the plugin keeps reading only the repo (Constraints).
 - **Nothing new without need:** no new `--vc-*` token, modifier scheme, mixin, utility or pattern when an existing
   one does the job. A new kit token is right when the only alternative is overriding the kit from app code; it
@@ -395,7 +395,8 @@ Active only where the plugin is enabled.
 - No push to `dev`, `master`, `main`, `support/*`, `release/*`; no force push except `--force-with-lease` to a
   branch this flow created (the flow itself never force-pushes, phase 7).
 - No `gh pr merge`, no change to branch protection, repo settings or GitHub Actions workflows (`.github/workflows/**`).
-- No edits to `.env*` files other than the `.env.local` that setup writes, and no secrets printed into the chat or
+- `.env.local` (which setup writes) and `.env.example` (a template without secrets) stay open; every other `.env*`
+  file is closed to reading, editing and searching by name. No secrets printed into the chat or
   written into commits / PR bodies.
 - No destructive git outside the task's own worktree (`reset --hard`, `clean -fd`, branch deletion of branches the
   flow did not create).
