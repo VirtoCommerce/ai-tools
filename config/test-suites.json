@@ -1109,7 +1109,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P0",
-      "testCount": 29,
+      "testCount": 30,
       "estimatedMinutes": 14,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -1483,7 +1483,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 16,
+      "testCount": 19,
       "estimatedMinutes": 12,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1495,7 +1495,7 @@
       ],
       "customerApplicability": "universal",
       "lanes": {
-        "machine": 15,
+        "machine": 18,
         "browser": 1,
         "manual": 0
       }
@@ -1559,7 +1559,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 12,
+      "testCount": 15,
       "estimatedMinutes": 7,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1572,7 +1572,7 @@
       ],
       "customerApplicability": "universal",
       "lanes": {
-        "machine": 12,
+        "machine": 15,
         "browser": 0,
         "manual": 0
       }
@@ -1585,7 +1585,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 18,
+      "testCount": 20,
       "estimatedMinutes": 5,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1596,7 +1596,7 @@
       ],
       "customerApplicability": "universal",
       "lanes": {
-        "machine": 17,
+        "machine": 19,
         "browser": 1,
         "manual": 0
       }
@@ -1609,7 +1609,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 61,
+      "testCount": 65,
       "estimatedMinutes": 14,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1621,8 +1621,8 @@
       ],
       "customerApplicability": "universal",
       "lanes": {
-        "machine": 49,
-        "browser": 12,
+        "machine": 52,
+        "browser": 13,
         "manual": 0
       }
     },
@@ -1707,7 +1707,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 49,
+      "testCount": 51,
       "estimatedMinutes": 21,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1719,7 +1719,7 @@
       "customerApplicability": "universal",
       "clickDriven": true,
       "lanes": {
-        "machine": 48,
+        "machine": 50,
         "browser": 0,
         "manual": 1
       }
@@ -2178,7 +2178,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 54,
+      "testCount": 56,
       "estimatedMinutes": 35,
       "agent": "qa-backend-expert",
       "tags": [
@@ -2192,7 +2192,12 @@
       ],
       "envRiskGate": "staging",
       "customerApplicability": "reference",
-      "clickDriven": true
+      "clickDriven": true,
+      "lanes": {
+        "machine": 2,
+        "browser": 54,
+        "manual": 0
+      }
     },
     {
       "id": "058",
