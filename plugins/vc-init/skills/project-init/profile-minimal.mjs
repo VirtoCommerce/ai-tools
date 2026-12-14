@@ -133,6 +133,7 @@ function main() {
     } catch (e) {
       emit({ status: "error", path: out, error: `parse: ${e.message} — fix it or run /project-init --check` }, 2);
     }
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) emit({ status: "error", path: out, error: "not a JSON object — fix it or run /project-init --check" }, 2);
     if (typeof raw.schemaVersion === "number" && raw.schemaVersion > PROFILE_SCHEMA_VERSION) emit({ status: "newer-schema", path: out, error: `schemaVersion ${raw.schemaVersion} was written by a newer vc-init — update vc-init` }, 1);
     // What the existing profile says about this repository's host: its token axis may not be a PAT (gh-cli /
     // az-login), or the project's code host may be the other one — the caller decides, nothing is changed here.

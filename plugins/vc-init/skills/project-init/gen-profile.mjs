@@ -498,12 +498,14 @@ async function main() {
     for (const l of declared.lines) console.log(`[gen-profile] ${l}`);
   }
 
-  // Only the interview's authoritative write (step 6: --repos-json from the scan) completes a SHORT profile
-  // (profile-minimal.mjs, onboarding.complete false). Any earlier write — step 0b's self-diagnostics stub — keeps
-  // it short and keeps its code host and token axis, so an interview stopped half-way leaves every consumer
-  // stopping, never running on the defaults.
+  // Only the interview's authoritative write completes a SHORT profile (profile-minimal.mjs, onboarding.complete
+  // false): step 6's --repos-json from the scan, or a host-governed project's write (--governance <host>, which may
+  // have no scan at all — code access none). Any earlier write — step 0b's self-diagnostics stub — keeps it short
+  // and keeps its code host and token axis, so an interview stopped half-way leaves every consumer stopping, never
+  // running on the defaults.
   const short = existing?.onboarding?.complete === false;
-  if (!short || args["repos-json"] !== undefined) profile.onboarding = { complete: true, by: "" };
+  const authoritative = args["repos-json"] !== undefined || (args.governance !== undefined && args.governance !== "none");
+  if (!short || authoritative) profile.onboarding = { complete: true, by: "" };
   else profile = deepMerge(profile, { vcs: existing.vcs || {}, auth: existing.auth || {}, onboarding: existing.onboarding });
 
   const withMeta = {

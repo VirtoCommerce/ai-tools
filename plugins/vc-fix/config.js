@@ -21,7 +21,13 @@ try {
 // Deployment profile (written by vc-init's /project-init). Loaded OPTIONALLY: a missing profile is reported, not a
 // crash — the commands that act on it (/qa-fix, /qa-bug, …) STOP themselves. A malformed or too-new profile still
 // throws: that is never a state to report past.
-if (!loadProjectProfile(undefined, { optional: true })) {
-    console.warn('No project-profile.json in this project — run /project-init (the vc-init plugin) before /qa-fix, /qa-bug or /qa-verify-fix.');
+// A short profile (set up for another plugin only) is named with its own reason, as in env-check.mjs.
+try {
+    if (!loadProjectProfile(undefined, { optional: true })) {
+        console.warn('No project-profile.json in this project — run /project-init (the vc-init plugin) before /qa-fix, /qa-bug or /qa-verify-fix.');
+    }
+} catch (e) {
+    if (e?.code !== 'VC_PROFILE_MISSING') throw e;
+    console.warn(e.message);
 }
 if (!enforceEnv(TEST_ENV, testEnvChoice('vcst').source)) process.exit(1);
