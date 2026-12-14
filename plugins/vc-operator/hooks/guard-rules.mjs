@@ -7,7 +7,7 @@
 import { posix } from "node:path";
 import { isFlowBranch, isFlowWorktree, isInWorktree, isProtected } from "../lib/state.mjs";
 import { DOTNET, GH, GH_API, GIT, GIT_MODES, parseOptions, V, YARN_BLOCKED, YARN_INSTALL } from "./allow-table.mjs";
-import { expandBraces, expandWords, scan } from "./shell-split.mjs";
+import { scan } from "./shell-split.mjs";
 
 const REASON = {
   push: (ref) => `vc-operator: pushing to ${ref} is not allowed; push the task branch and open a PR`,
@@ -20,20 +20,21 @@ const REASON = {
   env: "vc-operator: environment files other than .env.local and .env.example stay closed",
   envGlob: "vc-operator: environment files other than .env.local and .env.example stay closed; search the directory with a plain glob instead",
   plugin: "vc-operator: the plugin's own files and its state are outside what operator mode may change",
-  braces: "vc-operator: the command expands to more words than the guard reads; write them out",
+  braces: "vc-operator: shell brace expansion is outside what the guard reads; write the words out",
   allow: "vc-operator: part of the operator flow",
 };
 const deny = (reason) => ({ decision: "deny", reason });
 // A rule's answer when it denies nothing but the command must not be auto-allowed either.
 const HOLD = Symbol("no allow");
 
-// A value after `token:` / `password=` counts unless it is a CSS custom property, a `var(…)` or a plain
-// lower-case word: design-token prose ("token: `--vc-badge-size`", "token: primary") is not a secret.
-const KEYED = /(?:password|passwd|secret|token)\s*[:=]\s*[`"']?([^\s`"']{6,})/gi;
+// A value after `token:` counts unless it is a CSS custom property, a `var(…)` or a plain lower-case word:
+// design-token prose ("token: `--vc-badge-size`", "token: primary") is not a secret. After `password` or
+// `secret` any value counts.
+const KEYED = /(password|passwd|secret|token)\s*[:=]\s*[`"']?([^\s`"']{6,})/gi;
 const keyedSecret = {
-  test: (text) => [...text.matchAll(KEYED)].some(([, raw]) => {
+  test: (text) => [...text.matchAll(KEYED)].some(([, key, raw]) => {
     const value = raw.replace(/[.,;:)]+$/, "");
-    return value.length >= 6 && !/^(--|var\()/i.test(value) && !/^[a-z]+(-[a-z]+)*$/.test(value);
+    return value.length >= 6 && (!/^token$/i.test(key) || (!/^(--|var\()/i.test(value) && !/^[a-z]+(-[a-z]+)*$/.test(value)));
   }),
 };
 const SECRETS = [
@@ -114,6 +115,31 @@ const GLOB = /[*?[{]/;
 const namesClosedEnv = (token) =>
   isClosedEnvFile(token) || isClosedEnvFile(pathOf(token)) || (GLOB.test(pathOf(token)) && globReachesEnv(pathOf(token)));
 
+// The words of `{a,b}` groups in a glob (`{**/,}.env` → `**/.env`, `.env`). Null past a few braces or words,
+// which the caller takes as reaching an env file.
+function expandBraces(glob) {
+  if (glob.split("{").length > 5) return null;
+  const out = [];
+  const todo = [glob];
+  while (todo.length) {
+    const one = todo.pop();
+    const open = one.indexOf("{");
+    const commas = [];
+    let depth = 0;
+    let close = -1;
+    for (let i = open; open >= 0 && i < one.length && close < 0; i++) {
+      if (one[i] === "{") depth++;
+      else if (one[i] === "}" && --depth === 0) close = i;
+      else if (one[i] === "," && depth === 1) commas.push(i);
+    }
+    const cuts = [open, ...commas, close];
+    if (close < 0) out.push(one);
+    else for (let c = 0; c < cuts.length - 1; c++) todo.push(one.slice(0, open) + one.slice(cuts[c] + 1, cuts[c + 1]) + one.slice(close + 1));
+    if (out.length + todo.length > 256) return null;
+  }
+  return out;
+}
+
 // A glob as a regular expression source: `*`, `?`, `[...]` (with `!`), `{a,b}`.
 function globSource(glob) {
   let out = "";
@@ -167,6 +193,12 @@ function globReachesEnv(glob, open = OPEN_ENV) {
   }
 }
 const grepReachesEnv = (value) => typeof value === "string" && globReachesEnv(value);
+// A Grep path is a literal path: no glob, no braces.
+function pathReachesEnv(path) {
+  if (typeof path !== "string") return false;
+  const base = slash(path).split("/").pop();
+  return base.toLowerCase().startsWith(".env") && !OPEN_ENV.test(base);
+}
 
 // git add stages into what the PR publishes: every `.env*` file but .env.example stays out, .env.local included.
 const ADD_OPEN = /^\.env\.example$/i;
@@ -309,11 +341,8 @@ function push(args, dir, ctx) {
   }
   if (all) return deny(REASON.push("all branches"));
 
-  // With --repo the first word may be a refspec or the repository (git takes it as the repository). A
-  // refspec is read in every brace expansion, quoted or not: `de{v,}` is dev to the shell.
-  const expanded = (repo ? positional : positional.slice(1)).map((spec) => expandBraces(spec));
-  if (expanded.includes(null)) return deny(REASON.braces);
-  const specs = expanded.flat();
+  // With --repo the first word may be a refspec or the repository (git takes it as the repository).
+  const specs = repo ? positional : positional.slice(1);
   const dests = [];
   const deletes = [];
   let plus = false;
@@ -644,7 +673,8 @@ function isSafeMerge(args, dir, ctx) {
 function gitPositionsOk(sub, { words, afterDash, values }, dir, ctx) {
   if (sub === "fetch") return originOnly(words) && !afterDash.length;
   if (sub === "pull") return isSafePull({ words, afterDash, values }, dir, ctx);
-  if (sub === "push") return words.length > 0 && words[0] === "origin";
+  // A push names its remote and refspec: without one git picks the destination from configuration.
+  if (sub === "push") return words.length > 1 && words[0] === "origin";
   // Outside the worktree, checkout takes one word, and only when it is not a path (`git checkout src`
   // discards the changes under src).
   if (sub === "checkout")
@@ -763,19 +793,18 @@ function isSafeShape(tokens, cwd, ctx) {
 
 function bash(command, start, ctx) {
   const { segments, hidden, writes } = scan(command);
+  // The flow never needs `{a,b}` or `{x..y}`, and the words they make (empty ones dropped) are not what the
+  // rules read: `git push origin de{v,}` pushes to dev.
+  if (segments.some((segment) => segment.braced.length)) return deny(REASON.braces);
   let cwd = start;
   let moved = false;
   let flow = segments.length > 0 && !hidden;
-  for (const segment of segments) {
-    const { tokens, braced, prev, next, subshell } = segment;
+  for (const { tokens, prev, next, subshell } of segments) {
     flow &&= isSafeShape(tokens, cwd, ctx);
-    // The rules read the words the shell runs: `git push origin HEAD:{dev,x}` pushes to dev.
-    const words = expandWords(segment);
-    if (words === null) return deny(REASON.braces);
-    const cmd = commandOf(words);
+    const cmd = commandOf(tokens);
     if (cmd?.name === "cd") {
       // Only `cd dir && …` reliably runs what follows in dir; anything else leaves the cwd unknown.
-      const reliable = !subshell && next === "&&" && prev !== "||" && prev !== "|" && !braced.length;
+      const reliable = !subshell && next === "&&" && prev !== "||" && prev !== "|";
       cwd = reliable ? cd(cwd, cmd.args, ctx.host.home) : null;
       moved = true;
       continue;
@@ -819,7 +848,7 @@ export function decide(input, state, gitBranch, host) {
   const ctx = { state, gitBranch, host };
   const cwd = posix.normalize(slash(typeof input.cwd === "string" && input.cwd ? input.cwd : host.cwd));
   if (tool === "Bash") return typeof params.command === "string" ? bash(params.command, cwd, ctx) : null;
-  if (tool === "Grep") return [params.path, params.glob].some(grepReachesEnv) ? deny(REASON.envGlob) : null;
+  if (tool === "Grep") return pathReachesEnv(params.path) || grepReachesEnv(params.glob) ? deny(REASON.envGlob) : null;
   if (!["Edit", "MultiEdit", "Write", "NotebookEdit", "Read"].includes(tool)) return null;
   const path = tool === "NotebookEdit" ? (params.notebook_path ?? params.file_path) : params.file_path;
   if (typeof path !== "string") return null;

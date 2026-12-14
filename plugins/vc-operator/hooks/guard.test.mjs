@@ -1,4 +1,4 @@
-// The permission boundary of vc-operator: hooks/guard.mjs denies what operator mode must never do and
+// The safety net of vc-operator: hooks/guard.mjs denies what operator mode must never do and
 // allows the flow's own commands. Committed on purpose (root CLAUDE.md §Essential Rules, permission-
 // boundary hooks): a regression here lets a non-developer's session push to dev or force-push someone's
 // branch, silently. The hook is driven as a subprocess with the JSON a PreToolUse hook receives; state
@@ -90,7 +90,7 @@ const ENV_FILE = "vc-operator: environment files other than .env.local and .env.
 const ENV_GLOB = `${ENV_FILE}; search the directory with a plain glob instead`;
 const ALLOW = "vc-operator: part of the operator flow";
 const OWN_FILES = "vc-operator: the plugin's own files and its state are outside what operator mode may change";
-const BRACES = "vc-operator: the command expands to more words than the guard reads; write them out";
+const BRACES = "vc-operator: shell brace expansion is outside what the guard reads; write the words out";
 
 const deny = (reason) => ({ decision: "deny", reason });
 const allow = { decision: "allow", reason: ALLOW };
@@ -131,12 +131,12 @@ test("denies a bare git push when the current branch cannot be read", () => {
   assert.deepEqual(run(bash("git push", dir)), deny(PUSH("an unknown current branch")));
 });
 
-test("allows git push -u origin on a flow branch; a bare git push gets no decision", () => {
+test("allows git push -u origin <branch> on a flow branch; a push without a refspec gets no decision", () => {
   const dir = repo("feat/flow");
   const { env } = fresh({ branches: ["feat/flow"] });
-  assert.deepEqual(run(bash("git push -u origin", dir), env), allow);
-  assert.deepEqual(run(bash("git push", dir), env), none);
-  assert.deepEqual(run(bash("git push -u", dir), env), none);
+  assert.deepEqual(run(bash("git push -u origin feat/flow", dir), env), allow);
+  for (const cmd of ["git push", "git push -u", "git push origin", "git push -u origin"])
+    assert.deepEqual(run(bash(cmd, dir), env), none, cmd);
 });
 
 // --- force push (Review Focus 1, 3) ---
@@ -817,7 +817,7 @@ test("denies Grep globs whose brace alternatives reach an env file", () => {
   const grep = (glob) => ({ tool_name: "Grep", tool_input: { pattern: "KEY", glob }, cwd: TMP });
   for (const glob of ["{**/,}.env", "{.env,src/x}", "**/{.env,a/b}", "{a/,}.env", "{**/,}.env.production", "{x,{y,.e*}}"])
     assert.deepEqual(run(grep(glob)), deny(ENV_GLOB), glob);
-  assert.deepEqual(run(grep(`${"{a,b}".repeat(9)}.ts`)), deny(ENV_GLOB), "more alternatives than the guard expands");
+  assert.deepEqual(run(grep(`${"{a,b}".repeat(5)}.ts`)), deny(ENV_GLOB), "more braces than the guard expands");
   for (const glob of ["{src,lib}/**/*.ts", "{a/,}*.ts", "**/{x,ENV}", "{a/,}.env.local"])
     assert.deepEqual(run(grep(glob)), none, glob);
 });
@@ -912,12 +912,13 @@ test("gives no decision for broad git add while git would stage an env file", ()
 test("denies env globs whose braces the guard will not expand", () => {
   const bomb = `${"{}".repeat(5000)}.env`;
   const grep = (input) => ({ tool_name: "Grep", tool_input: { pattern: "KEY", ...input }, cwd: TMP });
-  for (const input of [{ glob: bomb }, { path: bomb }, { glob: `${"{".repeat(3000)}${"}".repeat(3000)}.env` },
+  for (const input of [{ glob: bomb }, { glob: `${"{".repeat(3000)}${"}".repeat(3000)}.env` },
     { glob: `${"{a,b}".repeat(9)}.ts` }, { glob: `${"{".repeat(1500)}${"}".repeat(1500)}x.ts` }, { glob: `{${Array.from({ length: 2000 }, (_, i) => `a${i}`).join(",")}}` }])
     assert.deepEqual(run(grep(input)), deny(ENV_GLOB), JSON.stringify(input).slice(0, 60));
   for (const cmd of [`git log -p -- '${bomb}'`, `git grep KEY -- '${bomb}'`, `git add '${bomb}'`])
     assert.deepEqual(run(bash(cmd, repo("feat/bomb"))), deny(ENV_FILE), cmd.slice(0, 40));
-  assert.deepEqual(run(grep({ glob: `${"{a,b}".repeat(8)}.ts` })), none, "within the cap");
+  assert.deepEqual(run(grep({ glob: `${"{a,b}".repeat(4)}.ts` })), none, "within the cap");
+  assert.deepEqual(run(grep({ path: bomb })), none, "a path is literal: no brace expansion");
 });
 
 test("treats short pathspec magic as a broad pathspec", () => {
@@ -970,25 +971,31 @@ test("gives no decision for a file value or diff word with a .. segment", () => 
 
 // --- brace expansion ---
 
-test("denies commands whose brace expansion reaches what the guard denies", () => {
+test("denies any unquoted shell brace expansion", () => {
   const { env } = fresh({ branches: ["feat/flow"] });
-  for (const [cmd, ref] of [["git push origin HEAD:{dev,x}", "dev"], ["git push origin de{v,}", "dev"],
-    ["git push origin {feat/flow,dev}", "dev"], ["git push origin ma{h..j}n", "main"], ["git push origin {feat/flow,release/{1,2}}", "release/1"],
-    ["git push origin 'HEAD:{dev,x}'", "dev"]])
-    assert.deepEqual(run(bash(cmd), env), deny(PUSH(ref)), cmd);
-  assert.deepEqual(run(bash("git push origin --delete {feat/flow,dev}"), env), deny(DELETE));
-  assert.deepEqual(run(bash("gh pr {merge,view} 1"), env), deny(OUTSIDE("gh pr merge")));
-  assert.deepEqual(run(bash("git push origin feat/{1..999}"), env), deny(BRACES));
+  for (const cmd of ["git push origin HEAD:{dev,x}", "git push origin de{v,}", "git push origin {feat/flow,dev}",
+    "git push origin ma{h..j}n", "git push origin --delete {feat/flow,dev}", "gh pr {merge,view} 1", "git push origin feat/{1..999}",
+    "git -C {,src} reset --hard", "{,git} push origin dev", "git {,reset} --hard", "gh {,pr} {,merge} 1", "git status x{1..2}",
+    "git log {a,b}", "cd {a,b} && git status"])
+    assert.deepEqual(run(bash(cmd), env), deny(BRACES), cmd);
   assert.deepEqual(run(bash("git push origin feat/flow"), env), allow, "the same push without braces");
 });
 
-test("gives no decision for brace expressions the shell would expand", () => {
+test("reads quoted braces and braces without a comma or range literally", () => {
   const dir = envRepo();
-  for (const cmd of ["git checkout {HEAD,src}", "git diff {src,/etc/passwd}", "git checkout '{HEAD,src}'", "git log {a,b}",
-    "git status x{1..2}"])
-    assert.deepEqual(run(bash(cmd, dir)), none, cmd);
-  for (const cmd of ["git show stash@{0}", "git log --oneline origin/dev..HEAD", "git diff 'HEAD@{1}'", "git status"])
+  assert.deepEqual(run(bash("git checkout '{HEAD,src}'", dir)), none, "a pathspec the guard cannot list");
+  for (const cmd of ["git show stash@{0}", "git log --oneline origin/dev..HEAD", "git diff 'HEAD@{1}'", "git status",
+    "git log --format='%H{a,b}'"])
     assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
+});
+
+// Brace runs that once made the hook expand for minutes.
+const BRACE_BOMB = `${"{".repeat(4000)}${"{a,b}".repeat(8)}`;
+test("answers brace-heavy commands and globs within a second", () => {
+  const grep = (input) => ({ tool_name: "Grep", tool_input: { pattern: "KEY", ...input }, cwd: TMP });
+  assert.equal(runWithin(bash(`git push --force origin dev ${Array(4).fill(BRACE_BOMB).join(" ")}`), 1000), "deny");
+  assert.equal(runWithin(bash(`git push --force origin '${BRACE_BOMB}'`), 1000), "deny", "quoted: a force push");
+  assert.equal(runWithin(grep({ glob: BRACE_BOMB }), 1000), "deny", "a glob past the brace cap");
 });
 
 // --- the state helper and the trust it records ---
@@ -1120,7 +1127,7 @@ test("allows the flow's merge, pull and retarget commands only on a task branch"
     "git log --merges --oneline origin/feat/sync..HEAD", "gh pr edit 12 --base dev", "gh pr edit 12 --base=feat/part-1"])
     assert.deepEqual(run(bash(cmd, dir)), allow, cmd);
   for (const cmd of ["git merge dev", "git merge origin/dev origin/x", "git merge --squash origin/dev", "git merge -s ours origin/dev",
-    "git merge origin/{dev,x}", "git merge origin/..", "git pull --no-rebase origin", "git pull --no-rebase origin a b",
+    "git merge origin/..", "git pull --no-rebase origin", "git pull --no-rebase origin a b",
     "git pull --no-rebase upstream dev", "git pull --no-rebase --ff-only origin dev", "gh pr edit 12 --base dev --title x",
     "gh pr edit --base dev", "gh pr edit 12 -B dev", "gh pr edit x --base dev", "gh pr edit 12 --base -x", "gh pr edit 12 13 --base dev"])
     assert.deepEqual(run(bash(cmd, dir)), none, cmd);
@@ -1164,9 +1171,10 @@ test("allows TRUST_STORES=none in front of a flow command, and gh search code", 
 
 test("does not take design-token prose for a secret, and still catches token-shaped values", () => {
   for (const text of ["token: --vc-badge-size", "token: `--vc-badge-size`", "token: var(--vc-color-primary)", "token: primary-color",
-    "uses the token: --vc-radius, and the token = var(--x).", "secret: manager", "password: required."])
+    "uses the token: --vc-radius, and the token = var(--x)."])
     assert.deepEqual(run(bash(`git commit -m '${text}'`)), allow, text);
-  for (const text of ["token: ghx7Ks9aLp", "password: Hunter2!", "secret=AbCdEfGh", 'token: "s3cr3t-value"', "Token=abc123def"])
+  for (const text of ["token: ghx7Ks9aLp", "password: Hunter2!", "secret=AbCdEfGh", 'token: "s3cr3t-value"', "Token=abc123def",
+    "secret: manager", "password: required.", "password: --hunter", "secret = var(--x)"])
     assert.deepEqual(run(bash(`git commit -m '${text}'`)), deny(SECRET), text);
 });
 

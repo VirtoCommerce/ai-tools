@@ -4,8 +4,8 @@
 // words: the separator before and after each command, whether it runs in a ( ) subshell, the files written
 // through a redirect, the words holding an unquoted brace expression (`{a,b}`, `{x..y}`), and `hidden` —
 // something the shell would compute or write out of sight (a substitution, a variable, a brace expansion, a
-// heredoc, a redirect into a file). Tokens stay as written; expandWords() gives the words the shell would make
-// of brace expressions. Redirections are dropped from the tokens, so `dev>/dev/null` still reads as `dev`.
+// heredoc, a redirect into a file). Nothing is expanded: tokens stay as written. Redirections are dropped from
+// the tokens, so `dev>/dev/null` still reads as `dev`.
 
 const isExpansion = (c) => c !== undefined && /[A-Za-z0-9_{(@*#?$!'"-]/.test(c);
 
@@ -180,72 +180,6 @@ function hasBraceExpression(bare) {
     } else if (open.length && (c === "," || (c === "." && bare[i + 1] === "."))) open[open.length - 1] = true;
   }
   return false;
-}
-
-// The words of `{a,b}` groups and `{x..y}` sequences (`{**/,}.env` → `**/.env`, `.env`); a group with
-// neither loses its braces. Iterative, so no input can exhaust the stack; null past a cap on length, steps
-// or words.
-export function expandBraces(glob, cap = 256) {
-  if (glob.length > 4096 && glob.includes("{")) return null;
-  const out = [];
-  const todo = [glob];
-  for (let steps = 0; todo.length; steps++) {
-    if (steps > cap * 4 || todo.length + out.length > cap * 4) return null;
-    const one = todo.pop();
-    const g = firstGroup(one);
-    if (g === null) {
-      if (out.push(one) > cap) return null;
-      continue;
-    }
-    const cuts = [g.open, ...g.commas, g.close];
-    const items = g.commas.length
-      ? cuts.slice(0, -1).map((c, n) => one.slice(c + 1, cuts[n + 1]))
-      : sequence(one.slice(g.open + 1, g.close), cap);
-    if (items === null) return null;
-    // Pushed last-first, so the words come out in the shell's order.
-    for (const item of items.reverse()) todo.push(one.slice(0, g.open) + item + one.slice(g.close + 1));
-  }
-  return out;
-}
-
-// The first `{` that has a matching `}`, with the commas at its own level.
-function firstGroup(one) {
-  for (let open = one.indexOf("{"); open >= 0; open = one.indexOf("{", open + 1)) {
-    const commas = [];
-    let depth = 0;
-    for (let i = open; i < one.length; i++) {
-      if (one[i] === "{") depth++;
-      else if (one[i] === "}" && --depth === 0) return { open, close: i, commas };
-      else if (one[i] === "," && depth === 1) commas.push(i);
-    }
-  }
-  return null;
-}
-
-// `{1..5}`, `{a..e}`, with an optional step; any other body stands for itself. Null past the cap.
-function sequence(body, cap) {
-  const m = body.match(/^(-?\d+|[A-Za-z])\.\.(-?\d+|[A-Za-z])(?:\.\.(-?\d+))?$/);
-  if (!m || /\d/.test(m[1]) !== /\d/.test(m[2])) return [body];
-  const numeric = /\d/.test(m[1]);
-  const [from, to] = numeric ? [Number(m[1]), Number(m[2])] : [m[1].charCodeAt(0), m[2].charCodeAt(0)];
-  const step = Math.abs(Number(m[3] ?? 1)) || 1;
-  if (Math.abs(to - from) / step >= cap) return null;
-  const items = [];
-  for (let v = from; from <= to ? v <= to : v >= to; v += from <= to ? step : -step)
-    items.push(numeric ? String(v) : String.fromCharCode(v));
-  return items;
-}
-
-// The words the shell makes of a segment's tokens: each braced token becomes its expansions. Null when one
-// expands past the cap.
-export function expandWords({ tokens, braced }) {
-  const words = [];
-  for (let k = 0; k < tokens.length; k++) {
-    const expanded = braced.includes(k) ? expandBraces(tokens[k]) : [tokens[k]];
-    if (expanded === null) return null;
-    words.push(...expanded);
-  }
-  return words;
 }
 
 export const splitCommands = (command) => scan(command).segments.map((segment) => segment.tokens);
