@@ -34,10 +34,11 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
 - **Never give up as a normal outcome.** A hard task means another approach, a second look, more reading; a backend
   change is part of the work. The only ordinary stops: backend.md, "When to stop".
 - **Long commands** (`yarn install`, `yarn build`, `yarn validate:types`, unit tests) get a long Bash timeout (up to
-  10 minutes). Unit tests always one-shot: `TRUST_STORES=none yarn test:unit run <paths>` in the worktree, never
-  bare `yarn test:unit` (watch mode never ends); environment.md, "Certificates", says why the prefix.
+  10 minutes). Unit tests always one-shot: `yarn test:unit run <paths>`, never bare `yarn test:unit` (watch mode
+  never ends). Every `yarn` command in a task worktree carries the `TRUST_STORES=none` prefix from the first call;
+  environment.md, "Certificates", owns why.
 - **Task notes.** Keep `<worktree>/.claude/tmp/task-notes.md` (ignored by git): ticket key, repository, branch,
-  backend address, dev server port, environment settings you changed, the operator's product answers and the
+  whether the branch is on origin yet, backend address, dev server port, environment settings you changed, the operator's product answers and the
   stage you are on; for a task in parts, the parts too ("A task in parts"). Update it as they change; read it first
   when a task resumes.
 
@@ -49,18 +50,22 @@ Put the phases into the task list at the start, one plain line each in the opera
 
 ### 0 · Get ready
 
+Runs as soon as intake has decided the repository (intake.md, "Which repository"). For vc-frontend:
+
 ```
 node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 ```
 
-Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). If `ok` is false, run the
+Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). A module task runs only the
+`--module` doctor of backend.md, "Plan", step 1; a task on both repositories runs both. If `ok` is false, run the
 `vc-operator:setup` skill and come back when it reports everything ready. A failed check that waits on a person
 (write access) does not stop phases 1–2; it is asked for per [asking.md](asking.md).
 
 ### 1 · Take the task
 
 Follow [intake.md](intake.md): read the ticket or ask whether one exists, take the ticket (assign, In Progress),
-decide the repository, and spot early whether the server side has to change.
+decide the repository, and spot early whether the server side has to change. A task that already has a worktree
+resumes there instead (intake.md, "Resuming").
 
 ### 2 · Understand
 
@@ -90,14 +95,11 @@ decide the repository, and spot early whether the server side has to change.
    cd <repo> && git worktree add -b <branch> <repo>/.claude/worktrees/<KEY> origin/dev
    node "${CLAUDE_PLUGIN_ROOT}/bin/state.mjs" worktree-add <repo>/.claude/worktrees/<KEY>
    node "${CLAUDE_PLUGIN_ROOT}/bin/state.mjs" branch-add <branch>
-   cd <repo>/.claude/worktrees/<KEY> && yarn install --immutable
+   cd <repo>/.claude/worktrees/<KEY> && TRUST_STORES=none yarn install --immutable
    ```
    `<branch>` is `feat/<KEY>-<slug>` for a feature or change, `fix/<KEY>-<slug>` for a defect; `<slug>` is two to
    five lowercase English words from the summary, joined by `-`, with no customer or environment name. All paths
-   absolute, with `/`. `node "${CLAUDE_PLUGIN_ROOT}/bin/state.mjs" flow` prints the branches and worktrees the flow
-   remembers; if the worktree for this key is among them or already exists, the task is resuming: continue there
-   (a task in parts: at its current part, "A task in parts"), read the task notes and sync it once (pull-request.md,
-   "Staying in sync"). A later part of a task in parts gets its workspace from pull-request.md, "Parts stacked on
+   absolute, with `/`. A later part of a task in parts gets its workspace from pull-request.md, "Parts stacked on
    each other".
 2. **Environment.** Certificates, backend and `.env.local` per [environment.md](environment.md).
 3. **Read the repository's own rules** in the worktree, once per task and never from memory: `CLAUDE.md` (or
@@ -136,8 +138,7 @@ decide the repository, and spot early whether the server side has to change.
 
 - **Before look** (a visible change), before editing anything: start the dev server (environment.md) while the
   worktree still matches `origin/dev`, open the page, take a screenshot and write in the task notes what it shows:
-  that is the "before" for visual-check later. A later part of a task in parts takes it at the previous part's
-  branch instead (pull-request.md, "Parts stacked on each other").
+  that is the "before" for visual-check later. A later part: pull-request.md, "Parts stacked on each other".
 - Implement the plan, stage by stage. Independent parts of a large feature may go to subagents, each told the
   worktree path, the rules to read and the part it owns; you integrate and check their work.
 - **Styles** (any change to a template's classes, a `<style>` block, a stylesheet, a design or a preset): by the style
@@ -161,15 +162,13 @@ decide the repository, and spot early whether the server side has to change.
 
 Follow [environment.md](environment.md) for the dev server, the browser pane and sign-in.
 
-- Open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is open) so
-  the operator sees it live; say in one line what to look at.
-- For a visible change, start `vc-operator:visual-check` with the route (or story), the task in plain words, any
-  Figma frame, the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
-  what the page showed at `origin/dev`, or at the previous part's branch for a later part). It checks another
-  preset, dark mode and every design.
-  Fix what it finds before asking the operator.
-- Ask: does it look right? "Yes" moves on; "change this" goes back to phase 4. A staged feature does this after every
-  stage.
+- For a visible change, start `vc-operator:visual-check` first, with the route (or story), the task in plain words,
+  any Figma frame, the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
+  what the page showed at `origin/dev`). It sweeps another preset, dark mode and every design only when a style line
+  changed (review.md, "Choose the lenses"); a text-only change is checked on desktop and at 375px. Fix what it finds.
+- Then open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is
+  open) once, say in one line what to look at, and ask: does it look right? "Yes" moves on; "change this" goes back
+  to phase 4. A staged feature does this after every stage.
 - Remember what was checked (designs, presets, light / dark, pages) in the task notes: the PR description says it.
 
 ### 6 · Review
@@ -206,9 +205,8 @@ every part's commits and pull request carry the same key.
   current. A later part's own notes name the part and point there. A resumed task reads part 1's notes first and
   continues at the current part.
 - **Phases 3 to 8 run per part, in order.** Each part is planned, built, shown, reviewed and opened on its own and
-  passes its own checks. The next part starts as soon as the previous part's pull request is open; its "before" is the
-  previous part's result. Where a later part starts, how it stays in sync, its pull request's base and what happens
-  when the previous part is merged: pull-request.md, "Parts stacked on each other".
+  passes its own checks. Everything about a later part (start, what it carries over, sync, base, Draft, the previous
+  part's merge): pull-request.md, "Parts stacked on each other".
 - **The operator** hears one line when a part's pull request opens and the next part starts, for example "The new
   look is waiting for review; I'm starting on the rule for the options."
 - A task that changes a module and the storefront is already two pull requests in two repositories and keeps

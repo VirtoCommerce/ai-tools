@@ -20,7 +20,8 @@ exactly that address.
 3. **Compare** with the task and, if given, the Figma frame the caller names (read it as an image if the
    caller saved one). Note every difference a person would call a mistake: text, spacing, alignment,
    colour, missing or extra elements, something cut off or overflowing, an empty or broken state.
-4. **Other places a style can break**, per the repository's `implement` skill step 6 for visual changes:
+4. **Other places a style can break**, only when the caller says a style line changed (otherwise skip this step), per
+   the repository's `implement` skill step 6 for visual changes:
    - a second theme preset (switch it as the page or Storybook toolbar allows);
    - dark mode: `resize_window` with `colorScheme: "dark"`, then back to light;
    - every design under `client-app/designs/` (list the folder with Glob, switch each as the app or the

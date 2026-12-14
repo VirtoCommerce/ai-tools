@@ -20,8 +20,8 @@ The reviewers have no shell, so everything they need is a file:
 - `full.diff`: `git diff origin/dev...HEAD` (use the repo's default branch if it is not `dev`).
 - `base/`: every changed file as it was at the merge-base, same relative paths. Two steps, with no `$(…)`:
   `git merge-base origin/dev HEAD` prints a commit id; then `git show <that id>:<path>` with the id written out.
-- A later part of a task in parts takes `full.diff` and `base/` against `origin/<previous part's branch>` instead
-  ([pull-request.md](pull-request.md), "Parts stacked on each other"); `rules/` stays on `origin/dev`.
+- A later part of a task in parts: [pull-request.md](pull-request.md), "Parts stacked on each other", "Comparing with
+  the base".
 - `rules/`: `CLAUDE.md`, `AGENTS.md`, the rule files under `<worktree>/.claude/rules/` and
   `<worktree>/.claude/skills/implement/SKILL.md`, as they are on `origin/dev` (`git show origin/dev:<path>`), never
   the branch's own copies: a change must not rewrite the rules it is checked against.
@@ -51,8 +51,9 @@ Always `correctness` and `conventions`. Add the rest from the table:
 | `tests` | changed tests |
 
 **A style line changed** means: a class binding, a `<style>` block, a stylesheet, a design, a preset or the
-Tailwind config changed. That is what "a template or style change" means for the `styles` lens, and the
-same condition gives `styles` its own reviewer below.
+Tailwind config changed. That is what "a template or style change" means for the `styles` lens, the same condition
+gives `styles` its own reviewer below, and only it sends `vc-operator:visual-check` over every preset, dark mode and
+design. A text-only change is looked at on desktop and at 375px.
 
 A change under a module's `StorefrontApp/` is a frontend change: its lines get the lenses from this table.
 
@@ -77,7 +78,8 @@ code.
 Reviewers are static: they read, they never run anything. What they put under `## Needs a run` is
 **yours to run, not to report**: you own the machine. Run each command or visual check they name in this
 phase (type checks, the story or route to look at, `yarn validate:core-types`), and treat a failure as a
-finding. Items under `## Needs context` that you can answer from the repository or the backend you have,
+finding. An item already answered by a green phase 4 or phase 5 result uses that result; run only what is outside
+that set. Items under `## Needs context` that you can answer from the repository or the backend you have,
 answer; the rest go to the operator only if they are a product question.
 
 - **When a file under `client-app/ui-kit/**` changed, `ui-kit` and `consumers` each get their own
@@ -124,7 +126,7 @@ open and offer to keep working on it, and the PR body's Description says what is
 
 The one rule for re-showing after review fixes. When the fixes changed visible output, re-run
 `vc-operator:visual-check` on the dev server from phase 5 with the route or story, the task in plain words, any
-Figma frame and the worktree path; its findings go through sections 5 and 6 like the others. Ask the operator
+Figma frame and the worktree path (and whether a style line changed, defined under section 2); its findings go through sections 5 and 6 like the others. Ask the operator
 again only if the visible result now differs from what they approved.
 
 ## 8. Simplification pass
@@ -134,7 +136,8 @@ when it keeps behaviour identical and agrees with the repository's rules and the
 never one that adds a new pattern or comments the code against the comments check. If the skill is not available,
 do the pass yourself: read the whole diff as someone who has to maintain it and remove code the change left dead, a
 helper or option with one caller that no one else needs, a duplicate of something that already exists, comments
-that describe history. Then run the full phase 4 checks (SKILL.md) once: this is where phase 6 ends.
+that describe history. Then, only if review or this pass changed code since phase 4's green run, run the full phase 4
+checks (SKILL.md) once; otherwise that run stands. This is where phase 6 ends.
 
 ## A `vc-module-*` change
 
@@ -178,12 +181,14 @@ checks it). It reviews a GitHub pull request, not a local diff, so the order on 
    Fix per section 5 ("Fix"). A breaking change to a public contract (backend.md, phase 3 "Compatibility") is
    never fixed by declaring it: it goes to the operator as the phase 3 product decision, and the compatible form
    is what ships.
-7. **Next rounds.** Between rounds run at most `dotnet test` of the touched test projects, push the fixes
-   (pull-request.md, "Push") and keep the description true (pull-request.md, "Keeping it alive"). Review only the
-   fix commits: one `vc-operator:reviewer` (step 4's brief plus the backend checks those lines call for) and the
+7. **Next rounds.** Between rounds run at most `dotnet test` of the touched test projects. Push between rounds only
+   when `review-pr-virto` must run again (it reads the pull request); otherwise commit and review locally. Review
+   only the fix commits: one `vc-operator:reviewer` (step 4's brief plus the backend checks those lines call for) and the
    refuter. Run `review-pr-virto` again only when the fixes touched a public contract or a migration. Repeat until
    no `high` or `medium` survives; the same cap as section 6 ("Re-check"): after three rounds with one still open,
    the PR stays Draft, the operator hears in one plain sentence what is open, and the Description says it.
-8. **Simplification pass** (section 8), then `dotnet build` and `dotnet test` once, and a push.
-9. **Ready.** When everything above is clean and every check is green, mark the PR ready (`gh pr ready <number>`;
-   a paired PR waits for its partner, backend.md) and continue with pull-request.md, "After it opens".
+8. **Simplification pass** (section 8's pass, without its closing check run), then push. CI green is the gate: no
+   local `dotnet build` and `dotnet test` repeat.
+9. **Ready.** Check the PR description once against all the fix commits (pull-request.md, "Keeping it alive", "After
+   every push"). When everything above is clean and CI is green, mark the PR ready (`gh pr ready <number>`; a paired
+   PR waits for its partner, backend.md) and continue with pull-request.md, "After it opens".
