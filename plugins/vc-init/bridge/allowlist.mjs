@@ -499,7 +499,11 @@ export function parsePins(group, rest = []) {
     const eq = typeof v === "string" ? v.indexOf("=") : -1;
     if (eq < 1) return no(`--inner ${group}: --pin needs key=value`);
     const [key, value] = [v.slice(0, eq), v.slice(eq + 1)];
-    if (!PINS_OF[group].includes(key)) return no(`--inner ${group}: the pin ${JSON.stringify(key)} does not belong to this group (allowed: ${PINS_OF[group].join(", ") || "none"})`);
+    if (!PINS_OF[group].includes(key)) {
+      // A declaration from before vc-init 0.13.0 pinned workflow.run / workflow.export-es and no base.
+      const stale = group === "loadtest-dispatch" && key.startsWith("workflow.") ? " — this declaration is from an older vc-loadtest: run /loadtest-init again, then vc-secrets trust" : "";
+      return no(`--inner ${group}: the pin ${JSON.stringify(key)} does not belong to this group (allowed: ${PINS_OF[group].join(", ") || "none"})${stale}`);
+    }
     if (!PIN_SHAPES[key].test(value)) return no(`--inner ${group}: the pin ${key}=${JSON.stringify(value)} is malformed`);
     if (pins[key] !== null) return no(`--inner ${group}: the pin ${key} is given twice`);
     pins[key] = value;

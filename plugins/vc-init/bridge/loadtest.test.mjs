@@ -142,7 +142,7 @@ test("pins: each loadtest group needs its own, well-formed, and takes no other",
   no("github", ["--pin", "repo=a/b"], /takes no argument/);
   no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=m.yml"], /base=<default branch>/);
   no("loadtest-dispatch", ["--pin", "workflow=m.yml", "--pin", "base=main"], /repo/);
-  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow.run=m.yml", "--pin", "base=main"], /does not belong/);
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow.run=m.yml", "--pin", "base=main"], /does not belong.*run \/loadtest-init again/);
   // The base is the clone's default branch, never a sprint branch.
   no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=m.yml", "--pin", "base=loadtest/sprint-26-20"], /malformed/);
   no("loadtest", ["--pin", "host=169.254.169.254"], /malformed/);

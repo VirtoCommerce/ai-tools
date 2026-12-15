@@ -284,7 +284,7 @@ export const PROFILE_DEFAULTS = {
   test: {},
 
   // loadtest — vc-loadtest's block: the harness repository ({ host, url, name }), the stand (url, admin login, name),
-  // the optional Jira site/project/e-mail for the report, the test-mode baseRef. An OPEN MAP, like `perf`:
+  // the optional Jira site/project/e-mail for the report. An OPEN MAP, like `perf`:
   // `/loadtest-init` writes it through profile-set.mjs `--merge loadtest=<json>`. No security pin lives here
   // (repository, workflow, default branch, stand host): those are args of the vc-secrets task declarations.
   loadtest: {},
