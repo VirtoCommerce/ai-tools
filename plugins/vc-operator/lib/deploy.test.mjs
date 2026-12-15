@@ -1,0 +1,104 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  artifactOf,
+  behind,
+  compareCore,
+  deploysOnPush,
+  pinModule,
+  pinTheme,
+  pinnedModules,
+  requiredModules,
+  storefrontUrl,
+} from "./deploy.mjs";
+
+const P = "https://vc3prerelease.blob.core.windows.net/packages/";
+
+test("artifactOf reads the last build link: theme or module", () => {
+  assert.equal(artifactOf("no link"), null);
+  assert.deepEqual(artifactOf(`old ${P}vc-theme-b2b-vue-2.64.0-pr-1-aa.zip\n### Artifact URL:\n${P}vc-theme-b2b-vue-2.65.0-pr-2783-9327b9be.zip`), {
+    kind: "theme",
+    url: `${P}vc-theme-b2b-vue-2.65.0-pr-2783-9327b9be.zip`,
+    file: "vc-theme-b2b-vue-2.65.0-pr-2783-9327b9be.zip",
+    version: "2.65.0-pr-2783-9327b9be",
+  });
+  const mod = artifactOf(`Artifact URL: ${P}VirtoCommerce.Catalog_3.1056.0-pr-925-f2e5.zip`);
+  assert.equal(mod.kind, "module");
+  assert.equal(mod.id, "VirtoCommerce.Catalog");
+  assert.equal(mod.version, "3.1056.0-pr-925-f2e5");
+});
+
+test("compareCore compares release numbers only", () => {
+  assert.equal(compareCore("3.1056.0-pr-925", "3.1058.0"), -1);
+  assert.equal(compareCore("3.1058.0-pr-1", "3.1058.0"), 0);
+  assert.equal(compareCore("3.1100.0", "3.999.0"), 1);
+  assert.equal(compareCore("x", "3.1.0"), null);
+});
+
+const manifest = (blob, releases) =>
+  `${JSON.stringify(
+    {
+      ManifestVersion: "2.0",
+      Sources: [
+        { Name: "AzureBlob", Container: "packages", ServiceUri: "https://vc3prerelease.blob.core.windows.net", Modules: blob },
+        { Name: "GithubReleases", ModuleSources: [], Modules: releases },
+      ],
+    },
+    null,
+    2,
+  )}\n`;
+
+test("pinModule moves a module to a build and back to a release", () => {
+  const start = manifest([], [{ Id: "VirtoCommerce.Catalog", Version: "3.1058.0" }, { Id: "VirtoCommerce.Store", Version: "3.1020.0" }]);
+  const built = pinModule(start, "VirtoCommerce.Catalog", { file: "VirtoCommerce.Catalog_3.1059.0-pr-9-ab.zip" });
+  assert.equal(built.reformatted, false);
+  const pins = pinnedModules(JSON.parse(built.text));
+  assert.deepEqual(pins.get("VirtoCommerce.Catalog"), { version: "3.1059.0-pr-9-ab", from: "build", blob: "VirtoCommerce.Catalog_3.1059.0-pr-9-ab.zip" });
+  assert.equal(pins.get("VirtoCommerce.Store").version, "3.1020.0");
+
+  const again = pinModule(built.text, "VirtoCommerce.Catalog", { file: "VirtoCommerce.Catalog_3.1059.0-pr-9-cd.zip" });
+  assert.equal(JSON.parse(again.text).Sources[0].Modules.length, 1);
+
+  const back = pinModule(again.text, "VirtoCommerce.Catalog", { version: "3.1058.0" });
+  assert.deepEqual(pinnedModules(JSON.parse(back.text)).get("VirtoCommerce.Catalog"), { version: "3.1058.0", from: "release" });
+  assert.equal(JSON.parse(back.text).Sources[0].Modules.length, 0);
+});
+
+test("pinModule adds an AzureBlob source when the manifest has none, and flags a reformat", () => {
+  const text = JSON.stringify({ Sources: [{ Name: "GithubReleases", Modules: [] }] });
+  const r = pinModule(text, "VirtoCommerce.X", { file: "VirtoCommerce.X_3.1.0-pr-1.zip" });
+  assert.equal(r.reformatted, true);
+  assert.equal(JSON.parse(r.text).Sources[0].Name, "AzureBlob");
+});
+
+test("pinTheme swaps the URL in place", () => {
+  const text = '{\n    "URL": "https://a/x-1.zip"\n}\n';
+  assert.equal(pinTheme(text, "https://b/y-2.zip"), '{\n    "URL": "https://b/y-2.zip"\n}\n');
+});
+
+test("behind lists modules the storefront needs newer than the environment has", () => {
+  const need = requiredModules(
+    JSON.parse(manifest([], [{ Id: "A", Version: "3.10.0" }, { Id: "B", Version: "3.5.0" }])),
+    JSON.parse(manifest([], [{ Id: "A", Version: "3.12.0" }])),
+  );
+  assert.equal(need.get("A"), "3.12.0");
+  const env = pinnedModules(JSON.parse(manifest([], [{ Id: "A", Version: "3.11.0" }, { Id: "B", Version: "3.5.0" }])));
+  assert.deepEqual(behind(need, env), [{ id: "A", need: "3.12.0", have: "3.11.0" }]);
+  assert.deepEqual(behind(need, env, new Map([["A", "3.12.0-pr-1"]])), []);
+  assert.deepEqual(behind(new Map([["C", "1.0.0"]]), env), [{ id: "C", need: "1.0.0", have: null }]);
+});
+
+test("deploysOnPush reads the push trigger's branch globs", () => {
+  const wf = (branches) => `name: x\n\non:\n  workflow_dispatch:\n  push:\n    paths:\n      - 'theme/**'\n${branches}\njobs:\n  a:\n`;
+  assert.equal(deploysOnPush(wf("    branches: \n      - 'vcst-*'"), "vcst-qa"), true);
+  assert.equal(deploysOnPush(wf("    branches: \n      - 'vcst-*'"), "vcptcore-qa1"), false);
+  assert.equal(deploysOnPush(wf("    branches: [vcptcore-qa1, virtostart]"), "virtostart"), true);
+  assert.equal(deploysOnPush(wf(""), "anything"), true);
+  assert.equal(deploysOnPush("on:\n  workflow_dispatch:\n", "vcst-qa"), false);
+  assert.equal(deploysOnPush(null, "vcst-qa"), false);
+});
+
+test("storefrontUrl finds the storefront host", () => {
+  assert.equal(storefrontUrl("a: https://vcst-qa-storefront.govirto.com/ucp/mcp"), "https://vcst-qa-storefront.govirto.com/");
+  assert.equal(storefrontUrl("nothing"), null);
+});

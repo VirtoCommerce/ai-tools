@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Deploying to a test environment — `vc-operator` `0.1.11` — 2026-12-15
+
+### Added
+- **`vc-operator` puts a task's PR builds on a test environment** (`skills/task/deploy.md`, `bin/deploy.mjs`): any vc-deploy-dev environment branch, the storefront and modules in one `<KEY>-<env>-deployment` PR, opened after the operator's yes and merged by the operator on GitHub or by the team; it stops on a module version drop or a storefront that needs newer modules, checks the deploy runs and the storefront's served version, and offers to put the environment back at the end. The guard lets the deploy clone push only deployment branches.
+
 ## review-pr-virto set up by the plugin — `vc-operator` `0.1.10` — 2026-12-15
 
 ### Changed

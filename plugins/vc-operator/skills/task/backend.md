@@ -100,7 +100,7 @@ The operator sees a server-side change only when the module runs.
   browser pane (the back office or the storefront against it, environment.md) and ask the operator, as in SKILL.md
   phase 5.
 - **No local platform** (the usual case, and fine): tell the operator in one plain sentence what the tests proved
-  and that they will see it once the module is deployed to a test environment. The PR says which tests prove it.
+  and that they will see it once the module is on a test environment (deploy.md offers that after the PR opens). The PR says which tests prove it.
 - A change under `StorefrontApp/` is shown through the storefront dev server like any frontend change.
 
 ## 6 and 7 · Review on a Draft pull request, then ready

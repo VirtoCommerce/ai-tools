@@ -98,6 +98,16 @@ const none = { decision: "none" };
 
 // --- git push to a protected branch (Review Focus 1, 5) ---
 
+test("the deploy clone pushes only deployment branches", () => {
+  const { data, env } = fresh();
+  const clone = join(data, "deploy", "vc-deploy-dev");
+  mkdirSync(clone, { recursive: true });
+  assert.deepEqual(run(bash(`git -C ${clone} push -u origin VCST-1-vcst-qa-deployment`), env), allow);
+  assert.deepEqual(run(bash(`git -C ${clone} push origin VCST-1-vcst-qa-deployment-2`), env), allow);
+  assert.deepEqual(run(bash(`git -C ${clone} push origin HEAD:vcst-qa`), env), deny(PUSH("vcst-qa")));
+  assert.deepEqual(run(bash(`cd ${clone} && git push origin vcptcore-qa1`), env), deny(PUSH("vcptcore-qa1")));
+});
+
 test("denies git push origin dev", () => {
   assert.deepEqual(run(bash("git push origin dev")), deny(PUSH("dev")));
   for (const ref of ["master", "main", "support/2.x", "release/3.0"])

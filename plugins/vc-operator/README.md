@@ -109,6 +109,7 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 
 | Path | What it is |
 |---|---|
+| `skills/task/deploy.md`, `bin/deploy.mjs`, `lib/deploy.mjs` | Putting the PR builds on a test environment: a `<KEY>-<env>-deployment` PR into the environment's vc-deploy-dev branch, checked after the merge; never merged by the agent |
 | `skills/setup/` | `/vc-operator:setup`, `doctor.mjs` (the machine check) and `review-skill.mjs` (sets up review-pr-virto for backend tasks) |
 | `skills/task/` | `/vc-operator:task`: intake, environment, review, pull request, agent brief, asking rules |
 | `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |

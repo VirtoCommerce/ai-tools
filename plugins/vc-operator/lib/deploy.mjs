@@ -1,0 +1,132 @@
+// Pure parts of putting a pull request's build on a test environment: VirtoCommerce/vc-deploy-dev keeps one branch
+// per environment, with the storefront theme in theme/artifact.json and the platform's modules in
+// backend/packages.json. Reading GitHub and git live in bin/deploy.mjs.
+
+export const BLOB = "https://vc3prerelease.blob.core.windows.net";
+const ARTIFACT = /https:\/\/vc3prerelease\.blob\.core\.windows\.net\/packages\/([A-Za-z0-9._-]+\.zip)/g;
+
+// The build a pull request's CI published, from its body. A theme zip is `vc-theme-<name>-<version>.zip`; a module
+// zip is `<Id>_<version>.zip`. The last link wins: CI rewrites the body's Artifact URL line, older links may linger.
+export function artifactOf(body) {
+  const files = [...String(body ?? "").matchAll(ARTIFACT)];
+  if (!files.length) return null;
+  const [url, file] = files.at(-1);
+  const theme = file.match(/^vc-theme-[a-z0-9-]+?-(\d+\.\d+\.\d+.*)\.zip$/);
+  if (theme) return { kind: "theme", url, file, version: theme[1] };
+  const mod = file.match(/^([A-Za-z][\w.]*)_(\d+\.\d+\.\d+.*)\.zip$/);
+  if (mod) return { kind: "module", url, file, id: mod[1], version: mod[2] };
+  return null;
+}
+
+const core = (v) => String(v ?? "").match(/^(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number) ?? null;
+
+// -1, 0 or 1 on the release numbers only (3.1024.0-pr-12 equals 3.1024.0); null when either has none.
+export function compareCore(a, b) {
+  const [x, y] = [core(a), core(b)];
+  if (!x || !y) return null;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
+  return 0;
+}
+
+const sources = (m) => (Array.isArray(m?.Sources) ? m.Sources : []);
+const source = (m, name) => sources(m).find((s) => s?.Name === name);
+const blobVersion = (blob, id) => (blob?.startsWith(`${id}_`) ? blob.slice(id.length + 1).replace(/\.zip$/, "") : null);
+const blobId = (blob) => String(blob ?? "").match(/^([A-Za-z][\w.]*)_\d/)?.[1] ?? null;
+
+// Module id → { version, from } as the environment's manifest pins it.
+export function pinnedModules(manifest) {
+  const pins = new Map();
+  for (const m of source(manifest, "GithubReleases")?.Modules ?? []) if (m?.Id) pins.set(m.Id, { version: m.Version, from: "release" });
+  for (const m of source(manifest, "AzureBlob")?.Modules ?? []) {
+    const id = m?.Id ?? blobId(m?.BlobName);
+    if (id) pins.set(id, { version: m.Version ?? blobVersion(m.BlobName, id), from: "build", blob: m.BlobName });
+  }
+  return pins;
+}
+
+// The manifest's text with module `id` pinned to the build `file`, or back to the release `version`. Same 2-space
+// layout the branches use; `reformatted` says the original did not round-trip, so the diff is wider than the pin.
+export function pinModule(text, id, { file, version }) {
+  const manifest = JSON.parse(text);
+  const reformatted = `${JSON.stringify(manifest, null, 2)}\n` !== text.replace(/\r\n/g, "\n").replace(/\n*$/, "\n");
+  const sameModule = (m) => m?.Id === id || blobId(m?.BlobName) === id;
+  let blob = source(manifest, "AzureBlob");
+  const releases = source(manifest, "GithubReleases");
+  if (blob) blob.Modules = (blob.Modules ?? []).filter((m) => !sameModule(m));
+  if (releases) releases.Modules = (releases.Modules ?? []).filter((m) => !sameModule(m));
+  if (file) {
+    if (!blob) {
+      blob = { Name: "AzureBlob", Container: "packages", ServiceUri: BLOB, Modules: [] };
+      manifest.Sources = [blob, ...sources(manifest)];
+    }
+    blob.Modules.push({ BlobName: file });
+  } else {
+    if (!releases) throw new Error("the manifest has no GithubReleases source to pin a release in");
+    releases.Modules.push({ Id: id, Version: version });
+  }
+  return { text: `${JSON.stringify(manifest, null, 2)}\n`, reformatted };
+}
+
+export function themeUrl(text) {
+  return JSON.parse(text)?.URL ?? null;
+}
+
+export function pinTheme(text, url) {
+  const manifest = JSON.parse(text);
+  const before = manifest.URL;
+  if (typeof before !== "string") throw new Error("theme/artifact.json has no URL");
+  // Swap the value in place so the file keeps its layout.
+  const swapped = text.replace(JSON.stringify(before), JSON.stringify(url));
+  return JSON.parse(swapped).URL === url ? swapped : `${JSON.stringify({ ...manifest, URL: url }, null, 2)}\n`;
+}
+
+// Modules the storefront build needs newer than the environment has. `required` maps id → version (the PR's
+// backend-packages.json and dev's, since CI builds the PR merged with dev); `deploying` are modules this same
+// deployment brings.
+export function behind(required, envPins, deploying = new Map()) {
+  const out = [];
+  for (const [id, need] of required) {
+    const have = deploying.get(id) ?? envPins.get(id)?.version;
+    if (!have) out.push({ id, need, have: null });
+    else if (compareCore(have, need) === -1) out.push({ id, need, have });
+  }
+  return out;
+}
+
+// id → version from a storefront's backend-packages.json (the same manifest shape); the higher of several.
+export function requiredModules(...manifests) {
+  const need = new Map();
+  for (const m of manifests) {
+    if (!m) continue;
+    for (const [id, { version }] of pinnedModules(m)) {
+      if (!need.has(id) || compareCore(need.get(id), version) === -1) need.set(id, version);
+    }
+  }
+  return need;
+}
+
+// Whether a deploy workflow runs on a push to `branch`: its `push:` trigger's `branches:` list, with `*` globs.
+// No workflow file, or one without a push trigger, is false.
+export function deploysOnPush(workflow, branch) {
+  if (!workflow) return false;
+  const lines = String(workflow).split(/\r?\n/);
+  const push = lines.findIndex((l) => /^\s{2}push:\s*$/.test(l));
+  if (push < 0) return false;
+  const end = lines.findIndex((l, i) => i > push && /^\s{0,2}\S/.test(l));
+  const section = lines.slice(push + 1, end < 0 ? undefined : end);
+  const at = section.findIndex((l) => /^\s+branches:/.test(l));
+  if (at < 0) return true; // a push trigger with no branch filter
+  const inline = section[at].match(/branches:\s*\[(.*)\]/);
+  const patterns = inline ? inline[1].split(",") : [];
+  if (!inline) for (let j = at + 1; j < section.length && /^\s+-\s/.test(section[j]); j++) patterns.push(section[j].replace(/^\s+-\s/, ""));
+  return patterns
+    .map((p) => p.trim().replace(/^['"]|['"]$/g, ""))
+    .filter(Boolean)
+    .some((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`).test(branch));
+}
+
+// The storefront's address from the environment's infra/environments.yml, when it names one.
+export function storefrontUrl(environmentsYml) {
+  const host = String(environmentsYml ?? "").match(/https:\/\/([a-z0-9-]+-storefront\.[a-z0-9.-]+)/i)?.[1];
+  return host ? `https://${host}/` : null;
+}

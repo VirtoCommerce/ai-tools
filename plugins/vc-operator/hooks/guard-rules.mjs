@@ -363,9 +363,11 @@ function push(args, dir, ctx) {
   if (!del && (specs.length === 0 || (repo && positional.length === 1))) dests.push(CURRENT);
 
   const resolved = dests.map((d) => (d === CURRENT ? (dir === null ? null : ctx.gitBranch(dir)) : d));
+  // The deploy clone (bin/deploy.mjs) pushes only deployment branches: an environment branch redeploys on push.
+  const deployClone = dir !== null && ctx.host.stateDir && within(dir, posix.join(slash(ctx.host.stateDir), "deploy"), ctx.host);
   for (const ref of resolved) {
     if (ref === null) return deny(REASON.push("an unknown current branch"));
-    if (isProtected(ref)) return deny(REASON.push(ref));
+    if (isProtected(ref) || (deployClone && !/-deployment(-\d+)?$/.test(ref))) return deny(REASON.push(ref));
   }
   if (force || plus) return deny(REASON.force);
   if (lease && [...lease.filter(Boolean), ...resolved].some((ref) => !isFlowBranch(ref, ctx.state)))

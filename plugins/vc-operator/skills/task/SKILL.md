@@ -19,7 +19,8 @@ first.
 Files next to this one: [intake.md](intake.md) (phase 1), [environment.md](environment.md) (backend, dev server,
 sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-request.md) (phases 7 and 8),
 [backend.md](backend.md) (phases 2 to 7 on a `vc-module-*` repository), [asking.md](asking.md),
-[knowledge.md](knowledge.md) (domain maps and observed platform behaviour: when and how to look them up).
+[knowledge.md](knowledge.md) (domain maps and observed platform behaviour: when and how to look them up),
+[deploy.md](deploy.md) (putting the pull requests' builds on a test environment).
 
 ## Ground rules
 
@@ -231,5 +232,6 @@ every part's commits and pull request carry the same key.
 ## Finishing
 
 When the operator is done with the task (the PR is merged or closed, or they say so; in parts, every part's PR): ask
-whether to switch back any environment setting you changed (environment.md), stop the dev server you started, and
+whether to switch back any environment setting you changed (environment.md) and to put back a test environment
+the task deployed to (deploy.md, "Putting it back"), stop the dev server you started, and
 tell them in one or two sentences how it ended (merged, closed, what reached the product) and anything left open. Leave the worktree in place while the PR is open: review fixes happen there.

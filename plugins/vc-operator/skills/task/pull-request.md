@@ -240,6 +240,8 @@ Then, one question at a time:
    yes when they said the result is right). Move it on a yes, by the transition that leads to In Review. While it is
    not In Review, ask again after each round of review fixes lands (phase 8). In a split task, first asked once the
    last part's PR is open.
+3. **A test environment.** Once the PR's build is ready, offer to put it on a test environment, per
+   [deploy.md](deploy.md), "When". The operator can also ask for it at any time later.
 
 ## Keeping it alive (phase 8)
 
