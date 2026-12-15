@@ -25,6 +25,8 @@ This repo hosts two things:
      from the OS credential store or Azure Key Vault, so no client config holds a token. `vc-init` depends on it.
    - **[`vc-frontend`](plugins/vc-frontend/)** — for the storefront theme: brings upstream vc-frontend into a
      fork without losing the fork's look, and adds a storefront plugin to a backend module. Independent of the others.
+   - **[`vc-loadtest`](plugins/vc-loadtest/)** (in development) — load testing, built stage by stage; today
+     `/loadtest-init` sets a project up from an empty folder (repository, stand, admin login). Depends on `vc-init` + `vc-secrets`.
 2. **The full `vc-qa` agent crew** (regression, BA analysis, the regression suites, the agent crew) — the source
    `vc-fix` was extracted from. It lives project-scoped under `.claude/` (auto-discovered on any
    clone, no plugin manifest) but is **not marketplace-installable**: not listed in the marketplace,
@@ -82,7 +84,7 @@ Then try:
 
 Full plugin docs: **[`plugins/vc-fix/README.md`](plugins/vc-fix/README.md)** (agent/command/skill
 inventory, self-containment rationale, gate ladder reference). The other plugins install the same way
-(`/plugin install vc-perf@ai-tools`, `/plugin install vc-frontend@ai-tools`);
+(`/plugin install vc-perf@ai-tools`, `/plugin install vc-frontend@ai-tools`, `/plugin install vc-loadtest@ai-tools`);
 `vc-secrets` and `vc-frontend` are described normatively in [`plugins/vc-secrets/README.md`](plugins/vc-secrets/README.md)
 and [`plugins/vc-frontend/README.md`](plugins/vc-frontend/README.md).
 
@@ -239,7 +241,8 @@ ai-tools/
 │   ├── vc-perf/          # performance loop (depends on vc-init + vc-fix)
 │   ├── vc-test/          # testing flow per ticket (preview; depends on vc-init + vc-fix)
 │   ├── vc-secrets/       # secrets launcher
-│   └── vc-frontend/      # theme-fork upstream merges, storefront plugins
+│   ├── vc-frontend/      # theme-fork upstream merges, storefront plugins
+│   └── vc-loadtest/      # load testing, in development (depends on vc-init + vc-secrets)
 ├── .claude/              # PROJECT-SCOPED vc-qa surface (auto-discovered — no plugin manifest)
 │   ├── agents/           #   agents, flat *.md (QA / BA) — no subfolders
 │   ├── skills/           #   skills, each skills/<name>/SKILL.md ([Category] tag in the description)

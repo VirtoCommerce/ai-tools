@@ -1,4 +1,4 @@
-# vc-loadtest — load testing for Virto Commerce (first stage: init)
+# vc-loadtest — load testing for Virto Commerce (in development; first stage: init)
 
 **This file is the plugin's normative description.** Change it in the same commit as the behaviour it describes.
 
@@ -9,11 +9,14 @@ stages, one at a time.
 
 ## Install
 
-Not in the ai-tools catalog yet. Load it from a checkout, together with its dependencies:
+**In development**: listed in the ai-tools catalog as a preview; each stage of the cycle arrives in its own
+release. Install it in the project folder (it pulls vc-init and vc-secrets with it):
 
 ```bash
-claude --plugin-dir <ai-tools>/plugins/vc-loadtest --plugin-dir <ai-tools>/plugins/vc-init --plugin-dir <ai-tools>/plugins/vc-secrets
+claude plugin install vc-loadtest@ai-tools --scope project
 ```
+
+Working on the plugin itself, load it from a checkout instead: `claude --plugin-dir <ai-tools>/plugins/vc-loadtest`.
 
 Depends on **vc-init ≥ 0.12.0** (the short profile, profile-set, the secret declarations, the `$VC_RUN` bridge) and
 **vc-secrets**. Node ≥ 22, built-ins only — nothing to install.
