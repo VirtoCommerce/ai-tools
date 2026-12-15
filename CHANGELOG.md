@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Observed behaviour in the operator flow — `vc-operator` `0.1.2` — 2026-12-15
+
+### Added
+- **`vc-operator` reads `vc-knowledge`:** the task flow looks up how the pages and calls a task touches were seen to behave (`bin/kb.mjs`, read only, no token) before the playback and the plan, and hands what it relied on to the visual check and the reviewers; a PostToolUse hook reminds it while code changes and the task notes have no `KB:` line.
+
 ## `vc-operator` in the marketplace, as a preview — catalog `0.16.0`, `vc-operator` `0.1.1` — 2026-12-14
 
 ### Added

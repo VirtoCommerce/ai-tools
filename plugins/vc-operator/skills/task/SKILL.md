@@ -16,7 +16,8 @@ language, no code, paths, commands or git words, one question at a time with you
 
 Files next to this one: [intake.md](intake.md) (phase 1), [environment.md](environment.md) (backend, dev server,
 sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-request.md) (phases 7 and 8),
-[backend.md](backend.md) (phases 2 to 7 on a `vc-module-*` repository), [asking.md](asking.md).
+[backend.md](backend.md) (phases 2 to 7 on a `vc-module-*` repository), [asking.md](asking.md),
+[knowledge.md](knowledge.md) (observed platform behaviour: when and how to look it up).
 
 ## Ground rules
 
@@ -38,8 +39,8 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   never ends). Every `yarn` command in a task worktree carries the `TRUST_STORES=none` prefix from the first call;
   environment.md, "Certificates", owns why.
 - **Task notes.** Keep `<worktree>/.claude/tmp/task-notes.md` (ignored by git): ticket key, repository, branch,
-  whether the branch is on origin yet, backend address, dev server port, environment settings you changed, the operator's product answers and the
-  stage you are on; for a task in parts, the parts too ("A task in parts"). Update it as they change; read it first
+  whether the branch is on origin yet, backend address, dev server port, environment settings you changed, the operator's product answers, the `KB:` line
+  ([knowledge.md](knowledge.md)) and the stage you are on; for a task in parts, the parts too ("A task in parts"). Update it as they change; read it first
   when a task resumes.
 
 ## The phases
@@ -69,6 +70,8 @@ resumes there instead (intake.md, "Resuming").
 
 ### 2 · Understand
 
+- First look up the observed behaviour of the pages and operations the task names ([knowledge.md](knowledge.md),
+  "When") and write the `KB:` line.
 - Play the task back in two or three plain sentences: what changes for the shopper or the store operator.
 - Ask only the product questions the task leaves open and that change the result: empty states, errors, mobile,
   B2B roles and permissions, languages, which pages. One at a time, each with your recommended answer.
@@ -114,7 +117,8 @@ resumes there instead (intake.md, "Resuming").
    same thing and do it that way; when it has no precedent, look in other VirtoCommerce repositories (the search
    commands are in backend.md, "Find the precedent", with `--language vue` or `--language typescript` for
    vc-frontend, never `"C#"`). The plan names it: "done the way <component or module> does
-   it", and the task notes keep it.
+   it", and the task notes keep it. Look up the observed behaviour of what the change touches beyond the ticket
+   ([knowledge.md](knowledge.md)).
 5. **Kit components (`client-app/ui-kit/**`) only when unavoidable.** Change one only when the task cannot be done
    in app code with what the kit already offers (props, slots, modifiers, tokens); wrapping, composing or
    configuring it from the app comes first. The plan names why the kit itself has to change ("it was easier" is not
@@ -164,7 +168,7 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
 
 - For a visible change, start `vc-operator:visual-check` first, with the route (or story), the task in plain words,
   any Figma frame, the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
-  what the page showed at `origin/dev`). It sweeps another preset, dark mode and every design only when a style line
+  what the page showed at `origin/dev`) and the observed behaviour of the page from the `KB:` line that must stay as it is. It sweeps another preset, dark mode and every design only when a style line
   changed (review.md, "Choose the lenses"); a text-only change is checked on desktop and at 375px. Fix what it finds.
 - Then open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is
   open) once, say in one line what to look at, and ask: does it look right? "Yes" moves on; "change this" goes back

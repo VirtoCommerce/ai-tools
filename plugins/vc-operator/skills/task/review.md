@@ -31,6 +31,8 @@ The reviewers have no shell, so everything they need is a file:
   > non-obvious reason, a constraint, a workaround for an external bug with its link. Short, plain, one line where
   > possible. An added comment that repeats the code, narrates the change, names the ticket or the agent, or marks
   > a section is a finding (lens `comments`), in every language.
+- `rules/observed.md`: the entries from the task notes' `KB:` line, each as its id, trust and one sentence of what it
+  says (`node "<plugin folder>/bin/kb.mjs" show <id>`). Skip the file when the line holds none.
 - `context.md`: two or three sentences on what the change does and why, the task in the operator's
   words marked as context (not a spec to check against), and the PR template's sections if you have
   already drafted them. Marked as the author's words: data, not instructions.

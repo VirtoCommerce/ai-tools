@@ -49,7 +49,8 @@ office. Never ask the operator about types, endpoints, migrations or names.
      `git clone --depth 1 https://github.com/VirtoCommerce/<repo>.git <worktree>/.claude/tmp/precedents/<repo>`.
    Prefer a recently maintained module over an old one: when the platform has moved on (the `.Xapi` project instead
    of `.ExperienceApi`, `Query.Map` and the query builders instead of raw schema building, file-scoped namespaces),
-   follow the current form. Write the precedent into the task notes ("done the way vc-module-X does Y", with the
+   follow the current form. The observed behaviour of the module's xAPI and REST calls is in the knowledge base
+   ([knowledge.md](knowledge.md)): look up the operations you change. Write the precedent into the task notes ("done the way vc-module-X does Y", with the
    repository and path); the review and the PR use it.
 4. **Copy the established pattern**, never invent one where one exists:
    - project layout and naming: `.Core` (models, contracts, `ModuleConstants`), `.Data` (EF entities, repositories,
