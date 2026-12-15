@@ -1,25 +1,34 @@
 #!/usr/bin/env node
 // scripts/init.mjs — /loadtest-init, the technical part. Run from the project folder (an empty one is fine).
 //
-//   node init.mjs --repo-url <url> --stand-url <url> --admin-login <login>
+//   node init.mjs --repo-url <url> --stand-url <url> --admin-login <login> [--run-workflow <f.yml> --export-workflow <f.yml>]
 //
-// - the code host is read from the repository URL by vc-init (GitHub or Azure Repos; anything else is refused);
-// - no project-profile.json yet ⇒ vc-init writes a SHORT one for vc-loadtest (skills/project-init/profile-minimal.mjs:
-//   the code host, its token axis, onboarding.complete false); an existing profile is left as it is;
-// - vc-loadtest's settings go to the profile's `loadtest` block through vc-init's profile-set.mjs (vc-init is the
-//   only writer of the profile);
-// - the token for that host is declared in vc-secrets (vc-init write-secrets-decl.mjs --from-profile); the operator
-//   stores it in a terminal with the command this prints. Before that, `vc-secrets has` (≥ 0.4.0) is asked whether
-//   this project already holds it: a folder not trusted yet gets only `vc-secrets trust` ("needs-trust", and the
-//   command runs init again after it); a stored token gets one question, keep it or overwrite it ("token-present").
-//   No password or token passes through here: `has` answers yes/no and never reads the value.
+// One command, re-run after every operator step: each run goes as far as it can and stops at the first step that
+// needs the operator, so a re-run picks up where the last one stopped. No password or token passes through here —
+// the operator stores them in a terminal; `vc-secrets has` (≥ 0.4.0) only says whether one is stored.
 //
-// Prints one JSON report and exits 0; 2 = cannot go on — relay and stop (a dependency missing or too old: vc-init,
-// its bridge, vc-secrets; an unreadable or newer profile; a session-login axis; a vc-init write that failed);
-// 3 = an answer is refused (a bad repository URL, stand URL or login) — ask it again. Node built-ins only.
+//   1. settings: the code host is read from the repository URL by vc-init (GitHub or Azure Repos); no
+//      project-profile.json yet ⇒ vc-init writes a SHORT one; vc-loadtest's block goes through vc-init's
+//      profile-set.mjs (vc-init is the only writer of the profile); the code token is declared in vc-secrets;
+//   2. trust + the code token (needs-trust, needs-secrets) — the clone needs the token;
+//   3. the clone: the harness repository's default branch into this folder through the bridge (git-gh / git-ado);
+//      an empty repository or one without a harness stops here (generating a harness is not built yet), and so does
+//      Azure Repos (running the load on Azure Pipelines is not built yet);
+//   4. from the clone: the two workflows (run, export-es — asked only when the clone does not tell), the stand name
+//      (model.json environment.name), the stand host; vc-init declares vc-loadtest's tasks with those pins
+//      (write-secrets-decl --loadtest, vc-init ≥ 0.13.0) → trust again (needs-trust);
+//   5. the stand's passwords (loadtest-admin-password, loadtest-account-password) (needs-secrets);
+//   6. the check: what is still missing for the later commands — reported, never written (ready / incomplete).
+//
+// Every report carries `secrets`: each secret init needs, its purpose and whether it is stored; the command asks once
+// per stored secret whether to keep it or overwrite it (`setCommands`).
+//
+// Exit 0 with a report; 1 = stopped on what the repository holds (no harness, Azure Repos); 2 = cannot go on —
+// relay and stop (a dependency missing or too old, an unreadable profile, a session-login axis, a failed write);
+// 3 = an answer is refused (a bad repository URL, stand URL, login or workflow) — ask it again. Node built-ins only.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 class Stop extends Error {
   constructor(message, code = 3) {
@@ -93,7 +102,16 @@ function where(bridge) {
   return w;
 }
 
-const TOO_OLD = "this vc-init does not know vc-loadtest yet — update vc-init (≥ 0.12.0) and restart Claude Code";
+const TOO_OLD = "this vc-init does not know vc-loadtest yet — update vc-init (≥ 0.13.0) and restart Claude Code";
+
+/** Where the harness keeps its settings, relative to the clone's root. */
+const MODEL = join("K6_Platform", "load-tests", "model.json");
+
+/** The stand's two passwords: what each is for (shown to the operator) — the stand task binds both (vc-init). */
+const STAND_SECRETS = Object.freeze([
+  { name: "loadtest-admin-password", purpose: "the stand admin's password (the admin login above)" },
+  { name: "loadtest-account-password", purpose: "the password of the load accounts in model.json (the pool k6 signs in with)" },
+]);
 
 /**
  * Stop before anything is written when the vc-secrets the shim runs has no `has` (older than 0.4.0): the stored-token
@@ -139,6 +157,104 @@ function vcInit(vcInitRoot, name, args) {
   return { code: r.status ?? 1, out, text: (r.stderr || r.stdout || "").trim() };
 }
 
+/** A bridge tool in the project folder (the token stays in the bridge): exit code and output. */
+function vcRun(bridge, args, timeout = 120_000) {
+  const r = spawnSync(process.execPath, [bridge, ...args], { cwd: root, encoding: "utf8", timeout });
+  return { code: r.status ?? 1, stdout: r.stdout || "", text: (r.stderr || r.stdout || "").trim().split("\n").pop() || (r.error ? r.error.message : "") };
+}
+
+/** git in the folder, without a token (local operations only). */
+function git(args) {
+  const r = spawnSync("git", ["-C", root, ...args], { encoding: "utf8" });
+  if (r.status !== 0) throw new Stop(`git ${args[0]} failed: ${(r.stderr || r.stdout).trim().split("\n").pop()}`, 2);
+  return r.stdout.trim();
+}
+
+/**
+ * The stand host pin: the hostname of an https stand; `localhost:<port>` / `127.0.0.1:<port>` for a local copy.
+ * standOrigin has already refused anything else. Pure.
+ */
+export function standPin(origin) {
+  const u = new URL(origin);
+  return (u.hostname === "localhost" || u.hostname === "127.0.0.1") ? `${u.hostname}:${u.port}` : u.hostname.toLowerCase();
+}
+
+/** The run workflow (inputs profile + runId, run-name "loadtest …") and the ES export one (run-name "es-export …"). */
+export function proposeWorkflows(dir) {
+  const wf = join(dir, ".github", "workflows");
+  const files = existsSync(wf) ? readdirSync(wf).filter((f) => /\.ya?ml$/.test(f)).sort() : [];
+  const text = (f) => readFileSync(join(wf, f), "utf8");
+  return {
+    run: files.filter((f) => /^\s+profile:/m.test(text(f)) && /^\s+runId:/m.test(text(f)) && /run-name:\s*loadtest /.test(text(f))),
+    "export-es": files.filter((f) => /run-name:\s*es-export /.test(text(f))),
+    all: files,
+  };
+}
+
+/**
+ * Bring the harness repository into this folder through the bridge (the token stays in the bridge). The folder already
+ * holds .claude/ and project-profile.json, so it is `git init` + fetch + checkout of the default branch, not `git
+ * clone`; the ignore lines vc-init put in a local .gitignore move to .git/info/exclude (vc-init ≥ 0.13.0 reads them
+ * there), so no tracked file of the harness is changed. Returns the branch, or null for a repository with none.
+ */
+function clone(bridge, repo) {
+  const tool = repo.host === "azure-repos" ? "git-ado" : "git-gh";
+  const ls = vcRun(bridge, [tool, "ls-remote", "--symref", repo.url, "HEAD"]);
+  if (ls.code !== 0) throw new Stop(`cannot read ${repo.url} through the bridge (${tool}): ${ls.text} — check the token's access to the repository`, 2);
+  const branch = /^ref:\s+refs\/heads\/(\S+)\s+HEAD/m.exec(ls.stdout)?.[1] || null;
+  if (!branch) return null;
+  git(["init", "-q"]);
+  const ignore = join(root, ".gitignore");
+  const lines = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
+  const excl = join(root, ".git", "info", "exclude");
+  mkdirSync(dirname(excl), { recursive: true });
+  writeFileSync(excl, `${existsSync(excl) ? readFileSync(excl, "utf8") : ""}\n# vc-loadtest (local, untracked)\n.vc-loadtest/\n${lines}`);
+  if (existsSync(ignore)) unlinkSync(ignore);
+  git(["remote", "add", "origin", repo.url]);
+  const fetch = vcRun(bridge, [tool, "-C", root, "fetch", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], 1_800_000);
+  if (fetch.code !== 0) throw new Stop(`fetch of ${branch} failed: ${fetch.text}`, 2);
+  git(["checkout", "-q", "-b", branch, "--track", `origin/${branch}`]);
+  git(["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
+  return branch;
+}
+
+/** The secrets init needs, with whether each is stored — `has`, never the value. */
+function secretStates(shim, list) {
+  return list.map(({ name, purpose }) => ({ name, purpose, ...tokenStored(shim, name) }));
+}
+
+/** What the later commands still miss in model.json and on GitHub: reported, never written. */
+function check(bridge, repo, model, workflows) {
+  const ok = [];
+  const problems = [];
+  const sprint = model.sprint;
+  const th = sprint ? model.thresholds?.[sprint] : null;
+  if (!sprint) problems.push("model.json has no `sprint` — the harness names the current sprint there");
+  else if (!th || JSON.stringify(th).includes("null")) problems.push(`model.json thresholds for ${sprint} are not derived yet — sprint runs refuse to start until a person derives and approves them`);
+  else ok.push(`model.json: thresholds for ${sprint}`);
+  if (!model.cleanup?.allow) problems.push("model.json cleanup.allow is not written — every order cleanup will be asked in chat; a person writes it");
+  if (model.stand?.stockFloor === undefined) problems.push("model.json stand.stockFloor is not set — /loadtest-data stops with STOCK_FLOOR_NOT_SET until a person sets it");
+  if (repo.host !== "github") return { ok, problems };
+  const perm = vcRun(bridge, ["gh", "api", `repos/${repo.name}`, "--jq", ".permissions.push"]);
+  if (perm.code === 0 && perm.stdout.trim() === "true") ok.push(`the GitHub token can push to ${repo.name} (the sprint branches)`);
+  else problems.push(`the GitHub token cannot push to ${repo.name}${perm.code !== 0 ? ` (${perm.text})` : ""} — the sprint cycle pushes loadtest/sprint-NN-NN`);
+  for (const [role, file] of Object.entries(workflows)) {
+    const st = vcRun(bridge, ["gh", "api", `repos/${repo.name}/actions/workflows/${file}`, "--jq", ".state"]);
+    if (st.code === 0 && st.stdout.trim() === "active") ok.push(`workflow ${file} (${role}) is active on GitHub`);
+    else problems.push(`workflow ${file} (${role}) is not readable or not active on GitHub${st.code !== 0 ? ` (${st.text})` : ` (${st.stdout.trim()})`} — the token needs Actions access`);
+  }
+  const rules = vcRun(bridge, ["gh", "api", `repos/${repo.name}/rules/branches/main`]);
+  let types = [];
+  try {
+    types = rules.code === 0 ? JSON.parse(rules.stdout || "[]").map((r) => r.type) : [];
+  } catch {
+    types = [];
+  }
+  if (types.includes("pull_request") && types.includes("non_fast_forward")) ok.push("main changes only through a pull request, no force-push");
+  else problems.push("main has no ruleset yet (pull request required, no force-push) — a person imports .github/rulesets/main.json");
+  return { ok, problems };
+}
+
 function main() {
   const f = parseFlags(process.argv.slice(2));
   for (const k of ["repo-url", "stand-url", "admin-login"]) if (!f[k]) throw new Stop(`--${k} is required`);
@@ -146,13 +262,17 @@ function main() {
   if (!stand) throw new Stop("the stand URL must be https://<host> (a DNS name, no port, no path), or http://localhost:<port> for a local copy of a stand");
   const adminLogin = validLogin(f["admin-login"]);
   if (!adminLogin) throw new Stop("the admin login must be a user name or an e-mail, without spaces or quotes");
+  for (const k of ["run-workflow", "export-workflow"]) {
+    if (f[k] !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.ya?ml$/.test(f[k])) throw new Stop(`--${k} must be a workflow file name (*.yml)`);
+  }
 
   const bridge = bridgePath();
   const w = where(bridge);
   requireHas(w.vcSecrets);
+  const decl = join(w.vcInit, "skills", "project-init", "write-secrets-decl.mjs");
+  if (!existsSync(join(w.vcInit, "skills", "project-init", "profile-minimal.mjs")) || !existsSync(decl) || !readFileSync(decl, "utf8").includes("--loadtest")) throw new Stop(TOO_OLD, 2);
 
-  // 1. The repository → the code host, and the short profile when there is none (vc-init decides both).
-  if (!existsSync(join(w.vcInit, "skills", "project-init", "profile-minimal.mjs"))) throw new Stop(TOO_OLD, 2);
+  // 1. Settings: the code host and the short profile (vc-init decides both), vc-loadtest's block, the code token.
   const min = vcInit(w.vcInit, "profile-minimal.mjs", ["--for", "loadtest", "--repo-url", f["repo-url"]]);
   if (min.code !== 0 || !min.out?.repo) {
     if (min.out?.status === "refused" && /--for/.test(min.out.error || "")) throw new Stop(TOO_OLD, 2);
@@ -162,64 +282,118 @@ function main() {
   }
   const repo = min.out.repo;
   const created = min.out.status === "created";
-
   // An existing profile may say this host's token is a session login (gh-cli / az-login), not a stored PAT:
   // vc-loadtest needs a PAT, and changing the profile's auth is /project-init's.
   const axis = repo.host === "github" ? "github" : "ado";
   if (!created && min.out.auth && min.out.auth.mode !== "pat") {
     throw new Stop(`project-profile.json records ${axis === "github" ? "GitHub" : "Azure DevOps"} access as "${min.out.auth.mode || "not used"}", not a stored token — run /project-init and choose a PAT for it, then /loadtest-init again`, 2);
   }
+  const setBlock = (block) => {
+    const set = vcInit(w.vcInit, "profile-set.mjs", ["--merge", `loadtest=${JSON.stringify(block)}`]);
+    if (set.code !== 0) throw new Stop(`vc-init did not write the settings: ${set.out?.error || set.text}`, 2);
+  };
+  setBlock({ repo, stand: { url: stand, adminLogin } });
+  // vc-loadtest needs no GitHub MCP server, but a project onboarded by /project-init may declare one: keep that entry
+  // exactly as it is ("none" would delete it). No --loadtest here: tasks declared by an earlier run are kept.
+  const declare = (extra = []) => {
+    const d = vcInit(w.vcInit, "write-secrets-decl.mjs", ["--from-profile", "--github-mcp", githubMcpArg(), "--shim", bridge, ...extra]);
+    if (d.code !== 0 || !d.out) throw new Stop(`vc-init did not write the vc-secrets declarations: ${d.text}`, 2);
+    return d.out;
+  };
+  let declared = declare();
 
-  // 2. vc-loadtest's block, through vc-init's profile-set (the only writer). The values are checked above, so a
-  //    refusal here is never an answer to ask again.
-  const block = { repo, stand: { url: stand, adminLogin } };
-  const set = vcInit(w.vcInit, "profile-set.mjs", ["--merge", `loadtest=${JSON.stringify(block)}`]);
-  if (set.code !== 0) throw new Stop(`vc-init did not write the settings: ${set.out?.error || set.text}`, 2);
-
-  // 3. The token's declaration for that host — the bridge this session runs with is the one the task starts.
-  //    vc-loadtest needs no GitHub MCP server, but a project onboarded by /project-init may declare one: keep that
-  //    entry exactly as it is ("none" would delete it and break the project's .mcp.json server).
-  const decl = vcInit(w.vcInit, "write-secrets-decl.mjs", ["--from-profile", "--github-mcp", githubMcpArg(), "--shim", bridge]);
-  if (decl.code !== 0 || !decl.out) throw new Stop(`vc-init did not declare the token: ${decl.text}`, 2);
-
-  const secret = axis === "github" ? "github-pat" : "ado-pat";
-  const scope = axis === "github"
-    ? "a GitHub token with read and write access to the repository's code and Actions workflows"
-    : "an Azure DevOps PAT with Code: Read & write on that repository";
   const shim = w.vcSecrets;
-  // 4. Is that token already stored for THIS project? Three outcomes, in the order the operator meets them:
-  //    - not trusted yet (`has` reason "untrusted"): `has` cannot look, and `set` would refuse too — so the only
-  //      step is `vc-secrets trust`; the command runs init again after it, and only then asks about the token;
-  //    - stored (true): the command asks once whether to keep it (operatorSteps) or overwrite it (replaceSteps);
-  //    - not stored (false), or "unknown" for another reason (a store that did not answer, a trust file that cannot
-  //      be read): the `set` command, with no question.
-  //    trustNeeded (a launchable in the declaration changed) still adds `trust` ahead of `set` where it applies.
-  const { stored, reason, why } = tokenStored(shim, secret);
+  const codeSecret = {
+    name: axis === "github" ? "github-pat" : "ado-pat",
+    purpose: axis === "github"
+      ? "a GitHub token with read and write access to the repository's code and Actions workflows"
+      : "an Azure DevOps PAT with Code: Read & write on that repository",
+  };
   const trustStep = `cd "${root}" && node "${shim}" trust`;
-  const setStep = `cd "${root}" && node "${shim}" set ${secret}`;
-  const trustSteps = decl.out.trustNeeded ? [trustStep] : [];
-  const needsTrust = stored === "unknown" && reason === "untrusted";
-  // A trust file vc-secrets cannot read, or a `has` refusal with no JSON line: `set` would refuse for the same
-  // reason, so printing it helps nobody — stop with vc-secrets' own words. ("store" and "keyvault" go on to `set`:
-  // a cold gpg agent is the usual "store", and `set` asks for the passphrase itself.)
-  if (stored === "unknown" && (reason === "trust-unreadable" || reason === null)) {
-    throw new Stop(`vc-secrets could not say whether ${secret} is stored: ${why || "no answer"}`, 2);
-  }
-  emit({
-    status: needsTrust ? "needs-trust" : (stored === true ? "token-present" : "ready-for-token"),
+  const setCommand = (name) => `cd "${root}" && node "${shim}" set ${name}`;
+  const base = {
     repo: { host: repo.host === "github" ? "GitHub" : "Azure Repos", url: repo.url },
     stand: { url: stand, adminLogin },
     profile: created
       ? "project-profile.json written: a short profile for vc-loadtest (other plugins ask for /project-init)"
       : "project-profile.json existed: only its loadtest block changed",
-    declarations: decl.out.path,
+    declarations: declared.path,
     bridge,
-    // reason / why: vc-secrets' own reason for "unknown" — a closed code and its one-line detail (names and paths,
-    // never a value).
-    token: { secret, scope, stored, ...(reason ? { reason } : {}), ...(why ? { why } : {}) },
-    // token-present: what is left when the stored token is kept (possibly nothing); replaceSteps overwrite it.
-    operatorSteps: needsTrust ? [trustStep] : (stored === true ? trustSteps : [...trustSteps, setStep]),
-    ...(stored === true ? { replaceSteps: [...trustSteps, setStep] } : {}),
+  };
+  // `secrets`: each with stored true | false | "unknown" (+ vc-secrets' reason); setCommands: how to (over)write one.
+  const report = (status, extra, code = 0) => emit({ status, ...base, ...extra }, code);
+  const needs = (secrets, steps, extra = {}) => report(steps.length === 1 && steps[0] === trustStep ? "needs-trust" : "needs-secrets", {
+    secrets: secrets.map(({ name, purpose, stored, reason, why }) => ({ name, purpose, stored, ...(reason ? { reason } : {}), ...(why ? { why } : {}) })),
+    setCommands: Object.fromEntries(secrets.map((s) => [s.name, setCommand(s.name)])),
+    operatorSteps: steps,
+    ...extra,
+  });
+  // A secret vc-secrets could not answer for (a trust file it cannot read, a refusal): `set` would refuse for the
+  // same reason, so printing it helps nobody — stop with vc-secrets' own words. "store" and "keyvault" go on to `set`.
+  const unreadable = (s) => s.stored === "unknown" && (s.reason === "trust-unreadable" || s.reason === null);
+
+  // 2. trust, then the code token — the clone needs it.
+  const [code] = secretStates(shim, [codeSecret]);
+  if (code.stored === "unknown" && code.reason === "untrusted") return needs([code], [trustStep]);
+  if (unreadable(code)) throw new Stop(`vc-secrets could not say whether ${code.name} is stored: ${code.why || "no answer"}`, 2);
+  if (code.stored !== true) return needs([code], [...(declared.trustNeeded ? [trustStep] : []), setCommand(code.name)]);
+
+  // 3. The clone (once): the folder becomes the harness's working copy.
+  if (!existsSync(join(root, ".git"))) {
+    const branch = clone(bridge, repo);
+    if (!branch) return report("no-harness", { secrets: [code], message: "the repository has no branches: there is no harness to set up yet. Generating a harness for a client is a separate part, not built yet" }, 1);
+  } else {
+    const origin = spawnSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" }).stdout.trim();
+    if (origin.replace(/\.git$/, "").toLowerCase() !== repo.url.replace(/\.git$/, "").toLowerCase()) {
+      throw new Stop(`this folder is already a git checkout of ${origin || "another repository"}, not ${repo.url} — run /loadtest-init in an empty folder`, 2);
+    }
+  }
+  if (!existsSync(join(root, MODEL))) return report("no-harness", { secrets: [code], message: `the repository holds no harness yet (no ${MODEL.replace(/\\/g, "/")}). Generating a harness for a client is a separate part, not built yet` }, 1);
+  if (repo.host !== "github") return report("stopped", { secrets: [code], error: "Azure Repos: the harness is cloned, but running the load on Azure Pipelines is not built yet" }, 1);
+
+  // 4. From the clone: the two workflows, the stand name, the host → vc-loadtest's tasks with their pins.
+  let model;
+  try {
+    model = JSON.parse(readFileSync(join(root, MODEL), "utf8"));
+  } catch (e) {
+    throw new Stop(`${MODEL} is not valid JSON (${e.message}) — fix it in the harness repository`, 2);
+  }
+  const found = proposeWorkflows(root);
+  const pick = (role, flag) => (f[flag] ? (found.all.includes(f[flag]) ? f[flag] : null) : (found[role].length === 1 ? found[role][0] : null));
+  const workflows = { run: pick("run", "run-workflow"), "export-es": pick("export-es", "export-workflow") };
+  const missingWf = Object.entries(workflows).filter(([, v]) => !v).map(([k]) => k);
+  if (missingWf.length) {
+    return report("needs-workflows", {
+      roles: missingWf,
+      candidates: Object.fromEntries(missingWf.map((r) => [r, found[r].length ? found[r] : found.all])),
+      message: "the clone does not tell which workflow file runs the load (run) and which exports the results (export-es) — ask the operator, then re-run with --run-workflow / --export-workflow",
+    }, 3);
+  }
+  const standName = typeof model.environment?.name === "string" && model.environment.name ? model.environment.name : null;
+  if (standName) setBlock({ stand: { name: standName } });
+  declared = declare(["--loadtest", JSON.stringify({ repo: repo.name, workflows, host: standPin(stand) })]);
+  if (declared.trustNeeded) return needs([code], [trustStep], { pins: { repo: repo.name, workflows, host: standPin(stand) } });
+
+  // 5. The stand's passwords.
+  const passwords = secretStates(shim, STAND_SECRETS);
+  const bad = passwords.find(unreadable);
+  if (bad) throw new Stop(`vc-secrets could not say whether ${bad.name} is stored: ${bad.why || "no answer"}`, 2);
+  if (passwords.some((s) => s.stored === "unknown" && s.reason === "untrusted")) return needs([code, ...passwords], [trustStep]);
+  const missing = passwords.filter((s) => s.stored !== true);
+  if (missing.length) return needs([code, ...passwords], missing.map((s) => setCommand(s.name)));
+
+  // 6. The check.
+  const { ok, problems } = check(bridge, repo, model, workflows);
+  const secrets = [code, ...passwords].map(({ name, purpose, stored }) => ({ name, purpose, stored }));
+  return report(problems.length ? "incomplete" : "ready", {
+    secrets,
+    setCommands: Object.fromEntries(secrets.map((s) => [s.name, setCommand(s.name)])),
+    pins: { repo: repo.name, workflows, host: standPin(stand) },
+    standName,
+    operatorSteps: [],
+    ok,
+    problems,
+    restart: "restart Claude Code once, so its sessions see the bridge and the declarations",
   });
 }
 
