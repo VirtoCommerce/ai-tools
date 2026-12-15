@@ -60,7 +60,10 @@ Behaviour seen on a PR build but not on the release is marked as such and is not
 - The local clone of `vc-docs` (SKILL step 1): the pages, `.nav.yml`, `mkdocs.yml`.
 - Its `CLAUDE.md` / `README.md` at the repo root — the site's own rules (link form, front matter,
   admonitions) beat [`style.md`](style.md) where they differ.
-- `git log` of the pages in scope: who edited them last and how — copy the nearest precedent.
+- The history of the pages in scope: who edited them last and how — copy the nearest precedent. The
+  clone is `--depth 1`, so its `git log` shows one commit for every file; read the history from GitHub
+  instead: `node "$VC_RUN" gh api "repos/VirtoCommerce/vc-docs/commits?path=<page>&per_page=5"`, then
+  the commit itself (`…/commits/<sha>`) for its diff.
 
 ## The bundle file
 

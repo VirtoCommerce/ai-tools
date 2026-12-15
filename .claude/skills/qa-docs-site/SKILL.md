@@ -28,7 +28,7 @@ an **Observer** — so it carries both `kb` steps ([`authoring-standard.md`](../
 | Form | Does |
 |---|---|
 | `<TICKET>` | the whole flow: PRs into `main` and every affected `release/stableNN` |
-| `--dry-run` | steps 1–6 and the diff, written to the work folder; no branch, no PR |
+| `--dry-run` | steps 1–7: each target branch prepared locally, its diff written to the work folder; nothing pushed, no PR |
 | `--no-stable` | `main` only |
 
 ## Steps
@@ -40,14 +40,19 @@ an **Observer** — so it carries both `kb` steps ([`authoring-standard.md`](../
    - GitHub goes through vc-secrets, so no token is ever on a command line, in a URL, a remote or a log
      (VCST-6402; what the bridge admits: `plugins/vc-init/bridge/allowlist.mjs`): reads
      `node "$VC_RUN" gh api <path>` (GET only), pushes `node "$VC_RUN" git-gh push …`, PRs
-     `node "$VC_RUN" gh pr create|edit …`. No `$VC_RUN` ⇒ `gh` with its own login. Check push rights
+     `node "$VC_RUN" gh pr create|edit …`. No `$VC_RUN` ⇒ `gh` with its own login. **Every `$VC_RUN`
+     call runs from the project root**, never from `{WORK}`: the bridge finds the vc-secrets
+     declarations from its current folder, and from a scratchpad or a run folder outside the repo it
+     finds none and runs plain `git`/`gh` without the token. So git goes as
+     `node "$VC_RUN" git-gh -C {WORK}/vc-docs fetch|push …` and gh with `--repo VirtoCommerce/vc-docs`. Check push rights
      (`node "$VC_RUN" gh api repos/VirtoCommerce/vc-docs --jq .permissions.push`); `false` ⇒ the run
      ends at the `--dry-run` output, and says so. A refused write (401/403) is never retried with
      another token: stop and hand over the `--dry-run` output.
    - The site's working copy `{WORK}/vc-docs`: `git clone --depth 1 --filter=blob:none -c core.longpaths=true
      https://github.com/VirtoCommerce/vc-docs.git` (public, no token) — the GraphQL reference has paths
-     longer than Windows' default limit. Already there (a re-run) ⇒ `git fetch --depth 1 origin main`
-     and `git reset --hard FETCH_HEAD` in it, never a second clone.
+     longer than Windows' default limit. Already there (a re-run) ⇒ in it, `git fetch --depth 1 origin main`,
+     `git switch --detach` (so the reset moves no branch an earlier run left) and
+     `git reset --hard FETCH_HEAD` — never a second clone. Steps 2–6 work on that detached `main` tip.
 
 2. **Gather the ticket bundle** — every source in [`gather.md`](gather.md), written to
    `{WORK}/bundle.md`: each fact with its source (ticket field, comment id, PR file:line, release tag,
@@ -87,15 +92,17 @@ an **Observer** — so it carries both `kb` steps ([`authoring-standard.md`](../
    reuse bar, otherwise capture on a stand (seed data if needed), then mask, crop and add numbered
    markers that match the step numbers.
 
-7. **Branches** — [`branches-and-prs.md`](branches-and-prs.md): `main` takes every change; each
-   `release/stableNN` whose line received the change by a hotfix takes **only what that hotfix changed
-   or added on that line**, adapted to it (its version, no feature the line lacks). A Stable line that did
-   not receive the change gets nothing. `--no-stable` skips this.
+7. **Branches, prepared locally** — [`branches-and-prs.md`](branches-and-prs.md) §Preparing the
+   branches: `main` takes every change; each `release/stableNN` whose line received the change by a
+   hotfix takes **only what that hotfix changed or added on that line**, adapted to it (its version, no
+   feature the line lacks). A Stable line that did not receive the change gets nothing. `--no-stable`
+   skips the Stable lines. Each target gets a local branch and a local commit, so step 8 can show its
+   real diff; nothing leaves the machine here.
 
 8. **Pull requests** — first **ask once**: show the person, per target branch, the file list, the diff
    and every new or changed image (open the PNGs and look; do not describe them from the log), then ask
    whether to open them. The site is public and a pushed branch is visible before any PR exists, so
-   nothing is committed or pushed before the yes; no answer or a no ⇒ stop with the `--dry-run` output.
+   nothing is pushed before the yes; no answer or a no ⇒ stop with the `--dry-run` output.
    Invoking the skill is not the yes: it names the ticket, not this diff. Then one PR per target
    branch, made as described in [`branches-and-prs.md`](branches-and-prs.md). **Never commit to `main`
    or a `release/*` branch directly; never merge; assign no reviewer.** `--dry-run` stops before this step.

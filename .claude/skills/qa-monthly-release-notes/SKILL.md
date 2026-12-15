@@ -31,11 +31,18 @@ steps ([`authoring-standard.md`](../../knowledge/agents/authoring-standard.md) �
 
 ## Draft
 
-1. **Window.** Start = the date of the newest entry in the `release_notes` block of `vc-docs`
-   `mkdocs.yml` on `main` (the previous post), unless `--since`; end = the day of the run (what ships
-   after it belongs to the next post). That newest entry already titled `<Month YYYY>` of `<YYYY-MM>`, or
-   a later month ⇒ the post exists: stop and say so. Read the previous post itself (its forum URL from that entry) — it is the template for tone and
-   order, and anything it already announced is not announced again.
+1. **Window.** The previous post is the newest entry in the `release_notes` block of `vc-docs`
+   `mkdocs.yml` on `main`. If that entry is already titled with `<YYYY-MM>`'s month or a later month,
+   the post exists: stop and say so.
+   - **Start**, unless `--since`, is the day after the previous draft's window **end**: the `Window:`
+     line of `reports/ba/release-notes/<previous YYYY-MM>-forum-draft.md`
+     ([`post-format.md`](post-format.md) §The draft file).
+   - No such file ⇒ the day after the newest release the previous post announces.
+   - Never the entry's date: that is the day the post was published, and releases between drafting and
+     publishing would land in neither post.
+   - **End** = the day of the run (what ships after it belongs to the next post).
+   - Read the previous post itself (its forum URL from that entry): it is the template for tone and
+     order, and anything it already announced is not announced again.
 
 2. **Collect releases** in the window, read through the bridge as in
    [`../qa-docs-site/SKILL.md`](../qa-docs-site/SKILL.md) step 1 (GitHub): the repos from
@@ -96,12 +103,12 @@ steps ([`authoring-standard.md`](../../knowledge/agents/authoring-standard.md) �
    Same indentation as the existing entries; preserve each file's BOM and line endings. An entry for
    that month already present ⇒ stop and report it.
 3. **Ask once**: show the person the diff of the files, then ask whether to open the PR; nothing is
-   committed or pushed before the yes, and a no or no answer stops here. Invoking `link` is not the
+   pushed before the yes, and a no or no answer stops here. Invoking `link` is not the
    yes: it names the post, not this diff.
 4. One commit `Links to the <Month YYYY> release notes`, branch `release-notes-<YYYY-MM>`, PR into
    `main`, made in a working copy of `vc-docs` and opened exactly as in
-   [`../qa-docs-site/branches-and-prs.md`](../qa-docs-site/branches-and-prs.md) §Making the commits and
-   §The PR — no reviewer, never merged here. Stable branches are not touched.
+   [`../qa-docs-site/branches-and-prs.md`](../qa-docs-site/branches-and-prs.md) §Preparing the branches,
+   §Publishing and §The PR — no reviewer, never merged here. Stable branches are not touched.
 5. Report the PR link.
 
 ## Rules
