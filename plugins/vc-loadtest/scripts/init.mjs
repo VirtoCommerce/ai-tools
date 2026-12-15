@@ -9,7 +9,10 @@
 // - vc-loadtest's settings go to the profile's `loadtest` block through vc-init's profile-set.mjs (vc-init is the
 //   only writer of the profile);
 // - the token for that host is declared in vc-secrets (vc-init write-secrets-decl.mjs --from-profile); the operator
-//   stores it in a terminal with the command this prints. No password or token passes through here.
+//   stores it in a terminal with the command this prints. Before that, `vc-secrets has` (≥ 0.4.0) is asked whether
+//   this project already holds it: a folder not trusted yet gets only `vc-secrets trust` ("needs-trust", and the
+//   command runs init again after it); a stored token gets one question, keep it or overwrite it ("token-present").
+//   No password or token passes through here: `has` answers yes/no and never reads the value.
 //
 // Prints one JSON report and exits 0; 2 = cannot go on — relay and stop (a dependency missing or too old: vc-init,
 // its bridge, vc-secrets; an unreadable or newer profile; a session-login axis; a vc-init write that failed);
@@ -93,6 +96,24 @@ function where(bridge) {
 const TOO_OLD = "this vc-init does not know vc-loadtest yet — update vc-init (≥ 0.12.0) and restart Claude Code";
 
 /**
+ * Stop before anything is written when the vc-secrets the shim runs has no `has` (older than 0.4.0): the stored-token
+ * question would otherwise never be asked, silently. Asked without a name, a vc-secrets that knows the verb lists it
+ * in its usage line; one that does not, does not. A plugin loaded with --plugin-dir is never range-checked, so this
+ * is the check that holds there too.
+ */
+function requireHas(shim) {
+  const r = spawnSync(process.execPath, [shim, "has"], { cwd: root, encoding: "utf8", timeout: 30_000 });
+  const err = String(r.stderr || "");
+  if (/usage: vc-secrets <[^>]*\bhas\b/.test(err)) return;
+  // Only a usage line without `has` means "too old"; a shim that did not start, timed out or broke says so itself.
+  if (/usage: vc-secrets </.test(err)) {
+    throw new Stop("this vc-secrets is too old for vc-loadtest (it has no `has`) — update vc-secrets (≥ 0.4.0) and restart Claude Code", 2);
+  }
+  const last = err.trim().split("\n").pop() || (r.error ? (r.error.code || r.error.message) : `exit ${r.status}`);
+  throw new Stop(`vc-secrets did not answer (${last.slice(0, 300)}) — check it with the vc-secrets doctor skill`, 2);
+}
+
+/**
  * write-secrets-decl's --github-mcp value: the project's own `servers.github` entry when its declaration has one
  * (kept as it is), else "none" (vc-loadtest adds no GitHub MCP server).
  */
@@ -128,6 +149,7 @@ function main() {
 
   const bridge = bridgePath();
   const w = where(bridge);
+  requireHas(w.vcSecrets);
 
   // 1. The repository → the code host, and the short profile when there is none (vc-init decides both).
   if (!existsSync(join(w.vcInit, "skills", "project-init", "profile-minimal.mjs"))) throw new Stop(TOO_OLD, 2);
@@ -165,8 +187,26 @@ function main() {
     ? "a GitHub token with read and write access to the repository's code and Actions workflows"
     : "an Azure DevOps PAT with Code: Read & write on that repository";
   const shim = w.vcSecrets;
+  // 4. Is that token already stored for THIS project? Three outcomes, in the order the operator meets them:
+  //    - not trusted yet (`has` reason "untrusted"): `has` cannot look, and `set` would refuse too — so the only
+  //      step is `vc-secrets trust`; the command runs init again after it, and only then asks about the token;
+  //    - stored (true): the command asks once whether to keep it (operatorSteps) or overwrite it (replaceSteps);
+  //    - not stored (false), or "unknown" for another reason (a store that did not answer, a trust file that cannot
+  //      be read): the `set` command, with no question.
+  //    trustNeeded (a launchable in the declaration changed) still adds `trust` ahead of `set` where it applies.
+  const { stored, reason, why } = tokenStored(shim, secret);
+  const trustStep = `cd "${root}" && node "${shim}" trust`;
+  const setStep = `cd "${root}" && node "${shim}" set ${secret}`;
+  const trustSteps = decl.out.trustNeeded ? [trustStep] : [];
+  const needsTrust = stored === "unknown" && reason === "untrusted";
+  // A trust file vc-secrets cannot read, or a `has` refusal with no JSON line: `set` would refuse for the same
+  // reason, so printing it helps nobody — stop with vc-secrets' own words. ("store" and "keyvault" go on to `set`:
+  // a cold gpg agent is the usual "store", and `set` asks for the passphrase itself.)
+  if (stored === "unknown" && (reason === "trust-unreadable" || reason === null)) {
+    throw new Stop(`vc-secrets could not say whether ${secret} is stored: ${why || "no answer"}`, 2);
+  }
   emit({
-    status: "ready-for-token",
+    status: needsTrust ? "needs-trust" : (stored === true ? "token-present" : "ready-for-token"),
     repo: { host: repo.host === "github" ? "GitHub" : "Azure Repos", url: repo.url },
     stand: { url: stand, adminLogin },
     profile: created
@@ -174,12 +214,34 @@ function main() {
       : "project-profile.json existed: only its loadtest block changed",
     declarations: decl.out.path,
     bridge,
-    token: { secret, scope },
-    operatorSteps: [
-      `cd "${root}" && node "${shim}" set ${secret}`,
-      ...(decl.out.trustNeeded ? [`cd "${root}" && node "${shim}" trust`] : []),
-    ],
+    // reason / why: vc-secrets' own reason for "unknown" — a closed code and its one-line detail (names and paths,
+    // never a value).
+    token: { secret, scope, stored, ...(reason ? { reason } : {}), ...(why ? { why } : {}) },
+    // token-present: what is left when the stored token is kept (possibly nothing); replaceSteps overwrite it.
+    operatorSteps: needsTrust ? [trustStep] : (stored === true ? trustSteps : [...trustSteps, setStep]),
+    ...(stored === true ? { replaceSteps: [...trustSteps, setStep] } : {}),
   });
+}
+
+/**
+ * `vc-secrets has <secret>` in the project folder (vc-secrets ≥ 0.4.0, checked by requireHas): { stored: true |
+ * false | "unknown", reason, why }. It answers from the store without reading the value, and only in a checkout
+ * trusted for the project's namespace. Anything but a well-formed true/false is "unknown": `reason` is vc-secrets'
+ * closed code ("untrusted", "trust-unreadable", "keyvault", "store"; null for a refusal with no JSON line) and `why`
+ * the last line it wrote to stderr. Never throws.
+ */
+function tokenStored(shim, secret) {
+  const r = spawnSync(process.execPath, [shim, "has", secret], { cwd: root, encoding: "utf8", timeout: 30_000 });
+  let a = null;
+  try {
+    a = JSON.parse(String(r.stdout || "").trim().split("\n").pop());
+  } catch {
+    a = null; // no JSON line: a refusal
+  }
+  if (a?.name === secret && (a.present === true || a.present === false)) return { stored: a.present, reason: null, why: null };
+  const reason = a?.name === secret && typeof a.reason === "string" ? a.reason : null;
+  const why = String(r.stderr || "").trim().split("\n").pop().replace(/^vc-secrets:\s*/, "").slice(0, 400);
+  return { stored: "unknown", reason, why: why || (r.error ? `vc-secrets did not answer (${r.error.code || r.error.message})` : null) };
 }
 
 function emit(report, code = 0) {

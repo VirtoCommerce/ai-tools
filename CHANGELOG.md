@@ -8,6 +8,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## `/loadtest-init` offers to keep a token the project already holds — `vc-loadtest` `0.2.0` — 2026-12-15
+
+### Changed
+
+- **A re-run of `/loadtest-init` in a project that already holds `github-pat` / `ado-pat` asks one question —
+  use it or overwrite it — instead of always printing `vc-secrets set`.** Init asks `vc-secrets has` (new in
+  vc-secrets `0.4.0`, now the minimum, checked before anything is written), which answers from the store without
+  reading the value, and only in a folder trusted for the project. A folder not trusted yet gets `vc-secrets trust`
+  first (`status: "needs-trust"`), and the command runs init again after it; the question comes then. The report
+  gains `token.stored`, `token.reason` / `token.why` and `replaceSteps`.
+- **`vc-secrets trust` now comes before `vc-secrets set`**: `set` refuses a project secret in a folder not trusted
+  yet, and init used to print it first.
+
 ## `vc-secrets has`: is a secret stored, without reading it — `vc-secrets` `0.4.0` — 2026-12-15
 
 ### Added

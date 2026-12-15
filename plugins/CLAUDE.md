@@ -53,7 +53,7 @@ Depends on nothing; installs disabled. [`vc-frontend/README.md`](vc-frontend/REA
 
 ## `vc-loadtest` — load testing (in development: built stage by stage, listed as a preview)
 
-Depends on vc-init ≥ 0.12.0 and vc-secrets; [`vc-loadtest/README.md`](vc-loadtest/README.md) is normative. What bites:
+Depends on vc-init ≥ 0.12.0 and vc-secrets ≥ 0.4.0 (`has`, for the stored-token question); [`vc-loadtest/README.md`](vc-loadtest/README.md) is normative. What bites:
 
 - **It never writes `project-profile.json` itself.** The short profile comes from vc-init's `profile-minimal.mjs`, its block from `profile-set.mjs --merge loadtest=…`; a new field in the block needs nothing in vc-init (an open map), a new field anywhere else does.
 - **No committed tests** (NO CODE ⇒ NO UNIT TEST); temporary ones while building a script.

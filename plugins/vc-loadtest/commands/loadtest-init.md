@@ -35,11 +35,27 @@ node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stan
 
 - `status: "ready-for-token"` — show in one short table the code host it read from the link (GitHub or Azure
   Repos), the repository and the stand, then the `token` it needs (`secret`, `scope`) and `operatorSteps` **exactly,
-  as a code block**, to run in a terminal: the first stores the token (a hidden prompt), the second (when present)
-  approves the declaration — `trust` shows what it approves. Say that the token never goes into this chat.
+  as a code block**, to run in a terminal, in that order: `trust` (when present) approves the declaration and shows
+  what it approves — `set` refuses in a folder not trusted yet — and `set` stores the token (a hidden prompt). Say
+  that the token never goes into this chat. When `token.stored` is `"unknown"` and `token.why` is present, show
+  `token.why` in one line — it is vc-secrets' own reason (a store that did not answer, a trust file it cannot read).
+- `status: "needs-trust"` — this folder is not trusted yet, so vc-secrets can neither say whether the token is
+  stored nor store it. Show the same table, then `operatorSteps` (one `vc-secrets trust`) **exactly, as a code
+  block**, to run in a terminal: it shows the declaration it approves and asks y/N. Then ONE AskUserQuestion: «Run it
+  in a terminal, then answer here», options **Done** and **Not now**. Done ⇒ run the step-3 command again with the
+  same three values and follow the status it returns (a second `needs-trust`: show the step again and stop). Not now
+  ⇒ stop, saying /loadtest-init picks up from here once `trust` is done.
+- `status: "token-present"` — this project already holds the token (`vc-secrets has` answered yes; it never reads
+  the value). Show the same table, then ask ONE AskUserQuestion, nothing else in it: «I see `<token.secret>` in this
+  project's secrets. Use it or overwrite it?», options **Use** (the stored token stays) and **Overwrite** (store a
+  new one). Use ⇒ show `operatorSteps` exactly, as a code block, when there are any (`trust`, for a changed
+  declaration), or say the project is ready. Overwrite ⇒ show `replaceSteps` exactly, as a code block, as for
+  `ready-for-token`. Never ask for the token itself.
 - `status: "stopped"` — exit 3: the `error` names the answer that was refused; ask only that question again (step 2,
-  one question) and re-run. Exit 2: init cannot go on (a plugin missing or too old, an unreadable profile, access
-  recorded as a session login, a vc-init write that failed); relay the error and stop.
+  one question) and re-run. Exit 2: init cannot go on (a plugin missing or too old — vc-init < 0.12.0, vc-secrets <
+  0.4.0 —, an unreadable profile or trust file, access recorded as a session login, a vc-init write that failed); relay the error
+  and stop.
 
-Re-running is safe: an existing profile is kept (only its `loadtest` block changes), and an unchanged declaration
-needs no new `trust`.
+Re-running is safe: an existing profile is kept (only its `loadtest` block changes), an unchanged declaration needs no
+new `trust`, and a token already stored for this project is offered to keep (`token-present`). A folder not trusted
+yet is asked for `vc-secrets trust` first (`needs-trust`); the token question comes after it.
