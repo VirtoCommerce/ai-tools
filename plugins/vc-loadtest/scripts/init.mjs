@@ -30,6 +30,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 class Stop extends Error {
   constructor(message, code = 3) {
@@ -191,12 +192,17 @@ export function proposeWorkflows(dir) {
   };
 }
 
-/** The repository's default branch, read through the bridge (the token stays there); null for one with no branch. */
-function defaultBranch(bridge, repo) {
+/**
+ * The repository's default branch, read through the bridge (the token stays there); null for one with no branch.
+ * `shape` is vc-init's own PIN_SHAPES.base: a name the dispatch task could not pin stops here, before the clone.
+ */
+function defaultBranch(bridge, repo, shape) {
   const tool = repo.host === "azure-repos" ? "git-ado" : "git-gh";
   const ls = vcRun(bridge, [tool, "ls-remote", "--symref", repo.url, "HEAD"]);
   if (ls.code !== 0) throw new Stop(`cannot read ${repo.url} through the bridge (${tool}): ${ls.text} — check the token's access to the repository`, 2);
-  return /^ref:\s+refs\/heads\/(\S+)\s+HEAD/m.exec(ls.stdout)?.[1] || null;
+  const branch = /^ref:\s+refs\/heads\/(\S+)\s+HEAD/m.exec(ls.stdout)?.[1] || null;
+  if (branch && !shape.test(branch)) throw new Stop(`the repository's default branch ${JSON.stringify(branch)} cannot be a run's base (a loadtest/… branch or an unusual name) — make another branch the default one in the repository settings`, 2);
+  return branch;
 }
 
 /**
@@ -249,7 +255,7 @@ function check(bridge, repo, model, workflow) {
   return { ok, problems };
 }
 
-function main() {
+async function main() {
   const f = parseFlags(process.argv.slice(2));
   for (const k of ["repo-url", "stand-url", "admin-login"]) if (!f[k]) throw new Stop(`--${k} is required`);
   const stand = standOrigin(f["stand-url"]);
@@ -332,7 +338,9 @@ function main() {
 
   // 3. The clone (once): the folder becomes the harness's working copy. The default branch is read on every run — it
   // is the `base` a run may start from, and a re-run may find the folder on a sprint branch.
-  const branch = defaultBranch(bridge, repo);
+  const { PIN_SHAPES } = await import(pathToFileURL(join(w.vcInit, "bridge", "allowlist.mjs")).href);
+  if (!PIN_SHAPES?.base) throw new Stop(TOO_OLD, 2);
+  const branch = defaultBranch(bridge, repo, PIN_SHAPES.base);
   if (!branch) return report("no-harness", { secrets: [code], message: "the repository has no branches: there is no harness to set up yet. Generating a harness for a client is a separate part, not built yet" }, 1);
   if (!existsSync(join(root, ".git"))) {
     clone(bridge, repo, branch);
@@ -415,8 +423,6 @@ function emit(report, code = 0) {
   process.exit(code);
 }
 
-try {
-  main();
-} catch (e) {
+main().catch((e) => {
   emit({ status: "stopped", error: e instanceof Stop ? e.message : `unexpected: ${e?.message || e}` }, e instanceof Stop ? e.code : 2);
-}
+});
