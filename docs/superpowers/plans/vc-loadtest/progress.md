@@ -29,6 +29,11 @@
   Без гейта, ruleset, es-export, Dockerfile-пина, DUMP/RESP, `dumpRequests`. Офлайн: `validateModel` → [], профили
   разрешаются, `write-run-json` пишет run.json. Ревью high: 4 мелких, 2 исправлены. Коммиты 0638590, fa53992. Не запушено.
 - F-46: в `main` харнеса много старых файлов (JMeter, CSV аккаунтов, zip) — не проверены, вне этапа.
+- По «да» владельца: открыты харнес [#223](https://github.com/VirtoCommerce/vc-loadtests/pull/223) (безопасность, база `main`)
+  и [#224](https://github.com/VirtoCommerce/vc-loadtests/pull/224) (контракт, база — ветка #223); #221 закрыт комментарием
+  со ссылками (D-055). D-059: до конца этапа 1 пуш и PR — без вопросов.
+- Плагин: начат разбор `run.mjs`, `tools/{dispatch,guard}.mjs`, `lib/{core,branch-rules}.mjs` из save-ветки; кода ещё нет.
+  Продолжение: [stage1-continue.md](stage1-continue.md).
 
 ## 2026-12-15 — этап 0 (init)
 
