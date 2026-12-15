@@ -14,6 +14,22 @@
 - Ниже — журнал MVP (2026-12-06…14) без изменений; пути `vc-loadtest-mvp/` в нём указывают на save-ветку
   `save/vc-loadtest-mvp-2026-12-14`.
 
+## 2026-12-15 — этап 1 (харнес + запуск)
+
+- Харнес, PR безопасности (D-045 a): worktree `/home/danil/_VIRTO/vc-loadtests-security`, ветка
+  `fix/vcst-6059-security` от `origin/main` (38a13f8). Пароль пула — из секрета `LOADTEST_ACCOUNT_PASSWORD` через
+  окружение контейнера (D-058), проверка один раз при старте; удалён `tools/update` (HAR с паролем); при ошибке в лог и ES
+  — статус, ошибка и начало тела, без объекта ответа k6 (заголовок с токеном) и без тела входа; `main.yml` — входы и секреты
+  только через `env:`, `persist-credentials: false`, `permissions: contents: read`, проверка формы входов. Ревью high:
+  5 находок, 3 исправлены, 1 перенесена в контракт, 1 → F-45. Коммиты 04a4c95, 1428ba4. Не запушено.
+- Харнес, PR контракта (D-045 b): worktree `/home/danil/_VIRTO/vc-loadtests-contract`, ветка `feat/vcst-6059-contract`
+  поверх ветки безопасности (D-057). Из #221: model.json (без блоков `stand`/`cleanup` — это этап 3), `lib/model.js`,
+  `lib/{metrics,step-map,steps}.js`, `k6.config.js`, `main.js` (`handleSummary` → summary.json), `write-run-json.mjs`,
+  `LOADTEST_ERROR`, входы `profile`/`runId`/`thresholdFactor`; checkout без `ref` — запускается присланный коммит (F-41).
+  Без гейта, ruleset, es-export, Dockerfile-пина, DUMP/RESP, `dumpRequests`. Офлайн: `validateModel` → [], профили
+  разрешаются, `write-run-json` пишет run.json. Ревью high: 4 мелких, 2 исправлены. Коммиты 0638590, fa53992. Не запушено.
+- F-46: в `main` харнеса много старых файлов (JMeter, CSV аккаунтов, zip) — не проверены, вне этапа.
+
 ## 2026-12-15 — этап 0 (init)
 
 - D-048: этапы по одному. D-049: пин `base` (ветка по умолчанию харнеса), один workflow.
