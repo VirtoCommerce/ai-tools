@@ -3,7 +3,9 @@
 Each test environment is a branch of `VirtoCommerce/vc-deploy-dev` (`vcst-qa`, `vcst-dev`, `vcptcore-qa1`, …). Its
 `theme/artifact.json` names the storefront build and its `backend/packages.json` the platform's modules. A merged
 change to that branch redeploys the environment. A deployment is a pull request into that branch, named
-`<KEY>-<env>-deployment`, that pins the builds the task's pull requests' CI published. The flow never merges it.
+`<KEY>-<env>-deployment`, that pins the builds the task's pull requests' CI published. The flow never merges it,
+and never commits to an environment branch directly, even when the operator has the rights: every change to an
+environment, a build or its configuration, goes through such a pull request.
 
 ## When
 

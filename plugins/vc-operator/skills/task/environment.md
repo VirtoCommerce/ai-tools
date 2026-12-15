@@ -55,7 +55,10 @@ Only on the operator's "Set this one up". The platform's own admin tools create 
    A sign-in that ends in `invalid_target` ("One of the specified 'resource' parameters is invalid") means the
    platform does not list its own `/admin/mcp` among the resources it signs in for: its configuration (the
    environment's `infra/environments.yml` in vc-deploy-dev) lacks `Authorization__Resources__<n>: <url>/admin/mcp`
-   and `MCP__PublicOrigin: <url>`. That is the team's change to the environment: give them that message.
+   and `MCP__PublicOrigin: <url>`. Offer to fix it by a pull request into the environment's branch, the same way
+   as a deployment (deploy.md, steps 2 to 5: the plugin's clone of vc-deploy-dev, a `<KEY>-<env>-deployment`
+   branch, the operator's yes, merged by the operator on GitHub or by the team), with those lines added to the
+   platform's `config` in `infra/environments.yml`; without push rights, the team message.
 2. **What the store should be.** When the address is `https://<name>.govirto.com`, the environment's branch
    `<name>` in `VirtoCommerce/vc-deploy-dev` names it: `VirtoCommerce__Stores__DefaultStore` in
    `infra/environments.yml` is the store id, and the storefront host from the same file is its address. Otherwise
