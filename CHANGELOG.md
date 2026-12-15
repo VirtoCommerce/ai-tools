@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## New-environment setup as a full recipe — `vc-operator` `0.1.19` — 2026-12-15
+
+### Changed
+- **`new-environment.md` is the whole setup as it was done,** with the address and the values for each step: the configuration lines, the MCP server, currencies, self-approval, the store's settings and methods, the main warehouse, the search index, price lists and their assignments, copying prices from another environment, and a buyer account.
+
 ## Indexing blocked by a shared lock — `vc-operator` `0.1.18` — 2026-12-15
 
 ### Changed
