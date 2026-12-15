@@ -95,6 +95,19 @@ function where(bridge) {
 const TOO_OLD = "this vc-init does not know vc-loadtest yet — update vc-init (≥ 0.12.0) and restart Claude Code";
 
 /**
+ * Stop before anything is written when the vc-secrets the shim runs has no `has` (older than 0.4.0): the stored-token
+ * question would otherwise never be asked, silently. Asked without a name, a vc-secrets that knows the verb lists it
+ * in its usage line; one that does not, does not. A plugin loaded with --plugin-dir is never range-checked, so this
+ * is the check that holds there too.
+ */
+function requireHas(shim) {
+  const r = spawnSync(process.execPath, [shim, "has"], { cwd: root, encoding: "utf8", timeout: 30_000 });
+  if (!/usage: vc-secrets <[^>]*\bhas\b/.test(String(r.stderr || ""))) {
+    throw new Stop("this vc-secrets is too old for vc-loadtest (it has no `has`) — update vc-secrets (≥ 0.4.0) and restart Claude Code", 2);
+  }
+}
+
+/**
  * write-secrets-decl's --github-mcp value: the project's own `servers.github` entry when its declaration has one
  * (kept as it is), else "none" (vc-loadtest adds no GitHub MCP server).
  */
@@ -130,6 +143,7 @@ function main() {
 
   const bridge = bridgePath();
   const w = where(bridge);
+  requireHas(w.vcSecrets);
 
   // 1. The repository → the code host, and the short profile when there is none (vc-init decides both).
   if (!existsSync(join(w.vcInit, "skills", "project-init", "profile-minimal.mjs"))) throw new Stop(TOO_OLD, 2);
@@ -173,7 +187,7 @@ function main() {
   //    `trust` comes BEFORE `set`: `set` of a repository's secret refuses in a folder not trusted for the project's
   //    namespace. trustNeeded says only that a launchable changed, so a folder never trusted (an unchanged
   //    declaration from an earlier run) is caught by "unknown" — which is also what `has` answers there.
-  const stored = tokenStored(shim, secret);
+  const { stored, why } = tokenStored(shim, secret);
   const setStep = `cd "${root}" && node "${shim}" set ${secret}`;
   const trustSteps = decl.out.trustNeeded || stored === "unknown" ? [`cd "${root}" && node "${shim}" trust`] : [];
   emit({
@@ -185,7 +199,9 @@ function main() {
       : "project-profile.json existed: only its loadtest block changed",
     declarations: decl.out.path,
     bridge,
-    token: { secret, scope, stored },
+    // why: vc-secrets' own reason for "unknown" (not trusted yet, a store that did not answer) — names and paths,
+    // never a value.
+    token: { secret, scope, stored, ...(why ? { why } : {}) },
     // token-present: what is left when the stored token is kept (possibly nothing); replaceSteps overwrite it.
     operatorSteps: stored === true ? trustSteps : [...trustSteps, setStep],
     ...(stored === true ? { replaceSteps: [...trustSteps, setStep] } : {}),
@@ -193,19 +209,21 @@ function main() {
 }
 
 /**
- * `vc-secrets has <secret>` in the project folder (vc-secrets ≥ 0.4.0): true | false | "unknown". It answers from
- * the store without reading the value, and only in a checkout trusted for the project's namespace. Anything but a
- * well-formed answer — an older vc-secrets without `has`, a refusal, no JSON — is "unknown". Never throws.
+ * `vc-secrets has <secret>` in the project folder (vc-secrets ≥ 0.4.0, checked by requireHas): { stored: true |
+ * false | "unknown", why }. It answers from the store without reading the value, and only in a checkout trusted for
+ * the project's namespace. Anything but a well-formed true/false — "unknown", a refusal, no JSON line — is
+ * "unknown", and `why` carries the last line vc-secrets wrote to stderr (its reason). Never throws.
  */
 function tokenStored(shim, secret) {
   const r = spawnSync(process.execPath, [shim, "has", secret], { cwd: root, encoding: "utf8", timeout: 30_000 });
   try {
     const a = JSON.parse(String(r.stdout || "").trim().split("\n").pop());
-    if (a?.name === secret && (a.present === true || a.present === false)) return a.present;
+    if (a?.name === secret && (a.present === true || a.present === false)) return { stored: a.present, why: null };
   } catch {
-    // no JSON line: an older vc-secrets, or a refusal
+    // no JSON line: a refusal
   }
-  return "unknown";
+  const why = String(r.stderr || "").trim().split("\n").pop().replace(/^vc-secrets:\s*/, "").slice(0, 400);
+  return { stored: "unknown", why: why || (r.error ? `vc-secrets did not answer (${r.error.code || r.error.message})` : null) };
 }
 
 function emit(report, code = 0) {

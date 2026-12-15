@@ -51,7 +51,7 @@ stand. An existing profile whose access to that code host is a session login (gh
 it to a PAT with `/project-init` first.
 
 Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login`; one JSON report — `status` `ready-for-token` |
-`token-present` | `stopped`, `token.stored` true / false / "unknown", `operatorSteps`, and `replaceSteps` when the token
-is present; exit 2 = cannot go on — a plugin
-missing or too old, an unreadable profile, a session-login axis, a failed vc-init write: relay and stop; 3 = an
+`token-present` | `stopped`, `token.stored` true / false / "unknown" with `token.why` (vc-secrets' reason) for
+"unknown", `operatorSteps`, and `replaceSteps` when the token is present; exit 2 = cannot go on — a plugin
+missing or too old (vc-init < 0.12.0; vc-secrets < 0.4.0, checked before anything is written), an unreadable profile, a session-login axis, a failed vc-init write: relay and stop; 3 = an
 answer refused: ask it again). A GitHub MCP server the project already declares is kept as it is.
