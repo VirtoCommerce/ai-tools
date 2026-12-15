@@ -72,7 +72,7 @@ ai-tools/
 │   ├── vc-secrets/                 # secrets launcher for MCP configs
 │   ├── vc-frontend/                # theme-fork upstream merges, storefront plugins
 │   ├── vc-loadtest/                # load testing, in development (depends on vc-init + vc-secrets)
-│   └── vc-start/                   # a platform with your module in a Claude Code cloud routine
+│   └── vc-start/                   # a platform in a cloud routine; new VirtoCloud environments (depends on vc-secrets)
 │
 ├── config/                         # MCP browser configs + test-suites.json manifest
 │   ├── mcp-playwright-{chrome,firefox,edge,mobile}.config.json

@@ -8,6 +8,32 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A new VirtoCloud environment through the portal API — `vc-start` `0.2.0` — 2026-12-15
+
+### Added
+
+- **`/vc-start:cloud`** (VCST-7318): plan a new VirtoCloud environment, create it on the user's explicit yes,
+  and follow it to Healthy, through the stdio MCP server `vc-start-cloud` (`cloud/portal-mcp.mjs`, Node
+  built-ins only) with six tools: `portal_whoami`, `portal_environments`, `portal_boot_image`, `portal_plan`,
+  `portal_create` (the only write: a single-use code from a plan of the same server process, at most
+  30 minutes old; re-checks name and `can-create`, never retried) and `portal_status` (portal status, the
+  platform's `/health`, the storefront host).
+- **The boot image comes from the registry's tag list in the portal:** a tag named explicitly, else the first
+  tag carrying a task code the request names (a pull request's build), else the release-shaped tag
+  `x.y.z-<7 hex>` of the highest platform version (the first of its builds in list order; the list's head is
+  the most recently pushed build, not the highest version). The create request never leaves the tag empty — the portal's default
+  `3.832.0-stable` is not in the registry and the platform never starts.
+- **The portal key lives in vc-secrets:** `cloud/init.mjs --write` installs a stable shim
+  (`~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs`) and adds the secret `virtocloud-portal-key` and
+  the server `vc-start-cloud` to the user declaration (never overwriting a different entry), asks
+  `vc-secrets has` whether the key is stored, and prints `vc-secrets set` and `claude mcp add-json` for the
+  person to run. The key is sent only to `portal.virtocommerce.cloud`.
+- **`vc-start` now depends on `vc-secrets` `>=0.4.0`.** Catalog `0.18.0`: the listing's description changed.
+
+### Verified
+
+- See the pull request.
+
 ## `/loadtest-init` offers to keep a token the project already holds — `vc-loadtest` `0.2.0` — 2026-12-15
 
 ### Changed
