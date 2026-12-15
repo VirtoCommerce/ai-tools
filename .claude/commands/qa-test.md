@@ -202,7 +202,7 @@ In this order ([`close-out.md`](../skills/qa-test/close-out.md) holds the rules)
    one question; on a yes write the returned id into `summary.json.tracker.comment_id`.
 9. **Status** — [`reporting.md`](../skills/qa-test/reporting.md) §5-status: asked, `qa-lead` only, never past
    `TESTED`; `BLOCKED` transitions nothing and the comment names the blocker.
-10. **Docs** — the ticket ends in Tested or Done ⇒ `/qa-docs <TICKET>` (reporting.md §5-docs).
+10. **Docs** — this run takes the ticket to Tested or Done ⇒ `/qa-docs <TICKET>` (reporting.md §5-docs; `/qa-test`'s trigger, not a `/qa-docs` gate).
 11. **Domain-map write-back** — a map exists and the run established something: reporting.md §5-docs-map.
     Non-blocking.
 12. **kb** — for each platform behaviour the verdict states: matched ⇒ `kb_confirm`, contradicted ⇒

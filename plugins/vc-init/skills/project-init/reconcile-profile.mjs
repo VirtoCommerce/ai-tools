@@ -485,6 +485,13 @@ async function main() {
     return;
   }
 
+  // A SHORT profile (profile-minimal.mjs: another plugin's init asked for it) was never onboarded either:
+  // the same answer as no profile — the full interview, which keeps that plugin's block and completes it.
+  if (raw?.onboarding?.complete === false) {
+    console.log(JSON.stringify({ status: "no-profile", path: outPath, short: String(raw.onboarding.by || "another plugin") }, null, 2));
+    return;
+  }
+
   // _meta is bookkeeping, not schema — set it aside so it is neither pruned nor walked.
   const meta = raw._meta;
   delete raw._meta;

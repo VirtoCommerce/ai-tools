@@ -149,6 +149,56 @@ export async function contains(http: Http, repo: string, sha: string, ref: strin
   return c.status === "ahead" || c.status === "identical" ? "IN" : "OUT";
 }
 
+/** A base branch the builds are cut from, as opposed to a feature branch a stacked PR was merged into. */
+export function isTrunkBranch(ref: string | null | undefined): boolean {
+  return /^(?:dev|develop|main|master|(?:support|release|releases)\/.+)$/i.test(String(ref ?? ""));
+}
+
+/** How many feature-branch hops are followed from a PR to the PR that reached a trunk. */
+export const MAX_UMBRELLA_DEPTH = 3;
+
+interface Umbrella { number: number; mergedAt: string; mergeSha: string; base: string }
+const umbrellaCache = new WeakMap<object, Map<string, Promise<Umbrella[]>>>();
+
+/** The merged PRs whose HEAD is `branch` (the umbrella PRs that took a feature branch into its base). One GitHub call
+ *  per (repo, branch) for the life of `http` — a feature branch is asked about once however many sub-PRs sit on it. */
+async function umbrellasOf(http: Http, repo: string, branch: string): Promise<Umbrella[]> {
+  let byBranch = umbrellaCache.get(http);
+  if (!byBranch) umbrellaCache.set(http, (byBranch = new Map()));
+  const k = `${repo.toLowerCase()}#${branch}`;
+  let hit = byBranch.get(k);
+  if (!hit) {
+    hit = (async () => {
+      const list = await http.gh(`/repos/${repo}/pulls?state=closed&head=${encodeURIComponent(`${repo.split("/")[0]}:${branch}`)}&per_page=30`);
+      return (Array.isArray(list) ? list : [])
+        .filter((u: any) => u?.merged_at && u.merge_commit_sha && u.head?.ref === branch)
+        .map((u: any) => ({ number: u.number, mergedAt: u.merged_at, mergeSha: u.merge_commit_sha, base: String(u.base?.ref ?? "") }));
+    })();
+    byBranch.set(k, hit);
+  }
+  return hit;
+}
+
+/**
+ * A PR merged into a FEATURE branch is not an ancestor of a build that took that branch in as one squash commit, so
+ * `contains` says OUT for content that is on the stand. Follow the branch instead: the merged PR whose head is that
+ * branch (the umbrella) — if the umbrella is in the build, so is every PR merged into the branch before it went.
+ * IN with the umbrella chain, OUT with the umbrella that is merged but not in the build, null when no merged umbrella
+ * exists (the branch has not reached a trunk: genuinely not delivered). PR base/head only — no message matching.
+ */
+export async function viaUmbrella(http: Http, repo: string, branch: string, mergedAt: string, ref: string, depth = 0): Promise<{ state: "IN" | "OUT"; chain: number[] } | null> {
+  if (depth >= MAX_UMBRELLA_DEPTH) return null;
+  let out: { state: "OUT"; chain: number[] } | null = null;
+  for (const u of await umbrellasOf(http, repo, branch)) {
+    if (Date.parse(u.mergedAt) < Date.parse(mergedAt)) continue; // merged into the branch after the umbrella went: not in it
+    if (await contains(http, repo, u.mergeSha, ref) === "IN") return { state: "IN", chain: [u.number] };
+    const up = isTrunkBranch(u.base) ? null : await viaUmbrella(http, repo, u.base, u.mergedAt, ref, depth + 1);
+    if (up?.state === "IN") return { state: "IN", chain: [u.number, ...up.chain] };
+    out ??= { state: "OUT", chain: [u.number, ...(up?.chain ?? [])] };
+  }
+  return out;
+}
+
 /** Every PR in the org whose title or branch names the key. The search index is case-insensitive and fuzzy, so the
  *  key is re-checked as a whole word. */
 export async function prsOfTicket(http: Http, key: string, org = "VirtoCommerce"): Promise<{ repo: string; number: number; url: string; merged: boolean }[]> {
@@ -212,6 +262,16 @@ export async function deliveryOfTicket(http: Http, key: string, sources: string[
     const sha = target.pr === p.number ? pr.head?.sha : pr.merge_commit_sha;
     if (!sha) { prs.push({ ...p, state: "UNKNOWN", note: "no head commit" }); continue; }
     const state = await contains(http, p.repo, sha, target.ref);
+    // Stacked PR: merged into a feature branch, not a trunk. Not an ancestor of the build is then expected; what
+    // counts is whether the PR that took the feature branch in (the umbrella) is.
+    const stackedOn = pr.base?.ref;
+    if (state === "OUT" && target.pr !== p.number && stackedOn && !isTrunkBranch(stackedOn) && pr.merged_at) {
+      const via = await viaUmbrella(http, p.repo, stackedOn, pr.merged_at, target.ref);
+      const names = via?.chain.map((n) => `#${n}`).join(" → ");
+      if (via?.state === "IN") { prs.push({ ...p, state: "IN", note: `in ${target.label} via ${names}` }); continue; }
+      prs.push({ ...p, state, note: via ? `merged into ${stackedOn}; its umbrella ${names} is not in ${target.label}` : `merged into ${stackedOn}, which has not been merged into a release line` });
+      continue;
+    }
     prs.push({ ...p, state, note: `${state === "IN" ? "in" : "not in"} ${target.label}` });
   }
   return { key, sources, prs, verdict: ticketVerdict(prs) };

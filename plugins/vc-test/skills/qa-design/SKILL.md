@@ -185,7 +185,7 @@ Read each when its step needs it; none is loaded with this file.
 - [`project-facts.md`](project-facts.md) — what differs per project (platform vs client fork), and its source.
 - [`lane-reference.md`](lane-reference.md) — the agent's look-ups: invariants, severity, escalation, action/observation space.
 - [`component-acceptance.md`](component-acceptance.md) — a rendered component against its reference (`visual:design`).
-- [`visual-axis.md`](visual-axis.md) — the visual axis: `visual_surface`, surface → axes → executor, the four instruments, verdict handling, the browser budget.
+- [`visual-axis.md`](visual-axis.md) — the visual axis: `visual_surface`, surface → axes → executor, the five instruments, verdict handling, the browser budget.
 - [`layout-defects.md`](layout-defects.md) — the agent's layout and spacing triggers, the detection checklist per story, the viewport sweep.
 - [`storybook-workflow.md`](storybook-workflow.md) — the agent's 10-step Storybook workflow, determinism, the component library.
 - [`a11y-audit.md`](a11y-audit.md) — the agent's WCAG 2.2 AA criteria table and accessibility audit technique.

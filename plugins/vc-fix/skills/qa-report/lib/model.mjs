@@ -3,6 +3,7 @@
 // here on purpose: they carry account emails and fixture detail (reference.md §Sources).
 import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join, basename, dirname } from "node:path";
+import { imageSize, embedWidth } from "./image-size.mjs";
 
 export class SourceError extends Error {}
 
@@ -363,7 +364,8 @@ export function templateData(m, dialect = "markdown") {
     FIX_ROWS: fixRows(m.toFix ?? []),
     SNIPPETS: snippetLines(m.toFix ?? []),
     ...verdictText(m),
-    SHOTS: dialect === "wiki" ? m.shots.map(s => basename(s)) : [],
+    // Each shot is embedded at its own width, capped at MAX_IMAGE_WIDTH: a fixed width upscales a narrow element shot.
+    SHOTS: dialect === "wiki" ? m.shots.map(s => ({ name: basename(s), width: embedWidth(imageSize(join(m.imageRoot ?? ".", s))) })) : [],
     PAGE_URL: m.pageUrl ?? null,
   };
 }

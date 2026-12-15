@@ -687,9 +687,14 @@ export function computeLatest(digests, prevLatest) {
   }
   // Carry the PREVIOUS value into the snapshot so the doc render stays a pure projection
   // of it (the unit test re-renders from the snapshot and byte-compares).
+  // An UNCHANGED version keeps the "was" it already carries: resetting it to null made the
+  // render depend on how many times refresh ran, so `--check` right after a refresh re-rendered
+  // without the "(was …)" notes the refresh had just written and reported DRIFTED.
   for (const [name, e] of Object.entries(latest)) {
     const before = prevLatest?.[name];
-    e.previousVersion = before && before.version !== e.version ? before.version : null;
+    if (!before) e.previousVersion = null;
+    else if (before.version !== e.version) e.previousVersion = before.version;
+    else e.previousVersion = before.previousVersion ?? null;
   }
   return latest;
 }

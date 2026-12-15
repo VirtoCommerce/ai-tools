@@ -1,6 +1,6 @@
 {
-  "generatedIso": "2026-11-09T10:03:26.591Z",
-  "rev": 3,
+  "generatedIso": "2026-12-09T11:53:01.108Z",
+  "rev": 4,
   "monthsFull": 6,
   "source": {
     "rss": "https://www.virtocommerce.org/c/news-digest/15.rss",
@@ -10,22 +10,76 @@
     "fetchNote": null
   },
   "latestByComponent": {
+    "MCP": {
+      "version": "3.1000.0",
+      "month": "2026-12",
+      "repo": "vc-module-mcp",
+      "previousVersion": null
+    },
     "Platform": {
-      "version": "3.1092.0",
-      "month": "2026-11",
+      "version": "3.1100.0",
+      "month": "2026-12",
       "repo": "vc-platform",
-      "previousVersion": "3.1071.0"
+      "previousVersion": "3.1092.0"
+    },
+    "Site Builder": {
+      "version": "3.1000.0",
+      "month": "2026-12",
+      "repo": "vc-module-site-builder",
+      "previousVersion": null
+    },
+    "Frontend": {
+      "version": "2.63.0",
+      "month": "2026-12",
+      "repo": "vc-frontend",
+      "previousVersion": "2.61.0"
+    },
+    "MFA": {
+      "version": "3.1002.0",
+      "month": "2026-12",
+      "repo": "vc-module-mfa",
+      "previousVersion": "3.1000.0"
+    },
+    "Product Comparison": {
+      "version": "3.1000.0",
+      "month": "2026-12",
+      "repo": "vc-module-product-comparison",
+      "previousVersion": null
+    },
+    "Sales Rep": {
+      "version": "3.1029.0",
+      "month": "2026-12",
+      "repo": "vc-module-sales-rep",
+      "previousVersion": "3.1015.0"
+    },
+    "XFrontend": {
+      "version": "3.1010.0",
+      "month": "2026-12",
+      "repo": "vc-module-x-frontend",
+      "previousVersion": null
+    },
+    "Punchout": {
+      "version": "3.1001.0",
+      "month": "2026-12",
+      "repo": "vc-module-punchout",
+      "previousVersion": null
+    },
+    "Admin Shell": {
+      "version": "3.1102.0",
+      "month": "2026-12",
+      "repo": "vc-module-admin-shell",
+      "previousVersion": "3.1000.0"
+    },
+    "App Insights": {
+      "version": "3.1007.0",
+      "month": "2026-12",
+      "repo": "vc-module-app-insights",
+      "previousVersion": null
     },
     "Admin AngularJS": {
       "version": "3.1092.0",
       "month": "2026-11",
       "repo": "vc-module-admin-angular-js",
-      "previousVersion": null
-    },
-    "Admin Shell": {
-      "version": "3.1000.0",
-      "month": "2026-11",
-      "repo": "vc-module-admin-shell",
       "previousVersion": null
     },
     "OTP": {
@@ -34,22 +88,10 @@
       "repo": "vc-module-otp",
       "previousVersion": null
     },
-    "Frontend": {
-      "version": "2.61.0",
-      "month": "2026-11",
-      "repo": "vc-frontend",
-      "previousVersion": "2.58.0"
-    },
     "Passkeys": {
       "version": "3.1000.0",
       "month": "2026-11",
       "repo": "vc-module-passkeys",
-      "previousVersion": null
-    },
-    "MFA": {
-      "version": "3.1000.0",
-      "month": "2026-11",
-      "repo": "vc-module-mfa",
       "previousVersion": null
     },
     "Return": {
@@ -69,12 +111,6 @@
       "month": "2026-11",
       "repo": "vc-module-catalog",
       "previousVersion": "3.1044.0"
-    },
-    "Sales Rep": {
-      "version": "3.1015.0",
-      "month": "2026-11",
-      "repo": "vc-module-sales-rep",
-      "previousVersion": "3.1009.0"
     },
     "Page Builder": {
       "version": "3.1039.0",
@@ -372,6 +408,220 @@
     }
   },
   "digests": [
+    {
+      "month": "2026-12",
+      "kind": "monthly",
+      "topicId": 872,
+      "url": "https://www.virtocommerce.org/t/872",
+      "title": "Virto's Release Notes | December 2026",
+      "publishedIso": "2026-12-03T11:39:06.000Z",
+      "updatedIso": "2026-12-03T11:39:06.499Z",
+      "bodyHash": "sha256:3902e0e5b4cee4579960475efbf0ec0e",
+      "features": [
+        {
+          "title": "AI agents in the back office",
+          "components": [
+            {
+              "name": "MCP",
+              "version": "3.1000.0",
+              "repo": "vc-module-mcp",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-module-mcp/releases/tag/3.1000.0"
+            },
+            {
+              "name": "Platform",
+              "version": "3.1100.0",
+              "repo": "vc-platform",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1100.0"
+            }
+          ],
+          "summary": null,
+          "docsUrls": [],
+          "breaking": false,
+          "anchor": "p-1536-h-1st_place_medal-ai-agents-in-the-back-office-mcp-310000httpsgithubcomvirtocommercevc-module-mcpreleasestag310000-platform-311000httpsgithubcomvirtocommercevc-platformreleasestag311000-1"
+        },
+        {
+          "title": "Site Builder, first release",
+          "components": [
+            {
+              "name": "Site Builder",
+              "version": "3.1000.0",
+              "repo": "vc-module-site-builder",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-module-site-builder/releases/tag/3.1000.0"
+            },
+            {
+              "name": "Frontend",
+              "version": "2.63.0",
+              "repo": "vc-frontend",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.63.0"
+            }
+          ],
+          "summary": "Site Builder is a new Vue designer for storefront pages and themes. It runs as an Admin Shell plugin and as a standalone app. Compared with Page Builder, it also covers brand settings, the header, the footer and the announcement bar, so…",
+          "docsUrls": [],
+          "breaking": false,
+          "anchor": "p-1536-h-1st_place_medal-site-builder-first-release-site-builder-310000httpsgithubcomvirtocommercevc-module-site-builderreleasestag310000-frontend-2630httpsgithubcomvirtocommercevc-frontendreleasestag2630-5"
+        },
+        {
+          "title": "MFA policy per store, organization and user",
+          "components": [
+            {
+              "name": "MFA",
+              "version": "3.1002.0",
+              "repo": "vc-module-mfa",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-module-mfa/releases/tag/3.1002.0"
+            },
+            {
+              "name": "Frontend",
+              "version": "2.62.0",
+              "repo": "vc-frontend",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.62.0"
+            }
+          ],
+          "summary": "Each store now decides who has to enter the emailed MFA code. Two new store modes join Use global, Enabled and Disabled:",
+          "docsUrls": [
+            "https://docs.virtocommerce.org/platform/user-guide/latest/mfa/overview"
+          ],
+          "breaking": false,
+          "anchor": "p-1536-mfa-policy-per-store-organization-and-user-mfa-310020httpsgithubcomvirtocommercevc-module-mfareleasestag310020-frontend-2620httpsgithubcomvirtocommercevc-frontendreleasestag2620-6"
+        },
+        {
+          "title": "Product compare list saved to the account",
+          "components": [
+            {
+              "name": "Product Comparison",
+              "version": "3.1000.0",
+              "repo": "vc-module-product-comparison",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-module-product-comparison/releases/tag/3.1000.0"
+            },
+            {
+              "name": "Frontend",
+              "version": "2.63.0",
+              "repo": "vc-frontend",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.63.0"
+            }
+          ],
+          "summary": "The compare list used to live only in the browser and was lost when a buyer changed device or cleared storage. It is now stored on the server for registered buyers, so a comparison can continue on another device. A guest’s list is…",
+          "docsUrls": [],
+          "breaking": true,
+          "anchor": "p-1536-product-compare-list-saved-to-the-account-product-comparison-310000httpsgithubcomvirtocommercevc-module-product-comparisonreleasestag310000-frontend-2630httpsgithubcomvirtocommercevc-frontendreleasestag2630-7"
+        },
+        {
+          "title": "Sales Rep Hub: reporting, calls and coupons",
+          "components": [
+            {
+              "name": "Sales Rep",
+              "version": "3.1029.0",
+              "repo": "vc-module-sales-rep",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-module-sales-rep/releases/tag/3.1029.0"
+            },
+            {
+              "name": "Frontend",
+              "version": "2.63.0",
+              "repo": "vc-frontend",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.63.0"
+            }
+          ],
+          "summary": "All pages of the hub work on mobile.",
+          "docsUrls": [],
+          "breaking": false,
+          "anchor": "p-1536-sales-rep-hub-reporting-calls-and-coupons-sales-rep-310290httpsgithubcomvirtocommercevc-module-sales-repreleasestag310290-frontend-2630httpsgithubcomvirtocommercevc-frontendreleasestag2630-8"
+        },
+        {
+          "title": "Account dashboard with live data",
+          "components": [
+            {
+              "name": "Frontend",
+              "version": "2.62.0",
+              "repo": "vc-frontend",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-frontend/releases/tag/2.62.0"
+            },
+            {
+              "name": "XFrontend",
+              "version": "3.1010.0",
+              "repo": "vc-module-x-frontend",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-module-x-frontend/releases/tag/3.1010.0"
+            }
+          ],
+          "summary": "The buyer’s account dashboard now shows orders for this week, month and year with the change from the previous period, average order value, recent orders, and a month-by-month sales chart compared with last year. Buyers can hide,…",
+          "docsUrls": [],
+          "breaking": false,
+          "anchor": "p-1536-account-dashboard-with-live-data-frontend-2620httpsgithubcomvirtocommercevc-frontendreleasestag2620-xfrontend-310100httpsgithubcomvirtocommercevc-module-x-frontendreleasestag310100-9"
+        },
+        {
+          "title": "Punchout: one Coupa identity per organization, PO update and cancel",
+          "components": [
+            {
+              "name": "Punchout",
+              "version": "3.1001.0",
+              "repo": "vc-module-punchout",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-module-punchout/releases/tag/3.1001.0"
+            }
+          ],
+          "summary": "Coupa sends one sender identity for all of its users, so previously every employee of a buyer shopped under the same Virto Commerce account. The identity can now be mapped to an organization. Each request finds the employee by email and…",
+          "docsUrls": [],
+          "breaking": false,
+          "anchor": "p-1536-punchout-one-coupa-identity-per-organization-po-update-and-cancel-punchout-310010httpsgithubcomvirtocommercevc-module-punchoutreleasestag310010-10"
+        },
+        {
+          "title": "Admin UI is now fully a module",
+          "components": [
+            {
+              "name": "Platform",
+              "version": "3.1093.0",
+              "repo": "vc-platform",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1093.0"
+            },
+            {
+              "name": "Admin Shell",
+              "version": "3.1102.0",
+              "repo": "vc-module-admin-shell",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-module-admin-shell/releases/tag/3.1102.0"
+            }
+          ],
+          "summary": "The Platform no longer ships an admin UI. Install VirtoCommerce.AdminAngularJs , Admin Shell or both, and choose which one serves / with the VirtoCommerce:PlatformUI:RootApp setting. URLs and module bundles stay the same. When Admin…",
+          "docsUrls": [],
+          "breaking": false,
+          "anchor": "p-1536-admin-ui-is-now-fully-a-module-platform-310930httpsgithubcomvirtocommercevc-platformreleasestag310930-admin-shell-311020httpsgithubcomvirtocommercevc-module-admin-shellreleasestag311020-11"
+        },
+        {
+          "title": "Telemetry on OpenTelemetry",
+          "components": [
+            {
+              "name": "App Insights",
+              "version": "3.1007.0",
+              "repo": "vc-module-app-insights",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-module-app-insights/releases/tag/3.1007.0"
+            },
+            {
+              "name": "Platform",
+              "version": "3.1097.0",
+              "repo": "vc-platform",
+              "releaseUrl": "https://github.com/VirtoCommerce/vc-platform/releases/tag/3.1097.0"
+            }
+          ],
+          "summary": "The Application Insights module moved to SDK 3.x, which Microsoft built on OpenTelemetry. Telemetry still goes to the same Application Insights resource. New code can use the standard OpenTelemetry APIs, send data to several backends at…",
+          "docsUrls": [],
+          "breaking": false,
+          "anchor": "p-1536-telemetry-on-opentelemetry-app-insights-310070httpsgithubcomvirtocommercevc-module-app-insightsreleasestag310070-platform-310970httpsgithubcomvirtocommercevc-platformreleasestag310970-12"
+        }
+      ],
+      "headingsTotal": 18,
+      "headingsVersioned": 9,
+      "headingsUnparsed": 0,
+      "unparsed": [],
+      "rejectedUrls": [],
+      "sectionsWithoutVersion": [
+        "Overview",
+        "Key features for business users",
+        "Key features for developers",
+        "Security changes in the Platform and modules",
+        "Upgrade notes",
+        "Marketplace",
+        "VC-Shell",
+        "Virto Commerce Cloud",
+        "Documentation"
+      ],
+      "inWindow": true
+    },
     {
       "month": "2026-11",
       "kind": "monthly",
@@ -1072,7 +1322,7 @@
       "url": "https://www.virtocommerce.org/t/862",
       "title": "Virto’s Release Notes | September 2026",
       "publishedIso": "2026-08-26T11:41:11.000Z",
-      "updatedIso": "2026-09-01T08:46:07.605Z",
+      "updatedIso": null,
       "bodyHash": "sha256:352c36892573e8a676a7e8361d4d0838",
       "features": [
         {
@@ -5363,7 +5613,7 @@
       "unparsed": [],
       "rejectedUrls": [],
       "sectionsWithoutVersion": [],
-      "inWindow": true
+      "inWindow": false
     },
     {
       "month": "2024-12",

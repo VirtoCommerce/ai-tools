@@ -62,7 +62,7 @@ Dimensions 1-7 and 9 are **static analysis** (no browser needed). Dimension 8 re
 > nuance, DV-016 exact-value judgment, DUP near-duplicate intent), and the schema-aware DV-006…012 / BL-002 /
 > BL-004/005 coverage rules that need knowledge-file cross-reference. The manual checklists in Step 3 below
 > remain the reference for those judgment rules and as a fallback if the linter can't parse the file (it
-> reports S-007 in that case).
+> reports S-007 in that case). **Stale notes:** `npm run suites:stale-notes` (+`--fix`); report NEW ones (`review-criteria.md` §Stale notes).
 
 > **Dimension 6 has a second deterministic core: `npm run ecl:lint`** (`scripts/knowledge/lint-ecl.ts`),
 > the ECL twin of `bl:lint`. It parses the section headings of
@@ -79,9 +79,8 @@ Dimensions 1-7 and 9 are **static analysis** (no browser needed). Dimension 8 re
 > ("Subscription & Recurring Billing") when they meant `ECL-13.3` ("Loyalty & Points"); the ref existed,
 > so no gate could object. Only reading the section text against the case's subject decides it. This is
 > the same split as **GRD-001 vs Dimension 11** on the assertion-provenance side: the linter proves a
-> reference is *present*, the reviewer proves it is *true*. Introduced 2026-08-06 after the gate's first
-> run found 20 dangling ECL ids across ~65 cases in 7 suites that had accumulated unnoticed, because the
-> ECL library had no declared write owner and no gate of any kind.
+> reference is *present*, the reviewer proves it is *true*. Introduced 2026-08-06: its first run found
+> 20 dangling ECL ids in ~65 cases.
 
 ## Execution
 

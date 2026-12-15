@@ -32,7 +32,6 @@
       "fixtures": { "productId": "live-discover: an in-stock product with images and variations" },
       "overlays": ["image gallery", "add-to-list modal", "add-to-cart notification"]
     },
-    "CompareProducts": { "tier": "core", "note": "Add 2+ products to compare first, or it renders the empty state." },
     "SignIn": { "tier": "core" },
     "SignUp": { "tier": "core" },
     "ForgotPassword": { "tier": "core" },

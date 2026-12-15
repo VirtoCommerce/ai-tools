@@ -383,7 +383,7 @@ export async function laneAccountChecks(root: string, env: string, c: EnvCoords,
 }
 
 /** The env's block of vc-deploy-dev `infra/environments.yml`, flattened to dotted keys. */
-async function readDeployYml(c: EnvCoords): Promise<Map<string, string> | { unknown: string }> {
+export async function readDeployYml(c: EnvCoords): Promise<Map<string, string> | { unknown: string }> {
   setToken(process.env.GIT_TOKEN || process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN);
   const j = await ghJson(`https://api.github.com/repos/${c.deployOwner}/${c.deployRepo}/contents/infra/environments.yml?ref=${encodeURIComponent(c.branch)}`).catch(() => null);
   if (!j?.content) return { unknown: `infra/environments.yml not readable at ${c.deployRepo}@${c.branch}` };
@@ -403,7 +403,7 @@ async function readDeployYml(c: EnvCoords): Promise<Map<string, string> | { unkn
 }
 
 const norm = (v: unknown) => (v === null || v === undefined ? "" : typeof v === "string" ? v.trim().toLowerCase() : JSON.stringify(v).toLowerCase());
-function meets(r: Requirement, value: unknown, present: boolean): boolean {
+export function meets(r: Requirement, value: unknown, present: boolean): boolean {
   if (r.allowedIncludes) return present && Array.isArray(value) && r.allowedIncludes.every((v) => (value as unknown[]).map(norm).includes(norm(v)));
   if (r.equals !== undefined) return present && norm(value) === norm(r.equals);
   if (r.notEquals !== undefined) return !present || norm(value) !== norm(r.notEquals);

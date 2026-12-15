@@ -38,7 +38,7 @@ Regression-averse <✔/—: why> · Process-compliant <✔/—: why>
 | R | Technique / approach | Oracle {authority} | Layer · tool | Lane · agent · account | Effort |
 |---|---|---|---|---|---|
 | R1 | FLOW, DT | AC-2 {SPEC} | storefront · Playwright | chrome · qa-frontend-expert · USER | high |
-<!-- Technique tokens: test-design-techniques.md §0 + EXPLORE · VISUAL:<PIXEL|DESIGN|PROBE|CONTENT>, several comma-separated as VISUAL:DESIGN,PIXEL (floors.md §VISUAL) · CONTRACT · REGRESSION · SCALE · MODEL (expanded by /qa-test-model). -->
+<!-- Technique tokens: test-design-techniques.md §0 + EXPLORE · VISUAL:<PIXEL|DESIGN|PROBE|CONTENT|USER>, several comma-separated as VISUAL:DESIGN,PIXEL (floors.md §VISUAL) · CONTRACT · REGRESSION · SCALE · MODEL (expanded by /qa-test-model). -->
 <!-- account: a test-user KEY · guest · deny:<permission> <KEY|P-n> — that member without the permission (F13) · spec (a committed .spec) · P-n when the stand has none · several joined by + (floors.md §15). -->
 
 <!-- VC-TEST ONLY — delete outside vc-test: a /qa-test strategy drops this whole block (the heading,
@@ -65,7 +65,7 @@ Regression-averse <✔/—: why> · Process-compliant <✔/—: why>
 | Scenarios | RUN — S-1…S-n (vc-test only; delete the row outside vc-test) |
 | Checklist | RUN (always) |
 | Exploratory | RUN <box> min, FIRST \| ALONGSIDE — charter: <R-ids> \| SKIP — <reason> |
-| Visual lane | RUN (F3/F8) — instruments: <DESIGN, PROBE, CONTENT as the VISUAL risks name them; PIXEL runs as its own item, whatever this row says> \| SKIP — <reason> |
+| Visual lane | RUN (F3/F8/F15) — instruments: <DESIGN, PROBE, CONTENT, USER as the VISUAL risks name them; PIXEL runs as its own item, whatever this row says> \| SKIP — <reason> |
 | Contract refresh | RUN \| SKIP — <reason> |
 | Coverage triage + regression | RUN — <n> cases; stale → lifecycle: <ids + reason> \| SKIP — <reason> |
 | Verifier | RUN (Critical R-n) \| SKIP — no Critical risk |

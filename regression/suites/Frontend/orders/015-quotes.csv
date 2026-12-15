@@ -120,3 +120,30 @@ password={{ORG_USER_PASSWORD}}","[NAV] navigate to {{FRONT_URL}}/account/quotes
 [STATE] quotes list shows filtered results matching the applied date range (not full unfiltered list)
 [NAV] URL contains date range params after back navigation","[CONSOLE] no JS errors during back navigation
 [NETWORK] GetQuotes request after back-nav includes date range params","Start and End date inputs empty after back-nav (BUG-VCST-4892-3 — same component defect; filter state not URL-persisted); quotes list shows full unfiltered list after back-nav","Clear date filter after test","VCST-4892","Draft"
+QUOTE-033,Approve Quote — a second Approve from a stale tab after the owner already approved places no second order,Quotes > RFQ > Approve Authorization,Medium,BL-GQL-004,"ECL-7.1, ECL-14.1","[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:ACME_ADMIN]
+Seeded quote @td(QUOTE_TO_ACCEPT.number_slot1) (slot 1 copy, CONSUMED by this case; no other case uses a slot 1 quote fixture, 015 pins slot 2) in Proposal sent status, owned by the Acme maintainer ACME_ADMIN who is the signed-in buyer; run npm run seed:quotes before the run (it rebuilds consumed quotes). LIMIT: the two tabs are driven one after the other by an agent, so this checks the stale-page path (a second Approve on a page rendered before the first one landed), not a true simultaneous click; the simultaneous case is the xAPI race in suite 050r. The page behaviour on the second click (message, refresh or redirect) is not specified anywhere, so it is not asserted; only the persisted outcome is. Distinct from QUOTE-006, which covers the single happy approve.",url={{FRONT_URL}}; user=@td(ACME_ADMIN.email); password=@td(ACME_ADMIN.password); quote_id=@td(QUOTE_TO_ACCEPT.id_slot1); quote_number=@td(QUOTE_TO_ACCEPT.number_slot1),"[NAV] navigate to {{FRONT_URL}}/account/orders
+[WAIT] orders list rendered
+[ACT] note the order numbers of the first 3 rows as ORDERS_BEFORE
+[NAV] navigate to {{FRONT_URL}}/account/quotes
+[WAIT] quotes list rendered
+[ACT] click on quote {{quote_number}}
+[WAIT] quote detail page rendered with the 'Approve' and 'Decline' buttons
+[ACT] open the same quote detail URL in a second browser tab
+[WAIT] 'Approve' is visible in the second tab
+[ACT] switch to the first tab
+[ACT] click 'Approve'
+[WAIT] redirect to /account/orders/{id}
+[ACT] note the order number as ORDER_NO
+[ACT] switch to the second tab, which still shows the pre-approval page
+[ACT] click 'Approve'
+[WAIT] the page settles
+[ACT] note the URL the second tab ends on
+[NAV] navigate to {{FRONT_URL}}/account/orders
+[WAIT] orders list rendered
+[ACT] compare the first 3 rows with ORDERS_BEFORE
+[NAV] navigate to {{FRONT_URL}}/account/quotes
+[WAIT] quotes list rendered","[STATE] one proposal produces one order: /account/orders gained exactly one order (ORDER_NO) after the two Approve clicks {SPEC} (VCST-7112)
+[STATE] the second tab does not end on an order other than ORDER_NO {SPEC} (VCST-7112)
+[STATE] quote {{quote_number}} status = Ordered {SPEC} (VCST-7112)
+[STATE] row 1 of the /account/orders list is order ORDER_NO and row 2 is the first row recorded in ORDERS_BEFORE {HYPOTHESIS} (the list is assumed sorted newest first; confirm on the first run)","[API] approveQuoteRequest is sent twice, the second must be refused; [CONSOLE] no unhandled error on the second click; [ADMIN] exactly one customer order references the quote for the buyer organization",two new orders appear for one quote; the second tab lands on a different order; the quote is not Ordered; an unhandled JS error on the stale click,"cancel and delete the single order created by the approval through Admin (Orders blade, search by ORDER_NO), or DELETE {{BACK_URL}}/api/order/customerOrders?ids=<id> as Administrator; the quote is CONSUMED, npm run seed:quotes rebuilds it",VCST-7112 · Archetype:REPLAY · Technique:EG · Catches:VCST-7112 · Purpose:FUNC,Draft

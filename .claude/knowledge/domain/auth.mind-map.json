@@ -4,9 +4,9 @@
   "domain_slug": "auth",
   "domain_map_rev": 4,
   "generated": "2026-10-21",
-  "amended": "2026-12-08",
+  "amended": "2026-12-09",
   "metadata": {
-    "scope": "Storefront and Admin sign-in (password, emailed code, MFA second factor, passkeys, external IdP, punchout as a method), organization resolution at sign-in, lockout, Admin entry restriction, API challenge, impersonation, managing one's own sign-in methods (passkey keys, password), sign-out and session termination, password reset, sign-in log. Registration, password policy and org membership mechanics are out, as in the domain map.",
+    "scope": "Storefront and Admin sign-in (password, emailed code, MFA second factor, passkeys, external IdP, punchout as a method), organization resolution at sign-in, lockout, Admin entry restriction, API challenge, impersonation, managing one's own sign-in methods (passkey keys, password), sign-out and session termination, password reset, sign-in log, and scoped user administration (role-management permissions of VCST-7205: who may change user roles, roles, account types and administrator accounts). Registration, password policy and org membership mechanics are out, as in the domain map.",
     "built_from": "auth.md rev 2 (§1-§6), BL-AUTH-001..017 (bl:extract --domain auth), suites 031/032/033/082/101/104/105 titles + References + Automation_Status, test models VCST-5748-2026-09-29 and VCST-6132-2026-10-20 Part 0, scripts/seed-data/auth/otp-signin-specs.mjs header, vc-module-mfa#1 / vc-module-otp#3 / vc-frontend#2570 as read for the domain map · UPDATE 2026-10-28 from auth.md rev 3 (Changed since rev 2, §1 links 1-9, §2, §3 D5-D25, §5 G10-G28), suites 110/111 Automated rows with their promoting runs (REG-2026-10-26-1422/1503/1652/1715/1726, all vcst), VCST-5904 round 1 verdict + round 2 checklist/summary + BUG VCST-6506, VCST-6121 vcptcore test-model.md (incl. 3x amendments) + exploratory/SBTM-VCST-6121-2026-10-28.md (run in progress) · UPDATE 2026-11-04 from auth.md rev 4 (Changed since rev 3, §1 links 10-13, §2, §3 D26-D36, §5 G29-G41), VCST-6597 description + comments 112561/112608/112620, vc-module-mfa#3 at 1a0f481 (README.md, MfaRequirementService.cs, MfaSelfService.cs), vc-frontend#2622 as read for the domain map; vcst runs MFA 3.1002.0-pr-3-1a0f with global MFA off and no store in AdminManaged/CustomerChoice, so every write path is UNVERIFIED · UPDATE 2026-11-29 from VCST-7080 (ACs AC-1..AC-8, vc-platform#3184 diff summary, test-strategy risks R1-R8, auth.md rev 4 §2 Permissions); nothing observed live · UPDATE 2026-12-01: OAuth-application nodes CONFIRMED from live evidence — /qa-test VCST-7080 on vcptcore (2026-11-29) and the promoting run REG-2026-12-01-2325 (PLAT-147..151, API-053 PASS) · UPDATE 2026-12-02 for VCST-7072: auth.lockout.temporary.basic-auth from the ticket, vc-platform#3180, kb KB-4546D567 and suite 049 API-057 (REG-2026-12-02-1641-R4, vcptcore_qa1)",
     "kb_read": "2026-10-21 - impersonate grant self/nested: miss; sign-out /connect/logout: hit KB-761B2013; plus the domain-map pass hits KB-06FE6C8D KB-08CC76A3 KB-3CBA0D5F KB-9AF5645D KB-0080ED6D KB-4E1FD1E8 KB-83483C4E KB-262ADDFB KB-8646A9CB KB-C196A782 KB-CC18E96D KB-3466E783 KB-1D5CC609 KB-D42D6CAA KB-6B10CB0E KB-A3E16349 KB-12E99BF8 KB-EF3CB7FB KB-7A4C260E KB-444EF3F4 KB-CA2AE929 KB-675F86C2 KB-9D80EE6B KB-33B89BDD · 2026-10-28 update: opened KB-7EFFA0AD KB-3BF84A5E KB-12E99BF8 KB-CD356AF4 KB-CA7DBAD0 KB-4E12E506 (verify reads, no capture — no live observation in this pass) · 2026-11-04 update: asked \"StoreMode AdminManaged CustomerChoice … mfaSettings\" (kb_none); the domain-map pass captured KB-621637B5 KB-69D90CC1 KB-985D3EED KB-C59DA55D and confirmed KB-12E99BF8 KB-2338B876 on vcst_qa · 2026-11-29 update: asked \"POST /api/platform/oauthapps save rules\" and \"POST /connect/token client_credentials role claim\" (kb_none both; KB-7BA7FEC6 and KB-4E1FD1E8 listed, neither states the fact)",
     "not_modelled": "No auth data model exists yet, so requires/produces are omitted; the requirement ids are listed in the build result for /qa-test-data-model build. Suite 101 rows are Draft and decide sign-in-log details below the behaviour level; only rows that decide a node are stamped."
@@ -5885,6 +5885,529 @@
           "date": "2026-11-29"
         }
       ]
+    },
+    {
+      "id": "auth.useradmin",
+      "type": "capability",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Scoped user administration: who may change user roles, roles, account types and administrator accounts",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "actors": [
+        "back-office user with platform:security:update:role (optionally scoped)",
+        "holder of roles:create/update/delete",
+        "holder of update:accounttype / update:administrator",
+        "administrator"
+      ],
+      "description": "vc-platform#3197 (+ admin-angular-js#12, admin-shell#27): six new permissions split what platform:security:update used to allow. update:role (RoleScope, AccountTypeScope) governs adding/removing user roles; roles:create/update/delete govern roles; update:accounttype the account type; update:administrator the administrator flag, the Administrator type and administrator accounts. A refused change answers 403 with the reason and saves nothing. Administrators are not checked.",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 Solution, Breaking changes",
+          "note": "permission table and rules of update:role",
+          "date": "2026-12-09"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-38907081",
+          "note": "PR build 3.1110.0-pr-3197 (8a687cc, b591) on vcptcore_qa, not a release",
+          "date": "2026-12-08"
+        }
+      ],
+      "notes": "Added from PR 757 (VCST-7205 Draft cases, suite 020d + PRF-GQL-098). Not yet in the auth domain map (rev 4); no case linked here has a promoting run yet. Breaking change: legacy platform:security:update/create/delete no longer change roles, account types or administrator accounts."
+    },
+    {
+      "id": "auth.useradmin.role-assign",
+      "type": "behavior",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Adding or removing a user role is checked against update:role and its scopes",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "description": "PUT /api/platform/security/users and POST users/create: every real role change must be allowed by an update:role of one of the caller's roles for the user's account type (old and new type when the type changes).",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-3, AC-6",
+          "note": "rules of update:role",
+          "date": "2026-12-09"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-38907081",
+          "note": "PR build 3.1110.0-pr-3197 (8a687cc, b591) on vcptcore_qa, not a release",
+          "date": "2026-12-08"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-assign.no-scope",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "update:role without any scope allows any role for any account type",
+      "branch_kind": "happy",
+      "technique": "EP",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 Solution",
+          "note": "\"no scope = any role, any account type\"",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-assign.same-type-or",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Several scopes of one type combine as OR",
+      "branch_kind": "boundary",
+      "technique": "DT",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 Solution",
+          "note": "\"same scope type = OR\"",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-assign.cross-type-and",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "A role scope and an account-type scope combine as AND",
+      "branch_kind": "boundary",
+      "technique": "DT",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 Solution",
+          "note": "\"different types = AND\"",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-assign.each-role-own",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Each role of the caller is checked on its own; scopes of two roles are never pooled",
+      "branch_kind": "permission",
+      "technique": "DT",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-6",
+          "note": "two scoped roles cannot be crossed",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-assign.out-of-scope-403",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "A role or account type outside the scope is refused with 403 and a reason; nothing is saved",
+      "branch_kind": "negative",
+      "technique": "EP",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-3",
+          "date": "2026-12-09"
+        },
+        {
+          "class": "OBSERVED",
+          "ref": "kb:KB-38907081",
+          "note": "PR build 3.1110.0-pr-3197 (8a687cc, b591) on vcptcore_qa, not a release",
+          "date": "2026-12-08"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-assign.admin-unchecked",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "An administrator assigns any role without a scope check",
+      "branch_kind": "happy",
+      "technique": "EP",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-8",
+          "note": "\"Administrators can do everything as before\"",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-assign.without-permission",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Without update:role a user cannot change user roles (platform:security:update alone no longer suffices)",
+      "branch_kind": "permission",
+      "technique": "DT",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-5, Breaking changes",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-assign.ui-list-filtered",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Both admin UIs offer and allow removing only the roles the signed-in user may assign to the edited account",
+      "branch_kind": "integration",
+      "technique": "EP",
+      "interfaces": [
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-4",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-assign.shell-refusal-reason",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "A refused save shows the platform's reason in the admin UI instead of a generic error",
+      "branch_kind": "integration",
+      "technique": "EG",
+      "interfaces": [
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-10",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.scope-persist",
+      "type": "behavior",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Scopes of update:role are stored with the role and read back",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-2",
+          "note": "scopes kept after save, also when the role is created",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.scope-persist.on-create",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Scopes sent when the role is created are kept",
+      "branch_kind": "happy",
+      "technique": "EG",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-2, Problem",
+          "note": "creating a role through the API used to lose the scopes",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.scope-persist.update-readback",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "An update that replaces the scopes is read back with the new scopes",
+      "branch_kind": "state",
+      "technique": "EG",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-2",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-crud",
+      "type": "behavior",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Creating, changing and deleting roles is governed by roles:create / roles:update / roles:delete, each for its own operation",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 Solution, AC-5",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-crud.without-permission",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Without the matching roles:* permission the operation is refused with 403 (REST and xProfile alike)",
+      "branch_kind": "permission",
+      "technique": "DT",
+      "interfaces": [
+        "rest",
+        "graphql"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-5",
+          "date": "2026-12-09"
+        },
+        {
+          "class": "SPEC",
+          "ref": "VCST-7252",
+          "note": "xProfile updateRole bypasses roles:create/update while REST refuses (open bug)",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.role-crud.legacy-permissions-insufficient",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Legacy platform:security:update/create/delete no longer change roles",
+      "branch_kind": "permission",
+      "technique": "DT",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 Breaking changes",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.account-type",
+      "type": "behavior",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Changing a user's account type needs update:accounttype; the Administrator type also needs update:administrator",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 Solution, AC-5",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.account-type.without-permission",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Without update:accounttype (update:role is not enough) the type change, or a create with that type, is refused",
+      "branch_kind": "permission",
+      "technique": "DT",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-5",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.administrator",
+      "type": "behavior",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Administrator flag, Administrator type and administrator accounts are reserved to update:administrator",
+      "interfaces": [
+        "rest",
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 Solution, AC-5",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.administrator.grant-flag",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Only an update:administrator holder sets or clears the administrator flag",
+      "branch_kind": "permission",
+      "technique": "SEC",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-5",
+          "date": "2026-12-09"
+        },
+        {
+          "class": "SPEC",
+          "ref": "VCST-7074",
+          "note": "before the fix platform:security:update could set isAdministrator (kb:KB-BCE409F8, known defect)",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.administrator.edit-target",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Without update:administrator an administrator account cannot be changed, reset, locked, deleted or given an API key",
+      "branch_kind": "permission",
+      "technique": "SEC",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 Solution, AC-5",
+          "note": "managing another account needs the right to grant all of its access",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.administrator.batch-delete-atomic",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "A batch delete that contains an administrator account is refused as a whole",
+      "branch_kind": "negative",
+      "technique": "SEC",
+      "evidence": [
+        {
+          "class": "HYPOTHESIS",
+          "ref": "VCST-7205 strategy R3",
+          "note": "a half-applied batch is the risk; the spec says only that nothing is saved on refusal",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.administrator.holder-unchecked",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "An administrator toggles the flag and changes account types without any scope check",
+      "branch_kind": "happy",
+      "technique": "EP",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-8",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.secret-fields",
+      "type": "behavior",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "The API never returns passwordHash or securityStamp, and PUT users cannot overwrite them",
+      "interfaces": [
+        "rest"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-9, Breaking changes",
+          "note": "Authorization:ReturnPasswordHash is ignored",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.secret-fields.search-and-lists",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "Read, search and list responses carry no hash or stamp",
+      "branch_kind": "negative",
+      "technique": "SEC",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-9",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.secret-fields.put-no-overwrite",
+      "type": "branch",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "A PUT carrying new hash/stamp values leaves the stored ones (the old password still signs in)",
+      "branch_kind": "negative",
+      "technique": "SEC",
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-9",
+          "date": "2026-12-09"
+        }
+      ]
+    },
+    {
+      "id": "auth.useradmin.permission-texts",
+      "type": "behavior",
+      "status": "UNVERIFIED",
+      "maturity": "new",
+      "name": "The new permissions are listed in both role editors with descriptions in every language",
+      "interfaces": [
+        "admin-ui"
+      ],
+      "evidence": [
+        {
+          "class": "SPEC",
+          "ref": "VCST-7205 AC-1",
+          "date": "2026-12-09"
+        }
+      ]
     }
   ],
   "edges": [
@@ -7153,6 +7676,146 @@
       "from": "auth.token.client-credentials.refused-app",
       "to": "auth.oauthapp.save.client-credentials-non-admin",
       "type": "depends_on"
+    },
+    {
+      "from": "auth.access",
+      "to": "auth.useradmin",
+      "type": "contains"
+    },
+    {
+      "from": "auth.useradmin",
+      "to": "auth.useradmin.role-assign",
+      "type": "contains"
+    },
+    {
+      "from": "auth.useradmin.role-assign",
+      "to": "auth.useradmin.role-assign.no-scope",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.role-assign",
+      "to": "auth.useradmin.role-assign.same-type-or",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.role-assign",
+      "to": "auth.useradmin.role-assign.cross-type-and",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.role-assign",
+      "to": "auth.useradmin.role-assign.each-role-own",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.role-assign",
+      "to": "auth.useradmin.role-assign.out-of-scope-403",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.role-assign",
+      "to": "auth.useradmin.role-assign.admin-unchecked",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.role-assign",
+      "to": "auth.useradmin.role-assign.without-permission",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.role-assign",
+      "to": "auth.useradmin.role-assign.ui-list-filtered",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.role-assign",
+      "to": "auth.useradmin.role-assign.shell-refusal-reason",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin",
+      "to": "auth.useradmin.scope-persist",
+      "type": "contains"
+    },
+    {
+      "from": "auth.useradmin.scope-persist",
+      "to": "auth.useradmin.scope-persist.on-create",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.scope-persist",
+      "to": "auth.useradmin.scope-persist.update-readback",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin",
+      "to": "auth.useradmin.role-crud",
+      "type": "contains"
+    },
+    {
+      "from": "auth.useradmin.role-crud",
+      "to": "auth.useradmin.role-crud.without-permission",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.role-crud",
+      "to": "auth.useradmin.role-crud.legacy-permissions-insufficient",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin",
+      "to": "auth.useradmin.account-type",
+      "type": "contains"
+    },
+    {
+      "from": "auth.useradmin.account-type",
+      "to": "auth.useradmin.account-type.without-permission",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin",
+      "to": "auth.useradmin.administrator",
+      "type": "contains"
+    },
+    {
+      "from": "auth.useradmin.administrator",
+      "to": "auth.useradmin.administrator.grant-flag",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.administrator",
+      "to": "auth.useradmin.administrator.edit-target",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.administrator",
+      "to": "auth.useradmin.administrator.batch-delete-atomic",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.administrator",
+      "to": "auth.useradmin.administrator.holder-unchecked",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin",
+      "to": "auth.useradmin.secret-fields",
+      "type": "contains"
+    },
+    {
+      "from": "auth.useradmin.secret-fields",
+      "to": "auth.useradmin.secret-fields.search-and-lists",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin.secret-fields",
+      "to": "auth.useradmin.secret-fields.put-no-overwrite",
+      "type": "branches_to"
+    },
+    {
+      "from": "auth.useradmin",
+      "to": "auth.useradmin.permission-texts",
+      "type": "contains"
     }
   ]
 }

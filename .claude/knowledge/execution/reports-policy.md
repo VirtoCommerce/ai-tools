@@ -189,7 +189,7 @@ file to see what the comment describes.
 `ado.mjs upload-attachment --file <path>` → `{ url }`, then an inline `<img src="{url}">` in the
 body (`knowledge/execution/tracker-ops.md`). On **Jira** it is attach-then-wiki, specified ONCE in
 [`knowledge/execution/tracker-ops.md`](tracker-ops.md) **§5c**: attach via the
-REST attachment endpoint, then reference `!filename.png|width=700!` through the **v2** comment API,
+REST attachment endpoint, then reference `!filename.png|width=N!` (N = the image's own width, at most 700) through the **v2** comment API,
 which flips the whole body to wiki markup. **Cite §5c; never restate the mechanism** — including here.
 Hand-built ADF `media` nodes are a documented dead end and §5c lists all four failed variants,
 including the one that returns `201` and then renders an error.
@@ -199,7 +199,7 @@ including the one that returns `201` and then renders an error.
 
 1. one `<img src=…/rest/api/3/attachment/content/<id>>` **per image** — a `!name.png|thumbnail!` embed renders
    `…/attachment/thumbnail/<id>` instead: it rendered, but it is not the house form, so amend it to
-   `|width=700!` (`tracker-ops.md` §5c, the positive-signal table);
+   `|width=N!` (`tracker-ops.md` §5c, the positive-signal table);
 2. **zero** surviving literal `!….png!` — proves the markup was converted rather than printed;
 3. **zero** `<span class="error">`.
 

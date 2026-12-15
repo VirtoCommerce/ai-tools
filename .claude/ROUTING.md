@@ -70,7 +70,7 @@ live counts; they are never transcribed here — `CLAUDE.md` §Where the rules l
 | **Analyze test coverage gaps** | `/qa-coverage-gap analyze \| generate \| validate \| full \| domain <name> \| suite <ID>` | Skill |
 | **Review test-case quality / triangulate staleness** | `/qa-review-tests suite <ID> \| file <path> \| diff \| --triangulate \| --fix` | Skill |
 | **Create Postman collections** | `/qa-postman create <purpose> \| env <profile> \| verify <collection>` | Skill |
-| **Document a tested ticket** (What's new · How to set it up · How it works, one Jira comment, a Motion film) | `/qa-docs <TICKET> [--video]` · `/qa-docs release --sprint <S> \| --version <V>` | Skill |
+| **Document a tested ticket** (What's new · How to set it up · How it works, one Jira comment, a Motion film) | `/qa-docs <TICKET>[,<TICKET>…] \| --epic <KEY> \| --jql "<q>" [--video]` (a set: a film per ticket or one for the set) · `/qa-docs release --sprint <S> \| --version <V>` | Skill |
 | **Show a sprint's key stories** — release notes, a Slides deck (editable in PowerPoint) and/or a short film, from real stand frames | `/qa-docs <sprint> [--notes] [--slides] [--film]` | Skill |
 | **Bring a ticket's change into the docs site** — every vc-docs page it touches, house style, numbered screenshots, PRs into `main` and each Stable branch its hotfix reached | `/qa-docs-site <TICKET> [--dry-run] [--no-stable]` | Skill |
 | **Monthly release-notes post** — draft "Virto's Release Notes \| <Month>" from the month's GitHub releases; after it is published, the vc-docs PR adding its link | `/qa-monthly-release-notes <YYYY-MM>` · `link <YYYY-MM> <forum-url>` | Skill |
@@ -154,7 +154,7 @@ live counts; they are never transcribed here — `CLAUDE.md` §Where the rules l
 
 ### Tooling & Diagnostics
 - `/project-init` (`vc-init` plugin) — Onboard onto a deployment: tracker + code host + auth per axis, every token stored in `vc-secrets` (never in a file), derive client-vs-platform, write `project-profile.json` / `.env.<env>` / `.mcp.json`, verify access
-- `/vc-self-check` — Read this session's telemetry + transcript against `.claude/knowledge/diagnostics/skill-expectations.md`; per-finding verdict + severity; `deliver` contributes a consent-gated GitHub Issue upstream
+- `/vc-self-check` — Read this session's telemetry + transcript against `plugins/vc-fix/knowledge/diagnostics/skill-expectations.md`; per-finding verdict + severity; `deliver` contributes a consent-gated GitHub Issue upstream
 - `/prompt-review` — Review / heal / improve this repo's own skill, command and agent prompts (gated by `context:check`)
 - `/preflight` — Read-only environment + build pre-flight at the start of a `/qa-test`-family or BA run: one result, one output form, then a diagnose → fix → re-check loop on what is not READY
 - `/kb-report` — The observed-behaviour knowledge base's own report: what agents asked, what it could not answer, which answers were useless

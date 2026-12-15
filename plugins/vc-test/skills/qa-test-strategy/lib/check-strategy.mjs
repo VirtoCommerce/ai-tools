@@ -52,7 +52,7 @@ const RISK_REF = /\bR-?\d+\b/;
 // cell's leading token list is read (`FLOW, DT, VISUAL:PIXEL`); prose after it ("FLOW (not VISUAL)") is no token.
 // Case-insensitive, so `visual:pixel` is that token and a lowercase `visual` cannot slip past clause 4. Clauses 4 and 6
 // both read a technique through techniqueTokens(), so they never disagree on what it names.
-export const INSTRUMENTS = ["PIXEL", "DESIGN", "PROBE", "CONTENT"];
+export const INSTRUMENTS = ["PIXEL", "DESIGN", "PROBE", "CONTENT", "USER"];
 const TOKEN = new RegExp(`\\s*([a-z][\\w-]*)(?::([^\\s,·()|]+(?:,[^\\s,·()|]+|\\s*,\\s*(?:${INSTRUMENTS.join("|")})\\b)*))?`, "iy");
 const TOKEN_SEP = /\s*[,·+/]\s*/y;
 // An instrument after anything but a comma (`VISUAL:DESIGN PIXEL`) would drop out of the list unseen: it is `stray`.
@@ -117,6 +117,10 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
       else if (t.stray) errors.push(`4: ${x.r} technique VISUAL:${t.instruments.join(",")} is followed by ${t.stray} without a comma — several instruments are one comma-separated token: VISUAL:DESIGN,PIXEL`);
       else for (const i of t.instruments.filter((y) => !INSTRUMENTS.includes(y))) errors.push(`4: ${x.r} technique VISUAL names "${i}", not an instrument — ${INSTRUMENTS.join(", ")}; several are comma-separated: VISUAL:DESIGN,PIXEL`);
     }
+    // USER is the vs. USER axis: only vc-test:ui-ux-expert loads qa-design and its personas, so another agent in the cell
+    // would run the task as a functional check with no persona — the gap this instrument exists to close.
+    if (instrumentsOf(a.technique).includes("USER") && !NOT_IN_INSTALL.test(a.lane) && !/\bui-ux-expert\b/.test(a.lane))
+      errors.push(`4: ${x.r} takes VISUAL:USER but its lane cell names no ui-ux-expert — the vs. USER axis and its personas run only there (visual-axis.md §2a)`);
   }
   for (const a of approach) if (!registered.has(a.r)) errors.push(`4: approach row ${a.r} names no registered risk`);
   for (const a of approach) if (/\{HYPOTHESIS\}/.test(a.oracle) && !/\b(EXPLORE|MODEL)\b/.test(a.technique)) errors.push(`5: ${a.r} decides on a {HYPOTHESIS} oracle`);
@@ -152,6 +156,8 @@ export function checkStrategy(md, bundle, { domainMapText = null, p01Names, chan
       errors.push(`6: ${id} fired but no risk carries floor:${id} in its Source with technique MODEL (${MODEL_RISK_FOR[id]} risk, M10)`);
     if (id === "F14" && !risks.some((x) => names(x, id) && isSec(x.r)))
       errors.push("6: F14 fired but no risk carries floor:F14 in its Source with technique SEC (security-abuse-cases.md)");
+    if (id === "F15" && !risks.some((x) => names(x, id) && instrumentsOf(approach.find((a) => a.r === x.r)?.technique ?? "").includes("USER")))
+      errors.push("6: F15 fired but no risk carries floor:F15 in its Source with technique VISUAL:USER — one user task done as its persona (visual-axis.md §2a)");
   }
   const skippedLine = /^Floors fired:[^\n]*?\bskipped:([^\n]*)/m.exec(sec)?.[1] ?? "";
   for (const f of floors.floors.filter((x) => x.skipped)) {

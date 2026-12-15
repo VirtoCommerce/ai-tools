@@ -10,6 +10,7 @@
     "coffee",
     "default",
     "mercury",
+    "paprika",
     "purple-pink",
     "red",
     "watermelon"
@@ -19,6 +20,7 @@
     "coffee",
     "default",
     "mercury",
+    "paprika",
     "purple-pink",
     "red",
     "watermelon"
@@ -32,6 +34,8 @@
     "default.json",
     "mercury.dark.json",
     "mercury.json",
+    "paprika.dark.json",
+    "paprika.json",
     "purple-pink.dark.json",
     "purple-pink.json",
     "red.dark.json",

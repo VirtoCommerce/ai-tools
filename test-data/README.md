@@ -349,6 +349,9 @@ Sibling of the variant picker (same B2C-template mechanics, reused by import fro
 ### 14f. Locale↔slug collision category (catalogs/locale-slug-categories.csv)
 A TOP-LEVEL storefront category whose slug starts with a store locale's 2-letter code (`de`), with the SAME slug in every store language, so a language switch may change only the locale prefix and any change in the slug part is the slug-eating defect (L10N-ROUTE-001/002, VCST-5144). Seed: `npm run seed:locale-slug`; guard: `npm run td:validate:locale-slug`. Alias: `L10N_COLLISION_CATEGORY`.
 
+### 14f2. Scope-chip category pair (catalogs/scope-chip-categories.csv)
+A TOP-LEVEL storefront category with exactly one child, both with two-character names, so the search-bar scope chip settles at its 5rem minimum width on both pages, and the parent is strictly the shortest-named top-level category with a child, so SRCH-025's shortest-first walk reaches it first (suite 004, VCST-5817). The names diverge and neither contains the other. Display names are clean (no AGENT-TEST prefix fits); the teardown handle is the `AGENT-TEST-SEED-` code. No products — not for scoped-search hits. Seed: `npm run seed:scope-chip`; teardown: `npm run seed:scope-chip:teardown`; guard: `npm run td:validate:scope-chip`. Aliases: `SCOPE_CHIP_PARENT`, `SCOPE_CHIP_CHILD`.
+
 ### 15. Loyalty missions (no CSV — `scripts/seed-data/loyalty/missions-specs.mjs`)
 The VCST-5319 mission fixtures have **no committed data file**: the side-effect-free spec module IS the
 source of truth, and everything runtime (mission GUIDs, the resolved currency/locale codes, the banner

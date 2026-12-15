@@ -25,12 +25,16 @@ rules:
     suspect_reason: "[case] MSNF-060 failed in REG-2026-10-01-1243"
   - id: BL-UI-002
     title: Spacing grid compliance
-    rule: 'Every computed `padding`, `margin`, and `gap` SHOULD resolve to a value from the project spacing scale: the **Tailwind default scale** (0.25 rem / 4 px base unit, **including its half-steps** `0.5`=2 px, `1.5`=6 px, `2.5`=10 px, `3.5`=14 px) **plus** the vc-frontend `extend.spacing` additions in `tailwind.config.ts` (notably `4.5`=18 px, `17`=68 px, `18`=72 px, `19`=76 px). An arbitrary value that maps to no scale step (e.g. 13 px, 27 px, 41 px) is off-grid. The spacing scale is defined in `tailwind.config.ts` and is **theme-agnostic** — only COLORS are theme-driven CSS custom properties, so this is a design-system (not a per-theme "Coffee") contract. (Correcting the earlier claim of a strict 4 px multiple / a fixed allowed set: `vc-button.vue` uses `padding[2.5]`=10 px and `padding[3.5]`=14 px, and `extend.spacing` adds 18 px.)'
+    rule: 'Every computed `padding`, `margin`, and `gap` SHOULD resolve to a value from the project spacing scale: the **Tailwind default scale** (0.25 rem / 4 px base unit, **including its half-steps** `0.5`=2 px, `1.5`=6 px, `2.5`=10 px, `3.5`=14 px) **plus** the `extend.spacing` additions of the vc-frontend ui-kit Tailwind preset (`client-app/ui-kit/tailwind-preset.ts`, which the root `tailwind.config.ts` loads as a preset and only extends; notably `4.5`=18 px, `17`=68 px, `18`=72 px, `19`=76 px). An arbitrary value that maps to no scale step (e.g. 13 px, 27 px, 41 px) is off-grid. The spacing scale is the same for every preset and every design: colours come from the preset, and radius, shadows, font families, font sizes with their line heights, font weights and letter spacing are `--vc-*` tokens a design (e.g. soft) may set — spacing is in neither set, so this is a design-system contract, not a per-preset or per-design one. (Correcting the earlier claim of a strict 4 px multiple / a fixed allowed set: `vc-button.vue` uses `padding[2.5]`=10 px and `padding[3.5]`=14 px, and `extend.spacing` adds 18 px.)'
     priority: P2-ux
     trust: INFERRED
-    source: []
+    source:
+      - kind: ac
+        ref: VCST-6882 (Done) — the ui-kit Tailwind preset holds the design-system scales, spacing included; the root tailwind.config.ts uses it as a preset and only extends; changing any scale value is out of scope
+      - kind: ac
+        ref: VCST-6232 (Done) — radius, shadow, font family, font size with line height, font weight and letter spacing become tokens a design can set; colour belongs to presets
     scope:
-      code_ref: vc-frontend:tailwind.config.ts
+      code_ref: vc-frontend:client-app/ui-kit/tailwind-preset.ts
     check:
       kind: manual
       ref: For each container and its key children, read `getComputedStyle(el).paddingTop|Right|Bottom|Left`, `marginTop|…`, and `gap` via `spacingAuditSnippet(selector)`, then `classifySpacing()`. **Never hand-list the allowed values** — the snippet embeds `SPACING_GRID`, which is derived by `npm run tokens:sync` from Tailwind's default scale (at the version vc-frontend pins) unioned with that repo's `theme.extend.spacing`; `npm run tokens:check` fails when the design system drifts. Run at the derived `AUDIT_VIEWPORTS_PX` sweep — some breakpoints introduce token overrides.

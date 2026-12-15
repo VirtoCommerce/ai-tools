@@ -1,0 +1,4 @@
+{"ticket":"EVAL-601","ticket_type":"Story","verdict":"FAIL","environment":"vcst","date":"2026-12-04",
+ "build":{"platform":"3.1101.0","theme":"2.64.0","relevant_modules":{"VirtoCommerce.Cart":"3.906.0"},
+  "deployed":{"platform":"3.1101.0","theme":"2.64.0","relevant_modules":{"VirtoCommerce.Cart":"3.906.0"},"chain_deployed":"YES"}},
+ "passed":2,"failed":1,"blocked":0,"bugs_filed":["EVAL-602"]}

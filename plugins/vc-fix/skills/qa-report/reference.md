@@ -90,7 +90,7 @@ developer cannot read them. One is allowed only in brackets after plain words in
 | Tracker | `--dialect` | Why |
 |---|---|---|
 | Jira | `markdown` | A Jira comment body is Markdown. |
-| Jira, with screenshots | `wiki` | A screenshot shows inline only if the file is attached to the issue first and then referenced as `!name.png\|width=700!` through the Jira **v2** comment API, which makes the whole body wiki markup. A Markdown image path posts `200 OK` and renders nothing. |
+| Jira, with screenshots | `wiki` | A screenshot shows inline only if the file is attached to the issue first and then referenced as `!name.png\|width=N!` (N = the image's own width, capped at 700; the renderer reads it from the file) through the Jira **v2** comment API, which makes the whole body wiki markup. A Markdown image path posts `200 OK` and renders nothing. |
 | Azure Boards | `html` | An Azure Boards work-item comment body is HTML. |
 
 Fuller treatment in the ai-tools repo: `.claude/knowledge/execution/tracker-ops.md` §5a / §5c.

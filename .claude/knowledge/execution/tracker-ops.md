@@ -320,7 +320,9 @@ Images live in a Jira comment only if **both** steps happen:
    (`GET /rest/api/3/issue/<KEY>?fields=attachment`).
 2. **Reference it as wiki markup, via the v2 comment API.** `POST`/`PUT`
    `/rest/api/2/issue/<KEY>/comment[/<id>]` with a plain-string `body` containing
-   `!filename.png|width=700!`. Jira resolves the filename against the issue's attachments and
+   `!filename.png|width=N!`, where **N is the image's own pixel width, capped at 700** — a fixed
+   `|width=700!` upscales a narrow element shot into a blurry, very tall strip (`qa-report` reads N from
+   the file: `plugins/vc-fix/skills/qa-report/lib/image-size.mjs`). Jira resolves the filename against the issue's attachments and
    converts it to a real ADF media node. The whole comment body must then be wiki markup —
    `h2.` headings, `*bold*`, `_italic_`, `{{mono}}`, `||header||` / `|cell|` tables, `#` numbered and
    `*` bulleted lists, `[text|url]` links, `{panel:title=…}…{panel}` for admonitions.
@@ -359,8 +361,8 @@ dimensions only. Transcoding is not available on the QA machines (no `ffmpeg`).
 
 | Attached | Renders as | Verdict |
 |---|---|---|
-| `.png` as `!name.png\|width=700!` | `<span class="image-wrap"><img src="…/attachment/content/<id>" width="700">` | inline image |
-| `.png` as `!name.png\|thumbnail!` | `<img src="…/attachment/thumbnail/<id>" data-attachment-name="name.png">` (measured 2026-11-02, VCST-6232) | rendered, but **not the house form** — legibility is judged at `\|width=700!` (`reports-policy.md` §5.1a); amend the embed |
+| `.png` as `!name.png\|width=N!` | `<span class="image-wrap"><img src="…/attachment/content/<id>" width="N">` | inline image |
+| `.png` as `!name.png\|thumbnail!` | `<img src="…/attachment/thumbnail/<id>" data-attachment-name="name.png">` (measured 2026-11-02, VCST-6232) | rendered, but **not the house form** — legibility is judged at the embed width (`reports-policy.md` §5.1a); amend it to `\|width=N!` |
 | `.gif` | same shape, animates | **the motion-evidence format** |
 | `.mp4` / `.webm` | `<div class="embeddedObject"><object classid="clsid:02BF25D5…">` | **dead — do not use** |
 
