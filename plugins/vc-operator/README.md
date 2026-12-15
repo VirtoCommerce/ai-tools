@@ -24,8 +24,10 @@ The agent plays the development team and the operator plays the product owner.
 2. Add the marketplace: type `/plugin marketplace add VirtoCommerce/ai-tools` and press Enter.
 3. Install the plugin: `/plugin install vc-operator@ai-tools`.
 4. Enable it in `/plugin` (it installs disabled, so developers who add the marketplace are not affected).
-5. Turn on the **review-pr-virto** skill: Settings → Capabilities → Skills, in the skills the Virto organisation shares
-   (needed for backend module tasks; if it is not listed, ask the team to share it with you).
+5. Check the **review-pr-virto** skill (needed for backend module tasks): open
+   [claude.ai/customize/skills/yours](https://claude.ai/customize/skills/yours). Shared by the organisation, it is
+   on already; under "Shared with you", turn it on. Not listed: ask the team to share it with you. Claude Code syncs
+   it when you are signed in with your Claude account (`/skills`, under "claude.ai sync").
 6. Restart the app, or run `/reload-plugins`.
 7. Write what you want done, for example a Jira link or "make the cart button blue". Setup runs by itself the
    first time and downloads vc-frontend into a folder it names.

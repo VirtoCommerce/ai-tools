@@ -122,8 +122,8 @@ The module clone itself is made by the task skill (backend.md); this section cov
   versioned formula brew offers when `global.json` pins an older major.
 - **The `review-pr-virto` skill.** The backend self-review uses it (task skill, review.md). Look for it in this
   session's skill list, possibly with a prefix such as `review-pr-virto:review-pr-virto`. If it is missing, ask in
-  one plain sentence: "One more tool for checking server-side code: please add the review-pr-virto skill, which the
-  team shares with the Virto organisation, in the app's skills settings, then tell me." If they cannot find it, give
+  one plain sentence: "One more tool for checking server-side code: please open claude.ai/customize/skills/yours and turn on
+  review-pr-virto (under 'Shared with you' if it is there), then tell me." If they cannot find it, give
   them this message for the team, in English:
 
   > Please share the review-pr-virto skill (it ships in the VirtoCommerce/ai-tools repository) with me so the
