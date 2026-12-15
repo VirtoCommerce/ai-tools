@@ -32,10 +32,12 @@ change to that branch redeploys the environment. A deployment is a pull request 
    - `drop: true` on a module: the PR's build is a lower version than the environment runs, because its branch is
      behind the module's base. Do not deploy it: bring the module branch up to date (pull-request.md, "Staying in
      sync") so CI builds again, then prepare again.
-   - `modulesBehind`: the storefront build needs newer modules than the environment has (CI builds the PR merged
-     with vc-frontend's dev, so dev's module bumps count). The storefront would break there. Say which in product
-     terms and offer: deploy those module releases in the same PR (`--release <Id>=<version>`, the `need` version),
-     or pick another environment.
+   - `modulesBehind`, `platformBehind`: the storefront build was made for newer modules or a newer platform than the
+     environment runs, or for modules it lacks, per the build's own `backend-packages.json` (a PR's: the PR merged
+     with vc-frontend's dev, as CI builds it; a release's: the one at its tag). Deployed as is, the storefront shows
+     errors there. Offer, recommended: bring the environment up to that list in the same PR (run prepare again with
+     `--align`); or pick another environment. Never deploy the storefront onto a mismatch without the operator's yes
+     after hearing what will break.
    - `reformatted`: the manifest's layout changed beyond the pin; say so in the PR body ("review with Hide
      whitespace").
 3. **Confirm.** Tell the operator in two or three lines what will change on which environment (the storefront
@@ -51,7 +53,9 @@ change to that branch redeploys the environment. A deployment is a pull request 
    the deploy runs end (a few minutes; check every couple of minutes, never more than 20 minutes in all). `pinned`
    says the branch carries each build, `runs` how the deploy workflows ended, `storefrontServesBuild` whether the
    storefront serves this build. Then open the storefront (`storefront`) in the browser pane, go to the changed page
-   and show the operator, as in phase 5. A failed run or a storefront that does not show the build after the runs
+   and show the operator, as in phase 5. The message always carries the link to open the page on the environment
+   (the storefront address plus the changed page's path), so the operator and the team can open it themselves. A
+   failed run or a storefront that does not show the build after the runs
    succeed: show the run link and give the team message.
 6. **Record** in the task notes: `Deploy: <env> <deployment PR link> <what it replaced>`. The PR summary's
    "checked" line says where it runs.
@@ -64,6 +68,7 @@ The team message (asking.md, "When something has to come from the team"), in Eng
 ## Putting it back
 
 At Finishing (SKILL.md), when the task notes carry a `Deploy:` line and the environment still pins the task's build:
-ask "Put <env> back as it was?" (recommended once the change is merged or closed). On a yes, prepare with the
-values the `Deploy:` line replaced (`--theme-url <url>`, `--release <Id>=<version>`) and open it the same way. A
-release that has the merged change since replaced it already needs nothing.
+ask "Put <env> back as it was?", and say in the same line that it is optional: the team often leaves a build there
+or replaces it with the next one. On a yes, prepare with the values the `Deploy:` line replaced (`--theme-url <url>`,
+`--release <Id>=<version>`) and open it the same way. A release that has the merged change since replaced it already
+needs nothing; say so instead of asking.

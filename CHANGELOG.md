@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Deploy: storefront and platform kept compatible — `vc-operator` `0.1.12` — 2026-12-15
+
+### Changed
+- **The deployment checks the storefront build against its own `backend-packages.json`** (a PR's merged with dev, a release's at its tag), platform version included, and `--align` brings the environment's modules and platform up to that list in the same PR. The page link always goes in the message; putting the environment back is offered as optional.
+
 ## Deploying to a test environment — `vc-operator` `0.1.11` — 2026-12-15
 
 ### Added

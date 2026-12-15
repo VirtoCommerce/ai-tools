@@ -80,29 +80,41 @@ export function pinTheme(text, url) {
   return JSON.parse(swapped).URL === url ? swapped : `${JSON.stringify({ ...manifest, URL: url }, null, 2)}\n`;
 }
 
-// Modules the storefront build needs newer than the environment has. `required` maps id → version (the PR's
-// backend-packages.json and dev's, since CI builds the PR merged with dev); `deploying` are modules this same
-// deployment brings.
+// Modules the storefront build needs newer than the environment has. `required` maps id → { version, blob } (the
+// storefront's backend-packages.json); `deploying` are modules this same deployment brings.
 export function behind(required, envPins, deploying = new Map()) {
   const out = [];
-  for (const [id, need] of required) {
+  for (const [id, { version: need, blob }] of required) {
     const have = deploying.get(id) ?? envPins.get(id)?.version;
-    if (!have) out.push({ id, need, have: null });
-    else if (compareCore(have, need) === -1) out.push({ id, need, have });
+    if (!have) out.push({ id, need, blob, have: null });
+    else if (compareCore(have, need) === -1) out.push({ id, need, blob, have });
   }
   return out;
 }
 
-// id → version from a storefront's backend-packages.json (the same manifest shape); the higher of several.
+// id → { version, blob } from a storefront's backend-packages.json (the same manifest shape); the higher of several.
 export function requiredModules(...manifests) {
   const need = new Map();
   for (const m of manifests) {
     if (!m) continue;
-    for (const [id, { version }] of pinnedModules(m)) {
-      if (!need.has(id) || compareCore(need.get(id), version) === -1) need.set(id, version);
+    for (const [id, { version, blob }] of pinnedModules(m)) {
+      if (!need.has(id) || compareCore(need.get(id).version, version) === -1) need.set(id, { version, blob });
     }
   }
   return need;
+}
+
+// The higher PlatformVersion of several manifests.
+export function requiredPlatform(...manifests) {
+  return manifests.map((m) => m?.PlatformVersion).filter(Boolean).reduce((a, b) => (a === null || compareCore(a, b) === -1 ? b : a), null);
+}
+
+// The manifest's text with the platform on release `version` (a release's image tag is its version).
+export function pinPlatform(text, version) {
+  const manifest = JSON.parse(text);
+  manifest.PlatformVersion = version;
+  manifest.PlatformImageTag = version;
+  return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
 // Whether a deploy workflow runs on a push to `branch`: its `push:` trigger's `branches:` list, with `*` globs.

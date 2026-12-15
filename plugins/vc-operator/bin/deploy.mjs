@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Prepares and checks putting pull-request builds on a test environment (skills/task/deploy.md).
-//   prepare --env <branch> --key <KEY> --pr <owner/repo#n> ...   [--theme-url <url>] [--release <Id>=<version>]
+//   prepare --env <branch> --key <KEY> --pr <owner/repo#n> ...   [--theme-url <url>] [--release <Id>=<version>] [--align]
 //     Reads each PR's build, checks the environment branch of VirtoCommerce/vc-deploy-dev, and writes the change
 //     into the plugin's own clone on a new local branch <KEY>-<env>-deployment. Commits, pushes and opens nothing.
+//     --align also brings the environment's modules and platform up to the storefront build's backend-packages.json.
 //   status --env <branch> --pr <owner/repo#n> ...
 //     Read-only: is each build pinned on the branch, how did the last deploy runs end, does the storefront serve it.
 // Prints JSON. Exit 0 done, 1 nothing to do or a stop the JSON explains, 3 could not read GitHub.
@@ -16,9 +17,11 @@ import {
   compareCore,
   deploysOnPush,
   pinModule,
+  pinPlatform,
   pinTheme,
   pinnedModules,
   requiredModules,
+  requiredPlatform,
   storefrontUrl,
   themeUrl,
 } from "../lib/deploy.mjs";
@@ -37,9 +40,14 @@ const out = (obj, code = 0) => {
 
 function args(argv) {
   const o = { pr: [], release: [] };
+  const flags = new Set(["--align"]);
   for (let i = 0; i < argv.length; i++) {
     const [k, v] = argv[i].startsWith("--") && argv[i].includes("=") ? argv[i].split(/=(.*)/s) : [argv[i], argv[i + 1]];
     if (!k.startsWith("--")) continue;
+    if (flags.has(k)) {
+      o[k.slice(2)] = true;
+      continue;
+    }
     if (!argv[i].includes("=")) i++;
     const name = k.slice(2).replace(/-(\w)/g, (_, c) => c.toUpperCase());
     if (Array.isArray(o[name])) o[name].push(v);
@@ -63,10 +71,18 @@ const fileAt = (repo, path, ref) => {
   }
 };
 
-// The storefront builds the PR merged with dev, so it needs the newer of the two backend-packages.json.
-function storefrontNeeds(pr) {
+// The modules and platform a storefront build was made for, from its backend-packages.json: a PR's CI builds the PR
+// merged with dev, so the newer of the two; a release, the one at its tag. null when the build is neither.
+function storefrontNeeds(theme) {
   const parse = (t) => (t ? JSON.parse(t) : null);
-  return requiredModules(parse(fileAt(pr.repo, "backend-packages.json", pr.headRefOid)), parse(fileAt(pr.repo, "backend-packages.json", "dev")));
+  const release = theme.url.match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/releases\/download\/([^/]+)\//);
+  const manifests = theme.pr
+    ? [theme.pr.headRefOid, "dev"].map((ref) => parse(fileAt(theme.pr.repo, "backend-packages.json", ref)))
+    : release
+      ? [parse(fileAt(release[1], "backend-packages.json", release[2]))]
+      : [];
+  if (!manifests.some(Boolean)) return null;
+  return { modules: requiredModules(...manifests), platform: requiredPlatform(...manifests) };
 }
 
 function clone(env) {
@@ -154,15 +170,31 @@ function prepare(o) {
   for (const p of prs.filter((x) => x.build === null && /\/vc-platform$/i.test(x.repo)))
     unsupported.push({ what: p.url, why: "a platform build is a container image: ask the team" });
 
+  // What the storefront build expects of the platform; --align brings the environment up to it in the same PR.
+  const needs = themes.length && text.backend ? storefrontNeeds(themes[0]) : null;
+  let lagging = needs ? behind(needs.modules, envPins, deploying) : [];
+  const envPlatform = text.backend ? JSON.parse(text.backend).PlatformVersion : null;
+  let platformBehind = needs?.platform && compareCore(envPlatform, needs.platform) === -1 ? { need: needs.platform, have: envPlatform } : null;
+  if (o.align !== undefined && needs) {
+    for (const m of lagging) {
+      const r = pinModule(text.backend, m.id, m.blob ? { file: m.blob } : { version: m.need });
+      reformatted ||= r.reformatted;
+      text.backend = r.text;
+      changes.push({ file: "backend/packages.json", module: m.id, from: m.have ?? "not installed", to: m.blob ?? `${m.need} (release)`, align: true });
+    }
+    if (platformBehind) {
+      text.backend = pinPlatform(text.backend, platformBehind.need);
+      changes.push({ file: "backend/packages.json", platform: true, from: platformBehind.have, to: platformBehind.need, align: true });
+    }
+    lagging = [];
+    platformBehind = null;
+  }
+
   const workflows = {};
   for (const [kind, wf] of Object.entries(WORKFLOWS)) {
     if (!changes.some((c) => c.file.startsWith(kind === "theme" ? "theme/" : "backend/"))) continue;
     workflows[kind] = deploysOnPush(tryRead(join(dir, ".github", "workflows", wf)), o.env);
   }
-
-  const lagging = themes
-    .filter((t) => t.pr && /\/vc-frontend$/i.test(t.pr.repo))
-    .flatMap((t) => behind(storefrontNeeds(t.pr), envPins, deploying));
 
   if (!changes.length)
     return out({ ok: false, env: o.env, stop: "nothing to change: the environment already has these builds, or none is ready", notBuilt, unsupported }, 1);
@@ -186,6 +218,8 @@ function prepare(o) {
     deploysOnPush: workflows,
     storefront: storefrontUrl(tryRead(join(dir, "infra", "environments.yml"))),
     modulesBehind: lagging,
+    platformBehind,
+    checkedAgainst: needs ? "the storefront build's backend-packages.json" : null,
     notBuilt,
     unsupported,
     canPush,

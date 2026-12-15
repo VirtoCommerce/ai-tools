@@ -8,7 +8,9 @@ import {
   pinModule,
   pinTheme,
   pinnedModules,
+  pinPlatform,
   requiredModules,
+  requiredPlatform,
   storefrontUrl,
 } from "./deploy.mjs";
 
@@ -81,11 +83,17 @@ test("behind lists modules the storefront needs newer than the environment has",
     JSON.parse(manifest([], [{ Id: "A", Version: "3.10.0" }, { Id: "B", Version: "3.5.0" }])),
     JSON.parse(manifest([], [{ Id: "A", Version: "3.12.0" }])),
   );
-  assert.equal(need.get("A"), "3.12.0");
+  assert.equal(need.get("A").version, "3.12.0");
   const env = pinnedModules(JSON.parse(manifest([], [{ Id: "A", Version: "3.11.0" }, { Id: "B", Version: "3.5.0" }])));
-  assert.deepEqual(behind(need, env), [{ id: "A", need: "3.12.0", have: "3.11.0" }]);
+  assert.deepEqual(behind(need, env), [{ id: "A", need: "3.12.0", blob: undefined, have: "3.11.0" }]);
   assert.deepEqual(behind(need, env, new Map([["A", "3.12.0-pr-1"]])), []);
-  assert.deepEqual(behind(new Map([["C", "1.0.0"]]), env), [{ id: "C", need: "1.0.0", have: null }]);
+  assert.deepEqual(behind(new Map([["C", { version: "1.0.0" }]]), env), [{ id: "C", need: "1.0.0", blob: undefined, have: null }]);
+});
+
+test("requiredPlatform takes the higher version; pinPlatform sets version and image tag", () => {
+  assert.equal(requiredPlatform({ PlatformVersion: "3.1097.0" }, { PlatformVersion: "3.1111.0" }, null), "3.1111.0");
+  const text = pinPlatform('{"PlatformVersion":"3.1.0","PlatformImageTag":"3.1.0"}', "3.2.0");
+  assert.deepEqual(JSON.parse(text), { PlatformVersion: "3.2.0", PlatformImageTag: "3.2.0" });
 });
 
 test("deploysOnPush reads the push trigger's branch globs", () => {
