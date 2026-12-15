@@ -4,7 +4,7 @@
 // Every difference the walk found and every finding, with its bin, detector, group, step and operation, the evidence
 // (HAR entry ids from the scrubbed walk HARs — never a body or a value), what changed in the script (file and lines)
 // and what it did to comparability; a finding seen in an earlier sprint's journal is marked "seen since <sprint>".
-// The debug attempts (run ids, never the debug runs' files) and the outcome of the cycle are added as the cycle goes.
+// The smoke attempts (run ids, never the runs' files) and the outcome of the cycle are added as the cycle goes.
 // The before/after HTML report (script-check/report-html.mjs) is built from it. Pure except read/write.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
@@ -13,7 +13,7 @@ import { readJson, writeJson } from "./core.mjs";
 import { SPRINT_RE } from "./branch-rules.mjs";
 
 export const DECISIONS_KIND = "vc-loadtest-decisions";
-export const OUTCOMES = Object.freeze(["walked", "following", "ready-for-run", "blocked-product", "blocked-debug", "run-done"]);
+export const OUTCOMES = Object.freeze(["walked", "following", "ready-for-run", "blocked-product", "blocked-smoke", "run-done"]);
 
 /** reports/ in the harness clone. */
 export const reportsDir = (loadTests) => join(loadTests, "reports");
@@ -85,7 +85,7 @@ export function buildDecisions({ sprint, branch, checkId, triage, earlier = [], 
     // §6.1a: per (group, step), the fingerprints of the action's calls this sprint, and the journey's steps.
     fingerprints,
     steps,
-    debug: { attempts: [] },
+    smokes: { attempts: [] },
   };
 }
 

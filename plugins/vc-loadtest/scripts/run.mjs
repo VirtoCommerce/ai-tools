@@ -19,7 +19,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { sprintBranch } from "./lib/branch-rules.mjs";
+import { reportsPrefix, sprintBranch } from "./lib/branch-rules.mjs";
+import { parseErrorLines } from "./lib/log-lines.mjs";
 import { Stop, baseBranch, branchHead, cli, emit, ghJson, harness, loadModel, newRunId, outputRoot, parseFlags, readJson, readSettings, readState, updateState, vcRun, writeJson } from "./lib/core.mjs";
 
 export const POLL_MS = 5 * 60 * 1000; // every 5 minutes, never `gh run watch`
@@ -55,7 +56,7 @@ export function thresholdsSet(model, profile) {
  * Where a run starts and whether it may start. Pure over its inputs.
  * @returns {{ go: boolean, reasons: string[], ref: string|null }}
  */
-export function preflight({ profile, on, script, base, sprintHead, busyRuns, model }) {
+export function preflight({ profile, on, script, base, sprintHead, busyRuns, model, reportsOnlySince = false }) {
   const reasons = [];
   if (busyRuns.length) reasons.push(`the stand is busy: harness run ${busyRuns.map((r) => `${r.databaseId} (${r.status})`).join(", ")} — one run at a time`);
   if (profile !== "smoke") {
@@ -63,7 +64,9 @@ export function preflight({ profile, on, script, base, sprintHead, busyRuns, mod
     if (model && !thresholdsSet(model, profile)) reasons.push(`model.json thresholds.${profile} are not set — a person sets them in a harness PR`);
     if (!script) reasons.push("no sprint branch — run the script update first (/loadtest-script or /loadtest)");
     else if (script.phase !== "passed" || !script.passedSha) reasons.push(`${script.branch} has not passed the script update's smoke (phase ${script.phase || "none"}) — /loadtest-script first`);
-    else if (sprintHead && sprintHead !== script.passedSha) reasons.push(`${script.branch} is at ${sprintHead}, not at ${script.passedSha} where its smoke passed — a new commit needs a new smoke (/loadtest-script)`);
+    // A commit since the smoke that touches only reports/<NN-NN>/ (the journal, the before/after page) leaves the
+    // script as it was smoked: the run goes at the head.
+    else if (sprintHead && sprintHead !== script.passedSha && !reportsOnlySince) reasons.push(`${script.branch} is at ${sprintHead}, not at ${script.passedSha} where its smoke passed — a new commit needs a new smoke (/loadtest-script)`);
     return { go: reasons.length === 0, reasons, ref: script ? script.branch : null };
   }
   if (on === "sprint" && !script) reasons.push("--on sprint: there is no sprint branch yet");
@@ -97,44 +100,8 @@ export function labelRun(run, entry) {
   };
 }
 
-/** The first balanced JSON object in a text, strings respected; null when there is none. Pure. */
-function firstObject(text) {
-  const open = text.indexOf("{");
-  if (open === -1) return null;
-  let depth = 0;
-  for (let i = open; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"') {
-      for (i++; i < text.length && text[i] !== '"'; i++) if (text[i] === "\\") i++;
-      continue;
-    }
-    if (c === "{") depth++;
-    else if (c === "}" && --depth === 0) return text.slice(open, i + 1);
-  }
-  return null;
-}
-
-/**
- * The LOADTEST_ERROR lines of a job log, parsed. k6 prints console output as `msg="… LOADTEST_ERROR {…}"` with the
- * quotes escaped, a raw line as is; one that still does not parse is kept as text. Pure.
- */
-export function errorLines(log) {
-  const out = [];
-  for (const line of String(log || "").split(/\r?\n/)) {
-    const i = line.indexOf("LOADTEST_ERROR ");
-    if (i === -1) continue;
-    const rest = line.slice(i + "LOADTEST_ERROR ".length);
-    const candidates = [rest, rest.replace(/\\\\/g, "\u0000").replace(/\\"/g, '"').replace(/\u0000/g, "\\")];
-    let parsed = null;
-    for (const c of candidates) {
-      const obj = firstObject(c);
-      if (!obj) continue;
-      try { parsed = JSON.parse(obj); break; } catch { /* try the next form */ }
-    }
-    out.push(parsed || { raw: rest.slice(0, 500) });
-  }
-  return out;
-}
+/** The LOADTEST_ERROR lines of a job log, parsed (lib/log-lines.mjs). Pure. */
+export const errorLines = (log) => parseErrorLines(log);
 
 /**
  * Preflight + dispatch + find the launch. Returns { status: "refused", reasons } or { status: "dispatched", runId, … };
@@ -151,7 +118,13 @@ export async function launch({ profile: wantedProfile = "sprint", on = null, thr
   const base = baseBranch(repo.name, root);
   const busyRuns = listRuns(repo.name, root, 50).filter((r) => BUSY.has(r.status) && /^loadtest /.test(r.displayTitle));
   const sprintHead = script ? branchHead(repo.name, script.branch, root) : null;
-  const check = preflight({ profile, on, script, base, sprintHead, busyRuns, model });
+  let reportsOnlySince = false;
+  if (script?.passedSha && sprintHead && sprintHead !== script.passedSha) {
+    const cmp = ghJson(["api", `repos/${repo.name}/compare/${script.passedSha}...${sprintHead}`], root);
+    const files = (cmp.files || []).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
+    reportsOnlySince = cmp.status === "ahead" && files.length > 0 && files.length < 300 && files.every((f) => f.startsWith(reportsPrefix(script.sprint)));
+  }
+  const check = preflight({ profile, on, script, base, sprintHead, busyRuns, model, reportsOnlySince });
   if (!check.go) return { status: "refused", profile, reasons: check.reasons };
   const ref = check.ref;
   const head = ref === script?.branch ? sprintHead : branchHead(repo.name, ref, root);

@@ -16,8 +16,10 @@
 //      Azure Repos (running the load on Azure Pipelines is not built yet);
 //   4. from the clone: the workflow that runs the load (asked only when the clone does not tell), the default branch
 //      (runs start from it or from a sprint branch), the stand name (model.json environment.name), the stand host;
-//      vc-init declares vc-loadtest's tasks with those pins (write-secrets-decl --loadtest, vc-init ≥ 0.13.0) → trust
-//      again (needs-trust);
+//      the browser lane of the script update (vc-loadtest D-060): config/mcp-playwright-chrome.config.json with recordHar
+//      and the .mcp.json entry `vc-secrets run playwright-chrome.loadtest`, both kept out of git (.git/info/exclude);
+//      vc-init declares vc-loadtest's tasks with those pins and the lane bound to loadtest-account-password
+//      (write-secrets-decl --loadtest, vc-init ≥ 0.14.0) → trust again (needs-trust);
 //   5. the stand's passwords (loadtest-admin-password, loadtest-account-password) (needs-secrets);
 //   6. the check: what is still missing for the later commands — reported, never written (ready / incomplete).
 //
@@ -104,10 +106,35 @@ function where(bridge) {
   return w;
 }
 
-const TOO_OLD = "this vc-init does not know vc-loadtest yet — update vc-init (≥ 0.13.0) and restart Claude Code";
+const TOO_OLD = "this vc-init does not know vc-loadtest yet — update vc-init (≥ 0.14.0) and restart Claude Code";
 
 /** Where the harness keeps its settings, relative to the clone's root. */
 const MODEL = join("K6_Platform", "load-tests", "model.json");
+
+/** The script update's browser lane (D-060): its config, its vc-secrets server, the .mcp.json name. */
+export const LANE = Object.freeze({ mcpName: "playwright-chrome", server: "playwright-chrome.loadtest", config: join("config", "mcp-playwright-chrome.config.json"), har: "./test-results/chrome/har/session.har" });
+
+/** The lane config: Chromium, isolated, a HAR of every walk (har-scrub masks the sign-in body in it). Pure. */
+export function laneConfig() {
+  return {
+    browser: {
+      browserName: "chromium",
+      isolated: true,
+      launchOptions: { headless: false },
+      contextOptions: { viewport: { width: 1920, height: 1080 }, locale: "en-US", recordHar: { path: LANE.har, content: "embed" } },
+    },
+    outputDir: "./test-results/chrome",
+  };
+}
+
+/** .mcp.json with the lane entry added or replaced; every other server kept as it is. Pure. */
+export function withLaneEntry(mcp, vcSecretsShim) {
+  const base = mcp && typeof mcp === "object" ? mcp : {};
+  return { ...base, mcpServers: { ...(base.mcpServers || {}), [LANE.mcpName]: { type: "stdio", command: "node", args: [vcSecretsShim, "run", LANE.server] } } };
+}
+
+/** The lines .git/info/exclude must hold so the lane and the run folders never show up in the harness's git. */
+export const EXCLUDED = Object.freeze([".mcp.json", "config/mcp-playwright-chrome.config.json", "test-results/", ".vc-fix/", ".vc-loadtest/"]);
 
 /** The stand's two passwords: what each is for (shown to the operator) — the stand task binds both (vc-init). */
 const STAND_SECRETS = Object.freeze([
@@ -233,6 +260,56 @@ function clone(bridge, repo, branch, marker) {
   return branch;
 }
 
+/**
+ * The script update's browser lane in this folder (D-060): the lane config with recordHar, the .mcp.json entry, and the
+ * exclude lines that keep both (and the run folders) out of the harness's git. Idempotent: a file already right is not
+ * rewritten. The vc-secrets server itself is vc-init's (write-secrets-decl --loadtest).
+ */
+function writeLane(vcSecretsShim) {
+  const cfgPath = join(root, LANE.config);
+  const cfgText = `${JSON.stringify(laneConfig(), null, 2)}\n`;
+  if (!existsSync(cfgPath) || readFileSync(cfgPath, "utf8") !== cfgText) {
+    mkdirSync(dirname(cfgPath), { recursive: true });
+    writeFileSync(cfgPath, cfgText);
+  }
+  const mcpPath = join(root, ".mcp.json");
+  let mcp = {};
+  if (existsSync(mcpPath)) {
+    try {
+      mcp = JSON.parse(readFileSync(mcpPath, "utf8"));
+    } catch (e) {
+      throw new Stop(`.mcp.json is not valid JSON (${e.message}) — fix or delete it, then run /loadtest-init again`, 2);
+    }
+  }
+  const next = `${JSON.stringify(withLaneEntry(mcp, vcSecretsShim), null, 2)}\n`;
+  if (!existsSync(mcpPath) || readFileSync(mcpPath, "utf8") !== next) writeFileSync(mcpPath, next);
+  const excl = join(root, ".git", "info", "exclude");
+  const have = existsSync(excl) ? readFileSync(excl, "utf8") : "";
+  const lines = have.split(/\r?\n/).map((l) => l.trim());
+  const missing = EXCLUDED.filter((l) => !lines.includes(l));
+  if (missing.length) {
+    mkdirSync(dirname(excl), { recursive: true });
+    writeFileSync(excl, `${have.replace(/\n?$/, "\n")}${missing.join("\n")}\n`);
+  }
+}
+
+/** What the readiness table says about the lane: declared by vc-init, its config records a HAR, .mcp.json runs it. */
+function checkLane(declared) {
+  const ok = [];
+  const problems = [];
+  if ((declared?.servers || []).includes(LANE.server)) ok.push(`the browser lane ${LANE.server} is declared (it types the pool password by name, LOADTEST_ACCOUNT_PASSWORD)`);
+  else problems.push(`vc-init did not declare the browser lane ${LANE.server} — update vc-init (≥ 0.14.0), then /loadtest-init again`);
+  let cfg = null;
+  try { cfg = JSON.parse(readFileSync(join(root, LANE.config), "utf8")); } catch { cfg = null; }
+  if (cfg?.browser?.contextOptions?.recordHar?.path) ok.push(`${LANE.config.replace(/\\/g, "/")} records a HAR of every walk`);
+  else problems.push(`${LANE.config.replace(/\\/g, "/")} has no recordHar — the script update needs the walk's HAR`);
+  let mcp = null;
+  try { mcp = JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8")); } catch { mcp = null; }
+  if ((mcp?.mcpServers?.[LANE.mcpName]?.args || []).includes(LANE.server)) ok.push(`.mcp.json starts ${LANE.mcpName} through vc-secrets (after a restart)`);
+  else problems.push(`.mcp.json has no ${LANE.mcpName} entry for ${LANE.server}`);
+  return { ok, problems };
+}
+
 /** A `.git` with no commit checked out yet: a clone that stopped after `git init` (a failed fetch). */
 function unfinishedClone() {
   return spawnSync("git", ["-C", root, "rev-parse", "--verify", "-q", "HEAD"], { encoding: "utf8" }).status !== 0;
@@ -277,7 +354,12 @@ async function main() {
   const w = where(bridge);
   requireHas(w.vcSecrets);
   const decl = join(w.vcInit, "skills", "project-init", "write-secrets-decl.mjs");
-  if (!existsSync(join(w.vcInit, "skills", "project-init", "profile-minimal.mjs")) || !existsSync(decl) || !readFileSync(decl, "utf8").includes("--loadtest")) throw new Stop(TOO_OLD, 2);
+  if (!existsSync(join(w.vcInit, "skills", "project-init", "profile-minimal.mjs")) || !existsSync(decl) || !readFileSync(decl, "utf8").includes("--loadtest") || !readFileSync(decl, "utf8").includes("LOADTEST_LANE")) throw new Stop(TOO_OLD, 2);
+
+  // 0. The plugins' npm dependencies (vc-loadtest needs graphql for the script update): vc-init's install-deps
+  // installs the missing ones for every installed plugin of the marketplace; Claude Code installs none itself.
+  const deps = spawnSync(process.execPath, [join(w.vcInit, "skills", "project-init", "install-deps.mjs")], { cwd: root, encoding: "utf8", timeout: 600_000 });
+  if (deps.status !== 0) throw new Stop(`installing the plugins' npm dependencies failed: ${(deps.stderr || deps.stdout || "").trim().split("\n").pop()} — check the network and npm, then /loadtest-init again`, 2);
 
   // 1. Settings: the code host and the short profile (vc-init decides both), vc-loadtest's block, the code token.
   const min = vcInit(w.vcInit, "profile-minimal.mjs", ["--for", "loadtest", "--repo-url", f["repo-url"]]);
@@ -387,6 +469,8 @@ async function main() {
   const standName = typeof model.environment?.name === "string" && model.environment.name ? model.environment.name : null;
   if (standName) setBlock({ stand: { name: standName } });
   const pins = { repo: repo.name, workflow, base: branch, host: standPin(stand) };
+  // The browser lane first: vc-init builds the lane server from this config (recordHar) when it declares.
+  writeLane(w.vcSecrets);
   declared = declare(["--loadtest", JSON.stringify(pins)]);
   if (declared.trustNeeded) return needs([code], [trustStep], { pins });
 
@@ -400,6 +484,9 @@ async function main() {
 
   // 6. The check.
   const { ok, problems } = check(bridge, repo, model, workflow);
+  const lane = checkLane(declared);
+  ok.push(...lane.ok);
+  problems.push(...lane.problems);
   const secrets = [code, ...passwords].map(({ name, purpose, stored }) => ({ name, purpose, stored }));
   return report(problems.length ? "incomplete" : "ready", {
     secrets,

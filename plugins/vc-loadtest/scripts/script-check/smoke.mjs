@@ -1,0 +1,203 @@
+// scripts/script-check/smoke.mjs — the short smoke that checks the script update (D-046, D-052).
+//
+// After `fix` pushed the sprint branch, a `smoke` run is dispatched in CI on the branch AT the pushed sha (run.mjs
+// launch: the bridge's loadtest-dispatch refuses a sha that is not the branch head and a branch whose diff leaves
+// graphql/, requests/, scenarios/, reports/<NN-NN>/). At most three attempts; the state lives in
+// .vc-loadtest/state.json `script` and in reports/<NN-NN>/decisions.json `smokes.attempts`, so a dropped session picks
+// up the attempt that is running instead of dispatching another one.
+//
+//   fixed ─► attempt n (n ≤ 3): launch smoke on the branch → poll (every 5 min, or once) → register (artifact + log)
+//            → judge ─► PASS  ─► passed (passedSha = the sha the smoke ran at; the official run must run there)
+//                     └► FAIL on an operation the triage holds a FINDING for ─► blocked-product (the storefront, not
+//                        the script: no further attempt — the report says why)
+//                     └► FAIL ─► smoking (the agent fixes the script's mechanics: fix --commit-only, then smoke again;
+//                                 never a threshold, a check() or a retry around a call)
+//                        after the 3rd failure ─► blocked-smoke (no run)
+//
+// PASS: the run is complete with k6 exit 0 (no breached threshold, no aborted run), every iteration of the smoke
+// profile completed, k6 logged no exception and no interrupted iteration, no LOADTEST_ERROR line of class "product"
+// or "script", and every operation the update changed was called. Environment-data and network errors do not fail
+// it: the stand is prepared by hand before the official run (stage 3 automates that).
+import { join } from "node:path";
+import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
+import { harness, outputRoot, readJson, readState, Stop, updateState } from "../lib/core.mjs";
+import { errorLines, launch, pollOnce, registerRun } from "../run.mjs";
+
+export const MAX_ATTEMPTS = 3;
+export const POLL_MS = 5 * 60 * 1000;
+
+// ── error classes (the minimal rules; the report's full table comes with stage 2) ──
+
+export const CLASS_RULES = Object.freeze([
+  { class: "script", codes: [/^GRAPHQL_(VALIDATION|PARSE)_FAILED$/], message: /Cannot query field|Unknown (type|argument|fragment|directive)|Variable "\$[^"]+" (of required type|got invalid value|of type .* used in position)|is never used|is not defined|Syntax Error|must have a selection of subfields|argument "[^"]+" of type "[^"]+" is required/i },
+  { class: "environment-data", codes: [/QTY|STOCK|INVENTORY|UNAVAILABLE|NOT_AVAILABLE|FFC/i], message: /out of stock|not enough|insufficient|unavailable|not available/i },
+  { class: "environment-data", ops: /^Token$/, status: [400, 401] },
+  { class: "network", status: [0, 502, 504], transport: true },
+  { class: "product", status: (s) => s >= 500 },
+]);
+
+function graphqlErrorsOf(body) {
+  try {
+    const b = typeof body === "string" ? JSON.parse(body) : null;
+    const errs = b && Array.isArray(b.errors) ? b.errors : [];
+    return { codes: errs.map((e) => e && e.extensions && e.extensions.code).filter(Boolean), messages: errs.map((e) => e && e.message).filter(Boolean) };
+  } catch {
+    return { codes: [], messages: [] };
+  }
+}
+
+/** Operation + code, or the first message line without ids, numbers and e-mails. Pure. */
+export function signatureOf(line) {
+  const code = (line.codes || [])[0];
+  const msg = String((line.messages || [])[0] || line.transportError || `HTTP ${line.status}`).split("\n")[0]
+    .replace(/[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/gi, "<id>")
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "<email>")
+    .replace(/\d+/g, "<n>");
+  return `${line.op || "?"}:${code || msg}`;
+}
+
+/**
+ * One LOADTEST_ERROR line → { class, classDetermined, signature }. Message rules test only GraphQL / validation
+ * messages, never a raw body (a 503 page saying "Service Unavailable" is not environment data). Pure.
+ */
+export function classifyError(line) {
+  const fromBody = graphqlErrorsOf(line.body);
+  const codes = [...(line.codes || []), ...(line.codes && line.codes.length ? [] : fromBody.codes)].map(String);
+  const messages = [...(line.messages || []), ...(line.messages && line.messages.length ? [] : fromBody.messages)].map(String);
+  const text = messages.join("\n");
+  const status = Number(line.status ?? -1);
+  for (const r of CLASS_RULES) {
+    const conds = [];
+    if (r.codes) conds.push(codes.some((c) => r.codes.some((re) => re.test(c))) || (r.message ? r.message.test(text) : false));
+    else if (r.message) conds.push(r.message.test(text));
+    if (r.ops) conds.push(r.ops.test(String(line.op || "")));
+    if (r.status) conds.push(typeof r.status === "function" ? r.status(status) : r.status.includes(status) || (r.transport && !!line.transportError));
+    if (conds.length && conds.every(Boolean)) return { class: r.class, classDetermined: true, signature: signatureOf(line) };
+  }
+  return { class: "product", classDetermined: false, signature: signatureOf(line) };
+}
+
+/** k6 exception lines (level=error with a stacktrace, a GoError, an Uncaught error) and the interrupted count. Pure. */
+export function k6Failures(log) {
+  let exceptions = 0;
+  let interrupted = 0;
+  for (const line of String(log || "").split(/\r?\n/)) {
+    if (line.includes("LOADTEST_")) continue;
+    if (/level=error/.test(line) && /source=stacktrace|GoError|Uncaught/.test(line)) exceptions++;
+    const i = /(\d+) interrupted iterations?/.exec(line);
+    if (i) interrupted = Math.max(interrupted, Number(i[1]));
+  }
+  return { exceptions, interrupted };
+}
+
+const baseOp = (op) => String(op || "").replace(/_.*$/, "");
+
+/** Whether an operation was called in the run: its http_req_duration sub-metric (k6 per-operation thresholds) has samples. */
+function called(summary, op) {
+  const metrics = (summary && summary.metrics) || {};
+  return Object.entries(metrics).some(([k, m]) => k.startsWith("http_req_duration{") && new RegExp(`name:${op.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(_[^,}]*)?[,}]`).test(k) && ((m.values && m.values.count) || 0) > 0);
+}
+
+/**
+ * Did the smoke pass? Pure.
+ * @param {{ run: object|null, summary: object|null, log: string, model: object, changedOps?: string[], findingOps?: string[] }} input
+ * @returns {{ pass: boolean, reasons: string[], errors: Record<string, number>, blockedProduct: boolean, signatures: string[] }}
+ */
+export function judgeSmoke({ run, summary, log, model, changedOps = [], findingOps = [] }) {
+  const reasons = [];
+  if (!summary) reasons.push("no summary.json — the run was interrupted (aborted)");
+  if (run && run.status === "aborted") reasons.push("run.json says aborted");
+  const k6 = (run && run.k6) || {};
+  if (k6.exitCode !== undefined && k6.exitCode !== null && k6.exitCode !== 0) reasons.push(`k6 exited with ${k6.exitCode}${k6.exitCode === 99 ? " (thresholds breached)" : ""}`);
+  const prof = model && model.profiles && model.profiles.smoke;
+  const iters = summary && summary.metrics && summary.metrics.iterations && summary.metrics.iterations.values;
+  if (summary && prof) {
+    const groups = Object.values((model && model.groups) || {}).filter((g) => g.share > 0).length;
+    const want = groups * (prof.vusPerGroup || 1) * (prof.iterations || 1);
+    if (((iters && iters.count) || 0) < want) reasons.push(`only ${(iters && iters.count) || 0} of ${want} iterations completed`);
+  }
+  const fails = k6Failures(log);
+  if (fails.exceptions) reasons.push(`k6 logged ${fails.exceptions} exception(s) in the scenarios`);
+  if (fails.interrupted) reasons.push(`k6 reports ${fails.interrupted} interrupted iteration(s)`);
+  const errors = errorLines(log).map((e) => ({ ...e, ...classifyError(e) }));
+  const byClass = {};
+  for (const e of errors) byClass[e.class] = (byClass[e.class] || 0) + 1;
+  const blocking = errors.filter((e) => e.class === "product" || e.class === "script");
+  const signatures = [...new Set(blocking.map((e) => `${e.class}: ${e.signature}`))];
+  if (blocking.length) reasons.push(`${blocking.length} product/script error(s): ${signatures.slice(0, 5).join("; ")}${signatures.length > 5 ? " …" : ""}`);
+  for (const op of changedOps) if (summary && !called(summary, op)) reasons.push(`${op} was changed but not called in the smoke`);
+  const findings = new Set(findingOps.map(baseOp));
+  const blockedProduct = blocking.some((e) => e.class === "product" && findings.has(baseOp(e.op)));
+  return { pass: reasons.length === 0, reasons, errors: byClass, blockedProduct, signatures };
+}
+
+// ── the loop ──
+
+function journal(root, sprint, mutate) {
+  const loadTests = harness.loadTests(root);
+  const d = readDecisions(loadTests, sprint);
+  if (!d) return;
+  d.smokes ||= { attempts: [] };
+  mutate(d);
+  writeDecisions(loadTests, sprint, d);
+}
+
+/**
+ * One step of the smoke loop: dispatch an attempt, or look at the running one (and judge it when it ended).
+ * `once`: return after one look instead of polling until the attempt ends.
+ */
+export async function runSmoke({ root = outputRoot(), once = false, model, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  const sc = readState(root).script;
+  if (!sc || !sc.branch || !sc.sha) throw new Stop("no pushed sprint branch — run triage and fix first", 2);
+  if (sc.phase === "passed") return { status: "passed", branch: sc.branch, passedSha: sc.passedSha };
+  if (["blocked-product", "blocked-smoke"].includes(sc.phase)) return { status: sc.phase, branch: sc.branch, reasons: sc.blocked || [] };
+  const attempts = sc.attempts || [];
+  let current = attempts.find((a) => a.status === "running");
+  if (!current) {
+    if (attempts.filter((a) => a.status === "failed").length >= MAX_ATTEMPTS) throw new Stop(`${MAX_ATTEMPTS} smokes failed already`, 3);
+    const r = await launch({ profile: "smoke", on: "sprint" }, root);
+    if (r.status === "refused") return { status: "refused", reasons: r.reasons };
+    current = { n: attempts.length + 1, runId: r.runId, sha: r.sha, status: "running", startedAt: new Date().toISOString(), url: r.url };
+    updateState((s) => { s.script.attempts = [...(s.script.attempts || []), current]; s.script.phase = "smoking"; }, root);
+    journal(root, sc.sprint, (d) => { d.smokes.attempts.push({ n: current.n, runId: current.runId, sha: current.sha }); });
+  }
+  for (;;) {
+    const p = pollOnce(current.runId, root);
+    if (p.status === "discarded") {
+      // The branch moved under the run: it does not count; the next step dispatches at the new head.
+      updateState((s) => { s.script.attempts = s.script.attempts.filter((a) => a.runId !== current.runId); }, root);
+      return { status: "discarded", runId: current.runId, reason: p.reason, next: "smoke again" };
+    }
+    if (p.status === "completed") break;
+    if (once) return { status: "running", attempt: current.n, runId: current.runId, githubStatus: p.githubStatus || p.status };
+    await sleep(POLL_MS);
+  }
+  const reg = await registerRun(current.runId, readState(root).runs[current.runId], root);
+  const run = readJson(join(reg.dir, "run.json"));
+  const summary = readJson(join(reg.dir, "summary.json"));
+  let log = "";
+  try { log = (await import("node:fs")).readFileSync(join(reg.dir, "log.txt"), "utf8"); } catch { log = ""; }
+  const d = readDecisions(harness.loadTests(root), sc.sprint);
+  const findingOps = ((d && d.entries) || []).filter((e) => e.bin === "finding" && e.op).map((e) => e.op);
+  const verdict = judgeSmoke({ run, summary, log, model, changedOps: sc.changedOps || [], findingOps });
+  const failedBefore = (sc.attempts || []).filter((a) => a.status === "failed").length;
+  const phase = verdict.pass ? "passed" : verdict.blockedProduct ? "blocked-product" : failedBefore + 1 >= MAX_ATTEMPTS ? "blocked-smoke" : "smoking";
+  updateState((s) => {
+    const a = s.script.attempts.find((x) => x.runId === current.runId);
+    Object.assign(a, { status: verdict.pass ? "passed" : "failed", reasons: verdict.reasons, errors: verdict.errors, endedAt: new Date().toISOString() });
+    s.script.phase = phase;
+    if (verdict.pass) Object.assign(s.script, { passedSha: current.sha, passedAt: new Date().toISOString() });
+    if (phase.startsWith("blocked")) s.script.blocked = verdict.reasons;
+  }, root);
+  journal(root, sc.sprint, (dj) => {
+    const a = dj.smokes.attempts.find((x) => x.runId === current.runId);
+    if (a) Object.assign(a, { pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, signatures: verdict.signatures });
+    dj.outcome = verdict.pass ? "ready-for-run" : phase.startsWith("blocked") ? phase : dj.outcome;
+    if (verdict.pass) {
+      dj.smokes.passedSha = current.sha;
+      // A followed change nobody wired before the run is journaled as such (D-019).
+      for (const e of dj.entries || []) if (e.bin === "follow" && e.applied === null) { e.applied = false; e.change = { reason: "not wired before the run" }; }
+    }
+  });
+  return { status: phase, attempt: current.n, runId: current.runId, sha: current.sha, pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, runFolder: reg.dir };
+}

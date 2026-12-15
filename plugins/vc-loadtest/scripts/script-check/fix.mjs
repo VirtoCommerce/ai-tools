@@ -25,7 +25,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { allowedPaths, checkBranchDiff, checkOracle, requestSources, sprintBranch, SPRINT_RE } from "../lib/branch-rules.mjs";
+import { allowedPaths, checkBranchDiff, checkOracle, reportsPrefix, requestSources, sprintBranch, SPRINT_RE } from "../lib/branch-rules.mjs";
 import { baseBranch, harness, outputRoot, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { requestClassFile } from "./script-files.mjs";
@@ -361,13 +361,18 @@ export function runFix({ sprint, compare = null, commitOnly = false, message = n
     if (d) writeDecisions(loadTests, sprint, journalFix(d, plan, deps.root));
   }
   const msg = message || `loadtest ${sprint}: ${plan.edits.length} change(s) followed from the browser walk\n\n${plan.edits.map((e) => `- ${e.rel}: ${e.kinds.join(", ")} (${e.ops.join(", ")})`).join("\n")}${plan.notApplied.length ? `\n\nNot applied (journaled in reports/${sprint}/decisions.json):\n${plan.notApplied.map((n) => `- ${n.op}: ${n.reason}`).join("\n")}` : ""}`;
+  const headBefore = must(deps.git(["rev-parse", "HEAD"]), "git rev-parse HEAD");
   const pushed = commitAndPush(sprint, msg, deps, { allowEmpty: true });
+  // A commit that touches only reports/<NN-NN>/ (the journal, the before/after page) leaves the smoked script as it was.
+  const since = headBefore === pushed.sha ? [] : must(deps.git(["diff", "--name-only", headBefore, pushed.sha]), "git diff").split("\n").filter(Boolean);
+  const reportsOnly = since.every((n) => n.startsWith(reportsPrefix(sprint)));
   updateState((s) => {
     const prev = s.script || {};
     // Another branch (a new sprint) is a new smoke loop: its attempts and outcome are not this one's.
     const fresh = prev.branch !== branch;
     const carried = { ...prev };
     if (fresh) for (const k of ["attempts", "passedSha", "passedAt", "blocked", "returnTo"]) delete carried[k];
+    else if (!reportsOnly) for (const k of ["passedSha", "passedAt"]) delete carried[k]; // the script changed: a new smoke
     s.script = {
       ...carried,
       sprint,
@@ -376,7 +381,7 @@ export function runFix({ sprint, compare = null, commitOnly = false, message = n
       returnTo: carried.returnTo ?? returnTo,
       changedOps: [...new Set([...(fresh ? [] : prev.changedOps || []), ...plan.changedOps, ...pushed.changedOps])].sort(),
       notApplied: commitOnly && !fresh ? prev.notApplied || [] : plan.notApplied,
-      phase: !fresh && prev.phase === "smoking" ? "smoking" : "fixed",
+      phase: !fresh && prev.phase === "passed" && reportsOnly ? "passed" : !fresh && prev.phase === "smoking" ? "smoking" : "fixed",
       fixedAt: new Date().toISOString(),
     };
   }, root);

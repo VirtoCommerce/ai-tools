@@ -1,5 +1,5 @@
 ---
-description: Launch the load harness in CI for a profile (smoke or the sprint profile), wait for it and download its run folder (run.json, summary.json, report.html, the log) — or continue a run after a dropped session (--resume).
+description: "Launch the load harness in CI for a profile (smoke or the sprint profile), wait for it and download its run folder (run.json, summary.json, report.html, the log) — or continue a run after a dropped session (--resume)."
 argument-hint: "[sprint|smoke|<profile>] [--on base|sprint] [--resume] [--run-id <id>]"
 disable-model-invocation: true
 ---
