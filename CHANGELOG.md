@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## New-environment setup in its own file — `vc-operator` `0.1.17` — 2026-12-15
+
+### Changed
+- **The one-time setup of an empty environment moved to `new-environment.md`,** read only when the operator chooses to set one up, and each step says who does it: the agent through the admin MCP tools, a person in the back office, or a pull request into the environment's configuration.
+
 ## Indexing, prices and buyers on a new environment — `vc-operator` `0.1.16` — 2026-12-15
 
 ### Changed

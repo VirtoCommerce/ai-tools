@@ -36,81 +36,10 @@ Asked once per task: a later part of a task in parts reuses the first part's cho
    `ok`: go on. `unreachable`: the address is wrong or the environment is down; say so in one sentence and ask
    again. `no-store`: an empty environment (a new one whose database has no store yet); the storefront would only
    show an error. Tell the operator that in one sentence and ask, with "Use another environment" recommended when
-   one is remembered: "Use another environment", "Set this one up" (below), "Ask the team" (asking.md, the message
+   one is remembered: "Use another environment", "Set this one up" ([new-environment.md](new-environment.md)), "Ask the team" (asking.md, the message
    names the environment and that it has no store).
 
 Switching backends mid-task: repeat the steps above and restart the dev server.
-
-## Setting up an empty environment
-
-Only on the operator's "Set this one up". The platform's own admin tools create the store: its MCP server at
-`<url>/admin/mcp`, whose store-setup tools come from the Store module (catalog, payment and tax modules add their parts); the operator signs in with an account that may change that platform's settings.
-
-1. **The tools.** A connected MCP server whose address is `<url>/admin/mcp` has tools such as
-   `get_store_setup_options` and `create_configured_store`. None: ask "Add this environment's admin tools to Claude
-   Code?" and on a yes run `claude mcp add --transport http --scope local vc-admin-<host's first label> <url>/admin/mcp`
-   (one server per environment, private to the operator in this folder). A server added during a session cannot be
-   signed in to from it: write the task notes, then ask the operator to restart Claude (or open a new session in the
-   same folder; intake.md resumes the task there), type `/mcp`, choose that server, sign in with an admin account of
-   this environment, and say when done. No admin account: "Ask the team" instead.
-   A sign-in that ends in `invalid_target` ("One of the specified 'resource' parameters is invalid") means the
-   platform does not list its own `/admin/mcp` among the resources it signs in for: its configuration (the
-   environment's `infra/environments.yml` in vc-deploy-dev) lacks `Authorization__Resources__<n>: <url>/admin/mcp`
-   and `MCP__PublicOrigin: <url>`. Offer to fix it by a pull request into the environment's branch, the same way
-   as a deployment (deploy.md, steps 2 to 5: the plugin's clone of vc-deploy-dev, a `<KEY>-<env>-deployment`
-   branch, the operator's yes, merged by the operator on GitHub or by the team), with those lines added to the
-   platform's `config` in `infra/environments.yml`; without push rights, the team message.
-   The same pull request adds `DistributedLock__KeyPrefix: <name>` when the platform's `config` has none: the
-   environments share one Redis, and without a prefix this platform's locks collide with another environment's, so
-   its search indexing never runs (step 6).
-2. **What the store should be.** When the address is `https://<name>.govirto.com`, the environment's branch
-   `<name>` in `VirtoCommerce/vc-deploy-dev` names it: `VirtoCommerce__Stores__DefaultStore` in
-   `infra/environments.yml` is the store id, and the storefront host from the same file is its address. Otherwise
-   ask the operator for the store id the team uses (usually `B2B-store`).
-3. **What a person does first, in the back office.** The setup tools refuse a store whose currencies the platform
-   lacks, and an empty platform has none. Currencies live on the Commerce core module's card: **Modules → Installed
-   → Commerce core module → the Currencies widget**, which opens the list (there is no menu item for them). Give the
-   operator the values to enter, per currency: code (`USD`), name (`US Dollar`), primary (on for the default one
-   only), exchange rate `1`, symbol (`$`); custom formatting and rounding left as they are. A working environment's
-   store shows its currencies (`store { availableCurrencies { code symbol exchangeRate } }` on its `/graphql`).
-4. **Approvals.** The store and warehouse tools submit each change for approval. By default nobody approves their own
-   change: the MCP module's platform setting `MCP.Approval.AllowSelfApproval` (back-office **Settings → MCP →
-   Approval → Allow self-approval**, off by default, no restart) lets the operator approve their own, when their
-   account has `mcp:approve`. Approve with `approve_pending_change` only after the operator's explicit yes in the chat
-   to that change id; otherwise name the change ids and the Agent approvals screen the tool's message gives.
-5. **Set it up**, each step a dry run first, its result and `missing_after` findings shown to the operator in product
-   terms, then submitted on a yes:
-   - `get_store_setup_options`, then `create_configured_store`: the id and storefront address from step 2;
-     languages and currencies from the options; an existing catalog from the options (such as `B2B-mixed`) over a
-     new empty one; payment, shipping and tax methods from the options (a test payment method, a fixed shipping rate,
-     a fixed tax rate). When another environment's admin tools are connected, its store of the same id is the
-     template (`get_store`): copy what this platform's options allow.
-   - `set_up_fulfillment_center` with `link: main`: a main warehouse for the store, the template's main center's
-     address when there is one.
-   - `get_store_readiness_report`: what still blocks opening the store.
-6. **Products: the search index.** The storefront lists only what the search index holds. A person rebuilds it:
-   `<url>/#!/workspace/searchIndex`, tick **Product**, **Build index**. `get_catalog_overview` with the store id shows
-   the indexed count. "Indexation is already in progress" with nothing indexed, and `search_errors` logging
-   "Indexation skipped: the 'IndexationJob' lock is held by another run", is the lock collision of step 1: restarting
-   the platform does not help; the prefix in the configuration does (the platform redeploys after the merge), then
-   the person builds the index again.
-7. **Prices.** Prices come from price lists in the store's currencies, each assigned to the store or its catalog, at
-   `<url>/#!/workspace/pricing` (**Price lists**, **Price list assignments**); a new price list holds no prices.
-   When another environment sells the same products (same product ids on both storefronts' `/graphql`
-   `products(productIds: …)`; SKUs may differ), offer to copy its prices: read them per currency from that
-   storefront, then `save_products` with rows `{ sku: <this environment's SKU>, price: { list, sale?, currency? } }`,
-   a dry run first; the rows go inline (the file form needs a client hook). Prices it lacks in a currency: ask
-   whether to convert from another currency or leave them out. Until then the storefront shows $0.00 and no cart.
-8. **What stays with a person.** Accounts and passwords: the admin tools have no such tool, and the agent never
-   sets a password. A storefront buyer registers on the storefront (`<storefront>/sign-up` creates the contact and
-   its account in the store), or a person adds one at `<url>/#!/workspace/customers` (a new Contact, then its
-   account in the store). Back-office users are under Admin Shell → Security → Users (open it through
-   `<url>/apps/admin-shell/#/security`). The platform's `admin` has no buyer contact: signed in to the storefront
-   with it, a reload lands on the 403 page.
-9. **Check again** with `store-check.mjs` until it says `ok`, then open the storefront and go on with the task.
-   A request for `themeSnapshot` answered 400 in the console is the theme asking for a field this platform does not
-   have; the page works without it. Products and prices matter only when the task's pages show them: say which of
-   steps 6 and 7 the task needs.
 
 ## Certificates (before the worktree's first `yarn dev` or unit-test run)
 

@@ -110,7 +110,8 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | Path | What it is |
 |---|---|
 | `skills/task/deploy.md`, `bin/deploy.mjs`, `lib/deploy.mjs` | Putting the PR builds on a test environment: a `<KEY>-<env>-deployment` PR into the environment's vc-deploy-dev branch, checked after the merge; never merged by the agent |
-| `bin/store-check.mjs` | Whether a backend has a store the storefront can open; an empty environment is set up through the platform's admin MCP server (environment.md) |
+| `skills/task/new-environment.md` | The one-time setup of a new environment: what the agent does through the platform's admin MCP tools, what a person does in the back office, and what goes into the environment's configuration by pull request |
+| `bin/store-check.mjs` | Whether a backend has a store the storefront can open; an empty environment is set up by new-environment.md |
 | `skills/setup/` | `/vc-operator:setup`, `doctor.mjs` (the machine check) and `review-skill.mjs` (sets up review-pr-virto for backend tasks) |
 | `skills/task/` | `/vc-operator:task`: intake, environment, review, pull request, agent brief, asking rules |
 | `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |
