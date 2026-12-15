@@ -9,6 +9,7 @@
 |---|---|---|---|
 | 1 | [vc-loadtests#223](https://github.com/VirtoCommerce/vc-loadtests/pull/223) | безопасность | первым |
 | 2 | [vc-loadtests#224](https://github.com/VirtoCommerce/vc-loadtests/pull/224) | контракт (model.json, run.json, summary.json) | после #223 GitHub сам перенацелит его на `main` |
+| 2a | [vc-loadtests#225](https://github.com/VirtoCommerce/vc-loadtests/pull/225) | пароли из старых JMeter-файлов | независим, в любой момент |
 | 3 | [ai-tools#794](https://github.com/VirtoCommerce/ai-tools/pull/794) | vc-init 0.14.0 (линия обхода) | сразу после слияния — тег, шаг 2 |
 | 4 | [ai-tools#795](https://github.com/VirtoCommerce/ai-tools/pull/795) | vc-loadtest 0.4.0 | после тега |
 
