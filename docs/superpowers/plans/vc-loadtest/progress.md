@@ -8,7 +8,7 @@
 - План этапов: [stages.md](stages.md). Этап 0 (init) в работе: #791, `feat/vc-loadtest-init-full`.
 - Jira (по «да» владельца): правлен статус-комментарий 113908 и описание VCST-7216 (этапы, ссылка на артефакт);
   VCST-6065 переименована в `/loadtest-data`. Перевод 6061/6065 в «To do» невозможен (workflow: только On hold /
-  In review / Done / Cancelled) — вопрос владельцу.
+  In review / Done / Cancelled); по «да» владельца обе переведены в «On hold» (категория To Do).
 - Ниже — журнал MVP (2026-12-06…14) без изменений; пути `vc-loadtest-mvp/` в нём указывают на save-ветку
   `save/vc-loadtest-mvp-2026-12-14`.
 

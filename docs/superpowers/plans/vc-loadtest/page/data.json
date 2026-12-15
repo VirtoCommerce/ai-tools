@@ -19,9 +19,9 @@
       "note": "ai-tools #791, #750 · харнес #221"
     },
     {
-      "value": "5",
+      "value": "4",
       "label": "действий ждут «да»",
-      "note": "закрыть 2 PR, ветки, пароль пула, On hold"
+      "note": "закрыть 2 PR, ветки, пароль пула"
     }
   ],
   "now": [
@@ -227,8 +227,8 @@
     },
     {
       "stage": "—",
-      "title": "VCST-6061, VCST-6065 → «On hold» (в «To do» перехода нет)",
-      "status": "waiting",
+      "title": "VCST-6061, VCST-6065 → «On hold» (этапы 2 и 3 позже)",
+      "status": "done",
       "jira": "VCST-6061",
       "pr": null
     }
