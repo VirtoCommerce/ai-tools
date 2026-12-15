@@ -20,18 +20,14 @@ The agent plays the development team and the operator plays the product owner.
 
 ## Install for a designer or PM
 
-1. Open the Claude app and start a session in any empty folder (the first time only, see step 8).
+1. Open the Claude app and start a session in any empty folder (the first time only, see step 7).
 2. Add the marketplace: type `/plugin marketplace add VirtoCommerce/ai-tools` and press Enter.
 3. Install the plugin: `/plugin install vc-operator@ai-tools`.
 4. Enable it in `/plugin` (it installs disabled, so developers who add the marketplace are not affected).
-5. Check the **review-pr-virto** skill (needed for backend module tasks): open
-   [claude.ai/customize/skills/yours](https://claude.ai/customize/skills/yours). Shared by the organisation, it is
-   on already; under "Shared with you", turn it on. Not listed: ask the team to share it with you. Claude Code syncs
-   it when you are signed in with your Claude account (`/skills`, under "claude.ai sync").
-6. Restart the app, or run `/reload-plugins`.
-7. Write what you want done, for example a Jira link or "make the cart button blue". Setup runs by itself the
+5. Restart the app, or run `/reload-plugins`.
+6. Write what you want done, for example a Jira link or "make the cart button blue". Setup runs by itself the
    first time and downloads vc-frontend into a folder it names.
-8. From then on, start each task's session in that vc-frontend folder: the app watches a pull request for you only
+7. From then on, start each task's session in that vc-frontend folder: the app watches a pull request for you only
    from a session in the repository's folder. A backend module's pull request may still not be watchable that way;
    then the agent checks it whenever you ask in the conversation.
 
@@ -79,8 +75,6 @@ Ask the team for these before the first task:
 - **The Atlassian (Jira) connector connected, and a Jira account allowed to create, edit and transition VCST issues.** The agent reads the ticket, files tickets when a task needs one, assigns them and moves them to In Progress. Without write rights it stops, and gives the operator a message for the developers.
 - **The Figma connector**, when the task comes with designs.
 - A **backend** to run the preview against, when the task needs real data.
-- **For backend tasks, the `review-pr-virto` skill**, which the team shares with the Virto organisation (it ships
-  in the ai-tools repository). The agent never reviews a backend change without it.
 
 ## What it never does
 
@@ -115,7 +109,7 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 
 | Path | What it is |
 |---|---|
-| `skills/setup/` | `/vc-operator:setup` and `doctor.mjs`, the machine check |
+| `skills/setup/` | `/vc-operator:setup`, `doctor.mjs` (the machine check) and `review-skill.mjs` (sets up review-pr-virto for backend tasks) |
 | `skills/task/` | `/vc-operator:task`: intake, environment, review, pull request, agent brief, asking rules |
 | `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |
 | `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
@@ -138,7 +132,9 @@ source commit they now match (the first line of each file).
 ## The backend review
 
 A `vc-module-*` change is reviewed by the `review-pr-virto` skill itself, run on the Draft pull request with
-nothing posted to GitHub; the plugin holds no copy of it. A module PR description follows the PR description
+nothing posted to GitHub; the plugin holds no copy of it. For a backend task `skills/setup/review-skill.mjs`
+fetches just that skill's folder from ai-tools into the plugin's data folder, updates it at every module task, and
+links it into `~/.claude/skills`; a review-pr-virto the operator already installed there is left alone. A module PR description follows the PR description
 guide of the vc-platform repository, read at run time, also never copied.
 
 ## Tests

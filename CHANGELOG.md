@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## review-pr-virto set up by the plugin — `vc-operator` `0.1.10` — 2026-12-15
+
+### Changed
+- **`vc-operator` sets up `review-pr-virto` itself** for backend tasks (`skills/setup/review-skill.mjs`): a sparse clone of just that folder of ai-tools in the plugin's data folder, pulled at every module task and linked into `~/.claude/skills`; no manual step on claude.ai.
+
 ## Fewer repeated steps — `vc-operator` `0.1.9` — 2026-12-15
 
 ### Changed

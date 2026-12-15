@@ -120,16 +120,14 @@ The module clone itself is made by the task skill (backend.md); this section cov
   pinned version's, otherwise the target's or newer. `winget install Microsoft.DotNet.SDK.<major>` on Windows, the
   distribution's `dotnet-sdk-<major>.0` on Linux, `brew install --cask dotnet-sdk` (the newest) on macOS, or the
   versioned formula brew offers when `global.json` pins an older major.
-- **The `review-pr-virto` skill.** The backend self-review uses it (task skill, review.md). Look for it in this
-  session's skill list, possibly with a prefix such as `review-pr-virto:review-pr-virto`. If it is missing, ask in
-  one plain sentence: "One more tool for checking server-side code: please open claude.ai/customize/skills/yours and turn on
-  review-pr-virto (under 'Shared with you' if it is there), then tell me." If they cannot find it, give
-  them this message for the team, in English:
-
-  > Please share the review-pr-virto skill (it ships in the VirtoCommerce/ai-tools repository) with me so the
-  > operator mode can review backend changes.
-
-  Never copy the skill or review without it. The skill needs the GitHub CLI 2.48 or newer (the doctor's `gh`
+- **The `review-pr-virto` skill.** The backend self-review uses it (task skill, review.md). Run
+  `node "${CLAUDE_PLUGIN_ROOT}/skills/setup/review-skill.mjs"`: it keeps the skill's folder from the public
+  VirtoCommerce/ai-tools repository in the plugin's data folder (only that folder, updated on every run) and links it
+  into the personal skills folder, `~/.claude/skills/review-pr-virto`; a review-pr-virto the operator already has
+  there is left as it is. `ok: false` is a missing download (no network, GitHub unreachable): say so in one sentence
+  and run it again later. When the session's skill list still lacks `review-pr-virto` (possibly with a prefix such
+  as `review-pr-virto:review-pr-virto`), ask the operator to open a new session in the same folder: a skills folder
+  created during a session may only load in the next one. Never copy the skill or review without it. The skill needs the GitHub CLI 2.48 or newer (the doctor's `gh`
   detail). Its code-navigation tool, Serena, is not installed; the task skill's review.md says how the agent reads
   code instead.
 - **A local platform, only offered.** Ask once per backend task whether to set up the platform on this computer to

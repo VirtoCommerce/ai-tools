@@ -29,8 +29,9 @@ office. Never ask the operator about types, endpoints, migrations or names.
    the Edit tool when missing): it is local, never committed, and shared by the clone's worktrees, so the flow's
    worktrees and scratch files stay out of git. Find the default branch with
    `gh repo view VirtoCommerce/<module> --json defaultBranchRef --jq .defaultBranchRef.name`. Run the doctor,
-   `node "<plugin folder>/skills/setup/doctor.mjs" --repo <module clone> --module`; a failed check, or a session
-   without the `review-pr-virto` skill, goes to `vc-operator:setup` ("A backend task"). Then the SKILL.md phase 3
+   `node "<plugin folder>/skills/setup/doctor.mjs" --repo <module clone> --module`, and bring the review skill up to
+   date with `node "<plugin folder>/skills/setup/review-skill.mjs"`; a failed check, a failed review-skill run, or a
+   session without the `review-pr-virto` skill, goes to `vc-operator:setup` ("A backend task"). Then the SKILL.md phase 3
    workspace commands, with the module clone as `<repo>` and `origin/<default branch>` in place of `origin/dev`;
    skip `yarn install`. Branch names as in SKILL.md unless the module's own `CLAUDE.md` says otherwise. Stage only
    the task's own files, never anything under `<worktree>/.claude/tmp/`.

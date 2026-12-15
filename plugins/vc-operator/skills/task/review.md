@@ -145,8 +145,8 @@ checks (SKILL.md) once; otherwise that run stands. This is where phase 6 ends.
 
 ## A `vc-module-*` change
 
-The backend self-review is the `review-pr-virto` skill, which the operator installs next to this plugin (setup
-checks it). It reviews a GitHub pull request, not a local diff, so the order on a module is:
+The backend self-review is the `review-pr-virto` skill, which setup links in from ai-tools and backend.md
+updates at the start of a module task. It reviews a GitHub pull request, not a local diff, so the order on a module is:
 
 1. **Checks green** (backend.md, phase 4: `dotnet build`, `dotnet test`).
 2. **Open the PR as Draft** (pull-request.md, "Open it", with the module's base and title).
