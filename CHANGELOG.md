@@ -22,14 +22,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **The `$VC_RUN` bridge runs vc-loadtest's tools** `loadtest-dispatch`, `loadtest-stand`, `loadtest-publish` —
   only through their tasks (no session route), each verb and flag shape-checked, no repository, workflow, host or
   URL on the command line, files only under `test-results/` or `.vc-loadtest/`; the pins reach the script as
-  `VC_LOADTEST_PINS`; a run-folder argument is resolved through symlinks before the tool starts and must stay under
-  the project's `test-results/` or `.vc-loadtest/`. Ported from the vc-loadtest MVP branch; `/loadtest-init` uses it
+  `VC_LOADTEST_PINS`; a run-folder argument is resolved from the project root through symlinks before the tool
+  starts (which then runs in that root) and must stay under its `test-results/` or `.vc-loadtest/` — a link to a
+  missing target and a file with a second hard link are refused. Ported from the vc-loadtest MVP branch; `/loadtest-init` uses it
   from vc-loadtest 0.3.0.
 
 ### Fixed
 
 - **A `.gitignore` entry already in the checkout's `.git/info/exclude` counts as present** (`lib/gitignore.mjs`): a
-  folder that became a clone of another repository (vc-loadtest's harness) keeps vc-init's ignore lines there, and
+  folder that became a clone of another repository (vc-loadtest's harness) keeps vc-init's ignore lines there (also
+  found for a worktree or a submodule, whose `.git` is a file), and
   they are no longer appended to that repository's tracked `.gitignore` on every re-run.
 
 ## `/loadtest-init` offers to keep a token the project already holds — `vc-loadtest` `0.2.0` — 2026-12-15

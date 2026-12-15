@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -293,14 +293,20 @@ test("run folders: a run-path argument is judged where it leads, not as a string
   writeFileSync(join(root, "test-results", "r1", "report.md"), "ok\n");
   symlinkSync(join(root, ".env.local"), join(root, "test-results", "leak.md"));
   symlinkSync(outside, join(root, "test-results", "out"));
-  assert.equal(runPathEscape(["test-results/r1/report.md"], root, root), null);
-  assert.equal(runPathEscape(["test-results/r1/new-file.json", "test-results/new-dir/x.json"], root, root), null, "a file --out creates need not exist");
-  assert.match(runPathEscape(["test-results/leak.md"], root, root), /outside the project's test-results\/ and \.vc-loadtest\//);
-  assert.match(runPathEscape(["test-results/out/x.json"], root, root), /outside/, "a link to a folder outside, then a new file in it");
+  assert.equal(runPathEscape(["test-results/r1/report.md"], root), null);
+  assert.equal(runPathEscape(["test-results/r1/new-file.json", "test-results/new-dir/x.json"], root), null, "a file --out creates need not exist");
+  assert.match(runPathEscape(["test-results/leak.md"], root), /outside the project's test-results\/ and \.vc-loadtest\//);
+  assert.match(runPathEscape(["test-results/out/x.json"], root), /outside/, "a link to a folder outside, then a new file in it");
+  // A dangling link: writing through it would create its target outside.
+  symlinkSync(join(outside, "not-yet.json"), join(root, "test-results", "dang.json"));
+  assert.match(runPathEscape(["test-results/dang.json"], root), /link to a missing target/);
+  // A hard link: realpath stays inside, but the file's other name is the secrets file.
+  linkSync(join(root, ".env.local"), join(root, "test-results", "hard.md"));
+  assert.match(runPathEscape(["test-results/hard.md"], root), /2 hard links/);
   // A run folder that is itself a link elsewhere is refused too: the run folders are never followed.
   const root2 = mkdtempSync(join(tmpdir(), "vc-init-runpath2-"));
   symlinkSync(outside, join(root2, ".vc-loadtest"));
-  assert.match(runPathEscape([".vc-loadtest/state.json"], root2, root2), /outside/);
+  assert.match(runPathEscape([".vc-loadtest/state.json"], root2), /outside/);
   // The values come from the run-path flags only, in both spellings.
   assert.deepEqual(runPathValues("loadtest-publish", ["attach", "--key", "ABC-1", "--file", "test-results/a.zip"]), ["test-results/a.zip"]);
   assert.deepEqual(runPathValues("loadtest-stand", ["cleanup", "--profile", "smoke", "--state-dir=.vc-loadtest/s", "--out", "test-results/o.json", "--dry-run"]), [".vc-loadtest/s", "test-results/o.json"]);

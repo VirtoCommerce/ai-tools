@@ -28,8 +28,8 @@
  * runs first, so a diagnostics dir can exist un-ignored until then. It holds redacted telemetry,
  * not credentials, so it is the acceptable one to leave.
  */
-import { readFileSync, writeFileSync, existsSync } from "fs";
-import { join, relative, isAbsolute, sep } from "path";
+import { readFileSync, writeFileSync, existsSync, statSync } from "fs";
+import { join, relative, isAbsolute, sep, resolve as resolvePath } from "path";
 
 /** Everything onboarding generates that must never reach a commit. `.mcp.json` and
  *  `.claude/settings.local.json` are the credential-bearing pair; the rest is the other
@@ -112,6 +112,27 @@ export function removeGitignoreBlock(root, title) {
 }
 
 /**
+ * The checkout's `info/exclude`, or null: `.git/info/exclude` in a plain checkout; in a worktree or a submodule `.git`
+ * is a file naming the git dir (`gitdir: …`), and a worktree's git dir names the shared one in `commondir`, which is
+ * where git reads `info/exclude`. Never throws.
+ */
+function gitExcludePath(root) {
+  try {
+    const dotGit = join(root, ".git");
+    if (!existsSync(dotGit)) return null;
+    if (statSync(dotGit).isDirectory()) return join(dotGit, "info", "exclude");
+    const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(dotGit, "utf-8"));
+    if (!m) return null;
+    const gitDir = resolvePath(root, m[1].trim());
+    const commonFile = join(gitDir, "commondir");
+    const common = existsSync(commonFile) ? resolvePath(gitDir, readFileSync(commonFile, "utf-8").trim()) : gitDir;
+    return join(common, "info", "exclude");
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Append the ignore entries a destination implies, if missing. Idempotent, and it only ever
  * APPENDS a marked block — an existing .gitignore is never rewritten or reordered, and a project
  * with no .gitignore at all gets one. `title`/`notes` label the block so separate calls (secrets,
@@ -133,8 +154,8 @@ export function ensureGitignoreEntries(root, entries, opts = {}) {
   } = opts;
   const path = join(root, ".gitignore");
   const existing = existsSync(path) ? readFileSync(path, "utf-8") : "";
-  const exclude = join(root, ".git", "info", "exclude");
-  const excluded = existsSync(exclude) ? readFileSync(exclude, "utf-8") : "";
+  const exclude = gitExcludePath(root);
+  const excluded = exclude && existsSync(exclude) ? readFileSync(exclude, "utf-8") : "";
   const lines = new Set(`${existing}\n${excluded}`.split(/\r?\n/).map((l) => l.trim()));
   const missing = entries.filter((e) => !lines.has(e));
   if (!missing.length) return [];

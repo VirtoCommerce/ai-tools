@@ -43,7 +43,7 @@
  * (project-profile.json governance — the host plugin's MCP servers do this job; nothing runs here).
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -226,30 +226,43 @@ export function buildInnerEnv(source, group, { nodePath = process.execPath, help
 }
 
 /**
- * Whether a run-folder argument of a loadtest command leaves the project's run folders once symlinks are followed:
- * null when every one stays inside, else the refusal. isRunPath judged the strings; this judges where they lead — a
- * link `test-results/x -> ../.env.local` would otherwise hand a file of secrets to a tool that uploads or overwrites.
- * Each value is resolved against `cwd` (where the tool runs); its deepest existing ancestor goes through realpath (a
- * file `--out` is about to create need not exist), and the result must lie under `<root>/test-results` or
- * `<root>/.vc-loadtest` — the run folders themselves taken as they are, never followed, so a run folder that is a link
- * elsewhere refuses too.
+ * Whether a run-folder argument of a loadtest command leaves the project's run folders: null when every one stays
+ * inside, else the refusal. isRunPath judged the strings; this judges where they lead. Each value is resolved against
+ * the project root — the tool runs there too (inner side), so the file checked is the file the tool opens. The deepest
+ * existing ancestor goes through realpath (a file `--out` is about to create need not exist), and the result must lie
+ * under `<root>/test-results` or `<root>/.vc-loadtest`, the run folders themselves taken as they are, never followed.
+ * Refused as well: a symlink whose target is missing (writing through it would create the target outside), and an
+ * existing file with more than one hard link (its other name may be `.env.local`).
+ *
+ * Not closed: a path swapped between this check and the tool's open (a link replaced in a loop). That race needs code
+ * already running as the user, which can read the same files without the bridge — README §Scope.
  */
-export function runPathEscape(values, cwd, root, realpath = realpathSync) {
+export function runPathEscape(values, root, { realpath = realpathSync.native, lstat = lstatSync } = {}) {
+  const missing = (e) => e?.code === "ENOENT" || e?.code === "ENOTDIR";
   const real = (p) => {
     try {
       return realpath(p);
     } catch (e) {
-      if (e?.code === "ENOENT") return null;
+      if (missing(e)) return null;
+      throw e;
+    }
+  };
+  const linkHere = (p) => {
+    try {
+      return lstat(p).isSymbolicLink();
+    } catch (e) {
+      if (missing(e)) return false;
       throw e;
     }
   };
   const rootReal = realpath(root);
   const allowed = RUN_DIRS.map((d) => join(rootReal, d.replace(/[\\/]+$/, "")));
   for (const value of values) {
-    let probe = resolve(cwd, value);
+    let probe = resolve(rootReal, value);
     const tail = [];
     let found = real(probe);
     while (found === null) {
+      if (linkHere(probe)) return `${value}: ${probe} is a link to a missing target — writing through it would create the target elsewhere`;
       tail.unshift(basename(probe));
       const up = dirname(probe);
       if (up === probe) return `${value}: no part of the path exists`;
@@ -258,6 +271,10 @@ export function runPathEscape(values, cwd, root, realpath = realpathSync) {
     }
     const full = join(found, ...tail);
     if (!allowed.some((d) => full.startsWith(d + sep))) return `${value} leads to ${full}, outside the project's ${RUN_DIRS.join(" and ")} — a link out of a run folder is refused`;
+    if (tail.length === 0) {
+      const st = lstat(full);
+      if (st.isFile() && st.nlink > 1) return `${value} has ${st.nlink} hard links — another name of the same file may be outside the run folders`;
+    }
   }
   return null;
 }
@@ -714,7 +731,7 @@ async function inner(group, taskArgs = []) {
   }
   // A run-folder argument must stay in the project's run folders after symlinks are followed (runPathEscape).
   if (LOADTEST_GROUPS.includes(group)) {
-    const escape = runPathEscape(runPathValues(tool, args), process.cwd(), decls.root);
+    const escape = runPathEscape(runPathValues(tool, args), decls.root);
     if (escape) {
       say(`refused — ${escape}`);
       return EX_REFUSED;
@@ -751,6 +768,8 @@ async function inner(group, taskArgs = []) {
       secrets: [...Object.values(secrets), ...(runner ? runnerFilePasswords(runner.projectRoot) : [])],
       emails: [process.env.JIRA_EMAIL, process.env.JIRA_USER].filter(Boolean),
       ...(runner ? { cwd: runner.projectRoot } : {}),
+      // A loadtest tool runs in the project root: its run-folder paths were checked against the root (runPathEscape).
+      ...(LOADTEST_GROUPS.includes(group) ? { cwd: decls.root } : {}),
     });
   } finally {
     own.cleanup();
