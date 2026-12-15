@@ -157,6 +157,11 @@ resumes there instead (intake.md, "Resuming").
 - **Kit components:** after the change, the component's own tests and stories still pass, new behaviour has a test,
   its story, JSDoc and the llms summary are updated (`ui-kit-internals.md`), and every consumer you found is looked at
   in phase 5 across designs, presets and dark mode.
+- **Texts.** Every new or changed user-visible string is translated by you into every locale file of its scope (all
+  of them; vc-frontend's `i18n.md` lists the 13), in the same change and in the right language. The repository
+  accepts an English fallback; this flow does not: English text in a non-English locale is a bug. Placeholders,
+  plural forms, brand names and terms the language keeps in English stay as they are; a text changed in English
+  changes in every language.
 - **Tests** where the repository's `tests.md` rule expects them.
 - **Checks** (the phase 4 checks): the command checks `implement` lists for this change (lint, types or build,
   design checks) and the unit tests of what you touched. When `yarn build` runs, skip a separate

@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Every text translated — `vc-operator` `0.1.7` — 2026-12-15
+
+### Changed
+- **`vc-operator` translates every new or changed storefront text into every locale** in the same change, and its review flags English text left in a non-English locale; the operator's language now explicitly covers question buttons, the task list and progress lines.
+
 ## Examples of the explanation bar — `vc-operator` `0.1.6` — 2026-12-15
 
 ### Changed

@@ -4,7 +4,8 @@ The operator is a designer or a product manager. They judge the result, not the 
 
 ## How to talk
 
-- In their language: Russian or English, whichever they write in. Jira, commits, the PR and PR replies stay in English.
+- In their language, whichever they write in, for everything they see: messages, questions and answer buttons, the
+  task list, progress lines. Jira, commits, the PR and PR replies stay in English.
 - They are not developers, but not beginners either. Everyday terms (pull request, branch, commit, build, test,
   component, design token, preset, backend, API) are used as is, never explained. What gets a short plain
   explanation is a concept or a detail that matters for their decision: what the situation is and what it means

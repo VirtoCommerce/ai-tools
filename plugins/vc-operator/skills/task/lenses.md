@@ -302,7 +302,9 @@ Accessibility and i18n of changed templates and messages.
 
 - Accessibility: names for controls and icons, focus moved and returned in dialogs and menus, roles and
   `aria-*` that match behaviour, keyboard operation.
-- i18n: user-visible text through `$t`, no concatenated sentences, plural forms, new keys in `en.json`.
+- i18n: user-visible text through `$t`, no concatenated sentences, plural forms, new keys in `en.json`, and every new
+  or changed key translated in every locale of its scope: English text in a non-English locale is a finding (brand
+  names and terms the language keeps in English are not).
 
 Not a finding: styling, colour and contrast (the `styles` lens); a visual choice a design document
 made.
@@ -326,8 +328,9 @@ that they really are trivial and catches what hides there.
 - Tests: assertions removed or loosened, cases deleted, expectations rewritten to match new
   behaviour, `.only` / `.skip` left in, snapshots updated together with a behaviour change.
 - Locales: a removed or renamed key still referenced in code (`git grep` the key), a key added to
-  `en` only, placeholders (`{count}`, `{name}`) or plural forms that differ between languages, a
-  message whose meaning changed while its key stayed.
+  `en` only, a new or changed key whose non-English value is still the English text, placeholders
+  (`{count}`, `{name}`) or plural forms that differ between languages, a message whose meaning changed
+  while its key stayed (its translations not updated).
 - Stories and docs: examples that use a prop, slot, event or token the change removed or renamed.
 - Anything in these files that is not trivial after all (a test helper or fixture that production
   code imports, a JSON file read at runtime): say so.
@@ -367,6 +370,6 @@ Authors here rejected these again and again; do not raise them:
 - Performance micro-costs with no user-visible effect.
 - Security-scanner patterns in `scripts/`, test fixtures and sanitizer tests; mutable tags on the
   organization's own GitHub actions; `target="_blank"` on a locally created blob.
-- Version-compatibility warnings on `backend-packages.json` bumps, translation quality of non-English
-  locales, "remove unused field" on a mutation result.
+- Version-compatibility warnings on `backend-packages.json` bumps, translation style of non-English
+  locales (an untranslated English value is a finding), "remove unused field" on a mutation result.
 - Requests to split a PR, or failing end-to-end runs not tied to the diff.
