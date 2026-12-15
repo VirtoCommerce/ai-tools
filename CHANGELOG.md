@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Indexing, prices and buyers on a new environment — `vc-operator` `0.1.16` — 2026-12-15
+
+### Changed
+- **The empty-environment setup covers products, prices and buyers:** a `DistributedLock__KeyPrefix` so indexing does not collide with another environment on the shared Redis, the search index and price screens by address, prices copied from another environment with `save_products`, buyers through the storefront's sign-up, and why `admin` on the storefront lands on 403.
+
 ## First-time environment setup — `vc-operator` `0.1.15` — 2026-12-15
 
 ### Changed

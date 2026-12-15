@@ -60,6 +60,9 @@ Only on the operator's "Set this one up". The platform's own admin tools create 
    as a deployment (deploy.md, steps 2 to 5: the plugin's clone of vc-deploy-dev, a `<KEY>-<env>-deployment`
    branch, the operator's yes, merged by the operator on GitHub or by the team), with those lines added to the
    platform's `config` in `infra/environments.yml`; without push rights, the team message.
+   The same pull request adds `DistributedLock__KeyPrefix: <name>` when the platform's `config` has none: the
+   environments share one Redis, and without a prefix this platform's locks collide with another environment's, so
+   its search indexing never runs (step 6).
 2. **What the store should be.** When the address is `https://<name>.govirto.com`, the environment's branch
    `<name>` in `VirtoCommerce/vc-deploy-dev` names it: `VirtoCommerce__Stores__DefaultStore` in
    `infra/environments.yml` is the store id, and the storefront host from the same file is its address. Otherwise
@@ -85,16 +88,29 @@ Only on the operator's "Set this one up". The platform's own admin tools create 
    - `set_up_fulfillment_center` with `link: main`: a main warehouse for the store, the template's main center's
      address when there is one.
    - `get_store_readiness_report`: what still blocks opening the store.
-6. **What stays with a person**, each in one line with the screen the tool's finding names: rebuilding the products'
-   search index (Search index screen; until then the storefront lists no product), price lists in the store's
-   currencies assigned to the store or its catalog (Pricing → Price lists; until then no prices and no cart), and
-   user accounts. The agent never creates accounts or sets passwords: the admin tools have no such tool, and
-   passwords stay with people. Back-office users are under Admin Shell → Security → Users (open it through
-   `<url>/apps/admin-shell/#/security`); a storefront buyer is a contact with an account in the store.
-7. **Check again** with `store-check.mjs` until it says `ok`, then open the storefront and go on with the task.
+6. **Products: the search index.** The storefront lists only what the search index holds. A person rebuilds it:
+   `<url>/#!/workspace/searchIndex`, tick **Product**, **Build index**. `get_catalog_overview` with the store id shows
+   the indexed count. "Indexation is already in progress" with nothing indexed, and `search_errors` logging
+   "Indexation skipped: the 'IndexationJob' lock is held by another run", is the lock collision of step 1: restarting
+   the platform does not help; the prefix in the configuration does (the platform redeploys after the merge), then
+   the person builds the index again.
+7. **Prices.** Prices come from price lists in the store's currencies, each assigned to the store or its catalog, at
+   `<url>/#!/workspace/pricing` (**Price lists**, **Price list assignments**); a new price list holds no prices.
+   When another environment sells the same products (same product ids on both storefronts' `/graphql`
+   `products(productIds: …)`; SKUs may differ), offer to copy its prices: read them per currency from that
+   storefront, then `save_products` with rows `{ sku: <this environment's SKU>, price: { list, sale?, currency? } }`,
+   a dry run first; the rows go inline (the file form needs a client hook). Prices it lacks in a currency: ask
+   whether to convert from another currency or leave them out. Until then the storefront shows $0.00 and no cart.
+8. **What stays with a person.** Accounts and passwords: the admin tools have no such tool, and the agent never
+   sets a password. A storefront buyer registers on the storefront (`<storefront>/sign-up` creates the contact and
+   its account in the store), or a person adds one at `<url>/#!/workspace/customers` (a new Contact, then its
+   account in the store). Back-office users are under Admin Shell → Security → Users (open it through
+   `<url>/apps/admin-shell/#/security`). The platform's `admin` has no buyer contact: signed in to the storefront
+   with it, a reload lands on the 403 page.
+9. **Check again** with `store-check.mjs` until it says `ok`, then open the storefront and go on with the task.
    A request for `themeSnapshot` answered 400 in the console is the theme asking for a field this platform does not
-   have; the page works without it. An empty or unindexed catalog shows an empty storefront: say so; the task's
-   pages may need products the team adds.
+   have; the page works without it. Products and prices matter only when the task's pages show them: say which of
+   steps 6 and 7 the task needs.
 
 ## Certificates (before the worktree's first `yarn dev` or unit-test run)
 
