@@ -11,7 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ## Buyer account step — `vc-operator` `0.1.20` — 2026-12-15
 
 ### Changed
-- **A back-office buyer is Approved and Validated** in both the contact and the account, Is administrator only when needed (0.1.21).
+- **A back-office buyer is Approved:** the contact Approved; the account Approved, Validated, Is administrator only when needed (0.1.21, 0.1.22).
 - **A back-office buyer needs an account in the store:** the contact's Accounts widget → Add → the store → login, email, password; a contact alone cannot sign in.
 
 ## New-environment setup as a full recipe — `vc-operator` `0.1.19` — 2026-12-15

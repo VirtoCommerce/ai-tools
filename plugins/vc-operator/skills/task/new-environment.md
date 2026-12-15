@@ -166,9 +166,8 @@ convert from another currency or leave it out.
 
 A buyer registers at `<storefront>/sign-up`, which creates the contact and its account in the store (approved at
 once, step 5). Or a person adds one at `<url>/#!/workspace/customers`: **Add → Contact**, name and email, save; then,
-on the contact, the **Accounts** widget → **Add** → pick the store → the new account: login, email, password. In
-both the contact and the account: status **Approved**, email **Validated**, and **Is administrator** only when
-the buyer should manage the organization. A contact without an account in the store, or one left unapproved or
+on the contact, the **Accounts** widget → **Add** → pick the store → the new account: login, email, password. The contact: status **Approved**. The account: status **Approved**, **Validated** on, and **Is administrator**
+only when the buyer should manage the organization. A contact without an account in the store, or one left unapproved or
 unvalidated, cannot sign in to the storefront. The platform's `admin` has no buyer contact: signed in to the storefront with it, a
 reload lands on the 403 page; sign out or use a private window. Back-office users: Admin Shell → Security → Users
 (open `<url>/apps/admin-shell/#/security`).
