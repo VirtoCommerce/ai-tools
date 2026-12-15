@@ -124,7 +124,8 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   // One request class serves every group that calls it: the groups whose script calls each operation, and the
   // operations some group did NOT follow — fix.mjs changes a shared class only when every caller followed.
   compare.callers = {};
-  for (const [g, list] of Object.entries(script.groups)) for (const c of list) (compare.callers[c.operationName] = compare.callers[c.operationName] || []).includes(g) || compare.callers[c.operationName].push(g);
+  // Keyed by the operation and, for a variant class (AddOrUpdateCartShipment_Init), by its own name too.
+  for (const [g, list] of Object.entries(script.groups)) for (const c of list) for (const k of new Set([c.operationName, c.op])) (compare.callers[k] = compare.callers[k] || []).includes(g) || compare.callers[k].push(g);
   compare.held = [...new Set(t.entries.filter((e) => e.bin === "finding" && e.difference).flatMap((e) => [e.op, e.difference.from].filter(Boolean)))].sort();
   compare.summary = { mechanical: followed.filter((d) => d.fixability === "mechanical").length, wiring: followed.filter((d) => d.fixability === "wiring").length, notes: 0 };
   compare.summary.change = compare.summary.wiring ? "wiring" : compare.summary.mechanical ? "mechanical" : "none";

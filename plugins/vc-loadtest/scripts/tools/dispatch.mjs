@@ -15,7 +15,7 @@
 //   - the profile exists in model.json AT THAT SHA ("sprint" = model.sprint).
 // The GitHub token arrives as GH_TOKEN from the bridge; this script runs `gh` with it and prints one JSON line.
 import { spawnSync } from "node:child_process";
-import { checkBranchDiff, checkOracle, requestSources, REQUESTS_DIR, sprintOfBranch } from "../lib/branch-rules.mjs";
+import { checkBranchDiff, checkOracle, requestSources, sprintOfBranch } from "../lib/branch-rules.mjs";
 import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
 
 const pins = requirePins("loadtest-dispatch");
@@ -31,12 +31,13 @@ function gh(args) {
 const ghJson = (path) => JSON.parse(gh(["api", path]));
 const refPath = (ref) => encodeURIComponent(ref).replace(/%2F/g, "/");
 
-/** requests/*.js at a commit, path → text (the contents API; one listing, one call per file). */
+/** Every .js under requests/ at a commit, path → text (the recursive tree, as fix.mjs reads it with ls-tree -r; one call per file). */
 function requestsAt(sha) {
-  const dir = REQUESTS_DIR.replace(/\/$/, "");
-  const list = ghJson(`repos/${repo}/contents/${dir}?ref=${sha}`);
+  const tree = ghJson(`repos/${repo}/git/trees/${sha}?recursive=1`);
+  // A truncated tree would hide files whose checks must be compared: refused, never half-checked.
+  if (tree.truncated) fail(`the tree at ${sha} is too large to list in one call — the script's oracle cannot be checked`, EX.REFUSED);
   const files = {};
-  for (const f of requestSources((Array.isArray(list) ? list : []).map((x) => x.path))) {
+  for (const f of requestSources((tree.tree || []).filter((x) => x.type === "blob").map((x) => x.path))) {
     const file = ghJson(`repos/${repo}/contents/${f}?ref=${sha}`);
     files[f] = Buffer.from(file.content || "", "base64").toString("utf8");
   }

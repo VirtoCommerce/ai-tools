@@ -155,17 +155,19 @@ export async function runSmoke({ root = outputRoot(), once = false, model, sleep
   let current = attempts.find((a) => a.status === "running");
   if (!current) {
     if (attempts.filter((a) => a.status === "failed").length >= MAX_ATTEMPTS) throw new Stop(`${MAX_ATTEMPTS} smokes failed already`, 3);
-    const r = await launch({ profile: "smoke", on: "sprint" }, root);
+    const r = await launch({ profile: "smoke", on: "sprint", scriptSmoke: true }, root);
     if (r.status === "refused") return { status: "refused", reasons: r.reasons };
-    current = { n: attempts.length + 1, runId: r.runId, sha: r.sha, status: "running", startedAt: new Date().toISOString(), url: r.url };
+    current = { n: attempts.filter((a) => a.status !== "discarded").length + 1, runId: r.runId, sha: r.sha, status: "running", startedAt: new Date().toISOString(), url: r.url };
     updateState((s) => { s.script.attempts = [...(s.script.attempts || []), current]; s.script.phase = "smoking"; }, root);
     journal(root, sc.sprint, (d) => { d.smokes.attempts.push({ n: current.n, runId: current.runId, sha: current.sha }); });
   }
   for (;;) {
     const p = pollOnce(current.runId, root);
     if (p.status === "discarded") {
-      // The branch moved under the run: it does not count; the next step dispatches at the new head.
-      updateState((s) => { s.script.attempts = s.script.attempts.filter((a) => a.runId !== current.runId); }, root);
+      // The branch moved under the run: it does not count (state and journal both say so); the next step dispatches
+      // at the new head.
+      updateState((s) => { const a = s.script.attempts.find((x) => x.runId === current.runId); if (a) Object.assign(a, { status: "discarded", reason: p.reason, endedAt: new Date().toISOString() }); }, root);
+      journal(root, sc.sprint, (d) => { const a = d.smokes.attempts.find((x) => x.runId === current.runId); if (a) Object.assign(a, { discarded: true, reasons: [p.reason] }); });
       return { status: "discarded", runId: current.runId, reason: p.reason, next: "smoke again" };
     }
     if (p.status === "completed") break;

@@ -107,7 +107,7 @@ export const errorLines = (log) => parseErrorLines(log);
  * Preflight + dispatch + find the launch. Returns { status: "refused", reasons } or { status: "dispatched", runId, … };
  * a failed dispatch is a Stop. Used by `start` and by the script update's smoke (script-check/smoke.mjs).
  */
-export async function launch({ profile: wantedProfile = "sprint", on = null, thresholdFactor = null }, root = outputRoot()) {
+export async function launch({ profile: wantedProfile = "sprint", on = null, thresholdFactor = null, scriptSmoke = false }, root = outputRoot()) {
   const { repo } = readSettings(root);
   const { resolveProfile, model } = await loadModel(root);
   const profile = resolveProfile(wantedProfile);
@@ -136,7 +136,8 @@ export async function launch({ profile: wantedProfile = "sprint", on = null, thr
   updateState((s) => {
     s.runs[runId] = { runId, profile, repo: repo.name, sha: head, ref, sprint: ref === script?.branch ? script.sprint : null, dispatchedAt: new Date().toISOString(), githubRunId: null, url: null, status: "dispatched" };
     if (s.chain && profile !== "smoke") s.chain.run = { runId, status: "running", at: new Date().toISOString() };
-    s.lastRunId = runId;
+    // The script update's own smokes are followed by smoke.mjs; `wait` / `register` without an id keep the operator's run.
+    if (!scriptSmoke) s.lastRunId = runId;
   }, root);
   let found = null;
   for (let i = 0; i < 12 && !found; i++) {

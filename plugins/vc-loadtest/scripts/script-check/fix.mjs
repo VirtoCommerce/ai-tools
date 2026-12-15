@@ -28,9 +28,11 @@ import { join, relative, sep } from "node:path";
 import { allowedPaths, checkBranchDiff, checkOracle, reportsPrefix, requestSources, sprintBranch, SPRINT_RE } from "../lib/branch-rules.mjs";
 import { baseBranch, harness, outputRoot, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
-import { requestClassFile } from "./script-files.mjs";
+import { baseOperation, requestClassFile } from "./script-files.mjs";
 
 export const branchFor = sprintBranch;
+/** The phases that end a cycle without a run (a stopping finding, three failed smokes). */
+export const BLOCKED = Object.freeze(["blocked-product", "blocked-smoke"]);
 const toRel = (root, p) => relative(root, p).split(sep).join("/");
 
 /** Default runners: local git in the harness clone, the bridge for fetch / push. */
@@ -130,14 +132,18 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
   // followed it, and never to an operation some group did not follow (different documents, a finding on it).
   const callers = compare.callers || null;
   const held = new Set(compare.held || []);
-  const followedBy = (op, pred) => new Set(mech.filter((x) => (x.fix.operationName || x.op) === op && pred(x)).map((x) => x.group));
-  const everyCaller = (op, pred) => !callers || !callers[op] || callers[op].every((g) => followedBy(op, pred).has(g));
+  const followedBy = (pred) => new Set(mech.filter(pred).map((x) => x.group));
+  const everyOf = (groups, pred) => !groups || !groups.length || groups.every((g) => followedBy(pred).has(g));
+  const everyCaller = (op, pred) => everyOf(callers && callers[op], pred);
+  // The groups whose script runs a request class FILE: every operation (base or variant) that resolves to it — a
+  // variant without a file of its own, and a variant that extends the class, both run its getVars.
+  const callersOfFile = (path) => (callers ? [...new Set(Object.keys(callers).filter((k) => requestClassFile(loadTests, k) === path || requestClassFile(loadTests, baseOperation(k)) === path).flatMap((k) => callers[k]))] : null);
   const refuse = (d, op, reason) => notApplied.push({ op, kind: d.kind, group: d.group, reason });
   for (const d of mech) {
     const opName = d.fix.operationName || d.op;
     const scriptOp = d.fix.type === "rename" ? d.fix.from : d.fix.type === "remove-variables" ? d.fix.op : opName;
     if (held.has(scriptOp) || held.has(opName)) { refuse(d, opName, `another group's walk of ${scriptOp} was not followed (a finding or different documents) — the shared request class keeps its form`); continue; }
-    if (d.fix.type === "document" && !everyCaller(opName, (x) => x.fix.type === "document" && x.fix.text === d.fix.text)) { refuse(d, opName, `not every group whose script calls ${opName} (${(callers[opName] || []).join(", ")}) shows this document — one class serves them all`); continue; }
+    if (d.fix.type === "document" && !everyCaller(opName, (x) => x.fix.type === "document" && (x.fix.operationName || x.op) === opName && x.fix.text === d.fix.text)) { refuse(d, opName, `not every group whose script calls ${opName} (${(callers[opName] || []).join(", ")}) shows this document — one class serves them all`); continue; }
     if (d.fix.type === "document" && wiringOps.has(opName)) {
       if (!droppedDoc.has(opName)) {
         droppedDoc.add(opName);
@@ -154,6 +160,7 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
     } else if (d.fix.type === "rename") {
       const done = applied.find((a) => a.kind === "renamed" && a.op === d.fix.operationName && a.from === d.fix.from);
       if (done) { done.groups.push(d.group); continue; } // the same rename, seen by another group: applied once
+      if (!everyCaller(d.fix.from, (x) => x.fix.type === "rename" && x.fix.from === d.fix.from && x.fix.operationName === d.fix.operationName)) { refuse(d, d.fix.operationName, `not every group whose script calls ${d.fix.from} (${(callers[d.fix.from] || []).join(", ")}) shows the rename to ${d.fix.operationName} — one class serves them all`); continue; }
       if (requestClassFile(loadTests, d.fix.operationName) || (callers && callers[d.fix.operationName])) { refuse(d, d.fix.operationName, `the script already has a request class for ${d.fix.operationName} — renaming ${d.fix.from} onto it would put two classes under one name (wiring)`); continue; }
       const path = requestClassFile(loadTests, d.fix.from);
       if (!path) { notApplied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, reason: `no requests/${d.fix.from}.js to rename` }); continue; }
@@ -180,7 +187,8 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
       const finalDoc = docTexts.get(d.fix.op)?.text ?? (deps.exists(join(loadTests, "graphql", `${d.fix.op}.graphql`)) ? deps.readFile(join(loadTests, "graphql", `${d.fix.op}.graphql`)) : "");
       for (const key of d.fix.keys) {
         if (new RegExp(`\\$${key.replace(/[^A-Za-z0-9_]/g, "")}\\b`).test(finalDoc || "")) { refuse(d, d.fix.op, `the document of ${d.fix.op} still declares $${key} — the variable stays`); continue; }
-        if (!everyCaller(d.fix.op, (x) => x.fix.type === "remove-variables" && x.fix.keys.includes(key))) { refuse(d, d.fix.op, `"${key}": not every group whose script calls ${d.fix.op} (${(callers[d.fix.op] || []).join(", ")}) stopped sending it — one class serves them all`); continue; }
+        const users = callersOfFile(path);
+        if (!everyOf(users, (x) => x.fix.type === "remove-variables" && requestClassFile(loadTests, x.fix.op) === path && x.fix.keys.includes(key))) { refuse(d, d.fix.op, `"${key}": not every group whose script runs ${toRel(root, path)} (${(users || []).join(", ")}) stopped sending it — one class serves them all`); continue; }
         const next = removeVarLine(text, key);
         if (next === null) notApplied.push({ op: d.fix.op, kind: d.kind, group: d.group, reason: `"${key}" is not one complete line of getVars in ${toRel(root, path)} — wired by hand in the smoke loop or left` });
         else { text = next; done++; }
@@ -350,8 +358,13 @@ export function commitAndPush(sprint, message, deps, { allowEmpty = false } = {}
  */
 export function runFix({ sprint, compare = null, commitOnly = false, message = null, root = outputRoot(), deps = defaultFixDeps(root) }) {
   const before = readState(root).script || {};
-  if (before.branch === sprintBranch(sprint) && before.phase === "passed" && !commitOnly && !compare) {
+  const sameBranch = before.branch === sprintBranch(sprint);
+  if (sameBranch && before.phase === "passed" && !commitOnly) {
     throw new Stop(`${before.branch} already passed its smoke at ${before.passedSha} — a new commit there needs a new smoke (run the triage again)`, 3);
+  }
+  // A blocked cycle stays blocked: only the report is committed (--commit-only); a new walk and triage reopen it.
+  if (sameBranch && BLOCKED.includes(before.phase) && !commitOnly) {
+    throw new Stop(`${before.branch} is ${before.phase} — no fix is applied; commit the report with --commit-only, or walk and triage again`, 3);
   }
   if (!commitOnly && !compare) throw new Stop("fix needs the comparison (compare.json) — run `script-check.mjs triage` first", 2);
   const { branch, returnTo } = prepareBranch(sprint, deps);
@@ -384,7 +397,7 @@ export function runFix({ sprint, compare = null, commitOnly = false, message = n
       returnTo: carried.returnTo ?? returnTo,
       changedOps: [...new Set([...(fresh ? [] : prev.changedOps || []), ...plan.changedOps, ...pushed.changedOps])].sort(),
       notApplied: commitOnly && !fresh ? prev.notApplied || [] : plan.notApplied,
-      phase: !fresh && prev.phase === "passed" && reportsOnly ? "passed" : !fresh && prev.phase === "smoking" ? "smoking" : "fixed",
+      phase: !fresh && BLOCKED.includes(prev.phase) ? prev.phase : !fresh && prev.phase === "passed" && reportsOnly ? "passed" : !fresh && prev.phase === "smoking" ? "smoking" : "fixed",
       fixedAt: new Date().toISOString(),
     };
   }, root);

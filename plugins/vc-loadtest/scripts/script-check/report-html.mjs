@@ -56,7 +56,9 @@ export function renderReport({ decisions: d, diff = "", base = "main", repoUrl =
   const entries = d.entries || [];
   const follow = entries.filter((e) => e.bin === "follow");
   const findings = entries.filter((e) => e.bin === "finding");
-  const attempts = (d.smokes && d.smokes.attempts) || [];
+  const allAttempts = (d.smokes && d.smokes.attempts) || [];
+  // A discarded attempt (the branch moved under it) is listed, never counted.
+  const attempts = allAttempts.filter((a) => !a.discarded);
   const last = attempts[attempts.length - 1];
   const [ocls, otext] = outcomeView(d.outcome);
   const where = (e) => [e.group, e.step].filter(Boolean).join(" · ") || "—";
@@ -68,7 +70,7 @@ export function renderReport({ decisions: d, diff = "", base = "main", repoUrl =
   };
   const rowsFollow = follow.map((e) => `<tr><td>${esc(e.id)}</td><td>${esc(where(e))}</td><td><code>${esc(e.op || "")}</code><br><span class="sub">${esc(e.kind || e.detector || "")}</span></td><td>${esc(e.message)}</td><td class="change">${changeCell(e)}</td></tr>`).join("");
   const rowsFind = findings.map((e) => `<tr><td>${esc(e.id)}</td><td>${esc(e.detector || "")}${e.stopsJourney ? ' <span class="pill bad">stops the run</span>' : ""}${e.seenSince ? ` <span class="pill info">seen since ${esc(e.seenSince)}</span>` : ""}</td><td>${esc(where(e))}</td><td><code>${esc(e.op || "")}</code></td><td>${esc(e.message)}</td></tr>`).join("");
-  const rowsSmoke = attempts.map((a) => `<tr><td>${esc(a.n)}</td><td><code>${esc(a.runId)}</code></td><td><code>${esc(String(a.sha || "").slice(0, 10))}</code></td><td>${a.pass === true ? '<span class="pill ok">passed</span>' : a.pass === false ? '<span class="pill bad">failed</span>' : '<span class="pill info">running</span>'}</td><td>${esc((a.reasons || []).join("; ")) || "—"}${a.errors && Object.keys(a.errors).length ? `<br><span class="sub">errors: ${esc(Object.entries(a.errors).map(([k, v]) => `${k} ${v}`).join(", "))}</span>` : ""}</td></tr>`).join("");
+  const rowsSmoke = allAttempts.map((a) => `<tr><td>${esc(a.n)}</td><td><code>${esc(a.runId)}</code></td><td><code>${esc(String(a.sha || "").slice(0, 10))}</code></td><td>${a.discarded ? '<span class="pill warn">discarded</span>' : a.pass === true ? '<span class="pill ok">passed</span>' : a.pass === false ? '<span class="pill bad">failed</span>' : '<span class="pill info">running</span>'}</td><td>${esc((a.reasons || []).join("; ")) || "—"}${a.errors && Object.keys(a.errors).length ? `<br><span class="sub">errors: ${esc(Object.entries(a.errors).map(([k, v]) => `${k} ${v}`).join(", "))}</span>` : ""}</td></tr>`).join("");
   const blocks = diffBlocks(diff).map((f) => `<details${f.lines.length <= 80 ? " open" : ""}><summary><code>${esc(f.path)}</code></summary><pre class="diff">${f.lines.map((l) => `<span class="${l.cls}">${esc(l.text)}</span>`).join("")}</pre></details>`).join("");
   const noise = d.noise ? `${d.noise.total} request(s) the script never makes (images, fonts, third-party hosts, CORS) — counted, not judged.` : "";
   const walks = Object.entries(d.walks || {}).map(([g, ws]) => `${esc(g)}: ${ws.map((w) => `walk ${esc(w.walk)} — ${esc(w.steps)} steps, ${esc(w.calls)} calls`).join("; ")}`).join("<br>");
@@ -97,7 +99,7 @@ ${findings.length ? `<table><tr><th>#</th><th>Detector</th><th>Where</th><th>Ope
 ${blocks || '<p class="empty">The branch changes no script file.</p>'}
 <h2>Smoke</h2>
 <p class="sub">A short run of the changed script in CI: every check() and every LOADTEST_ERROR line count; stock and network errors do not.</p>
-${attempts.length ? `<table><tr><th>Attempt</th><th>Run</th><th>Sha</th><th>Result</th><th>Why</th></tr>${rowsSmoke}</table>` : '<p class="empty">Not run yet.</p>'}
+${allAttempts.length ? `<table><tr><th>Attempt</th><th>Run</th><th>Sha</th><th>Result</th><th>Why</th></tr>${rowsSmoke}</table>` : '<p class="empty">Not run yet.</p>'}
 <h2>The walks</h2>
 <p class="sub">${walks || "—"}<br>${esc(noise)}${d.independence ? `<br>Independence of the two walks: ${esc(typeof d.independence === "string" ? d.independence : JSON.stringify(d.independence))}` : ""}</p>
 </main></body></html>

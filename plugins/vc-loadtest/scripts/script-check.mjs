@@ -14,7 +14,7 @@
 //   fix [--commit-only] [--message <m>]          followed changes → the sprint branch, journaled, diff-checked, pushed
 //   smoke [--once]                               the short CI smoke of the branch (≤ 3): passed | smoking | blocked-*
 //   report                                       the before/after HTML page → reports/<NN-NN>/script-update.html
-import { copyFileSync, existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { baseBranch, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readSettings, readState, Stop, updateState, vcRun } from "./lib/core.mjs";
@@ -94,9 +94,12 @@ function saveHar(root, flags) {
   const age = Date.now() - statSync(src).mtimeMs;
   if (age > 30 * 60 * 1000) throw new Stop(`${LANE.har} is ${Math.round(age / 60000)} minutes old — it is not this walk's; walk again and close the browser`, 2);
   const dst = join(harDir(root, s), `${flags.group}.walk${flags.walk}.har`);
-  // Walk 2 saved without closing the browser would copy walk 1's HAR again: the source must be newer than the last save.
-  const prev = flags.walk > 1 ? join(harDir(root, s), `${flags.group}.walk${Number(flags.walk) - 1}.har`) : null;
-  if (prev && existsSync(prev) && statSync(src).mtimeMs <= statSync(prev).mtimeMs) throw new Stop(`${LANE.har} is not newer than walk ${Number(flags.walk) - 1}'s HAR — close the browser (browser_close) after this walk, then save-har again`, 2);
+  // A walk saved without closing the browser would copy the previous walk's HAR again — of this group or of another:
+  // the source must be newer than every HAR this check has saved.
+  const dir = harDir(root, s);
+  const saved = existsSync(dir) ? readdirSync(dir).filter((f) => /\.walk[0-9]+\.har$/i.test(f)).map((f) => ({ f, t: statSync(join(dir, f)).mtimeMs })) : [];
+  const last = saved.sort((a, b) => b.t - a.t)[0];
+  if (last && statSync(src).mtimeMs <= last.t) throw new Stop(`${LANE.har} is not newer than ${last.f}, the last HAR saved — close the browser (browser_close) after this walk, then save-har again`, 2);
   mkdirSync(harDir(root, s), { recursive: true });
   copyFileSync(src, dst);
   return { status: "ok", saved: dst };
