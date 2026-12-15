@@ -112,6 +112,13 @@ export function removeGitignoreBlock(root, title) {
 }
 
 /**
+ * The line /loadtest-init writes into the checkout's `info/exclude` when the folder becomes a clone of the harness
+ * (vc-loadtest imports it from here). Only the lines AFTER it count as present for ensureGitignoreEntries: a line an
+ * operator put in their own exclude never stands in for the shared, tracked .gitignore.
+ */
+export const LOADTEST_EXCLUDE_MARKER = "# vc-loadtest (local, untracked)";
+
+/**
  * The checkout's `info/exclude`, or null: `.git/info/exclude` in a plain checkout; in a worktree or a submodule `.git`
  * is a file naming the git dir (`gitdir: …`), and a worktree's git dir names the shared one in `commondir`, which is
  * where git reads `info/exclude`. Never throws.
@@ -138,10 +145,10 @@ function gitExcludePath(root) {
  * with no .gitignore at all gets one. `title`/`notes` label the block so separate calls (secrets,
  * evidence) stay legible instead of merging into one unexplained list.
  *
- * An entry already listed in the checkout's own `.git/info/exclude` counts as present. A folder that became a clone
- * of somebody else's repository (vc-loadtest's harness, cloned into the folder /loadtest-init set up) keeps these
- * lines there instead, untracked, and appending them to that repository's tracked `.gitignore` would leave its tree
- * dirty on every re-run.
+ * An entry listed in the checkout's `.git/info/exclude` BELOW the vc-loadtest marker (LOADTEST_EXCLUDE_MARKER) counts
+ * as present: a folder that became a clone of the harness (/loadtest-init) keeps these lines there, untracked, and
+ * appending them to that repository's tracked `.gitignore` would leave its tree dirty on every re-run. Any other
+ * exclude line is the operator's own and does not count — a teammate without it would commit the file.
  */
 export function ensureGitignoreEntries(root, entries, opts = {}) {
   const {
@@ -155,7 +162,9 @@ export function ensureGitignoreEntries(root, entries, opts = {}) {
   const path = join(root, ".gitignore");
   const existing = existsSync(path) ? readFileSync(path, "utf-8") : "";
   const exclude = gitExcludePath(root);
-  const excluded = exclude && existsSync(exclude) ? readFileSync(exclude, "utf-8") : "";
+  const excludeText = exclude && existsSync(exclude) ? readFileSync(exclude, "utf-8") : "";
+  const at = excludeText.split(/\r?\n/).findIndex((l) => l.trim() === LOADTEST_EXCLUDE_MARKER);
+  const excluded = at < 0 ? "" : excludeText.split(/\r?\n/).slice(at + 1).join("\n");
   const lines = new Set(`${existing}\n${excluded}`.split(/\r?\n/).map((l) => l.trim()));
   const missing = entries.filter((e) => !lines.has(e));
   if (!missing.length) return [];

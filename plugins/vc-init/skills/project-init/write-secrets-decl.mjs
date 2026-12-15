@@ -85,7 +85,7 @@ import { standDownIfHostGoverned } from "./lib/governance.mjs";
 import { ENV_NAME_RE, ROLES, ROLE_PASSWORD, declaredLanes, declaredPasswords, isPasswordName, laneArgsAllEnvs, laneArgsForEnv, laneServer, laneServerAllEnvs, onboardTask, passwordSecret, passwordSecretNames, runnerTask, vcSecretsRoles } from "./lib/passwords.mjs";
 import { laneCommands, readTemplateServers } from "./lib/playwright-lanes.mjs";
 import { readSecretUses, useEntries } from "./lib/secret-uses.mjs";
-import { PIN_SHAPES } from "../../bridge/allowlist.mjs";
+import { PIN_SHAPES, parsePins } from "../../bridge/allowlist.mjs";
 
 /**
  * Secret name and the env vars it is bound to, per axis. The env names are the runtime contract.
@@ -217,7 +217,15 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
     // Kept only while the axis whose secret it re-binds is still a PAT: an axis switched to a session login
     // deletes its secret above, and a task left binding it would make vc-secrets refuse the task.
     const axisOf = { "vc-init-loadtest-dispatch": "github", "vc-init-loadtest-publish": "jira" };
-    for (const t of LOADTEST_TASKS) if (t in tasks && (!axisOf[t] || pat[axisOf[t]])) loadtestTasks[t] = tasks[t];
+    // A task whose pins the bridge would refuse (one written by an older vc-loadtest) is dropped, not kept: it could
+    // never run, and the operator learns it now rather than at the first run.
+    const groupOfTask = { "vc-init-loadtest-dispatch": "loadtest-dispatch", "vc-init-loadtest": "loadtest", "vc-init-loadtest-publish": "loadtest-publish" };
+    for (const t of LOADTEST_TASKS) {
+      if (!(t in tasks) || (axisOf[t] && !pat[axisOf[t]])) continue;
+      const pinned = parsePins(groupOfTask[t], (tasks[t].args || []).slice(3));
+      if (pinned.ok) loadtestTasks[t] = tasks[t];
+      else console.error(`[write-secrets-decl] vc-loadtest: ${t} is from an older vc-loadtest (${pinned.reason}) — removed; run /loadtest-init again`);
+    }
     // The publish task takes no pin, so it can appear on its own: once the stand task exists and Jira became a PAT
     // axis (/loadtest-report sets it up later), it is added without /loadtest-init passing the pins again.
     if (loadtestTasks["vc-init-loadtest"] && pat.jira && !loadtestTasks["vc-init-loadtest-publish"]) {

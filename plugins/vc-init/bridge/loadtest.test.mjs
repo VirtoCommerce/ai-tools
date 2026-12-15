@@ -9,7 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PIN_SHAPES, checkArgv, checkPinnedRef, groupOf, isRelPath, parsePins, runPathValues, toolInGroup } from "./allowlist.mjs";
-import { PINS_ENV, innerEnv, runPathEscape, taskName } from "./run.mjs";
+import { PINS_ENV, hostRefusal, innerEnv, runPathEscape, taskName } from "./run.mjs";
+import { LOADTEST_EXCLUDE_MARKER, ensureGitignoreEntries } from "../skills/project-init/lib/gitignore.mjs";
 import { buildDeclarations, checkLoadtestPins } from "../skills/project-init/write-secrets-decl.mjs";
 
 const RUN = fileURLToPath(new URL("./run.mjs", import.meta.url));
@@ -363,4 +364,30 @@ test("pins and declarations: the review's edge cases", () => {
   assert.deepEqual(later.tasks["vc-init-loadtest-publish"].args, [SHIM, "--inner", "loadtest-publish"]);
   assert.equal(later.tasks["vc-init-loadtest-publish"].env.JIRA_API_TOKEN, "secret:jira-token");
   assert.deepEqual(later.tasks["vc-init-loadtest"], first.tasks["vc-init-loadtest"], "the stand task and its pin are kept as they were");
+});
+
+test("review fixes: branch shapes, a stale declaration, host-governed projects, the exclude marker", () => {
+  // Names git or GitHub treat specially are never a base or a ref.
+  for (const bad of ["HEAD", "refs/heads/main", ".hidden", "a/.b", "a.lock", "a.lock/b"]) {
+    assert.equal(PIN_SHAPES.base.test(bad), false, bad);
+    refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", bad, "--sha", SHA], /--ref/);
+  }
+  for (const good of ["main", "master", "release/2026", "x.lockfile"]) assert.equal(PIN_SHAPES.base.test(good), true, good);
+  // A dispatch task written by an older vc-loadtest is dropped on the next re-run, not kept until the first run fails.
+  const old = { tasks: { "vc-init-loadtest-dispatch": { command: "node", args: [SHIM, "--inner", "loadtest-dispatch", "--pin", "repo=a/b", "--pin", "workflow.run=m.yml", "--pin", "workflow.export-es=e.yml"], env: { GITHUB_TOKEN: "secret:github-pat" } } } };
+  const rerun = buildDeclarations(old, { pat: { github: true }, shim: SHIM, projectId: "p" });
+  assert.equal(rerun.tasks?.["vc-init-loadtest-dispatch"], undefined);
+  // A host-governed project: vc-loadtest's tools are refused by name, not sent to an unmapped server.
+  for (const tool of ["loadtest-dispatch", "loadtest-stand", "loadtest-publish"]) {
+    assert.match(hostRefusal(tool, { secrets: "host", host: "acme-governance" }), /vc-loadtest does not run here/);
+  }
+  // info/exclude: only the lines below the vc-loadtest marker stand in for .gitignore.
+  const dir = mkdtempSync(join(tmpdir(), "vc-init-exclude-"));
+  mkdirSync(join(dir, ".git", "info"), { recursive: true });
+  writeFileSync(join(dir, ".git", "info", "exclude"), ".mcp.json\n");
+  assert.deepEqual(ensureGitignoreEntries(dir, [".mcp.json"], { title: "t", notes: [] }), [".mcp.json"], "an operator's own exclude line does not count");
+  const dir2 = mkdtempSync(join(tmpdir(), "vc-init-exclude-"));
+  mkdirSync(join(dir2, ".git", "info"), { recursive: true });
+  writeFileSync(join(dir2, ".git", "info", "exclude"), `.env.local\n${LOADTEST_EXCLUDE_MARKER}\n.vc-loadtest/\n.mcp.json\n`);
+  assert.deepEqual(ensureGitignoreEntries(dir2, [".mcp.json", ".vc-loadtest/", ".env.local"], { title: "t", notes: [] }), [".env.local"]);
 });

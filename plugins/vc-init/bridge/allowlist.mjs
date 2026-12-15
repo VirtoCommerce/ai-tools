@@ -356,9 +356,10 @@ function checkOnboard(args) {
 const RE = Object.freeze({
   profile: /^[a-z][a-z0-9-]{0,40}$/,
   runId: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
-  // A branch name. Which ones a run may start from is the task's business (checkPinnedRef): the harness's default
-  // branch (the `base` pin, written by /loadtest-init from the clone) or a sprint branch loadtest/sprint-<NN-NN>.
-  ref: /^(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\.lock$)(?!.*\/$)[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/,
+  // A branch name — not HEAD, not a refs/ path, no component starting with "." or ending in ".lock". Which ones a run
+  // may start from is the task's business (checkPinnedRef): the harness's default branch (the `base` pin, written by
+  // /loadtest-init from the clone) or a sprint branch loadtest/sprint-<NN-NN>.
+  ref: /^(?!HEAD$)(?!refs\/)(?!.*(?:^|\/)\.)(?!.*\.lock(?:\/|$))(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\/$)[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/,
   sprintRef: /^loadtest\/sprint-[0-9]{2}-[0-9]{2}$/,
   sha: /^[0-9a-f]{40}$/,
   // Tightens only (0 < f <= 1): a run can be made to fail on purpose (§11a item 3), never loosened.
@@ -472,7 +473,7 @@ export const PIN_SHAPES = Object.freeze({
   repo: /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/,
   workflow: /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.ya?ml$/,
   // The harness's default branch, read from the clone by /loadtest-init (vc-loadtest D-043) — never a sprint branch.
-  base: /^(?!loadtest\/)(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\.lock$)(?!.*\/$)[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/,
+  base: /^(?!loadtest\/)(?!HEAD$)(?!refs\/)(?!.*(?:^|\/)\.)(?!.*\.lock(?:\/|$))(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\/$)[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/,
   // A DNS name whose last label has a letter (never a bare IP address) — or a loopback stand with its port,
   // `localhost:<port>` / `127.0.0.1:<port>` (vc-loadtest D-040: the local copy of a stand; nothing leaves the machine).
   host: /^(?:(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|(?:localhost|127\.0\.0\.1):(?:[1-9]\d{0,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5]))$/,
@@ -521,6 +522,8 @@ export function parsePins(group, rest = []) {
  * needs the trusted pins, so the inner side calls it. Pure.
  */
 export function checkPinnedRef(tool, args, pins) {
+  // Not judged here: whether --sha is on --ref. That needs the repository; vc-loadtest's dispatch script checks it
+  // (the sha must be the head of the ref it dispatches) before it starts the workflow.
   if (tool !== "loadtest-dispatch") return ok();
   const [verb, ...rest] = args;
   if (verb !== "run") return ok();

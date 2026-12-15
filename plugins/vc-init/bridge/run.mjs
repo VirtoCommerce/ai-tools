@@ -61,7 +61,7 @@ export const EX_SOFTWARE = 70;
 export const EX_CONFIG = 78;
 
 /** Which host server role a bridge tool's job belongs to on a host-governed project. */
-const HOST_ROLE = Object.freeze({ gh: "github", "git-gh": "github", deliver: "github", ado: "tracker", "git-ado": "codeHost", jira: "tracker", onboard: "tracker", playwright: "browsers", runner: "browsers", "loadtest-dispatch": "github", "loadtest-stand": "stand", "loadtest-publish": "tracker" });
+const HOST_ROLE = Object.freeze({ gh: "github", "git-gh": "github", deliver: "github", ado: "tracker", "git-ado": "codeHost", jira: "tracker", onboard: "tracker", playwright: "browsers", runner: "browsers" });
 
 /**
  * The nearest project-profile.json's `governance` block (PROJECT_PROFILE_PATH, VC_FIX_HOME, then the cwd
@@ -109,6 +109,8 @@ export function findProfile(start = process.cwd(), { useEnv = true, walk = true 
  */
 export function hostRefusal(tool, governance) {
   if (!governance || (governance.secrets !== "host" && !governance.host)) return null;
+  // vc-loadtest needs its own bridge tools (pinned dispatch, the stand's passwords): no host server stands in for them.
+  if (LOADTEST_GROUPS.includes(groupOf(tool))) return `host-governed project: vc-loadtest does not run here — its ${tool} tool needs vc-init's own bridge task, and the host plugin's servers replace that bridge`;
   const role = HOST_ROLE[tool] || "tracker";
   const server = governance.servers?.[role] || "(none mapped)";
   return `host-governed project: use the ${server} MCP server from ${governance.host || "the host plugin"} (see project-profile.json governance.servers) — ${tool} does not run through $VC_RUN here`;

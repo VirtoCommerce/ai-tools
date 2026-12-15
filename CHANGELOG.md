@@ -33,10 +33,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ### Fixed
 
-- **A `.gitignore` entry already in the checkout's `.git/info/exclude` counts as present** (`lib/gitignore.mjs`): a
-  folder that became a clone of another repository (vc-loadtest's harness) keeps vc-init's ignore lines there (also
-  found for a worktree or a submodule, whose `.git` is a file), and
-  they are no longer appended to that repository's tracked `.gitignore` on every re-run.
+- **A `.gitignore` entry that `/loadtest-init` moved into `.git/info/exclude` counts as present** (`lib/gitignore.mjs`):
+  only the lines below the `# vc-loadtest (local, untracked)` marker (`LOADTEST_EXCLUDE_MARKER`) count, so a harness
+  clone is no longer dirtied on every re-run, while an operator's own exclude line never stands in for the shared
+  `.gitignore` (found for a worktree or a submodule too, whose `.git` is a file).
+- **A vc-loadtest task in an older shape is dropped on the next declaration write**, with a line saying to run
+  `/loadtest-init` again; a branch name the bridge accepts is never `HEAD`, a `refs/` path or a `.`/`.lock`
+  component; on a host-governed project vc-loadtest's tools are refused by name.
 
 ## `/loadtest-init` offers to keep a token the project already holds — `vc-loadtest` `0.2.0` — 2026-12-15
 
