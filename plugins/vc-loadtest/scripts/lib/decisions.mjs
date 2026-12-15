@@ -54,6 +54,8 @@ export function buildDecisions({ sprint, branch, checkId, triage, earlier = [], 
     bin: e.bin,
     detector: e.detector || null,
     kind: e.kind || null,
+    // mechanical (fix applies it) / wiring (the agent wires it) / note — from the comparison, for a followed difference.
+    fixability: e.fixability || (e.difference && e.difference.fixability) || null,
     group: e.group || null,
     step: e.step || null,
     op: e.op || null,

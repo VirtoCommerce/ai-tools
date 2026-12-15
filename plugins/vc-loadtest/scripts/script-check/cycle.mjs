@@ -65,6 +65,14 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   if (!Object.keys(files).length) throw new Stop(`no <Group>.walk<N>.har in ${harDir} — walk each group twice (walk-plan)`, 2);
   // Mask every HAR first (authorization, cookies, token bodies), so no file keeps the walk's session secrets.
   for (const [g, ns] of Object.entries(files)) for (const n of ns) maskHarFile(harPath(harDir, g, n));
+  // A mark that names no step of its group would silently leave that step's script calls out of the comparison.
+  for (const [g, ns] of Object.entries(files)) {
+    const known = new Set(((model.groups || {})[g] || {}).steps || []);
+    for (const n of ns) {
+      const unknown = [...(performedSteps(harDir, g, n) || [])].filter((s) => !known.has(s));
+      if (unknown.length) throw new Stop(`${g}.walk${n}: the marks name ${unknown.map((s) => JSON.stringify(s)).join(", ")}, not steps of ${g} in model.json (${[...known].join(", ")}) — fix the marks in ${g}.walk${n}.steps.json, then triage again`, 3);
+    }
+  }
   const firstPartyHosts = [hostOf((model.environment || {}).storefrontUrl), hostOf((model.environment || {}).backendUrl), ...((model.environment || {}).firstPartyHosts || [])].filter(Boolean);
   const script = scriptCalls(model, loadTests);
   const walks = {};

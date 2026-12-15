@@ -64,7 +64,7 @@ export function renderReport({ decisions: d, diff = "", base = "main", repoUrl =
   const changeCell = (e) => {
     if (e.applied === true) return `<span class="pill ok">changed</span><br>${(e.change?.files || []).map((f) => `${link(f.path)}${f.lines?.length ? ` <span class="sub">lines ${esc(f.lines.slice(0, 6).join(", "))}${f.lines.length > 6 ? "…" : ""}</span>` : ""}`).join("<br>")}`;
     if (e.applied === false) return `<span class="pill warn">left as is</span><br><span class="sub">${esc(e.change?.reason || "")}</span>`;
-    return `<span class="pill info">not applied yet</span><br><span class="sub">${esc(e.kind && /added|different-documents|removed/.test(e.kind) ? "the agent wires it in the smoke loop" : "fix applies it")}</span>`;
+    return `<span class="pill info">not applied yet</span><br><span class="sub">${esc(e.fixability === "mechanical" && e.kind !== "removed" ? "fix applies it" : "the agent wires it in the smoke loop")}</span>`;
   };
   const rowsFollow = follow.map((e) => `<tr><td>${esc(e.id)}</td><td>${esc(where(e))}</td><td><code>${esc(e.op || "")}</code><br><span class="sub">${esc(e.kind || e.detector || "")}</span></td><td>${esc(e.message)}</td><td class="change">${changeCell(e)}</td></tr>`).join("");
   const rowsFind = findings.map((e) => `<tr><td>${esc(e.id)}</td><td>${esc(e.detector || "")}${e.stopsJourney ? ' <span class="pill bad">stops the run</span>' : ""}${e.seenSince ? ` <span class="pill info">seen since ${esc(e.seenSince)}</span>` : ""}</td><td>${esc(where(e))}</td><td><code>${esc(e.op || "")}</code></td><td>${esc(e.message)}</td></tr>`).join("");
