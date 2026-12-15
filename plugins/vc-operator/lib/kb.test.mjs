@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { anchorMatch, indexPath, isEntryId, loadEntry, loadIndex, parseQuery, rank } from "./kb.mjs";
+import { anchorMatch, indexPath, isEntryId, listDocs, loadDoc, loadEntry, loadIndex, outline, parseQuery, rank, section } from "./kb.mjs";
 
 const E = [
   { id: "KB-00000001", subject: "Cart line quantity drops '-' keystrokes", question: "", anchors: ["/cart"], trust: 5, status: "active" },
@@ -79,4 +79,45 @@ test("loadIndex: no cache and no network means not read", async () => {
 test("loadEntry refuses anything but an entry id", async () => {
   await assert.rejects(loadEntry("../index", { fetchImpl: ok("x") }), /not an entry id/);
   assert.equal(await loadEntry("KB-00000001", { fetchImpl: ok("body") }), "body");
+});
+
+const DOC = ["---", "domain_slug: x", "---", "# Title", "## §1 — Purpose", "text", "### Actors", "a", "```", "# not a heading", "```",
+  "## §5 — Where the layers DISAGREE", "d1", "## §6 — Coverage", "c"].join("\n");
+
+test("outline: headings with their length, code fences ignored", () => {
+  const o = outline(DOC);
+  assert.deepEqual(o.map((h) => [h.level, h.title, h.lines]), [
+    [1, "Title", 12], [2, "§1 — Purpose", 7], [3, "Actors", 5], [2, "§5 — Where the layers DISAGREE", 2], [2, "§6 — Coverage", 2],
+  ]);
+});
+
+test("section: by heading words, up to the next heading of its level", () => {
+  assert.equal(section(DOC, "layers disagree").text, "## §5 — Where the layers DISAGREE\nd1");
+  assert.equal(section(DOC, "purpose").text.split("\n").length, 7);
+  assert.equal(section(DOC, "nothing like it"), null);
+});
+
+test("loadDoc: refuses paths, falls back to the next folder, says when nothing could be read", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "vc-operator-kb-"));
+  try {
+    const env = { CLAUDE_PLUGIN_DATA: dir };
+    await assert.rejects(loadDoc("../secrets", { env, fetchImpl: ok("x") }), /not a note name/);
+    const byUrl = async (url) => (url.includes("/architecture/") ? { ok: true, status: 200, text: async () => "arch" } : { ok: false, status: 404, text: async () => "" });
+    assert.equal((await loadDoc("vc-frontend-architecture", { env, fetchImpl: byUrl })).text, "arch");
+    assert.equal((await loadDoc("missing", { env, fetchImpl: down })).text, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("listDocs: notes only, no template or snapshots", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "vc-operator-kb-"));
+  try {
+    const listing = JSON.stringify([{ name: "auth.md" }, { name: "auth.mind-map.json" }, { name: "domain-map.md" }, { name: "sitemap-snapshot.vcst.json" }]);
+    const r = await listDocs({ env: { CLAUDE_PLUGIN_DATA: dir }, fetchImpl: ok(listing) });
+    assert.deepEqual(r.docs.domain, ["auth"]);
+    assert.equal((await listDocs({ env: { CLAUDE_PLUGIN_DATA: join(dir, "none") }, fetchImpl: down })).docs, null);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

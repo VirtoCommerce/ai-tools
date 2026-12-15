@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Domain maps in the operator flow — `vc-operator` `0.1.3` — 2026-12-15
+
+### Added
+- **`vc-operator` reads the domain maps:** `bin/kb.mjs domains` / `domain <name> ["<heading>"]` read `.claude/knowledge/domain/` and `architecture/` from `ai-tools` a section at a time; the task flow reads the feature's map before the playback.
+
 ## Observed behaviour in the operator flow — `vc-operator` `0.1.2` — 2026-12-15
 
 ### Added

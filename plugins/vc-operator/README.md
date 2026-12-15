@@ -37,8 +37,9 @@ The agent plays the development team and the operator plays the product owner.
    write access to the repository, the local certificate tool, a clone of vc-frontend and its dependencies, and
    installs what is missing. For a backend task also the module's clone, the .NET SDK it targets and the
    `review-pr-virto` skill; a local platform is only offered, never required.
-2. **Takes the task** (`/vc-operator:task`): reads the ticket or the words, looks up how the pages and calls it
-   touches were seen to behave in the team's knowledge base (the public `VirtoCommerce/vc-knowledge`, read only),
+2. **Takes the task** (`/vc-operator:task`): reads the ticket or the words, reads the feature's domain map
+   (`ai-tools` `.claude/knowledge/domain/`) and how the pages and calls it touches were seen to behave (the public
+   `VirtoCommerce/vc-knowledge`), both read only, section by section,
    asks only product questions, one at a time, with a recommended answer first.
 3. **Plans, builds and shows**: works in its own copy of the repository, follows the precedent the repository (or
    another VirtoCommerce repository) already sets, runs the project's checks, starts the local preview, and shows
@@ -113,12 +114,12 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/setup/` | `/vc-operator:setup` and `doctor.mjs`, the machine check |
 | `skills/task/` | `/vc-operator:task`: intake, environment, review, pull request, agent brief, asking rules |
 | `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |
-| `skills/task/knowledge.md` | When and how the flow looks up observed platform behaviour in `vc-knowledge` |
+| `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
 | `skills/task/lenses.md` | The review lenses, an adapted copy (see below) |
 | `agents/` | `reviewer`, `refuter`, `visual-check` |
 | `hooks/` | `guard.mjs` and its rules (PreToolUse), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), `kb-reminder.mjs` (PostToolUse: a reminder to look up observed behaviour before changing code), with tests |
 | `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created |
-| `lib/kb.mjs`, `bin/kb.mjs` | Read-only lookup in `vc-knowledge`: `ask` by route or operation, `show` an entry; the index is cached for six hours |
+| `lib/kb.mjs`, `bin/kb.mjs` | Read-only lookups: `ask` / `show` in `vc-knowledge`, `domains` / `domain <name> ["<heading>"]` in the `ai-tools` domain maps, a section at a time; cached for six hours |
 | `output-styles/operator.md` | How the agent talks to the operator |
 
 The plugin has no `package.json` and imports only Node's own modules. It depends on no other plugin.

@@ -70,31 +70,108 @@ async function fetchText(url, fetchImpl) {
   return res.text();
 }
 
-// Fresh cache, else the network, else a stale cache (said so), else null.
-export async function loadIndex({ env = process.env, fetchImpl = fetch, now = Date.now() } = {}) {
-  const file = indexPath(env);
-  let cached = null;
+// Fresh cache, else the network, else a stale cache (said so), else null. `parse` throws on a body it cannot use.
+async function cached(file, url, parse, { fetchImpl, now }) {
+  let hit = null;
   try {
-    cached = { entries: JSON.parse(readFileSync(file, "utf8")).entries, age: now - statSync(file).mtimeMs };
+    hit = { value: parse(readFileSync(file, "utf8")), age: now - statSync(file).mtimeMs };
   } catch {
     // no usable cache
   }
-  if (cached && cached.age < MAX_AGE_MS) return { entries: cached.entries, stale: false };
+  if (hit && hit.age < MAX_AGE_MS) return { value: hit.value, stale: false };
   try {
-    const text = await fetchText(`${KB_RAW}/index.json`, fetchImpl);
-    const { entries } = JSON.parse(text);
-    if (!Array.isArray(entries)) throw new Error("index.json has no entries");
+    const text = await fetchText(url, fetchImpl);
+    const value = parse(text);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(`${file}.tmp`, text);
     renameSync(`${file}.tmp`, file);
-    return { entries, stale: false };
+    return { value, stale: false };
   } catch (err) {
-    if (cached) return { entries: cached.entries, stale: true, why: err.message };
-    return { entries: null, why: err.message };
+    if (hit) return { value: hit.value, stale: true, why: err.message };
+    return { value: null, why: err.message };
   }
+}
+
+const parseIndex = (text) => {
+  const { entries } = JSON.parse(text);
+  if (!Array.isArray(entries)) throw new Error("index.json has no entries");
+  return entries;
+};
+
+export async function loadIndex({ env = process.env, fetchImpl = fetch, now = Date.now() } = {}) {
+  const r = await cached(indexPath(env), `${KB_RAW}/index.json`, parseIndex, { fetchImpl, now });
+  return { entries: r.value, stale: r.stale, why: r.why };
 }
 
 export async function loadEntry(id, { fetchImpl = fetch } = {}) {
   if (!isEntryId(id)) throw new Error(`not an entry id: ${id}`);
   return fetchText(`${KB_RAW}/entries/${id}.md`, fetchImpl);
+}
+
+// --- the domain maps and architecture notes in ai-tools (.claude/knowledge), read a section at a time ---
+
+export const DOCS_RAW = "https://raw.githubusercontent.com/VirtoCommerce/ai-tools/main/.claude/knowledge";
+const DOCS_API = "https://api.github.com/repos/VirtoCommerce/ai-tools/contents/.claude/knowledge";
+export const DOC_FOLDERS = ["domain", "architecture"];
+const DOC_NAME = /^[a-z0-9][a-z0-9-]*$/;
+const SECTION_LINES = 300;
+
+const cacheDir = (env) => join(dirname(statePath(env)), "kb-cache");
+
+// Names of the readable notes per folder; the shape template and generated snapshots are not notes.
+export async function listDocs({ env = process.env, fetchImpl = fetch, now = Date.now() } = {}) {
+  const out = {};
+  for (const folder of DOC_FOLDERS) {
+    const r = await cached(join(cacheDir(env), `${folder}.json`), `${DOCS_API}/${folder}`, (text) => {
+      const list = JSON.parse(text);
+      if (!Array.isArray(list)) throw new Error(`${folder}: not a listing`);
+      return list
+        .map((f) => f.name)
+        .filter((n) => n.endsWith(".md") && n !== "domain-map.md")
+        .map((n) => n.slice(0, -3));
+    }, { fetchImpl, now });
+    if (!r.value) return { docs: null, why: r.why };
+    out[folder] = r.value;
+  }
+  return { docs: out };
+}
+
+export async function loadDoc(name, { env = process.env, fetchImpl = fetch, now = Date.now() } = {}) {
+  if (!DOC_NAME.test(name)) throw new Error(`not a note name: ${name}`);
+  let why = "";
+  for (const folder of DOC_FOLDERS) {
+    const r = await cached(join(cacheDir(env), folder, `${name}.md`), `${DOCS_RAW}/${folder}/${name}.md`, (t) => t, { fetchImpl, now });
+    if (r.value !== null) return { text: r.value, stale: r.stale, why: r.why };
+    why = r.why;
+  }
+  return { text: null, why };
+}
+
+const headingOf = (line) => /^(#{1,6})\s+(.*)$/.exec(line);
+
+export function outline(text) {
+  const lines = text.split("\n");
+  const out = [];
+  let fence = false;
+  lines.forEach((line, i) => {
+    if (/^\s*```/.test(line)) fence = !fence;
+    const h = !fence && headingOf(line);
+    if (h) out.push({ level: h[1].length, title: h[2].trim(), line: i });
+  });
+  return out.map((h, k) => {
+    const next = out.slice(k + 1).find((o) => o.level <= h.level);
+    return { ...h, lines: (next ? next.line : lines.length) - h.line };
+  });
+}
+
+// The first heading whose title contains every word asked for, down to the next heading of its level or above.
+export function section(text, query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const heads = outline(text);
+  const matches = heads.filter((h) => words.every((w) => h.title.toLowerCase().includes(w)));
+  if (!matches.length) return null;
+  const h = matches[0];
+  const body = text.split("\n").slice(h.line, h.line + h.lines);
+  const cut = body.length > SECTION_LINES;
+  return { title: h.title, text: body.slice(0, SECTION_LINES).join("\n"), cut, others: matches.slice(1).map((m) => m.title) };
 }

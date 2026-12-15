@@ -17,7 +17,7 @@ language, no code, paths, commands or git words, one question at a time with you
 Files next to this one: [intake.md](intake.md) (phase 1), [environment.md](environment.md) (backend, dev server,
 sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-request.md) (phases 7 and 8),
 [backend.md](backend.md) (phases 2 to 7 on a `vc-module-*` repository), [asking.md](asking.md),
-[knowledge.md](knowledge.md) (observed platform behaviour: when and how to look it up).
+[knowledge.md](knowledge.md) (domain maps and observed platform behaviour: when and how to look them up).
 
 ## Ground rules
 
@@ -70,7 +70,7 @@ resumes there instead (intake.md, "Resuming").
 
 ### 2 · Understand
 
-- First look up the observed behaviour of the pages and operations the task names ([knowledge.md](knowledge.md),
+- First read the feature's domain map and the observed behaviour of the pages and operations the task names ([knowledge.md](knowledge.md),
   "When") and write the `KB:` line.
 - Play the task back in two or three plain sentences: what changes for the shopper or the store operator.
 - Ask only the product questions the task leaves open and that change the result: empty states, errors, mobile,
