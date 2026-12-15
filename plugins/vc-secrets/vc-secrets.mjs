@@ -31,6 +31,7 @@ export {
     buildDpapiProtect, unprotectManyIo, buildKeyvaultRead, TIMEOUT_LOCAL_MS, TIMEOUT_AZ_MS,
     SECURITY_LINE_LIMIT, WCM_BLOB_LIMIT, quoteForSecurityInteractive, writeSecretValue, makeSecretResolver,
     mapResolveError, cmdMigrate, newKeyPresent, readLegacyLocalValue,
+    PS_CRED_EXISTS, buildLocalPresence, entryPresent,
 } from "./lib/keystore.mjs";
 
 export {
@@ -66,8 +67,8 @@ export {
 } from "./lib/doctor.mjs";
 
 export {
-    runCli, hardenSpawnEnv, failureLine, applyKeystrokes, promptHidden, cmdSet, cmdUnlock, unlockTargets,
-    emitConfig, cmdEmitConfig,
+    runCli, hardenSpawnEnv, failureLine, applyKeystrokes, promptHidden, cmdSet, cmdHas, mainHas, cmdUnlock,
+    unlockTargets, emitConfig, cmdEmitConfig,
 } from "./lib/cli.mjs";
 
 // Re-exported so the test files and test-fixtures.mjs reach them through the namespace import they
