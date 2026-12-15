@@ -29,8 +29,40 @@ Asked once per task: a later part of a task in parts reuses the first part's cho
    APP_BACKEND_URL=<url>
    ```
    Git ignores this file; it never gets committed. Touch no other `.env*` file.
+5. Check that the backend has a store the storefront can open:
+   ```
+   node "<plugin folder>/bin/store-check.mjs" <url>
+   ```
+   `ok`: go on. `unreachable`: the address is wrong or the environment is down; say so in one sentence and ask
+   again. `no-store`: an empty environment (a new one whose database has no store yet); the storefront would only
+   show an error. Tell the operator that in one sentence and ask, with "Use another environment" recommended when
+   one is remembered: "Use another environment", "Set this one up" (below), "Ask the team" (asking.md, the message
+   names the environment and that it has no store).
 
 Switching backends mid-task: repeat the steps above and restart the dev server.
+
+## Setting up an empty environment
+
+Only on the operator's "Set this one up". The platform's own admin tools create the store: its MCP server at
+`<url>/admin/mcp`, whose store-setup tools come from the Store module (catalog, payment and tax modules add their parts); the operator signs in with an account that may change that platform's settings.
+
+1. **The tools.** A connected MCP server whose address is `<url>/admin/mcp` has tools such as
+   `get_store_setup_options` and `create_configured_store`. None: ask "Add this environment's admin tools to Claude
+   Code?" and on a yes run `claude mcp add --transport http --scope local vc-admin-<host's first label> <url>/admin/mcp`
+   (one server per environment, private to the operator in this folder). Then ask the operator to type `/mcp`, choose
+   that server, sign in with an admin account of this environment, and say when done; the tools may appear only in a
+   new session in the same folder (intake.md resumes the task there). No admin account: "Ask the team" instead.
+2. **What the store should be.** When the address is `https://<name>.govirto.com`, the environment's branch
+   `<name>` in `VirtoCommerce/vc-deploy-dev` names it: `VirtoCommerce__Stores__DefaultStore` in
+   `infra/environments.yml` is the store id, and the storefront host from the same file is its address. Otherwise
+   ask the operator for the store id the team uses (usually `B2B-store`).
+3. **Set it up** with the setup tools in their own order (`get_store_setup_options` first, then the store, its
+   catalog, languages and currency, a fulfillment center), with the id and address from step 2. Tell the operator
+   in two or three lines what will be created and ask before the first change. Changes the server sends for
+   approval wait for a user with the approval permission: give the operator the change ids and say who approves
+   (the team, or themselves when their account may).
+4. **Check again** with `store-check.mjs` until it says `ok`, then go on with the task. An empty catalog is expected:
+   say so; the task's pages may need products the team adds.
 
 ## Certificates (before the worktree's first `yarn dev` or unit-test run)
 

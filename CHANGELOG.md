@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Empty environments — `vc-operator` `0.1.13` — 2026-12-15
+
+### Added
+- **`vc-operator` checks that the chosen backend has a store** (`bin/store-check.mjs`, the storefront's own boot query) and, on the operator's yes, sets up an empty environment through the platform's admin MCP server: adds the server for that environment, the operator signs in, the store is created with the id and address from the environment's vc-deploy-dev branch.
+
 ## Deploy: storefront and platform kept compatible — `vc-operator` `0.1.12` — 2026-12-15
 
 ### Changed
