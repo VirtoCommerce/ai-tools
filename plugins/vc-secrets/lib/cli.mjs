@@ -236,6 +236,10 @@ async function cmdHas(name, cfg, { trustState = null, run = runTool, write = (s)
     try {
         requireNamespaceTrust(cfg, "secret", name, state);
     } catch (e) {
+        // Only the gate's refusal means "untrusted"; anything else is a bug, and goes out as a refusal (exit 2).
+        if (!(e instanceof VcSecretsError)) {
+            throw e;
+        }
         write(`vc-secrets: not checked -- ${e?.message ?? "this checkout is not trusted"}\n`);
 
         return answer("unknown", "untrusted");

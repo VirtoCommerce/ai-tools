@@ -3478,3 +3478,14 @@ test("has: every refusal exits 2 with nothing on stdout, so 1 only ever means 'n
     assert.equal(r.status, 2, "a declaration that does not load is a refusal too");
     assert.equal(r.stdout, "");
 });
+
+test("has: a user-scope secret is answered whatever the trust file holds -- it is never read for one", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ user: { secrets: { mine: { backend: "local" } } } });
+    corruptTrustFile(h.env);
+    const absent = h.has("mine");
+    assert.equal(absent.status, 1, absent.stderr);
+    assert.deepEqual(absent.json, { name: "mine", scope: "user", present: false });
+    h.store("vc-secrets:user:mine");
+    assert.equal(h.has("mine").status, 0);
+    assert.doesNotMatch(absent.stderr, /trust/i);
+});
