@@ -3371,3 +3371,121 @@ test("emit-config: a Cursor plugins/local copy verifies through its own launcher
     const claudeShim = m.defaultShimPath({ HOME: home }, "claude-code");
     assert.ok(verifiesThrough(claude, claudeShim), claude.join("\n"));
 });
+
+// --- has: presence without the value ------------------------------------------------------------------
+// The verb end to end, as a script calls it: a child process in a real checkout on the gpg backend, whose
+// entries are files under the fixture XDG_CONFIG_HOME. `gpg` and `az` on PATH are stubs that only leave a
+// mark, so "the value was never read" and "the vault was never asked" are observed, not inferred.
+function hasHarness({ project, user } = {}) {
+    const marks = fs.mkdtempSync(path.join(os.tmpdir(), "vc-secrets-has-marks-"));
+    tmpDirs.push(marks);
+    const mark = (tool) => `#!/bin/sh\necho called >> "${path.join(marks, tool)}"\nexit 97\n`;
+    const bin = [stubBinary("gpg", mark("gpg")), stubBinary("az", mark("az"))].join(path.delimiter);
+    const env = launcherEnv({ VC_SECRETS_LOCAL_BACKEND: "gpg" });
+    env.PATH = `${bin}${path.delimiter}${env.PATH}`;
+    if (user !== undefined) {
+        fs.mkdirSync(path.join(env.HOME, ".claude"), { recursive: true });
+        fs.writeFileSync(path.join(env.HOME, ".claude", m.CONFIG_NAME), JSON.stringify(user));
+    }
+    const root = project === undefined ? env.HOME : namespaceRepo(project);
+    const store = (key) => {
+        const file = m.keyToPath(key, env);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, "not a real ciphertext -- has must never hand it to gpg");
+    };
+    const has = (...args) => {
+        const r = runVerb(env, root, "has", ...args);
+
+        return { ...r, json: r.stdout === "" ? null : JSON.parse(r.stdout) };
+    };
+    const called = (tool) => fs.existsSync(path.join(marks, tool));
+
+    return { env, root, store, has, called };
+}
+
+test("has: a user-scope secret is 1 while not stored and 0 once its file exists, and gpg is never run", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ user: { secrets: { mine: { backend: "local" } } } });
+    const absent = h.has("mine");
+    assert.equal(absent.status, 1, absent.stderr);
+    assert.deepEqual(absent.json, { name: "mine", scope: "user", present: false }, "no reason beside a decided answer");
+    assert.equal(absent.stdout.split("\n").length, 2, "exactly one line");
+
+    h.store("vc-secrets:user:mine");
+    const present = h.has("mine");
+    assert.equal(present.status, 0, present.stderr);
+    assert.deepEqual(present.json, { name: "mine", scope: "user", present: true });
+    assert.equal(h.called("gpg"), false, "presence is a file check, not a decrypt");
+});
+
+test("has: a repository's secret is answered only in a checkout trusted for its namespace", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ project: NS_PAT_PROJECT });
+    h.store("vc-secrets:proj-x:pat");
+    const untrusted = h.has("pat");
+    assert.equal(untrusted.status, 2, untrusted.stderr);
+    assert.deepEqual(untrusted.json, { name: "pat", scope: "project", present: "unknown", reason: "untrusted" },
+        "the entry exists, and an untrusted checkout must not learn that");
+    assert.match(untrusted.stderr, /not checked -- secret "pat" is stored in namespace "proj-x", which this repository declares, and this checkout is not trusted/);
+
+    seedTrust(h.env, h.root);
+    const trusted = h.has("pat");
+    assert.equal(trusted.status, 0, trusted.stderr);
+    assert.deepEqual(trusted.json, { name: "pat", scope: "project", present: true });
+
+    // A record for this root that holds another projectId is not trust for this one.
+    const claimed = m.readTrustState(h.env);
+    claimed.repositories[Object.keys(claimed.repositories)[0]].projectId = "proj-y";
+    m.writeTrustState(h.env, claimed);
+    assert.equal(h.has("pat").status, 2);
+    assert.equal(h.called("gpg"), false);
+});
+
+test("has: an unreadable trust file is 'unknown', never 'absent'", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ project: NS_PAT_PROJECT });
+    corruptTrustFile(h.env);
+    const r = h.has("pat");
+    assert.equal(r.status, 2, r.stderr);
+    assert.equal(r.json.present, "unknown");
+    assert.equal(r.json.reason, "trust-unreadable", "told apart from 'not trusted': trust cannot fix it");
+});
+
+test("has: a Key Vault secret is 'unknown' and az is not run", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ user: { secrets: { kv: KV_PAT } } });
+    const r = h.has("kv");
+    assert.equal(r.status, 2, r.stderr);
+    assert.deepEqual(r.json, { name: "kv", scope: "user", present: "unknown", reason: "keyvault" });
+    assert.match(r.stderr, /backend "keyvault" -- not checked/);
+    assert.equal(h.called("az"), false);
+});
+
+test("has: every refusal exits 2 with nothing on stdout, so 1 only ever means 'not stored'", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ user: { secrets: { mine: { backend: "local" } }, oauth: { ado: OAUTH_DECL } } });
+    for (const [args, pattern] of [
+        [["ghost"], /unknown secret "ghost"/],
+        [["ado"], /"ado" is an oauth entry, not a secret -- `vc-secrets doctor` reports its sign-in/],
+        [[], /usage: vc-secrets <[^>]*\bhas\b/],
+    ]) {
+        const r = h.has(...args);
+        assert.equal(r.status, 2, `${args}: ${r.stderr}`);
+        assert.equal(r.stdout, "", String(args));
+        assert.match(r.stderr, pattern);
+        assert.equal(r.stderr.split("\n").length, 2, "one line, no stack");
+    }
+
+    const broken = hasHarness();
+    fs.mkdirSync(path.join(broken.env.HOME, ".claude"), { recursive: true });
+    fs.writeFileSync(path.join(broken.env.HOME, ".claude", m.CONFIG_NAME), "{ not json");
+    const r = broken.has("mine");
+    assert.equal(r.status, 2, "a declaration that does not load is a refusal too");
+    assert.equal(r.stdout, "");
+});
+
+test("has: a user-scope secret is answered whatever the trust file holds -- it is never read for one", POSIX_STUB_ONLY, () => {
+    const h = hasHarness({ user: { secrets: { mine: { backend: "local" } } } });
+    corruptTrustFile(h.env);
+    const absent = h.has("mine");
+    assert.equal(absent.status, 1, absent.stderr);
+    assert.deepEqual(absent.json, { name: "mine", scope: "user", present: false });
+    h.store("vc-secrets:user:mine");
+    assert.equal(h.has("mine").status, 0);
+    assert.doesNotMatch(absent.stderr, /trust/i);
+});

@@ -21,6 +21,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **`vc-secrets trust` now comes before `vc-secrets set`**: `set` refuses a project secret in a folder not trusted
   yet, and init used to print it first.
 
+## `vc-secrets has`: is a secret stored, without reading it — `vc-secrets` `0.4.0` — 2026-12-15
+
+### Added
+
+- **`vc-secrets has <name>`** answers whether a value is stored for a declared secret, under the key `run` and
+  `task` would read, and never reads it: a file check on gpg (no decrypt), `security find-generic-password`
+  without `-w` on macOS, `CredRead` with nothing written out on Windows. One JSON line
+  (`{name, scope, present}`) and exit `0` stored, `1` not stored, `2` not decided — a `keyvault` secret, a store
+  that could not be asked, or a repository's `local` secret in a checkout not trusted for its namespace
+  (`"present":"unknown"` with a closed `reason` — `untrusted`, `trust-unreadable`, `keyvault`, `store`; for the
+  first three the keystore is not asked at all). Refusals exit `2` too, so `1` only ever means "not stored".
+  A setup command can now ask "use the stored token or replace it?" instead of always printing `set`.
+
 ## Screenshots keep their own width in a tracker comment — `vc-fix` `0.21.1` — 2026-12-09
 
 ### Fixed
