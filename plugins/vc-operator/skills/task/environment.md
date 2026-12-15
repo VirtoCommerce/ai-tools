@@ -49,9 +49,10 @@ Only on the operator's "Set this one up". The platform's own admin tools create 
 1. **The tools.** A connected MCP server whose address is `<url>/admin/mcp` has tools such as
    `get_store_setup_options` and `create_configured_store`. None: ask "Add this environment's admin tools to Claude
    Code?" and on a yes run `claude mcp add --transport http --scope local vc-admin-<host's first label> <url>/admin/mcp`
-   (one server per environment, private to the operator in this folder). Then ask the operator to type `/mcp`, choose
-   that server, sign in with an admin account of this environment, and say when done; the tools may appear only in a
-   new session in the same folder (intake.md resumes the task there). No admin account: "Ask the team" instead.
+   (one server per environment, private to the operator in this folder). A server added during a session cannot be
+   signed in to from it: write the task notes, then ask the operator to restart Claude (or open a new session in the
+   same folder; intake.md resumes the task there), type `/mcp`, choose that server, sign in with an admin account of
+   this environment, and say when done. No admin account: "Ask the team" instead.
    A sign-in that ends in `invalid_target` ("One of the specified 'resource' parameters is invalid") means the
    platform does not list its own `/admin/mcp` among the resources it signs in for: its configuration (the
    environment's `infra/environments.yml` in vc-deploy-dev) lacks `Authorization__Resources__<n>: <url>/admin/mcp`
@@ -63,13 +64,19 @@ Only on the operator's "Set this one up". The platform's own admin tools create 
    `<name>` in `VirtoCommerce/vc-deploy-dev` names it: `VirtoCommerce__Stores__DefaultStore` in
    `infra/environments.yml` is the store id, and the storefront host from the same file is its address. Otherwise
    ask the operator for the store id the team uses (usually `B2B-store`).
-3. **Set it up** with the setup tools in their own order (`get_store_setup_options` first, then the store, its
-   catalog, languages and currency, a fulfillment center), with the id and address from step 2. Tell the operator
-   in two or three lines what will be created and ask before the first change. Changes the server sends for
+3. **Set it up** with the setup tools: `get_store_setup_options` first, then `create_configured_store` with
+   `dryRun` (basics with the id, the storefront address, languages and currencies the options list; an existing
+   catalog the options list, such as `B2B-mixed`, over a new empty one; payment, shipping and tax methods the options
+   list), then a fulfillment center. When another environment's admin tools are connected, its store of the same id
+   is the template (`get_store`): copy what this platform's options allow. Show the operator what the dry run will
+   create and its `missing_after` findings in product terms, and ask before submitting. Changes the server sends for
    approval wait for a user with the approval permission: give the operator the change ids and say who approves
    (the team, or themselves when their account may).
-4. **Check again** with `store-check.mjs` until it says `ok`, then go on with the task. An empty catalog is expected:
-   say so; the task's pages may need products the team adds.
+   What the tools cannot do, a person does in the back office (the tool's error or finding names the screen): an
+   empty platform may lack currencies (Commerce core module, Currencies), and its search index may hold no products
+   (Search index: rebuild). Give the operator that screen's link and what to do there in one line each, and wait.
+4. **Check again** with `store-check.mjs` until it says `ok`, then go on with the task. An empty or unindexed
+   catalog shows an empty storefront: say so; the task's pages may need products the team adds.
 
 ## Certificates (before the worktree's first `yarn dev` or unit-test run)
 

@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Empty environments, as run — `vc-operator` `0.1.14` — 2026-12-15
+
+### Changed
+- **Setting up an empty environment follows a real run:** restart Claude after adding the admin MCP server, before signing in; a dry run first, with an existing catalog and another environment's store as the template; currencies and the search index are back-office steps the operator is sent to; `invalid_target` is fixed by a PR into the environment's branch, never a direct commit.
+
 ## Empty environments — `vc-operator` `0.1.13` — 2026-12-15
 
 ### Added
