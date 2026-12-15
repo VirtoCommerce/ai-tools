@@ -349,15 +349,17 @@ async function main() {
   // is the `base` a run may start from, and a re-run may find the folder on a sprint branch.
   const { PIN_SHAPES } = await import(pathToFileURL(join(w.vcInit, "bridge", "allowlist.mjs")).href);
   const { LOADTEST_EXCLUDE_MARKER: marker } = await import(pathToFileURL(join(w.vcInit, "skills", "project-init", "lib", "gitignore.mjs")).href);
-  if (!PIN_SHAPES?.base || !marker) throw new Stop(TOO_OLD, 2);
+  if (!PIN_SHAPES?.base || !marker) {
+    const lacks = [!PIN_SHAPES?.base && "PIN_SHAPES.base (bridge/allowlist.mjs)", !marker && "LOADTEST_EXCLUDE_MARKER (skills/project-init/lib/gitignore.mjs)"].filter(Boolean).join(" and ");
+    throw new Stop(`this vc-init lacks ${lacks}, which vc-loadtest needs — install the released vc-init ≥ 0.13.0 (a pre-release build of 0.13.0 may lack it) and restart Claude Code`, 2);
+  }
   const branch = defaultBranch(bridge, repo, PIN_SHAPES.base);
   if (!branch) return report("no-harness", { secrets: [code], message: "the repository has no branches: there is no harness to set up yet. Generating a harness for a client is a separate part, not built yet" }, 1);
   if (existsSync(join(root, ".git"))) {
     const origin = spawnSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" }).stdout.trim();
-    // No origin yet is a clone stopped right after `git init`; any other origin is someone else's checkout.
-    if (origin && origin.replace(/\.git$/, "").toLowerCase() !== repo.url.replace(/\.git$/, "").toLowerCase()) {
-      throw new Stop(`this folder is already a git checkout of ${origin}, not ${repo.url} — run /loadtest-init in an empty folder`, 2);
-    }
+    // No origin AND no commit is a clone stopped right after `git init`; anything else is someone else's checkout.
+    const ours = origin ? origin.replace(/\.git$/, "").toLowerCase() === repo.url.replace(/\.git$/, "").toLowerCase() : unfinishedClone();
+    if (!ours) throw new Stop(`this folder is already a git checkout of ${origin || "a local repository with no remote"}, not ${repo.url} — run /loadtest-init in an empty folder`, 2);
   }
   if (!existsSync(join(root, ".git")) || unfinishedClone()) clone(bridge, repo, branch, marker);
   if (!existsSync(join(root, MODEL))) return report("no-harness", { secrets: [code], message: `the repository holds no harness yet (no ${MODEL.replace(/\\/g, "/")}). Generating a harness for a client is a separate part, not built yet` }, 1);
