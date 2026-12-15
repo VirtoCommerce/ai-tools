@@ -31,6 +31,41 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   "no harness"); `--run-workflow` naming a file the clone does not have is refused with the files it does have.
 - Catalog `0.17.0`: the vc-loadtest description.
 
+## vc-init declares vc-loadtest's tasks and the stand's passwords — `vc-init` `0.13.0` — 2026-12-15
+
+### Added
+
+- **`write-secrets-decl --loadtest '{"repo":…,"workflow":…,"base":…,"host":…}'`** declares
+  vc-loadtest's three tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-loadtest` (the
+  stand's `loadtest-admin-password` and `loadtest-account-password`, new `local` secrets) and
+  `vc-init-loadtest-publish` (the stored `jira-token` again, only while Jira is a PAT axis) — with their **pins**:
+  the harness repository, the workflow that runs the load, the harness's default branch (`base`, read from the
+  clone), the stand host. `--loadtest none` removes them, absent
+  keeps them; `--loadtest-golden on|off` binds the golden ZIP's password to the stand task once the ZIP exists.
+  A run starts only from that default branch or a sprint branch `loadtest/sprint-<NN-NN>` (checked on the inner
+  side against the pin), so a client whose default branch is not `main` works too.
+- **The `$VC_RUN` bridge runs vc-loadtest's tools** `loadtest-dispatch` (`run` only: no ES export, no request
+  dumps — vc-loadtest D-046), `loadtest-stand`, `loadtest-publish` —
+  only through their tasks (no session route), each verb and flag shape-checked, no repository, workflow, host or
+  URL on the command line, files only under `test-results/` or `.vc-loadtest/`; the pins reach the script as
+  `VC_LOADTEST_PINS`; a run-folder argument is resolved from the project root through symlinks before the tool
+  starts (which then runs in that root) and must stay under its `test-results/` or `.vc-loadtest/` — a link to a
+  missing target and a file with a second hard link are refused, and a directory value (`--state-dir`) is walked for
+  the same. Ported from the vc-loadtest MVP branch; `/loadtest-init` uses it
+  from vc-loadtest 0.3.0.
+
+### Fixed
+
+- **A `.gitignore` entry that `/loadtest-init` moved into `.git/info/exclude` counts as present** (`lib/gitignore.mjs`):
+  only the lines below the `# vc-loadtest (local, untracked)` marker (`LOADTEST_EXCLUDE_MARKER`) count, so a harness
+  clone is no longer dirtied on every re-run (an entry still missing there is appended below the marker too, and
+  the log line names `.git/info/exclude`, not `.gitignore`), while
+  an operator's own exclude line never stands in for the shared `.gitignore` (found for a worktree or a submodule
+  too, whose `.git` is a file).
+- **A vc-loadtest task in an older shape is dropped on the next declaration write**, with a line saying to run
+  `/loadtest-init` again; a branch name the bridge accepts is never `HEAD`, a `refs/` path or a `.`/`.lock`
+  component nor ends in `.`; on a host-governed project vc-loadtest's tools are refused by name.
+
 ## `/loadtest-init` offers to keep a token the project already holds — `vc-loadtest` `0.2.0` — 2026-12-15
 
 ### Changed
