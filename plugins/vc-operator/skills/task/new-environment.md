@@ -165,8 +165,9 @@ convert from another currency or leave it out.
 ### 11. A buyer (person)
 
 A buyer registers at `<storefront>/sign-up`, which creates the contact and its account in the store (approved at
-once, step 5). Or a person adds one at `<url>/#!/workspace/customers`: **Add → Contact**, name and email, then an
-account for it in the store. The platform's `admin` has no buyer contact: signed in to the storefront with it, a
+once, step 5). Or a person adds one at `<url>/#!/workspace/customers`: **Add → Contact**, name and email, save; then,
+on the contact, the **Accounts** widget → **Add** → pick the store → the new account: login, email, password. A
+contact without an account in the store cannot sign in to the storefront. The platform's `admin` has no buyer contact: signed in to the storefront with it, a
 reload lands on the 403 page; sign out or use a private window. Back-office users: Admin Shell → Security → Users
 (open `<url>/apps/admin-shell/#/security`).
 
