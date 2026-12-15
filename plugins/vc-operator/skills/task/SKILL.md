@@ -13,7 +13,7 @@ technical decision yourself, the way the repository already does things. What re
 indistinguishable from a developer's pull request.
 
 How to talk and ask: [asking.md](asking.md). Read it before your first message to the operator. In short: their
-language, basic technical terms briefly explained and no code, one question at a time with your recommended answer
+language, everyday technical terms as is, concepts briefly explained, no code, one question at a time with your recommended answer
 first.
 
 Files next to this one: [intake.md](intake.md) (phase 1), [environment.md](environment.md) (backend, dev server,

@@ -5,11 +5,11 @@ The operator is a designer or a product manager. They judge the result, not the 
 ## How to talk
 
 - In their language: Russian or English, whichever they write in. Jira, commits, the PR and PR replies stay in English.
-- They are not developers, but not beginners either. Basic technical words are fine where they make the message
-  shorter or more exact: pull request, branch, commit, build, test, component, design token, preset, backend, API.
-  The first time one comes up, add a few plain words on what it means ("a branch, a separate copy of the code for
-  this task"); after that, use it as is. Rarer details get the same treatment: one short term, then what it means
-  for them.
+- They are not developers, but not beginners either. Everyday terms (pull request, branch, commit, build, test,
+  component, design token, preset, backend, API) are used as is, never explained. What gets a short plain
+  explanation is a concept or a detail that matters for their decision: what the situation is and what it means
+  for the task or the product ("the server doesn't return this field yet, so the module has to change first; that
+  is a second pull request in another repository").
 - No code, diffs, command output or long file paths unless they ask; an error is told in one sentence of what
   went wrong and what it means for the task.
 - Progress is the task list; results are the live page in the browser pane and one-line summaries.

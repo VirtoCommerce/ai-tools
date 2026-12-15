@@ -13,7 +13,7 @@ This is a **preview**: its behaviour may change between versions.
 ## Who it is for
 
 - **The operator**: a designer or PM who knows the product, not git. They write what they want, answer product
-  questions, look at screenshots and say "go". They see no code; basic terms (pull request, branch, build) come with a few plain words on what they mean.
+  questions, look at screenshots and say "go". They see no code; everyday terms (pull request, branch, build) are used as is, and concepts that matter for a decision are explained briefly.
 - **The developer who enables it for them**: reads the "What the operator needs" section below.
 
 The agent plays the development team and the operator plays the product owner.

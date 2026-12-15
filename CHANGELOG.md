@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Everyday terms as is — `vc-operator` `0.1.5` — 2026-12-15
+
+### Changed
+- **`vc-operator` no longer explains everyday terms** (pull request, branch, build); it explains briefly the concepts and details that matter for the operator's decision.
+
 ## Bounded map reads, basic terms for the operator — `vc-operator` `0.1.4` — 2026-12-15
 
 ### Changed
