@@ -30,9 +30,10 @@
  *   1  at least one same-line hotfix is available            (CI gate trips)
  *   2  tool error: bad URL, unresolved repo, GitHub auth/rate-limit failure
  *
- * Auth: reads GIT_TOKEN (fallback GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN)
- * from process.env, else .env.local / .env.${TEST_ENV} / .env.defaults (scripts/lib/github-token.ts). Runs unauthenticated if absent,
- * but the GitHub API then caps at 60 req/h and the run will likely rate-limit.
+ * Auth: GitHub reads go through vc-secrets ($VC_RUN — the PAT never enters this process); without the bridge,
+ * or when a call through it fails, GIT_TOKEN (fallback GITHUB_TOKEN / GITHUB_PERSONAL_ACCESS_TOKEN) from
+ * process.env, else .env.local / .env.${TEST_ENV} / .env.defaults (scripts/lib/github-token.ts). Runs
+ * unauthenticated if neither, but the GitHub API then caps at 60 req/h and the run will likely rate-limit.
  */
 
 import "../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lose its tail to process.exit()
@@ -40,6 +41,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { loadGithubToken } from '../lib/github-token.js';
+import { ghJson, getToken, hasBridge, setToken } from '../deploy/lib/github.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
@@ -131,34 +133,14 @@ async function autoResolveRepo(id: string, pinnedFull: string): Promise<string |
 }
 
 // ── GitHub API ────────────────────────────────────────────────────────────────
-let TOKEN: string | undefined;
-function ghHeaders(): Record<string, string> {
-  const h: Record<string, string> = {
-    Accept: 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28',
-    'User-Agent': 'vc-bundle-version-check',
-  };
-  if (TOKEN) h.Authorization = `Bearer ${TOKEN}`;
-  return h;
-}
+// Reads: scripts/deploy/lib/github.ts — vc-secrets via $VC_RUN, else the env token; null on 404, a rate
+// limit or any other error throws.
 /** Returns true if the git tag ref exists, false if 404. Throws on rate-limit/other. */
 async function tagExists(repo: string, tag: string): Promise<boolean> {
-  const url = `https://api.github.com/repos/${OWNER}/${repo}/git/ref/tags/${encodeURIComponent(tag)}`;
-  const res = await fetch(url, { headers: ghHeaders() });
-  if (res.status === 200) return true;
-  if (res.status === 404) return false;
-  if (res.status === 403 || res.status === 429) {
-    const remaining = res.headers.get('x-ratelimit-remaining');
-    throw new Error(
-      `GitHub rate-limited (HTTP ${res.status}, remaining=${remaining}). ` +
-        (TOKEN ? 'Wait for the limit to reset.' : 'Set GIT_TOKEN in .env.local to raise the limit to 5000/h.')
-    );
-  }
-  throw new Error(`GitHub API error for ${repo}@${tag}: HTTP ${res.status}`);
+  return (await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/git/ref/tags/${encodeURIComponent(tag)}`)) !== null;
 }
 async function repoExists(repo: string): Promise<boolean> {
-  const res = await fetch(`https://api.github.com/repos/${OWNER}/${repo}`, { headers: ghHeaders() });
-  return res.status === 200;
+  return (await ghJson(`https://api.github.com/repos/${OWNER}/${repo}`).catch(() => null)) !== null;
 }
 
 /** Find the highest patch that exists on the pinned line (>= pinned). */
@@ -179,13 +161,6 @@ async function highestOnLine(repo: string, pinned: SemVer): Promise<{ highest: S
 }
 
 // ── hotfix provenance: tag → release → PR → JIRA task ─────────────────────────
-async function ghJson(url: string): Promise<any | null> {
-  const res = await fetch(url, { headers: ghHeaders() });
-  if (res.status === 404) return null;
-  if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate-limited (HTTP ${res.status}) while tracing`);
-  if (!res.ok) throw new Error(`GitHub API error ${res.status} for ${url}`);
-  return res.json();
-}
 function extractTaskKeys(...texts: (string | null | undefined)[]): string[] {
   const keys = new Set<string>();
   for (const t of texts) {
@@ -314,8 +289,8 @@ async function main() {
     ? bundleArg
     : `${BUNDLES_BASE}/${bundleArg.replace(/^\/+|\/+$/g, '')}/package.json`;
 
-  TOKEN = loadToken();
-  if (!asJson) console.error(`[bundle-check] auth: ${TOKEN ? 'GIT_TOKEN found' : 'NONE (60 req/h limit — set GIT_TOKEN in .env.local)'}`);
+  setToken(loadToken());
+  if (!asJson) console.error(`[bundle-check] auth: ${hasBridge() ? 'vc-secrets via $VC_RUN' : getToken() ? 'GIT_TOKEN (env)' : 'NONE (60 req/h limit — store the GitHub PAT in vc-secrets with /project-init, or set GIT_TOKEN in .env.local)'}`);
 
   const map = loadRepoMap();
 
@@ -323,7 +298,9 @@ async function main() {
   const rawUrl = toRawUrl(bundleUrl);
   let bundle: any;
   try {
-    const res = await fetch(rawUrl, { headers: TOKEN ? { Authorization: `Bearer ${TOKEN}`, 'User-Agent': 'vc-bundle-version-check' } : { 'User-Agent': 'vc-bundle-version-check' } });
+    // vc-modules is public: read it anonymously — a stale env token turns a public file into a 404.
+    let res = await fetch(rawUrl, { headers: { 'User-Agent': 'vc-bundle-version-check' } });
+    if (res.status === 404 && getToken()) res = await fetch(rawUrl, { headers: { Authorization: `Bearer ${getToken()}`, 'User-Agent': 'vc-bundle-version-check' } });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${rawUrl}`);
     bundle = await res.json();
   } catch (e: any) {

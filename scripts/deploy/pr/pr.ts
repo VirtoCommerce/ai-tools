@@ -90,7 +90,8 @@ import { basename } from 'node:path';
 import { OWNER, REPO_ROOT, envFilePath, isLocalUrl, loadEnvFiles, resolveEnvCoords } from '../lib/env.ts';
 import { lookedIn } from '../../lib/env-layers.mjs';
 import { selectTestEnv } from '../../lib/load-env.mjs';
-import { NO_CREDENTIAL, bridgeError, canRead, fetchFile, ghJson, hasBridge, setToken, vcRun, warnFallback } from '../lib/github.ts';
+import { NO_CREDENTIAL, canRead, fetchFile, ghJson, setToken } from '../lib/github.ts';
+import { jiraGet as jiraRead } from '../lib/jira.ts';
 import { DeliverError, deliverPr } from '../lib/deliver.ts';
 import type { DeliverResult } from '../lib/deliver.ts';
 import { countChangedLines, editPackagesText, editThemeText, pinnedModule, storefrontCmp, tagOf, themeUrlOf } from '../lib/manifest.ts';
@@ -100,7 +101,6 @@ import { Exit, fail } from '../lib/exit.ts';
 import { STORYBOOK_WORKFLOW, buildStorybook, editStorybookText, existingStorybookTag, storybookNeed } from './storybook.ts';
 import type { StorybookNeed } from './storybook.ts';
 
-const JIRA_BASE = (process.env.JIRA_BASE_URL || 'https://virtocommerce.atlassian.net').replace(/\/$/, '');
 const ARTIFACT_RE = /https?:\/\/vc3prerelease\.blob\.core\.windows\.net\/[^\s)"'<>]+?\.zip/gi;
 const PR_URL_RE = /github\.com\/(VirtoCommerce)\/([A-Za-z0-9._-]+)\/pull\/(\d+)/gi;
 // A vc-platform PR does NOT publish a vc3prerelease zip — its CI pushes a CONTAINER IMAGE and the
@@ -140,26 +140,7 @@ export function parsePlatformFlag(raw: string, source: string): Target {
 
 // ── tracker ticket → linked PRs (Jira impl; port of qa-local-env/resolve-task.mjs) ──
 // The configured tracker's dev-link lookup. Jira today; Azure Boards users pass --pr explicitly.
-function jiraAuth(): string | null {
-  const email = process.env.JIRA_EMAIL, token = process.env.JIRA_API_TOKEN;
-  if (!email || !token) return null;
-  return 'Basic ' + Buffer.from(`${email}:${token}`).toString('base64');
-}
-async function jiraGet(path: string): Promise<any> {
-  const auth = jiraAuth();
-  // vc-secrets first: vc-fix's jira.mjs through the bridge, pinned to the profile's tracker.baseUrl.
-  if (hasBridge()) {
-    try { return JSON.parse(await vcRun(['jira', 'request', '--method', 'GET', '--path', path])); }
-    catch (e) {
-      if (!auth) throw new Error(`Jira read failed through $VC_RUN (${path}): ${bridgeError(e)} — fix the bridge (/project-init --check), set JIRA_API_TOKEN in .env.local, or pass the PRs via --pr.`);
-      warnFallback('Jira read', e);
-    }
-  }
-  if (!auth) throw new Error('Tracker creds missing — store the Jira token in vc-secrets with /project-init, or set JIRA_EMAIL + JIRA_API_TOKEN in .env.local (same account), or pass the PRs via --pr (works with any tracker, incl. Azure Boards).');
-  const res = await fetch(`${JIRA_BASE}${path}`, { headers: { Authorization: auth, Accept: 'application/json', 'User-Agent': 'vc-deploy-pr' } });
-  if (!res.ok) throw new Error(`JIRA ${path} → ${res.status} ${res.statusText}`);
-  return res.json();
-}
+const jiraGet = (path: string): Promise<any> => jiraRead(path, 'pass the PRs via --pr (works with any tracker, incl. Azure Boards)');
 export interface PrRef { owner: string; repo: string; number: number; source: string; }
 /**
  * dev-status `detail` answers only for the `applicationType` the GitHub integration is registered under, and a
