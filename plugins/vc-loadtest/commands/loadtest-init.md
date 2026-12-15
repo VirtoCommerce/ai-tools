@@ -38,7 +38,13 @@ node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stan
   as a code block**, to run in a terminal, in that order: `trust` (when present) approves the declaration and shows
   what it approves — `set` refuses in a folder not trusted yet — and `set` stores the token (a hidden prompt). Say
   that the token never goes into this chat. When `token.stored` is `"unknown"` and `token.why` is present, show
-  `token.why` in one line — it is vc-secrets' own reason (most often: this folder is not trusted yet).
+  `token.why` in one line — it is vc-secrets' own reason (a store that did not answer, a trust file it cannot read).
+- `status: "needs-trust"` — this folder is not trusted yet, so vc-secrets can neither say whether the token is
+  stored nor store it. Show the same table, then `operatorSteps` (one `vc-secrets trust`) **exactly, as a code
+  block**, to run in a terminal: it shows the declaration it approves and asks y/N. Then ONE AskUserQuestion: «Run it
+  in a terminal, then answer here», options **Done** and **Not now**. Done ⇒ run the step-3 command again with the
+  same three values and follow the status it returns (a second `needs-trust`: show the step again and stop). Not now
+  ⇒ stop, saying /loadtest-init picks up from here once `trust` is done.
 - `status: "token-present"` — this project already holds the token (`vc-secrets has` answered yes; it never reads
   the value). Show the same table, then ask ONE AskUserQuestion, nothing else in it: «I see `<token.secret>` in this
   project's secrets. Use it or overwrite it?», options **Use** (the stored token stays) and **Overwrite** (store a
@@ -50,6 +56,5 @@ node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stan
   recorded as a session login, a vc-init write that failed); relay the error and stop.
 
 Re-running is safe: an existing profile is kept (only its `loadtest` block changes), an unchanged declaration
-needs no new `trust`, and a token already stored for this project is offered to keep (`token-present`). Until this
-folder is trusted (`vc-secrets trust`) the stored token is not looked up, and init prints the `set` command as on a
-first run.
+needs no new `trust`, and a token already stored for this project is offered to keep (`token-present`). A folder not trusted yet is asked
+for `vc-secrets trust` first (`needs-trust`); the token question comes after it.

@@ -9,9 +9,10 @@
 // - vc-loadtest's settings go to the profile's `loadtest` block through vc-init's profile-set.mjs (vc-init is the
 //   only writer of the profile);
 // - the token for that host is declared in vc-secrets (vc-init write-secrets-decl.mjs --from-profile); the operator
-//   stores it in a terminal with the command this prints. When `vc-secrets has` (≥ 0.4.0) says this project already
-//   holds it, the status is "token-present" and the command asks whether to keep it (operatorSteps) or overwrite it
-//   (replaceSteps). No password or token passes through here: `has` answers yes/no and never reads the value.
+//   stores it in a terminal with the command this prints. Before that, `vc-secrets has` (≥ 0.4.0) is asked whether
+//   this project already holds it: a folder not trusted yet gets only `vc-secrets trust` ("needs-trust", and the
+//   command runs init again after it); a stored token gets one question, keep it or overwrite it ("token-present").
+//   No password or token passes through here: `has` answers yes/no and never reads the value.
 //
 // Prints one JSON report and exits 0; 2 = cannot go on — relay and stop (a dependency missing or too old: vc-init,
 // its bridge, vc-secrets; an unreadable or newer profile; a session-login axis; a vc-init write that failed);
@@ -181,17 +182,20 @@ function main() {
     ? "a GitHub token with read and write access to the repository's code and Actions workflows"
     : "an Azure DevOps PAT with Code: Read & write on that repository";
   const shim = w.vcSecrets;
-  // 4. Is that token already stored for THIS project? Only `true` changes what follows: the operator is asked
-  //    whether to keep it. "unknown" (no trust for this checkout yet, a store that could not be asked) and false
-  //    both go on to the `set` command.
-  //    `trust` comes BEFORE `set`: `set` of a repository's secret refuses in a folder not trusted for the project's
-  //    namespace. trustNeeded says only that a launchable changed, so a folder never trusted (an unchanged
-  //    declaration from an earlier run) is caught by "unknown" — which is also what `has` answers there.
-  const { stored, why } = tokenStored(shim, secret);
+  // 4. Is that token already stored for THIS project? Three outcomes, in the order the operator meets them:
+  //    - not trusted yet (`has` reason "untrusted"): `has` cannot look, and `set` would refuse too — so the only
+  //      step is `vc-secrets trust`; the command runs init again after it, and only then asks about the token;
+  //    - stored (true): the command asks once whether to keep it (operatorSteps) or overwrite it (replaceSteps);
+  //    - not stored (false), or "unknown" for another reason (a store that did not answer, a trust file that cannot
+  //      be read): the `set` command, with no question.
+  //    trustNeeded (a launchable in the declaration changed) still adds `trust` ahead of `set` where it applies.
+  const { stored, reason, why } = tokenStored(shim, secret);
+  const trustStep = `cd "${root}" && node "${shim}" trust`;
   const setStep = `cd "${root}" && node "${shim}" set ${secret}`;
-  const trustSteps = decl.out.trustNeeded || stored === "unknown" ? [`cd "${root}" && node "${shim}" trust`] : [];
+  const trustSteps = decl.out.trustNeeded ? [trustStep] : [];
+  const needsTrust = stored === "unknown" && reason === "untrusted";
   emit({
-    status: stored === true ? "token-present" : "ready-for-token",
+    status: needsTrust ? "needs-trust" : (stored === true ? "token-present" : "ready-for-token"),
     repo: { host: repo.host === "github" ? "GitHub" : "Azure Repos", url: repo.url },
     stand: { url: stand, adminLogin },
     profile: created
@@ -199,31 +203,34 @@ function main() {
       : "project-profile.json existed: only its loadtest block changed",
     declarations: decl.out.path,
     bridge,
-    // why: vc-secrets' own reason for "unknown" (not trusted yet, a store that did not answer) — names and paths,
-    // never a value.
-    token: { secret, scope, stored, ...(why ? { why } : {}) },
+    // reason / why: vc-secrets' own reason for "unknown" — a closed code and its one-line detail (names and paths,
+    // never a value).
+    token: { secret, scope, stored, ...(reason ? { reason } : {}), ...(why ? { why } : {}) },
     // token-present: what is left when the stored token is kept (possibly nothing); replaceSteps overwrite it.
-    operatorSteps: stored === true ? trustSteps : [...trustSteps, setStep],
+    operatorSteps: needsTrust ? [trustStep] : (stored === true ? trustSteps : [...trustSteps, setStep]),
     ...(stored === true ? { replaceSteps: [...trustSteps, setStep] } : {}),
   });
 }
 
 /**
  * `vc-secrets has <secret>` in the project folder (vc-secrets ≥ 0.4.0, checked by requireHas): { stored: true |
- * false | "unknown", why }. It answers from the store without reading the value, and only in a checkout trusted for
- * the project's namespace. Anything but a well-formed true/false — "unknown", a refusal, no JSON line — is
- * "unknown", and `why` carries the last line vc-secrets wrote to stderr (its reason). Never throws.
+ * false | "unknown", reason, why }. It answers from the store without reading the value, and only in a checkout
+ * trusted for the project's namespace. Anything but a well-formed true/false is "unknown": `reason` is vc-secrets'
+ * closed code ("untrusted", "trust-unreadable", "keyvault", "store"; null for a refusal with no JSON line) and `why`
+ * the last line it wrote to stderr. Never throws.
  */
 function tokenStored(shim, secret) {
   const r = spawnSync(process.execPath, [shim, "has", secret], { cwd: root, encoding: "utf8", timeout: 30_000 });
+  let a = null;
   try {
-    const a = JSON.parse(String(r.stdout || "").trim().split("\n").pop());
-    if (a?.name === secret && (a.present === true || a.present === false)) return { stored: a.present, why: null };
+    a = JSON.parse(String(r.stdout || "").trim().split("\n").pop());
   } catch {
-    // no JSON line: a refusal
+    a = null; // no JSON line: a refusal
   }
+  if (a?.name === secret && (a.present === true || a.present === false)) return { stored: a.present, reason: null, why: null };
+  const reason = a?.name === secret && typeof a.reason === "string" ? a.reason : null;
   const why = String(r.stderr || "").trim().split("\n").pop().replace(/^vc-secrets:\s*/, "").slice(0, 400);
-  return { stored: "unknown", why: why || (r.error ? `vc-secrets did not answer (${r.error.code || r.error.message})` : null) };
+  return { stored: "unknown", reason, why: why || (r.error ? `vc-secrets did not answer (${r.error.code || r.error.message})` : null) };
 }
 
 function emit(report, code = 0) {
