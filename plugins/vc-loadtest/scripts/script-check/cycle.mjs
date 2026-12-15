@@ -41,6 +41,14 @@ export function walkFiles(harDir) {
   return out;
 }
 
+/** The steps a walk performed (marked, not missing), or null when the walk has no marks (then every step counts). */
+export function performedSteps(harDir, group, walk) {
+  const p = join(harDir, `${group}.walk${walk}.steps.json`);
+  if (!existsSync(p)) return null;
+  const marks = JSON.parse(readFileSync(p, "utf8"));
+  return marks.length ? new Set(marks.filter((m) => !m.missing).map((m) => m.step)) : null;
+}
+
 const hostOf = (u) => { try { return new URL(u).host.toLowerCase(); } catch { return null; } };
 const harPath = (harDir, g, n) => {
   const stem = join(harDir, `${g}.walk${n}`);
@@ -72,7 +80,11 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
       const har = JSON.parse(readFileSync(harPath(harDir, g, n), "utf8"));
       const reqs = harRequests(har, { group: g }).requests;
       for (const r of reqs) if (!walkDocs[r.operationName]) walkDocs[r.operationName] = r.query;
-      return calls.length ? diffGroup(g, reqs, calls, script.docs) : [];
+      // Only the steps this walk performed are compared: a step marked missing (no control, no password) sent nothing,
+      // and the script's calls there are not "removed" by the site.
+      const done = performedSteps(harDir, g, n);
+      const own = done ? calls.filter((c) => done.has(c.step)) : calls;
+      return own.length ? diffGroup(g, reqs, own, script.docs) : [];
     });
   }
   const schema = validateDocuments(introspection || { skipped: true, note: "no introspection" }, walkDocs);

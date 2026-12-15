@@ -98,7 +98,9 @@ On the sprint branch `loadtest/sprint-<NN-NN>` (made from the harness's default 
 2. **Triage** against the script's **files** (no request dump, D-046): the calls of each group from `model.json`
    (`steps` × `requestMap`), the documents from `graphql/`, the variables' shape from `getVars()` in `requests/`. Every
    difference and every misbehaviour goes into one bin — follow, finding, noise — by rule; nobody is asked (D-052).
-   A finding that stops a user action the run needs blocks the run.
+   Only the steps a walk performed are compared (a step marked missing — no control, no password — is left out),
+   and a step whose calls the previous step's action already sent is not a stop. A finding that stops a user action
+   the run needs blocks the run.
 3. **Fix** on the branch: the mechanical follows are applied (documents, variables, renames); the agent wires the rest
    in `requests/` / `scenarios/`. Before every push the whole branch diff against the default branch may touch only
    `graphql/`, `requests/`, `scenarios/` and `reports/<NN-NN>/`, and no `check()` / `assertions()` may be removed or

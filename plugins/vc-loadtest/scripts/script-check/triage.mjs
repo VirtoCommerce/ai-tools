@@ -49,6 +49,7 @@ export const DEFAULT_FINDING_LIMITS = Object.freeze({
 });
 
 export const STOPPING = Object.freeze(["S3", "S4", "S5", "S7", "S8"]);
+const baseOf = (op) => String(op || "").replace(/_.*$/, "");
 export const ERRORS = Object.freeze(["E1", "E2", "E3", "E4", "E5"]);
 export const OBSERVATIONS = Object.freeze(["O1", "O2", "O3"]);
 const CART_OP = /cart|checkout|order|shipment|payment|lineitem|item/i;
@@ -153,11 +154,16 @@ export function detectWalk(walk, { model, limits, firstPartyHosts, scriptCounts 
     const step = stepName(i);
     const mark = walk.steps[i] || {};
     const calls = byStep.get(i) || [];
-    if (/sign-in|log ?in/i.test(step)) signedIn = true;
-    // S8: a performed step that sent nothing (a missing page is a followed removal, never S8).
+    if (/sign-in|log ?in/i.test(step) && !mark.missing) signedIn = true;
+    // S8: a performed step that sent nothing (a missing page is a followed removal, never S8). Not when the previous
+    // performed step already sent this step's calls: one UI action did both (Enter in the search box opens the results).
     if (walk.steps.length && !mark.missing && !calls.some((c) => c.graphql)) {
-      const expected = ((model.groups[walk.group] || {}).requestMap || {})[step] || [];
-      if (expected.some((op) => !/^(Token|Logout)$/.test(op))) add("S8", step, null, `${step}: the step was done in the UI but sent no GraphQL call (the script sends ${expected.length})`);
+      const expected = (((model.groups[walk.group] || {}).requestMap || {})[step] || []).filter((op) => !/^(Token|Logout)$/.test(op));
+      let prev = i - 1;
+      while (prev >= 0 && walk.steps[prev] && walk.steps[prev].missing) prev--;
+      const prevOps = new Set((byStep.get(prev) || []).filter((c) => c.graphql).map((c) => baseOf(c.operationName)));
+      const merged = prev >= 0 && expected.some((op) => prevOps.has(baseOf(op)));
+      if (expected.length && !merged) add("S8", step, null, `${step}: the step was done in the UI but sent no GraphQL call (the script sends ${expected.length})`);
     }
     const inSession = signOutAt < 0 || i < signOutAt;
     for (const c of calls) {

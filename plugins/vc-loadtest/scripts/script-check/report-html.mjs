@@ -16,7 +16,7 @@ main{max-width:1100px;margin:0 auto;padding:32px 24px 64px}h1{font-size:26px;mar
 .ok{color:var(--ok);background:var(--okbg)}.bad{color:var(--bad);background:var(--badbg)}.warn{color:var(--warn);background:var(--warnbg)}.info{color:var(--info);background:var(--infobg)}
 table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 th,td{text-align:left;vertical-align:top;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--mute);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.03em}
-tr:last-child td{border-bottom:0}code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
+tr:last-child td{border-bottom:0}td.change{min-width:220px}.pill{white-space:nowrap}code{font:12.5px ui-monospace,SFMono-Regular,Menlo,monospace}
 details{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:8px 0}summary{cursor:pointer;padding:10px 14px;font-weight:600}
 pre.diff{margin:0;padding:0 0 8px;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace}
 pre.diff span{display:block;padding:0 14px;white-space:pre}.a{background:var(--okbg)}.d{background:var(--badbg)}.h{color:var(--info)}
@@ -64,9 +64,9 @@ export function renderReport({ decisions: d, diff = "", base = "main", repoUrl =
   const changeCell = (e) => {
     if (e.applied === true) return `<span class="pill ok">changed</span><br>${(e.change?.files || []).map((f) => `${link(f.path)}${f.lines?.length ? ` <span class="sub">lines ${esc(f.lines.slice(0, 6).join(", "))}${f.lines.length > 6 ? "…" : ""}</span>` : ""}`).join("<br>")}`;
     if (e.applied === false) return `<span class="pill warn">left as is</span><br><span class="sub">${esc(e.change?.reason || "")}</span>`;
-    return `<span class="pill info">wired by hand</span>`;
+    return `<span class="pill info">not applied yet</span><br><span class="sub">${esc(e.kind && /added|different-documents|removed/.test(e.kind) ? "the agent wires it in the smoke loop" : "fix applies it")}</span>`;
   };
-  const rowsFollow = follow.map((e) => `<tr><td>${esc(e.id)}</td><td>${esc(where(e))}</td><td><code>${esc(e.op || "")}</code><br><span class="sub">${esc(e.kind || e.detector || "")}</span></td><td>${esc(e.message)}</td><td>${changeCell(e)}</td></tr>`).join("");
+  const rowsFollow = follow.map((e) => `<tr><td>${esc(e.id)}</td><td>${esc(where(e))}</td><td><code>${esc(e.op || "")}</code><br><span class="sub">${esc(e.kind || e.detector || "")}</span></td><td>${esc(e.message)}</td><td class="change">${changeCell(e)}</td></tr>`).join("");
   const rowsFind = findings.map((e) => `<tr><td>${esc(e.id)}</td><td>${esc(e.detector || "")}${e.stopsJourney ? ' <span class="pill bad">stops the run</span>' : ""}${e.seenSince ? ` <span class="pill info">seen since ${esc(e.seenSince)}</span>` : ""}</td><td>${esc(where(e))}</td><td><code>${esc(e.op || "")}</code></td><td>${esc(e.message)}</td></tr>`).join("");
   const rowsSmoke = attempts.map((a) => `<tr><td>${esc(a.n)}</td><td><code>${esc(a.runId)}</code></td><td><code>${esc(String(a.sha || "").slice(0, 10))}</code></td><td>${a.pass === true ? '<span class="pill ok">passed</span>' : a.pass === false ? '<span class="pill bad">failed</span>' : '<span class="pill info">running</span>'}</td><td>${esc((a.reasons || []).join("; ")) || "—"}${a.errors && Object.keys(a.errors).length ? `<br><span class="sub">errors: ${esc(Object.entries(a.errors).map(([k, v]) => `${k} ${v}`).join(", "))}</span>` : ""}</td></tr>`).join("");
   const blocks = diffBlocks(diff).map((f) => `<details${f.lines.length <= 80 ? " open" : ""}><summary><code>${esc(f.path)}</code></summary><pre class="diff">${f.lines.map((l) => `<span class="${l.cls}">${esc(l.text)}</span>`).join("")}</pre></details>`).join("");
@@ -83,6 +83,7 @@ export function renderReport({ decisions: d, diff = "", base = "main", repoUrl =
 <div class="card"><b>${follow.length}</b><span>differences followed</span></div>
 <div class="card"><b>${follow.filter((e) => e.applied === true).length}</b><span>changed in the script</span></div>
 <div class="card"><b>${follow.filter((e) => e.applied === false).length}</b><span>left as is (reason given)</span></div>
+<div class="card"><b>${follow.filter((e) => e.applied !== true && e.applied !== false).length}</b><span>not applied yet</span></div>
 <div class="card"><b>${findings.length}</b><span>findings${findings.some((e) => e.stopsJourney) ? ` (${findings.filter((e) => e.stopsJourney).length} stop the run)` : ""}</span></div>
 <div class="card"><b>${last ? (last.pass === true ? "✓" : last.pass === false ? "✗" : "…") : "—"}</b><span>smoke${attempts.length ? ` (attempt ${attempts.length} of 3)` : ""}</span></div>
 </div>
