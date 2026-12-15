@@ -250,13 +250,17 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
   // vc-loadtest's browser lane (D-060): rebuilt from the template's chrome lane when the pins are passed, kept as declared
   // when they are not (the generic lane servers are deleted above and only option B's are re-added), dropped with
   // `--loadtest none` or when the stand task that owns the same secret is gone.
+  // Kept only when it is vc-loadtest's own lane: under the same name the file may hold an option-B lane of an env named
+  // `loadtest` (see below), which must not outlive that env as "vc-loadtest's lane".
+  const declaredLane = base.servers?.[LOADTEST_LANE.server];
+  const keptLane = declaredLane?.env?.LOADTEST_ACCOUNT_PASSWORD === `secret:${LOADTEST_SECRETS.LOADTEST_ACCOUNT_PASSWORD}` ? declaredLane : null;
   let loadtestLaneServer = null;
-  if (loadtest === undefined) loadtestLaneServer = loadtestTasks["vc-init-loadtest"] ? base.servers?.[LOADTEST_LANE.server] || null : null;
+  if (loadtest === undefined) loadtestLaneServer = loadtestTasks["vc-init-loadtest"] ? keptLane : null;
   else if (loadtest !== null) {
     const def = loadtestLane || null;
     loadtestLaneServer = def
       ? { command: def.command, args: laneArgsForEnv(def.args, LOADTEST_LANE.env), env: { LOADTEST_ACCOUNT_PASSWORD: `secret:${LOADTEST_SECRETS.LOADTEST_ACCOUNT_PASSWORD}`, npm_config_prefer_offline: "literal:true" } }
-      : base.servers?.[LOADTEST_LANE.server] || null;
+      : keptLane;
   }
   // The golden password: undefined keeps whether the stand task binds it, true binds it, false unbinds it.
   const stand = loadtestTasks["vc-init-loadtest"];

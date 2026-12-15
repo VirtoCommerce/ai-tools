@@ -418,4 +418,7 @@ test("an option-B env named loadtest keeps its own lane; vc-loadtest's is not de
   const lane = { command: "npx", args: ["-y", "-p", "@playwright/mcp@0.0.77", "node", SHIM, "--playwright", "@playwright/mcp@0.0.77"] };
   const made = buildDeclarations(null, { pat: { github: true, ado: false, jira: false }, shim: SHIM, projectId: "p", passwords: { loadtest: ["ADMIN_PASSWORD"] }, lanes: { chrome: lane }, loadtest: PINS, loadtestLane: lane });
   assert.deepEqual(Object.keys(made.servers["playwright-chrome.loadtest"].env), ["ADMIN_PASSWORD", "npm_config_prefer_offline"]);
+  // That env removed later: its lane goes with it, and is not kept as vc-loadtest's (it binds a deleted secret).
+  const after = buildDeclarations(made, { pat: { github: true, ado: false, jira: false }, shim: SHIM, projectId: "p", passwords: {}, lanes: {} });
+  assert.equal(after.servers?.["playwright-chrome.loadtest"], undefined);
 });
