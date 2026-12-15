@@ -103,9 +103,14 @@ const TOO_OLD = "this vc-init does not know vc-loadtest yet — update vc-init (
  */
 function requireHas(shim) {
   const r = spawnSync(process.execPath, [shim, "has"], { cwd: root, encoding: "utf8", timeout: 30_000 });
-  if (!/usage: vc-secrets <[^>]*\bhas\b/.test(String(r.stderr || ""))) {
+  const err = String(r.stderr || "");
+  if (/usage: vc-secrets <[^>]*\bhas\b/.test(err)) return;
+  // Only a usage line without `has` means "too old"; a shim that did not start, timed out or broke says so itself.
+  if (/usage: vc-secrets </.test(err)) {
     throw new Stop("this vc-secrets is too old for vc-loadtest (it has no `has`) — update vc-secrets (≥ 0.4.0) and restart Claude Code", 2);
   }
+  const last = err.trim().split("\n").pop() || (r.error ? (r.error.code || r.error.message) : `exit ${r.status}`);
+  throw new Stop(`vc-secrets did not answer (${last.slice(0, 300)}) — check it with the vc-secrets doctor skill`, 2);
 }
 
 /**
@@ -194,6 +199,12 @@ function main() {
   const setStep = `cd "${root}" && node "${shim}" set ${secret}`;
   const trustSteps = decl.out.trustNeeded ? [trustStep] : [];
   const needsTrust = stored === "unknown" && reason === "untrusted";
+  // A trust file vc-secrets cannot read, or a `has` refusal with no JSON line: `set` would refuse for the same
+  // reason, so printing it helps nobody — stop with vc-secrets' own words. ("store" and "keyvault" go on to `set`:
+  // a cold gpg agent is the usual "store", and `set` asks for the passphrase itself.)
+  if (stored === "unknown" && (reason === "trust-unreadable" || reason === null)) {
+    throw new Stop(`vc-secrets could not say whether ${secret} is stored: ${why || "no answer"}`, 2);
+  }
   emit({
     status: needsTrust ? "needs-trust" : (stored === true ? "token-present" : "ready-for-token"),
     repo: { host: repo.host === "github" ? "GitHub" : "Azure Repos", url: repo.url },
