@@ -414,6 +414,27 @@ export const LOADTEST_TOOLS = Object.freeze({
   },
 });
 
+/**
+ * The values of a loadtest command's run-folder flags (`--out`, `--state-dir`, `--golden`, `--body-file`, `--file`), for
+ * a command line checkArgv has accepted. isRunPath judges them as strings only; the inner side (run.mjs runPathEscape)
+ * resolves each through symlinks before the tool starts. Pure.
+ */
+export function runPathValues(tool, args) {
+  const verbs = LOADTEST_TOOLS[tool];
+  const [verb, ...rest] = args;
+  const spec = verbs && Object.prototype.hasOwnProperty.call(verbs, verb) ? verbs[verb] : null;
+  if (!spec) return [];
+  const values = [];
+  for (let i = 0; i < rest.length; i++) {
+    const name = flagName(rest[i]);
+    const shape = name !== null && Object.prototype.hasOwnProperty.call(spec.flags, name) ? spec.flags[name] : undefined;
+    if (shape === BOOL || shape === undefined) continue;
+    const value = rest[i].includes("=") ? rest[i].slice(rest[i].indexOf("=") + 1) : rest[++i];
+    if (shape === runPath) values.push(value);
+  }
+  return values;
+}
+
 function checkLoadtest(tool, args) {
   const verbs = LOADTEST_TOOLS[tool];
   const [verb, ...rest] = args;
@@ -449,11 +470,11 @@ function checkLoadtest(tool, args) {
 
 /** The shape of each pin value. */
 export const PIN_SHAPES = Object.freeze({
-  repo: /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/,
+  repo: /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/,
   workflow: /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.ya?ml$/,
   // A DNS name whose last label has a letter (never a bare IP address) — or a loopback stand with its port,
   // `localhost:<port>` / `127.0.0.1:<port>` (vc-loadtest D-040: the local copy of a stand; nothing leaves the machine).
-  host: /^(?:(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|(?:localhost|127\.0\.0\.1):[1-9]\d{0,4})$/,
+  host: /^(?:(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|(?:localhost|127\.0\.0\.1):(?:[1-9]\d{0,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5]))$/,
 });
 /** The workflow pins, one per dispatch verb, so the operator trusts which file each verb runs. */
 export const WORKFLOW_ROLES = Object.freeze(["run", "export-es"]);

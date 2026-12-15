@@ -219,6 +219,11 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
     // deletes its secret above, and a task left binding it would make vc-secrets refuse the task.
     const axisOf = { "vc-init-loadtest-dispatch": "github", "vc-init-loadtest-publish": "jira" };
     for (const t of LOADTEST_TASKS) if (t in tasks && (!axisOf[t] || pat[axisOf[t]])) loadtestTasks[t] = tasks[t];
+    // The publish task takes no pin, so it can appear on its own: once the stand task exists and Jira became a PAT
+    // axis (/loadtest-report sets it up later), it is added without /loadtest-init passing the pins again.
+    if (loadtestTasks["vc-init-loadtest"] && pat.jira && !loadtestTasks["vc-init-loadtest-publish"]) {
+      loadtestTasks["vc-init-loadtest-publish"] = { command: "node", args: [shim, "--inner", "loadtest-publish"], env: env(["jira"]) };
+    }
   } else if (loadtest !== null) {
     const pins = checkLoadtestPins(loadtest);
     const pinArgs = (group, list) => [shim, "--inner", group, ...list.flatMap((p) => ["--pin", p])];
@@ -231,6 +236,7 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
   // The golden password: undefined keeps whether the stand task binds it, true binds it, false unbinds it.
   const stand = loadtestTasks["vc-init-loadtest"];
   const goldenWas = existing?.tasks?.["vc-init-loadtest"]?.env?.[LOADTEST_GOLDEN_SECRET.env] !== undefined;
+  if (loadtest === null && loadtestGolden === true) throw new Error("--loadtest-golden on cannot go with --loadtest none — the stand task it binds to is being removed");
   const golden = loadtest === null ? false : loadtestGolden === undefined ? goldenWas : loadtestGolden;
   if (golden && !stand) throw new Error("--loadtest-golden on needs the vc-loadtest tasks — run /loadtest-init first");
   if (stand) {

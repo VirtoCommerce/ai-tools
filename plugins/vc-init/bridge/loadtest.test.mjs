@@ -4,12 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkArgv, groupOf, isRelPath, parsePins, toolInGroup } from "./allowlist.mjs";
-import { PINS_ENV, innerEnv, taskName } from "./run.mjs";
+import { PIN_SHAPES, checkArgv, groupOf, isRelPath, parsePins, runPathValues, toolInGroup } from "./allowlist.mjs";
+import { PINS_ENV, innerEnv, runPathEscape, taskName } from "./run.mjs";
 import { buildDeclarations, checkLoadtestPins } from "../skills/project-init/write-secrets-decl.mjs";
 
 const RUN = fileURLToPath(new URL("./run.mjs", import.meta.url));
@@ -283,4 +283,40 @@ test("declarations: a re-run without --loadtest keeps them byte for byte; none r
   const d = JSON.parse(readFileSync(file, "utf8"));
   assert.equal(Object.keys(d.tasks).some((t) => t.startsWith("vc-init-loadtest")), false);
   assert.equal("loadtest-admin-password" in d.secrets, false);
+});
+
+test("run folders: a run-path argument is judged where it leads, not as a string", { skip: process.platform === "win32" && "symlinks need privileges on Windows" }, () => {
+  const root = mkdtempSync(join(tmpdir(), "vc-init-runpath-"));
+  const outside = mkdtempSync(join(tmpdir(), "vc-init-outside-"));
+  mkdirSync(join(root, "test-results", "r1"), { recursive: true });
+  writeFileSync(join(root, ".env.local"), "X=1\n");
+  writeFileSync(join(root, "test-results", "r1", "report.md"), "ok\n");
+  symlinkSync(join(root, ".env.local"), join(root, "test-results", "leak.md"));
+  symlinkSync(outside, join(root, "test-results", "out"));
+  assert.equal(runPathEscape(["test-results/r1/report.md"], root, root), null);
+  assert.equal(runPathEscape(["test-results/r1/new-file.json", "test-results/new-dir/x.json"], root, root), null, "a file --out creates need not exist");
+  assert.match(runPathEscape(["test-results/leak.md"], root, root), /outside the project's test-results\/ and \.vc-loadtest\//);
+  assert.match(runPathEscape(["test-results/out/x.json"], root, root), /outside/, "a link to a folder outside, then a new file in it");
+  // A run folder that is itself a link elsewhere is refused too: the run folders are never followed.
+  const root2 = mkdtempSync(join(tmpdir(), "vc-init-runpath2-"));
+  symlinkSync(outside, join(root2, ".vc-loadtest"));
+  assert.match(runPathEscape([".vc-loadtest/state.json"], root2, root2), /outside/);
+  // The values come from the run-path flags only, in both spellings.
+  assert.deepEqual(runPathValues("loadtest-publish", ["attach", "--key", "ABC-1", "--file", "test-results/a.zip"]), ["test-results/a.zip"]);
+  assert.deepEqual(runPathValues("loadtest-stand", ["cleanup", "--profile", "smoke", "--state-dir=.vc-loadtest/s", "--out", "test-results/o.json", "--dry-run"]), [".vc-loadtest/s", "test-results/o.json"]);
+});
+
+test("pins and declarations: the review's edge cases", () => {
+  for (const bad of ["a/..", "a/."]) assert.equal(PIN_SHAPES.repo.test(bad), false, bad);
+  assert.equal(PIN_SHAPES.repo.test("a/.github"), true);
+  assert.equal(PIN_SHAPES.host.test("localhost:65535"), true);
+  for (const bad of ["localhost:65536", "127.0.0.1:99999", "localhost:0"]) assert.equal(PIN_SHAPES.host.test(bad), false, bad);
+  assert.throws(() => buildDeclarations(null, { pat: { github: true }, shim: SHIM, projectId: "p", loadtest: null, loadtestGolden: true }), /cannot go with --loadtest none/);
+  // The publish task appears on its own once Jira becomes a PAT axis: it takes no pin.
+  const first = buildDeclarations(null, { pat: { github: true }, shim: SHIM, projectId: "p", loadtest: PINS });
+  assert.equal(first.tasks["vc-init-loadtest-publish"], undefined);
+  const later = buildDeclarations(first, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p" });
+  assert.deepEqual(later.tasks["vc-init-loadtest-publish"].args, [SHIM, "--inner", "loadtest-publish"]);
+  assert.equal(later.tasks["vc-init-loadtest-publish"].env.JIRA_API_TOKEN, "secret:jira-token");
+  assert.deepEqual(later.tasks["vc-init-loadtest"], first.tasks["vc-init-loadtest"], "the stand task and its pin are kept as they were");
 });

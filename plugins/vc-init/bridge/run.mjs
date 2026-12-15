@@ -45,9 +45,9 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GROUPS, LOADTEST_GROUPS, checkArgv, checkPlaywright, groupOf, parsePins, toolInGroup } from "./allowlist.mjs";
+import { GROUPS, LOADTEST_GROUPS, RUN_DIRS, checkArgv, checkPlaywright, groupOf, parsePins, runPathValues, toolInGroup } from "./allowlist.mjs";
 import { createRedactor } from "./redact.mjs";
 import { resolvePluginFile, resolvePluginRoot, selfRoot } from "./resolve-plugin.mjs";
 import { vcSecretsShim } from "./vc-secrets-path.mjs";
@@ -61,7 +61,7 @@ export const EX_SOFTWARE = 70;
 export const EX_CONFIG = 78;
 
 /** Which host server role a bridge tool's job belongs to on a host-governed project. */
-const HOST_ROLE = Object.freeze({ gh: "github", "git-gh": "github", deliver: "github", ado: "tracker", "git-ado": "codeHost", jira: "tracker", onboard: "tracker", playwright: "browsers", runner: "browsers", "loadtest-dispatch": "github", "loadtest-stand": "browsers", "loadtest-publish": "tracker" });
+const HOST_ROLE = Object.freeze({ gh: "github", "git-gh": "github", deliver: "github", ado: "tracker", "git-ado": "codeHost", jira: "tracker", onboard: "tracker", playwright: "browsers", runner: "browsers", "loadtest-dispatch": "github", "loadtest-stand": "stand", "loadtest-publish": "tracker" });
 
 /**
  * The nearest project-profile.json's `governance` block (PROJECT_PROFILE_PATH, VC_FIX_HOME, then the cwd
@@ -223,6 +223,43 @@ export function buildInnerEnv(source, group, { nodePath = process.execPath, help
   if (ghConfigDir) env.GH_CONFIG_DIR = ghConfigDir;
   if (gitGlobalConfig) env.GIT_CONFIG_GLOBAL = gitGlobalConfig;
   return { env, secrets };
+}
+
+/**
+ * Whether a run-folder argument of a loadtest command leaves the project's run folders once symlinks are followed:
+ * null when every one stays inside, else the refusal. isRunPath judged the strings; this judges where they lead — a
+ * link `test-results/x -> ../.env.local` would otherwise hand a file of secrets to a tool that uploads or overwrites.
+ * Each value is resolved against `cwd` (where the tool runs); its deepest existing ancestor goes through realpath (a
+ * file `--out` is about to create need not exist), and the result must lie under `<root>/test-results` or
+ * `<root>/.vc-loadtest` — the run folders themselves taken as they are, never followed, so a run folder that is a link
+ * elsewhere refuses too.
+ */
+export function runPathEscape(values, cwd, root, realpath = realpathSync) {
+  const real = (p) => {
+    try {
+      return realpath(p);
+    } catch (e) {
+      if (e?.code === "ENOENT") return null;
+      throw e;
+    }
+  };
+  const rootReal = realpath(root);
+  const allowed = RUN_DIRS.map((d) => join(rootReal, d.replace(/[\\/]+$/, "")));
+  for (const value of values) {
+    let probe = resolve(cwd, value);
+    const tail = [];
+    let found = real(probe);
+    while (found === null) {
+      tail.unshift(basename(probe));
+      const up = dirname(probe);
+      if (up === probe) return `${value}: no part of the path exists`;
+      probe = up;
+      found = real(probe);
+    }
+    const full = join(found, ...tail);
+    if (!allowed.some((d) => full.startsWith(d + sep))) return `${value} leads to ${full}, outside the project's ${RUN_DIRS.join(" and ")} — a link out of a run folder is refused`;
+  }
+  return null;
 }
 
 /**
@@ -674,6 +711,14 @@ async function inner(group, taskArgs = []) {
   if (!check.ok) {
     say(`refused — ${check.reason}`);
     return EX_REFUSED;
+  }
+  // A run-folder argument must stay in the project's run folders after symlinks are followed (runPathEscape).
+  if (LOADTEST_GROUPS.includes(group)) {
+    const escape = runPathEscape(runPathValues(tool, args), process.cwd(), decls.root);
+    if (escape) {
+      say(`refused — ${escape}`);
+      return EX_REFUSED;
+    }
   }
   // The runner's checks are repeated here against the declared project's own profile (useEnv:false).
   const runner = tool === "runner" ? prepareRunner(args, decls, findProfile(decls.root, { useEnv: false, walk: false }), { trustedOnly: true }) : null;

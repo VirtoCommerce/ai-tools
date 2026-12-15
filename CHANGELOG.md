@@ -22,7 +22,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **The `$VC_RUN` bridge runs vc-loadtest's tools** `loadtest-dispatch`, `loadtest-stand`, `loadtest-publish` —
   only through their tasks (no session route), each verb and flag shape-checked, no repository, workflow, host or
   URL on the command line, files only under `test-results/` or `.vc-loadtest/`; the pins reach the script as
-  `VC_LOADTEST_PINS`. Ported from the vc-loadtest MVP branch; `/loadtest-init` uses it from vc-loadtest 0.3.0.
+  `VC_LOADTEST_PINS`; a run-folder argument is resolved through symlinks before the tool starts and must stay under
+  the project's `test-results/` or `.vc-loadtest/`. Ported from the vc-loadtest MVP branch; `/loadtest-init` uses it
+  from vc-loadtest 0.3.0.
 
 ### Fixed
 

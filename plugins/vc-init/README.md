@@ -194,14 +194,16 @@ never HOME / USERPROFILE.
 vc-loadtest script (`scripts/tools/*.mjs`) and have **no session route**: they run only through their own
 tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-loadtest` (the stand's
 `loadtest-admin-password` and `loadtest-account-password`, the only new secrets) and
-`vc-init-loadtest-publish` (the stored `jira-token` again, declared only while Jira is a PAT axis); once the
+`vc-init-loadtest-publish` (the stored `jira-token` again, declared only while Jira is a PAT axis — added on its own
+once the stand task exists and Jira becomes one, since it takes no pin); once the
 golden Inventory ZIP exists, `--loadtest-golden on` also binds its one-time password, `loadtest-golden-password`,
 to the stand task. **The pins** — the harness repository, the workflows it may dispatch, the stand host — are
 `--pin` arguments of those task declarations, written by `/loadtest-init` through `write-secrets-decl.mjs
 --loadtest '{"repo":…,"workflows":{"run":…,"export-es":…},"host":…}'` and shown by `vc-secrets trust`; the inner
 side hands them to the script as `VC_LOADTEST_PINS`, and a caller's command line can name none of them (no
 `--repo`, `--workflow`, `--host` or URL; `--ref` only `main` or `loadtest/sprint-<NN-NN>`, the sprint branch;
-files only under `test-results/` or `.vc-loadtest/`). There is no branch pin: a run starts from the harness's
+files only under `test-results/` or `.vc-loadtest/` — judged again on the inner side where they lead, symlinks
+followed, so a link out of a run folder is refused). There is no branch pin: a run starts from the harness's
 base branch or its sprint branch. The pins are never in `project-profile.json`, whose `loadtest` block
 (`profile-set.mjs --merge loadtest=…`) holds the harness repository and the stand URL and admin login.
 
