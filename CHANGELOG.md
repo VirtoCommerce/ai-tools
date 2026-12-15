@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## First-time environment setup — `vc-operator` `0.1.15` — 2026-12-15
+
+### Changed
+- **The empty-environment setup lists what a person does and where:** currencies on the Commerce core module's card (with the values), self-approval through `MCP.Approval.AllowSelfApproval`, the store, its main warehouse and the readiness report through the admin tools, then the search index, price lists and user accounts left to a person; a `themeSnapshot` 400 is harmless.
+
 ## Empty environments, as run — `vc-operator` `0.1.14` — 2026-12-15
 
 ### Changed

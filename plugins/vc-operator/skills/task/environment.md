@@ -64,19 +64,37 @@ Only on the operator's "Set this one up". The platform's own admin tools create 
    `<name>` in `VirtoCommerce/vc-deploy-dev` names it: `VirtoCommerce__Stores__DefaultStore` in
    `infra/environments.yml` is the store id, and the storefront host from the same file is its address. Otherwise
    ask the operator for the store id the team uses (usually `B2B-store`).
-3. **Set it up** with the setup tools: `get_store_setup_options` first, then `create_configured_store` with
-   `dryRun` (basics with the id, the storefront address, languages and currencies the options list; an existing
-   catalog the options list, such as `B2B-mixed`, over a new empty one; payment, shipping and tax methods the options
-   list), then a fulfillment center. When another environment's admin tools are connected, its store of the same id
-   is the template (`get_store`): copy what this platform's options allow. Show the operator what the dry run will
-   create and its `missing_after` findings in product terms, and ask before submitting. Changes the server sends for
-   approval wait for a user with the approval permission: give the operator the change ids and say who approves
-   (the team, or themselves when their account may).
-   What the tools cannot do, a person does in the back office (the tool's error or finding names the screen): an
-   empty platform may lack currencies (Commerce core module, Currencies), and its search index may hold no products
-   (Search index: rebuild). Give the operator that screen's link and what to do there in one line each, and wait.
-4. **Check again** with `store-check.mjs` until it says `ok`, then go on with the task. An empty or unindexed
-   catalog shows an empty storefront: say so; the task's pages may need products the team adds.
+3. **What a person does first, in the back office.** The setup tools refuse a store whose currencies the platform
+   lacks, and an empty platform has none. Currencies live on the Commerce core module's card: **Modules → Installed
+   → Commerce core module → the Currencies widget**, which opens the list (there is no menu item for them). Give the
+   operator the values to enter, per currency: code (`USD`), name (`US Dollar`), primary (on for the default one
+   only), exchange rate `1`, symbol (`$`); custom formatting and rounding left as they are. A working environment's
+   store shows its currencies (`store { availableCurrencies { code symbol exchangeRate } }` on its `/graphql`).
+4. **Approvals.** The store and warehouse tools submit each change for approval. By default nobody approves their own
+   change: the MCP module's platform setting `MCP.Approval.AllowSelfApproval` (back-office **Settings → MCP →
+   Approval → Allow self-approval**, off by default, no restart) lets the operator approve their own, when their
+   account has `mcp:approve`. Approve with `approve_pending_change` only after the operator's explicit yes in the chat
+   to that change id; otherwise name the change ids and the Agent approvals screen the tool's message gives.
+5. **Set it up**, each step a dry run first, its result and `missing_after` findings shown to the operator in product
+   terms, then submitted on a yes:
+   - `get_store_setup_options`, then `create_configured_store`: the id and storefront address from step 2;
+     languages and currencies from the options; an existing catalog from the options (such as `B2B-mixed`) over a
+     new empty one; payment, shipping and tax methods from the options (a test payment method, a fixed shipping rate,
+     a fixed tax rate). When another environment's admin tools are connected, its store of the same id is the
+     template (`get_store`): copy what this platform's options allow.
+   - `set_up_fulfillment_center` with `link: main`: a main warehouse for the store, the template's main center's
+     address when there is one.
+   - `get_store_readiness_report`: what still blocks opening the store.
+6. **What stays with a person**, each in one line with the screen the tool's finding names: rebuilding the products'
+   search index (Search index screen; until then the storefront lists no product), price lists in the store's
+   currencies assigned to the store or its catalog (Pricing → Price lists; until then no prices and no cart), and
+   user accounts. The agent never creates accounts or sets passwords: the admin tools have no such tool, and
+   passwords stay with people. Back-office users are under Admin Shell → Security → Users (open it through
+   `<url>/apps/admin-shell/#/security`); a storefront buyer is a contact with an account in the store.
+7. **Check again** with `store-check.mjs` until it says `ok`, then open the storefront and go on with the task.
+   A request for `themeSnapshot` answered 400 in the console is the theme asking for a field this platform does not
+   have; the page works without it. An empty or unindexed catalog shows an empty storefront: say so; the task's
+   pages may need products the team adds.
 
 ## Certificates (before the worktree's first `yarn dev` or unit-test run)
 
