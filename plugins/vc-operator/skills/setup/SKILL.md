@@ -6,8 +6,8 @@ argument-hint: "[--module]"
 
 # setup — ready the operator's machine
 
-The operator is not a developer. Every message below is plain and short, with no jargon, in the operator's own
-language. Say what is happening in one sentence before each step. Never type, ask for or show a password, token or
+The operator is not a developer. Every message below is plain and short, in the operator's own language; a basic
+technical term is fine with a few plain words on what it means. Say what is happening in one sentence before each step. Never type, ask for or show a password, token or
 code: the operator does those parts themselves.
 
 Fix problems one at a time, in the order below, and run the doctor again only after a fix.

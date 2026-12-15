@@ -18,13 +18,13 @@ const STOP = new Set(
 export const indexPath = (env = process.env) => join(dirname(statePath(env)), "kb-index.json");
 export const isEntryId = (id) => ID.test(id);
 
-// A coordinate is what entries are anchored on: a route, a REST call, a GraphQL operation.
+// A coordinate is what entries are anchored on: a route, a REST call, a GraphQL operation or type field.
 export function parseQuery(text) {
   const parts = text.split(/\s+/).filter(Boolean);
   const coords = [];
   const words = [];
   for (const p of parts) {
-    if (/^\/[\w\-{}/.:#]*$/.test(p) || /^(Query|Mutation)\.\w+$/.test(p)) coords.push(p.replace(/\/+$/, "") || "/");
+    if (/^\/[\w\-{}/.:#]*$/.test(p) || /^[A-Z]\w*\.\w+$/.test(p)) coords.push(p.replace(/\/+$/, "") || "/");
     else if (!/^(GET|POST|PUT|PATCH|DELETE)$/.test(p))
       words.push(...p.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !STOP.has(w)));
   }
@@ -111,29 +111,31 @@ export async function loadEntry(id, { fetchImpl = fetch } = {}) {
 // --- the domain maps and architecture notes in ai-tools (.claude/knowledge), read a section at a time ---
 
 export const DOCS_RAW = "https://raw.githubusercontent.com/VirtoCommerce/ai-tools/main/.claude/knowledge";
-const DOCS_API = "https://api.github.com/repos/VirtoCommerce/ai-tools/contents/.claude/knowledge";
 export const DOC_FOLDERS = ["domain", "architecture"];
 const DOC_NAME = /^[a-z0-9][a-z0-9-]*$/;
-const SECTION_LINES = 300;
+// About 3k tokens: map tables put a whole paragraph on one line, so a line count bounds nothing.
+export const MAX_CHARS = 12000;
 
 const cacheDir = (env) => join(dirname(statePath(env)), "kb-cache");
 
-// Names of the readable notes per folder; the shape template and generated snapshots are not notes.
-export async function listDocs({ env = process.env, fetchImpl = fetch, now = Date.now() } = {}) {
+// The notes per folder with what each answers, from the generated roster in .claude/knowledge/README.md (a raw file:
+// no API rate limit). The shape template is not a note.
+export function parseRoster(text) {
   const out = {};
-  for (const folder of DOC_FOLDERS) {
-    const r = await cached(join(cacheDir(env), `${folder}.json`), `${DOCS_API}/${folder}`, (text) => {
-      const list = JSON.parse(text);
-      if (!Array.isArray(list)) throw new Error(`${folder}: not a listing`);
-      return list
-        .map((f) => f.name)
-        .filter((n) => n.endsWith(".md") && n !== "domain-map.md")
-        .map((n) => n.slice(0, -3));
-    }, { fetchImpl, now });
-    if (!r.value) return { docs: null, why: r.why };
-    out[folder] = r.value;
+  let folder = null;
+  for (const line of text.split("\n")) {
+    const h = /^###\s+`([a-z]+)\/`/.exec(line);
+    if (h) folder = DOC_FOLDERS.includes(h[1]) ? h[1] : null;
+    const row = folder && /^\|\s*\[`([a-z0-9-]+)\.md`\]\([^)]*\)\s*\|\s*(.*?)\s*\|\s*$/.exec(line);
+    if (row && row[1] !== "domain-map") (out[folder] ||= []).push({ name: row[1], about: row[2] });
   }
-  return { docs: out };
+  if (!out.domain) throw new Error("the knowledge roster lists no domain maps");
+  return out;
+}
+
+export async function listDocs({ env = process.env, fetchImpl = fetch, now = Date.now() } = {}) {
+  const r = await cached(join(cacheDir(env), "roster.md"), `${DOCS_RAW}/README.md`, parseRoster, { fetchImpl, now });
+  return { docs: r.value, stale: r.stale, why: r.why };
 }
 
 export async function loadDoc(name, { env = process.env, fetchImpl = fetch, now = Date.now() } = {}) {
@@ -164,6 +166,17 @@ export function outline(text) {
   });
 }
 
+const clip = (lines) => {
+  const out = [];
+  let size = 0;
+  for (const line of lines) {
+    if (size + line.length > MAX_CHARS && out.length) return { text: out.join("\n"), cut: true };
+    out.push(line.length > MAX_CHARS ? `${line.slice(0, MAX_CHARS)} …` : line);
+    size += line.length + 1;
+  }
+  return { text: out.join("\n"), cut: false };
+};
+
 // The first heading whose title contains every word asked for, down to the next heading of its level or above.
 export function section(text, query) {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -171,7 +184,21 @@ export function section(text, query) {
   const matches = heads.filter((h) => words.every((w) => h.title.toLowerCase().includes(w)));
   if (!matches.length) return null;
   const h = matches[0];
-  const body = text.split("\n").slice(h.line, h.line + h.lines);
-  const cut = body.length > SECTION_LINES;
-  return { title: h.title, text: body.slice(0, SECTION_LINES).join("\n"), cut, others: matches.slice(1).map((m) => m.title) };
+  const { text: body, cut } = clip(text.split("\n").slice(h.line, h.line + h.lines));
+  return { title: h.title, text: body, cut, others: matches.slice(1).map((m) => m.title) };
+}
+
+// Lines (a paragraph or a table row each) containing every word, under the heading they sit in.
+export function find(text, query) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return { text: "", cut: false, count: 0 };
+  const heads = outline(text);
+  const lines = text.split("\n");
+  const hits = [];
+  lines.forEach((line, i) => {
+    if (headingOf(line) || !words.every((w) => line.toLowerCase().includes(w))) return;
+    const under = heads.filter((h) => h.line < i && i < h.line + h.lines).pop();
+    hits.push(`[${under ? under.title : "top"}] ${line.trim()}`);
+  });
+  return { ...clip(hits), count: hits.length };
 }

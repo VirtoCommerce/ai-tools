@@ -13,7 +13,7 @@ This is a **preview**: its behaviour may change between versions.
 ## Who it is for
 
 - **The operator**: a designer or PM who knows the product, not git. They write what they want, answer product
-  questions, look at screenshots and say "go". They never see code, paths or git words.
+  questions, look at screenshots and say "go". They see no code; basic terms (pull request, branch, build) come with a few plain words on what they mean.
 - **The developer who enables it for them**: reads the "What the operator needs" section below.
 
 The agent plays the development team and the operator plays the product owner.
@@ -119,7 +119,7 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `agents/` | `reviewer`, `refuter`, `visual-check` |
 | `hooks/` | `guard.mjs` and its rules (PreToolUse), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), `kb-reminder.mjs` (PostToolUse: a reminder to look up observed behaviour before changing code), with tests |
 | `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created |
-| `lib/kb.mjs`, `bin/kb.mjs` | Read-only lookups: `ask` / `show` in `vc-knowledge`, `domains` / `domain <name> ["<heading>"]` in the `ai-tools` domain maps, a section at a time; cached for six hours |
+| `lib/kb.mjs`, `bin/kb.mjs` | Read-only lookups: `ask` / `show` in `vc-knowledge`, `domains` / `domain <name> ["<heading>"]` / `find <name> "<words>"` in the `ai-tools` domain maps, capped at about 3k tokens a read; cached for six hours |
 | `output-styles/operator.md` | How the agent talks to the operator |
 
 The plugin has no `package.json` and imports only Node's own modules. It depends on no other plugin.

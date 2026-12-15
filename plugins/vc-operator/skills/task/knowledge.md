@@ -13,12 +13,16 @@ and of a module repository.
 node "<plugin folder>/bin/kb.mjs" domains
 node "<plugin folder>/bin/kb.mjs" domain <name>
 node "<plugin folder>/bin/kb.mjs" domain <name> "<heading words>"
+node "<plugin folder>/bin/kb.mjs" find <name> "<words>"
 ```
 
-- `domains` lists the maps (`sales-rep`, `configurable-products`, `returns`, …) and the architecture notes.
-- `domain <name>` prints the headings with their length; then read only the sections you need by a few words of
-  their heading (`"purpose"`, `"actors"`, `"route inventory"`, `"layers disagree"`). Maps run to tens of thousands
-  of words: never read one whole, and skip the `§0 — Changed since …` history.
+- `domains` lists the maps (`sales-rep`, `configurable-products`, `returns`, …) and the architecture notes, each with
+  what it answers. Pick the map of the feature the task is about; none fits, none is read.
+- `domain <name>` prints the headings with their size; then read only the sections you need by a few words of their
+  heading (`"purpose"`, `"actors"`, `"route inventory"`, `"layers disagree"`). A section is cut at about 3k tokens:
+  read a sub-heading then, or use `find <name> "<words>"`, which prints only the paragraphs and table rows that
+  mention all the words (a route, a role, a widget name). Never read a map whole, and skip the `§0 — Changed since …`
+  history.
 - A map was true when written (its `generated:` and `rev:` lines); the code on `origin/dev` wins where they differ.
 
 ## Observed behaviour
@@ -34,9 +38,10 @@ node "<plugin folder>/bin/kb.mjs" ask "<coordinate> <words>"
 node "<plugin folder>/bin/kb.mjs" show KB-XXXXXXXX
 ```
 
-- **Put the coordinate in the question**: the route (`/cart`, `/account/orders/{id}`), the GraphQL operation
+- **Put the coordinate in the question**, in English: the route (`/cart`, `/account/orders/{id}`), the GraphQL operation
   (`Query.products`, `Mutation.changeCartItemsQuantity`) or the REST call (`/api/files/{id}`), plus two or three
-  words of what you want to know. One ask per route or operation the task touches, at most five, all in one turn.
+  words of what you want to know. Routes come from the ticket or the map's route inventory. One ask per route or
+  operation the task touches, at most five, all in one turn.
 - `ask` lists up to eight headlines with their trust (how many independent observations back them) and where they
   were seen. `show` the ones whose headline could state what you need: a headline is not the fact, the body is.
 - Exit 1 is "nothing recorded"; exit 3 is "the base could not be read". They are not the same: never write the
@@ -63,8 +68,8 @@ node "<plugin folder>/bin/kb.mjs" show KB-XXXXXXXX
 - Read the evidence's versions and stand: an entry about a pull request build (`pr-…` in the versions) may describe
   something that never shipped or has changed since. When an entry and the code disagree, the code on `origin/dev`
   wins and the entry is only a hint.
-- The operator never hears entry ids, stands or "the knowledge base"; say what is known in product terms ("Today
-  the order opens in a new tab on purpose").
+- Tell the operator what is known in product terms, naming the source in a few words when it helps ("QA saw that
+  today the order opens in a new tab, and that is on purpose"); entry ids stay in the task notes and the PR.
 
 ## Task notes
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { anchorMatch, indexPath, isEntryId, listDocs, loadDoc, loadEntry, loadIndex, outline, parseQuery, rank, section } from "./kb.mjs";
+import { anchorMatch, find, indexPath, isEntryId, listDocs, loadDoc, loadEntry, loadIndex, MAX_CHARS, outline, parseQuery, rank, section } from "./kb.mjs";
 
 const E = [
   { id: "KB-00000001", subject: "Cart line quantity drops '-' keystrokes", question: "", anchors: ["/cart"], trust: 5, status: "active" },
@@ -14,8 +14,8 @@ const E = [
 ];
 
 test("parseQuery separates coordinates from words", () => {
-  assert.deepEqual(parseQuery("/account/orders/ GET Query.products row colour"), {
-    coords: ["/account/orders", "Query.products"],
+  assert.deepEqual(parseQuery("/account/orders/ GET Query.products OrderLineItemType.configurationItems row colour"), {
+    coords: ["/account/orders", "Query.products", "OrderLineItemType.configurationItems"],
     words: ["row", "colour"],
   });
 });
@@ -110,14 +110,36 @@ test("loadDoc: refuses paths, falls back to the next folder, says when nothing c
   }
 });
 
-test("listDocs: notes only, no template or snapshots", async () => {
+test("listDocs: notes with what they answer, from the roster; no template", async () => {
   const dir = mkdtempSync(join(tmpdir(), "vc-operator-kb-"));
   try {
-    const listing = JSON.stringify([{ name: "auth.md" }, { name: "auth.mind-map.json" }, { name: "domain-map.md" }, { name: "sitemap-snapshot.vcst.json" }]);
-    const r = await listDocs({ env: { CLAUDE_PLUGIN_DATA: dir }, fetchImpl: ok(listing) });
-    assert.deepEqual(r.docs.domain, ["auth"]);
-    assert.equal((await listDocs({ env: { CLAUDE_PLUGIN_DATA: join(dir, "none") }, fetchImpl: down })).docs, null);
+    const roster = [
+      "### `agents/` — 2 files", "| [`README.md`](./agents/README.md) | teams |",
+      "### `architecture/` — 1 files", "| [`vc-frontend-architecture.md`](./architecture/vc-frontend-architecture.md) | repo anatomy |",
+      "### `domain/` — 2 files", "| [`auth.md`](./domain/auth.md) | sign-in |", "| [`domain-map.md`](./domain/domain-map.md) | shape |",
+    ].join("\n");
+    const r = await listDocs({ env: { CLAUDE_PLUGIN_DATA: dir }, fetchImpl: ok(roster) });
+    assert.deepEqual(r.docs, { architecture: [{ name: "vc-frontend-architecture", about: "repo anatomy" }], domain: [{ name: "auth", about: "sign-in" }] });
+    assert.equal((await listDocs({ env: { CLAUDE_PLUGIN_DATA: join(dir, "x") }, fetchImpl: ok("# nothing") })).docs, null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("section and find stay under the size cap, however long the lines", () => {
+  const row = `| D | ${"x".repeat(5000)} |`;
+  const doc = ["## §6 — Where the layers DISAGREE", row, row, row, row, "## §7 — Gaps", "g"].join("\n");
+  const s = section(doc, "disagree");
+  assert.equal(s.cut, true);
+  assert.ok(s.text.length <= MAX_CHARS);
+  const f = find(doc, "| d |");
+  assert.equal(f.count, 4);
+  assert.equal(f.cut, true);
+  assert.ok(f.text.startsWith("[§6 — Where the layers DISAGREE] | D |"));
+  assert.ok(section(["## a", "y".repeat(MAX_CHARS * 2)].join("\n"), "a").text.length <= MAX_CHARS + 10);
+});
+
+test("find: lines with every word, headings excluded", () => {
+  assert.deepEqual(find(DOC, "d1"), { text: "[§5 — Where the layers DISAGREE] d1", cut: false, count: 1 });
+  assert.equal(find(DOC, "purpose").count, 0);
 });

@@ -6,13 +6,15 @@ argument-hint: "<jira-url | what to do>"
 
 # task — from a ticket or plain words to a pull request
 
-The operator is the **product owner** of the task; you are the **development team**. They know nothing about
-repositories, git, code or tools, and must never need to. You ask them only product questions and make every
+The operator is the **product owner** of the task; you are the **development team**. They are not developers:
+they know the product and the basic terms, not the repository or the toolchain, and never have to operate them. You
+ask them only product questions and make every
 technical decision yourself, the way the repository already does things. What reaches the reviewer must be
 indistinguishable from a developer's pull request.
 
 How to talk and ask: [asking.md](asking.md). Read it before your first message to the operator. In short: their
-language, no code, paths, commands or git words, one question at a time with your recommended answer first.
+language, basic technical terms briefly explained and no code, one question at a time with your recommended answer
+first.
 
 Files next to this one: [intake.md](intake.md) (phase 1), [environment.md](environment.md) (backend, dev server,
 sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-request.md) (phases 7 and 8),

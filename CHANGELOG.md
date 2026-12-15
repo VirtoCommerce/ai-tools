@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Bounded map reads, basic terms for the operator — `vc-operator` `0.1.4` — 2026-12-15
+
+### Changed
+- **`vc-operator` map reads are capped by size, not lines** (a map table puts a paragraph on one line); `find <name> "<words>"` prints only the matching paragraphs and rows, `domains` lists each map with what it answers (from the knowledge roster, no API rate limit), and `ask` takes GraphQL type fields as coordinates.
+- **`vc-operator` talks to the operator with basic technical terms** (pull request, branch, build, component, preset), each explained in a few plain words the first time, instead of avoiding them; still no code, diffs or command output.
+
 ## Domain maps in the operator flow — `vc-operator` `0.1.3` — 2026-12-15
 
 ### Added

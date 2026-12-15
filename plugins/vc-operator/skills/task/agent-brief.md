@@ -22,7 +22,8 @@
 
 - Work in two passes: first list every candidate issue you see, then check each one against the code
   and keep only those you can trace.
-- `rules/observed.md`, when present, is behaviour QA saw on real deployments around this change. A change that
+- `rules/observed.md`, when present, is behaviour QA saw on real deployments around this change, and what the
+  feature's domain map says about it. A change that
   alters one of those behaviours, and `context.md` does not say the task asked for it, is a finding.
 - Report a defect in the changed lines, or one the change causes elsewhere. Not code the change left
   alone, not conformance to a ticket, not "add a test" on its own.

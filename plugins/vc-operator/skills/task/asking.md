@@ -5,8 +5,13 @@ The operator is a designer or a product manager. They judge the result, not the 
 ## How to talk
 
 - In their language: Russian or English, whichever they write in. Jira, commits, the PR and PR replies stay in English.
-- No code, file names, paths, diffs, command output, error text or git words (branch, commit, rebase, merge, push)
-  unless they ask for them. Say "the pull request" and "the ticket"; those are theirs.
+- They are not developers, but not beginners either. Basic technical words are fine where they make the message
+  shorter or more exact: pull request, branch, commit, build, test, component, design token, preset, backend, API.
+  The first time one comes up, add a few plain words on what it means ("a branch, a separate copy of the code for
+  this task"); after that, use it as is. Rarer details get the same treatment: one short term, then what it means
+  for them.
+- No code, diffs, command output or long file paths unless they ask; an error is told in one sentence of what
+  went wrong and what it means for the task.
 - Progress is the task list; results are the live page in the browser pane and one-line summaries.
 - Plain honesty: if something could not be done or checked, say so in one sentence and what it means for the task.
 - Technical detail goes to the PR and the commits, where the reviewer reads it.

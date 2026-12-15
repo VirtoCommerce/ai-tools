@@ -31,7 +31,7 @@ exactly that address.
 5. Check the console for new errors (`read_console_messages`).
 6. Reset the window with `resize_window` preset `desktop` when you are done.
 
-Report in plain words, no jargon, as if to the person who asked for the change: what you opened, what
+Report in plain words, as if to the person who asked for the change (basic terms such as preset, dark mode or component are fine): what you opened, what
 looks right, and what looks wrong and where (route, width, preset, mode, design), described in words from what you saw. If
 you could not open something, say what and why; never call a screen fine that you did not see. Do not edit
 code: you only report.
