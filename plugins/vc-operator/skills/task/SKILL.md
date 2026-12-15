@@ -74,7 +74,8 @@ resumes there instead (intake.md, "Resuming").
 
 - First read the feature's domain map and the observed behaviour of the pages and operations the task names ([knowledge.md](knowledge.md),
   "When") and write the `KB:` line.
-- Play the task back in two or three plain sentences: what changes for the shopper or the store operator.
+- Play the task back in two or three plain sentences: what changes for the shopper or the store operator, and in one
+  line what stays as it is (pages, devices or roles the task does not touch), so the show holds no surprises.
 - Ask only the product questions the task leaves open and that change the result: empty states, errors, mobile,
   B2B roles and permissions, languages, which pages. One at a time, each with your recommended answer.
 - For a feature, write a short product description (what the user will see and do, step by step) and get a "yes".
@@ -178,7 +179,9 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
   what the page showed at `origin/dev`) and the observed behaviour of the page from the `KB:` line that must stay as it is. It sweeps another preset, dark mode and every design only when a style line
   changed (review.md, "Choose the lenses"); a text-only change is checked on desktop and at 375px. Fix what it finds.
 - Then open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is
-  open) once, say in one line what to look at, and ask: does it look right? "Yes" moves on; "change this" goes back
+  open) once, say in one line what to look at and what to try by hand (hover the card, narrow the window to mobile,
+  open the menu), and ask: does it look right? For a small visual change, show the before and after screenshots side
+  by side first. "Yes" moves on; "change this" goes back
   to phase 4. A staged feature does this after every stage.
 - Remember what was checked (designs, presets, light / dark, pages) in the task notes: the PR description says it.
 
@@ -227,4 +230,4 @@ every part's commits and pull request carry the same key.
 
 When the operator is done with the task (the PR is merged or closed, or they say so; in parts, every part's PR): ask
 whether to switch back any environment setting you changed (environment.md), stop the dev server you started, and
-tell them in one line where things stand. Leave the worktree in place while the PR is open: review fixes happen there.
+tell them in one or two sentences how it ended (merged, closed, what reached the product) and anything left open. Leave the worktree in place while the PR is open: review fixes happen there.

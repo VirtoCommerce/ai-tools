@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Clearer talk with the operator — `vc-operator` `0.1.8` — 2026-12-15
+
+### Changed
+- **`vc-operator` tells the operator more of what they need, in the same flow:** what stays as it is in the playback, a picture with a visual question, the cost of every non-recommended option, a time estimate before long steps, what to try by hand at the show, where things stand on resume, action buttons after a blocker, and a short summary when the PR opens.
+
 ## Every text translated — `vc-operator` `0.1.7` — 2026-12-15
 
 ### Changed
