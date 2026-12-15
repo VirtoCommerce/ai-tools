@@ -209,23 +209,33 @@ function defaultBranch(bridge, repo, shape) {
  * Bring the harness repository into this folder through the bridge (the token stays in the bridge). The folder already
  * holds .claude/ and project-profile.json, so it is `git init` + fetch + checkout of the default branch, not `git
  * clone`; the ignore lines vc-init put in a local .gitignore move to .git/info/exclude (vc-init ≥ 0.13.0 reads them
- * there), so no tracked file of the harness is changed. `branch` is the default branch (defaultBranch).
+ * there, below `marker`), so no tracked file of the harness is changed. `branch` is the default branch
+ * (defaultBranch). Resumable: a clone stopped after `git init` (a failed fetch) is finished by the next run — each
+ * step is skipped when it is already done.
  */
-function clone(bridge, repo, branch) {
+function clone(bridge, repo, branch, marker) {
   const tool = repo.host === "azure-repos" ? "git-ado" : "git-gh";
-  git(["init", "-q"]);
-  const ignore = join(root, ".gitignore");
-  const lines = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
+  if (!existsSync(join(root, ".git"))) git(["init", "-q"]);
   const excl = join(root, ".git", "info", "exclude");
-  mkdirSync(dirname(excl), { recursive: true });
-  writeFileSync(excl, `${existsSync(excl) ? readFileSync(excl, "utf8") : ""}\n# vc-loadtest (local, untracked)\n.vc-loadtest/\n${lines}`);
-  if (existsSync(ignore)) unlinkSync(ignore);
-  git(["remote", "add", "origin", repo.url]);
+  const exclText = existsSync(excl) ? readFileSync(excl, "utf8") : "";
+  if (!exclText.split(/\r?\n/).some((l) => l.trim() === marker)) {
+    const ignore = join(root, ".gitignore");
+    const lines = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
+    mkdirSync(dirname(excl), { recursive: true });
+    writeFileSync(excl, `${exclText}\n${marker}\n.vc-loadtest/\n${lines}`);
+    if (existsSync(ignore)) unlinkSync(ignore);
+  }
+  if (spawnSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" }).status !== 0) git(["remote", "add", "origin", repo.url]);
   const fetch = vcRun(bridge, [tool, "-C", root, "fetch", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], 1_800_000);
   if (fetch.code !== 0) throw new Stop(`fetch of ${branch} failed: ${fetch.text}`, 2);
   git(["checkout", "-q", "-b", branch, "--track", `origin/${branch}`]);
   git(["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
   return branch;
+}
+
+/** A `.git` with no commit checked out yet: a clone that stopped after `git init` (a failed fetch). */
+function unfinishedClone() {
+  return spawnSync("git", ["-C", root, "rev-parse", "--verify", "-q", "HEAD"], { encoding: "utf8" }).status !== 0;
 }
 
 /** The secrets init needs, with whether each is stored — `has`, never the value. */
@@ -262,7 +272,6 @@ async function main() {
   if (!stand) throw new Stop("the stand URL must be https://<host> (a DNS name, no port, no path), or http://localhost:<port> for a local copy of a stand");
   const adminLogin = validLogin(f["admin-login"]);
   if (!adminLogin) throw new Stop("the admin login must be a user name or an e-mail, without spaces or quotes");
-  if (f["run-workflow"] !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.ya?ml$/.test(f["run-workflow"])) throw new Stop("--run-workflow must be a workflow file name (*.yml)");
 
   const bridge = bridgePath();
   const w = where(bridge);
@@ -339,17 +348,18 @@ async function main() {
   // 3. The clone (once): the folder becomes the harness's working copy. The default branch is read on every run — it
   // is the `base` a run may start from, and a re-run may find the folder on a sprint branch.
   const { PIN_SHAPES } = await import(pathToFileURL(join(w.vcInit, "bridge", "allowlist.mjs")).href);
-  if (!PIN_SHAPES?.base) throw new Stop(TOO_OLD, 2);
+  const { LOADTEST_EXCLUDE_MARKER: marker } = await import(pathToFileURL(join(w.vcInit, "skills", "project-init", "lib", "gitignore.mjs")).href);
+  if (!PIN_SHAPES?.base || !marker) throw new Stop(TOO_OLD, 2);
   const branch = defaultBranch(bridge, repo, PIN_SHAPES.base);
   if (!branch) return report("no-harness", { secrets: [code], message: "the repository has no branches: there is no harness to set up yet. Generating a harness for a client is a separate part, not built yet" }, 1);
-  if (!existsSync(join(root, ".git"))) {
-    clone(bridge, repo, branch);
-  } else {
+  if (existsSync(join(root, ".git"))) {
     const origin = spawnSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" }).stdout.trim();
-    if (origin.replace(/\.git$/, "").toLowerCase() !== repo.url.replace(/\.git$/, "").toLowerCase()) {
-      throw new Stop(`this folder is already a git checkout of ${origin || "another repository"}, not ${repo.url} — run /loadtest-init in an empty folder`, 2);
+    // No origin yet is a clone stopped right after `git init`; any other origin is someone else's checkout.
+    if (origin && origin.replace(/\.git$/, "").toLowerCase() !== repo.url.replace(/\.git$/, "").toLowerCase()) {
+      throw new Stop(`this folder is already a git checkout of ${origin}, not ${repo.url} — run /loadtest-init in an empty folder`, 2);
     }
   }
+  if (!existsSync(join(root, ".git")) || unfinishedClone()) clone(bridge, repo, branch, marker);
   if (!existsSync(join(root, MODEL))) return report("no-harness", { secrets: [code], message: `the repository holds no harness yet (no ${MODEL.replace(/\\/g, "/")}). Generating a harness for a client is a separate part, not built yet` }, 1);
   if (repo.host !== "github") return report("stopped", { secrets: [code], error: "Azure Repos: the harness is cloned, but running the load on Azure Pipelines is not built yet" }, 1);
 
@@ -361,7 +371,11 @@ async function main() {
     throw new Stop(`${MODEL} is not valid JSON (${e.message}) — fix it in the harness repository`, 2);
   }
   const found = proposeWorkflows(root);
-  const workflow = f["run-workflow"] ? (found.all.includes(f["run-workflow"]) ? f["run-workflow"] : null) : (found.run.length === 1 ? found.run[0] : null);
+  if (f["run-workflow"] !== undefined) {
+    if (!PIN_SHAPES.workflow.test(f["run-workflow"])) throw new Stop("--run-workflow must be a workflow file name (*.yml)");
+    if (!found.all.includes(f["run-workflow"])) throw new Stop(`--run-workflow ${f["run-workflow"]}: no such file in .github/workflows of the clone (it has: ${found.all.join(", ") || "none"}) — ask the operator again`);
+  }
+  const workflow = f["run-workflow"] || (found.run.length === 1 ? found.run[0] : null);
   if (!workflow) {
     return report("needs-workflow", {
       candidates: found.run.length ? found.run : found.all,

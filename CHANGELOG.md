@@ -27,6 +27,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   F-36: the operator was asked to run `trust` without being shown it).
 - New statuses: `needs-trust`, `needs-secrets`, `needs-workflow`, `no-harness`, `ready`, `incomplete`; `secrets`
   and `setCommands` replace `token` and `replaceSteps`.
+- **A clone stopped half-way is finished by the next run** (a failed fetch no longer leaves the folder reported as
+  "no harness"); `--run-workflow` naming a file the clone does not have is refused with the files it does have.
 - Catalog `0.17.0`: the vc-loadtest description.
 
 ## `/loadtest-init` offers to keep a token the project already holds — `vc-loadtest` `0.2.0` — 2026-12-15
