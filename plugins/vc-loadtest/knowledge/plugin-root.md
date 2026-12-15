@@ -15,6 +15,6 @@ PowerShell:
 $PLUGIN_ROOT = @((claude plugin list --json | ConvertFrom-Json) | Where-Object { $_.id -eq 'vc-loadtest@ai-tools' } | Sort-Object { -not $_.enabled })[0].installPath
 ```
 
-Loaded with `claude --plugin-dir <ai-tools>/plugins/vc-loadtest` (before the plugin is in the catalog), the list
+Loaded from a checkout with `claude --plugin-dir <ai-tools>/plugins/vc-loadtest` (working on the plugin itself), the list
 does not show it: `$pluginRoot` is that folder. If nothing resolves, stop and say the plugin could not be located.
 vc-init's files are reached through `node "$VC_RUN" --where` (`vcInit`), never derived from this path.

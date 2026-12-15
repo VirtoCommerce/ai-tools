@@ -51,7 +51,7 @@ Depends on nothing; installs disabled. [`vc-frontend/README.md`](vc-frontend/REA
 - **No footprint in the fork's manifest.** `visual/setup.mjs` installs Playwright, pixelmatch and pngjs into the fork's `node_modules/.cache/`, never its `package.json`, and the plugin has no `package.json` of its own — keep both true.
 - **The "can make mistakes" warning** is in the README, `plugin.json` and the `marketplace.json` entry; keep all three.
 
-## `vc-loadtest` — load testing (built stage by stage; not in the catalog yet)
+## `vc-loadtest` — load testing (in development: built stage by stage, listed as a preview)
 
 Depends on vc-init ≥ 0.12.0 and vc-secrets; [`vc-loadtest/README.md`](vc-loadtest/README.md) is normative. What bites:
 
