@@ -398,3 +398,18 @@ test("review fixes: branch shapes, a stale declaration, host-governed projects, 
   assert.equal(ignoreFile(dir2), ".git/info/exclude");
   assert.equal(ignoreFile(dir), ".gitignore");
 });
+
+test("the script update's browser lane: one server bound to the pool's own password, kept, dropped with the tasks (vc-loadtest D-060)", () => {
+  const lane = { command: "npx", args: ["-y", "-p", "@playwright/mcp@0.0.77", "node", SHIM, "--playwright", "@playwright/mcp@0.0.77", "--config", "/p/config/mcp-playwright-chrome.config.json"] };
+  const pat = { github: true, ado: false, jira: false };
+  const made = buildDeclarations(null, { pat, shim: SHIM, projectId: "p", passwords: {}, lanes: {}, loadtest: PINS, loadtestLane: lane });
+  const s = made.servers["playwright-chrome.loadtest"];
+  assert.deepEqual(s.env, { LOADTEST_ACCOUNT_PASSWORD: "secret:loadtest-account-password", npm_config_prefer_offline: "literal:true" });
+  assert.deepEqual(s.args.slice(5, 9), ["--playwright", "@playwright/mcp@0.0.77", "--vc-env", "loadtest"]);
+  assert.equal(Object.keys(made.secrets).filter((n) => /account/.test(n)).length, 1, "no second copy of the pool password");
+  // A re-run without the pins keeps it; one without the stand task, or --loadtest none, drops it.
+  assert.deepEqual(buildDeclarations(made, { pat, shim: SHIM, projectId: "p", passwords: {}, lanes: {} }).servers["playwright-chrome.loadtest"], s);
+  assert.equal(buildDeclarations(made, { pat, shim: SHIM, projectId: "p", passwords: {}, lanes: {}, loadtest: null }).servers?.["playwright-chrome.loadtest"], undefined);
+  // Pins passed again without a lane definition (no template): the declared one stays.
+  assert.deepEqual(buildDeclarations(made, { pat, shim: SHIM, projectId: "p", passwords: {}, lanes: {}, loadtest: PINS }).servers["playwright-chrome.loadtest"], s);
+});
