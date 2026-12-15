@@ -34,6 +34,11 @@
   со ссылками (D-055). D-059: до конца этапа 1 пуш и PR — без вопросов.
 - Плагин: начат разбор `run.mjs`, `tools/{dispatch,guard}.mjs`, `lib/{core,branch-rules}.mjs` из save-ветки; кода ещё нет.
   Продолжение: [stage1-continue.md](stage1-continue.md).
+- Продолжение под /goal: плагин 0.4.0 — `/loadtest-run` (`run.mjs` launch/pollOnce/register, `tools/dispatch.mjs`
+  с проверкой «sha = голова ref», `lib/branch-rules.mjs` с `scenarios/`), перенесены `script-check/{har,walk,schema,
+  triage,diff,fix}.mjs` и `lib/decisions.mjs`; новая `script-check/script-files.mjs` — сторона скрипта из файлов
+  (requestMap + getVars, D-046). D-060: линия обхода — vc-init 0.14.0, PR [#794](https://github.com/VirtoCommerce/ai-tools/pull/794)
+  (147/147 тестов моста, гейты, ревью high). Ждёт: слияние #794 и тег `vc-init--v0.14.0` — владелец.
 
 ## 2026-12-15 — этап 0 (init)
 
