@@ -52,6 +52,10 @@ Only on the operator's "Set this one up". The platform's own admin tools create 
    (one server per environment, private to the operator in this folder). Then ask the operator to type `/mcp`, choose
    that server, sign in with an admin account of this environment, and say when done; the tools may appear only in a
    new session in the same folder (intake.md resumes the task there). No admin account: "Ask the team" instead.
+   A sign-in that ends in `invalid_target` ("One of the specified 'resource' parameters is invalid") means the
+   platform does not list its own `/admin/mcp` among the resources it signs in for: its configuration (the
+   environment's `infra/environments.yml` in vc-deploy-dev) lacks `Authorization__Resources__<n>: <url>/admin/mcp`
+   and `MCP__PublicOrigin: <url>`. That is the team's change to the environment: give them that message.
 2. **What the store should be.** When the address is `https://<name>.govirto.com`, the environment's branch
    `<name>` in `VirtoCommerce/vc-deploy-dev` names it: `VirtoCommerce__Stores__DefaultStore` in
    `infra/environments.yml` is the store id, and the storefront host from the same file is its address. Otherwise
