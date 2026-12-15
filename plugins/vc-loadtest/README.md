@@ -13,10 +13,15 @@ stages, one at a time.
 release. Install it in the project folder (it pulls vc-init and vc-secrets with it):
 
 ```bash
+claude plugin marketplace add VirtoCommerce/ai-tools
 claude plugin install vc-loadtest@ai-tools --scope project
 ```
 
-Working on the plugin itself, load it from a checkout instead: `claude --plugin-dir <ai-tools>/plugins/vc-loadtest`.
+Working on the plugin itself, load it from a checkout instead, together with its dependencies:
+
+```bash
+claude --plugin-dir <ai-tools>/plugins/vc-loadtest --plugin-dir <ai-tools>/plugins/vc-init --plugin-dir <ai-tools>/plugins/vc-secrets
+```
 
 Depends on **vc-init ≥ 0.12.0** (the short profile, profile-set, the secret declarations, the `$VC_RUN` bridge) and
 **vc-secrets**. Node ≥ 22, built-ins only — nothing to install.
