@@ -8,6 +8,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## `/loadtest-init` sets up everything the later commands need — `vc-loadtest` `0.3.0` — 2026-12-15
+
+### Changed
+
+- **One `/loadtest-init`, re-run after every operator step, now covers what the later vc-loadtest commands need**:
+  `vc-secrets trust` and the repository token → the harness is **cloned** into the folder (its default branch,
+  through the vc-init bridge; vc-init's ignore lines go to `.git/info/exclude`) → the workflow that runs the load, the
+  default branch (a run starts from it or from a sprint branch), the stand name (`model.json` `environment.name`) and
+  the stand host are read from the clone (the workflow is asked only when the clone does not tell) → vc-init declares vc-loadtest's tasks with them as pins (`--loadtest`,
+  vc-init `0.13.0`, now the minimum) → `trust` again → the stand's `loadtest-admin-password` and
+  `loadtest-account-password` → a readiness check (model.json thresholds; the token's push right, the run workflow
+  active) — reported, never written. No ES export workflow and no ruleset (vc-loadtest D-046). An empty repository or one
+  without a harness stops after the clone (generating a harness is not built yet); Azure Repos too (Azure Pipelines
+  is not built yet).
+- **Every secret goes one way**: stored ⇒ one question, use it or overwrite it; missing ⇒ the `set` command. The
+  command now writes each terminal step as a code block **and** inside the question that waits for it (followup
+  F-36: the operator was asked to run `trust` without being shown it).
+- New statuses: `needs-trust`, `needs-secrets`, `needs-workflow`, `no-harness`, `ready`, `incomplete`; `secrets`
+  and `setCommands` replace `token` and `replaceSteps`.
+- **A clone stopped half-way is finished by the next run** (a failed fetch no longer leaves the folder reported as
+  "no harness"); `--run-workflow` naming a file the clone does not have is refused with the files it does have.
+- Catalog `0.17.0`: the vc-loadtest description.
+
 ## vc-init declares vc-loadtest's tasks and the stand's passwords — `vc-init` `0.13.0` — 2026-12-15
 
 ### Added

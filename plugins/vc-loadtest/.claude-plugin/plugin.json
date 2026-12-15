@@ -1,7 +1,7 @@
 {
   "name": "vc-loadtest",
-  "description": "IN DEVELOPMENT — load testing for Virto Commerce, built stage by stage. First stage: /loadtest-init sets the project up from an empty folder. Three answers (the harness repository URL, the stand URL, the stand's admin login); the code host (GitHub or Azure Repos) is read from the link; vc-init writes a short project profile, so the full /project-init is not needed; the token is stored by the operator in vc-secrets with the command it prints, and a token this project already holds is offered to keep. Depends on vc-init and vc-secrets. Can make mistakes: check what it writes before relying on it.",
-  "version": "0.2.0",
+  "description": "IN DEVELOPMENT — load testing for Virto Commerce, built stage by stage. First stage: /loadtest-init sets the project up from an empty folder. Three answers (the harness repository URL, the stand URL, the stand's admin login); the code host (GitHub or Azure Repos) is read from the link; vc-init writes a short project profile, so the full /project-init is not needed; it clones the harness, takes the run workflow, the default branch, the stand name and host from it, and the operator stores the repository token and the stand's two passwords in vc-secrets with the commands it prints (a stored one is offered to keep); a readiness check ends it. Depends on vc-init and vc-secrets. Can make mistakes: check what it writes before relying on it.",
+  "version": "0.3.0",
   "displayName": "Virto Commerce Load Testing (in development)",
   "author": {
     "name": "Virto Commerce",
@@ -12,7 +12,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "keywords": ["load-test", "k6", "performance", "virtocommerce"],
   "dependencies": [
-    { "name": "vc-init", "version": ">=0.12.0" },
+    { "name": "vc-init", "version": ">=0.13.0" },
     { "name": "vc-secrets", "version": ">=0.4.0" }
   ]
 }
