@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PIN_SHAPES, checkArgv, checkPinnedRef, groupOf, isRelPath, parsePins, runPathValues, toolInGroup } from "./allowlist.mjs";
 import { PINS_ENV, hostRefusal, innerEnv, runPathEscape, taskName } from "./run.mjs";
-import { LOADTEST_EXCLUDE_MARKER, ensureGitignoreEntries } from "../skills/project-init/lib/gitignore.mjs";
+import { LOADTEST_EXCLUDE_MARKER, ensureGitignoreEntries, ignoreFile } from "../skills/project-init/lib/gitignore.mjs";
 import { buildDeclarations, checkLoadtestPins } from "../skills/project-init/write-secrets-decl.mjs";
 
 const RUN = fileURLToPath(new URL("./run.mjs", import.meta.url));
@@ -394,4 +394,7 @@ test("review fixes: branch shapes, a stale declaration, host-governed projects, 
   assert.equal(existsSync(join(dir2, ".gitignore")), false);
   assert.match(readFileSync(join(dir2, ".git", "info", "exclude"), "utf8"), /\n\.env\.local\n$/);
   assert.deepEqual(ensureGitignoreEntries(dir2, [".env.local"], { title: "t", notes: [] }), [], "and counts as present next time");
+  // The log line names the file the entry went to.
+  assert.equal(ignoreFile(dir2), ".git/info/exclude");
+  assert.equal(ignoreFile(dir), ".gitignore");
 });

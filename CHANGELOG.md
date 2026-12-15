@@ -35,7 +35,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 - **A `.gitignore` entry that `/loadtest-init` moved into `.git/info/exclude` counts as present** (`lib/gitignore.mjs`):
   only the lines below the `# vc-loadtest (local, untracked)` marker (`LOADTEST_EXCLUDE_MARKER`) count, so a harness
-  clone is no longer dirtied on every re-run (an entry still missing there is appended below the marker too), while
+  clone is no longer dirtied on every re-run (an entry still missing there is appended below the marker too, and
+  the log line names `.git/info/exclude`, not `.gitignore`), while
   an operator's own exclude line never stands in for the shared `.gitignore` (found for a worktree or a submodule
   too, whose `.git` is a file).
 - **A vc-loadtest task in an older shape is dropped on the next declaration write**, with a line saying to run

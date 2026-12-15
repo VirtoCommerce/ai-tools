@@ -42,7 +42,7 @@ import { join } from "node:path";
 import { resolveOutPath, outputRoot } from "./lib/paths.mjs";
 // Protect BEFORE creating: the store is where the operator types the passwords, and the flow then PAUSES while
 // they do it (review #4 — gen-mcp's .gitignore block used to run only at §7).
-import { ensureProjectIgnores } from "./lib/gitignore.mjs";
+import { ensureProjectIgnores, ignoreFile } from "./lib/gitignore.mjs";
 import { PASSWORD_GUIDE, TOKEN_GUIDE } from "./lib/token-guide.mjs";
 import { ROLES, ROLE_PASSWORD, declaredPasswords, passwordSecret, vcSecretsRoles } from "./lib/passwords.mjs";
 import { STORE_FILE, fileValue, fillAccount, readStore, writeStore } from "./lib/store-accounts.mjs";
@@ -132,7 +132,7 @@ function main() {
     }
     if (set.length) {
       const ignored = ensureProjectIgnores(root);
-      if (ignored.length) console.log(`[scaffold-secrets] .gitignore += ${ignored.join(", ")}`);
+      if (ignored.length) console.log(`[scaffold-secrets] ${ignoreFile(root)} += ${ignored.join(", ")}`);
       try { writeStore(root, store); } catch (e) { fail(e.message); }
     }
     // What is still empty for this env — the operator's to-do, by name.

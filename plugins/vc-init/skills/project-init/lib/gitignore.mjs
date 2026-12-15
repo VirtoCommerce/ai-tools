@@ -140,6 +140,20 @@ function gitExcludePath(root) {
 }
 
 /**
+ * Where ensureGitignoreEntries puts a missing entry for this root, for the log line that reports it:
+ * `.git/info/exclude` in a vc-loadtest clone (the marker is there), `.gitignore` everywhere else. Never throws.
+ */
+export function ignoreFile(root) {
+  try {
+    const exclude = gitExcludePath(root);
+    const text = exclude && existsSync(exclude) ? readFileSync(exclude, "utf-8") : "";
+    return text.split(/\r?\n/).some((l) => l.trim() === LOADTEST_EXCLUDE_MARKER) ? ".git/info/exclude" : ".gitignore";
+  } catch {
+    return ".gitignore";
+  }
+}
+
+/**
  * Append the ignore entries a destination implies, if missing. Idempotent, and it only ever
  * APPENDS a marked block — an existing .gitignore is never rewritten or reordered, and a project
  * with no .gitignore at all gets one. `title`/`notes` label the block so separate calls (secrets,

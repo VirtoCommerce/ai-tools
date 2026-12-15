@@ -78,7 +78,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { authAxes, readProjectProfile } from "../../scripts/lib/project-profile.mjs";
 import { defaultShimPath } from "../../scripts/install-bridge.mjs";
-import { ensureProjectIgnores } from "./lib/gitignore.mjs";
+import { ensureProjectIgnores, ignoreFile } from "./lib/gitignore.mjs";
 import { outputRoot } from "./lib/paths.mjs";
 import { GITHUB_MCP_DECL } from "./lib/github-mcp.mjs";
 import { standDownIfHostGoverned } from "./lib/governance.mjs";
@@ -448,7 +448,7 @@ export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DE
   const trustNeeded = changed && launchables(existing) !== launchables(next);
   if (changed) {
     const added = ensureProjectIgnores(root);
-    if (added.length) console.error(`[write-secrets-decl] .gitignore += ${added.join(", ")}`);
+    if (added.length) console.error(`[write-secrets-decl] ${ignoreFile(root)} += ${added.join(", ")}`);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, text);
   }
