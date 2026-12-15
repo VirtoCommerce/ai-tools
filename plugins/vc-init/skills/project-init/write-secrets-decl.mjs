@@ -458,6 +458,7 @@ export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DE
   // vc-loadtest's lane is built from the template's chrome lane, with the project's own lane config when it has one
   // (vc-loadtest writes config/mcp-playwright-chrome.config.json with recordHar before it calls this).
   const loadtestLane = loadtest ? laneCommands({ servers: templateServers || readTemplateServers(), root, shim })[LOADTEST_LANE.lane] : undefined;
+  if (loadtest && !loadtestLane) console.error(`[write-secrets-decl] vc-loadtest: the .mcp.json template has no playwright-${LOADTEST_LANE.lane} lane — ${LOADTEST_LANE.server} is not (re)built, and the script update will find no browser lane`);
   const next = buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses, loadtest, loadtestGolden, loadtestLane });
   if (loadtest && !pat.github) console.error("[write-secrets-decl] vc-loadtest: no vc-init-loadtest-dispatch task — the github axis is not a PAT, and loadtest-dispatch has no session route (its pins go with it: re-run /loadtest-init after switching back to a PAT)");
   // No word when Jira is not a PAT: publishing is set up later, by /loadtest-report, and a line here on every
