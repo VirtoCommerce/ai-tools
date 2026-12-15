@@ -1,5 +1,5 @@
 ---
-description: "Set up vc-loadtest in this project folder (an empty one is fine) so every later vc-loadtest command finds what it needs — three answers: the harness repository URL, the stand URL, the stand's admin login. The code host is read from the link; the harness is cloned into the folder; the workflows, the stand name and host come from the clone; the repository token and the stand's two passwords are stored by the operator in vc-secrets with the commands it prints; ends with a readiness check."
+description: "Set up vc-loadtest in this project folder (an empty one is fine) so every later vc-loadtest command finds what it needs — three answers: the harness repository URL, the stand URL, the stand's admin login. The code host is read from the link; the harness is cloned into the folder; the run workflow, the default branch, the stand name and host come from the clone; the repository token and the stand's two passwords are stored by the operator in vc-secrets with the commands it prints; ends with a readiness check."
 disable-model-invocation: true
 ---
 
@@ -34,7 +34,7 @@ node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stan
 ```
 
 Each run goes as far as it can and stops at the first step that needs the operator; run it again, with the same
-three values (and the workflow flags once given), after each one. The first time, show in one short table the code
+three values (and `--run-workflow` once given), after each one. The first time, show in one short table the code
 host it read from the link, the repository and the stand.
 
 **Terminal steps — the rule for every status that has `operatorSteps`.** Write the commands **exactly, as one code
@@ -52,12 +52,12 @@ as a terminal step (the rule above), then init again. A secret already answered 
 
 | `status` | What to do |
 |---|---|
-| `needs-trust` | the terminal step `vc-secrets trust` (a new folder, or new tasks and pins after the clone — show `pins` when present: the repository, the two workflows, the stand host) |
+| `needs-trust` | the terminal step `vc-secrets trust` (a new folder, or new tasks and pins after the clone — show `pins` when present: the repository, the run workflow, the default branch, the stand host) |
 | `needs-secrets` | the terminal steps in `operatorSteps` (`set` for each missing secret; `trust` first when it is listed) |
-| `needs-workflows` | the clone does not tell which workflow runs the load (`run`) and which exports the results (`export-es`): one AskUserQuestion, one question per role in `roles`, options from `candidates`; then init again with `--run-workflow <file>` / `--export-workflow <file>` |
+| `needs-workflow` | the clone does not tell which workflow runs the load: one AskUserQuestion, options from `candidates`; then init again with `--run-workflow <file>` |
 | `no-harness` (exit 1) | relay `message`: the repository holds no harness yet; generating one is not built yet. Stop |
 | `ready` | the readiness table: `ok`, the secrets (stored, never their values), `pins`, `standName`; then `restart` |
-| `incomplete` | the same table, then `problems` — what the later commands still miss; init writes none of it (a person changes the harness or the repository settings) — then `restart` |
+| `incomplete` | the same table, then `problems` — what a run still misses; init writes none of it (a person changes the harness or the repository settings) — then `restart` |
 | `stopped` | exit 3: `error` names the refused answer — ask only that question again and re-run. Exit 1 or 2: relay `error` and stop (Azure Repos is cloned but not runnable yet; a plugin too old — vc-init < 0.13.0, vc-secrets < 0.4.0; an unreadable profile or trust file; access recorded as a session login; a failed write) |
 
 When a secret's `stored` is `"unknown"` with a `why`, show `why` in one line — vc-secrets' own reason.

@@ -47,17 +47,16 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
    empty repository, or one without `K6_Platform/load-tests/model.json`, stops here — generating a harness for a
    client is not built yet. Azure Repos is cloned and then stops — running the load on Azure Pipelines is not built
    yet.
-5. **From the clone**: the workflow that runs the load (`run`) and the one that exports the results (`export-es`),
-   found by their content in `.github/workflows` (asked only when that is not one file each); the stand name
-   (`model.json` `environment.name`); the stand host. vc-init declares vc-loadtest's tasks with these as **pins**
-   (`write-secrets-decl --loadtest`): with the repository token the dispatch task may start only those two workflows in
-   that repository, and with the stand's passwords the stand task may sign in only to that host. `vc-secrets trust`
+5. **From the clone**: the workflow that runs the load, found by its content in `.github/workflows` (asked only when
+   that is not one file); the repository's default branch; the stand name (`model.json` `environment.name`); the stand
+   host. vc-init declares vc-loadtest's tasks with these as **pins** (`write-secrets-decl --loadtest`): with the
+   repository token the dispatch task may start only that workflow in that repository, from the default branch or a
+   sprint branch `loadtest/sprint-<NN-NN>`, and with the stand's passwords the stand task may sign in only to that host. `vc-secrets trust`
    again shows and approves them.
 6. **The stand's passwords**: `loadtest-admin-password` (the admin above) and `loadtest-account-password` (the load
    accounts in `model.json`, which the script check also walks with).
-7. **The check** — what the later commands still miss, reported, never written: `model.json` thresholds for the
-   sprint, `cleanup.allow`, `stand.stockFloor`; on GitHub the token's push right, the two workflows active, the
-   ruleset on `main`. Then: restart Claude Code once.
+7. **The check** — what a run still misses, reported, never written: `model.json` thresholds for the sprint; on
+   GitHub the token's push right and the run workflow active. Then: restart Claude Code once.
 
 Every secret goes the same way: `vc-secrets has` says whether the project holds it (from the store, never the value,
 and only in a folder trusted for the project); a stored one gets one question, «Use it or overwrite it?»; a missing one
@@ -67,8 +66,8 @@ The stand URL is `https://<host>` (a DNS name, no port, no path) or `http://loca
 stand. An existing profile whose access to that code host is a session login (gh-cli / az-login) stops init: change
 it to a PAT with `/project-init` first. A GitHub MCP server the project already declares is kept as it is.
 
-Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login [--run-workflow --export-workflow]`), run again after
-every operator step. One JSON report: `status` `needs-trust` | `needs-secrets` | `needs-workflows` | `no-harness` |
+Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login [--run-workflow]`), run again after
+every operator step. One JSON report: `status` `needs-trust` | `needs-secrets` | `needs-workflow` | `no-harness` |
 `ready` | `incomplete` | `stopped`; `secrets` (name, purpose, stored, and vc-secrets' reason for "unknown");
 `setCommands`; `operatorSteps`; with `ready` / `incomplete` also `pins`, `standName`, `ok`, `problems`. Exit 1 = stopped
 on what the repository holds; 2 = cannot go on — a plugin missing or too old (vc-init < 0.13.0, vc-secrets < 0.4.0,

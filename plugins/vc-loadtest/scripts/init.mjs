@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // scripts/init.mjs — /loadtest-init, the technical part. Run from the project folder (an empty one is fine).
 //
-//   node init.mjs --repo-url <url> --stand-url <url> --admin-login <login> [--run-workflow <f.yml> --export-workflow <f.yml>]
+//   node init.mjs --repo-url <url> --stand-url <url> --admin-login <login> [--run-workflow <f.yml>]
 //
 // One command, re-run after every operator step: each run goes as far as it can and stops at the first step that
 // needs the operator, so a re-run picks up where the last one stopped. No password or token passes through here —
@@ -14,9 +14,10 @@
 //   3. the clone: the harness repository's default branch into this folder through the bridge (git-gh / git-ado);
 //      an empty repository or one without a harness stops here (generating a harness is not built yet), and so does
 //      Azure Repos (running the load on Azure Pipelines is not built yet);
-//   4. from the clone: the two workflows (run, export-es — asked only when the clone does not tell), the stand name
-//      (model.json environment.name), the stand host; vc-init declares vc-loadtest's tasks with those pins
-//      (write-secrets-decl --loadtest, vc-init ≥ 0.13.0) → trust again (needs-trust);
+//   4. from the clone: the workflow that runs the load (asked only when the clone does not tell), the default branch
+//      (runs start from it or from a sprint branch), the stand name (model.json environment.name), the stand host;
+//      vc-init declares vc-loadtest's tasks with those pins (write-secrets-decl --loadtest, vc-init ≥ 0.13.0) → trust
+//      again (needs-trust);
 //   5. the stand's passwords (loadtest-admin-password, loadtest-account-password) (needs-secrets);
 //   6. the check: what is still missing for the later commands — reported, never written (ready / incomplete).
 //
@@ -179,30 +180,33 @@ export function standPin(origin) {
   return (u.hostname === "localhost" || u.hostname === "127.0.0.1") ? `${u.hostname}:${u.port}` : u.hostname.toLowerCase();
 }
 
-/** The run workflow (inputs profile + runId, run-name "loadtest …") and the ES export one (run-name "es-export …"). */
+/** The workflow that runs the load: inputs profile + runId, run-name "loadtest …". */
 export function proposeWorkflows(dir) {
   const wf = join(dir, ".github", "workflows");
   const files = existsSync(wf) ? readdirSync(wf).filter((f) => /\.ya?ml$/.test(f)).sort() : [];
   const text = (f) => readFileSync(join(wf, f), "utf8");
   return {
     run: files.filter((f) => /^\s+profile:/m.test(text(f)) && /^\s+runId:/m.test(text(f)) && /run-name:\s*loadtest /.test(text(f))),
-    "export-es": files.filter((f) => /run-name:\s*es-export /.test(text(f))),
     all: files,
   };
+}
+
+/** The repository's default branch, read through the bridge (the token stays there); null for one with no branch. */
+function defaultBranch(bridge, repo) {
+  const tool = repo.host === "azure-repos" ? "git-ado" : "git-gh";
+  const ls = vcRun(bridge, [tool, "ls-remote", "--symref", repo.url, "HEAD"]);
+  if (ls.code !== 0) throw new Stop(`cannot read ${repo.url} through the bridge (${tool}): ${ls.text} — check the token's access to the repository`, 2);
+  return /^ref:\s+refs\/heads\/(\S+)\s+HEAD/m.exec(ls.stdout)?.[1] || null;
 }
 
 /**
  * Bring the harness repository into this folder through the bridge (the token stays in the bridge). The folder already
  * holds .claude/ and project-profile.json, so it is `git init` + fetch + checkout of the default branch, not `git
  * clone`; the ignore lines vc-init put in a local .gitignore move to .git/info/exclude (vc-init ≥ 0.13.0 reads them
- * there), so no tracked file of the harness is changed. Returns the branch, or null for a repository with none.
+ * there), so no tracked file of the harness is changed. `branch` is the default branch (defaultBranch).
  */
-function clone(bridge, repo) {
+function clone(bridge, repo, branch) {
   const tool = repo.host === "azure-repos" ? "git-ado" : "git-gh";
-  const ls = vcRun(bridge, [tool, "ls-remote", "--symref", repo.url, "HEAD"]);
-  if (ls.code !== 0) throw new Stop(`cannot read ${repo.url} through the bridge (${tool}): ${ls.text} — check the token's access to the repository`, 2);
-  const branch = /^ref:\s+refs\/heads\/(\S+)\s+HEAD/m.exec(ls.stdout)?.[1] || null;
-  if (!branch) return null;
   git(["init", "-q"]);
   const ignore = join(root, ".gitignore");
   const lines = existsSync(ignore) ? readFileSync(ignore, "utf8") : "";
@@ -223,8 +227,11 @@ function secretStates(shim, list) {
   return list.map(({ name, purpose }) => ({ name, purpose, ...tokenStored(shim, name) }));
 }
 
-/** What the later commands still miss in model.json and on GitHub: reported, never written. */
-function check(bridge, repo, model, workflows) {
+/**
+ * What a run still misses in model.json and on GitHub: reported, never written. The stand's own settings
+ * (cleanup.allow, stockFloor) are checked by the stand-preparation stage when it ships, not here.
+ */
+function check(bridge, repo, model, workflow) {
   const ok = [];
   const problems = [];
   const sprint = model.sprint;
@@ -232,26 +239,13 @@ function check(bridge, repo, model, workflows) {
   if (!sprint) problems.push("model.json has no `sprint` — the harness names the current sprint there");
   else if (!th || JSON.stringify(th).includes("null")) problems.push(`model.json thresholds for ${sprint} are not derived yet — sprint runs refuse to start until a person derives and approves them`);
   else ok.push(`model.json: thresholds for ${sprint}`);
-  if (!model.cleanup?.allow) problems.push("model.json cleanup.allow is not written — every order cleanup will be asked in chat; a person writes it");
-  if (model.stand?.stockFloor === undefined) problems.push("model.json stand.stockFloor is not set — /loadtest-data stops with STOCK_FLOOR_NOT_SET until a person sets it");
   if (repo.host !== "github") return { ok, problems };
   const perm = vcRun(bridge, ["gh", "api", `repos/${repo.name}`, "--jq", ".permissions.push"]);
   if (perm.code === 0 && perm.stdout.trim() === "true") ok.push(`the GitHub token can push to ${repo.name} (the sprint branches)`);
   else problems.push(`the GitHub token cannot push to ${repo.name}${perm.code !== 0 ? ` (${perm.text})` : ""} — the sprint cycle pushes loadtest/sprint-NN-NN`);
-  for (const [role, file] of Object.entries(workflows)) {
-    const st = vcRun(bridge, ["gh", "api", `repos/${repo.name}/actions/workflows/${file}`, "--jq", ".state"]);
-    if (st.code === 0 && st.stdout.trim() === "active") ok.push(`workflow ${file} (${role}) is active on GitHub`);
-    else problems.push(`workflow ${file} (${role}) is not readable or not active on GitHub${st.code !== 0 ? ` (${st.text})` : ` (${st.stdout.trim()})`} — the token needs Actions access`);
-  }
-  const rules = vcRun(bridge, ["gh", "api", `repos/${repo.name}/rules/branches/main`]);
-  let types = [];
-  try {
-    types = rules.code === 0 ? JSON.parse(rules.stdout || "[]").map((r) => r.type) : [];
-  } catch {
-    types = [];
-  }
-  if (types.includes("pull_request") && types.includes("non_fast_forward")) ok.push("main changes only through a pull request, no force-push");
-  else problems.push("main has no ruleset yet (pull request required, no force-push) — a person imports .github/rulesets/main.json");
+  const st = vcRun(bridge, ["gh", "api", `repos/${repo.name}/actions/workflows/${workflow}`, "--jq", ".state"]);
+  if (st.code === 0 && st.stdout.trim() === "active") ok.push(`workflow ${workflow} (runs the load) is active on GitHub`);
+  else problems.push(`workflow ${workflow} (runs the load) is not readable or not active on GitHub${st.code !== 0 ? ` (${st.text})` : ` (${st.stdout.trim()})`} — the token needs Actions access`);
   return { ok, problems };
 }
 
@@ -262,9 +256,7 @@ function main() {
   if (!stand) throw new Stop("the stand URL must be https://<host> (a DNS name, no port, no path), or http://localhost:<port> for a local copy of a stand");
   const adminLogin = validLogin(f["admin-login"]);
   if (!adminLogin) throw new Stop("the admin login must be a user name or an e-mail, without spaces or quotes");
-  for (const k of ["run-workflow", "export-workflow"]) {
-    if (f[k] !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.ya?ml$/.test(f[k])) throw new Stop(`--${k} must be a workflow file name (*.yml)`);
-  }
+  if (f["run-workflow"] !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.ya?ml$/.test(f["run-workflow"])) throw new Stop("--run-workflow must be a workflow file name (*.yml)");
 
   const bridge = bridgePath();
   const w = where(bridge);
@@ -338,10 +330,12 @@ function main() {
   if (unreadable(code)) throw new Stop(`vc-secrets could not say whether ${code.name} is stored: ${code.why || "no answer"}`, 2);
   if (code.stored !== true) return needs([code], [...(declared.trustNeeded ? [trustStep] : []), setCommand(code.name)]);
 
-  // 3. The clone (once): the folder becomes the harness's working copy.
+  // 3. The clone (once): the folder becomes the harness's working copy. The default branch is read on every run — it
+  // is the `base` a run may start from, and a re-run may find the folder on a sprint branch.
+  const branch = defaultBranch(bridge, repo);
+  if (!branch) return report("no-harness", { secrets: [code], message: "the repository has no branches: there is no harness to set up yet. Generating a harness for a client is a separate part, not built yet" }, 1);
   if (!existsSync(join(root, ".git"))) {
-    const branch = clone(bridge, repo);
-    if (!branch) return report("no-harness", { secrets: [code], message: "the repository has no branches: there is no harness to set up yet. Generating a harness for a client is a separate part, not built yet" }, 1);
+    clone(bridge, repo, branch);
   } else {
     const origin = spawnSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" }).stdout.trim();
     if (origin.replace(/\.git$/, "").toLowerCase() !== repo.url.replace(/\.git$/, "").toLowerCase()) {
@@ -351,7 +345,7 @@ function main() {
   if (!existsSync(join(root, MODEL))) return report("no-harness", { secrets: [code], message: `the repository holds no harness yet (no ${MODEL.replace(/\\/g, "/")}). Generating a harness for a client is a separate part, not built yet` }, 1);
   if (repo.host !== "github") return report("stopped", { secrets: [code], error: "Azure Repos: the harness is cloned, but running the load on Azure Pipelines is not built yet" }, 1);
 
-  // 4. From the clone: the two workflows, the stand name, the host → vc-loadtest's tasks with their pins.
+  // 4. From the clone: the run workflow, the default branch, the stand name, the host → vc-loadtest's tasks with their pins.
   let model;
   try {
     model = JSON.parse(readFileSync(join(root, MODEL), "utf8"));
@@ -359,20 +353,18 @@ function main() {
     throw new Stop(`${MODEL} is not valid JSON (${e.message}) — fix it in the harness repository`, 2);
   }
   const found = proposeWorkflows(root);
-  const pick = (role, flag) => (f[flag] ? (found.all.includes(f[flag]) ? f[flag] : null) : (found[role].length === 1 ? found[role][0] : null));
-  const workflows = { run: pick("run", "run-workflow"), "export-es": pick("export-es", "export-workflow") };
-  const missingWf = Object.entries(workflows).filter(([, v]) => !v).map(([k]) => k);
-  if (missingWf.length) {
-    return report("needs-workflows", {
-      roles: missingWf,
-      candidates: Object.fromEntries(missingWf.map((r) => [r, found[r].length ? found[r] : found.all])),
-      message: "the clone does not tell which workflow file runs the load (run) and which exports the results (export-es) — ask the operator, then re-run with --run-workflow / --export-workflow",
+  const workflow = f["run-workflow"] ? (found.all.includes(f["run-workflow"]) ? f["run-workflow"] : null) : (found.run.length === 1 ? found.run[0] : null);
+  if (!workflow) {
+    return report("needs-workflow", {
+      candidates: found.run.length ? found.run : found.all,
+      message: "the clone does not tell which workflow file runs the load — ask the operator, then re-run with --run-workflow <file>",
     }, 3);
   }
   const standName = typeof model.environment?.name === "string" && model.environment.name ? model.environment.name : null;
   if (standName) setBlock({ stand: { name: standName } });
-  declared = declare(["--loadtest", JSON.stringify({ repo: repo.name, workflows, host: standPin(stand) })]);
-  if (declared.trustNeeded) return needs([code], [trustStep], { pins: { repo: repo.name, workflows, host: standPin(stand) } });
+  const pins = { repo: repo.name, workflow, base: branch, host: standPin(stand) };
+  declared = declare(["--loadtest", JSON.stringify(pins)]);
+  if (declared.trustNeeded) return needs([code], [trustStep], { pins });
 
   // 5. The stand's passwords.
   const passwords = secretStates(shim, STAND_SECRETS);
@@ -383,12 +375,12 @@ function main() {
   if (missing.length) return needs([code, ...passwords], missing.map((s) => setCommand(s.name)));
 
   // 6. The check.
-  const { ok, problems } = check(bridge, repo, model, workflows);
+  const { ok, problems } = check(bridge, repo, model, workflow);
   const secrets = [code, ...passwords].map(({ name, purpose, stored }) => ({ name, purpose, stored }));
   return report(problems.length ? "incomplete" : "ready", {
     secrets,
     setCommands: Object.fromEntries(secrets.map((s) => [s.name, setCommand(s.name)])),
-    pins: { repo: repo.name, workflows, host: standPin(stand) },
+    pins,
     standName,
     operatorSteps: [],
     ok,
