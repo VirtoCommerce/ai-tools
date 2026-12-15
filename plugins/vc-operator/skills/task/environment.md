@@ -41,6 +41,14 @@ Asked once per task: a later part of a task in parts reuses the first part's cho
 
 Switching backends mid-task: repeat the steps above and restart the dev server.
 
+Any environment whose storefront lists no products while its catalog has them, where the Search index screen
+answers "Indexation is already in progress" and the platform's log (`search_errors` in its admin tools) says "the
+'IndexationJob' lock is held by another run": the environments share one Redis, and a platform whose
+`infra/environments.yml` `config` has no `DistributedLock__KeyPrefix` takes the same lock as every other one without
+it. A restart does not help. The fix is `DistributedLock__KeyPrefix: <environment's branch name>` in that `config`,
+by pull request ([new-environment.md](new-environment.md), "Configuration changes"); after the redeploy a person
+builds the index again.
+
 ## Certificates (before the worktree's first `yarn dev` or unit-test run)
 
 The dev server serves https with a certificate authority kept in the folder's own `.certificates/`, and on every

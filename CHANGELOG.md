@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Indexing blocked by a shared lock — `vc-operator` `0.1.18` — 2026-12-15
+
+### Changed
+- **Any environment, not only a new one:** a storefront without products whose indexing reports "already in progress" is the shared Redis lock; the fix is `DistributedLock__KeyPrefix` in the environment's configuration by pull request, not a restart.
+
 ## New-environment setup in its own file — `vc-operator` `0.1.17` — 2026-12-15
 
 ### Changed
