@@ -208,23 +208,37 @@ async function cmdHas(name, cfg, { trustState = null, run = runTool, write = (s)
             ? `"${name}" is an oauth entry, not a secret -- \`vc-secrets doctor\` reports its sign-in`
             : `unknown secret "${name}" -- declare it in ${CONFIG_NAME} first`, 2);
     }
-    const answer = (present) => ({ result: { name, scope: decl.scope, present },
+    // `reason` only with "unknown", and from a closed set, so a caller branches on it instead of parsing stderr:
+    // "untrusted" (this checkout is not trusted for the repository's namespace -- `vc-secrets trust` is the remedy),
+    // "trust-unreadable", "keyvault", "store" (the keystore did not answer).
+    const answer = (present, reason) => ({ result: { name, scope: decl.scope, present, ...(reason ? { reason } : {}) },
         exitCode: present === true ? 0 : (present === false ? 1 : 2) });
     if (decl.backend !== "local") {
         write(`vc-secrets: secret "${name}" is backend "${decl.backend}" -- not checked; \`vc-secrets doctor\` reads it\n`);
 
-        return answer("unknown");
+        return answer("unknown", "keyvault");
+    }
+    // The trust file is read here only to tell "cannot be read" from "not trusted"; a person's own declaration
+    // never reaches it. Unreadable counts as not trusted, as for a launch and for `unlock`.
+    let state = trustState;
+    if (state === null && isNamespaceDecl("secret", decl)) {
+        try {
+            state = readTrustState(process.env);
+        } catch (e) {
+            write(`vc-secrets: not checked -- ${e?.message ?? "the trust file could not be read"}\n`);
+
+            return answer("unknown", "trust-unreadable");
+        }
     }
     // The very gate `set` stands behind, called rather than restated, so the two cannot drift apart: what it
-    // refuses -- a checkout not trusted for the repository's namespace, a trust file that cannot be read (which
-    // counts as not trusted, as for a launch and for `unlock`) -- is "unknown" here, and the keystore is not asked.
-    // A person's own declaration never reaches the trust file.
+    // refuses -- a checkout not trusted for the repository's namespace -- is "unknown" here, and the keystore is
+    // not asked.
     try {
-        requireNamespaceTrust(cfg, "secret", name, trustState);
+        requireNamespaceTrust(cfg, "secret", name, state);
     } catch (e) {
-        write(`vc-secrets: not checked -- ${e?.message ?? "the trust file could not be read"}\n`);
+        write(`vc-secrets: not checked -- ${e?.message ?? "this checkout is not trusted"}\n`);
 
-        return answer("unknown");
+        return answer("unknown", "untrusted");
     }
     // Outside the try below: a misconfigured backend (VC_SECRETS_LOCAL_BACKEND) is a refusal -- exit 2, no JSON
     // line -- as it is for `set`, not a store that failed to answer.
@@ -237,7 +251,7 @@ async function cmdHas(name, cfg, { trustState = null, run = runTool, write = (s)
         // file that exists but cannot be examined (gpgEntryPresent).
         write(failureLine(e));
 
-        return answer("unknown");
+        return answer("unknown", "store");
     }
 }
 

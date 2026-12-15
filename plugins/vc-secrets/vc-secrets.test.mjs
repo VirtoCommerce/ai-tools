@@ -3407,7 +3407,7 @@ test("has: a user-scope secret is 1 while not stored and 0 once its file exists,
     const h = hasHarness({ user: { secrets: { mine: { backend: "local" } } } });
     const absent = h.has("mine");
     assert.equal(absent.status, 1, absent.stderr);
-    assert.deepEqual(absent.json, { name: "mine", scope: "user", present: false });
+    assert.deepEqual(absent.json, { name: "mine", scope: "user", present: false }, "no reason beside a decided answer");
     assert.equal(absent.stdout.split("\n").length, 2, "exactly one line");
 
     h.store("vc-secrets:user:mine");
@@ -3422,7 +3422,7 @@ test("has: a repository's secret is answered only in a checkout trusted for its 
     h.store("vc-secrets:proj-x:pat");
     const untrusted = h.has("pat");
     assert.equal(untrusted.status, 2, untrusted.stderr);
-    assert.deepEqual(untrusted.json, { name: "pat", scope: "project", present: "unknown" },
+    assert.deepEqual(untrusted.json, { name: "pat", scope: "project", present: "unknown", reason: "untrusted" },
         "the entry exists, and an untrusted checkout must not learn that");
     assert.match(untrusted.stderr, /not checked -- secret "pat" is stored in namespace "proj-x", which this repository declares, and this checkout is not trusted/);
 
@@ -3445,13 +3445,14 @@ test("has: an unreadable trust file is 'unknown', never 'absent'", POSIX_STUB_ON
     const r = h.has("pat");
     assert.equal(r.status, 2, r.stderr);
     assert.equal(r.json.present, "unknown");
+    assert.equal(r.json.reason, "trust-unreadable", "told apart from 'not trusted': trust cannot fix it");
 });
 
 test("has: a Key Vault secret is 'unknown' and az is not run", POSIX_STUB_ONLY, () => {
     const h = hasHarness({ user: { secrets: { kv: KV_PAT } } });
     const r = h.has("kv");
     assert.equal(r.status, 2, r.stderr);
-    assert.deepEqual(r.json, { name: "kv", scope: "user", present: "unknown" });
+    assert.deepEqual(r.json, { name: "kv", scope: "user", present: "unknown", reason: "keyvault" });
     assert.match(r.stderr, /backend "keyvault" -- not checked/);
     assert.equal(h.called("az"), false);
 });

@@ -439,11 +439,11 @@ test("has: only the backend's own 'not found' is absence; any other failure of t
     await assert.rejects(() => m.entryPresent("wcm", key, { env: {}, run: failing(1) }), /exited 1/);
 
     const cfg = userSecretCfg();
-    for (const [run, present, exitCode] of [[failing(51), "unknown", 2], [failing(44), false, 1], [async () => "", true, 0]]) {
+    for (const [run, present, exitCode, reason] of [[failing(51), "unknown", 2, "store"], [failing(44), false, 1], [async () => "", true, 0]]) {
         const err = [];
         const outcome = await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" },
             () => m.cmdHas("tok", cfg, { run, write: (s) => err.push(s) }));
-        assert.deepEqual(outcome, { result: { name: "tok", scope: "user", present }, exitCode });
+        assert.deepEqual(outcome, { result: { name: "tok", scope: "user", present, ...(reason ? { reason } : {}) }, exitCode });
         assert.equal(err.length, present === "unknown" ? 1 : 0, err.join(""));
     }
 });
@@ -455,7 +455,7 @@ test("has: in an untrusted checkout the repository's secret is 'unknown' before 
     const err = [];
     const refused = await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" },
         () => m.cmdHas("pat", cfg, { trustState: NO_TRUST, run, write: (s) => err.push(s) }));
-    assert.deepEqual(refused, { result: { name: "pat", scope: "project", present: "unknown" }, exitCode: 2 });
+    assert.deepEqual(refused, { result: { name: "pat", scope: "project", present: "unknown", reason: "untrusted" }, exitCode: 2 });
     assert.deepEqual(asked, [], "no keystore call for a namespace this checkout has not earned");
     assert.match(err.join(""), /this checkout is not trusted -- /);
 
@@ -473,7 +473,7 @@ test("has: on gpg an entry file that cannot be examined is 'unknown', never 'abs
         denyFs(t, "statSync", m.keyToPath("vc-secrets:user:tok", process.env));
         const err = [];
         const outcome = await m.cmdHas("tok", cfg, { write: (s) => err.push(s) });
-        assert.deepEqual(outcome, { result: { name: "tok", scope: "user", present: "unknown" }, exitCode: 2 });
+        assert.deepEqual(outcome, { result: { name: "tok", scope: "user", present: "unknown", reason: "store" }, exitCode: 2 });
         assert.match(err.join(""), /could not be examined \(EACCES\)/);
     });
 });
