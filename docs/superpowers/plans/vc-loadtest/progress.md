@@ -39,6 +39,11 @@
   triage,diff,fix}.mjs` и `lib/decisions.mjs`; новая `script-check/script-files.mjs` — сторона скрипта из файлов
   (requestMap + getVars, D-046). D-060: линия обхода — vc-init 0.14.0, PR [#794](https://github.com/VirtoCommerce/ai-tools/pull/794)
   (147/147 тестов моста, гейты, ревью high). Ждёт: слияние #794 и тег `vc-init--v0.14.0` — владелец.
+- vc-loadtest 0.4.0 — PR [#795](https://github.com/VirtoCommerce/ai-tools/pull/795): `/loadtest-script` (обход → триаж по файлам
+  → fix с проверкой диффа → CI-смоук ≤ 3 → `decisions.json` → HTML «до / после»), `/loadtest-run`, `/loadtest`, линия
+  обхода в `/loadtest-init` + install-deps. Офлайн-кейсы 35/35, песочница триажа, гейты зелёные, ревью high: 1 важная +
+  3 мелких, 3 исправлены. Живой проверки нет — приёмка владельцем: [stage1-acceptance.md](stage1-acceptance.md).
+  F-47: локальный смоук (D-056) не сделан — только CI.
 
 ## 2026-12-15 — этап 0 (init)
 
