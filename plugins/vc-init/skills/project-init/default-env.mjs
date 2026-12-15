@@ -37,7 +37,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { outputRoot } from "./lib/paths.mjs";
-import { ensureSelectorIgnore } from "./lib/gitignore.mjs";
+import { ensureSelectorIgnore, ignoreFile } from "./lib/gitignore.mjs";
 import { emitObservations } from "./lib/diag-obs.mjs";
 import { hostInstallPath, isHostGoverned } from "./lib/governance.mjs";
 import { hostState } from "./lib/host-adapter.mjs";
@@ -86,7 +86,7 @@ async function main() {
   }
 
   const ignored = ensureSelectorIgnore(root);
-  const gitLines = ignored.length ? [`.gitignore += ${ignored.join(", ")}`] : [];
+  const gitLines = ignored.length ? [`${ignoreFile(root)} += ${ignored.join(", ")}`] : [];
   // The question: the project's envs (the same list --choose accepts), the recommended one first. The skill
   // asks instead of relaying the stand-alone "create the file by hand" line.
   const ask = (error, extra = {}) => {
