@@ -406,3 +406,62 @@ test("set: a repository's secret is asked for and written only in a checkout tru
     assert.equal(trusted.seen.specs.length, 1);
     assert.match(trusted.seen.commands[0], /-s "vc-secrets:proj-x:pat" -w "a-value"\n$/);
 });
+
+// --- has: the presence question never carries the value ---------------------------------------------
+test("has: the keychain and Credential Manager queries ask for presence and can print no value", () => {
+    const key = "vc-secrets:proj-x:pat";
+    const keychain = m.buildLocalPresence("keychain", key, { USER: "u" });
+    assert.equal(keychain.cmd, "security");
+    assert.deepEqual(keychain.args, ["find-generic-password", "-a", "u", "-s", key]);
+    assert.ok(!keychain.args.includes("-w") && !keychain.args.includes("-g"), "-w and -g are the flags that print the password");
+    assert.equal(keychain.captureStdout, true, "the attributes it prints must not reach the JSON line");
+
+    const wcm = m.buildLocalPresence("wcm", key, {});
+    assert.equal(wcm.extraEnv.VC_SECRETS_NAME, key);
+    assert.doesNotMatch(m.PS_CRED_EXISTS, /\[Console\]::Out|Write-Output|Write-Host|CredentialBlob/,
+        "the script writes nothing to stdout and never touches the blob");
+    assert.match(m.PS_CRED_EXISTS, /CredFree\(\$ptr\)/);
+    assert.match(m.PS_CRED_EXISTS, /if\(\$e -eq 1168\)\{ exit 3 \}/);
+
+    assert.throws(() => m.buildLocalPresence("gpg", key, {}), /a gpg entry is a file/);
+    assert.throws(() => m.buildLocalPresence("keychain", "not a key", { USER: "u" }));
+});
+
+test("has: only the backend's own 'not found' is absence; any other failure of the store is 'unknown'", async () => {
+    const failing = (toolExitCode) => async () => {
+        throw Object.assign(new m.VcSecretsError(`tool exited ${toolExitCode}`), { toolExitCode });
+    };
+    const key = "vc-secrets:user:tok";
+    assert.equal(await m.entryPresent("keychain", key, { env: { USER: "u" }, run: async () => "" }), true);
+    assert.equal(await m.entryPresent("keychain", key, { env: { USER: "u" }, run: failing(44) }), false);
+    assert.equal(await m.entryPresent("wcm", key, { env: {}, run: failing(3) }), false);
+    await assert.rejects(() => m.entryPresent("keychain", key, { env: { USER: "u" }, run: failing(51) }), /exited 51/);
+    await assert.rejects(() => m.entryPresent("wcm", key, { env: {}, run: failing(1) }), /exited 1/);
+
+    const cfg = userSecretCfg();
+    for (const [run, present, exitCode] of [[failing(51), "unknown", 2], [failing(44), false, 1], [async () => "", true, 0]]) {
+        const err = [];
+        const outcome = await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" },
+            () => m.cmdHas("tok", cfg, { run, write: (s) => err.push(s) }));
+        assert.deepEqual(outcome, { result: { name: "tok", scope: "user", present }, exitCode });
+        assert.equal(err.length, present === "unknown" ? 1 : 0, err.join(""));
+    }
+});
+
+test("has: in an untrusted checkout the repository's secret is 'unknown' before the store is asked", async () => {
+    const cfg = namespaceCfg({ projectId: "proj-x" });
+    const asked = [];
+    const run = async (spec) => { asked.push(spec); };
+    const err = [];
+    const refused = await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" },
+        () => m.cmdHas("pat", cfg, { trustState: NO_TRUST, run, write: (s) => err.push(s) }));
+    assert.deepEqual(refused, { result: { name: "pat", scope: "project", present: "unknown" }, exitCode: 2 });
+    assert.deepEqual(asked, [], "no keystore call for a namespace this checkout has not earned");
+    assert.match(err.join(""), /this checkout is not trusted -- /);
+
+    const trusted = await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" },
+        () => m.cmdHas("pat", cfg, { trustState: trustedStateFor(cfg), run, write: () => {} }));
+    assert.equal(trusted.exitCode, 0);
+    assert.equal(asked.length, 1);
+    assert.ok(asked[0].args.includes("vc-secrets:proj-x:pat"));
+});

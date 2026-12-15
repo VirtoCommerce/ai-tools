@@ -8,6 +8,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## `vc-secrets has`: is a secret stored, without reading it — `vc-secrets` `0.4.0` — 2026-12-15
+
+### Added
+
+- **`vc-secrets has <name>`** answers whether a value is stored for a declared secret, under the key `run` and
+  `task` would read, and never reads it: a file check on gpg (no decrypt), `security find-generic-password`
+  without `-w` on macOS, `CredRead` with nothing written out on Windows. One JSON line
+  (`{name, scope, present}`) and exit `0` stored, `1` not stored, `2` not decided — a `keyvault` secret, a store
+  that could not be asked, or a repository's `local` secret in a checkout not trusted for its namespace
+  (`"present":"unknown"`, the keystore is not asked). Refusals exit `2` too, so `1` only ever means "not stored".
+  A setup command can now ask "use the stored token or replace it?" instead of always printing `set`.
+
 ## Screenshots keep their own width in a tracker comment — `vc-fix` `0.21.1` — 2026-12-09
 
 ### Fixed

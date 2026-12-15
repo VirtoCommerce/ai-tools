@@ -1,4 +1,4 @@
-// CLI layer: prompts, set/unlock/emit-config verbs, the entry point runCli; imports only from lower layers.
+// CLI layer: prompts, set/has/unlock/emit-config verbs, the entry point runCli; imports only from lower layers.
 
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -9,11 +9,11 @@ import { clientOwning, defaultShimPath } from "../scripts/shim-path.mjs";
 
 import { forTerminal } from "./util.mjs";
 import { runTool } from "./spawn.mjs";
-import { CONFIG_NAME, loadConfig } from "./config.mjs";
-import { buildLocalWrite, cmdMigrate, detectLocalBackend, keyFor, keyToPath, keystoreFilePresent, legacyKeyToPath,
-    nameFromKey, writeSecretValue } from "./keystore.mjs";
-import { cmdTrust, cmdUntrust, isNamespaceDecl, namespaceDeclarations, namespaceTrustProblem, readTrustState,
-    requireNamespaceTrust, trustAssessment, trustNotes } from "./trust.mjs";
+import { CONFIG_NAME, loadConfig, own } from "./config.mjs";
+import { buildLocalWrite, cmdMigrate, detectLocalBackend, entryPresent, keyFor, keyToPath, keystoreFilePresent,
+    legacyKeyToPath, nameFromKey, writeSecretValue } from "./keystore.mjs";
+import { cmdTrust, cmdUntrust, isNamespaceDecl, namespaceDeclarations, namespaceStoreRefusal, namespaceTrustProblem,
+    readTrustState, requireNamespaceTrust, trustAssessment, trustNotes } from "./trust.mjs";
 import { oauthEntryKeys } from "./oauth-token.mjs";
 import { cmdLogin, cmdLogout } from "./oauth-login.mjs";
 import { cmdRun, cmdTask } from "./launch.mjs";
@@ -191,6 +191,72 @@ async function cmdUnlock(cfg, opts = {}) {
     write(`vc-secrets: gpg agent warmed (${files.length} ${files.length === 1 ? "entry" : "entries"})\n`);
 }
 
+// `has <name>`: whether a value is stored for the secret <name> under the key `run` would read, without
+// reading it. The answer is { name, scope, present } and an exit code a script can branch on: 0 present,
+// 1 absent, 2 not decided ("unknown", and stderr says why). mainHas prints it; a refusal on this verb (no
+// such secret, an oauth name, no declaration) also exits 2, so 1 never means anything but "not stored".
+//
+// Trust, as `unlock` reads it: a repository's `local` secret lives under the projectId the repository chose,
+// so answering for it in a checkout not trusted for that id would tell the repository which of another
+// project's entries exist. There the answer is "unknown" and the keystore is not asked. A Key Vault secret
+// is "unknown" too: asking would be a network read paid for by the person's `az` login, and `doctor` already
+// makes that read under the rules for it.
+async function cmdHas(name, cfg, { trustState = null, run = runTool, write = (s) => process.stderr.write(s) } = {}) {
+    const decl = own(cfg.secrets, name);
+    if (!decl) {
+        throw new VcSecretsError(own(cfg.oauth ?? {}, name)
+            ? `"${name}" is an oauth entry, not a secret -- \`vc-secrets doctor\` reports its sign-in`
+            : `unknown secret "${name}" -- declare it in ${CONFIG_NAME} first`, 2);
+    }
+    const answer = (present) => ({ result: { name, scope: decl.scope, present },
+        exitCode: present === true ? 0 : (present === false ? 1 : 2) });
+    if (decl.backend !== "local") {
+        write(`vc-secrets: secret "${name}" is backend "${decl.backend}" -- not checked; \`vc-secrets doctor\` reads it\n`);
+
+        return answer("unknown");
+    }
+    if (isNamespaceDecl("secret", decl)) {
+        let problem;
+        try {
+            problem = namespaceTrustProblem(cfg, trustState ?? readTrustState(process.env), [{ kind: "secret", name }]);
+        } catch (e) {
+            // Unreadable counts as not trusted, as it does for a launch and for `unlock`.
+            write(`vc-secrets: ${e?.message ?? "the trust file could not be read"}\n`);
+
+            return answer("unknown");
+        }
+        if (problem !== null) {
+            write(`vc-secrets: not checked -- ${namespaceStoreRefusal(problem, cfg)}\n`);
+
+            return answer("unknown");
+        }
+    }
+    try {
+        return answer(await entryPresent(detectLocalBackend(), keyFor(name, decl, cfg), { run }));
+    } catch (e) {
+        // A store that could not be asked is not an absent entry: "unknown", never false.
+        write(failureLine(e));
+
+        return answer("unknown");
+    }
+}
+
+// The verb's entry: one JSON line on stdout, the exit code from cmdHas. Every refusal is re-thrown with exit
+// code 2, ahead of fail()'s 1, because on this verb 1 is the answer "not stored".
+async function mainHas(name, opts = {}) {
+    let outcome;
+    try {
+        if (!name) {
+            throw new VcSecretsError(USAGE);
+        }
+        outcome = await cmdHas(name, opts.cfg ?? loadConfig(), opts);
+    } catch (e) {
+        throw new VcSecretsError(e?.message ?? String(e), 2);
+    }
+    fs.writeSync(1, `${JSON.stringify(outcome.result)}\n`);
+    process.exitCode = outcome.exitCode;
+}
+
 // --- CLI entry ---
 function failureLine(e) {
     // One PHYSICAL line, which "no stack" alone did not achieve: a backend tool's own stderr is
@@ -315,7 +381,7 @@ async function cmdEmitConfig(cfg, argv) {
     fs.writeSync(1, body);
 }
 
-const VERBS = ["run", "task", "set", "unlock", "login", "logout", "doctor", "migrate", "emit-config", "trust", "untrust"];
+const VERBS = ["run", "task", "set", "has", "unlock", "login", "logout", "doctor", "migrate", "emit-config", "trust", "untrust"];
 
 const USAGE = `usage: vc-secrets <${VERBS.join("|")}> [name]`;
 
@@ -332,6 +398,12 @@ async function main(argv, { shimContract } = {}) {
     // finds it: a path that is gone keys the way it did while it existed, whether a link sits above the deleted part or is the checkout itself.
     if (command === "untrust") {
         await cmdUntrust(arg);
+        return;
+    }
+    // Before loadConfig too: a declaration that cannot be loaded is a refusal, and on this verb a refusal
+    // exits 2 -- the general path's exit 1 would read as "not stored".
+    if (command === "has") {
+        await mainHas(arg);
         return;
     }
     let cfg;
@@ -418,6 +490,6 @@ async function runCli(argv, { shimContract } = {}) {
 }
 
 export {
-    applyKeystrokes, promptHidden, cmdSet, unlockTargets, cmdUnlock, failureLine, emitConfig,
+    applyKeystrokes, promptHidden, cmdSet, cmdHas, mainHas, unlockTargets, cmdUnlock, failureLine, emitConfig,
     cmdEmitConfig, hardenSpawnEnv, runCli,
 };
