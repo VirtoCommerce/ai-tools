@@ -147,7 +147,8 @@ function gitExcludePath(root) {
  *
  * An entry listed in the checkout's `.git/info/exclude` BELOW the vc-loadtest marker (LOADTEST_EXCLUDE_MARKER) counts
  * as present: a folder that became a clone of the harness (/loadtest-init) keeps these lines there, untracked, and
- * appending them to that repository's tracked `.gitignore` would leave its tree dirty on every re-run. Any other
+ * appending them to that repository's tracked `.gitignore` would leave its tree dirty on every re-run — so in such a
+ * clone a still-missing entry is appended below the marker as well, never to `.gitignore`. Any other
  * exclude line is the operator's own and does not count — a teammate without it would commit the file.
  */
 export function ensureGitignoreEntries(root, entries, opts = {}) {
@@ -168,6 +169,11 @@ export function ensureGitignoreEntries(root, entries, opts = {}) {
   const lines = new Set(`${existing}\n${excluded}`.split(/\r?\n/).map((l) => l.trim()));
   const missing = entries.filter((e) => !lines.has(e));
   if (!missing.length) return [];
+  // A vc-loadtest clone: what is still missing goes below the marker too, never into the harness's tracked .gitignore.
+  if (at >= 0) {
+    writeFileSync(exclude, `${excludeText}${excludeText.endsWith("\n") ? "" : "\n"}${missing.map((e) => `${e}\n`).join("")}`);
+    return missing;
+  }
   const block = [
     existing && !existing.endsWith("\n") ? "\n" : "",
     `\n# === ${title} ===\n`,

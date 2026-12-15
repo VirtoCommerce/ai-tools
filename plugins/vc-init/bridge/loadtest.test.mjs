@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { linkSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -368,7 +368,7 @@ test("pins and declarations: the review's edge cases", () => {
 
 test("review fixes: branch shapes, a stale declaration, host-governed projects, the exclude marker", () => {
   // Names git or GitHub treat specially are never a base or a ref.
-  for (const bad of ["HEAD", "refs/heads/main", ".hidden", "a/.b", "a.lock", "a.lock/b"]) {
+  for (const bad of ["HEAD", "refs/heads/main", ".hidden", "a/.b", "a.lock", "a.lock/b", "release.", "a/b."]) {
     assert.equal(PIN_SHAPES.base.test(bad), false, bad);
     refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", bad, "--sha", SHA], /--ref/);
   }
@@ -390,4 +390,8 @@ test("review fixes: branch shapes, a stale declaration, host-governed projects, 
   mkdirSync(join(dir2, ".git", "info"), { recursive: true });
   writeFileSync(join(dir2, ".git", "info", "exclude"), `.env.local\n${LOADTEST_EXCLUDE_MARKER}\n.vc-loadtest/\n.mcp.json\n`);
   assert.deepEqual(ensureGitignoreEntries(dir2, [".mcp.json", ".vc-loadtest/", ".env.local"], { title: "t", notes: [] }), [".env.local"]);
+  // In such a clone a still-missing entry goes below the marker, never into the harness's tracked .gitignore.
+  assert.equal(existsSync(join(dir2, ".gitignore")), false);
+  assert.match(readFileSync(join(dir2, ".git", "info", "exclude"), "utf8"), /\n\.env\.local\n$/);
+  assert.deepEqual(ensureGitignoreEntries(dir2, [".env.local"], { title: "t", notes: [] }), [], "and counts as present next time");
 });
