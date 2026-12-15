@@ -6,6 +6,9 @@
 - ADR харнеса принят владельцем: [adr-harness.md](adr-harness.md) (D-043…D-047). Харнес = `main` (разморожен),
   без версионирования, #221 режем, выбрасываем гейт/ruleset/es-export/Dockerfile-пин/DUMP-RESP.
 - План этапов: [stages.md](stages.md). Этап 0 (init) в работе: #791, `feat/vc-loadtest-init-full`.
+- Jira (по «да» владельца): правлен статус-комментарий 113908 и описание VCST-7216 (этапы, ссылка на артефакт);
+  VCST-6065 переименована в `/loadtest-data`. Перевод 6061/6065 в «To do» невозможен (workflow: только On hold /
+  In review / Done / Cancelled) — вопрос владельцу.
 - Ниже — журнал MVP (2026-12-06…14) без изменений; пути `vc-loadtest-mvp/` в нём указывают на save-ветку
   `save/vc-loadtest-mvp-2026-12-14`.
 
