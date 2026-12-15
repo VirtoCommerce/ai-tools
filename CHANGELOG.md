@@ -24,6 +24,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   URL on the command line, files only under `test-results/` or `.vc-loadtest/`; the pins reach the script as
   `VC_LOADTEST_PINS`. Ported from the vc-loadtest MVP branch; `/loadtest-init` uses it from vc-loadtest 0.3.0.
 
+### Fixed
+
+- **A `.gitignore` entry already in the checkout's `.git/info/exclude` counts as present** (`lib/gitignore.mjs`): a
+  folder that became a clone of another repository (vc-loadtest's harness) keeps vc-init's ignore lines there, and
+  they are no longer appended to that repository's tracked `.gitignore` on every re-run.
+
 ## `/loadtest-init` offers to keep a token the project already holds — `vc-loadtest` `0.2.0` — 2026-12-15
 
 ### Changed

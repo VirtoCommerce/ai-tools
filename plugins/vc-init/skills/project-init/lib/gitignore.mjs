@@ -116,6 +116,11 @@ export function removeGitignoreBlock(root, title) {
  * APPENDS a marked block — an existing .gitignore is never rewritten or reordered, and a project
  * with no .gitignore at all gets one. `title`/`notes` label the block so separate calls (secrets,
  * evidence) stay legible instead of merging into one unexplained list.
+ *
+ * An entry already listed in the checkout's own `.git/info/exclude` counts as present. A folder that became a clone
+ * of somebody else's repository (vc-loadtest's harness, cloned into the folder /loadtest-init set up) keeps these
+ * lines there instead, untracked, and appending them to that repository's tracked `.gitignore` would leave its tree
+ * dirty on every re-run.
  */
 export function ensureGitignoreEntries(root, entries, opts = {}) {
   const {
@@ -128,7 +133,9 @@ export function ensureGitignoreEntries(root, entries, opts = {}) {
   } = opts;
   const path = join(root, ".gitignore");
   const existing = existsSync(path) ? readFileSync(path, "utf-8") : "";
-  const lines = new Set(existing.split(/\r?\n/).map((l) => l.trim()));
+  const exclude = join(root, ".git", "info", "exclude");
+  const excluded = existsSync(exclude) ? readFileSync(exclude, "utf-8") : "";
+  const lines = new Set(`${existing}\n${excluded}`.split(/\r?\n/).map((l) => l.trim()));
   const missing = entries.filter((e) => !lines.has(e));
   if (!missing.length) return [];
   const block = [
