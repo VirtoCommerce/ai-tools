@@ -19,8 +19,8 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 ```
 
 Spell `${CLAUDE_PLUGIN_ROOT}` out as its expanded path in the command you run. Pass `--repo <path>` when the
-operator already keeps vc-frontend somewhere else. For a backend task the task skill has already run it with
-`--repo <module clone> --module` (its backend.md), and you work from that output.
+operator already keeps vc-frontend somewhere else. When the task skill sent you here it has just run the doctor (for a backend task with
+`--repo <module clone> --module`, its backend.md): work from that output instead of running it again.
 
 It prints `{ ok, checks: [{ id, ok, detail }] }`. If `ok` is true, do section 3, section 4 when it applies,
 section 5 for a backend task, then section 6. Otherwise handle each failed check below, top to bottom.

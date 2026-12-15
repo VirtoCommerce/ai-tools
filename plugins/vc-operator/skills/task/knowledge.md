@@ -49,12 +49,13 @@ node "<plugin folder>/bin/kb.mjs" show KB-XXXXXXXX
 
 ## When
 
-- **Phase 2, before playing the task back:** the domain map of the feature the task is about (purpose, actors and
-  roles, the routes it touches), then the observed behaviour of the pages and operations the ticket names. A fact can answer a product
+- **Phase 2, before playing the task back:** the observed behaviour of the pages and operations the ticket names,
+  and, when the task changes behaviour or leaves a product question open, the domain map of its feature (purpose,
+  actors and roles, the routes it touches). A look-only or text-only task skips the map. A fact can answer a product
   question you would otherwise ask ("what does the page do today when …"), show that a "bug" is deliberate (a
   question for the operator, in product terms, before anything is built), or give a defect's known conditions.
 - **Phase 3, with the plan:** the architecture note of the repository when its own rules leave the layout unclear, and
-  the observed behaviour of what the change touches that the ticket does not name (a shared component, the
+  the observed behaviour of what the change touches beyond the `KB:` line (added to it) (a shared component, the
   operation behind the page): behaviour next to the change that must stay as it is.
 - **Phases 5 and 6:** the facts you relied on go to `vc-operator:visual-check` (what to check stays as it was) and
   to the reviewers (review.md, section 1).
@@ -69,10 +70,10 @@ node "<plugin folder>/bin/kb.mjs" show KB-XXXXXXXX
   something that never shipped or has changed since. When an entry and the code disagree, the code on `origin/dev`
   wins and the entry is only a hint.
 - Tell the operator what is known in product terms, naming the source in a few words when it helps ("QA saw that
-  today the order opens in a new tab, and that is on purpose"); entry ids stay in the task notes and the PR.
+  today the order opens in a new tab, and that is on purpose"); entry ids stay in the task notes.
 
 ## Task notes
 
-Write one line into the task notes after the phase 2 look: `KB: <domain map sections and entry ids you relied on,
+Write one line into the task notes after the phase 2 look, and add to it after later lookups: `KB: <domain map sections and entry ids you relied on,
 each with a few words>`, or `KB: nothing recorded`, or `KB: not read (<reason>)`. The plugin reminds you while code is being changed and the
 line is missing.

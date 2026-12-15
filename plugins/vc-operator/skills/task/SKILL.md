@@ -59,8 +59,8 @@ Runs as soon as intake has decided the repository (intake.md, "Which repository"
 node "${CLAUDE_PLUGIN_ROOT}/skills/setup/doctor.mjs"
 ```
 
-Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). A module task runs only the
-`--module` doctor of backend.md, "Plan", step 1; a task on both repositories runs both. If `ok` is false, run the
+Add `--repo <path>` when the clone is not at `~/vc/vc-frontend` (spelled out). A module task runs its doctor once,
+in backend.md, "Plan", step 1, instead of here; a task on both repositories runs both. If `ok` is false, run the
 `vc-operator:setup` skill and come back when it reports everything ready. A failed check that waits on a person
 (write access) does not stop phases 1–2; it is asked for per [asking.md](asking.md).
 
@@ -75,10 +75,12 @@ resumes there instead (intake.md, "Resuming").
 - First read the feature's domain map and the observed behaviour of the pages and operations the task names ([knowledge.md](knowledge.md),
   "When") and write the `KB:` line.
 - Play the task back in two or three plain sentences: what changes for the shopper or the store operator, and in one
-  line what stays as it is (pages, devices or roles the task does not touch), so the show holds no surprises.
+  line what stays as it is (pages, devices or roles the task does not touch), so the show holds no surprises. For a
+  feature, the product description below is the playback: one message, not two.
 - Ask only the product questions the task leaves open and that change the result: empty states, errors, mobile,
   B2B roles and permissions, languages, which pages. One at a time, each with your recommended answer.
-- For a feature, write a short product description (what the user will see and do, step by step) and get a "yes".
+- For a feature, write a short product description (what the user will see and do, step by step, and what stays as
+  it is) and get a "yes".
 - "Decide yourself" is a valid answer: decide by precedent in the product and say in one line what you chose.
 - Without a ticket, file it now (intake.md, "Filing a ticket"), so the branch, commits and PR carry its key.
 - **Offer parts only for a clean seam.** Once the task is clear, offer a split into two or three parts only when
@@ -120,8 +122,8 @@ resumes there instead (intake.md, "Resuming").
    same thing and do it that way; when it has no precedent, look in other VirtoCommerce repositories (the search
    commands are in backend.md, "Find the precedent", with `--language vue` or `--language typescript` for
    vc-frontend, never `"C#"`). The plan names it: "done the way <component or module> does
-   it", and the task notes keep it. Look up the observed behaviour of what the change touches beyond the ticket
-   ([knowledge.md](knowledge.md)).
+   it", and the task notes keep it. Look up only what the change touches beyond the `KB:` line and add it there
+   ([knowledge.md](knowledge.md), "When").
 5. **Kit components (`client-app/ui-kit/**`) only when unavoidable.** Change one only when the task cannot be done
    in app code with what the kit already offers (props, slots, modifiers, tokens); wrapping, composing or
    configuring it from the app comes first. The plan names why the kit itself has to change ("it was easier" is not
@@ -187,8 +189,8 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
 
 ### 6 · Review
 
-Follow [review.md](review.md). Tell the operator only one line in their language, like "Code check: fixed 4
-findings." Re-showing after review fixes: review.md, "Visual check".
+Follow [review.md](review.md). The operator hears its result in the PR summary (phase 7). Re-showing after review
+fixes: review.md, "Visual check".
 
 ### 7 · Open the pull request
 
@@ -221,8 +223,8 @@ every part's commits and pull request carry the same key.
 - **Phases 3 to 8 run per part, in order.** Each part is planned, built, shown, reviewed and opened on its own and
   passes its own checks. Everything about a later part (start, what it carries over, sync, base, Draft, the previous
   part's merge): pull-request.md, "Parts stacked on each other".
-- **The operator** hears one line when a part's pull request opens and the next part starts, for example "The new
-  look is waiting for review; I'm starting on the rule for the options."
+- **The operator** hears that the next part starts in the last line of the part's PR summary (pull-request.md, "After
+  it opens").
 - A task that changes a module and the storefront is already two pull requests in two repositories and keeps
   "Backend modules" above; a split inside one repository stacks as described here.
 

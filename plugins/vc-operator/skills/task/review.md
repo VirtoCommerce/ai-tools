@@ -64,7 +64,9 @@ A change under a module's `StorefrontApp/` is a frontend change: its lines get t
 Each reviewer is `vc-operator:reviewer`. Give it: the scratch directory path, `context.md`, its lens
 section(s) from [lenses.md](lenses.md) copied in verbatim, the section "Not a finding, for every lens" from
 [lenses.md](lenses.md) copied in verbatim, and the path of [agent-brief.md](agent-brief.md).
-Every reviewer is also told to apply `rules/comments.md`. Copy nothing else in, and never your own opinion of the
+Every reviewer is also told to apply `rules/comments.md` and, when it exists, `rules/observed.md`: behaviour QA saw
+around this change and what the feature's domain map says about it; a change that alters one of those behaviours,
+when `context.md` does not say the task asked for it, is a finding. Copy nothing else in, and never your own opinion of the
 code.
 
 - **Small change** (at most 3 changed non-test files and at most 150 changed lines): one `reviewer` runs all
@@ -121,8 +123,8 @@ what survives with a concrete trigger, and set the severity yourself by the scal
 No full check run between rounds: after the fixes, run at most lint and the unit tests of the files you touched, then
 review only what changed: a new `full.diff` of the fix commits, the lenses those lines call for, the refuter again
 over any new finding. Repeat until no `high` or `medium` survives. After three rounds with a `high` or `medium` still
-surviving, stop looping: the PR opens as a Draft (phase 7), you tell the operator in one plain sentence what is still
-open and offer to keep working on it, and the PR body's Description says what is open.
+surviving, stop looping: the PR opens as a Draft (phase 7), the PR body's Description says what is open, and the
+operator hears it in the PR summary (pull-request.md, "After it opens").
 
 ## 7. Visual check
 
@@ -188,7 +190,7 @@ checks it). It reviews a GitHub pull request, not a local diff, so the order on 
    only the fix commits: one `vc-operator:reviewer` (step 4's brief plus the backend checks those lines call for) and the
    refuter. Run `review-pr-virto` again only when the fixes touched a public contract or a migration. Repeat until
    no `high` or `medium` survives; the same cap as section 6 ("Re-check"): after three rounds with one still open,
-   the PR stays Draft, the operator hears in one plain sentence what is open, and the Description says it.
+   the PR stays Draft and the Description says what is open; the operator hears it in the PR summary.
 8. **Simplification pass** (section 8's pass, without its closing check run), then push. CI green is the gate: no
    local `dotnet build` and `dotnet test` repeat.
 9. **Ready.** Check the PR description once against all the fix commits (pull-request.md, "Keeping it alive", "After

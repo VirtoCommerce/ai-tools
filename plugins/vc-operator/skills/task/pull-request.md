@@ -30,7 +30,7 @@ record whether the branch is on origin yet (write it down after the first push).
   ```
 - **Once the branch is on origin**, never rebase it again and never force-push. Sync **once at the start of each
   change session**: when the task resumes, at each round of phase 8 changes, and before a stacked part's next change
-  ("Parts stacked on each other"). Not before every push. Fetch and look for a merge commit that is not on origin yet:
+  ("Parts stacked on each other"); a resume that starts such a round syncs once. Not before every push. Fetch and look for a merge commit that is not on origin yet:
   ```
   cd <worktree> && git fetch origin
   cd <worktree> && git log --merges --oneline origin/<branch>..HEAD
@@ -65,7 +65,8 @@ holds for every part, with these differences. This section owns everything about
   own port.
 - **What it carries over from part 1**, with no new question or search: `.env.local` and the backend choice (the
   backend is asked once per task), the `.certificates/` folder (copied from the main clone into this part's own
-  worktree, environment.md), the reading of the repository's rules, the precedent search, and the "before": part 1's
+  worktree, environment.md), the reading of the repository's rules, the precedent search, the task notes' `KB:` line (copied into this part's
+  notes; this part only adds lookups for what it newly touches), and the "before": part 1's
   result approved in phase 5 (a fresh "before" only for pages part 1 did not show).
 - **Its base is the previous part's branch**, and it is never rebased, not even before its first push. Before a round
   of changes, `cd <worktree> && git fetch origin`; once this part is on origin, take others' pushes to it as "Staying
@@ -88,7 +89,8 @@ holds for every part, with these differences. This section owns everything about
   `cd <worktree> && git merge origin/dev`.
   After a squash merge the previous part's lines can conflict although their content is already in the base: keep
   the base's version of the previous part with this part's changes on top. A conflict that is a product question
-  goes to the operator, as above. Run the phase 4 checks, commit and push the merge ("Staying in sync"). From then on
+  goes to the operator, as above. Run the phase 4 checks only if the merge had conflicts; commit and push the merge
+("Staying in sync"). From then on
   this part follows "Staying in sync" with `origin/dev` as its base. Once it targets `dev` and its checks, the
   end-to-end tests included, are green (`gh pr checks <number>`), turn it ready:
   `cd <worktree> && gh pr ready <number>`, unless its own phases 4–6 left something open ("Open it").
@@ -190,8 +192,8 @@ cd <worktree> && gh pr create --base dev --head <branch> --title "<title>" --bod
 (A module: `--base <its default branch>`, and always `--draft` at first: its review runs on the Draft, review.md,
 "A `vc-module-*` change".) Add `--draft` when anything in phases 4–6 is not green: a check you could
 not make pass, a review finding still open after three rounds, a look at the result that could not be done. An open
-PR notifies reviewers, so a PR that is not ready is a Draft. Tell the operator in one plain sentence what is still
-open, and offer to keep working on it. Ready otherwise. CODEOWNERS picks reviewers; you do not. Turn a Draft ready
+PR notifies reviewers, so a PR that is not ready is a Draft; what is still open reaches the operator in the summary
+("After it opens"). Ready otherwise. CODEOWNERS picks reviewers; you do not. Turn a Draft ready
 later with `gh pr ready <number>` once the gap is closed. A later part of a split task opens with
 `--base <previous part's branch>` and `--draft` ("Parts stacked on each other"); otherwise Ready or Draft follows
 that part's own phases 4–6.
@@ -221,7 +223,8 @@ Your browser-pane screenshots come back to you as images, not files, so you cann
 ## After it opens
 
 Tell the operator in a short summary, a few lines: what was done, what was checked (pages, mobile, presets, dark
-mode, the code review), what is left for the reviewer or still open, and the pull request's link.
+mode, the code review), what is left for the reviewer or still open (offer to keep working on what is open), and the
+pull request's link. In a split task, its last line says which part starts next.
 Then, one question at a time:
 
 1. **Watching the PR.** When the PR's repository is not the session's working folder (a module's pull request, or a
@@ -234,8 +237,8 @@ Then, one question at a time:
    available: say the same line. In a split task, asked once at the first part; on yes, each later part's PR is bound
    and gets Auto-fix as it opens, without asking again.
 2. **The ticket.** Only when the ticket is the operator's (intake.md): ask "Move the ticket to In Review?" (recommend
-   yes when they said the result is right). Move it on a yes, by the transition that leads to In Review. Ask again
-   after each round of review fixes lands, since edits often follow the PR. In a split task, first asked once the
+   yes when they said the result is right). Move it on a yes, by the transition that leads to In Review. While it is
+   not In Review, ask again after each round of review fixes lands (phase 8). In a split task, first asked once the
    last part's PR is open.
 
 ## Keeping it alive (phase 8)
@@ -262,7 +265,7 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
   (`git diff origin/dev...HEAD`) only when the round touched names, settings or public surface the body mentions;
   then also look for an "all", "none" or "every" nobody enumerated and a claim about a group checked only on its
   first item. Fix per "Changing the body later".
-- After each round, tell the operator in one or two plain sentences what the reviewer asked and what changed, then ask
-  the In Review question again (above).
-- When the PR is merged or closed: tell the operator, and follow SKILL.md, "Finishing". When a part of a split task is
+- After each round, tell the operator in one or two plain sentences what the reviewer asked and what changed; the In
+  Review question follows as "After it opens" says.
+- When the PR is merged or closed: SKILL.md, "Finishing". When a part of a split task is
   merged, the next part follows "Parts stacked on each other", "When the previous part is merged".

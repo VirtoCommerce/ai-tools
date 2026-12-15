@@ -92,7 +92,7 @@ When the feature is invisible without a store or module setting:
 2. Change it **only after a yes**, and change nothing else. Use the platform's tools when they are connected,
    otherwise the platform's admin pages in the browser pane (opened and signed in as above).
 3. Write what you changed and its old value into the task notes.
-4. When the task no longer needs it, ask whether to switch it back, and do so on a yes.
+4. Switching it back is asked at the end of the task (SKILL.md, "Finishing").
 
 A setting you are not allowed to change (no rights, or the operator says no) is a missing access, not a reason to
 fake the setting in the code. If the feature depends on a setting, the PR's **Settings** section names it and its
