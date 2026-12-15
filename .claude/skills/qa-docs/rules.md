@@ -5,8 +5,11 @@ sections by name.
 
 ## Evidence bar
 
-- **Any tracker status.** The gate is the evidence, not the board: the run's `PASS` rows (below) and the
-  change on the stand (§Shipped in). The status read at `SKILL.md` step 1 is recorded, never refused.
+- **Any tracker status.** The gate is the evidence, not the board: the run's verdict, its `PASS` rows
+  (below) and the change on the stand (§Shipped in). The status read at `SKILL.md` step 1 is recorded, never refused.
+- **Only a run that passed.** A verdict other than `PASS` or `PASS WITH NOTES` — `FAIL`, `BLOCKED`, or none
+  yet — is the refusal `verdict-not-pass` (`SKILL.md` step 1), whatever its `PASS` rows: a *What's new* built
+  from them would state a feature the run found broken.
 - **Every instruction maps to a `PASS` row** of the run's `testing-checklist.md`: each step, each setting,
   each "you can now…". A condition that is `UNCOVERED`, or carries a `PASS WITH NOTES` note, is left out
   and named on the `Not documented` line. Padding is worse than leaving out: it puts an unverified
