@@ -94,6 +94,9 @@ function saveHar(root, flags) {
   const age = Date.now() - statSync(src).mtimeMs;
   if (age > 30 * 60 * 1000) throw new Stop(`${LANE.har} is ${Math.round(age / 60000)} minutes old — it is not this walk's; walk again and close the browser`, 2);
   const dst = join(harDir(root, s), `${flags.group}.walk${flags.walk}.har`);
+  // Walk 2 saved without closing the browser would copy walk 1's HAR again: the source must be newer than the last save.
+  const prev = flags.walk > 1 ? join(harDir(root, s), `${flags.group}.walk${Number(flags.walk) - 1}.har`) : null;
+  if (prev && existsSync(prev) && statSync(src).mtimeMs <= statSync(prev).mtimeMs) throw new Stop(`${LANE.har} is not newer than walk ${Number(flags.walk) - 1}'s HAR — close the browser (browser_close) after this walk, then save-har again`, 2);
   mkdirSync(harDir(root, s), { recursive: true });
   copyFileSync(src, dst);
   return { status: "ok", saved: dst };

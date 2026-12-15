@@ -147,7 +147,12 @@ export function scriptCalls(model, loadTestsDir) {
     for (const step of def.steps || []) {
       for (const op of (def.requestMap || {})[step] || []) {
         const operationName = baseOperation(op);
-        if (!(operationName in docs)) continue; // plain HTTP (Token, Logout) or a missing document (diff.mjs reports the latter)
+        if (!(operationName in docs)) {
+          // Plain HTTP (Token, Logout) has no document by design; a GraphQL class without one is a broken script.
+          const file = requestClassFile(loadTestsDir, op);
+          if (file && !/['"]http['"]/.test(readFileSync(file, "utf8"))) notes.push(`${g}/${step}: requests/ has ${op}, but graphql/${operationName}.graphql is missing`);
+          continue;
+        }
         if (!requestClassFile(loadTestsDir, op)) { notes.push(`${g}/${step}: requestMap names ${op}, but requests/ has no such class`); continue; }
         if (!cache.has(op)) cache.set(op, classVariables(loadTestsDir, op));
         list.push({ op, operationName, step, variables: cache.get(op), headers: {} });

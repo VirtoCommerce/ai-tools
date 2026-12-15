@@ -224,7 +224,10 @@ export function opsOfFiles(names, textOf = null) {
     if (!m || (m[2] || "").startsWith("_")) continue;
     if (m[1]) { ops.add(m[1]); continue; }
     const text = textOf ? textOf(n) : null;
-    const sent = text ? /super\(\s*['"]([^'"]+)['"]\s*\)/.exec(text) : null;
+    // Only a class that extends Request names its operation in super('…'); a variant (`extends GetCart`) passes its
+    // sub-name there (super('Init')), and its operation is its file name (AddOrUpdateCartShipment_Init).
+    const direct = text && /\bclass\s+\w+\s+extends\s+Request\b/.test(text);
+    const sent = direct ? /super\(\s*['"]([^'"]+)['"]/.exec(text) : null;
     ops.add(sent ? sent[1] : m[2]);
   }
   return [...ops].sort();
