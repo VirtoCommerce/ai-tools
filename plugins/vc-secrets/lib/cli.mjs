@@ -12,8 +12,8 @@ import { runTool } from "./spawn.mjs";
 import { CONFIG_NAME, loadConfig, own } from "./config.mjs";
 import { buildLocalWrite, cmdMigrate, detectLocalBackend, entryPresent, keyFor, keyToPath, keystoreFilePresent,
     legacyKeyToPath, nameFromKey, writeSecretValue } from "./keystore.mjs";
-import { cmdTrust, cmdUntrust, isNamespaceDecl, namespaceDeclarations, namespaceStoreRefusal, namespaceTrustProblem,
-    readTrustState, requireNamespaceTrust, trustAssessment, trustNotes } from "./trust.mjs";
+import { cmdTrust, cmdUntrust, isNamespaceDecl, namespaceDeclarations, namespaceTrustProblem, readTrustState,
+    requireNamespaceTrust, trustAssessment, trustNotes } from "./trust.mjs";
 import { oauthEntryKeys } from "./oauth-token.mjs";
 import { cmdLogin, cmdLogout } from "./oauth-login.mjs";
 import { cmdRun, cmdTask } from "./launch.mjs";
@@ -215,26 +215,26 @@ async function cmdHas(name, cfg, { trustState = null, run = runTool, write = (s)
 
         return answer("unknown");
     }
-    if (isNamespaceDecl("secret", decl)) {
-        let problem;
-        try {
-            problem = namespaceTrustProblem(cfg, trustState ?? readTrustState(process.env), [{ kind: "secret", name }]);
-        } catch (e) {
-            // Unreadable counts as not trusted, as it does for a launch and for `unlock`.
-            write(`vc-secrets: ${e?.message ?? "the trust file could not be read"}\n`);
-
-            return answer("unknown");
-        }
-        if (problem !== null) {
-            write(`vc-secrets: not checked -- ${namespaceStoreRefusal(problem, cfg)}\n`);
-
-            return answer("unknown");
-        }
-    }
+    // The very gate `set` stands behind, called rather than restated, so the two cannot drift apart: what it
+    // refuses -- a checkout not trusted for the repository's namespace, a trust file that cannot be read (which
+    // counts as not trusted, as for a launch and for `unlock`) -- is "unknown" here, and the keystore is not asked.
+    // A person's own declaration never reaches the trust file.
     try {
-        return answer(await entryPresent(detectLocalBackend(), keyFor(name, decl, cfg), { run }));
+        requireNamespaceTrust(cfg, "secret", name, trustState);
     } catch (e) {
-        // A store that could not be asked is not an absent entry: "unknown", never false.
+        write(`vc-secrets: not checked -- ${e?.message ?? "the trust file could not be read"}\n`);
+
+        return answer("unknown");
+    }
+    // Outside the try below: a misconfigured backend (VC_SECRETS_LOCAL_BACKEND) is a refusal -- exit 2, no JSON
+    // line -- as it is for `set`, not a store that failed to answer.
+    const backend = detectLocalBackend();
+    const key = keyFor(name, decl, cfg);
+    try {
+        return answer(await entryPresent(backend, key, { run }));
+    } catch (e) {
+        // A store that could not be asked is not an absent entry: "unknown", never false. On gpg that includes a
+        // file that exists but cannot be examined (gpgEntryPresent).
         write(failureLine(e));
 
         return answer("unknown");
@@ -250,10 +250,12 @@ async function mainHas(name, opts = {}) {
             throw new VcSecretsError(USAGE);
         }
         outcome = await cmdHas(name, opts.cfg ?? loadConfig(), opts);
+        // Inside the try as well: a stdout that cannot be written (a closed pipe) would otherwise reach fail() and
+        // exit 1, which a caller reads as "not stored".
+        fs.writeSync(1, `${JSON.stringify(outcome.result)}\n`);
     } catch (e) {
         throw new VcSecretsError(e?.message ?? String(e), 2);
     }
-    fs.writeSync(1, `${JSON.stringify(outcome.result)}\n`);
     process.exitCode = outcome.exitCode;
 }
 

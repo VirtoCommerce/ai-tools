@@ -465,3 +465,43 @@ test("has: in an untrusted checkout the repository's secret is 'unknown' before 
     assert.equal(asked.length, 1);
     assert.ok(asked[0].args.includes("vc-secrets:proj-x:pat"));
 });
+
+test("has: on gpg an entry file that cannot be examined is 'unknown', never 'absent'", async (t) => {
+    const cfg = userSecretCfg();
+    const env = launcherEnv();
+    await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "gpg", HOME: env.HOME, USERPROFILE: env.USERPROFILE, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME }, async () => {
+        denyFs(t, "statSync", m.keyToPath("vc-secrets:user:tok", process.env));
+        const err = [];
+        const outcome = await m.cmdHas("tok", cfg, { write: (s) => err.push(s) });
+        assert.deepEqual(outcome, { result: { name: "tok", scope: "user", present: "unknown" }, exitCode: 2 });
+        assert.match(err.join(""), /could not be examined \(EACCES\)/);
+    });
+});
+
+test("has: a misconfigured backend is a refusal with exit 2 and no JSON line, not an 'unknown' answer", async (t) => {
+    const cfg = userSecretCfg();
+    const out = [];
+    const real = fs.writeSync;
+    t.mock.method(fs, "writeSync", (fd, ...rest) => (fd === 1 ? out.push(rest[0]) : real(fd, ...rest)));
+    await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "bogus" }, async () => {
+        await assert.rejects(() => m.cmdHas("tok", cfg, { run: async () => "", write: () => {} }), /VC_SECRETS_LOCAL_BACKEND="bogus"/);
+        await assert.rejects(() => m.mainHas("tok", { cfg, run: async () => "", write: () => {} }),
+            (e) => e instanceof m.VcSecretsError && e.exitCode === 2);
+    });
+    assert.deepEqual(out, [], "nothing on stdout");
+});
+
+test("has: a stdout that cannot be written exits 2, never 1 -- 1 is the answer 'not stored'", async (t) => {
+    const cfg = userSecretCfg();
+    const real = fs.writeSync;
+    t.mock.method(fs, "writeSync", (fd, ...rest) => {
+        if (fd === 1) {
+            throw Object.assign(new Error("EPIPE: broken pipe, write"), { code: "EPIPE" });
+        }
+
+        return real(fd, ...rest);
+    });
+    await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" }, () => assert.rejects(
+        () => m.mainHas("tok", { cfg, run: async () => "", write: () => {} }),
+        (e) => e instanceof m.VcSecretsError && e.exitCode === 2 && /EPIPE/.test(e.message)));
+});
