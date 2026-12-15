@@ -8,6 +8,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## vc-init declares vc-loadtest's tasks and the stand's passwords — `vc-init` `0.13.0` — 2026-12-15
+
+### Added
+
+- **`write-secrets-decl --loadtest '{"repo":…,"workflows":{"run":…,"export-es":…},"host":…}'`** declares
+  vc-loadtest's three tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-loadtest` (the
+  stand's `loadtest-admin-password` and `loadtest-account-password`, new `local` secrets) and
+  `vc-init-loadtest-publish` (the stored `jira-token` again, only while Jira is a PAT axis) — with their **pins**:
+  the harness repository, the two workflows it may dispatch, the stand host. `--loadtest none` removes them, absent
+  keeps them; `--loadtest-golden on|off` binds the golden ZIP's password to the stand task once the ZIP exists.
+  There is no branch pin: a run starts from the harness's base branch or its sprint branch.
+- **The `$VC_RUN` bridge runs vc-loadtest's tools** `loadtest-dispatch`, `loadtest-stand`, `loadtest-publish` —
+  only through their tasks (no session route), each verb and flag shape-checked, no repository, workflow, host or
+  URL on the command line, files only under `test-results/` or `.vc-loadtest/`; the pins reach the script as
+  `VC_LOADTEST_PINS`. Ported from the vc-loadtest MVP branch; `/loadtest-init` uses it from vc-loadtest 0.3.0.
+
 ## `/loadtest-init` offers to keep a token the project already holds — `vc-loadtest` `0.2.0` — 2026-12-15
 
 ### Changed
