@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ## Fewer repeated steps — `vc-operator` `0.1.9` — 2026-12-15
 
 ### Changed
+- **`vc-operator` install steps** name turning on the shared `review-pr-virto` skill.
 - **`vc-operator` drops repeats found in a flow audit:** the doctor runs once per entry, what is still open and the next part reach the operator once (in the PR summary), the In Review question stops once the ticket is there, Finishing alone asks to switch settings back, a blocker is one question, one time estimate per unattended stretch, no checks after a clean merge, a feature's description is its playback, later parts carry the `KB:` line, and the domain map is read only when behaviour changes.
 
 ## Clearer talk with the operator — `vc-operator` `0.1.8` — 2026-12-15

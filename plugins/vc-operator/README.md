@@ -20,14 +20,16 @@ The agent plays the development team and the operator plays the product owner.
 
 ## Install for a designer or PM
 
-1. Open the Claude app and start a session in any empty folder (the first time only, see step 7).
+1. Open the Claude app and start a session in any empty folder (the first time only, see step 8).
 2. Add the marketplace: type `/plugin marketplace add VirtoCommerce/ai-tools` and press Enter.
 3. Install the plugin: `/plugin install vc-operator@ai-tools`.
 4. Enable it in `/plugin` (it installs disabled, so developers who add the marketplace are not affected).
-5. Restart the app, or run `/reload-plugins`.
-6. Write what you want done, for example a Jira link or "make the cart button blue". Setup runs by itself the
+5. Turn on the **review-pr-virto** skill: Settings → Capabilities → Skills, in the skills the Virto organisation shares
+   (needed for backend module tasks; if it is not listed, ask the team to share it with you).
+6. Restart the app, or run `/reload-plugins`.
+7. Write what you want done, for example a Jira link or "make the cart button blue". Setup runs by itself the
    first time and downloads vc-frontend into a folder it names.
-7. From then on, start each task's session in that vc-frontend folder: the app watches a pull request for you only
+8. From then on, start each task's session in that vc-frontend folder: the app watches a pull request for you only
    from a session in the repository's folder. A backend module's pull request may still not be watchable that way;
    then the agent checks it whenever you ask in the conversation.
 
