@@ -25,7 +25,7 @@
 
 | F-38 | Удалить мусорные ветки: харнес `loadtest-history`, `loadtest-plugin` → архив; ai-tools `docs/vc-loadtest-spec`, `feat/vc-loadtest-init`, `feat/vc-init-short-profile`, `feat/vc-loadtest-catalog` (влиты) | 2026-12-15, D-043/D-046 | удаление — только после «да» владельца | владелец |
 | F-39 | Закрыть ai-tools PR #750 (старый MVP) и харнес PR #221 ссылками на новые PR | 2026-12-15, D-045 | после открытия PR этапа 1 и «да» владельца | владелец |
-| F-40 | #791 (vc-init 0.13.0) и `feat/vc-loadtest-init-full` (0.3.0) несут то, что D-043/D-046 убрали: пин `workflows.export-es`, проверку ruleset; `--ref` = `main` или `loadtest/sprint-NN-NN` (F-37: имя ветки по умолчанию) | 2026-12-15 | убрать export-es и ruleset из обоих до слияния; `--ref` = ветка по умолчанию клона или ветка спринта | мы |
+| F-40 (закрыто 2026-12-15: dbd5ce95, 1cfbf619) | #791 (vc-init 0.13.0) и `feat/vc-loadtest-init-full` (0.3.0) несут то, что D-043/D-046 убрали: пин `workflows.export-es`, проверку ruleset; `--ref` = `main` или `loadtest/sprint-NN-NN` (F-37: имя ветки по умолчанию) | 2026-12-15 | убрать export-es и ruleset из обоих до слияния; `--ref` = ветка по умолчанию клона или ветка спринта | мы |
 | F-41 | `main.yml` в #221: `ref: ${{ github.base_ref }}` пуст при dispatch | 2026-12-15, анализ харнеса | исправить в PR контракта (D-045 b) | мы |
 
 ## Закрыто

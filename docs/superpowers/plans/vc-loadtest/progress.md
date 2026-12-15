@@ -14,6 +14,17 @@
 - Ниже — журнал MVP (2026-12-06…14) без изменений; пути `vc-loadtest-mvp/` в нём указывают на save-ветку
   `save/vc-loadtest-mvp-2026-12-14`.
 
+## 2026-12-15 — этап 0 (init)
+
+- D-048: этапы по одному. D-049: пин `base` (ветка по умолчанию харнеса), один workflow.
+- vc-init 0.13.0 (ветка `feat/vc-init-loadtest`, PR #791): коммит dbd5ce95 — убраны `export-es` и `--dump-requests`;
+  пины `repo`, `workflow`, `base`; `checkPinnedRef` на внутренней стороне. Тесты моста 145/145; гейты context, env:sync,
+  harness, docs:index, release, test:roi — OK. Не запушено.
+- vc-loadtest 0.3.0 (ветка `feat/vc-loadtest-init-full`, без PR): коммит 1cfbf619 — init читает ветку по умолчанию, один
+  workflow (`needs-workflow`), проверка без ruleset/cleanup/stockFloor. Сквозной прогон в песочнице (поддельные мост и
+  vc-secrets, локальный харнес с веткой `master`): needs-trust → ready, `base=master` в задаче; два workflow → вопрос;
+  повтор — без изменений. Гейты OK. Не запушено, PR не открыт.
+
 ---
 
 # vc-loadtest MVP — build progress
