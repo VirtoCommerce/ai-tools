@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Examples of the explanation bar — `vc-operator` `0.1.6` — 2026-12-15
+
+### Changed
+- **`vc-operator` `asking.md` shows what is worth explaining to the operator** (a shared component, a server-side gap, theme tokens, compatibility, an unrelated red check) and which terms are too basic to explain.
+
 ## Everyday terms as is — `vc-operator` `0.1.5` — 2026-12-15
 
 ### Changed
