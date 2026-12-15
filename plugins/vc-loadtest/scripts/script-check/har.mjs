@@ -10,7 +10,7 @@
 // subscriptions seen in the HAR, plus the two channels that never reach a HAR at all (the frontend's GraphQL
 // subscriptions over WebSocket frames and its queued mutations, which are batched in memory) — named always, so
 // the summary says what the comparison could not see. Pure except readHarFile.
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parse } from "graphql";
 
@@ -216,9 +216,12 @@ export function maskHarFile(path) {
   const har = JSON.parse(readFileSync(path, "utf8"));
   const n = maskHar(har);
   if (n) {
+    // The file keeps the time it was saved at: save-har judges the next walk's HAR against it (script-check.mjs).
+    const { atime, mtime } = statSync(path);
     const tmp = `${path}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(har));
     renameSync(tmp, path);
+    utimesSync(path, atime, mtime);
   }
   return n;
 }
