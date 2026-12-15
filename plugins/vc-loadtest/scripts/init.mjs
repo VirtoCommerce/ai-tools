@@ -9,7 +9,9 @@
 // - vc-loadtest's settings go to the profile's `loadtest` block through vc-init's profile-set.mjs (vc-init is the
 //   only writer of the profile);
 // - the token for that host is declared in vc-secrets (vc-init write-secrets-decl.mjs --from-profile); the operator
-//   stores it in a terminal with the command this prints. No password or token passes through here.
+//   stores it in a terminal with the command this prints. When `vc-secrets has` (≥ 0.4.0) says this project already
+//   holds it, the status is "token-present" and the command asks whether to keep it (operatorSteps) or overwrite it
+//   (replaceSteps). No password or token passes through here: `has` answers yes/no and never reads the value.
 //
 // Prints one JSON report and exits 0; 2 = cannot go on — relay and stop (a dependency missing or too old: vc-init,
 // its bridge, vc-secrets; an unreadable or newer profile; a session-login axis; a vc-init write that failed);
@@ -165,8 +167,17 @@ function main() {
     ? "a GitHub token with read and write access to the repository's code and Actions workflows"
     : "an Azure DevOps PAT with Code: Read & write on that repository";
   const shim = w.vcSecrets;
+  // 4. Is that token already stored for THIS project? Only `true` changes what follows: the operator is asked
+  //    whether to keep it. "unknown" (no trust for this checkout yet, a store that could not be asked) and false
+  //    both go on to the `set` command.
+  //    `trust` comes BEFORE `set`: `set` of a repository's secret refuses in a folder not trusted for the project's
+  //    namespace. trustNeeded says only that a launchable changed, so a folder never trusted (an unchanged
+  //    declaration from an earlier run) is caught by "unknown" — which is also what `has` answers there.
+  const stored = tokenStored(shim, secret);
+  const setStep = `cd "${root}" && node "${shim}" set ${secret}`;
+  const trustSteps = decl.out.trustNeeded || stored === "unknown" ? [`cd "${root}" && node "${shim}" trust`] : [];
   emit({
-    status: "ready-for-token",
+    status: stored === true ? "token-present" : "ready-for-token",
     repo: { host: repo.host === "github" ? "GitHub" : "Azure Repos", url: repo.url },
     stand: { url: stand, adminLogin },
     profile: created
@@ -174,12 +185,27 @@ function main() {
       : "project-profile.json existed: only its loadtest block changed",
     declarations: decl.out.path,
     bridge,
-    token: { secret, scope },
-    operatorSteps: [
-      `cd "${root}" && node "${shim}" set ${secret}`,
-      ...(decl.out.trustNeeded ? [`cd "${root}" && node "${shim}" trust`] : []),
-    ],
+    token: { secret, scope, stored },
+    // token-present: what is left when the stored token is kept (possibly nothing); replaceSteps overwrite it.
+    operatorSteps: stored === true ? trustSteps : [...trustSteps, setStep],
+    ...(stored === true ? { replaceSteps: [...trustSteps, setStep] } : {}),
   });
+}
+
+/**
+ * `vc-secrets has <secret>` in the project folder (vc-secrets ≥ 0.4.0): true | false | "unknown". It answers from
+ * the store without reading the value, and only in a checkout trusted for the project's namespace. Anything but a
+ * well-formed answer — an older vc-secrets without `has`, a refusal, no JSON — is "unknown". Never throws.
+ */
+function tokenStored(shim, secret) {
+  const r = spawnSync(process.execPath, [shim, "has", secret], { cwd: root, encoding: "utf8", timeout: 30_000 });
+  try {
+    const a = JSON.parse(String(r.stdout || "").trim().split("\n").pop());
+    if (a?.name === secret && (a.present === true || a.present === false)) return a.present;
+  } catch {
+    // no JSON line: an older vc-secrets, or a refusal
+  }
+  return "unknown";
 }
 
 function emit(report, code = 0) {
