@@ -41,6 +41,8 @@ remove the entry. Never edit the baseline by hand to make a red check green.
   sandbox loads the plugin without its dependencies, and `vc-secrets` is `defaultEnabled: false`, so
   `vc-fix` → `vc-init` → `vc-secrets` never loads there and every case would run with no plugin at
   all (seen 2026-12-08: the cases still passed, by luck). Results go to `results/` (gitignored).
+  A project-scoped skill carries its suite the same way, `.claude/skills/<skill>/evals/` (HR-05 does
+  not require one there): `.claude/skills/qa-docs/evals/`.
 - What a case is: one offline task with a decidable answer — a recorded ticket, a fixture
   profile, a scrubbed telemetry file. No live stand, tracker or browser. Deterministic graders
   (`regex`, `file_exists`, `tool_order`) before `llm` graders. **Every case carries a load guard**

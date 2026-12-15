@@ -76,7 +76,7 @@ Done — that is `/qa-test`'s condition, not a gate of this skill (step 1). `/vc
    | Refusal | When |
    |---|---|
    | `no-run` | the bound folder lacks `testing-checklist.md` plus `summary.json` or `verdict.json` — pruned by `reports:prune`, or the folder of another env. Name the folder read |
-   | `verdict-not-pass` | the run has no final verdict yet (`summary.json` / `verdict.json` without one — a run still in progress) or its verdict is `FAIL` or `BLOCKED`. A document needs a run that ended `PASS` or `PASS WITH NOTES`; say which verdict was read |
+   | `verdict-not-pass` | the run's verdict (`summary.json` or `verdict.json` `verdict`) is not `PASS` or `PASS WITH NOTES` (`PASS_WITH_NOTES`): `FAIL`, `BLOCKED`, or none yet (a run still in progress). Its `PASS` rows do not make the change work: a *What's new* from them states what the run found broken. Say the verdict read |
    | `not-deployed` | the probed versions do not carry the change ([`rules.md`](rules.md) §Shipped in). A run that probed no versions (a `/vc-test:qa-ticket` run) is judged right after the capture probe (step 1 of [`media.md`](media.md) §Capture), before any frame is taken |
    | `not-user-visible` | no `PASS` row a person can act on ([`rules.md`](rules.md) §Evidence bar) |
    | `build-changed` | the stand runs another build than the run tested, and the person declines to document from it (step 1 of [`media.md`](media.md) §Capture) |
@@ -134,14 +134,16 @@ Done — that is `/qa-test`'s condition, not a gate of this skill (step 1). `/vc
    will not share it gets the comment without the `Video:` line (`film.linked` stays `false`) —
    the wording and the reason are in [`media.md`](media.md) §Hand-off, step 2.
 
-   **The body is wiki markup, not the guide's Markdown.** With screenshots the comment goes through the v2
-   API, where the whole body is wiki (tracker-ops.md §5c); a Markdown body shows literal `##` and renders no
-   image. Render it, and post THAT file:
+   **The body is wiki markup, not the guide's Markdown.** The comment goes through the v2 API, where the whole
+   body is wiki (tracker-ops.md §5c); a Markdown body shows literal `##` and renders no image. Render it, and
+   post THAT file — always with `--wiki`: `tracker:comment` takes the v2 API only with `--wiki` or `--attach`,
+   so a guide with no image, or an amend that re-attaches nothing, would otherwise go to the Markdown API,
+   which refuses a wiki body:
 
    ```
    npm run tracker:wiki -- <guide.md> {RUN_DIR}/documentation.wiki.txt
    npm run tracker:comment -- --ticket <TICKET> --doc --wiki --body-file {RUN_DIR}/documentation.wiki.txt \
-     --attach <img> …            # one --attach per screenshot and GIF the body names
+     --attach <img> …            # one --attach per screenshot and GIF the body names; none ⇒ leave it out
    ```
 
    **`--doc`, never a plain post or an amend of the result comment.** It records the documentation comment
