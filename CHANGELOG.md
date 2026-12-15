@@ -12,14 +12,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ### Added
 
-- **`write-secrets-decl --loadtest '{"repo":…,"workflows":{"run":…,"export-es":…},"host":…}'`** declares
+- **`write-secrets-decl --loadtest '{"repo":…,"workflow":…,"base":…,"host":…}'`** declares
   vc-loadtest's three tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-loadtest` (the
   stand's `loadtest-admin-password` and `loadtest-account-password`, new `local` secrets) and
   `vc-init-loadtest-publish` (the stored `jira-token` again, only while Jira is a PAT axis) — with their **pins**:
-  the harness repository, the two workflows it may dispatch, the stand host. `--loadtest none` removes them, absent
+  the harness repository, the workflow that runs the load, the harness's default branch (`base`, read from the
+  clone), the stand host. `--loadtest none` removes them, absent
   keeps them; `--loadtest-golden on|off` binds the golden ZIP's password to the stand task once the ZIP exists.
-  There is no branch pin: a run starts from the harness's base branch or its sprint branch.
-- **The `$VC_RUN` bridge runs vc-loadtest's tools** `loadtest-dispatch`, `loadtest-stand`, `loadtest-publish` —
+  A run starts only from that default branch or a sprint branch `loadtest/sprint-<NN-NN>` (checked on the inner
+  side against the pin), so a client whose default branch is not `main` works too.
+- **The `$VC_RUN` bridge runs vc-loadtest's tools** `loadtest-dispatch` (`run` only: no ES export, no request
+  dumps — vc-loadtest D-046), `loadtest-stand`, `loadtest-publish` —
   only through their tasks (no session route), each verb and flag shape-checked, no repository, workflow, host or
   URL on the command line, files only under `test-results/` or `.vc-loadtest/`; the pins reach the script as
   `VC_LOADTEST_PINS`; a run-folder argument is resolved from the project root through symlinks before the tool

@@ -163,7 +163,7 @@ node "$VC_RUN" jira edit-comment --key ABC-1 --id …   # vc-fix's Jira CLI (hos
 node "$VC_RUN" deliver …                              # vc-fix self-diagnostics delivery
 node "$VC_RUN" onboard verify-access                  # /project-init's own token-holding scripts
 node "$VC_RUN" playwright chrome                      # a Playwright lane, passwords from vc-secrets (.mcp.json runs it)
-node "$VC_RUN" loadtest-dispatch run --profile smoke …  # vc-loadtest: workflow_dispatch, pinned repo + workflows
+node "$VC_RUN" loadtest-dispatch run --profile smoke …  # vc-loadtest: workflow_dispatch, pinned repo, workflow and default branch
 node "$VC_RUN" loadtest-stand check --profile smoke    # vc-loadtest: the pinned stand's platform API
 node "$VC_RUN" loadtest-publish comment --key ABC-1 …  # vc-loadtest: the run's Jira comment
 node "$VC_RUN" --where                                # what the bridge resolves
@@ -197,17 +197,19 @@ tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-
 `vc-init-loadtest-publish` (the stored `jira-token` again, declared only while Jira is a PAT axis — added on its own
 once the stand task exists and Jira becomes one, since it takes no pin); once the
 golden Inventory ZIP exists, `--loadtest-golden on` also binds its one-time password, `loadtest-golden-password`,
-to the stand task. **The pins** — the harness repository, the workflows it may dispatch, the stand host — are
+to the stand task. **The pins** — the harness repository, the workflow it may dispatch, the harness's default
+branch, the stand host — are
 `--pin` arguments of those task declarations, written by `/loadtest-init` through `write-secrets-decl.mjs
---loadtest '{"repo":…,"workflows":{"run":…,"export-es":…},"host":…}'` and shown by `vc-secrets trust`; the inner
+--loadtest '{"repo":…,"workflow":…,"base":…,"host":…}'` and shown by `vc-secrets trust`; the inner
 side hands them to the script as `VC_LOADTEST_PINS`, and a caller's command line can name none of them (no
-`--repo`, `--workflow`, `--host` or URL; `--ref` only `main` or `loadtest/sprint-<NN-NN>`, the sprint branch;
+`--repo`, `--workflow`, `--host` or URL; `--ref` only the pinned default branch or `loadtest/sprint-<NN-NN>`, the
+sprint branch — checked on the inner side, where the pins are;
 files only under `test-results/` or `.vc-loadtest/`, relative to the project root — judged again on the inner side
 where they lead: symlinks followed, a link to a missing target and a file with a second hard link refused; the tool
 then runs in the project root, so it opens the file that was checked. A link swapped between that check and the
 tool's open by a process running alongside is not closed — the check stops a link planted by one command before
-the call, see Scope). A directory value (`--state-dir`) is walked too: no link, no second hard link inside. There is no branch pin: a run starts from the harness's
-base branch or its sprint branch. The pins are never in `project-profile.json`, whose `loadtest` block
+the call, see Scope). A directory value (`--state-dir`) is walked too: no link, no second hard link inside. The `base` pin is the clone's default branch, read by `/loadtest-init` — not an
+operator's choice, so there is no test mode: a run starts from that branch or its sprint branch. The pins are never in `project-profile.json`, whose `loadtest` block
 (`profile-set.mjs --merge loadtest=…`) holds the harness repository and the stand URL and admin login.
 
 **Scope.** Like vc-secrets itself, this reduces accidental and prompt-injection leaks — a token printed, a

@@ -31,7 +31,7 @@
  * trust` shows them:
  *
  *   secrets   loadtest-admin-password / loadtest-account-password / loadtest-golden-password   { backend: "local" } — the stand's
- *   tasks     vc-init-loadtest-dispatch   github-pat again + --pin repo=… --pin workflow=… (github PAT axis only)
+ *   tasks     vc-init-loadtest-dispatch   github-pat again + --pin repo=… --pin workflow=… --pin base=… (github PAT axis only)
  *             vc-init-loadtest            the stand passwords (admin, accounts, golden ZIP) + --pin host=…
  *             vc-init-loadtest-publish    jira-token again (jira PAT axis only; Jira's host is the profile's)
  *
@@ -61,8 +61,9 @@
  *                                  env when --password-envs is not given)
  *   [--github-mcp <json>|none]     override the `servers.github` declaration (default: lib/github-mcp.mjs
  *                                  GITHUB_MCP_DECL, written only when github is a PAT axis); "none" removes it
- *   [--loadtest <json>|none]       vc-loadtest's three tasks with their pins: '{"repo":"owner/name","workflows":{"run":"a.yml","export-es":"b.yml"},
- *                                  "host":"stand.example.com"}'; "none" removes them; absent keeps them
+ *   [--loadtest <json>|none]       vc-loadtest's three tasks with their pins: '{"repo":"owner/name","workflow":"main.yml",
+ *                                  "base":"main","host":"stand.example.com"}' (base = the harness's default branch);
+ *                                  "none" removes them; absent keeps them
  *   [--loadtest-golden on|off]     bind (or unbind) the golden ZIP's password to vc-init-loadtest — only once the ZIP
  *                                  exists (/loadtest-data golden); absent keeps what the file declares
  *   [--out <path>]                 default <project>/.claude/vc-secrets.local.json
@@ -84,7 +85,7 @@ import { standDownIfHostGoverned } from "./lib/governance.mjs";
 import { ENV_NAME_RE, ROLES, ROLE_PASSWORD, declaredLanes, declaredPasswords, isPasswordName, laneArgsAllEnvs, laneArgsForEnv, laneServer, laneServerAllEnvs, onboardTask, passwordSecret, passwordSecretNames, runnerTask, vcSecretsRoles } from "./lib/passwords.mjs";
 import { laneCommands, readTemplateServers } from "./lib/playwright-lanes.mjs";
 import { readSecretUses, useEntries } from "./lib/secret-uses.mjs";
-import { PIN_SHAPES, WORKFLOW_ROLES } from "../../bridge/allowlist.mjs";
+import { PIN_SHAPES } from "../../bridge/allowlist.mjs";
 
 /**
  * Secret name and the env vars it is bound to, per axis. The env names are the runtime contract.
@@ -108,20 +109,18 @@ export const LOADTEST_GOLDEN_SECRET = Object.freeze({ env: "LOADTEST_GOLDEN_PASS
 export const LOADTEST_TASKS = Object.freeze(["vc-init-loadtest-dispatch", "vc-init-loadtest", "vc-init-loadtest-publish"]);
 
 /**
- * Validate the `--loadtest` input: { repo: "owner/name", workflows: { run: "a.yml", "export-es": "b.yml" }, host: "stand.example.com" }.
+ * Validate the `--loadtest` input: { repo: "owner/name", workflow: "main.yml", base: "main", host: "stand.example.com" }.
  * Same shapes as the bridge's parsePins, so a declaration the writer accepts is one the inner side accepts. Pure.
  */
 export function checkLoadtestPins(v) {
-  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("--loadtest expects a JSON object { repo, workflows, host } or none");
-  const extra = Object.keys(v).filter((k) => !["repo", "workflows", "host"].includes(k));
+  if (!v || typeof v !== "object" || Array.isArray(v)) throw new Error("--loadtest expects a JSON object { repo, workflow, base, host } or none");
+  const extra = Object.keys(v).filter((k) => !["repo", "workflow", "base", "host"].includes(k));
   if (extra.length) throw new Error(`--loadtest: unknown key(s) ${extra.join(", ")}`);
   if (!PIN_SHAPES.repo.test(String(v.repo ?? ""))) throw new Error(`--loadtest: repo must be owner/name, got ${JSON.stringify(v.repo)}`);
-  const wf = v.workflows;
-  if (!wf || typeof wf !== "object" || Array.isArray(wf)) throw new Error(`--loadtest: workflows must be an object { ${WORKFLOW_ROLES.map((r) => `"${r}": "<file>.yml"`).join(", ")} }`);
-  for (const k of Object.keys(wf)) if (!WORKFLOW_ROLES.includes(k)) throw new Error(`--loadtest: workflows.${k} is not a dispatch verb (${WORKFLOW_ROLES.join(", ")})`);
-  for (const r of WORKFLOW_ROLES) if (!PIN_SHAPES.workflow.test(String(wf[r] ?? ""))) throw new Error(`--loadtest: workflows.${r} must be a workflow file name (*.yml), got ${JSON.stringify(wf[r])}`);
+  if (!PIN_SHAPES.workflow.test(String(v.workflow ?? ""))) throw new Error(`--loadtest: workflow must be a workflow file name (*.yml), got ${JSON.stringify(v.workflow)}`);
+  if (!PIN_SHAPES.base.test(String(v.base ?? ""))) throw new Error(`--loadtest: base must be the harness's default branch (not loadtest/…), got ${JSON.stringify(v.base)}`);
   if (!PIN_SHAPES.host.test(String(v.host ?? ""))) throw new Error(`--loadtest: host must be a bare lowercase hostname or localhost:<port>, got ${JSON.stringify(v.host)}`);
-  return { repo: v.repo, workflows: Object.fromEntries(WORKFLOW_ROLES.map((r) => [r, wf[r]])), host: v.host };
+  return { repo: v.repo, workflow: v.workflow, base: v.base, host: v.host };
 }
 
 /** Task names this writer owns. */
@@ -227,7 +226,7 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
   } else if (loadtest !== null) {
     const pins = checkLoadtestPins(loadtest);
     const pinArgs = (group, list) => [shim, "--inner", group, ...list.flatMap((p) => ["--pin", p])];
-    if (pat.github) loadtestTasks["vc-init-loadtest-dispatch"] = { command: "node", args: pinArgs("loadtest-dispatch", [`repo=${pins.repo}`, ...WORKFLOW_ROLES.map((r) => `workflow.${r}=${pins.workflows[r]}`)]), env: env(["github"]) };
+    if (pat.github) loadtestTasks["vc-init-loadtest-dispatch"] = { command: "node", args: pinArgs("loadtest-dispatch", [`repo=${pins.repo}`, `workflow=${pins.workflow}`, `base=${pins.base}`]), env: env(["github"]) };
     // A backend the operator already chose for a stand secret is kept; a new one is local.
     for (const n of Object.values(LOADTEST_SECRETS)) loadtestSecrets[n] = secrets[n] && typeof secrets[n] === "object" ? secrets[n] : { backend: "local" };
     loadtestTasks["vc-init-loadtest"] = { command: "node", args: pinArgs("loadtest", [`host=${pins.host}`]), env: Object.fromEntries(Object.entries(LOADTEST_SECRETS).map(([e, n]) => [e, `secret:${n}`])) };

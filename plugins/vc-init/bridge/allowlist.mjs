@@ -356,9 +356,10 @@ function checkOnboard(args) {
 const RE = Object.freeze({
   profile: /^[a-z][a-z0-9-]{0,40}$/,
   runId: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
-  // §3a (D-014): the whole sprint cycle — the debug smokes and the full run — runs on loadtest/sprint-<NN-NN>, and a
-  // valid run reaches main only through the harness's loadtest-gate. `main` is the harness's base branch.
-  ref: /^(main|loadtest\/sprint-[0-9]{2}-[0-9]{2})$/,
+  // A branch name. Which ones a run may start from is the task's business (checkPinnedRef): the harness's default
+  // branch (the `base` pin, written by /loadtest-init from the clone) or a sprint branch loadtest/sprint-<NN-NN>.
+  ref: /^(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\.lock$)(?!.*\/$)[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/,
+  sprintRef: /^loadtest\/sprint-[0-9]{2}-[0-9]{2}$/,
   sha: /^[0-9a-f]{40}$/,
   // Tightens only (0 < f <= 1): a run can be made to fail on purpose (§11a item 3), never loosened.
   factor: /^(0\.(?=\d*[1-9])\d{1,4}|1(\.0{1,4})?)$/,
@@ -367,7 +368,6 @@ const RE = Object.freeze({
   project: /^[A-Z][A-Z0-9]{0,15}$/,
   sprint: /^[0-9]{2}-[0-9]{2}$/,
   digits: /^[0-9]{1,20}$/,
-  indexPrefix: /^[a-z0-9][a-z0-9_.-]{0,80}$/,
 });
 /** A path the tool reads or writes: relative, inside the cwd — never absolute, never `..`, never a URL. */
 export function isRelPath(v) {
@@ -387,10 +387,9 @@ const BOOL = null;
 /** tool → verb → flag → value shape (null = a boolean flag) ; `required` lists the flags a verb needs. */
 export const LOADTEST_TOOLS = Object.freeze({
   "loadtest-dispatch": {
-    run: { flags: { "--profile": RE.profile, "--run-id": RE.runId, "--ref": RE.ref, "--sha": RE.sha, "--threshold-factor": RE.factor, "--dump-requests": BOOL, "--json": BOOL }, required: ["--profile", "--run-id", "--ref", "--sha"],
+    run: { flags: { "--profile": RE.profile, "--run-id": RE.runId, "--ref": RE.ref, "--sha": RE.sha, "--threshold-factor": RE.factor, "--json": BOOL }, required: ["--profile", "--run-id", "--ref", "--sha"],
       // A threshold factor is for a smoke only (§11a item 3): it never touches a judged run.
       together: (seen, values) => (seen.has("--threshold-factor") && values["--profile"] !== "smoke" ? "--threshold-factor is allowed only with --profile smoke" : null) },
-    "export-es": { flags: { "--run-id": RE.runId, "--index-prefix": RE.indexPrefix, "--json": BOOL }, required: ["--run-id"] },
   },
   // No --model: the stand script reads the harness's own load-tests/model.json, where the cleanup permission a
   // person wrote lives (§5.1) — a caller must not be able to point it at another file.
@@ -472,19 +471,19 @@ function checkLoadtest(tool, args) {
 export const PIN_SHAPES = Object.freeze({
   repo: /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/,
   workflow: /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.ya?ml$/,
+  // The harness's default branch, read from the clone by /loadtest-init (vc-loadtest D-043) — never a sprint branch.
+  base: /^(?!loadtest\/)(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\.lock$)(?!.*\/$)[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/,
   // A DNS name whose last label has a letter (never a bare IP address) — or a loopback stand with its port,
   // `localhost:<port>` / `127.0.0.1:<port>` (vc-loadtest D-040: the local copy of a stand; nothing leaves the machine).
   host: /^(?:(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|(?:localhost|127\.0\.0\.1):(?:[1-9]\d{0,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5]))$/,
 });
-/** The workflow pins, one per dispatch verb, so the operator trusts which file each verb runs. */
-export const WORKFLOW_ROLES = Object.freeze(["run", "export-es"]);
-const PINS_OF = Object.freeze({ "loadtest-dispatch": ["repo", ...WORKFLOW_ROLES.map((r) => `workflow.${r}`)], loadtest: ["host"], "loadtest-publish": [] });
+const PINS_OF = Object.freeze({ "loadtest-dispatch": ["repo", "workflow", "base"], loadtest: ["host"], "loadtest-publish": [] });
 
 /**
  * The pins a loadtest task declaration carries after `--inner <group>`: `--pin repo=<owner/name>`, `--pin
- * workflow.run=<file>.yml` and `--pin workflow.export-es=<file>.yml` (one per dispatch verb), `--pin host=<hostname>`.
- * There is no branch pin: runs start from the harness's base branch or a sprint branch (the dispatch's own --ref). They
- * exist only in the trusted declaration —
+ * workflow=<file>.yml` (the workflow that runs the load), `--pin base=<branch>` (the harness's default branch, read
+ * from the clone — not an operator's choice, so not a test mode), `--pin host=<hostname>`. They exist only in the
+ * trusted declaration —
  * the caller cannot reach this argv — and the inner side hands them to the script itself (VC_LOADTEST_PINS).
  * Any other group takes no argument here. Pure.
  * @returns {{ ok: true, pins: object|null } | { ok: false, reason: string }}
@@ -493,7 +492,7 @@ export function parsePins(group, rest = []) {
   if (!LOADTEST_GROUPS.includes(group)) {
     return rest.length ? no(`the ${group} task takes no argument after --inner ${group}`) : { ok: true, reason: "", pins: null };
   }
-  const pins = { repo: null, workflows: {}, host: null };
+  const pins = { repo: null, workflow: null, base: null, host: null };
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] !== "--pin") return no(`--inner ${group}: unexpected argument ${JSON.stringify(rest[i])}`);
     const v = rest[++i];
@@ -501,22 +500,33 @@ export function parsePins(group, rest = []) {
     if (eq < 1) return no(`--inner ${group}: --pin needs key=value`);
     const [key, value] = [v.slice(0, eq), v.slice(eq + 1)];
     if (!PINS_OF[group].includes(key)) return no(`--inner ${group}: the pin ${JSON.stringify(key)} does not belong to this group (allowed: ${PINS_OF[group].join(", ") || "none"})`);
-    const shape = key.startsWith("workflow.") ? PIN_SHAPES.workflow : PIN_SHAPES[key];
-    if (!shape.test(value)) return no(`--inner ${group}: the pin ${key}=${JSON.stringify(value)} is malformed`);
-    if (key.startsWith("workflow.")) {
-      const role = key.slice("workflow.".length);
-      if (role in pins.workflows) return no(`--inner ${group}: the pin ${key} is given twice`);
-      pins.workflows[role] = value;
-    } else {
-      if (pins[key] !== null) return no(`--inner ${group}: the pin ${key} is given twice`);
-      pins[key] = value;
-    }
+    if (!PIN_SHAPES[key].test(value)) return no(`--inner ${group}: the pin ${key}=${JSON.stringify(value)} is malformed`);
+    if (pins[key] !== null) return no(`--inner ${group}: the pin ${key} is given twice`);
+    pins[key] = value;
   }
-  if (group === "loadtest-dispatch" && (!pins.repo || WORKFLOW_ROLES.some((r) => !pins.workflows[r]))) {
-    return no(`the loadtest-dispatch task needs --pin repo=<owner/name> and ${WORKFLOW_ROLES.map((r) => `--pin workflow.${r}=<file>.yml`).join(" and ")}`);
+  if (group === "loadtest-dispatch" && (!pins.repo || !pins.workflow || !pins.base)) {
+    return no("the loadtest-dispatch task needs --pin repo=<owner/name>, --pin workflow=<file>.yml and --pin base=<default branch>");
   }
   if (group === "loadtest" && !pins.host) return no("the loadtest task needs --pin host=<stand host>");
   return { ok: true, reason: "", pins };
+}
+
+/**
+ * Whether a checked loadtest command starts from a branch its task allows: a dispatch `run` only from the pinned
+ * `base` (the harness's default branch) or a sprint branch loadtest/sprint-<NN-NN>. checkArgv judged the shape; this
+ * needs the trusted pins, so the inner side calls it. Pure.
+ */
+export function checkPinnedRef(tool, args, pins) {
+  if (tool !== "loadtest-dispatch") return ok();
+  const [verb, ...rest] = args;
+  if (verb !== "run") return ok();
+  let ref = null;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--ref") ref = rest[i + 1];
+    else if (rest[i].startsWith("--ref=")) ref = rest[i].slice("--ref=".length);
+  }
+  if (ref !== null && (ref === pins?.base || RE.sprintRef.test(ref))) return ok();
+  return no(`loadtest-dispatch run: --ref ${JSON.stringify(ref ?? "")} is neither the harness's default branch (${pins?.base ?? "no base pin"}) nor a sprint branch loadtest/sprint-<NN-NN>`);
 }
 
 /**

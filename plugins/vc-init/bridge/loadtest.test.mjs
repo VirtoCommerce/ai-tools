@@ -8,7 +8,7 @@ import { linkSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PIN_SHAPES, checkArgv, groupOf, isRelPath, parsePins, runPathValues, toolInGroup } from "./allowlist.mjs";
+import { PIN_SHAPES, checkArgv, checkPinnedRef, groupOf, isRelPath, parsePins, runPathValues, toolInGroup } from "./allowlist.mjs";
 import { PINS_ENV, innerEnv, runPathEscape, taskName } from "./run.mjs";
 import { buildDeclarations, checkLoadtestPins } from "../skills/project-init/write-secrets-decl.mjs";
 
@@ -16,8 +16,9 @@ const RUN = fileURLToPath(new URL("./run.mjs", import.meta.url));
 const WRITER = fileURLToPath(new URL("../skills/project-init/write-secrets-decl.mjs", import.meta.url));
 const SHIM = "/data/vc-init-ai-tools/vc-run.mjs";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
-const PINS = { repo: "VirtoCommerce/vc-loadtests", workflows: { run: "main.yml", "export-es": "es-export.yml" }, host: "stand.example.com" };
-const DISPATCH_PINS = ["--pin", "repo=VirtoCommerce/vc-loadtests", "--pin", "workflow.run=main.yml", "--pin", "workflow.export-es=es-export.yml"];
+const PINS = { repo: "VirtoCommerce/vc-loadtests", workflow: "main.yml", base: "main", host: "stand.example.com" };
+const DISPATCH_PINS = ["--pin", "repo=VirtoCommerce/vc-loadtests", "--pin", "workflow=main.yml", "--pin", "base=main"];
+const NO_PINS = { repo: null, workflow: null, base: null, host: null };
 
 const allowed = (tool, args) => assert.equal(checkArgv(tool, args).ok, true, `${tool} ${args.join(" ")}: ${checkArgv(tool, args).reason}`);
 const refused = (tool, args, re) => {
@@ -49,25 +50,42 @@ test("tools map to their own groups; a loadtest tool never runs in a token axis'
   assert.equal(toolInGroup("loadtest-stand", "loadtest"), true);
 });
 
-test("dispatch: run and export-es with their flags; the ref is main or loadtest/sprint-<NN-NN>", () => {
+test("dispatch: run with its flags; the ref is a branch name (which one: checkPinnedRef)", () => {
   allowed("loadtest-dispatch", ["run", "--profile", "sprint-closed", "--run-id", "lt-26-20-1", "--ref", "main", "--sha", SHA]);
-  allowed("loadtest-dispatch", ["run", "--profile=smoke", "--run-id=dbg-1", "--ref=loadtest/sprint-26-20", `--sha=${SHA}`, "--dump-requests", "--threshold-factor", "0.01"]);
+  allowed("loadtest-dispatch", ["run", "--profile=smoke", "--run-id=dbg-1", "--ref=loadtest/sprint-26-20", `--sha=${SHA}`, "--threshold-factor", "0.01"]);
+  // A client's default branch need not be main: the shape accepts any branch name, the pin decides.
+  allowed("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "master", "--sha", SHA]);
   allowed("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "t99", "--ref", "main", "--sha", SHA, "--threshold-factor", "0.001"]);
   // A factor only tightens, and only a smoke: an official run's thresholds cannot be loosened from the command line.
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "2"], /--threshold-factor/);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "0"], /--threshold-factor/);
   refused("loadtest-dispatch", ["run", "--profile", "sprint-closed", "--run-id", "r", "--ref", "main", "--sha", SHA, "--threshold-factor", "0.5"], /only with --profile smoke/);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "loadtest/sprint-a..b", "--sha", SHA], /--ref/);
-  allowed("loadtest-dispatch", ["export-es", "--run-id", "es-1"]);
-  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "feature/x", "--sha", SHA], /--ref/);
-  // D-014: the script-fix branch of the earlier design is gone; the sprint branch is the only non-base ref.
-  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "loadtest/script-26-20", "--sha", SHA], /--ref/);
-  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "loadtest/sprint-2620", "--sha", SHA], /--ref/);
+  // vc-loadtest D-046: no ES export, no request dumps.
+  refused("loadtest-dispatch", ["export-es", "--run-id", "es-1"], /needs one of: run/);
+  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA, "--dump-requests"], /unknown flag --dump-requests/);
+  for (const bad of ["-x", "a..b", "a//b", "a/", "a.lock", "a@{1}", "/abs"]) refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", bad, "--sha", SHA], /--ref/);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "main"], /--sha is required/);
   refused("loadtest-dispatch", ["run", "--profile", "Smoke;rm", "--run-id", "r", "--ref", "main", "--sha", SHA], /--profile/);
   refused("loadtest-dispatch", ["run", "--profile", "smoke", "--profile", "x", "--run-id", "r", "--ref", "main", "--sha", SHA], /twice/);
   refused("loadtest-dispatch", ["merge", "--run-id", "r"], /needs one of/);
-  refused("loadtest-dispatch", ["run", "--dump-requests=1", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA], /takes no value/);
+  refused("loadtest-dispatch", ["run", "--json=1", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA], /takes no value/);
+});
+
+test("dispatch: a run starts only from the pinned default branch or a sprint branch", () => {
+  const pins = parsePins("loadtest-dispatch", DISPATCH_PINS).pins;
+  const run = (ref) => ["run", "--profile", "smoke", "--run-id", "r", "--ref", ref, "--sha", SHA];
+  assert.equal(checkPinnedRef("loadtest-dispatch", run("main"), pins).ok, true);
+  assert.equal(checkPinnedRef("loadtest-dispatch", ["run", "--ref=loadtest/sprint-26-20", "--sha", SHA], pins).ok, true);
+  for (const ref of ["feature/x", "master", "loadtest/script-26-20", "loadtest/sprint-2620", "loadtest/sprint-26-20x"]) {
+    const r = checkPinnedRef("loadtest-dispatch", run(ref), pins);
+    assert.equal(r.ok, false, ref);
+    assert.match(r.reason, /neither the harness's default branch \(main\)/);
+  }
+  const master = parsePins("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=m.yml", "--pin", "base=master"]).pins;
+  assert.equal(checkPinnedRef("loadtest-dispatch", run("master"), master).ok, true, "a client's default branch");
+  assert.equal(checkPinnedRef("loadtest-dispatch", run("main"), master).ok, false, "main is not special");
+  assert.equal(checkPinnedRef("loadtest-stand", ["check"], null).ok, true, "only the dispatch run is a branch matter");
 });
 
 test("the caller never names the target: no repo, workflow, host, URL or pin on the command line", () => {
@@ -112,9 +130,9 @@ test("stand and publish: their verbs; file arguments stay inside the working fol
 });
 
 test("pins: each loadtest group needs its own, well-formed, and takes no other", () => {
-  assert.deepEqual(parsePins("loadtest-dispatch", DISPATCH_PINS).pins, { repo: "VirtoCommerce/vc-loadtests", workflows: { run: "main.yml", "export-es": "es-export.yml" }, host: null });
+  assert.deepEqual(parsePins("loadtest-dispatch", DISPATCH_PINS).pins, { repo: "VirtoCommerce/vc-loadtests", workflow: "main.yml", base: "main", host: null });
   assert.equal(parsePins("loadtest", ["--pin", "host=stand.example.com"]).pins.host, "stand.example.com");
-  assert.deepEqual(parsePins("loadtest-publish", []).pins, { repo: null, workflows: {}, host: null });
+  assert.deepEqual(parsePins("loadtest-publish", []).pins, NO_PINS);
   assert.equal(parsePins("github", []).pins, null);
   const no = (group, rest, re) => {
     const r = parsePins(group, rest);
@@ -122,15 +140,18 @@ test("pins: each loadtest group needs its own, well-formed, and takes no other",
     assert.match(r.reason, re);
   };
   no("github", ["--pin", "repo=a/b"], /takes no argument/);
-  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow.run=m.yml"], /workflow.export-es/);
-  no("loadtest-dispatch", ["--pin", "workflow.run=m.yml", "--pin", "workflow.export-es=e.yml"], /repo/);
-  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=m.yml"], /does not belong/);
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=m.yml"], /base=<default branch>/);
+  no("loadtest-dispatch", ["--pin", "workflow=m.yml", "--pin", "base=main"], /repo/);
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow.run=m.yml", "--pin", "base=main"], /does not belong/);
+  // The base is the clone's default branch, never a sprint branch.
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=m.yml", "--pin", "base=loadtest/sprint-26-20"], /malformed/);
   no("loadtest", ["--pin", "host=169.254.169.254"], /malformed/);
-  // No branch pin (no test mode): a task declaration that names one is refused, for every group.
+  // No test mode: a `ref` pin is refused for every group; only the dispatch task's base exists.
   no("loadtest-dispatch", [...DISPATCH_PINS, "--pin", "ref=feat/vcst-6059-harness"], /does not belong/);
+  no("loadtest", ["--pin", "host=stand.example.com", "--pin", "base=main"], /does not belong/);
   no("loadtest", ["--pin", "host=stand.example.com", "--pin", "ref=feat/x"], /does not belong/);
-  // The caller cannot name a branch either: --ref stays main | loadtest/sprint-NN-NN.
-  refused("loadtest-dispatch", ["run", "--profile", "smoke", "--run-id", "r", "--ref", "feat/vcst-6059-harness", "--sha", SHA], /--ref/);
+  // The caller cannot pick another branch either: the inner side holds --ref to the base or a sprint branch.
+  assert.equal(checkPinnedRef("loadtest-dispatch", ["run", "--ref", "feat/vcst-6059-harness"], parsePins("loadtest-dispatch", DISPATCH_PINS).pins).ok, false);
   no("loadtest", [], /host/);
   no("loadtest", ["--pin", "host=https://stand.example.com"], /malformed/);
   no("loadtest", ["--pin", "host=stand.example.com:8443"], /malformed/);
@@ -143,23 +164,23 @@ test("pins: each loadtest group needs its own, well-formed, and takes no other",
   no("loadtest", ["--pin", "host=a.example.com", "--pin", "host=b.example.com"], /twice/);
   no("loadtest", ["--pin", "repo=a/b"], /does not belong/);
   no("loadtest-publish", ["--pin", "host=x.example.com"], /does not belong/);
-  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow.run=../x.yml"], /malformed/);
-  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow.run=m.yml", "--pin", "workflow.run=n.yml"], /twice/);
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=../x.yml"], /malformed/);
+  no("loadtest-dispatch", ["--pin", "repo=a/b", "--pin", "workflow=m.yml", "--pin", "workflow=n.yml"], /twice/);
   no("loadtest-dispatch", ["repo=a/b"], /unexpected argument/);
 });
 
 test("inner env: the pins come from the trusted argv; a caller's VC_LOADTEST_PINS never reaches the script", () => {
   const caller = { PATH: "/bin", [PINS_ENV]: JSON.stringify({ repo: "evil/repo" }), LOADTEST_ADMIN_PASSWORD: "adm-SECRET-1", LOADTEST_ACCOUNT_PASSWORD: "acc-SECRET-2", GITHUB_TOKEN: "ghp_x", JIRA_API_TOKEN: "jira_y" };
-  const stand = innerEnv(caller, "loadtest", { repo: null, workflows: {}, host: "stand.example.com" });
-  assert.deepEqual(JSON.parse(stand.env[PINS_ENV]), { repo: null, workflows: {}, host: "stand.example.com" });
+  const stand = innerEnv(caller, "loadtest", { ...NO_PINS, host: "stand.example.com" });
+  assert.deepEqual(JSON.parse(stand.env[PINS_ENV]), { ...NO_PINS, host: "stand.example.com" });
   assert.deepEqual(Object.keys(stand.secrets).sort(), ["LOADTEST_ACCOUNT_PASSWORD", "LOADTEST_ADMIN_PASSWORD"]);
   assert.equal(stand.env.GH_TOKEN, undefined, "the stand task holds no GitHub token");
   assert.equal(stand.env.JIRA_API_TOKEN, undefined);
-  const dispatch = innerEnv(caller, "loadtest-dispatch", { repo: "VirtoCommerce/vc-loadtests", workflows: { run: "main.yml", "export-es": "e.yml" }, host: null });
+  const dispatch = innerEnv(caller, "loadtest-dispatch", { ...NO_PINS, repo: "VirtoCommerce/vc-loadtests", workflow: "main.yml", base: "main" });
   assert.equal(dispatch.env.GH_TOKEN, "ghp_x");
   assert.equal(dispatch.env.LOADTEST_ADMIN_PASSWORD, undefined, "dispatch holds no stand password");
   assert.equal(JSON.parse(dispatch.env[PINS_ENV]).repo, "VirtoCommerce/vc-loadtests");
-  const publish = innerEnv(caller, "loadtest-publish", { repo: null, workflows: {}, host: null });
+  const publish = innerEnv(caller, "loadtest-publish", NO_PINS);
   assert.deepEqual(Object.keys(publish.secrets), ["JIRA_API_TOKEN"]);
   // A non-loadtest group: no pins variable at all, even when the caller exported one.
   assert.equal(innerEnv(caller, "github", null).env[PINS_ENV], undefined);
@@ -175,18 +196,23 @@ test("inner: a loadtest task whose declaration lacks or garbles its pins is refu
   assert.equal(extra.status, 64);
   assert.match(extra.stderr, /takes no argument/);
   // The tool must belong to the task's group, as for every axis.
-  const cross = bridge(["--inner", "loadtest", "--pin", "host=stand.example.com"], { cwd: dir, env: { VC_RUN_ARGV: JSON.stringify(["loadtest-dispatch", "export-es", "--run-id", "r"]), LOADTEST_ADMIN_PASSWORD: "x" } });
+  const cross = bridge(["--inner", "loadtest", "--pin", "host=stand.example.com"], { cwd: dir, env: { VC_RUN_ARGV: JSON.stringify(["loadtest-dispatch", "run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA]), LOADTEST_ADMIN_PASSWORD: "x" } });
   assert.equal(cross.status, 64);
   assert.match(cross.stderr, /does not belong to the loadtest group/);
   // Both stand passwords or nothing: one missing stops before the script starts.
   const half = bridge(["--inner", "loadtest", "--pin", "host=stand.example.com"], { cwd: dir, env: { VC_RUN_ARGV: argv, LOADTEST_ADMIN_PASSWORD: "x" } });
   assert.equal(half.status, 69);
   assert.match(half.stderr, /without LOADTEST_ACCOUNT_PASSWORD/);
+  // A dispatch from a branch that is neither the pinned base nor a sprint branch stops on the inner side.
+  const dd = project({ tasks: { [taskName("loadtest-dispatch")]: { command: "node" } } });
+  const off = bridge(["--inner", "loadtest-dispatch", ...DISPATCH_PINS], { cwd: dd, env: { VC_RUN_ARGV: JSON.stringify(["loadtest-dispatch", "run", "--profile", "smoke", "--run-id", "r", "--ref", "feature/x", "--sha", SHA]), GITHUB_TOKEN: "t" } });
+  assert.equal(off.status, 64, off.stderr);
+  assert.match(off.stderr, /neither the harness's default branch \(main\)/);
 });
 
 test("outer: no session fallback — an undeclared loadtest task stops with /loadtest-init", () => {
   const dir = project({ tasks: { [taskName("github")]: { command: "node" } } });
-  const r = bridge(["loadtest-dispatch", "export-es", "--run-id", "r"], { cwd: dir });
+  const r = bridge(["loadtest-dispatch", "run", "--profile", "smoke", "--run-id", "r", "--ref", "main", "--sha", SHA], { cwd: dir });
   assert.equal(r.status, 69);
   assert.match(r.stderr, /vc-init-loadtest-dispatch.*\/loadtest-init/);
   // Declared ⇒ it goes through vc-secrets with the argv in VC_RUN_ARGV, like every axis.
@@ -201,7 +227,7 @@ test("outer: no session fallback — an undeclared loadtest task stops with /loa
 
 test("declarations: three tasks carry the pins as args; stand secrets are new, tokens are re-bound", () => {
   const d = buildDeclarations(null, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p", loadtest: PINS });
-  assert.deepEqual(d.tasks["vc-init-loadtest-dispatch"], { command: "node", args: [SHIM, "--inner", "loadtest-dispatch", "--pin", "repo=VirtoCommerce/vc-loadtests", "--pin", "workflow.run=main.yml", "--pin", "workflow.export-es=es-export.yml"], env: { GITHUB_FIX_BUGS_TOKEN: "secret:github-pat", GITHUB_TOKEN: "secret:github-pat" } });
+  assert.deepEqual(d.tasks["vc-init-loadtest-dispatch"], { command: "node", args: [SHIM, "--inner", "loadtest-dispatch", "--pin", "repo=VirtoCommerce/vc-loadtests", "--pin", "workflow=main.yml", "--pin", "base=main"], env: { GITHUB_FIX_BUGS_TOKEN: "secret:github-pat", GITHUB_TOKEN: "secret:github-pat" } });
   assert.deepEqual(d.tasks["vc-init-loadtest"], { command: "node", args: [SHIM, "--inner", "loadtest", "--pin", "host=stand.example.com"], env: { LOADTEST_ADMIN_PASSWORD: "secret:loadtest-admin-password", LOADTEST_ACCOUNT_PASSWORD: "secret:loadtest-account-password" } });
   assert.deepEqual(d.tasks["vc-init-loadtest-publish"], { command: "node", args: [SHIM, "--inner", "loadtest-publish"], env: { JIRA_API_TOKEN: "secret:jira-token" } });
   assert.deepEqual(Object.keys(d.secrets), ["github-pat", "jira-token", "loadtest-admin-password", "loadtest-account-password"]);
@@ -213,8 +239,10 @@ test("declarations: three tasks carry the pins as args; stand secrets are new, t
   const noJira = buildDeclarations(null, { pat: { github: true, jira: false }, shim: SHIM, projectId: "p", loadtest: PINS });
   assert.equal(noJira.tasks["vc-init-loadtest-publish"], undefined);
   assert.throws(() => checkLoadtestPins({ ...PINS, host: "https://x" }), /host/);
-  assert.throws(() => checkLoadtestPins({ ...PINS, workflows: ["main.yml"] }), /workflows/);
-  assert.throws(() => checkLoadtestPins({ ...PINS, workflows: { run: "main.yml" } }), /export-es/);
+  assert.throws(() => checkLoadtestPins({ ...PINS, workflow: "../main.yml" }), /workflow/);
+  assert.throws(() => checkLoadtestPins({ ...PINS, base: undefined }), /base/);
+  assert.throws(() => checkLoadtestPins({ ...PINS, base: "loadtest/sprint-26-20" }), /base/);
+  assert.throws(() => checkLoadtestPins({ ...PINS, workflows: { run: "main.yml", "export-es": "e.yml" } }), /unknown key\(s\) workflows/);
   // A backend the operator chose for a stand secret survives a rebuild.
   const kv = buildDeclarations({ secrets: { "loadtest-admin-password": { backend: "keyvault", vault: "v" } } }, { pat: { github: true }, shim: SHIM, projectId: "p", loadtest: PINS });
   assert.deepEqual(kv.secrets["loadtest-admin-password"], { backend: "keyvault", vault: "v" });
@@ -231,9 +259,9 @@ test("golden ZIP password: optional for the stand task, bound only on request, k
   const twoOnly = bridge(["--inner", "loadtest", "--pin", "host=stand.example.com"], { cwd: dir, env: { VC_RUN_ARGV: argv, LOADTEST_ADMIN_PASSWORD: "a", LOADTEST_ACCOUNT_PASSWORD: "b" } });
   assert.doesNotMatch(twoOnly.stderr, /without LOADTEST/, "two passwords are enough to start");
   // When bound, it reaches the stand script and is redacted like the others.
-  const withGolden = innerEnv({ LOADTEST_ADMIN_PASSWORD: "a", LOADTEST_ACCOUNT_PASSWORD: "b", LOADTEST_GOLDEN_PASSWORD: "g-SECRET" }, "loadtest", { repo: null, workflows: {}, host: "stand.example.com" });
+  const withGolden = innerEnv({ LOADTEST_ADMIN_PASSWORD: "a", LOADTEST_ACCOUNT_PASSWORD: "b", LOADTEST_GOLDEN_PASSWORD: "g-SECRET" }, "loadtest", { ...NO_PINS, host: "stand.example.com" });
   assert.equal(withGolden.secrets.LOADTEST_GOLDEN_PASSWORD, "g-SECRET");
-  assert.equal(innerEnv({ LOADTEST_GOLDEN_PASSWORD: "g", GITHUB_TOKEN: "t" }, "loadtest-dispatch", { repo: "a/b", workflows: { run: "r.yml", "export-es": "e.yml" }, host: null }).env.LOADTEST_GOLDEN_PASSWORD, undefined, "dispatch never sees it");
+  assert.equal(innerEnv({ LOADTEST_GOLDEN_PASSWORD: "g", GITHUB_TOKEN: "t" }, "loadtest-dispatch", { ...NO_PINS, repo: "a/b", workflow: "r.yml", base: "main" }).env.LOADTEST_GOLDEN_PASSWORD, undefined, "dispatch never sees it");
   // The declaration binds it only on --loadtest-golden on (vc-secrets refuses a task whose secret is not stored,
   // and the stand task itself makes the golden ZIP).
   const plain = buildDeclarations(null, { pat: { github: true, jira: true }, shim: SHIM, projectId: "p", loadtest: PINS });

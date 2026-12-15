@@ -47,7 +47,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import os from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GROUPS, LOADTEST_GROUPS, RUN_DIRS, checkArgv, checkPlaywright, groupOf, parsePins, runPathValues, toolInGroup } from "./allowlist.mjs";
+import { GROUPS, LOADTEST_GROUPS, RUN_DIRS, checkArgv, checkPinnedRef, checkPlaywright, groupOf, parsePins, runPathValues, toolInGroup } from "./allowlist.mjs";
 import { createRedactor } from "./redact.mjs";
 import { resolvePluginFile, resolvePluginRoot, selfRoot } from "./resolve-plugin.mjs";
 import { vcSecretsShim } from "./vc-secrets-path.mjs";
@@ -514,7 +514,7 @@ const USAGE = `usage: node "$VC_RUN" <tool> [args…]
   deliver …              vc-fix vc-self-check/deliver.mjs
   onboard <script> …     vc-init /project-init scripts (verify-access, discover-repos, discover-tracker, derive-context)
   playwright <lane>      a Playwright MCP lane with the current env's passwords from vc-secrets (.mcp.json runs this)
-  loadtest-dispatch <run|export-es> …   vc-loadtest: workflow_dispatch to the pinned repository and workflows
+  loadtest-dispatch run …               vc-loadtest: workflow_dispatch to the pinned repository and workflow
   loadtest-stand <check|cleanup|…> …    vc-loadtest: the pinned stand's platform API
   loadtest-publish <find-issue|comment|attach> …   vc-loadtest: the Jira comment and attachment
   runner playwright <spec…> | runner node <script> [args…] | runner plugin <name> [args…]
@@ -751,6 +751,12 @@ async function inner(group, taskArgs = []) {
   }
   // A run-folder argument must stay in the project's run folders after symlinks are followed (runPathEscape).
   if (LOADTEST_GROUPS.includes(group)) {
+    // A run starts only from the harness's default branch (the task's base pin) or a sprint branch.
+    const refCheck = checkPinnedRef(tool, args, pinned.pins);
+    if (!refCheck.ok) {
+      say(`refused — ${refCheck.reason}`);
+      return EX_REFUSED;
+    }
     const escape = runPathEscape(runPathValues(tool, args), decls.root);
     if (escape) {
       say(`refused — ${escape}`);
