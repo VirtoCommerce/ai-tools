@@ -124,6 +124,42 @@ Final message: one summary under 1,800 characters with the evidence per step.
 - `es-limited.yml` keeps Elasticsearch inside the VM's limits (row 8); `-skipElasticsearch` drops it too.
 - `-installSampleData` is a switch; there is no `-skipSampleData`.
 
+## Long runs
+
+A task that runs for hours, such as a multi-agent scan or review, runs **whole**: never split by folder or
+stage to fit a usage window. A usage limit freezes the session (row 20); a wake-up routine brings it back
+after the reset, and the session resumes the workflow, re-running only what the limit refused (row 24).
+
+1. **Kickoff typed by the user** in a cloud session, not a routine's prompt: plugins that require the
+   user's consent (for example `claude-security`'s cost acknowledgment before a scan) refuse it from a
+   routine (row 23). The kickoff carries the standing instructions below.
+2. **Before launching anything, the session schedules its own wake-up:**
+   `mcp__claude-code-remote__create_trigger` with `persistent_session_id` set to its own session, an hourly
+   cron and the prompt `heartbeat` (row 21).
+3. **Launch the workflow in the background and end the turn.** Its completion wakes the session; never
+   hold the turn with waiting loops such as `timeout 110`, which re-read the whole context at every check
+   (row 22). Keep those loops for short steps like the install.
+4. **On every wake-up** (heartbeat or completion), read the run's journal. If any agent was refused or is
+   missing, launch the same workflow again with `resumeFromRunId` and end the turn; finished agents replay
+   from cache.
+5. **Finish only when no agent is missing:** record the result, write the report (deleting the run's
+   records makes a resume impossible, so never before), publish it, then disable the wake-up routine with
+   `mcp__claude-code-remote__update_trigger`.
+
+Kickoff template (the user pastes it, filling `<job>`):
+
+````text
+<job, for a plugin with a consent gate including its acknowledgment in the user's words, e.g. "/claude-security:claude-security scan the whole repository at medium effort. I understand this scan will take a long time and use a lot of tokens.">
+
+Standing instructions for this job. They override a plugin's own recipe where they differ, and I accept the time and token cost of everything they cause, including re-running agents a usage limit refused.
+1. Run unattended: ask nothing; note assumptions in the report.
+2. Before launching anything, create an hourly wake-up into this session: mcp__claude-code-remote__create_trigger with persistent_session_id set to this session and the prompt "heartbeat".
+3. Launch every workflow in the background, then end your turn. Never wait in loops.
+4. On every wake-up, read the run's journal. If any agent was refused or is missing, relaunch the same workflow with resumeFromRunId (I approve every such resume) and end your turn.
+5. Never record a result or write the report while an agent is missing; back up the run's journal before writing it.
+6. When the job is complete, publish the report as a new private artifact, disable the wake-up routine, and end with a summary under 1,800 characters.
+````
+
 ## After the run
 
 - **Read the result** with `RemoteTrigger` `get_run_log`: it truncates each message at ~2,000
