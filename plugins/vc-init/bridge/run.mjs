@@ -43,7 +43,7 @@
  * (project-profile.json governance — the host plugin's MCP servers do this job; nothing runs here).
  */
 import { spawn } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -231,13 +231,17 @@ export function buildInnerEnv(source, group, { nodePath = process.execPath, help
  * the project root — the tool runs there too (inner side), so the file checked is the file the tool opens. The deepest
  * existing ancestor goes through realpath (a file `--out` is about to create need not exist), and the result must lie
  * under `<root>/test-results` or `<root>/.vc-loadtest`, the run folders themselves taken as they are, never followed.
- * Refused as well: a symlink whose target is missing (writing through it would create the target outside), and an
- * existing file with more than one hard link (its other name may be `.env.local`).
+ * Refused as well: a symlink whose target is missing (writing through it would create the target outside), an
+ * existing file with more than one hard link (its other name may be `.env.local`), and — for a value that is an
+ * existing directory (`--state-dir`), whose files the tool opens itself — any symlink or such file inside it.
  *
- * Not closed: a path swapped between this check and the tool's open (a link replaced in a loop). That race needs code
- * already running as the user, which can read the same files without the bridge — README §Scope.
+ * Not closed: a link swapped in between this check and the tool's open by a process running alongside (a loop of
+ * `ln -sfn`). The check stops a link planted by one command before the call; a concurrent swap is the race README
+ * §Scope leaves to the operating system's own boundary.
  */
-export function runPathEscape(values, root, { realpath = realpathSync.native, lstat = lstatSync } = {}) {
+export const RUN_DIR_SCAN_LIMIT = 5000;
+
+export function runPathEscape(values, root, { realpath = realpathSync.native, lstat = lstatSync, readdir = readdirSync, scanLimit = RUN_DIR_SCAN_LIMIT } = {}) {
   const missing = (e) => e?.code === "ENOENT" || e?.code === "ENOTDIR";
   const real = (p) => {
     try {
@@ -274,6 +278,22 @@ export function runPathEscape(values, root, { realpath = realpathSync.native, ls
     if (tail.length === 0) {
       const st = lstat(full);
       if (st.isFile() && st.nlink > 1) return `${value} has ${st.nlink} hard links — another name of the same file may be outside the run folders`;
+      if (st.isDirectory()) {
+        // The tool opens the files inside by itself: none may be a link, nor a file with another name.
+        const stack = [full];
+        let seen = 0;
+        while (stack.length) {
+          const dir = stack.pop();
+          for (const name of readdir(dir)) {
+            if (++seen > scanLimit) return `${value} holds more than ${scanLimit} entries — too many to check; use a fresh run folder`;
+            const p = join(dir, name);
+            const e = lstat(p);
+            if (e.isSymbolicLink()) return `${value} contains a link, ${p} — a run folder a tool reads or writes holds no links`;
+            if (e.isFile() && e.nlink > 1) return `${value} contains ${p} with ${e.nlink} hard links — another name of the same file may be outside the run folders`;
+            if (e.isDirectory()) stack.push(p);
+          }
+        }
+      }
     }
   }
   return null;

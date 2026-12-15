@@ -303,6 +303,16 @@ test("run folders: a run-path argument is judged where it leads, not as a string
   // A hard link: realpath stays inside, but the file's other name is the secrets file.
   linkSync(join(root, ".env.local"), join(root, "test-results", "hard.md"));
   assert.match(runPathEscape(["test-results/hard.md"], root), /2 hard links/);
+  // A directory value (--state-dir): the tool opens the files inside itself, so none may be a link or a second name.
+  mkdirSync(join(root, "test-results", "s1", "deep"), { recursive: true });
+  writeFileSync(join(root, "test-results", "s1", "deep", "ok.json"), "{}\n");
+  assert.equal(runPathEscape(["test-results/s1"], root), null);
+  symlinkSync(join(root, ".env.local"), join(root, "test-results", "s1", "deep", "state.json"));
+  assert.match(runPathEscape(["test-results/s1"], root), /contains a link/);
+  mkdirSync(join(root, "test-results", "s2"));
+  linkSync(join(root, ".env.local"), join(root, "test-results", "s2", "state.json"));
+  assert.match(runPathEscape(["test-results/s2"], root), /contains .*state\.json with \d+ hard links/);
+  assert.match(runPathEscape(["test-results/r1"], root, { scanLimit: 0 }), /too many to check/);
   // A run folder that is itself a link elsewhere is refused too: the run folders are never followed.
   const root2 = mkdtempSync(join(tmpdir(), "vc-init-runpath2-"));
   symlinkSync(outside, join(root2, ".vc-loadtest"));

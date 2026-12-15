@@ -205,7 +205,8 @@ side hands them to the script as `VC_LOADTEST_PINS`, and a caller's command line
 files only under `test-results/` or `.vc-loadtest/`, relative to the project root — judged again on the inner side
 where they lead: symlinks followed, a link to a missing target and a file with a second hard link refused; the tool
 then runs in the project root, so it opens the file that was checked. A link swapped between that check and the
-tool's open is not closed: it needs code already running as you, see Scope). There is no branch pin: a run starts from the harness's
+tool's open by a process running alongside is not closed — the check stops a link planted by one command before
+the call, see Scope). A directory value (`--state-dir`) is walked too: no link, no second hard link inside. There is no branch pin: a run starts from the harness's
 base branch or its sprint branch. The pins are never in `project-profile.json`, whose `loadtest` block
 (`profile-set.mjs --merge loadtest=…`) holds the harness repository and the stand URL and admin login.
 
