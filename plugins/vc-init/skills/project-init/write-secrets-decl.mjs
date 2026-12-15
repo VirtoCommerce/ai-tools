@@ -297,7 +297,11 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
     }
   }
   Object.assign(servers, laneServers);
-  if (loadtestLaneServer) servers[LOADTEST_LANE.server] = loadtestLaneServer;
+  // An option-B env named `loadtest` owns the same server name (laneServer("chrome", "loadtest")): its lane wins, so
+  // that env keeps its passwords, and the operator learns why vc-loadtest has no lane of its own.
+  if (loadtestLaneServer && laneServers[LOADTEST_LANE.server]) {
+    console.error(`[write-secrets-decl] vc-loadtest: ${LOADTEST_LANE.server} is the lane of the env "${LOADTEST_LANE.env}" this project keeps passwords for — vc-loadtest's browser lane is not declared (keep that stand's passwords under another env name to give the script update its lane)`);
+  } else if (loadtestLaneServer) servers[LOADTEST_LANE.server] = loadtestLaneServer;
 
   const out = { schemaVersion: 1, projectId };
   // Canonical key order: what this writer owns first, then anything else the file carried.

@@ -413,3 +413,9 @@ test("the script update's browser lane: one server bound to the pool's own passw
   // Pins passed again without a lane definition (no template): the declared one stays.
   assert.deepEqual(buildDeclarations(made, { pat, shim: SHIM, projectId: "p", passwords: {}, lanes: {}, loadtest: PINS }).servers["playwright-chrome.loadtest"], s);
 });
+
+test("an option-B env named loadtest keeps its own lane; vc-loadtest's is not declared over it", () => {
+  const lane = { command: "npx", args: ["-y", "-p", "@playwright/mcp@0.0.77", "node", SHIM, "--playwright", "@playwright/mcp@0.0.77"] };
+  const made = buildDeclarations(null, { pat: { github: true, ado: false, jira: false }, shim: SHIM, projectId: "p", passwords: { loadtest: ["ADMIN_PASSWORD"] }, lanes: { chrome: lane }, loadtest: PINS, loadtestLane: lane });
+  assert.deepEqual(Object.keys(made.servers["playwright-chrome.loadtest"].env), ["ADMIN_PASSWORD", "npm_config_prefer_offline"]);
+});
