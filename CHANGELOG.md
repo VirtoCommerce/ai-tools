@@ -8,6 +8,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## vc-loadtest's browser lane, bound to the pool's own password — `vc-init` `0.14.0` — 2026-12-15
+
+### Added
+
+- **`write-secrets-decl --loadtest …` also declares the vc-secrets server `playwright-chrome.loadtest`**: the
+  template's chrome lane, run in-process with `--vc-env loadtest` and one password, the existing
+  `loadtest-account-password` as `LOADTEST_ACCOUNT_PASSWORD`. vc-loadtest's script update walks the storefront on it
+  (the agent types the NAME, the lane types the value). No new secret and no per-env copy of the pool password
+  (vc-loadtest D-032, D-060). Built with the project's own `config/mcp-playwright-chrome.config.json` when it has one
+  (vc-loadtest writes it with `recordHar`); kept on a re-run without `--loadtest`, dropped with `--loadtest none` or
+  with the stand task. A project that keeps passwords for an env named `loadtest` keeps that env's lane under the same
+  name; vc-loadtest's is then not declared, and the writer says so. The bridge itself is unchanged: a `--vc-env` lane
+  already holds any `*PASSWORD` it is given.
+
 ## `/loadtest-init` sets up everything the later commands need — `vc-loadtest` `0.3.0` — 2026-12-15
 
 ### Changed

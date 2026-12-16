@@ -34,6 +34,11 @@
  *   tasks     vc-init-loadtest-dispatch   github-pat again + --pin repo=… --pin workflow=… --pin base=… (github PAT axis only)
  *             vc-init-loadtest            the stand passwords (admin, accounts, golden ZIP) + --pin host=…
  *             vc-init-loadtest-publish    jira-token again (jira PAT axis only; Jira's host is the profile's)
+ *   servers   playwright-chrome.loadtest  the browser lane of vc-loadtest's script update: the template's chrome lane run
+ *                                         in-process with `--vc-env loadtest` and ONE password, the pool's own
+ *                                         loadtest-account-password as LOADTEST_ACCOUNT_PASSWORD (vc-loadtest D-032,
+ *                                         D-060: one pool password, no copy per env); the harness clone's .mcp.json
+ *                                         runs it with `vc-secrets run playwright-chrome.loadtest`
  *
  * Kept as they are on every re-run that does not pass --loadtest; `--loadtest none` removes them.
  *
@@ -105,6 +110,8 @@ export const LOADTEST_SECRETS = Object.freeze({ LOADTEST_ADMIN_PASSWORD: "loadte
  * vc-secrets refuses a task whose secret is not stored, and the stand task itself makes the golden ZIP.
  */
 export const LOADTEST_GOLDEN_SECRET = Object.freeze({ env: "LOADTEST_GOLDEN_PASSWORD", secret: "loadtest-golden-password" });
+/** vc-loadtest's browser lane: a vc-secrets server with the pool password only (vc-loadtest D-060). */
+export const LOADTEST_LANE = Object.freeze({ server: "playwright-chrome.loadtest", lane: "chrome", env: "loadtest" });
 /** vc-loadtest's tasks, in their canonical order. */
 export const LOADTEST_TASKS = Object.freeze(["vc-init-loadtest-dispatch", "vc-init-loadtest", "vc-init-loadtest-publish"]);
 
@@ -160,7 +167,7 @@ export function nextPasswords(declaredMap, { addEnvs = [], addNames = [], roles 
  *   uses: the project's own launchables bound to an axis secret (lib/secret-uses.mjs); declared while the
  *   axis is a PAT, removed when it is not (only as this writer declared them)
  */
-export function buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses = [], loadtest, loadtestGolden }) {
+export function buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses = [], loadtest, loadtestGolden, loadtestLane }) {
   const base = existing && typeof existing === "object" ? existing : {};
   const secrets = { ...(base.secrets || {}) };
   const tasks = { ...(base.tasks || {}) };
@@ -240,6 +247,21 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
     loadtestTasks["vc-init-loadtest"] = { command: "node", args: pinArgs("loadtest", [`host=${pins.host}`]), env: Object.fromEntries(Object.entries(LOADTEST_SECRETS).map(([e, n]) => [e, `secret:${n}`])) };
     if (pat.jira) loadtestTasks["vc-init-loadtest-publish"] = { command: "node", args: pinArgs("loadtest-publish", []), env: env(["jira"]) };
   }
+  // vc-loadtest's browser lane (D-060): rebuilt from the template's chrome lane when the pins are passed, kept as declared
+  // when they are not (the generic lane servers are deleted above and only option B's are re-added), dropped with
+  // `--loadtest none` or when the stand task that owns the same secret is gone.
+  // Kept only when it is vc-loadtest's own lane: under the same name the file may hold an option-B lane of an env named
+  // `loadtest` (see below), which must not outlive that env as "vc-loadtest's lane".
+  const declaredLane = base.servers?.[LOADTEST_LANE.server];
+  const keptLane = declaredLane?.env?.LOADTEST_ACCOUNT_PASSWORD === `secret:${LOADTEST_SECRETS.LOADTEST_ACCOUNT_PASSWORD}` ? declaredLane : null;
+  let loadtestLaneServer = null;
+  if (loadtest === undefined) loadtestLaneServer = loadtestTasks["vc-init-loadtest"] ? keptLane : null;
+  else if (loadtest !== null) {
+    const def = loadtestLane || null;
+    loadtestLaneServer = def
+      ? { command: def.command, args: laneArgsForEnv(def.args, LOADTEST_LANE.env), env: { LOADTEST_ACCOUNT_PASSWORD: `secret:${LOADTEST_SECRETS.LOADTEST_ACCOUNT_PASSWORD}`, npm_config_prefer_offline: "literal:true" } }
+      : keptLane;
+  }
   // The golden password: undefined keeps whether the stand task binds it, true binds it, false unbinds it.
   const stand = loadtestTasks["vc-init-loadtest"];
   const goldenWas = existing?.tasks?.["vc-init-loadtest"]?.env?.[LOADTEST_GOLDEN_SECRET.env] !== undefined;
@@ -279,6 +301,11 @@ export function buildDeclarations(existing, { pat, shim, projectId, githubServer
     }
   }
   Object.assign(servers, laneServers);
+  // An option-B env named `loadtest` owns the same server name (laneServer("chrome", "loadtest")): its lane wins, so
+  // that env keeps its passwords, and the operator learns why vc-loadtest has no lane of its own.
+  if (loadtestLaneServer && laneServers[LOADTEST_LANE.server]) {
+    console.error(`[write-secrets-decl] vc-loadtest: ${LOADTEST_LANE.server} is the lane of the env "${LOADTEST_LANE.env}" this project keeps passwords for — vc-loadtest's browser lane is not declared (keep that stand's passwords under another env name to give the script update its lane)`);
+  } else if (loadtestLaneServer) servers[LOADTEST_LANE.server] = loadtestLaneServer;
 
   const out = { schemaVersion: 1, projectId };
   // Canonical key order: what this writer owns first, then anything else the file carried.
@@ -436,7 +463,11 @@ export function writeSecretsDecl({ root, pat, shim, githubServer = GITHUB_MCP_DE
   const lanes = Object.keys(passwords).length ? laneCommands({ servers: templateServers || readTemplateServers(), root, shim }) : {};
   const { uses, skipped } = readSecretUses(root, AXIS_SECRETS);
   for (const { file, why } of skipped) console.error(`[write-secrets-decl] skipped ${join("config", "vc-secrets-uses", file)}: ${why}`);
-  const next = buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses, loadtest, loadtestGolden });
+  // vc-loadtest's lane is built from the template's chrome lane, with the project's own lane config when it has one
+  // (vc-loadtest writes config/mcp-playwright-chrome.config.json with recordHar before it calls this).
+  const loadtestLane = loadtest ? laneCommands({ servers: templateServers || readTemplateServers(), root, shim })[LOADTEST_LANE.lane] : undefined;
+  if (loadtest && !loadtestLane) console.error(`[write-secrets-decl] vc-loadtest: the .mcp.json template has no playwright-${LOADTEST_LANE.lane} lane — ${LOADTEST_LANE.server} is not (re)built, and the script update will find no browser lane`);
+  const next = buildDeclarations(existing, { pat, shim, projectId, githubServer, passwords, lanes, uses, loadtest, loadtestGolden, loadtestLane });
   if (loadtest && !pat.github) console.error("[write-secrets-decl] vc-loadtest: no vc-init-loadtest-dispatch task — the github axis is not a PAT, and loadtest-dispatch has no session route (its pins go with it: re-run /loadtest-init after switching back to a PAT)");
   // No word when Jira is not a PAT: publishing is set up later, by /loadtest-report, and a line here on every
   // /loadtest-init read as an error (vc-loadtest followup F-27).
