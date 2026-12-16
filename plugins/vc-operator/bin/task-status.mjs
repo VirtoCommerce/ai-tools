@@ -88,6 +88,18 @@ function markDeployed(prs, notes) {
   }
 }
 
+// The builds an open deployment pull request puts on its environment: the artifact files its diff adds.
+function markPins(prs) {
+  for (const p of prs.filter((x) => x.repo === "VirtoCommerce/vc-deploy-dev" && x.state === "OPEN")) {
+    try {
+      const diff = gh("pr", "diff", p.url);
+      p.pins = [...diff.matchAll(/^\+.*?\/packages\/([A-Za-z0-9._-]+\.zip)/gm)].map((m) => m[1]);
+    } catch {
+      // A diff that cannot be read leaves the deployment unchecked.
+    }
+  }
+}
+
 // Whether the task can go on a test environment now, and what stands in the way (deploy.mjs plan).
 function deployPlan(key, notes) {
   const deploy = join(dirname(fileURLToPath(import.meta.url)), "deploy.mjs");
@@ -133,6 +145,7 @@ function main() {
     view = { tasks: tasks.filter((x, i) => i > 0 || prs.some((p) => p.task === key)), deploys };
   }
   markDeployed(prs, notes);
+  markPins(prs);
   markOnBase(prs);
   const { text, turn, offers } = statusText({ key, jira, prs, lang, ...view });
   const failedChecks = prs.flatMap((p) => p.failedChecks.map((c) => ({ pr: p.url, ...c })));

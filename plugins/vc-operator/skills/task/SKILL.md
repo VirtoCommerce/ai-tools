@@ -1,6 +1,6 @@
 ---
 name: task
-description: "Use for every change request from the operator (a designer or PM in operator mode): a Jira VCST link, or plain words such as \"make …\", \"fix …\", \"change …\", \"add …\", \"сделай …\", \"поправь …\", with or without a screenshot or a Figma link. Carries the task from the ticket through understanding, plan, build, show and review to an open pull request, and keeps the PR alive afterwards."
+description: "Use for every change request from the operator (a designer or PM in operator mode): a Jira VCST link, or plain words such as \"make …\", \"fix …\", \"change …\", \"add …\", \"сделай …\", \"поправь …\", with or without a screenshot or a Figma link; and for questions about where a task stands (\"что по задаче VCST-1234\", \"покажи статус\", \"how is VCST-1234 going\", \"what's with my PRs\"). Carries the task from the ticket through understanding, plan, build, show and review to an open pull request, and keeps the PR alive afterwards."
 argument-hint: "<jira-url | what to do>"
 ---
 

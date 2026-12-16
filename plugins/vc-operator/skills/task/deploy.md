@@ -97,7 +97,9 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    team message.
 6. **Record** in the task notes: `Deploy: <env> <deployment PR link> <what it replaced>`. The PR summary's
    "checked" line says where it runs. A new build of a deployed part (a push after review): plan again and offer to
-   deploy it in the same way.
+   deploy it in the same way. A deployment PR still open when a part gets a newer build is stale (the task status
+   says so): never ask the team to merge it. Prepare again with the same `--env`, open the new one, and close the
+   stale one with a comment linking it.
 
 The team message (asking.md, "When something has to come from the team"), in English:
 

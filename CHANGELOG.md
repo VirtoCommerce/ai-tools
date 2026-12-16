@@ -13,6 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ### Changed
 - **`deploy.mjs plan` finds what to deploy:** the task's pull requests, the top of each stack (it carries the ones below), its module PRs; whether the builds are ready and already there. The agent offers a deployment when they are, and on a request asks nothing the plan answers but the environment.
 - **Modules and the storefront's backend packages kept in step:** the environment catches up with what the storefront build needs in the same deployment PR; the storefront's `backend-packages.json` takes the task's module build (`deploy.mjs packages`); a module build older than needed sends its branch to sync first.
+- **A stale deployment is caught:** an open deployment PR that carries an older build than a part's newest is offered for an update, not sent to the team for a merge (0.1.41).
+- **The task skill also answers "where does the task stand":** status questions are in its description, so a fresh session picks it up (0.1.41).
 - **Subtasks not started say what they wait for:** the subtasks they build on and anything else the ticket names; one whose base already has code can start now, on top of its frontend and with its backend on a test environment, and the status offers it (0.1.40).
 - **Every status ends in one next step:** a fallback for a state no case foresaw, and a test that walks every combination of part states (0.1.39).
 - **Storefront autotests waiting for the task's tests part are expected:** when every failed check is an autotest and the tests part is open, the status says so instead of offering a fix, and the deployment is not held up (0.1.37); said once while the checks still run (0.1.38).

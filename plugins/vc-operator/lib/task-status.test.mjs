@@ -224,6 +224,20 @@ test("a deployment already waiting for its merge is pushed, not offered again", 
   assert.doesNotMatch(text, /Выкатить на тестовую среду/);
 });
 
+test("a deployment carrying an older build than the part's newest is updated, not sent for a merge", () => {
+  const dep = (pins) => pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 7281, url: "d7281", head: "VCST-1-qa-deployment", state: "OPEN", pins });
+  const plan = { ready: true, builds: [{ pr: "u1", kind: "theme", file: "vc-theme-b2b-vue-2.65.0-pr-2785-08dc-08dc66a0.zip" }], suggested: "qa" };
+  const part = pr({ url: "u1", review: null });
+  const stale = status([part, dep(["vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip"])], "ru", { deploy: plan }).text;
+  assert.match(stale, /Выкатка на qa устарела: в ней старая сборка/);
+  assert.match(stale, /Обновить выкатку на qa: в ней старая сборка — FE часть, а в PR уже есть новые изменения\. Заменю её, потом попросим команду влить\./);
+  assert.doesNotMatch(stale, /Влейте|ждёт мержа/);
+  const building = status([part, dep(["old.zip"])], "ru", { deploy: { ...plan, ready: false } }).text;
+  assert.match(building, /➡️ \*\*Что дальше:\*\* пока ничего не нужно: новая сборка ещё собирается, потом обновлю выкатку на qa\./);
+  const fresh = status([part, dep(["vc-theme-b2b-vue-2.65.0-pr-2785-08dc-08dc66a0.zip"])], "ru", { deploy: plan }).text;
+  assert.match(fresh, /Выкатка на qa ждёт мержа: попросить команду влить её/);
+});
+
 test("keys, the checks of a failed PR and stacked-on parts are links, and blocks are apart", () => {
   const a = pr({ number: 10, url: "https://github.com/o/r/pull/10", draft: true });
   const b = pr({ number: 11, url: "https://github.com/o/r/pull/11", head: "feat/b", base: "feat/a", createdAt: "2026-12-16T10:00:00Z",

@@ -277,7 +277,7 @@ function plan(o) {
   const env = o.env ?? null;
   if (env && !branchExists(env)) return out({ ok: false, stop: `${REPO} has no branch ${env}: ask which environment, by its branch name` }, 1);
   const { picked, skipped } = selection(o);
-  const builds = picked.map((p) => ({ pr: p.url, kind: p.build?.kind ?? null, id: p.build?.id, version: p.build?.version ?? null }));
+  const builds = picked.map((p) => ({ pr: p.url, kind: p.build?.kind ?? null, id: p.build?.id, version: p.build?.version ?? null, file: p.build?.file ?? null }));
   const notBuilt = picked.filter((p) => !p.build).map((p) => p.url);
   // The storefront's autotests fail while the task's new tests wait unmerged in its tests part: not a blocker.
   const testsOpen = skipped.some((x) => /test-automation/i.test(x.pr) && !/^(merged|closed)/.test(x.why));

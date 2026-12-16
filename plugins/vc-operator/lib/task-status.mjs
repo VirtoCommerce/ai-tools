@@ -120,7 +120,7 @@ export function deployments(prs, key) {
     const prev = latest.get(env);
     if (!prev || prev.createdAt < p.createdAt) latest.set(env, p);
   }
-  return [...latest].map(([env, p]) => ({ env, state: p.state, url: p.url })).sort((a, b) => a.env.localeCompare(b.env));
+  return [...latest].map(([env, p]) => ({ env, state: p.state, url: p.url, pins: p.pins ?? null })).sort((a, b) => a.env.localeCompare(b.env));
 }
 
 // Within one repository a PR whose base is another PR's head lies on it.
@@ -233,7 +233,12 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const running = active.filter((p) => !failedNow(p) && !p.waitsTests && p.checks.running);
   const reviewing = active.filter((p) => prStatus(p) === "review" && clean(p));
   const approvedAll = live.filter((p) => prStatus(p) === "approved");
-  const pendingDeploys = (story ? tasks.map((x) => x.key) : [key]).flatMap((k) => deployments(deployPrs, k)).filter((e) => e.state === "OPEN");
+  // An open deployment is stale when a part it carries has a newer build than the one it puts on the environment.
+  const planOf = (k) => (story ? deploys?.[k] : deploy);
+  const staleOf = (e, plan) => (e.pins && plan ? (plan.builds ?? []).filter((b) => b.file && !e.pins.includes(b.file)) : []);
+  const pendingDeploys = (story ? tasks.map((x) => x.key) : [key])
+    .flatMap((k) => deployments(deployPrs, k).map((e) => ({ ...e, stale: staleOf(e, planOf(k)).length > 0 })))
+    .filter((e) => e.state === "OPEN");
   const longest = Math.max(0, ...reviewing.map((p) => waitingDays(p, now)));
   // A subtask not started yet: what it waits for (`needs`: the subtasks it builds on, `waits`: anything else the
   // ticket names, in plain words), or that it can start now on top of the code its subtasks already have.
@@ -261,7 +266,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   else if (approvedAll.length) sum.push(t.sum.approved(list(approvedAll)));
   if (reviewing.length) sum.push(fine && !approvedAll.length ? t.sum.allWaiting(longest) : t.sum.waiting(list(reviewing), longest));
   if (running.length) sum.push(t.sum.running(list(running)));
-  for (const e of pendingDeploys) sum.push(t.sum.deployWaits(e.env));
+  for (const e of pendingDeploys) sum.push(e.stale ? t.sum.deployStale(e.env) : t.sum.deployWaits(e.env));
   if (!live.length || !sum.length) sum.push(turn);
   lines.push(sum.length === 1 ? `${work.length && !live.length ? "✅" : "👉"} **${t.sum.title}** ${capital(sum[0])}` : `👉 **${t.sum.title}**\n${sum.map((x) => `- ${capital(x)}`).join("\n")}`);
 
@@ -291,7 +296,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
       lines.push("", `✅ ${t.mergedList} ${groups.join(" · ")}`);
     }
     const envs = deployments(deployPrs, k);
-    if (envs.length) lines.push("", `🚀 ${t.envs} ${envs.map((e) => `[${e.env}](${e.url}) — ${t.envState[e.state] ?? e.state}`).join(", ")}`);
+    if (envs.length) lines.push("", `🚀 ${t.envs} ${envs.map((e) => `[${e.env}](${e.url}) — ${e.state === "OPEN" && staleOf(e, planOf(k)).length ? t.envState.STALE : (t.envState[e.state] ?? e.state)}`).join(", ")}`);
   };
 
   if (!story) parts(work, key);
@@ -323,6 +328,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   // Who moves next: what the agent can do on a yes, a message only the operator can send, or nothing but waiting.
   let byAgent = acts.size;
   let toSend = offers.length - acts.size;
+  const staleWait = [];
   const byUrl = (url) => work.find((p) => p.url === url);
   const label = (url) => (byUrl(url) ? name(byUrl(url)) : url);
   const plans = story ? Object.entries(deploys ?? {}) : [[key, deploy]];
@@ -334,10 +340,18 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     }
     // A deployment already waiting for its merge is the one to push, not a new one.
     const pending = deployments(deployPrs, k).filter((e) => e.state === "OPEN");
+    // Before asking for its merge: does it still carry the parts' newest builds? A push since makes it stale.
     if (pending.length)
       for (const e of pending) {
-        offers.push(`${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`);
-        toSend++;
+        const stale = staleOf(e, plan);
+        if (stale.length && plan.ready) {
+          offers.push(t.offer.deployStale(e.env, stale.map((b) => label(b.pr)).join(", ")));
+          byAgent++;
+        } else if (stale.length) staleWait.push(e.env);
+        else {
+          offers.push(`${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`);
+          toSend++;
+        }
       }
     else if (plan.ready) {
       offers.push(t.offer.deploy(plan.builds.map((b) => label(b.pr)).join(", "), plan.suggested));
@@ -356,6 +370,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   let next = null;
   if (byAgent) next = t.next.agent;
   else if (toSend) next = t.next.send;
+  else if (staleWait.length) next = t.next.staleBuild(staleWait.join(", "));
   else if (reviewing.length) next = t.next.waitReview(Math.max(1, NUDGE_DAYS - longest));
   else if (running.length) next = t.next.waitChecks;
   else if (approvedAll.length && approvedAll.length === active.length) next = t.next.test;
@@ -403,6 +418,7 @@ export const TEXT = {
       waitChecks: "nothing to do: the checks are still running; ask me again in a while.",
       test: "the whole task gets tested: say so and I'll put it on a test environment.",
       waitBase: "nothing to do here: the failing check is being fixed in the main branch.",
+      staleBuild: (env) => `nothing to do yet: the new build is still being made; then I'll update the deployment to ${env}.`,
       fallback: "nothing for you to do right now; ask me again later.",
     },
     sum: {
@@ -420,6 +436,7 @@ export const TEXT = {
       waitTests: (ps) => `the autotests of ${ps} fail, as they should until the task's new tests go in`,
       canStart: (ns) => `${ns.length > 1 ? "Subtasks" : "Subtask"} ${and(ns.map(String), "and")} can start: what ${ns.length > 1 ? "they build" : "it builds"} on is ready`,
       deployWaits: (env) => `the deployment to ${env} waits for a merge`,
+      deployStale: (env) => `the deployment to ${env} is out of date: it carries an older build`,
     },
     nothing: "Nothing to do now: the open pull requests are builds for checking, not for merging.",
     author: (x) => `The author's move: ${x}.`,
@@ -472,6 +489,7 @@ export const TEXT = {
         notYet: (fe, be) => `Bring the ${fe} up to the ${be}'s changes: the storefront doesn't know them yet. I'll put the ${be} on a test environment and update the storefront from it.`,
         stale: (fe, be) => `The ${be} changed after the ${fe} was updated for it: I'll update the storefront again.`,
       },
+      deployStale: (env, ps) => `Update the deployment to ${env}: it still carries an older build of ${ps}, there are newer changes. I'll replace it, then we ask the team to merge it.`,
       deployMerge: (env) => `The deployment to ${env} waits for a merge: ask the team to merge it. A message you can send:`,
       deploy: (parts, last) => `Put it on a test environment: ${parts}. The builds are ready and their checks passed.${last ? ` Last time it was ${last}; you choose.` : " You choose which one."}`,
     },
@@ -479,7 +497,8 @@ export const TEXT = {
     deployMessage: (env, url) => `Hi! Could you merge the deployment to ${env}? I want to check the task there.\n${url}\nThanks!`,
     mergedList: "Already merged:",
     envs: "Test environments:",
-    envState: { MERGED: "deployed", OPEN: "deployment waits for a merge", CLOSED: "deployment closed" },
+    envState: { MERGED: "deployed", OPEN: "deployment waits for a merge",
+      STALE: "the deployment is out of date", CLOSED: "deployment closed" },
   },
   ru: {
     part: ({ side, label }, n) =>
@@ -505,6 +524,7 @@ export const TEXT = {
       waitChecks: "делать ничего не нужно: проверки ещё идут, спроси меня чуть позже.",
       test: "проверить задачу целиком: скажи, и я выкачу её на тестовую среду.",
       waitBase: "здесь делать нечего: падающую проверку чинят в основной ветке.",
+      staleBuild: (env) => `пока ничего не нужно: новая сборка ещё собирается, потом обновлю выкатку на ${env}.`,
       fallback: "сейчас от тебя ничего не нужно; спроси меня чуть позже.",
     },
     sum: {
@@ -522,6 +542,7 @@ export const TEXT = {
       waitTests: (ps) => `автотесты падают — ${ps}: так и должно быть, пока не вольют новые тесты задачи`,
       canStart: (ns) => `Можно начинать ${ns.length > 1 ? "подзадачи" : "подзадачу"} ${and(ns.map(String), "и")}: то, на что ${ns.length > 1 ? "они опираются" : "она опирается"}, уже готово`,
       deployWaits: (env) => `выкатка на ${env} ждёт мержа`,
+      deployStale: (env) => `выкатка на ${env} устарела: в ней старая сборка`,
     },
     nothing: "Сейчас делать нечего: открытые PR — сборки для проверки, их не вливают.",
     author: (x) => `Ход автора: ${x}.`,
@@ -574,6 +595,7 @@ export const TEXT = {
         notYet: (fe, be) => `Подтянуть ${fe} к изменениям ${be.replace(/^BE часть/, "BE части")}: фронт о них ещё не знает. Выкачу ${be} на тестовую среду и обновлю по ней фронт.`,
         stale: (fe, be) => `${capital(be)} поменялась после того, как под неё обновили фронт: обновлю ${fe} ещё раз.`,
       },
+      deployStale: (env, ps) => `Обновить выкатку на ${env}: в ней старая сборка — ${ps}, а в PR уже есть новые изменения. Заменю её, потом попросим команду влить.`,
       deployMerge: (env) => `Выкатка на ${env} ждёт мержа: попросить команду влить её. Сообщение, которое можно отправить:`,
       deploy: (parts, last) => `Выкатить на тестовую среду: ${parts}. Сборки готовы, проверки прошли.${last ? ` В прошлый раз была ${last}, среду выбираешь ты.` : " Среду выбираешь ты."}`,
     },
@@ -581,6 +603,7 @@ export const TEXT = {
     deployMessage: (env, url) => `Привет! Влейте, пожалуйста, выкатку на ${env} — хочу проверить задачу на среде.\n${url}\nСпасибо!`,
     mergedList: "Уже влиты:",
     envs: "Тестовые среды:",
-    envState: { MERGED: "выкачено", OPEN: "выкатка ждёт мержа", CLOSED: "выкатка закрыта" },
+    envState: { MERGED: "выкачено", OPEN: "выкатка ждёт мержа",
+      STALE: "выкатка устарела", CLOSED: "выкатка закрыта" },
   },
 };
