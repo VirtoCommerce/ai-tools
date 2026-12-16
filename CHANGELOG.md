@@ -8,6 +8,69 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## One pull request per sprint, checked by meaning — `vc-loadtest` `0.5.0` — 2026-12-16
+
+### Changed
+
+- **D-063 replaces D-051: the script and the configuration it needs change in ONE pull request per sprint.**
+  `knowledge/harness-rules.md` is the one normative list of the harness's zones — what a sprint branch may change,
+  how each change is classified, what follows. A branch may now follow the storefront in the step map
+  (`model.json` `groups.*.requestMap`, `steps`), add a pause (`conf.delay`, an estimate), align
+  `conf.logValidationErrors` / `conf.headers`, add helpers in `lib/utils.js`, and carry a renamed threshold over
+  (`thresholds.<profile>._carriedOver`); a threshold number is never written. Probabilities, search, methodology,
+  `lib/` other than `utils.js` and infrastructure stay refused.
+- **`scripts/lib/branch-rules.mjs` checks meaning, not paths.** `classifyBranchDiff(baseFiles, branchFiles)` returns
+  every change with its zone and class — `script`, or `critical: comparability | load | thresholds | security` — and
+  the refusals: `model.json` compared as JSON (a key path outside the four free keys is refused); thresholds only
+  renamed (same number, `_carriedOver`) or removed; `k6.config.js` `conf.delay` read by a strict literal parser (a new
+  pause allowed, an existing one never changed), the rest of the file equal to the base's; `getCredentials` and the
+  password lines `critical: security`, `Utils.sleep` `critical: load`; in every zone no new host but the storefront's,
+  no new `__ENV` read, no `http.*` call to an address not built from `conf.env`; `modelVersion` / `profileVersion`
+  before and after with the harness's own `lib/model.js` ("new history line"). `fix` runs it before every push over
+  every zone and journals the classes; the bridge tool `loadtest-dispatch` runs the same rules over the contents API
+  before every dispatch (no repository code runs there).
+- **The before/after page is in colour**: a legend (added green, changed blue, removed grey struck through, a red frame
+  and `CRITICAL: <type>`); the critical changes first after the verdict (versions, thresholds before → after, new
+  pauses with their user action, what the owner decides); the step map before and after per group; every operation
+  with its HAR evidence; findings; dry-run and smoke (attempts, sha, whether every changed operation was called, the
+  index); the full diff with critical files marked. Classes come from `classifyBranchDiff`.
+
+### Added
+
+- **`script-check.mjs pr`** — the sprint's one pull request from `loadtest/sprint-<NN-NN>` into the default branch,
+  through the bridge's `gh` (`pr create`, or `pr edit` when it is open). Its description: smoke verdict and
+  `passedSha`, the page, "Critical — owner approval needed", then the rest. The plugin never merges it.
+- **`script-check.mjs dry-run`** — every group once in Node on this sprint's HAR with stub k6 modules (no stand, no
+  password, nothing in Elasticsearch): exceptions, unknown `conf.delay` pauses, requests without an answer, loops
+  (over 500 requests in one iteration) and failing checks. `smoke` refuses until it passed at the branch head.
+- **Debug mode** (`harness-rules.md` §Debug mode): every run but the official one goes to the `debug__` index with no
+  statistics — `run.mjs start --debug`, sent on its own for a smoke, a diagnostic run or a branch without a passed
+  smoke; `loadtest-dispatch --debug` → `-f debugMode=true`, a run without it only from a sprint branch for a profile
+  without `debug: true`. `labelRun`: `official = !debug && profile !== "smoke" && factor === 1`; a debug run whose
+  `esIndex` lacks `debug__` is refused. A full profile needs the harness workflow's `debugMode` input
+  (VirtoCommerce/vc-loadtests, `feat/loadtest-debug-mode`); until it is merged a smoke runs as before.
+- vc-init `0.15.0`, now the minimum (the bridge passes `--debug`).
+- Catalog `0.19.0`: the vc-loadtest description.
+
+### Fixed
+
+- **Smoke on an old sha**: an attempt still running at another sha than the branch head is discarded (state and
+  journal) and never reused; the next attempt runs at the head (0.4.4 took a run of `02f77b0` while the head was
+  `c6df7b9`).
+- **A transient artifact download failure** (a TLS handshake timeout) is retried four times, 15/30/60/60 s apart,
+  inside the same smoke attempt, before "register again".
+- **A wrong CI secret no longer burns attempts**: no Token passed and all failed with `invalid_grant` while
+  `loadtest-stand whoami` signs the pool account in (the refusal record respected) ⇒ `blocked-secret`, not counted,
+  and the operator gets `gh secret set LOADTEST_ACCOUNT_PASSWORD -R <repo>` (the plugin never sees the value).
+
+## `loadtest-dispatch --debug` through the bridge — `vc-init` `0.15.0` — 2026-12-16
+
+### Added
+
+- The bridge's allowlist accepts the boolean flag `--debug` on `loadtest-dispatch run` (vc-loadtest 0.5.0 sends every
+  unofficial run to the debug index). It takes no value and names no target; when a run may go without it is the
+  tool's decision. Two cases in the committed `bridge/loadtest.test.mjs`.
+
 ## /loadtest-init: two terminal rounds and a browser check — `vc-loadtest` `0.4.4` — 2026-12-16
 
 ### Changed
