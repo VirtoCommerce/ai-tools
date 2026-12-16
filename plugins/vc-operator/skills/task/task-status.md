@@ -16,7 +16,8 @@ in the chat. One task: the one they name, else the current one; with none in thi
    failure; `runId` is the run to read, `onBase` "failure" means the base branch fails it too) and put that in the
    part's `→` line, plainly, with what you will do and a link to what you name, in the operator's terms only ([asking.md](asking.md)): "fell
    not because of our code (a security update came out); I'll fix it the way the [neighbouring task](<its PR>)
-   did". No versions, no environment requirements: those you handle. The matching suggestion becomes that action. Then show `text` in your message, with nothing before it. In another language, translate it line by line and keep
+   did". No versions, no environment requirements: those you handle. The "In short" line about the failing checks and the matching
+   suggestion become that too: "checks fail, not because of our code; I can fix all three myself". Then show `text` in your message, with nothing before it. In another language, translate it line by line and keep
    the lamps, links and numbers. Where the task notes know the real reason behind a part's state (a draft kept for a
    reason, a part waiting for a backend release), put that reason in its `→` line in place of the script's.
 4. When it ends with suggestions, ask about them one at a time ([asking.md](asking.md)), the first one first, and do
@@ -33,11 +34,14 @@ in the chat. One task: the one they name, else the current one; with none in thi
 
 The text finds every pull request with the key across VirtoCommerce. A part is named by what it changes: the FE
 part (vc-frontend), the BE part with its module (x-cart, x-api, platform), tests, numbered when one repository
-has several. The first line after the title says whose move it is. Then one block per open pull request: a lamp
+has several. Under the title, "In short": what is going on, by what needs doing ("all fine, waiting for the
+review", "can go to review", "checks fail: I'll look into why"). A story then says in a line why there are several
+subtasks and which are not started, and gives each subtask with pull requests its numbered section; a part is
+named with its subtask number ("the BE part (x-order) in subtask 1"). Then one block per open pull request: a lamp
 (🔴 something is broken, 🟡 waiting for someone, 🟢 fine, ⚪ a draft, checks still running, or a build not meant to be
 merged), the status and the link; only what needs attention under it (failed or running checks, open comments as
 numbers, never their text; what it is stacked on); and `→` what it needs in plain words. Merged parts fold into one line, the test
-environments follow, and the suggestions close it: a review waiting two days or more comes with a ready message for
+environments follow, and the suggestions close it, the same move for several parts as one suggestion: a review waiting two days or more comes with a ready message for
 the team, and a deployment when the builds are ready ([deploy.md](deploy.md), "When"), or, when a deployment for
 the task already waits for its merge, a message asking the team to merge it. If the builds changed since that
 deployment was opened, a new one goes through deploy.md on the operator's yes.

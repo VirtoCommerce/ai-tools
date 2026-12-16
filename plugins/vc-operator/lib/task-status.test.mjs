@@ -180,7 +180,7 @@ test("a failed check is named, and one that fails on the base branch too is not 
   assert.doesNotMatch(text, /Починить упавшие проверки/);
 });
 
-test("a story groups its subtasks' pull requests under each subtask and lists the subtasks without any", () => {
+test("a story explains its subtasks, gives each a numbered section, and lists the ones not started", () => {
   const tasks = [
     { key: "VCST-2", title: "[xAPI] Orders: search by SKU", status: "In review" },
     { key: "VCST-3", title: "[vc-frontend] Orders: quick reorder", status: "In progress" },
@@ -192,12 +192,21 @@ test("a story groups its subtasks' pull requests under each subtask and lists th
     pr({ number: 11, url: "u11", task: "VCST-3", head: "feat/b", base: "feat/a", draft: true, createdAt: "2026-12-16T10:00:00Z" }),
   ];
   const { text } = statusText({ key: "VCST-1", jira: { title: "Reorder" }, prs, lang: "ru", now: NOW, tasks, deploys: {} });
-  assert.match(text, /\*\*Search by SKU\*\* \(VCST-2\) · Jira: In review/);
-  assert.match(text, /\*\*Quick reorder\*\* \(VCST-3\)/);
-  assert.match(text, /FE часть 1 — черновик[\s\S]*FE часть 2 — черновик[\s\S]*стоит на: FE часть 1/);
-  assert.match(text, /⏳ Ещё без PR: «Theme styles» \(VCST-4\)/);
-  assert.match(text, /Перевести из черновика в ревью: BE часть \(x-order\) в «Search by SKU»/);
-  assert.ok(text.indexOf("VCST-2)") < text.indexOf("x-order #62") && text.indexOf("x-order #62") < text.indexOf("VCST-3)"));
+  assert.match(text, /Задачу в Jira разбили на 3 подзадачи — каждая отдельный кусок работы\. PR есть в 2\.\nЕщё не начаты: 3\. «Theme styles» \(VCST-4\)\./);
+  assert.match(text, /---\n\n### Подзадача 1 из 3: Search by SKU\nVCST-2 · Jira: In review/);
+  assert.match(text, /### Подзадача 2 из 3: Quick reorder[\s\S]*FE часть 1 — черновик[\s\S]*FE часть 2 — черновик/);
+  assert.match(text, /Перевести из черновика в ревью: BE часть \(x-order\) в подзадаче 1, FE часть 1 в подзадаче 2, FE часть 2 в подзадаче 2/);
+  assert.ok(text.indexOf("Подзадача 1") < text.indexOf("x-order #62") && text.indexOf("x-order #62") < text.indexOf("Подзадача 2"));
+});
+
+test("the summary up front says in a line what is going on", () => {
+  const waiting = pr({ createdAt: "2026-12-13T09:00:00Z" });
+  assert.match(status([waiting], "ru").text, /👉 \*\*Коротко:\*\* Всё в порядке, ждём ревью — уже 3 дня, стоит напомнить команде/);
+  assert.match(status([pr({ createdAt: "2026-12-16T09:00:00Z" })], "ru").text, /\*\*Коротко:\*\* Всё в порядке, ждём ревью\n/);
+  const failing = pr({ number: 2, url: "u2", repo: "VirtoCommerce/vc-module-x-cart", checks: { total: 3, failed: 1, running: 0 }, failedChecks: [{ name: "ci" }] });
+  const draft = pr({ number: 3, url: "u3", draft: true });
+  const { text } = status([failing, draft], "ru");
+  assert.match(text, /\*\*Коротко:\*\*\n- Падают проверки — BE часть \(x-cart\): разберусь[^\n]*\n- Можно отдавать на ревью — FE часть/);
 });
 
 test("a deployment already waiting for its merge is pushed, not offered again", () => {

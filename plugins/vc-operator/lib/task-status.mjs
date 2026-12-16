@@ -109,22 +109,22 @@ function assess(p, { t, now, under, name }) {
   const below = under.get(p);
   const days = waitingDays(p, now);
   if (doNotMerge(p)) return { hint: t.hint.dnm };
-  if (p.mergeState === "DIRTY") return { hint: t.hint.conflict(p.base), offer: t.offer.conflict(n) };
+  if (p.mergeState === "DIRTY") return { hint: t.hint.conflict(p.base), act: ["conflict", n] };
   if (p.checks.failed) {
     const fc = p.failedChecks ?? [];
     if (fc.length && fc.every((c) => c.onBase === "failure")) return { hint: t.hint.failsOnBase(p.base) };
-    return { hint: p.draft ? t.hint.draftFailed : t.hint.failed, offer: t.offer.fix(n) };
+    return { hint: p.draft ? t.hint.draftFailed : t.hint.failed, act: ["fix", n] };
   }
   if (p.draft) {
     if (p.checks.running) return { hint: t.hint.draftRunning };
-    if (p.threads.open) return { hint: t.hint.draftThreads, offer: t.offer.answer(n) };
-    return { hint: t.hint.draftReady, offer: t.offer.ready(n) };
+    if (p.threads.open) return { hint: t.hint.draftThreads, act: ["answer", n] };
+    return { hint: t.hint.draftReady, act: ["ready", n] };
   }
-  if (p.threads.open || p.review === "CHANGES_REQUESTED") return { hint: t.hint.answer, offer: t.offer.answer(n) };
+  if (p.threads.open || p.review === "CHANGES_REQUESTED") return { hint: t.hint.answer, act: ["answer", n] };
   if (p.review === "APPROVED") {
     if (below?.state === "OPEN") return { hint: t.hint.afterBelow(name(below)) };
-    if (p.mergeState === "BEHIND") return { hint: t.hint.behind(p.base), offer: t.offer.update(n, p.base) };
-    return { hint: t.hint.mergeable, offer: t.offer.merge(n) };
+    if (p.mergeState === "BEHIND") return { hint: t.hint.behind(p.base), act: ["update", n, p.base] };
+    return { hint: t.hint.mergeable, act: ["merge", n] };
   }
   if (p.checks.running) return { hint: t.hint.reviewRunning };
   if (days >= NUDGE_DAYS) {
@@ -160,10 +160,12 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     const same = work.filter((q) => q.repo === p.repo && group(q) === group(p) && q.state !== "CLOSED");
     if (same.length > 1 && same.includes(p)) nth.set(p, same.indexOf(p) + 1);
   }
-  const taskTitle = new Map((tasks ?? []).map((x) => [x.key, x.title || x.key]));
+  // Subtasks are numbered in Jira's order; the story's own pull requests, if any, sit under the story itself.
+  const subtasks = story ? tasks.filter((x) => x.key !== key) : [];
+  const numberOf = new Map(subtasks.map((x, i) => [x.key, i + 1]));
   const part = (p) => t.part(kind(p.repo), nth.get(p));
-  const name = (p) => (story ? t.inTask(part(p), md(short(taskTitle.get(p.task) ?? p.task ?? "", 40))) : part(p));
-  const assessed = new Map(live.map((p) => [p, assess(p, { t, now, under, name })]));
+  const name = (p) => (!story ? part(p) : numberOf.has(p.task) ? t.inTask(part(p), numberOf.get(p.task)) : t.inStory(part(p)));
+  const assessed = new Map(live.map((p) => [p, { ...assess(p, { t, now, under, name }), p }]));
 
   const counts = (p) => !doNotMerge(p);
   const broken = live.find((p) => counts(p) && (p.checks.failed || p.mergeState === "DIRTY"));
@@ -183,7 +185,37 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   else turn = t.closed;
 
   const title = jira?.title || (work[0] ? capital(cleanTitle(work[0].title)) : "");
-  const lines = [`**${link(md(key), jira?.url)}${title ? ` — ${md(title)}` : ""}**${jira?.status ? ` · Jira: ${md(jira.status)}` : ""}`, "", `${work.length && !live.length ? "✅" : "👉"} ${turn}`];
+  const lines = [`**${link(md(key), jira?.url)}${title ? ` — ${md(title)}` : ""}**${jira?.status ? ` · Jira: ${md(jira.status)}` : ""}`, ""];
+
+  // The summary up front: what is going on, in a line or a few, by what needs doing.
+  const order = (p) => (story ? (numberOf.get(p.task) ?? 0) : 0);
+  const list = (ps) => [...ps].sort((a, b) => order(a) - order(b)).map(name).join(", ");
+  const onBase = (p) => (p.failedChecks ?? []).length > 0 && p.failedChecks.every((c) => c.onBase === "failure");
+  const active = live.filter(counts);
+  const failing = active.filter((p) => p.checks.failed && !onBase(p));
+  const baseFails = active.filter((p) => p.checks.failed && onBase(p));
+  const conflicts = active.filter((p) => !p.checks.failed && p.mergeState === "DIRTY");
+  const answers = active.filter((p) => !p.checks.failed && (p.threads.open || p.review === "CHANGES_REQUESTED"));
+  const clean = (p) => !p.checks.failed && !p.checks.running && !p.threads.open && p.review !== "CHANGES_REQUESTED" && p.mergeState !== "DIRTY";
+  const readyDrafts = active.filter((p) => p.draft && clean(p));
+  const running = active.filter((p) => !p.checks.failed && p.checks.running);
+  const reviewing = active.filter((p) => prStatus(p) === "review" && clean(p));
+  const approvedAll = live.filter((p) => prStatus(p) === "approved");
+  const pendingDeploys = (story ? tasks.map((x) => x.key) : [key]).flatMap((k) => deployments(deployPrs, k)).filter((e) => e.state === "OPEN");
+  const longest = Math.max(0, ...reviewing.map((p) => waitingDays(p, now)));
+  const sum = [];
+  if (failing.length) sum.push(t.sum.failing(list(failing)));
+  if (conflicts.length) sum.push(t.sum.conflict(list(conflicts)));
+  if (answers.length) sum.push(t.sum.answer(list(answers)));
+  if (readyDrafts.length) sum.push(t.sum.ready(list(readyDrafts)));
+  if (baseFails.length) sum.push(t.sum.onBase(list(baseFails)));
+  const fine = !sum.length;
+  if (approvedAll.length) sum.push(t.sum.approved(list(approvedAll)));
+  if (reviewing.length) sum.push(fine && !approvedAll.length ? t.sum.allWaiting(longest) : t.sum.waiting(list(reviewing), longest));
+  if (running.length) sum.push(t.sum.running(list(running)));
+  for (const e of pendingDeploys) sum.push(t.sum.deployWaits(e.env));
+  if (!live.length || !sum.length) sum.push(turn);
+  lines.push(sum.length === 1 ? `${work.length && !live.length ? "✅" : "👉"} **${t.sum.title}** ${capital(sum[0])}` : `👉 **${t.sum.title}**\n${sum.map((x) => `- ${capital(x)}`).join("\n")}`);
 
   const parts = (ps, k) => {
     const open = ps.filter((p) => p.state === "OPEN");
@@ -213,20 +245,28 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
 
   if (!story) parts(work, key);
   else {
-    const without = [];
+    const withPrs = subtasks.filter((x) => work.some((p) => p.task === x.key));
+    const without = subtasks.filter((x) => !withPrs.includes(x));
+    lines.push("", t.structure(subtasks.length, withPrs.length, without.map((x) => `${numberOf.get(x.key)}. «${md(short(x.title || x.key, 50))}» (${link(md(x.key), x.url)})`)));
     for (const task of tasks) {
       const ps = work.filter((p) => p.task === task.key);
-      if (!ps.length) {
-        without.push(`«${md(short(task.title || task.key, 60))}» (${link(md(task.key), task.url)})`);
-        continue;
-      }
-      lines.push("", "", `**${md(task.title || task.key)}** (${link(md(task.key), task.url)})${task.status ? ` · Jira: ${md(task.status)}` : ""}`);
+      if (!ps.length) continue;
+      const head = numberOf.has(task.key) ? t.subtaskHead(numberOf.get(task.key), subtasks.length) : t.storyHead;
+      lines.push("", "---", "", `### ${head}: ${md(task.title || task.key)}`, `${link(md(task.key), task.url)}${task.status ? ` · Jira: ${md(task.status)}` : ""}`);
       parts(ps, task.key);
     }
-    if (without.length) lines.push("", `⏳ ${t.withoutPrs} ${without.join(", ")}`);
+    lines.push("", "---");
   }
 
-  const offers = [...assessed.values()].map((a) => a.offer).filter(Boolean);
+  // The same move for several parts is one suggestion naming them all.
+  const acts = new Map();
+  for (const a of assessed.values()) {
+    if (!a.act) continue;
+    const [what, n, extra] = a.act;
+    const id = `${what}:${extra ?? ""}`;
+    acts.set(id, { what, extra, ps: [...(acts.get(id)?.ps ?? []), a.p] });
+  }
+  const offers = [...[...acts.values()].map((x) => t.offer[x.what](list(x.ps), x.extra)), ...[...assessed.values()].map((a) => a.offer).filter(Boolean)];
   const byUrl = (url) => work.find((p) => p.url === url);
   const label = (url) => (byUrl(url) ? name(byUrl(url)) : url);
   const plans = story ? Object.entries(deploys ?? {}) : [[key, deploy]];
@@ -261,8 +301,25 @@ export const TEXT = {
       side === "fe" ? `FE part${num(n)}` : side === "be" ? `BE part${num(n)} (${label})` : side === "tests" ? `tests${num(n)}` : `part${num(n)} (${label})`,
     none: "No pull requests for this task yet.",
     noneInStory: "No pull requests in any of its subtasks yet.",
-    inTask: (p, task) => `${p} of «${task}»`,
-    withoutPrs: "No pull requests yet:",
+    inTask: (p, n) => `${p} in subtask ${n}`,
+    inStory: (p) => `${p} of the story itself`,
+    structure: (all, withPrs, without) =>
+      `The task is split into ${s(all, "subtask")} in Jira, each its own piece of work; ${withPrs} have pull requests.${without.length ? `\nNot started yet: ${without.join(", ")}.` : ""}`,
+    subtaskHead: (n, all) => `Subtask ${n} of ${all}`,
+    storyHead: "The story itself",
+    sum: {
+      title: "In short:",
+      failing: (ps) => `checks fail in ${ps}: I'll look into why and say what to do`,
+      conflict: (ps) => `a conflict with the base branch in ${ps}: I can resolve it`,
+      answer: (ps) => `the reviewer waits for answers in ${ps}`,
+      ready: (ps) => `${ps} can go to review`,
+      onBase: (ps) => `${ps}: the check fails on the base branch too, not this task's fault`,
+      approved: (ps) => `${ps} approved, waits to be merged (the team merges)`,
+      allWaiting: (d) => `all fine, waiting for the review${d >= NUDGE_DAYS ? `: ${s(d, "day")} now, worth a reminder` : ""}`,
+      waiting: (ps, d) => `${ps} waits for a review${d >= NUDGE_DAYS ? `, ${s(d, "day")} now` : ""}`,
+      running: (ps) => `checks still running in ${ps}`,
+      deployWaits: (env) => `the deployment to ${env} waits for a merge`,
+    },
     nothing: "Nothing to do now: the open pull requests are builds for checking, not for merging.",
     author: (x) => `The author's move: ${x}.`,
     reviewer: (p, d) => `The reviewer's move: the ${p} waits for a review${d ? `, ${s(d, "day")} now` : ""}.`,
@@ -322,8 +379,25 @@ export const TEXT = {
       side === "fe" ? `FE часть${num(n)}` : side === "be" ? `BE часть${num(n)} (${label})` : side === "tests" ? `тесты${num(n)}` : `часть${num(n)} (${label})`,
     none: "По задаче пока нет ни одного PR.",
     noneInStory: "Ни в одной подзадаче пока нет PR.",
-    inTask: (p, task) => `${p} в «${task}»`,
-    withoutPrs: "Ещё без PR:",
+    inTask: (p, n) => `${p} в подзадаче ${n}`,
+    inStory: (p) => `${p} самой истории`,
+    structure: (all, withPrs, without) =>
+      `Задачу в Jira разбили на ${all} ${plural(all, "подзадачу", "подзадачи", "подзадач")} — каждая отдельный кусок работы. PR есть в ${withPrs}.${without.length ? `\nЕщё не начаты: ${without.join(", ")}.` : ""}`,
+    subtaskHead: (n, all) => `Подзадача ${n} из ${all}`,
+    storyHead: "Сама история",
+    sum: {
+      title: "Коротко:",
+      failing: (ps) => `падают проверки — ${ps}: разберусь, в чём дело, и скажу, что делать`,
+      conflict: (ps) => `конфликт с основной веткой — ${ps}: могу разрешить сам`,
+      answer: (ps) => `ревьюер ждёт ответов на замечания — ${ps}`,
+      ready: (ps) => `можно отдавать на ревью — ${ps}`,
+      onBase: (ps) => `${ps}: проверка падает и в основной ветке, дело не в задаче`,
+      approved: (ps) => `одобрено, осталось влить (вливает команда) — ${ps}`,
+      allWaiting: (d) => `всё в порядке, ждём ревью${d >= NUDGE_DAYS ? ` — уже ${ruDays(d)}, стоит напомнить команде` : ""}`,
+      waiting: (ps, d) => `ждёт ревью${d >= NUDGE_DAYS ? ` уже ${ruDays(d)}` : ""} — ${ps}`,
+      running: (ps) => `проверки ещё идут — ${ps}`,
+      deployWaits: (env) => `выкатка на ${env} ждёт мержа`,
+    },
     nothing: "Сейчас делать нечего: открытые PR — сборки для проверки, их не вливают.",
     author: (x) => `Ход автора: ${x}.`,
     reviewer: (p, d) => `Ход ревьюера: ${p} ждёт ревью${d ? ` уже ${ruDays(d)}` : ""}.`,
