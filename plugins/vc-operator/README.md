@@ -111,6 +111,7 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 |---|---|
 | `skills/task/deploy.md`, `bin/deploy.mjs`, `lib/deploy.mjs` | Putting the PR builds on a test environment: a `<KEY>-<env>-deployment` PR into the environment's vc-deploy-dev branch, checked after the merge; never merged by the agent |
 | `skills/task/new-environment.md` | The one-time setup of a new environment: what the agent does through the platform's admin MCP tools, what a person does in the back office, and what goes into the environment's configuration by pull request |
+| `skills/task/task-page.md`, `bin/task-view.mjs`, `lib/task-view.mjs` | The task page: every pull request that carries the key, as sheets on a desk (status, lamp, checks and comments as numbers, stacked parts lying on each other), whose move it is, the stages, and the test environments; a snapshot opened in the browser pane |
 | `bin/store-check.mjs` | Whether a backend has a store the storefront can open; an empty environment is set up by new-environment.md |
 | `skills/setup/` | `/vc-operator:setup`, `doctor.mjs` (the machine check) and `review-skill.mjs` (sets up review-pr-virto for backend tasks) |
 | `skills/task/` | `/vc-operator:task`: intake, environment, review, pull request, agent brief, asking rules |
