@@ -579,16 +579,10 @@ async function main() {
   const deps = spawnSync(process.execPath, [join(w.vcInit, "skills", "project-init", "install-deps.mjs")], { cwd: root, encoding: "utf8", timeout: 600_000 });
   if (deps.status !== 0) throw new Stop(`installing the plugins' npm dependencies failed: ${(deps.stderr || deps.stdout || "").trim().split("\n").pop()} — check the network and npm, then /loadtest-init again`, 2);
 
-  // A setup that never got past the token (no stand name in the loadtest block yet): its secrets cannot be stored yet, so a terminal step may ask
-  // for trust and the secrets together instead of one round each.
-  const firstSetup = (() => {
-    try {
-      // The stand name is written only after the clone: without it, the setup never got past the token.
-      return !JSON.parse(readFileSync(join(root, "project-profile.json"), "utf8")).loadtest?.stand?.name;
-    } catch {
-      return true;
-    }
-  })();
+  // Nothing can be stored for this folder yet when it holds no vc-secrets declarations: then an untrusted first run
+  // may ask for the token together with trust. Any other untrusted folder (moved, renamed, onboarded by /project-init)
+  // may already hold the token — it gets trust alone, and the stored token its own «use or overwrite» question.
+  const firstSetup = !existsSync(join(root, ".claude", "vc-secrets.local.json"));
   // 1. Settings: the code host and the short profile (vc-init decides both), vc-loadtest's block, the code token.
   const min = vcInit(w.vcInit, "profile-minimal.mjs", ["--for", "loadtest", "--repo-url", f["repo-url"]]);
   if (min.code !== 0 || !min.out?.repo) {

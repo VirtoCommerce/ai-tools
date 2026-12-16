@@ -13,7 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ### Changed
 
 - **A first setup takes two terminal rounds instead of five.** Round one: `trust` and `set` of the repository token
-  together (vc-secrets cannot say before `trust` whether the token is stored; in a first setup it is not). Round two,
+  together, in a folder with no vc-secrets declarations yet (nothing can be stored there; any other untrusted folder
+  gets `trust` alone, since it may already hold the token). Round two,
   after the clone: `trust` of the pins it read together with `set` of the stand's two passwords, declared by the same
   write. Every round's commands go out in one message, each in its own block.
 

@@ -50,6 +50,11 @@ export async function checkLane(root, name, url, timeoutMs = 120_000) {
     };
     const timer = setTimeout(() => finish({ ok: false, detail: `the browser lane did not answer within ${Math.round(timeoutMs / 1000)} s${lastErr() ? ` (${lastErr()})` : ""}` }), timeoutMs);
     child.on("error", (e) => finish({ ok: false, detail: `the browser lane did not start (${e.code || e.message})` }));
+    // A lane that closes its input while it still runs must not crash init with EPIPE.
+    child.stdin.on("error", (e) => finish({ ok: false, detail: `the browser lane closed its input (${e.code || e.message})${lastErr() ? `: ${lastErr()}` : ""}` }));
+    const send = (msg) => {
+      if (!settled && child.stdin.writable) child.stdin.write(`${JSON.stringify(msg)}\n`);
+    };
     child.on("exit", (c) => finish({ ok: false, detail: `the browser lane stopped (exit ${c})${lastErr() ? `: ${lastErr()}` : ""}` }));
     child.stderr.on("data", (d) => {
       err += d;
@@ -75,17 +80,18 @@ export async function checkLane(root, name, url, timeoutMs = 120_000) {
     const call = (method, params) => new Promise((res) => {
       const id = ++next;
       waiters.set(id, res);
-      child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+      send({ jsonrpc: "2.0", id, method, params });
     });
     (async () => {
       const init = await call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "vc-loadtest-init", version: "1" } });
       if (init.error) return finish({ ok: false, detail: `the browser lane refused to start: ${init.error.message}` });
-      child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
+      send({ jsonrpc: "2.0", method: "notifications/initialized" });
       if (/started without a password/.test(err)) return finish({ ok: false, detail: "the browser lane started without the pool password — check vc-secrets (trust, loadtest-account-password)" });
       const nav = await call("tools/call", { name: "browser_navigate", arguments: { url } });
       const text = (nav.result?.content || []).map((c) => (typeof c.text === "string" ? c.text : "")).join("\n");
       if (nav.error || nav.result?.isError) {
-        const why = nav.error?.message || text.split("\n").find((l) => l.trim()) || "an error";
+        // Playwright MCP opens an error with a "### Error" header: the message is the first line after it.
+        const why = nav.error?.message || text.split("\n").find((l) => l.trim() && !/^#+\s/.test(l.trim())) || "an error";
         return finish({ ok: false, detail: `the browser lane started, but its browser could not open the storefront: ${why.slice(0, 200)}` });
       }
       await Promise.race([call("tools/call", { name: "browser_close", arguments: {} }), new Promise((r) => setTimeout(r, 5000))]);
