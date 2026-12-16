@@ -89,6 +89,16 @@ export async function loadModel(root = outputRoot(), file = harness.model(root))
   };
 }
 
+/**
+ * The two version hashes of ANY model object, by the harness's own canonical form — what classifyBranchDiff needs to
+ * say whether a branch opens a new history line: model → { modelVersion, profiles: { name: profileVersion } }.
+ */
+export async function harnessVersions(root = outputRoot()) {
+  const lib = await harnessModelLib(root);
+  const short = (v) => createHash("sha256").update(lib.canonical(v), "utf8").digest("hex").slice(0, 8);
+  return (model) => ({ modelVersion: short(model.groups), profiles: Object.fromEntries(Object.entries(model.profiles || {}).map(([k, v]) => [k, short(v)])) });
+}
+
 // ── chain state (.vc-loadtest/state.json: a repeated /loadtest continues from the first unfinished step) ──
 
 export const CHAIN_STEPS = Object.freeze(["script", "run"]); // stage 2 adds "report", stage 3 "data"

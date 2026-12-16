@@ -53,7 +53,8 @@ Depends on nothing; installs disabled. [`vc-frontend/README.md`](vc-frontend/REA
 
 ## `vc-loadtest` — load testing (in development: built stage by stage, listed as a preview)
 
-Depends on vc-init ≥ 0.14.0 (`write-secrets-decl --loadtest`: its tasks, pins and the browser lane `playwright-chrome.loadtest`) and vc-secrets ≥ 0.4.0 (`has`, for the stored-secret question); [`vc-loadtest/README.md`](vc-loadtest/README.md) is normative. What bites:
+Depends on vc-init ≥ 0.15.0 (`write-secrets-decl --loadtest`: its tasks, pins and the browser lane `playwright-chrome.loadtest`; the bridge's `loadtest-dispatch --debug`) and vc-secrets ≥ 0.4.0 (`has`, for the stored-secret question); [`vc-loadtest/README.md`](vc-loadtest/README.md) is normative. What bites:
 
 - **It never writes `project-profile.json` itself.** The short profile comes from vc-init's `profile-minimal.mjs`, its block from `profile-set.mjs --merge loadtest=…`; a new field in the block needs nothing in vc-init (an open map), a new field anywhere else does.
 - **No committed unit tests** (NO CODE ⇒ NO UNIT TEST); temporary ones while building a script. The offline reference cases (`vc-loadtest/scripts/reference-check.mjs` over `vc-loadtest/fixtures/reference/`) are the owner's exception, as in the MVP.
+- **What a sprint branch may change in the harness is [`vc-loadtest/knowledge/harness-rules.md`](vc-loadtest/knowledge/harness-rules.md)** (D-063), coded once in `vc-loadtest/scripts/lib/branch-rules.mjs` and called by both `fix` and the bridge tool `loadtest-dispatch`: change a rule in all three together, never one.
