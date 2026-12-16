@@ -120,7 +120,7 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |
 | `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
 | `skills/task/lenses.md` | The review lenses, an adapted copy (see below) |
-| `agents/` | `reviewer`, `refuter`, `visual-check` |
+| `agents/` | `reviewer`, `refuter`, `visual-check` (also side by side with a Claude Design prototype), `env-check` (the acceptance criteria walked on a test environment after a deployment) |
 | `hooks/` | `guard.mjs` and its rules (PreToolUse), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), `kb-reminder.mjs` (PostToolUse: a reminder to look up observed behaviour before changing code), with tests |
 | `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created |
 | `lib/kb.mjs`, `bin/kb.mjs` | Read-only lookups: `ask` / `show` in `vc-knowledge`, `domains` / `domain <name> ["<heading>"]` / `find <name> "<words>"` in the `ai-tools` domain maps, capped at about 3k tokens a read; cached for six hours |

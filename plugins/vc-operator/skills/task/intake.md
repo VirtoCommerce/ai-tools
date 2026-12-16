@@ -30,6 +30,13 @@ continues as above.
    operator to paste it into the chat.
 3. Figma links in the description, comments or attachments: open each through the Figma connector (the frame's
    screenshot and design context). A Figma file you cannot open is a missing access ([asking.md](asking.md)).
+   Claude Design prototypes (`claude.ai/artifact/…`, `claude.ai/design/…` links): open each in the browser pane at
+   the state the ticket points to (the link's `#…` part, or the steps it names); when claude.ai shows its sign-in page
+   there, ask the operator to sign in with their own account (environment.md, "Signing in"). Look at every state the
+   task touches and write each in the task notes as `Design: <link> — <state> — <what it shows>`: layout, spacing,
+   colours, texts, states. A prototype is the designer's intent made with AI, not a spec: the ticket's text wins
+   where they differ, and what looks like a slip (a colour outside the theme, a hand-built control instead of a kit
+   one) is a product question for the operator, not something to copy.
 4. Continue with "Taking the ticket".
 
 ## Plain words

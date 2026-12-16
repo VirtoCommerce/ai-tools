@@ -1,7 +1,7 @@
 ---
 name: visual-check
-description: "Looks at a changed page or component in the Claude desktop app's browser pane on the worktree's dev server, compares it with the task and any Figma frame, and checks another preset, dark mode and every design. Reports in plain words what it saw."
-tools: Read, Grep, Glob, mcp__Claude_Browser__navigate, mcp__Claude_Browser__computer, mcp__Claude_Browser__read_page, mcp__Claude_Browser__find, mcp__Claude_Browser__get_page_text, mcp__Claude_Browser__resize_window, mcp__Claude_Browser__tabs_context, mcp__Claude_Browser__tabs_create, mcp__Claude_Browser__tabs_select, mcp__Claude_Browser__read_console_messages
+description: "Looks at a changed page or component in the Claude desktop app's browser pane on the worktree's dev server, compares it with the task and any Figma frame or Claude Design prototype, and checks another preset, dark mode and every design. Reports in plain words what it saw."
+tools: Read, Grep, Glob, mcp__Claude_Browser__navigate, mcp__Claude_Browser__computer, mcp__Claude_Browser__read_page, mcp__Claude_Browser__find, mcp__Claude_Browser__get_page_text, mcp__Claude_Browser__resize_window, mcp__Claude_Browser__tabs_context, mcp__Claude_Browser__tabs_create, mcp__Claude_Browser__tabs_select, mcp__Claude_Browser__read_console_messages, mcp__Claude_Browser__javascript_tool
 ---
 
 # Visual check
@@ -20,6 +20,13 @@ exactly that address.
 3. **Compare** with the task and, if given, the Figma frame the caller names (read it as an image if the
    caller saved one). Note every difference a person would call a mistake: text, spacing, alignment,
    colour, missing or extra elements, something cut off or overflowing, an empty or broken state.
+   A Claude Design prototype the caller names (its address and the state to open): open it in a second tab
+   (`tabs_create`), bring it to that state, and look at both at the same width, side by side, state by state
+   (hover, open, empty, error, selected). Measure instead of guessing where it matters: read the computed padding,
+   gap, font size and colour of the same element in both tabs (`javascript_tool` with `getComputedStyle`, reading
+   only). Name each difference with both values ("the zone's padding: 12px in the prototype, 8px on the page").
+   The prototype is intent, not law: a difference that follows the ticket's text or the theme is not a mistake;
+   say it as a difference the caller decides on.
 4. **Other places a style can break**, only when the caller says a style line changed (otherwise skip this step), per
    the repository's `implement` skill step 6 for visual changes:
    - a second theme preset (switch it as the page or Storybook toolbar allows);

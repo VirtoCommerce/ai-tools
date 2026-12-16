@@ -119,8 +119,23 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    and show the operator, as in phase 5. The message always carries the link to open the page on the environment
    (the storefront address plus the changed page's path), so the operator and the team can open it themselves. A
    failed run or a storefront that does not show the build after the runs succeed: show the run link and give the
-   team message.
-6. **Record** in the task notes: `Deploy: <env> <deployment PR link> <what it replaced>`. The PR summary's
+   devops message (asking.md, "Who to go to").
+6. **Check it against the ticket.** Once the storefront serves the build, start `vc-operator:env-check` with the
+   storefront address, the ticket's acceptance criteria as numbered (intake.md), the changed pages, the task in
+   plain words and the test data the task notes name. It walks each criterion on the environment. Show the operator
+   one line per criterion, in their language, the criterion in their words and a link to the spot:
+   ```
+   Проверил на vcst-qa по критериям из задачи:
+   ✅ 1. Ссылка из чек-листа ведёт к секции и подсвечивает её — [открыть](<address>)
+   ❌ 2. Подсветка гаснет через 2 секунды — не гаснет ([открыть](<address>)); чиню
+   ❔ 3. Работает для покупателя с подпиской — нужен такой покупатель, проверь сам: [открыть](<address>)
+   ```
+   A failed criterion is your work: fix it (phase 4 in the part's worktree, then the review round), deploy the new
+   build the same way and check again. A criterion it could not check goes to the operator with what they need to
+   check it themselves. Then offer, once: "Add this check to the pull request so the reviewer sees it?" On a yes,
+   post the same list in English as a comment on the FE part's pull request (`gh pr comment <number> --body-file
+   <file>`), with the environment and the build.
+7. **Record** in the task notes: `Deploy: <env> <deployment PR link> <what it replaced>`. The PR summary's
    "checked" line says where it runs. A new build of a deployed part (a push after review): plan again and offer to
    deploy it in the same way. A deployment PR still open when a part gets a newer build is stale (the task status
    says so): never ask the team to merge it. Prepare again with the same `--env`, open the new one, and close the
