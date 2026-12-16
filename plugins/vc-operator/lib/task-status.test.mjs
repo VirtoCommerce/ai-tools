@@ -158,13 +158,14 @@ test("a deploy plan that is ready becomes a suggestion, and so does a storefront
   const fe = pr({ number: 2780, url: "https://fe/2780" });
   const be = pr({ number: 162, repo: "VirtoCommerce/vc-module-x-cart", url: "https://be/162", review: "APPROVED" });
   const deploy = {
-    env: "vcst-qa",
+    env: null,
+    suggested: "vcst-qa",
     ready: true,
     builds: [{ pr: "https://be/162", kind: "module" }, { pr: "https://fe/2780", kind: "theme" }],
     frontendPackagesBehind: [{ id: "VirtoCommerce.XCart", pr: "https://be/162" }],
   };
   const { text } = status([fe, be], "ru", { deploy });
   assert.match(text, /Обновить backend-packages\.json в FE части на сборку из BE части \(x-cart\): фронт должен собираться против модуля задачи\./);
-  assert.match(text, /Выкатить на vcst-qa: BE часть \(x-cart\), FE часть\. Сборки готовы, проверки прошли\./);
+  assert.match(text, /Выкатить на тестовую среду: BE часть \(x-cart\), FE часть\. Сборки готовы, проверки прошли\. В прошлый раз была vcst-qa, среду выбираешь ты\./);
   assert.doesNotMatch(status([fe, be], "ru", { deploy: { ...deploy, ready: false, frontendPackagesBehind: [] } }).text, /Выкатить/);
 });

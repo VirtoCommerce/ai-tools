@@ -189,7 +189,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     const fe = (deploy.builds ?? []).find((b) => b.kind === "theme");
     if (fe) offers.push(t.offer.packages(label(fe.pr), label(f.pr)));
   }
-  if (deploy?.ready) offers.push(t.offer.deploy(deploy.env, deploy.builds.map((b) => label(b.pr)).join(", ")));
+  if (deploy?.ready) offers.push(t.offer.deploy(deploy.builds.map((b) => label(b.pr)).join(", "), deploy.suggested));
   if (offers.length) lines.push("", `**${t.offersTitle}**`, ...offers.map((o, i) => `${i + 1}. ${o}`));
 
   return { text: lines.join("\n"), turn, offers: offers.length };
@@ -252,7 +252,7 @@ export const TEXT = {
       update: (p, b) => `Update the ${p} from ${b}.`,
       merge: (p) => `Remind the team that the ${p} can be merged.`,
       packages: (fe, be) => `Point the ${fe}'s backend-packages.json at the ${be} build, so the storefront is built against the task's module.`,
-      deploy: (env, parts) => `Put it on ${env ?? "a test environment"}: ${parts}. The builds are ready and their checks passed.`,
+      deploy: (parts, last) => `Put it on a test environment: ${parts}. The builds are ready and their checks passed.${last ? ` Last time it was ${last}; you choose.` : " You choose which one."}`,
     },
     message: (repo, n, title, url, d) => `Hi! Could someone review ${repo} #${n} "${title}"? ${url} It has been waiting ${s(d, "day")}. Thanks!`,
     mergedList: "Already merged:",
@@ -306,7 +306,7 @@ export const TEXT = {
       update: (p, b) => `Подтянуть ${b}: ${p}.`,
       merge: (p) => `Напомнить команде, что можно вливать: ${p}.`,
       packages: (fe, be) => `Обновить backend-packages.json в ${fe.replace(/^FE часть/, "FE части")} на сборку из ${be.replace(/^BE часть/, "BE части")}: фронт должен собираться против модуля задачи.`,
-      deploy: (env, parts) => `Выкатить на ${env ?? "тестовую среду"}: ${parts}. Сборки готовы, проверки прошли.`,
+      deploy: (parts, last) => `Выкатить на тестовую среду: ${parts}. Сборки готовы, проверки прошли.${last ? ` В прошлый раз была ${last}, среду выбираешь ты.` : " Среду выбираешь ты."}`,
     },
     message: (repo, n, title, url, d) => `Привет! Посмотрите, пожалуйста, ${repo} #${n} «${title}»: ${url} — ждёт ревью уже ${ruDays(d)}. Спасибо!`,
     mergedList: "Уже влиты:",

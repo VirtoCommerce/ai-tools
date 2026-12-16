@@ -12,10 +12,9 @@ environment, a build or its configuration, goes through such a pull request.
 Run `node "<plugin folder>/bin/deploy.mjs" plan --key <KEY> --notes <worktree>/.claude/tmp/task-notes.md` (read-only)
 whenever a part's build may have changed: a PR opened, a push landed, CI finished, a review round ended. Offer the
 deployment yourself when `ready` is true and one of these holds: the task has a module PR (nothing to see locally),
-the PR is approved or waits for review, or the operator or a reviewer wants to try it. One line, with what and
-where: "The builds are ready: put the FE part and the BE part (x-cart) on vcst-qa?". The task status
-([task-status.md](task-status.md)) carries the same offer. `alreadyThere` true: the environment runs these builds;
-say so instead of offering.
+the PR is approved or waits for review, or the operator or a reviewer wants to try it. One line, with what, and the
+environment only as a suggestion: "The builds are ready: put the FE part and the BE part (x-cart) on a test
+environment? Last time it was vcst-qa." The task status ([task-status.md](task-status.md)) carries the same offer.
 
 On request ("задеплой", "выкати на qa", "put it on the environment"), ask nothing that the plan answers:
 
@@ -28,8 +27,13 @@ On request ("задеплой", "выкати на qa", "put it on the environme
 - **Which pull requests:** `plan` picks them. In a stack the top PR carries everything below it, so it goes alone;
   each module PR of the task goes with it; merged PRs reach the environment with their release; a `[DO NOT MERGE]`
   build, a closed PR and a repository with no build (the autotests) stay out. `skipped` says why for each.
-- **Which environment:** `envFrom` says where it came from: the operator's words (`--env <branch>`), the task notes'
-  last `Deploy:` line, or the backend they work against. Ask only when `env` is null, with the last one used first.
+- **Which environment: always the operator's choice.** The environment is shared by the team, so putting a build
+  there is a conscious decision. Help, never decide: ask every time, the `suggested` one first with where it comes
+  from (`suggestedFrom`: this task's last deployment, the last one they chose, the backend they work against), then
+  the other `recent` ones, and any other branch of vc-deploy-dev in their own words. "Which environment? Last time
+  it was vcst-qa." An environment named in the request ("на qa") is their choice; still say it back in the
+  confirmation. Then plan again with `--env <their choice>`: `alreadyThere` true means it already runs these
+  builds; say so and stop.
 
 ## Before it goes: the modules and the storefront's backend packages
 
@@ -52,15 +56,15 @@ The storefront build was made for the modules in its `backend-packages.json`. Wh
 
 ## Steps
 
-1. **Plan** as above. `notBuilt`: wait for that PR's CI (phase 8 watches it) and plan again. `blockers`: failed
+1. **Plan** as above, then with the chosen `--env`. `notBuilt`: wait for that PR's CI (phase 8 watches it) and plan again. `blockers`: failed
    checks, running checks or a conflict; fix or wait first, and say in one line why the deployment waits.
 2. **Confirm** in two or three lines, in plain words (asking.md, "How to talk"): what goes where (each PR as its
    part, "the FE part", "the BE part (x-cart)"), what `--align` raises and why ("the environment's cart module is
    older than the storefront needs"), and that the environment is shared: the build replaces what the team sees there
    until someone changes it; on `vcst-dev` the next merge into vc-frontend's dev replaces the storefront again. Ask
    "Open the deployment pull request?". Nothing is written before a yes.
-3. **Prepare:** `node "<plugin folder>/bin/deploy.mjs" prepare --key <KEY> --notes <task notes> [--env <branch>]
-   [--align]`. Without `--pr` it deploys what plan picked. It reads GitHub and edits the plugin's own clone of
+3. **Prepare:** `node "<plugin folder>/bin/deploy.mjs" prepare --key <KEY> --env <their choice> --notes <task notes>
+   [--align]`. Without `--pr` it deploys what plan picked, and it remembers the environment for the next suggestion. It reads GitHub and edits the plugin's own clone of
    vc-deploy-dev on a new local branch; its JSON says what it changed and what stands in the way:
    - `unsupported`: this environment sets that part another way (no `theme/artifact.json`, a platform build). Give the
      operator the team message (below) for that part.

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Prepares and checks putting pull-request builds on a test environment (skills/task/deploy.md).
 //   plan --key <KEY> [--env <branch>] [--notes <task-notes.md>] [--pr <owner/repo#n> ...]
-//     Read-only: which of the task's pull requests to deploy (the top of each stack, the modules), to which
-//     environment (given, the task notes' last Deploy line, or the backend in use), whether their builds are ready
-//     and already there, and what stands between the storefront build and the environment's modules.
-//   prepare --key <KEY> [--env <branch>] [--notes <file>] [--pr <owner/repo#n> ...] [--theme-url <url>] [--release <Id>=<version>] [--align]
+//     Read-only: which of the task's pull requests to deploy (the top of each stack, the modules), whether their
+//     builds are ready, and, with the environment the operator chose (--env), whether they are already there and
+//     what stands between the storefront build and its modules. Without --env it only suggests one to offer: the
+//     task's last, the last one the operator chose, or the backend in use. The operator always picks.
+//   prepare --key <KEY> --env <branch> [--notes <file>] [--pr <owner/repo#n> ...] [--theme-url <url>] [--release <Id>=<version>] [--align]
 //     Reads each PR's build, checks the environment branch of VirtoCommerce/vc-deploy-dev, and writes the change
 //     into the plugin's own clone on a new local branch <KEY>-<env>-deployment. Commits, pushes and opens nothing.
 //     --align also brings the environment's modules and platform up to the storefront build's backend-packages.json.
@@ -17,7 +18,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { readState, statePath } from "../lib/state.mjs";
+import { readState, statePath, useDeployEnvironment } from "../lib/state.mjs";
 import {
   artifactOf,
   behind,
@@ -103,15 +104,18 @@ const branchExists = (env) => {
   }
 };
 
-// The environment: given; else the last one the task deployed to; else the backend the operator works against.
-function resolveEnv(o) {
-  if (o.env) return { env: o.env, from: "given" };
+// The environment to suggest, never to use unasked: the task's last deployment, else the last environment the
+// operator chose, else the backend they work against.
+function suggestEnv(o) {
   const notes = o.notes && existsSync(o.notes) ? readFileSync(o.notes, "utf8") : "";
-  const last = [...notes.matchAll(/^\s*-?\s*Deploy:\s*(\S+)/gim)].map((m) => m[1]).pop();
-  if (last && branchExists(last)) return { env: last, from: "task notes" };
-  const backend = envFromUrl(readState().environments[0]);
-  if (backend && branchExists(backend)) return { env: backend, from: "backend in use" };
-  return { env: null, from: null };
+  const state = readState();
+  const options = [
+    [[...notes.matchAll(/^\s*-?\s*Deploy:\s*(\S+)/gim)].map((m) => m[1]).pop(), "this task's last deployment"],
+    [state.deployEnvironments[0], "the last one chosen"],
+    [envFromUrl(state.environments[0]), "the backend in use"],
+  ];
+  for (const [env, from] of options) if (env && branchExists(env)) return { suggested: env, suggestedFrom: from, recent: state.deployEnvironments.slice(0, 5) };
+  return { suggested: null, suggestedFrom: null, recent: state.deployEnvironments.slice(0, 5) };
 }
 
 // The task's builds to deploy, picked from its pull requests, or the ones named with --pr.
@@ -249,7 +253,8 @@ function storefrontPackagesBehind(prs) {
 
 function plan(o) {
   if (!o.key && !o.pr.length) return out({ ok: false, stop: "usage: plan --key <KEY> [--env <branch>] [--notes <file>] [--pr <owner/repo#n> ...]" }, 1);
-  const { env, from } = resolveEnv(o);
+  const env = o.env ?? null;
+  if (env && !branchExists(env)) return out({ ok: false, stop: `${REPO} has no branch ${env}: ask which environment, by its branch name` }, 1);
   const { picked, skipped } = selection(o);
   const builds = picked.map((p) => ({ pr: p.url, kind: p.build?.kind ?? null, id: p.build?.id, version: p.build?.version ?? null }));
   const notBuilt = picked.filter((p) => !p.build).map((p) => p.url);
@@ -258,13 +263,14 @@ function plan(o) {
     ...picked.filter((p) => p.running).map((p) => ({ pr: p.url, why: "checks still running" })),
     ...picked.filter((p) => p.mergeable === "CONFLICTING").map((p) => ({ pr: p.url, why: "conflicts with its base" })),
   ];
-  const base = { ok: true, env, envFrom: from, builds, skipped, notBuilt, blockers };
+  const base = { ok: true, env, builds, skipped, notBuilt, blockers };
   if (!env)
     return out({
       ...base,
+      ...suggestEnv(o),
       ready: Boolean(picked.length && !notBuilt.length && !blockers.length),
       frontendPackagesBehind: storefrontPackagesBehind(picked),
-      stop: "no environment known: ask which one, by its vc-deploy-dev branch",
+      next: "ask the operator which environment, the suggested one first, then plan again with --env",
     });
   if (!picked.length) return out({ ...base, ready: false, stop: "nothing to deploy: the task has no open pull request with a build" });
   const text = { theme: fileAt(REPO, "theme/artifact.json", env), backend: fileAt(REPO, "backend/packages.json", env) };
@@ -286,11 +292,10 @@ function plan(o) {
 }
 
 function prepare(o) {
-  if (!o.key)
-    return out({ ok: false, stop: "usage: prepare --key <KEY> [--env <branch>] [--pr <owner/repo#n> ...]" }, 1);
-  const { env } = resolveEnv(o);
-  if (!env || !branchExists(env)) return out({ ok: false, stop: `no environment ${env ?? ""}: ask which one, by its vc-deploy-dev branch` }, 1);
-  o.env = env;
+  if (!o.key || !o.env)
+    return out({ ok: false, stop: "usage: prepare --key <KEY> --env <the branch the operator chose> [--pr <owner/repo#n> ...]" }, 1);
+  const env = o.env;
+  if (!branchExists(env)) return out({ ok: false, stop: `${REPO} has no branch ${env}: ask which environment, by its branch name` }, 1);
   const { picked, skipped } = o.themeUrl || o.release.length ? { picked: o.pr.map(readPr), skipped: [] } : selection(o);
   const notBuilt = picked.filter((p) => !p.build).map((p) => ({ pr: p.url, why: "no build link in the PR yet (CI still running, or it failed)" }));
   const dir = clone(env);
@@ -319,6 +324,7 @@ function prepare(o) {
   } catch {
     // unknown: treated as no
   }
+  useDeployEnvironment(env);
   out({
     ok: true,
     env,

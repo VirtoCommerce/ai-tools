@@ -8,10 +8,10 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addBranch, addWorktree, isFlowBranch, isInWorktree, readState, statePath, useEnvironment } from "./state.mjs";
+import { addBranch, addWorktree, isFlowBranch, isInWorktree, readState, statePath, useDeployEnvironment, useEnvironment } from "./state.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "state.mjs");
-const EMPTY = { environments: [], branches: [], worktrees: [] };
+const EMPTY = { environments: [], branches: [], worktrees: [], deployEnvironments: [] };
 
 const dirs = [];
 process.on("exit", () => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -50,6 +50,17 @@ test("useEnvironment puts the newest first and de-duplicates", () => {
   assert.deepEqual(state.environments, ["https://a.example", "https://b.example"]);
   assert.deepEqual(readState(file).environments, ["https://a.example", "https://b.example"]);
   assert.equal(existsSync(`${file}.tmp`), false, "the temp file is renamed away");
+});
+
+test("useDeployEnvironment remembers the chosen environments, newest first, and keeps the rest of the state", () => {
+  const { file } = fresh();
+  useEnvironment("https://a.example", file);
+  useDeployEnvironment("vcst-qa", file);
+  useDeployEnvironment("vcptcore-qa1", file);
+  const state = useDeployEnvironment("vcst-qa", file);
+  assert.deepEqual(state.deployEnvironments, ["vcst-qa", "vcptcore-qa1"]);
+  assert.deepEqual(readState(file).environments, ["https://a.example"]);
+  assert.throws(() => useDeployEnvironment("a b", file));
 });
 
 test("useEnvironment rejects ftp://x", () => {

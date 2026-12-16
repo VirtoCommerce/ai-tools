@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileS
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-const emptyState = () => ({ environments: [], branches: [], worktrees: [] });
+const emptyState = () => ({ environments: [], branches: [], worktrees: [], deployEnvironments: [] });
 
 export function statePath(env = process.env) {
   return join(env.CLAUDE_PLUGIN_DATA || join(homedir(), ".claude", "plugins", "data", "vc-operator"), "state.json");
@@ -17,7 +17,12 @@ export function readState(file = statePath()) {
   try {
     const raw = JSON.parse(readFileSync(file, "utf8"));
     if (!raw || typeof raw !== "object") return emptyState();
-    return { environments: strings(raw.environments), branches: strings(raw.branches), worktrees: strings(raw.worktrees) };
+    return {
+      environments: strings(raw.environments),
+      branches: strings(raw.branches),
+      worktrees: strings(raw.worktrees),
+      deployEnvironments: strings(raw.deployEnvironments),
+    };
   } catch {
     return emptyState();
   }
@@ -46,6 +51,16 @@ export function useEnvironment(url, file = statePath()) {
   const normalized = u.href.replace(/\/+$/, "");
   const state = readState(file);
   state.environments = [normalized, ...state.environments.filter((e) => e !== normalized)];
+  writeState(state, file);
+  return state;
+}
+
+// The test environments (vc-deploy-dev branches) the operator chose to deploy to, newest first: the next
+// deployment suggests the first one, and the operator still picks.
+export function useDeployEnvironment(name, file = statePath()) {
+  if (!/^[\w.-]+$/.test(String(name ?? ""))) throw new Error(`not an environment branch name: ${name}`);
+  const state = readState(file);
+  state.deployEnvironments = [name, ...state.deployEnvironments.filter((e) => e !== name)];
   writeState(state, file);
   return state;
 }
