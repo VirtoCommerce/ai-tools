@@ -296,3 +296,28 @@ test("while checks still run, an expected autotest failure is said once and the 
   assert.match(text, /Ждёт ревью — FE часть/);
   assert.match(text, /➡️ \*\*Что дальше:\*\* делать ничего не нужно, ждём ревью/);
 });
+
+test("every combination of part states ends in one next step, with nothing undefined in the text", () => {
+  const variants = [];
+  for (const draft of [false, true])
+    for (const review of [null, "APPROVED", "CHANGES_REQUESTED"])
+      for (const failed of [0, 1])
+        for (const running of [0, 1])
+          for (const open of [0, 1])
+            for (const mergeState of ["CLEAN", "DIRTY", "BEHIND"])
+              for (const created of ["2026-12-16T09:00:00Z", "2026-12-10T09:00:00Z"])
+                variants.push({ draft, review, checks: { total: 5, failed, running }, threads: { total: open, open }, mergeState, createdAt: created,
+                  failedChecks: failed ? [{ name: running ? "lint" : "auto-tests / tests (mysql, opensearch)" }] : [] });
+  const tests = pr({ repo: "VirtoCommerce/vc-test-automation-framework", number: 9, url: "u9", head: "t" });
+  for (const v of variants)
+    for (const extra of [[], [tests]])
+      for (const lang of ["ru", "en"]) {
+        const { text } = status([pr(v), ...extra], lang);
+        const label = JSON.stringify({ v, tests: extra.length, lang });
+        assert.equal((text.match(/➡️/g) ?? []).length, 1, label);
+        assert.ok(text.lastIndexOf("➡️") > text.lastIndexOf("→"), `the next step closes it: ${label}`);
+        assert.doesNotMatch(text, /undefined|null|NaN|\[object/, label);
+        const short = text.slice(text.indexOf("👉"), text.indexOf("\n\n", text.indexOf("👉")));
+        assert.match(short, lang === "ru" ? /FE часть|Всё в порядке|Всё одобрено/ : /FE part|All fine|Everything is approved/, `the summary covers the open part: ${label}`);
+      }
+});

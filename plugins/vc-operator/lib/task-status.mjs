@@ -337,6 +337,8 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   else if (running.length) next = t.next.waitChecks;
   else if (approvedAll.length && approvedAll.length === active.length) next = t.next.test;
   else if (baseFails.length) next = t.next.waitBase;
+  // Every open task ends with a next step, also in a state none of the cases above foresaw.
+  if (!next && live.length) next = t.next.fallback;
   // One closing block: who moves now, then the moves themselves.
   if (offers.length) lines.push("", `➡️ **${t.next.title}** ${byAgent ? t.next.agent : t.next.send}`, "", offers.map((o, i) => `${i + 1}. ${o}`).join("\n\n"));
   else if (next) lines.push("", `➡️ **${t.next.title}** ${next}`);
@@ -373,6 +375,7 @@ export const TEXT = {
       waitChecks: "nothing to do: the checks are still running; ask me again in a while.",
       test: "the whole task gets tested: say so and I'll put it on a test environment.",
       waitBase: "nothing to do here: the failing check is being fixed in the main branch.",
+      fallback: "nothing for you to do right now; ask me again later.",
     },
     sum: {
       title: "In short:",
@@ -466,6 +469,7 @@ export const TEXT = {
       waitChecks: "делать ничего не нужно: проверки ещё идут, спроси меня чуть позже.",
       test: "проверить задачу целиком: скажи, и я выкачу её на тестовую среду.",
       waitBase: "здесь делать нечего: падающую проверку чинят в основной ветке.",
+      fallback: "сейчас от тебя ничего не нужно; спроси меня чуть позже.",
     },
     sum: {
       title: "Коротко:",
