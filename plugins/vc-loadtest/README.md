@@ -44,7 +44,8 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
 3. **The repository token** (`github-pat` or `ado-pat`) is declared in vc-secrets; `vc-secrets trust`, then the
    token — the clone needs it.
 4. **The clone**: the harness repository's default branch into this folder, through the vc-init bridge (the token
-   never leaves it). vc-init's ignore lines move to `.git/info/exclude`, so no tracked file of the harness changes. An
+   never leaves it). Every commit is fetched, but no history file over 1 MB (old load results and archives): if the
+   default branch itself holds a bigger file, init fetches everything. vc-init's ignore lines move to `.git/info/exclude`, so no tracked file of the harness changes. An
    empty repository, or one without `K6_Platform/load-tests/model.json`, stops here — generating a harness for a
    client is not built yet. Azure Repos is cloned and then stops — running the load on Azure Pipelines is not built
    yet.

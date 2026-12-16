@@ -106,6 +106,11 @@ function where(bridge) {
   return w;
 }
 
+/**
+ * The clone leaves out history files over this size (the harness's own files are far smaller; old load results and
+ * archives are not). Commits are all fetched: the script update needs the merge-base with the default branch.
+ */
+const BLOB_LIMIT = "1m";
 const TOO_OLD = "this vc-init does not know vc-loadtest yet — update vc-init (≥ 0.14.0) and restart Claude Code";
 
 /** Where the harness keeps its settings, relative to the clone's root. */
@@ -253,11 +258,31 @@ function clone(bridge, repo, branch, marker) {
     if (existsSync(ignore)) unlinkSync(ignore);
   }
   if (spawnSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" }).status !== 0) git(["remote", "add", "origin", repo.url]);
-  const fetch = vcRun(bridge, [tool, "-C", root, "fetch", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], 1_800_000);
+  const ref = `+refs/heads/${branch}:refs/remotes/origin/${branch}`;
+  const fetch = vcRun(bridge, [tool, "-C", root, "fetch", `--filter=blob:limit=${BLOB_LIMIT}`, "origin", ref], 1_800_000);
   if (fetch.code !== 0) throw new Stop(`fetch of ${branch} failed: ${fetch.text}`, 2);
-  git(["checkout", "-q", "-b", branch, "--track", `origin/${branch}`]);
+  if (!checkout(branch)) {
+    // A file of the branch is over the limit, and plain git cannot fetch it (the token stays in the bridge): fetch
+    // everything, as a clone without the filter would.
+    spawnSync("git", ["-C", root, "config", "--unset", "remote.origin.partialclonefilter"], { encoding: "utf8" });
+    const full = vcRun(bridge, [tool, "-C", root, "fetch", "--refetch", "origin", ref], 1_800_000);
+    if (full.code !== 0) throw new Stop(`fetch of ${branch} failed: ${full.text}`, 2);
+    if (!checkout(branch)) throw new Stop(`checkout of ${branch} failed after a full fetch`, 2);
+  }
   git(["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
   return branch;
+}
+
+/**
+ * Check out the fetched default branch; false when a file it needs was left out by the fetch filter. Lazy fetching is
+ * off: plain git has no token, so it would only fail, or ask for one.
+ */
+function checkout(branch) {
+  const r = spawnSync("git", ["-C", root, "checkout", "-q", "-b", branch, "--track", `origin/${branch}`],
+    { encoding: "utf8", env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0" } });
+  if (r.status === 0) return true;
+  spawnSync("git", ["-C", root, "branch", "-q", "-D", branch], { encoding: "utf8" });
+  return false;
 }
 
 /**
