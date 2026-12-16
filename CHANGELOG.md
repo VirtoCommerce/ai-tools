@@ -8,6 +8,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## /loadtest-init clones the harness without its big history files — `vc-loadtest` `0.4.2` — 2026-12-16
+
+### Fixed
+
+- **`/loadtest-init` clone**: the fetch leaves out history files over 1 MB (`--filter=blob:limit=1m`). On
+  `VirtoCommerce/vc-loadtests` that is 24 MB instead of 1.4 GB of old JMeter results and archives; every commit is still
+  fetched, so the script update's merge-base check works. If the default branch itself holds a bigger file, the
+  checkout cannot fetch it without the token, so init fetches everything (`--refetch`) and checks out again. Later
+  fetches keep the filter.
+
 ## /loadtest-init shows terminal commands with a Run button — `vc-loadtest` `0.4.1` — 2026-12-16
 
 ### Fixed
