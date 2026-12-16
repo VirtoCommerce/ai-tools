@@ -62,7 +62,7 @@ test("parts are named by what they change: FE, BE with the module, tests", () =>
   assert.match(text, /\*\*BE часть \(x-cart\) — на ревью\*\*/);
   assert.match(text, /\*\*FE часть 1 — на ревью\*\*/);
   assert.match(text, /\*\*FE часть 2 — на ревью\*\*/);
-  assert.match(text, /стоит на: FE часть 1/);
+  assert.match(text, /стоит на: (\[)?FE часть 1/);
   assert.doesNotMatch(text, /проверки прошли|замечаний нет/);
 });
 
@@ -92,7 +92,7 @@ test("each part says in plain words what it needs", () => {
 test("a review waiting for days becomes a suggestion with a message for the team", () => {
   const { text, offers } = status([pr({ number: 2780, url: "https://github.com/VirtoCommerce/vc-frontend/pull/2780", title: "feat(VCST-1): new configurator", createdAt: "2026-12-13T09:00:00Z" })], "ru");
   assert.equal(offers, 1);
-  assert.match(text, /\*\*Предлагаю:\*\*\n1\. Попросить команду посмотреть: FE часть \(ждёт 3 дня\)\. Сообщение, которое можно отправить:/);
+  assert.match(text, /\*\*Предлагаю:\*\*\n\n1\. Попросить команду посмотреть: FE часть \(ждёт 3 дня\)\. Сообщение, которое можно отправить:/);
   assert.match(text, /   > Привет! Посмотрите, пожалуйста, vc-frontend #2780 «new configurator»: https:\/\/github\.com\/VirtoCommerce\/vc-frontend\/pull\/2780 — ждёт ревью уже 3 дня\. Спасибо!/);
   assert.equal(status([pr({})]).offers, 0);
   const quiet = status([pr({ threads: { total: 4, open: 0 } })], "ru").text;
@@ -207,4 +207,15 @@ test("a deployment already waiting for its merge is pushed, not offered again", 
   assert.match(text, /Выкатка на qa ждёт мержа: попросить команду влить её/);
   assert.match(text, /> Привет! Влейте, пожалуйста, выкатку на qa: d7281/);
   assert.doesNotMatch(text, /Выкатить на тестовую среду/);
+});
+
+test("keys, failed checks and stacked-on parts are links, and blocks are apart", () => {
+  const a = pr({ number: 10, url: "https://github.com/o/r/pull/10", draft: true });
+  const b = pr({ number: 11, url: "https://github.com/o/r/pull/11", head: "feat/b", base: "feat/a", createdAt: "2026-12-16T10:00:00Z",
+    checks: { total: 2, failed: 1, running: 0 }, failedChecks: [{ name: "ci", url: "https://github.com/o/r/actions/runs/1" }] });
+  const { text } = status([a, b], "ru", { jira: { title: "T", url: "https://jira.example/browse/VCST-1" } });
+  assert.match(text, /^\*\*\[VCST-1\]\(https:\/\/jira\.example\/browse\/VCST-1\) — T\*\*/);
+  assert.match(text, /упала проверка «\[ci\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/1\)»/);
+  assert.match(text, /стоит на: \[FE часть 1\]\(https:\/\/github\.com\/o\/r\/pull\/10\)/);
+  assert.match(text, /можно отдавать на ревью\n\n🔴/);
 });

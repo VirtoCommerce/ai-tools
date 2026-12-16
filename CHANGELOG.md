@@ -13,6 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ### Changed
 - **`deploy.mjs plan` finds what to deploy:** the task's pull requests, the top of each stack (it carries the ones below), its module PRs; whether the builds are ready and already there. The agent offers a deployment when they are, and on a request asks nothing the plan answers but the environment.
 - **Modules and the storefront's backend packages kept in step:** the environment catches up with what the storefront build needs in the same deployment PR; the storefront's `backend-packages.json` takes the task's module build (`deploy.mjs packages`); a module build older than needed sends its branch to sync first.
+- **Only what the operator can act on:** versions, environment requirements and other details the agent handles itself stay out of what it says (0.1.31).
+- **Links wherever they help** (the ticket, each subtask, a failed check's run, the part a PR is stacked on), and the status blocks and suggestions are set apart (0.1.31).
 - **A failed check is looked into before it is shown:** the agent reads the log and says plainly whose it is and what it will do: fix our code, rerun a flaky job, repeat what neighbouring pull requests did for a new outside rule (a package vulnerability → a platform bump), or leave a check that fails on the base too (0.1.30).
 - **A story shows its subtasks' pull requests,** grouped by subtask, with the subtasks that have none listed (0.1.30).
 - **A deployment already waiting for its merge** gets a message for the team instead of an offer to deploy again (0.1.30).

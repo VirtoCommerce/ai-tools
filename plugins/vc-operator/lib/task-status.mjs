@@ -55,6 +55,8 @@ const short = (s, n = 50) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…`
 const md = (s) => String(s).replace(/([\\`*_[\]<>|])/g, "\\$1");
 const doNotMerge = (p) => /do not merge|don't merge|\bdnm\b/i.test(p.title);
 const repoName = (p) => p.repo.split("/").pop();
+// A markdown link when there is an https address, the bare text otherwise.
+const link = (text, url) => (/^https:\/\//.test(String(url ?? "")) ? `[${text}](${url})` : text);
 
 // FE for the storefront, BE (<module>) for the platform side, tests for the autotests, else the repository's name.
 export function kind(repo) {
@@ -181,18 +183,18 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   else turn = t.closed;
 
   const title = jira?.title || (work[0] ? capital(cleanTitle(work[0].title)) : "");
-  const lines = [`**${md(key)}${title ? ` — ${md(title)}` : ""}**${jira?.status ? ` · Jira: ${md(jira.status)}` : ""}`, "", `${work.length && !live.length ? "✅" : "👉"} ${turn}`];
+  const lines = [`**${link(md(key), jira?.url)}${title ? ` — ${md(title)}` : ""}**${jira?.status ? ` · Jira: ${md(jira.status)}` : ""}`, "", `${work.length && !live.length ? "✅" : "👉"} ${turn}`];
 
   const parts = (ps, k) => {
     const open = ps.filter((p) => p.state === "OPEN");
-    if (open.length) lines.push("");
     for (const p of open) {
+      lines.push("");
       // Only what needs attention: passed checks and resolved comments say nothing.
       const facts = [];
-      if (p.checks.failed) facts.push(t.failedNames((p.failedChecks ?? []).map((c) => c.name)));
+      if (p.checks.failed) facts.push(t.failedNames((p.failedChecks ?? []).map((c) => link(md(c.name), c.url))));
       else if (p.checks.running) facts.push(t.checks(p.checks));
       if (p.threads.open) facts.push(t.threads(p.threads.total, p.threads.open));
-      if (under.get(p)) facts.push(t.liesOn(part(under.get(p))));
+      if (under.get(p)) facts.push(t.liesOn(link(part(under.get(p)), under.get(p).url)));
       for (const env of p.deployedOn) facts.push(t.onEnv(env));
       lines.push(`${signal(p, now)} **${capital(part(p))} — ${t.status[prStatus(p)]}** · [${repoName(p)} #${p.number}](${p.url}) «${md(short(cleanTitle(p.title)))}»`);
       if (facts.length) lines.push(`   ${facts.join(" · ")}`);
@@ -215,10 +217,10 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     for (const task of tasks) {
       const ps = work.filter((p) => p.task === task.key);
       if (!ps.length) {
-        without.push(`«${md(short(task.title || task.key, 60))}» (${md(task.key)})`);
+        without.push(`«${md(short(task.title || task.key, 60))}» (${link(md(task.key), task.url)})`);
         continue;
       }
-      lines.push("", `**${md(task.title || task.key)}** (${md(task.key)})${task.status ? ` · Jira: ${md(task.status)}` : ""}`);
+      lines.push("", "", `**${md(task.title || task.key)}** (${link(md(task.key), task.url)})${task.status ? ` · Jira: ${md(task.status)}` : ""}`);
       parts(ps, task.key);
     }
     if (without.length) lines.push("", `⏳ ${t.withoutPrs} ${without.join(", ")}`);
@@ -239,7 +241,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     if (pending.length) for (const e of pending) offers.push(`${t.offer.deployMerge(e.env)}\n   > ${t.deployMessage(e.env, e.url)}`);
     else if (plan.ready) offers.push(t.offer.deploy(plan.builds.map((b) => label(b.pr)).join(", "), plan.suggested));
   }
-  if (offers.length) lines.push("", `**${t.offersTitle}**`, ...offers.map((o, i) => `${i + 1}. ${o}`));
+  if (offers.length) lines.push("", `**${t.offersTitle}**`, "", offers.map((o, i) => `${i + 1}. ${o}`).join("\n\n"));
 
   return { text: lines.join("\n"), turn, offers: offers.length };
 }

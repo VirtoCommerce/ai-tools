@@ -6,16 +6,17 @@ in the chat. One task: the one they name, else the current one; with none in thi
 [deploy.md](deploy.md), "Which task", says.
 
 1. If the ticket is readable ([intake.md](intake.md)), write its title and status to
-   `<worktree>/.claude/tmp/jira.json` as `{"title","status"}`. A story with subtasks (JQL `parent = <KEY>`) adds
-   them as `"children": [{"key","title","status"}]`: their pull requests are the story's, grouped by subtask.
+   `<worktree>/.claude/tmp/jira.json` as `{"title","status","url"}` (`url`: the ticket's web address, so the key
+   becomes a link). A story with subtasks (JQL `parent = <KEY>`) adds them as
+   `"children": [{"key","title","status","url"}]`: their pull requests are the story's, grouped by subtask.
    Without a ticket, skip the file.
 2. Run `node "<plugin folder>/bin/task-status.mjs" --key <KEY> --lang <en or ru: the operator's language> --jira
    <that file> --notes <worktree>/.claude/tmp/task-notes.md`. Outside a task's worktree, leave out `--notes`.
 3. Before you show it, find out what broke in each of `failedChecks` (pull-request.md, "Keeping it alive", CI
    failure; `runId` is the run to read, `onBase` "failure" means the base branch fails it too) and put that in the
-   part's `→` line, plainly, with what you will do: "fell not on our code: a security warning in Microsoft packages
-   came out yesterday; the neighbouring task fixed it by moving to platform 3.1113, I'll do the same". The matching
-   suggestion becomes that action. Then show `text` in your message, with nothing before it. In another language, translate it line by line and keep
+   part's `→` line, plainly, with what you will do and a link to what you name, in the operator's terms only ([asking.md](asking.md)): "fell
+   not because of our code (a security update came out); I'll fix it the way the [neighbouring task](<its PR>)
+   did". No versions, no environment requirements: those you handle. The matching suggestion becomes that action. Then show `text` in your message, with nothing before it. In another language, translate it line by line and keep
    the lamps, links and numbers. Where the task notes know the real reason behind a part's state (a draft kept for a
    reason, a part waiting for a backend release), put that reason in its `→` line in place of the script's.
 4. When it ends with suggestions, ask about them one at a time ([asking.md](asking.md)), the first one first, and do

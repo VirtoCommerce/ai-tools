@@ -257,10 +257,9 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
   - **New rules from outside** (a package got a published vulnerability, NuGet NU1902/NU1903 or npm audit; a tool
     or image update): see how the repository's other recent pull requests got green (`gh run list`, then the diff
     of one that went from red to green) and do the same here, usually a version bump such as the platform version of
-    a module. Tell the operator before you push, plainly: "The build stopped on a security warning in Microsoft
-    packages that came out yesterday, not on our code. The neighbouring task fixed it by moving the module to
-    platform 3.1113; I'll do the same." A bump that raises what an environment needs (a module's platformVersion)
-    shows up in the next deploy plan.
+    a module. Tell the operator in one line before you push: "The build fell not because of our code (a security
+    update came out); I'll fix it the way the neighbouring task did." Versions and what an environment will need
+    stay with you: a raised platformVersion shows up in the next deploy plan, which raises the environment itself.
   - **Broken for everyone** (the same check fails on the base branch): not fixed in this PR. Say so in a PR comment
     and to the operator in one sentence, with a message for the team if nobody is on it.
   - **Needs a person** (a missing secret, a permission, a quota): say what it is and who can fix it.

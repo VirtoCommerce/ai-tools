@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The task status: collects a task's pull requests from GitHub and tells where they stand in a few chat lines.
 //   task-status.mjs --key <KEY> [--jira <file.json>] [--notes <task-notes.md>] [--lang en|ru]
-// --jira: { "title", "status", "children": [{ "key", "title", "status" }] }, read by the agent through the Atlassian
+// --jira: { "title", "status", "url", "children": [{ "key", "title", "status", "url" }] }, read by the agent through the Atlassian
 // connector; with children (a story's subtasks) the status covers their pull requests, grouped by subtask.
 // Prints { ok, text, prs, turn, offers, failedChecks }: `failedChecks` (pr, name, url, runId, onBase) are for the
 // agent to read before it shows `text` (skills/task/task-status.md). Reads only.
@@ -116,7 +116,7 @@ function main() {
     view = { deploy: deployPlan(key, o.notes) };
   } else {
     // A story: its own pull requests first, then each subtask's; a PR naming two of them counts once.
-    const tasks = [{ key, title: jira?.title || key, status: null }, ...children];
+    const tasks = [{ key, title: jira?.title || key, status: null, url: jira?.url }, ...children];
     const seen = new Set();
     prs = [];
     for (const task of tasks)
