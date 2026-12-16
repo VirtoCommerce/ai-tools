@@ -285,3 +285,12 @@ test("storefront autotests failing while the task's tests part is open are expec
   assert.match(status([lint, tests], "ru").text, /Починить упавшие проверки: FE часть/);
   assert.match(status([fe], "ru").text, /Починить упавшие проверки: FE часть/);
 });
+
+test("while checks still run, an expected autotest failure is said once and the count shows the running checks", () => {
+  const fe = pr({ number: 2780, url: "https://github.com/VirtoCommerce/vc-frontend/pull/2780", checks: { total: 19, failed: 1, running: 6 },
+    failedChecks: [{ name: "auto-tests / tests (postgres, opensearch)" }] });
+  const tests = pr({ repo: "VirtoCommerce/vc-test-automation-framework", number: 273, url: "u273", review: "APPROVED" });
+  const { text } = status([fe, tests], "ru");
+  assert.match(text, /проверки идут \(готово 13 из 19\)/);
+  assert.doesNotMatch(text, /упало 1 из 19|Проверки ещё идут — FE часть/);
+});

@@ -227,7 +227,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const answers = active.filter((p) => !failedNow(p) && (p.threads.open || p.review === "CHANGES_REQUESTED"));
   const clean = (p) => !failedNow(p) && !p.checks.running && !p.threads.open && p.review !== "CHANGES_REQUESTED" && p.mergeState !== "DIRTY";
   const readyDrafts = active.filter((p) => p.draft && clean(p));
-  const running = active.filter((p) => !failedNow(p) && p.checks.running);
+  const running = active.filter((p) => !failedNow(p) && !p.waitsTests && p.checks.running);
   const reviewing = active.filter((p) => prStatus(p) === "review" && clean(p));
   const approvedAll = live.filter((p) => prStatus(p) === "approved");
   const pendingDeploys = (story ? tasks.map((x) => x.key) : [key]).flatMap((k) => deployments(deployPrs, k)).filter((e) => e.state === "OPEN");
@@ -256,7 +256,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
       const facts = [];
       // Which checks failed says nothing to the operator: one link to the PR's checks, the agent reads the rest.
       if (failedNow(p)) facts.push(t.failed(`${p.url}/checks`));
-      else if (p.checks.running) facts.push(t.checks(p.checks));
+      else if (p.checks.running) facts.push(t.checks({ ...p.checks, failed: 0 }));
       if (p.threads.open) facts.push(t.threads(p.threads.total, p.threads.open));
       if (under.get(p)) facts.push(t.liesOn(link(part(under.get(p)), under.get(p).url)));
       for (const env of p.deployedOn) facts.push(t.onEnv(env));
