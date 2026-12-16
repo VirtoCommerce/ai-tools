@@ -37,12 +37,14 @@ Each run goes as far as it can and stops at the first step that needs the operat
 three values (and `--run-workflow` once given), after each one. The first time, show in one short table the code
 host it read from the link, the repository and the stand.
 
-**Terminal steps — the rule for every status that has `operatorSteps`.** Write the commands **exactly, as one code
-block**, in your message, with one line saying what each does (`trust` shows the declarations and pins it approves
-and asks y/N; `set <name>` asks for that secret in a hidden prompt — its `purpose` says which). Then ONE
-AskUserQuestion whose question text **contains the same commands verbatim** — the form may be all the operator sees —
-«Run in a terminal: `<commands>` — then answer here», options **Done** and **Not now**. Done ⇒ run init again. Not now ⇒
-stop, saying /loadtest-init picks up from here. Never ask without the commands, and never skip the code block.
+**Terminal steps — the rule for every status that has `operatorSteps`.** No question form for them: while a form is
+open the app shows only the form, so the message behind it — and the Run button of its commands — is hidden. Write one
+line saying what the commands do (`trust` shows the declarations and pins it approves and asks y/N; `set <name>` asks
+for that secret in a hidden prompt — its `purpose` says which), then each command **exactly, in its own fenced block
+tagged `bash`, on one line**: the app gives a single-line `bash` block a Run button, and each can be copied alone. End
+the message with one line — «Run it in a terminal, then write "done" here (or "not now" to stop)» — and end the turn.
+"done" ⇒ run init again; "not now" ⇒ stop, saying /loadtest-init picks up from here. Never put a command only in
+prose or only inside a form, never two commands in one block, and never skip a block.
 
 **Stored secrets — asked once.** `secrets` lists each secret init needs, its `purpose` and `stored`. For every one
 with `stored: true` that the operator has not yet set or answered during this /loadtest-init, ask before anything

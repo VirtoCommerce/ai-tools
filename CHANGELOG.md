@@ -8,6 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## /loadtest-init shows terminal commands with a Run button — `vc-loadtest` `0.4.1` — 2026-12-16
+
+### Fixed
+
+- **`/loadtest-init` terminal steps** (`trust`, `set <name>`): each command is now a one-line `bash` block in the
+  message, and the session waits for "done" in the chat. Before, the command also went into a question form; while the
+  form is open the app shows only the form, so the operator saw the command as inline text without the Run button
+  (found in the stage-1 acceptance run).
+
 ## Stage 1: the script update and the CI run — `vc-loadtest` `0.4.0` — 2026-12-15
 
 ### Added

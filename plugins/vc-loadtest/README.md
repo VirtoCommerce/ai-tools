@@ -66,7 +66,8 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
 
 Every secret goes the same way: `vc-secrets has` says whether the project holds it (from the store, never the value,
 and only in a folder trusted for the project); a stored one gets one question, «Use it or overwrite it?»; a missing one
-the `set` command. The command shows each terminal step as a code block **and** inside the question that waits for it.
+the `set` command. The command shows each terminal step as a one-line `bash` block (the app gives it a Run button) and waits for "done" in
+the chat — not in a question form, which would hide the block.
 
 The stand URL is `https://<host>` (a DNS name, no port, no path) or `http://localhost:<port>` for a local copy of a
 stand. An existing profile whose access to that code host is a session login (gh-cli / az-login) stops init: change
