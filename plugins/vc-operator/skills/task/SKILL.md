@@ -23,7 +23,7 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
 [deploy.md](deploy.md) (putting the pull requests' builds on a test environment),
 [new-environment.md](new-environment.md) (the one-time setup of an environment that has no store yet),
 [task-status.md](task-status.md) (where the task and its pull requests stand, told in the chat),
-[digest.md](digest.md) (all the operator's tasks at a glance; each move in that task's own session).
+[digest.md](digest.md) (all the operator's tasks at a glance).
 
 ## Ground rules
 
@@ -183,7 +183,7 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
 - For a visible change, start `vc-operator:visual-check` first, with the route (or story), the task in plain words,
   any Figma frame, the Claude Design prototype states from the notes' `Design:` lines, the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
   what the page showed at `origin/dev`) and the observed behaviour of the page from the `KB:` line that must stay as it is. It sweeps another preset, dark mode and every design only when a style line
-  changed (review.md, "Choose the lenses"); a text-only change is checked on desktop and at 375px. Fix what it finds before the operator sees the page; a difference from the prototype that the ticket does not settle is a product question ([asking.md](asking.md)), asked with both pictures in the pane.
+  changed (review.md, "Choose the lenses"); a text-only change is checked on desktop and at 375px. Fix what it finds; a prototype difference the ticket does not settle is a product question.
 - Then open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is
   open) once, say in one line what to look at and what to try by hand (hover the card, narrow the window to mobile,
   open the menu), and ask: does it look right? For a small visual change, show the before and after screenshots side
