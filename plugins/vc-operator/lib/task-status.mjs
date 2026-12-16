@@ -285,19 +285,30 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   if (running.length) sum.push(t.sum.running(list(running)));
   for (const e of pendingDeploys) sum.push(e.stale ? t.sum.deployStale(e.env) : t.sum.deployWaits(e.env));
   if (!live.length || !sum.length) sum.push(turn);
-  // The same, in a few words each, for the digest of several tasks; the parts are one click away in the task's status.
-  const brief = [];
-  if (failing.length) brief.push(t.brief.failing);
-  if (conflicts.length) brief.push(t.brief.conflict);
-  if (answers.length) brief.push(t.brief.answer);
-  if (readyDrafts.length) brief.push(t.brief.ready);
-  if (baseFails.length) brief.push(t.brief.onBase);
-  if (startable.length) brief.push(t.brief.canStart(startable.map((s) => s.n)));
-  if (approvedAll.length && approvedAll.length === active.length) brief.push(tested ? t.brief.tested : t.brief.allApproved);
-  if (reviewing.length) brief.push(t.brief.review(longest));
-  if (running.length && !brief.length) brief.push(t.brief.running);
-  for (const e of pendingDeploys) brief.push(e.stale ? t.brief.deployStale(e.env) : t.brief.deployWaits(e.env));
-  if (!brief.length) brief.push(!work.length ? t.brief.none : !live.length ? (work.some((p) => p.state === "MERGED") ? t.brief.merged : t.brief.closed) : t.brief.fine);
+  // The same facts for the digest of several tasks: where the task stands, with no move offered or promised.
+  const facts = [];
+  if (story) {
+    const live1 = (x) => work.filter((p) => p.task === x.key && p.state !== "CLOSED");
+    const started = subtasks.filter((x) => live1(x).length).length;
+    const done = subtasks.filter((x) => live1(x).length && live1(x).every((p) => p.state === "MERGED")).length;
+    facts.push(t.fact.subtasks(subtasks.length, started - done, done, notStarted.length));
+  }
+  if (failing.length) facts.push(t.fact.failing(list(failing)));
+  if (conflicts.length) facts.push(t.fact.conflict(list(conflicts)));
+  if (answers.length) facts.push(t.fact.answer(list(answers)));
+  if (readyDrafts.length) facts.push(t.fact.ready(list(readyDrafts)));
+  if (baseFails.length) facts.push(t.sum.onBase(list(baseFails)));
+  if (waitTests.length) facts.push(t.sum.waitTests(list(waitTests)));
+  if (startable.length) facts.push(t.sum.canStart(startable.map((s) => s.n)));
+  if (story) for (const x of notStarted.filter((q) => q.known && q.waits.length)) facts.push(t.fact.waits(x.n, x.waits));
+  if (approvedAll.length) facts.push(tested ? t.fact.tested(list(approvedAll)) : t.fact.approved(list(approvedAll)));
+  if (reviewing.length) facts.push(t.fact.review(list(reviewing), longest));
+  if (running.length) facts.push(t.sum.running(list(running)));
+  for (const e of pendingDeploys) facts.push(e.stale ? t.fact.deployStale(e.env) : t.sum.deployWaits(e.env));
+  const seenOn = [...new Map((story ? [...new Set([key, ...tasks.map((x) => x.key)])] : [key]).flatMap((k) => deployments(deployPrs, k)).filter((e) => e.state === "MERGED").map((e) => [e.env, e])).values()];
+  if (seenOn.length) facts.push(`${t.envs} ${seenOn.map((e) => link(e.env, e.url)).join(", ")}`);
+  if (!work.length) facts.push(t.fact.none);
+  else if (!live.length) facts.push(work.some((p) => p.state === "MERGED") ? t.fact.merged : t.fact.closed);
   const lamp = !work.length ? "⚪" : !live.length ? "✅" : failing.length || conflicts.length ? "🔴" : answers.length || pendingDeploys.length || longest >= NUDGE_DAYS ? "🟡" : "🟢";
   lines.push(sum.length === 1 ? `${work.length && !live.length ? "✅" : "👉"} **${t.sum.title}** ${capital(sum[0])}` : `👉 **${t.sum.title}**\n${sum.map((x) => `- ${capital(x)}`).join("\n")}`);
 
@@ -473,7 +484,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   else if (offers.length) lines.push("", `➡️ **${t.next.title}** ${who}`, "", asks);
   else if (next) lines.push("", `➡️ **${t.next.title}** ${next}`);
 
-  return { text: lines.join("\n"), turn, offers: offers.length, doing, digest: { key, title, url: jira?.url ?? null, lamp, brief, asks: offers, doing } };
+  return { text: lines.join("\n"), turn, offers: offers.length, doing, digest: { key, title, url: jira?.url ?? null, status: jira?.status ?? null, lamp, facts: facts.map(capital) } };
 }
 
 const plural = (n, one, few, many) => {
@@ -519,29 +530,22 @@ export const TEXT = {
     digest: {
       title: "Your tasks:",
       count: (n) => `${s(n, "task")} in progress.`,
-      task: (n) => `Task ${n}`,
-      doing: "I'm doing these myself, each in its task's own session:",
-      yours: "From you: name a number and I'll do it in that task's own session:",
-      nothing: "nothing for you to do right now; ask me again later.",
       empty: "No tasks of yours in progress.",
     },
-    brief: {
-      failing: "checks fail: I'm fixing them",
-      conflict: "a conflict: I'm resolving it",
-      answer: "review comments: I'm answering them",
-      ready: "ready for review: I'm sending it",
-      onBase: "a check fails on the base branch too, not ours",
-      canStart: (ns) => `${ns.length > 1 ? "subtasks" : "subtask"} ${and(ns.map(String), "and")} can start`,
-      allApproved: "all approved: next, test it whole on an environment",
-      tested: "tested: waits for the team to merge",
-      review: (d) => (d ? `in review, ${s(d, "day")}` : "sent for review today"),
-      running: "checks running",
-      deployWaits: (env) => `the deployment to ${env} waits for a merge`,
-      deployStale: (env) => `the deployment to ${env} is out of date: I'll replace it`,
+    fact: {
+      subtasks: (all, active, done, idle) => { const xs = [active && `${active} in progress`, done && `${done} merged`, idle && `${idle} not started`].filter(Boolean); return `${all} subtasks${xs.length ? `: ${xs.join(", ")}` : ""}`; },
+      waits: (n, what) => `subtask ${n} waits for ${and(what, "and")}`,
+      failing: (ps) => `checks fail in ${ps}`,
+      conflict: (ps) => `a conflict with the base branch in ${ps}`,
+      answer: (ps) => `the reviewer left comments in ${ps}`,
+      ready: (ps) => `${ps}: still a draft, but ready for review`,
+      tested: (ps) => `tested, waits for the team to merge: ${ps}`,
+      approved: (ps) => `approved: ${ps}`,
+      review: (ps, d) => `in review ${d ? `for ${s(d, "day")}` : "since today"}: ${ps}`,
+      deployStale: (env) => `a deployment to ${env} waits for a merge, but carries an older build`,
       none: "no pull requests yet",
       merged: "all merged",
       closed: "pull requests closed",
-      fine: "all fine",
     },
     sum: {
       title: "In short:",
@@ -664,29 +668,22 @@ export const TEXT = {
     digest: {
       title: "Твои задачи:",
       count: (n) => `${n} в работе.`,
-      task: (n) => `Задача ${n}`,
-      doing: "Делаю сам, каждую задачу — в её отдельной сессии:",
-      yours: "От тебя: назови номер — сделаю в отдельной сессии этой задачи:",
-      nothing: "сейчас от тебя ничего не нужно; спроси меня чуть позже.",
       empty: "Задач в работе у тебя нет.",
     },
-    brief: {
-      failing: "падают проверки — чиню",
-      conflict: "конфликт — разрешаю",
-      answer: "есть замечания — отвечаю",
-      ready: "готово к ревью — отправляю",
-      onBase: "проверка падает и в основной ветке, не наша",
-      canStart: (ns) => `можно начинать ${ns.length > 1 ? "подзадачи" : "подзадачу"} ${and(ns.map(String), "и")}`,
-      allApproved: "всё одобрено — дальше проверить целиком на среде",
-      tested: "проверено — ждёт, когда команда вольёт",
-      review: (d) => (d ? `на ревью ${ruDays(d)}` : "отдано на ревью сегодня"),
-      running: "идут проверки",
-      deployWaits: (env) => `выкатка на ${env} ждёт мержа`,
-      deployStale: (env) => `в выкатке на ${env} старая сборка — заменю`,
+    fact: {
+      subtasks: (all, active, done, idle) => { const xs = [active && `${active} в работе`, done && `${done} влито`, idle && `${idle} не начато`].filter(Boolean); return `подзадач ${all}${xs.length ? `: ${xs.join(", ")}` : ""}`; },
+      waits: (n, what) => `подзадача ${n} ждёт ${and(what, "и")}`,
+      failing: (ps) => `падают проверки — ${ps}`,
+      conflict: (ps) => `конфликт с основной веткой — ${ps}`,
+      answer: (ps) => `ревьюер оставил замечания — ${ps}`,
+      ready: (ps) => `ещё черновик, но готово к ревью — ${ps}`,
+      tested: (ps) => `проверено, ждёт, когда команда вольёт — ${ps}`,
+      approved: (ps) => `одобрено — ${ps}`,
+      review: (ps, d) => `на ревью ${d ? ruDays(d) : "с сегодня"} — ${ps}`,
+      deployStale: (env) => `выкатка на ${env} ждёт мержа, но в ней уже старая сборка`,
       none: "PR пока нет",
       merged: "всё влито",
       closed: "PR закрыты",
-      fine: "всё в порядке",
     },
     sum: {
       title: "Коротко:",
@@ -778,24 +775,15 @@ export const TEXT = {
   },
 };
 
-// Several tasks in one compact view: one line per task (a lamp, the task as a link, where it stands in a few words),
-// then one closing block with what the agent does itself and the moves the operator picks by number. Each move is
-// prefixed with its task; a chosen one is done in that task's own session (skills/task/digest.md).
+// Several tasks in one view: per task a lamp, its full name as a link, its Jira status, and a few lines on where it
+// stands. Only facts: what to do about a task is in its own status (skills/task/digest.md).
 export function digestText({ items = [], lang = "en" }) {
   const t = TEXT[lang] ?? TEXT.en;
-  if (!items.length) return { text: t.digest.empty, moves: [] };
-  const lines = [`**${t.digest.title}** ${t.digest.count(items.length)}`, ""];
+  if (!items.length) return { text: t.digest.empty };
+  const lines = [`**${t.digest.title}** ${t.digest.count(items.length)}`];
   items.forEach((d, i) => {
-    const what = md(short(d.title || d.key, 70));
-    lines.push(`${i + 1}. ${d.lamp} ${link(what, d.url)} (${md(d.key)}) — ${d.brief.join("; ")}`);
+    lines.push("", `${i + 1}. ${d.lamp} ${link(md(d.title || d.key), d.url)} (${md(d.key)})${d.status ? ` · Jira: ${md(d.status)}` : ""}`);
+    for (const f of d.facts) lines.push(`   - ${f}`);
   });
-  const ref = (i) => t.digest.task(i + 1);
-  const doing = items.flatMap((d, i) => d.doing.map((x) => ({ task: d.key, text: `${ref(i)}: ${x.text.replace(/;$/, "")}`, move: x })));
-  const moves = items.flatMap((d, i) => d.asks.map((a) => ({ task: d.key, text: `${ref(i)}: ${a.charAt(0).toLowerCase()}${a.slice(1)}` })));
-  if (doing.length || moves.length) {
-    lines.push("", `➡️ **${t.next.title}**`);
-    if (doing.length) lines.push("", t.digest.doing, doing.map((x, i) => `- ${x.text}${i === doing.length - 1 ? "." : ";"}`).join("\n"));
-    if (moves.length) lines.push("", t.digest.yours, "", moves.map((m, i) => `${i + 1}. ${m.text}`).join("\n\n"));
-  } else lines.push("", `➡️ **${t.next.title}** ${t.digest.nothing}`);
-  return { text: lines.join("\n"), moves, doing };
+  return { text: lines.join("\n") };
 }

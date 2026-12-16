@@ -2,8 +2,8 @@
 // The operator's tasks in one compact view (skills/task/digest.md).
 //   digest.mjs --jira <file.json> [--lang en|ru]
 // --jira: { "tasks": [ <one task as task-status.mjs --jira takes it, plus its "key"> ] }, the operator's open tasks
-// the agent read through the Atlassian connector. Runs each task's status and prints { ok, text, moves, doing, tasks }:
-// `moves` and `doing` name their task, so a chosen move is done in that task's own session. Reads only.
+// the agent read through the Atlassian connector. Runs each task's status and prints { ok, text, tasks }: only where
+// each task stands, no moves. Reads only.
 import { existsSync, readFileSync } from "node:fs";
 import { digestText } from "../lib/task-status.mjs";
 import { taskStatus } from "./task-status.mjs";
@@ -31,12 +31,10 @@ function main() {
     }
   });
   const ok = results.filter((r) => !r.error);
-  const { text, moves, doing } = digestText({ items: ok.map((r) => r.digest), lang });
+  const { text } = digestText({ items: ok.map((r) => r.digest), lang });
   out({
     ok: true,
     text,
-    moves,
-    doing,
     tasks: results.map((r) => (r.error ? { key: r.key, error: r.error } : { key: r.key, failedChecks: r.failedChecks })),
   });
 }

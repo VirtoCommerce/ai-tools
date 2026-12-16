@@ -419,22 +419,27 @@ test("a deployment's pins are read from the storefront URL and the modules' blob
   assert.deepEqual(pinsOf(diff), ["vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip", "VirtoCommerce.XOrder_3.1022.0-pr-63-4ca9.zip"]);
 });
 
-test("the digest is one line per task and one closing block, each move named by its task", () => {
+test("the digest is facts per task with full names, and no next step", () => {
   const failing = pr({ number: 2, url: "u2", repo: "VirtoCommerce/vc-module-x-cart", checks: { total: 3, failed: 1, running: 0 }, failedChecks: [{ name: "ci" }] });
-  const a = status([failing], "ru", { jira: { title: "Cart", about: "Цена опций в корзине", url: "https://j/VCST-1" } }).digest;
+  const long = "Новый вид конфигуратора на странице товара: длинные списки опций с фильтрами и выбор количества";
+  const a = status([failing], "ru", { jira: { title: "Cart", about: long, url: "https://j/VCST-1", status: "In review" } }).digest;
   const waiting = pr({ createdAt: "2026-12-13T09:00:00Z", url: "u9" });
   const b = statusText({ key: "VCST-9", jira: { about: "Подсветка зоны", url: "https://j/VCST-9" }, prs: [waiting], lang: "ru", now: NOW }).digest;
   const c = statusText({ key: "VCST-5", jira: { about: "Новая задача" }, prs: [], lang: "ru", now: NOW }).digest;
-  const { text, moves } = digestText({ items: [a, b, c], lang: "ru" });
-  assert.match(text, /^\*\*Твои задачи:\*\* 3 в работе\.\n\n1\. 🔴 \[Цена опций в корзине\]\(https:\/\/j\/VCST-1\) \(VCST-1\) — падают проверки — чиню\n2\. 🟡 \[Подсветка зоны\]\(https:\/\/j\/VCST-9\) \(VCST-9\) — на ревью 3 дня\n3\. ⚪ Новая задача \(VCST-5\) — PR пока нет/);
-  assert.match(text, /Делаю сам, каждую задачу — в её отдельной сессии:\n- Задача 1: чиню упавшие проверки: BE часть \(x-cart\)\./);
-  assert.match(text, /От тебя: назови номер — сделаю в отдельной сессии этой задачи:\n\n1\. Задача 2: попросить разработчиков посмотреть: FE часть/);
-  assert.deepEqual(moves.map((m) => m.task), ["VCST-9"]);
-  assert.equal((text.match(/➡️/g) ?? []).length, 1);
-  assert.doesNotMatch(text, /Коротко|Подзадачи|→/);
+  const { text } = digestText({ items: [a, b, c], lang: "ru" });
+  assert.match(text, new RegExp(`^\\*\\*Твои задачи:\\*\\* 3 в работе\\.\\n\\n1\\. 🔴 \\[${long}\\]\\(https://j/VCST-1\\) \\(VCST-1\\) · Jira: In review\\n   - Падают проверки — BE часть \\(x-cart\\)\\n`));
+  assert.match(text, /2\. 🟡 \[Подсветка зоны\]\(https:\/\/j\/VCST-9\) \(VCST-9\)\n   - На ревью 3 дня — FE часть/);
+  assert.match(text, /3\. ⚪ Новая задача \(VCST-5\)\n   - PR пока нет$/);
+  assert.doesNotMatch(text, /➡️|Что дальше|чиню|Делаю сам|От тебя|…/);
   assert.match(digestText({ items: [], lang: "ru" }).text, /Задач в работе у тебя нет/);
 });
 
+test("a story in the digest says how its subtasks stand", () => {
+  const tasks = [{ key: "VCST-2", title: "A", needs: [] }, { key: "VCST-3", title: "B", needs: ["VCST-2"] }, { key: "VCST-4", title: "C", needs: ["VCST-3"] }];
+  const prs = [pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "x62", task: "VCST-2" })];
+  const d = statusText({ key: "VCST-1", jira: { about: "История" }, prs, lang: "ru", now: NOW, tasks, deploys: {} }).digest;
+  assert.deepEqual(d.facts.slice(0, 3), ["Подзадач 3: 1 в работе, 2 не начато", "Можно начинать подзадачу 2: то, на что она опирается, уже готово", "Подзадача 3 ждёт подзадачу 2"]);
+});
 test("subtasks building the same module are separate deployments, and builds already on an environment are not offered", () => {
   const tasks = [{ key: "VCST-2", title: "A" }, { key: "VCST-3", title: "B" }, { key: "VCST-4", title: "C" }];
   const prs = [
