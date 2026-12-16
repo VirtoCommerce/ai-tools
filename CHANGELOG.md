@@ -13,6 +13,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ### Changed
 - **`deploy.mjs plan` finds what to deploy:** the task's pull requests, the top of each stack (it carries the ones below), its module PRs; whether the builds are ready and already there. The agent offers a deployment when they are, and on a request asks nothing the plan answers but the environment.
 - **Modules and the storefront's backend packages kept in step:** the environment catches up with what the storefront build needs in the same deployment PR; the storefront's `backend-packages.json` takes the task's module build (`deploy.mjs packages`); a module build older than needed sends its branch to sync first.
+- **A review round closes like a developer's:** the agent answers in each thread instead of a separate comment, resolves the threads it fixed, leaves the disputed ones to the reviewer, and asks the people whose threads it answered to review again (`bin/review.mjs`) (0.1.43).
+- **The factory's work carries the `ai-factory` label:** on every pull request of a task and on the operator's own Jira ticket, so it can be counted (0.1.43).
 - **A story is one line per subtask:** its parts as links with a word each, or what a subtask not started waits for; the per-subtask sections, hints and pending deployments in the environments line are gone, what to do is only in "In short" and "What next" (0.1.42).
 - **A stale deployment is caught:** an open deployment PR that carries an older build than a part's newest is offered for an update, not sent to the team for a merge (0.1.41).
 - **The task skill also answers "where does the task stand":** status questions are in its description, so a fresh session picks it up (0.1.41).

@@ -62,7 +62,8 @@ The ticket follows the work. At the start:
 
 - Find who the operator is in Jira (the connector's current-user info).
 - **Unassigned, or already the operator's:** assign it to the operator and move it to **In Progress** (read the
-  issue's available transitions and take the one that leads to In Progress; if it is already there, do nothing).
+  issue's available transitions and take the one that leads to In Progress; if it is already there, do nothing),
+  and add the label `ai-factory` to it (keep its other labels): the factory's tasks are counted by it.
 - **Assigned to someone else:** change nothing on it without asking. Ask: "This ticket is assigned to <name>. Shall I
   take it over for you?" (recommend "Yes" only when the conversation shows the operator owns the work). On "no",
   leave the ticket exactly as it is, no transition either, and carry on with the work.

@@ -1,6 +1,7 @@
 # Phases 7 and 8 — the pull request
 
-The PR must read like a developer's: the repository's conventions and template, nothing else. No label, no
+The PR must read like a developer's: the repository's conventions and template, nothing else. One label,
+`ai-factory`, on every pull request of a task (the factory's work is counted by it); no other label, no
 "made by an agent or operator" line, no "Generated with" line, no section the template does not have. Commits, the PR
 and replies on it are in English. No environment address, account or customer name anywhere (vc-frontend is public).
 
@@ -186,8 +187,11 @@ requests").
 ## Open it
 
 ```
-cd <worktree> && gh pr create --base dev --head <branch> --title "<title>" --body-file <worktree>/.claude/tmp/pr-body.md
+cd <worktree> && gh pr create --base dev --head <branch> --title "<title>" --body-file <worktree>/.claude/tmp/pr-body.md --label ai-factory
 ```
+
+A repository without the label refuses it: then open the pull request without `--label`, and tell the operator in
+one line that the label is missing there (the developers add it once).
 
 (A module: `--base <its default branch>`, and always `--draft` at first: its review runs on the Draft, review.md,
 "A `vc-module-*` change".) Add `--draft` when anything in phases 4–6 is not green: a check you could
@@ -269,12 +273,17 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
   - **Needs a person** (a missing secret, a permission, a quota): say what it is and who can fix it.
 - **Merge conflict:** bring the base in by merge ("Staying in sync"), resolve, re-run the phase 4 checks, commit,
   push.
-- **Review comment:** fix what the reviewer asks the way the repository does it, run lint and the tests of the touched
-  files, commit, push, and
-  reply on the PR as a developer would: short, what changed and in which commit, or why not, with the reason from
-  the code or the rules. Write the reply to a file and post it with
-  `gh pr comment <number> --body-file <file>`, quoting the comment it answers. A finding you disagree with gets a
-  reasoned reply, not a silent pass.
+- **Review comments:** a round handles every open thread, then closes it the way a developer would. The threads:
+  `node "<plugin folder>/bin/review.mjs" threads --pr <PR url>` (each with its id, file, line, who opened it, whether
+  a bot did, and what it says). Fix what each asks the way the repository does it, run lint and the tests of the
+  touched files, commit, push. Then, per thread, answer in the thread itself, never as a separate PR comment: write
+  the reply to a file (short: what changed and the commit, or why not, with the reason from the code or the rules)
+  and post it with `node "<plugin folder>/bin/review.mjs" reply --pr <PR url> --thread <id> --body-file <file>`,
+  adding `--resolve` when the fix is in. A finding you disagree with gets the reasoned reply and stays open: the
+  reviewer closes it. Last, ask the people whose threads the round answered to look again:
+  `node "<plugin folder>/bin/review.mjs" rerequest --pr <PR url> --threads <id,id,…>` (it also asks whoever
+  requested changes, never the PR's author or a bot). A remark left in a review's text, outside any thread: answer
+  it with `gh pr comment <number> --body-file <file>`, quoting it.
 - **Product question from a reviewer** (what the feature should do, not how the code should look): ask the operator in
   their terms, then act on the answer and reply.
 - **After every push, keep the description true.** Check that round's own commits against the body: an identifier
