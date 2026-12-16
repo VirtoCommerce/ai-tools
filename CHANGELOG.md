@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ### Changed
 - **`deploy.mjs plan` finds what to deploy:** the task's pull requests, the top of each stack (it carries the ones below), its module PRs; whether the builds are ready and already there. The agent offers a deployment when they are, and on a request asks nothing the plan answers but the environment.
 - **Modules and the storefront's backend packages kept in step:** the environment catches up with what the storefront build needs in the same deployment PR; the storefront's `backend-packages.json` takes the task's module build (`deploy.mjs packages`); a module build older than needed sends its branch to sync first.
+- **Approved is not mergeable:** a part is merged once the whole task is tested, so no more merge reminders; approval is read from the reviews where a repository requires none; status lines are one short sentence; a message for the team comes in a code block with one link (0.1.34).
 - **The task is named in one plain sentence** on what it does, written by the agent, in place of the Jira title; subtasks too (0.1.33).
 - **The status opens with a short summary** ("all fine, waiting for the review", "can go to review", "checks fail, I can fix them"); a story says why it has several subtasks and gives each its numbered section; the same suggestion for several parts is one (0.1.32).
 - **Only what the operator can act on:** versions, environment requirements and other details the agent handles itself stay out of what it says (0.1.31).

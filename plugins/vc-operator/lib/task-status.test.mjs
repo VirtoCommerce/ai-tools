@@ -83,7 +83,7 @@ test("each part says in plain words what it needs", () => {
   assert.equal(hint({ draft: true, checks: { total: 5, failed: 1, running: 0 } }), "черновик, и проверки упали: сначала починить их");
   assert.equal(hint({ title: "[DO NOT MERGE] build", checks: { total: 5, failed: 1, running: 0 } }), "сборка для проверки, вливать её не будут");
   assert.equal(hint({ mergeState: "DIRTY" }), "конфликт с dev: пока его не разрешить, влить нельзя");
-  assert.equal(hint({ review: "APPROVED" }), "одобрено, проверки прошли — можно вливать (вливает команда)");
+  assert.equal(hint({ review: "APPROVED" }), "одобрено; вольют, когда задачу проверят целиком");
   assert.equal(hint({ createdAt: "2026-12-13T09:00:00Z" }), "ждёт ревью уже 3 дня, никто пока не начал");
   assert.equal(hint({ createdAt: "2026-12-10T09:00:00Z", reviewedAt: "2026-12-11T09:00:00Z" }), "после последнего ревью прошло 5 дней, следующего пока нет");
   assert.equal(hint({}), "отдано на ревью сегодня");
@@ -93,7 +93,7 @@ test("a review waiting for days becomes a suggestion with a message for the team
   const { text, offers } = status([pr({ number: 2780, url: "https://github.com/VirtoCommerce/vc-frontend/pull/2780", title: "feat(VCST-1): new configurator", createdAt: "2026-12-13T09:00:00Z" })], "ru");
   assert.equal(offers, 1);
   assert.match(text, /\*\*Предлагаю:\*\*\n\n1\. Попросить команду посмотреть: FE часть \(ждёт 3 дня\)\. Сообщение, которое можно отправить:/);
-  assert.match(text, /   > Привет! Посмотрите, пожалуйста, vc-frontend #2780 «new configurator»: https:\/\/github\.com\/VirtoCommerce\/vc-frontend\/pull\/2780 — ждёт ревью уже 3 дня\. Спасибо!/);
+  assert.match(text, /   ```text\n   Привет! Посмотрите, пожалуйста, «new configurator» — ждёт ревью уже 3 дня\.\n   https:\/\/github\.com\/VirtoCommerce\/vc-frontend\/pull\/2780\n   Спасибо!\n   ```/);
   assert.equal(status([pr({})]).offers, 0);
   const quiet = status([pr({ threads: { total: 4, open: 0 } })], "ru").text;
   assert.doesNotMatch(quiet, /замечани|проверки прошли/);
@@ -165,7 +165,7 @@ test("a deploy plan that is ready becomes a suggestion, and so does a storefront
     frontendPackagesBehind: [{ id: "VirtoCommerce.XCart", pr: "https://be/162" }],
   };
   const { text } = status([fe, be], "ru", { deploy });
-  assert.match(text, /Обновить backend-packages\.json в FE части на сборку из BE части \(x-cart\): фронт должен собираться против модуля задачи\./);
+  assert.match(text, /Направить FE часть на новую сборку BE части \(x-cart\): сейчас фронт смотрит на старую\. Сделаю сам\./);
   assert.match(text, /Выкатить на тестовую среду: BE часть \(x-cart\), FE часть\. Сборки готовы, проверки прошли\. В прошлый раз была vcst-qa, среду выбираешь ты\./);
   assert.doesNotMatch(status([fe, be], "ru", { deploy: { ...deploy, ready: false, frontendPackagesBehind: [] } }).text, /Выкатить/);
 });
@@ -214,7 +214,7 @@ test("a deployment already waiting for its merge is pushed, not offered again", 
   const plan = { ready: true, builds: [{ pr: "u1", kind: "theme" }], suggested: "qa" };
   const { text } = status([pr({ url: "u1", review: null }), deployPr], "ru", { deploy: plan });
   assert.match(text, /Выкатка на qa ждёт мержа: попросить команду влить её/);
-  assert.match(text, /> Привет! Влейте, пожалуйста, выкатку на qa: d7281/);
+  assert.match(text, /```text\n   Привет! Влейте, пожалуйста, выкатку на qa — хочу проверить задачу на среде\.\n   d7281\n/);
   assert.doesNotMatch(text, /Выкатить на тестовую среду/);
 });
 
@@ -234,4 +234,13 @@ test("the plain sentence on what the task does stands in for the Jira title", ()
   const { text } = status([pr({})], "ru", { jira });
   assert.match(text, /^\*\*\[VCST-1\]\(https:\/\/jira\.example\/browse\/VCST-1\) — Новый вид конфигуратора на странице товара\*\*/);
   assert.doesNotMatch(text, /Configurable products/);
+});
+
+test("approval is read from the reviews when the repository gives no decision, and approved is not yet mergeable", () => {
+  const p = normalizePr({ number: 273, state: "OPEN", repository: { nameWithOwner: "VirtoCommerce/vc-test-automation-framework" }, reviewDecision: null, latestReviews: { nodes: [{ state: "APPROVED" }] } });
+  assert.equal(p.review, "APPROVED");
+  assert.equal(normalizePr({ number: 1, state: "OPEN", repository: { nameWithOwner: "o/r" }, latestReviews: { nodes: [{ state: "APPROVED" }, { state: "CHANGES_REQUESTED" }] } }).review, "CHANGES_REQUESTED");
+  const { text } = status([pr({ review: "APPROVED" })], "ru");
+  assert.match(text, /Всё одобрено: дальше задачу проверяют целиком на тестовой среде, потом вливают/);
+  assert.doesNotMatch(text, /можно вливать|Напомнить команде/);
 });

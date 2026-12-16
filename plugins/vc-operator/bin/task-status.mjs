@@ -25,6 +25,7 @@ repository{nameWithOwner}
 reviewThreads(first:100){nodes{isResolved}}
 timelineItems(itemTypes:[READY_FOR_REVIEW_EVENT],last:1){nodes{... on ReadyForReviewEvent{createdAt}}}
 reviews(last:1){nodes{submittedAt}}
+latestReviews(first:20){nodes{state}}
 commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
 ... on CheckRun{name status conclusion detailsUrl checkSuite{workflowRun{databaseId}}} ... on StatusContext{context state targetUrl}}}}}}}}}}`;
 

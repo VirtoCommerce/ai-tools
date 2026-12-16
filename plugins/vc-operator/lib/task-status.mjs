@@ -6,6 +6,13 @@ const DAY = 86_400_000;
 // After this many days without a review, offer to ask the team.
 export const NUDGE_DAYS = 2;
 
+// A repository that requires no review gives no reviewDecision: the reviewers' latest reviews say it instead.
+function ownReviews(latest) {
+  const states = latest.map((r) => r.state);
+  if (states.includes("CHANGES_REQUESTED")) return "CHANGES_REQUESTED";
+  return states.includes("APPROVED") ? "APPROVED" : null;
+}
+
 export function normalizePr(node) {
   const contexts = node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes ?? [];
   let failed = 0;
@@ -28,7 +35,7 @@ export function normalizePr(node) {
     draft: Boolean(node.isDraft),
     base: node.baseRefName,
     head: node.headRefName,
-    review: node.reviewDecision ?? null,
+    review: node.reviewDecision || ownReviews(node.latestReviews?.nodes ?? []),
     mergeState: node.mergeStateStatus ?? null,
     checks: { total: contexts.length, failed, running },
     failedChecks,
@@ -55,6 +62,8 @@ const short = (s, n = 50) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…`
 const md = (s) => String(s).replace(/([\\`*_[\]<>|])/g, "\\$1");
 const doNotMerge = (p) => /do not merge|don't merge|\bdnm\b/i.test(p.title);
 const repoName = (p) => p.repo.split("/").pop();
+// A message to copy and send: in a code block, so the chat neither turns its link into a card nor reflows it.
+const copyable = (msg) => `\n\n   \`\`\`text\n${msg.split("\n").map((l) => `   ${l}`).join("\n")}\n   \`\`\``;
 // A markdown link when there is an https address, the bare text otherwise.
 const link = (text, url) => (/^https:\/\//.test(String(url ?? "")) ? `[${text}](${url})` : text);
 
@@ -124,12 +133,12 @@ function assess(p, { t, now, under, name }) {
   if (p.review === "APPROVED") {
     if (below?.state === "OPEN") return { hint: t.hint.afterBelow(name(below)) };
     if (p.mergeState === "BEHIND") return { hint: t.hint.behind(p.base), act: ["update", n, p.base] };
-    return { hint: t.hint.mergeable, act: ["merge", n] };
+    return { hint: t.hint.mergeable };
   }
   if (p.checks.running) return { hint: t.hint.reviewRunning };
   if (days >= NUDGE_DAYS) {
-    const msg = t.message(repoName(p), p.number, md(short(cleanTitle(p.title), 80)), p.url, days);
-    return { hint: p.reviewedAt ? t.hint.sinceReview(days) : t.hint.noReview(days), offer: `${t.offer.nudge(n, days)}\n   > ${msg}` };
+    const msg = t.message(short(cleanTitle(p.title), 80).replace(/`/g, "'"), p.url, days);
+    return { hint: p.reviewedAt ? t.hint.sinceReview(days) : t.hint.noReview(days), offer: `${t.offer.nudge(n, days)}${copyable(msg)}` };
   }
   return { hint: t.hint.inReview(days) };
 }
@@ -212,7 +221,8 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   if (readyDrafts.length) sum.push(t.sum.ready(list(readyDrafts)));
   if (baseFails.length) sum.push(t.sum.onBase(list(baseFails)));
   const fine = !sum.length;
-  if (approvedAll.length) sum.push(t.sum.approved(list(approvedAll)));
+  if (approvedAll.length && fine && approvedAll.length === active.length) sum.push(t.sum.allApproved);
+  else if (approvedAll.length) sum.push(t.sum.approved(list(approvedAll)));
   if (reviewing.length) sum.push(fine && !approvedAll.length ? t.sum.allWaiting(longest) : t.sum.waiting(list(reviewing), longest));
   if (running.length) sum.push(t.sum.running(list(running)));
   for (const e of pendingDeploys) sum.push(t.sum.deployWaits(e.env));
@@ -280,7 +290,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     }
     // A deployment already waiting for its merge is the one to push, not a new one.
     const pending = deployments(deployPrs, k).filter((e) => e.state === "OPEN");
-    if (pending.length) for (const e of pending) offers.push(`${t.offer.deployMerge(e.env)}\n   > ${t.deployMessage(e.env, e.url)}`);
+    if (pending.length) for (const e of pending) offers.push(`${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`);
     else if (plan.ready) offers.push(t.offer.deploy(plan.builds.map((b) => label(b.pr)).join(", "), plan.suggested));
   }
   if (offers.length) lines.push("", `**${t.offersTitle}**`, "", offers.map((o, i) => `${i + 1}. ${o}`).join("\n\n"));
@@ -316,7 +326,8 @@ export const TEXT = {
       answer: (ps) => `the reviewer waits for answers in ${ps}`,
       ready: (ps) => `${ps} can go to review`,
       onBase: (ps) => `${ps}: the check fails on the base branch too, not this task's fault`,
-      approved: (ps) => `${ps} approved, waits to be merged (the team merges)`,
+      approved: (ps) => `${ps} approved: merged once the whole task is tested`,
+      allApproved: "everything is approved: next, the whole task is tested on a test environment, then merged",
       allWaiting: (d) => `all fine, waiting for the review${d >= NUDGE_DAYS ? `: ${s(d, "day")} now, worth a reminder` : ""}`,
       waiting: (ps, d) => `${ps} waits for a review${d >= NUDGE_DAYS ? `, ${s(d, "day")} now` : ""}`,
       running: (ps) => `checks still running in ${ps}`,
@@ -325,7 +336,7 @@ export const TEXT = {
     nothing: "Nothing to do now: the open pull requests are builds for checking, not for merging.",
     author: (x) => `The author's move: ${x}.`,
     reviewer: (p, d) => `The reviewer's move: the ${p} waits for a review${d ? `, ${s(d, "day")} now` : ""}.`,
-    team: (p) => `The ${p} is approved and waits to be merged.`,
+    team: (p) => `The ${p} is approved; it is merged once the whole task is tested.`,
     fixChecks: (n, p) => `fix ${s(n, "failed check")} in the ${p}`,
     fixConflict: (p) => `resolve the conflict in the ${p}`,
     answer: (n, p) => (n ? `answer ${s(n, "open comment")} in the ${p}` : `make the changes the reviewer asked for in the ${p}`),
@@ -351,7 +362,7 @@ export const TEXT = {
       answer: "the reviewer waits for answers to the comments",
       afterBelow: (p) => `approved; it is merged after the ${p}`,
       behind: (b) => `approved; ${b} has moved on, update it before merging`,
-      mergeable: "approved and passing: it can be merged (the team merges it)",
+      mergeable: "approved: merged once the whole task is tested",
       reviewRunning: "in review, checks are still running",
       noReview: (d) => `waits for a review ${s(d, "day")}, nobody has started it`,
       sinceReview: (d) => `${s(d, "day")} since the last review, the next one has not come`,
@@ -365,13 +376,12 @@ export const TEXT = {
       conflict: (p) => `Resolve the conflict in the ${p}.`,
       answer: (p) => `Answer the comments in the ${p}.`,
       update: (p, b) => `Update the ${p} from ${b}.`,
-      merge: (p) => `Remind the team that the ${p} can be merged.`,
-      packages: (fe, be) => `Point the ${fe}'s backend-packages.json at the ${be} build, so the storefront is built against the task's module.`,
+      packages: (fe, be) => `Point the ${fe} at the new build of the ${be}: the storefront still looks at the old one. I'll do it.`,
       deployMerge: (env) => `The deployment to ${env} waits for a merge: ask the team to merge it. A message you can send:`,
       deploy: (parts, last) => `Put it on a test environment: ${parts}. The builds are ready and their checks passed.${last ? ` Last time it was ${last}; you choose.` : " You choose which one."}`,
     },
-    message: (repo, n, title, url, d) => `Hi! Could someone review ${repo} #${n} "${title}"? ${url} It has been waiting ${s(d, "day")}. Thanks!`,
-    deployMessage: (env, url) => `Hi! Could you merge the deployment to ${env}: ${url}? I want to check the task there. Thanks!`,
+    message: (title, url, d) => `Hi! Could someone review "${title}"? It has been waiting ${s(d, "day")}.\n${url}\nThanks!`,
+    deployMessage: (env, url) => `Hi! Could you merge the deployment to ${env}? I want to check the task there.\n${url}\nThanks!`,
     mergedList: "Already merged:",
     envs: "Test environments:",
     envState: { MERGED: "deployed", OPEN: "deployment waits for a merge", CLOSED: "deployment closed" },
@@ -394,7 +404,8 @@ export const TEXT = {
       answer: (ps) => `ревьюер ждёт ответов на замечания — ${ps}`,
       ready: (ps) => `можно отдавать на ревью — ${ps}`,
       onBase: (ps) => `${ps}: проверка падает и в основной ветке, дело не в задаче`,
-      approved: (ps) => `одобрено, осталось влить (вливает команда) — ${ps}`,
+      approved: (ps) => `одобрено — ${ps}: вольют, когда задачу проверят целиком`,
+      allApproved: "всё одобрено: дальше задачу проверяют целиком на тестовой среде, потом вливают",
       allWaiting: (d) => `всё в порядке, ждём ревью${d >= NUDGE_DAYS ? ` — уже ${ruDays(d)}, стоит напомнить команде` : ""}`,
       waiting: (ps, d) => `ждёт ревью${d >= NUDGE_DAYS ? ` уже ${ruDays(d)}` : ""} — ${ps}`,
       running: (ps) => `проверки ещё идут — ${ps}`,
@@ -403,7 +414,7 @@ export const TEXT = {
     nothing: "Сейчас делать нечего: открытые PR — сборки для проверки, их не вливают.",
     author: (x) => `Ход автора: ${x}.`,
     reviewer: (p, d) => `Ход ревьюера: ${p} ждёт ревью${d ? ` уже ${ruDays(d)}` : ""}.`,
-    team: (p) => `${capital(p)}: одобрено, осталось влить.`,
+    team: (p) => `${capital(p)}: одобрено, вольют после проверки всей задачи.`,
     fixChecks: (n, p) => `${p} — починить ${n} ${plural(n, "упавшую проверку", "упавшие проверки", "упавших проверок")}`,
     fixConflict: (p) => `${p} — разрешить конфликт`,
     answer: (n, p) => (n ? `${p} — ответить на ${n} ${plural(n, "открытое замечание", "открытых замечания", "открытых замечаний")}` : `${p} — внести правки, о которых просит ревьюер`),
@@ -429,7 +440,7 @@ export const TEXT = {
       answer: "ревьюер ждёт ответа на замечания",
       afterBelow: (p) => `одобрено; вольётся после: ${p}`,
       behind: (b) => `одобрено; ${b} ушёл вперёд, перед вливанием подтянуть его`,
-      mergeable: "одобрено, проверки прошли — можно вливать (вливает команда)",
+      mergeable: "одобрено; вольют, когда задачу проверят целиком",
       reviewRunning: "на ревью, проверки ещё идут",
       noReview: (d) => `ждёт ревью уже ${ruDays(d)}, никто пока не начал`,
       sinceReview: (d) => `после последнего ревью прошло ${ruDays(d)}, следующего пока нет`,
@@ -443,13 +454,12 @@ export const TEXT = {
       conflict: (p) => `Разрешить конфликт: ${p}.`,
       answer: (p) => `Ответить на замечания: ${p}.`,
       update: (p, b) => `Подтянуть ${b}: ${p}.`,
-      merge: (p) => `Напомнить команде, что можно вливать: ${p}.`,
-      packages: (fe, be) => `Обновить backend-packages.json в ${fe.replace(/^FE часть/, "FE части")} на сборку из ${be.replace(/^BE часть/, "BE части")}: фронт должен собираться против модуля задачи.`,
+      packages: (fe, be) => `Направить ${fe} на новую сборку ${be.replace(/^BE часть/, "BE части")}: сейчас фронт смотрит на старую. Сделаю сам.`,
       deployMerge: (env) => `Выкатка на ${env} ждёт мержа: попросить команду влить её. Сообщение, которое можно отправить:`,
       deploy: (parts, last) => `Выкатить на тестовую среду: ${parts}. Сборки готовы, проверки прошли.${last ? ` В прошлый раз была ${last}, среду выбираешь ты.` : " Среду выбираешь ты."}`,
     },
-    message: (repo, n, title, url, d) => `Привет! Посмотрите, пожалуйста, ${repo} #${n} «${title}»: ${url} — ждёт ревью уже ${ruDays(d)}. Спасибо!`,
-    deployMessage: (env, url) => `Привет! Влейте, пожалуйста, выкатку на ${env}: ${url} — хочу проверить задачу на среде. Спасибо!`,
+    message: (title, url, d) => `Привет! Посмотрите, пожалуйста, «${title}» — ждёт ревью уже ${ruDays(d)}.\n${url}\nСпасибо!`,
+    deployMessage: (env, url) => `Привет! Влейте, пожалуйста, выкатку на ${env} — хочу проверить задачу на среде.\n${url}\nСпасибо!`,
     mergedList: "Уже влиты:",
     envs: "Тестовые среды:",
     envState: { MERGED: "выкачено", OPEN: "выкатка ждёт мержа", CLOSED: "выкатка закрыта" },

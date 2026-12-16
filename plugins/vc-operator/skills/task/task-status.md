@@ -14,7 +14,11 @@ in the chat. One task: the one they name, else the current one; with none in thi
    Without a ticket, skip the file.
 2. Run `node "<plugin folder>/bin/task-status.mjs" --key <KEY> --lang <en or ru: the operator's language> --jira
    <that file> --notes <worktree>/.claude/tmp/task-notes.md`. Outside a task's worktree, leave out `--notes`.
-3. Before you show it, find out what broke in each of `failedChecks` (pull-request.md, "Keeping it alive", CI
+3. Every line you write into the status is one short sentence: what it means for the task and what happens next.
+   No mechanics (which branch CI takes its tests from, which check flakes). Too long: "the checks take the tests
+   from the main branch, where the configurator is still old; the new tests are in the tests part: after they are
+   merged I'll rerun the checks". Right: "waits for the new tests to be merged; then I'll rerun the checks".
+   Before you show it, find out what broke in each of `failedChecks` (pull-request.md, "Keeping it alive", CI
    failure; `runId` is the run to read, `onBase` "failure" means the base branch fails it too) and put that in the
    part's `→` line, plainly, with what you will do and a link to what you name, in the operator's terms only ([asking.md](asking.md)): "fell
    not because of our code (a security update came out); I'll fix it the way the [neighbouring task](<its PR>)
@@ -28,11 +32,12 @@ in the chat. One task: the one they name, else the current one; with none in thi
      (pull-request.md, "Open it").
    - **Fix checks, resolve a conflict, answer comments, update from the base:** phase 8 (pull-request.md, "Keeping it
      alive").
-   - **Ask the team for a review, remind that a part can be merged:** you cannot send messages. Give the message from
-     the text (or one line for a reminder) and say where it goes: the team's chat or the pull request's comments. A
+   - **Ask the team for a review:** you cannot send messages. Give the message from
+     the text as it is, in its code block (a bare link turns into a card in the chat), and say where it goes: the team's chat or the pull request's comments. A
      comment on the pull request only on the operator's yes to that exact text.
    - **Put it on a test environment, point the storefront's backend packages at the task's module:** [deploy.md](deploy.md).
-   - Merging is never yours: the team merges.
+   - Merging is never yours: the team merges, and only once the whole task is tested. An approved part is not a
+     reason to suggest merging.
 
 The text finds every pull request with the key across VirtoCommerce. A part is named by what it changes: the FE
 part (vc-frontend), the BE part with its module (x-cart, x-api, platform), tests, numbered when one repository
