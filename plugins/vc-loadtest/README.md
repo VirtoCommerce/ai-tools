@@ -67,8 +67,9 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
    the run workflow reads (names only); the admin signs in on the stand; the first pool account of `model.json` signs in
    with the store, as the storefront and k6 do; the storefront answers. The sign-ins go through the bridge tool
    `loadtest-stand whoami` (`scripts/tools/stand.mjs`): the passwords stay in it, only the pinned host is called, each
-   sign-in is tried once, and a refusal is kept in `.vc-loadtest/sign-in-refused.json` so that re-runs do not send the same
-   wrong password again: the operator stores the right one, then init runs once with `--retry-sign-in`. An untrusted declaration (one an interrupted run wrote) makes it a `trust` step, before any
+   sign-in is tried once. The tool itself writes a refusal (`invalid_grant`) to `.vc-loadtest/sign-in-refused.json` the
+   moment it happens, per host and user name (`scripts/lib/sign-in.mjs`), so neither a timeout nor a re-run sends the
+   same wrong password again: the operator stores the right one, then init runs with `--retry-sign-in`. An untrusted declaration (one an interrupted run wrote) makes it a `trust` step, before any
    sign-in. Then: restart Claude Code once.
 
 The three answers are offered from this folder's `project-profile.json` when it holds them (`init.mjs --suggest`), each

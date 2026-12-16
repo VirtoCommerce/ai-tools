@@ -44,7 +44,8 @@ Do not guess, complete or "fix" a value; the script checks them.
 node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stand>' --admin-login '<login>'
 ```
 
-(`--retry-sign-in` is added only as the live checks below say.)
+Run it with a 10-minute Bash timeout (600000 ms): the first run installs dependencies and clones, and the last one
+signs in on the stand. `--retry-sign-in` is added only as the live checks below say.
 
 Each run goes as far as it can and stops at the first step that needs the operator; run it again, with the same
 three values (and `--run-workflow` once given), after each one. The first time, show in one short table the code
@@ -84,8 +85,9 @@ When a secret's `stored` is `"unknown"` with a `why`, show `why` in one line —
 
 **A refused sign-in** (a row with `refused: true`, or a `null` row with a `secret`: init keeps the refusal and does not
 sign in again on its next runs, since five failures lock a shared account): give its `setCommands[<secret>]` as a
-terminal step, saying the stand turned that password down. After "done", run init again with `--retry-sign-in` added —
-once, for this one retry; every other re-run goes without it.
+terminal step, saying the stand turned that password down. After "done", run init again with `--retry-sign-in` added,
+and keep adding it only until a run reaches the live checks (a `trust` step in between does not use it up); every other
+re-run goes without it. A refusal is kept per host and user name, so a corrected stand URL or login is tried anew.
 
 Re-running is safe: an existing profile is kept (only its `loadtest` block changes), the clone happens once, an
 unchanged declaration needs no new `trust`, and stored secrets are offered to keep.

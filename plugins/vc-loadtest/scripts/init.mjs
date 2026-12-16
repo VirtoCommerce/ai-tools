@@ -33,6 +33,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { SIGN_IN_SECRET, poolUser, refusedFor } from "./lib/sign-in.mjs";
 
 class Stop extends Error {
   constructor(message, code = 3) {
@@ -264,28 +265,62 @@ function clone(bridge, repo, branch, marker) {
   const ref = `+refs/heads/${branch}:refs/remotes/origin/${branch}`;
   const fetch = vcRun(bridge, [tool, "-C", root, "fetch", `--filter=blob:limit=${BLOB_LIMIT}`, "origin", ref], 1_800_000);
   if (fetch.code !== 0) throw new Stop(`fetch of ${branch} failed: ${fetch.text}`, 2);
-  if (!checkout(branch)) {
+  let r = checkout(branch);
+  if (r.kind === "missing-object") {
     // A file of the branch is over the limit, and plain git cannot fetch it (the token stays in the bridge): fetch
     // everything, as a clone without the filter would.
     spawnSync("git", ["-C", root, "config", "--unset", "remote.origin.partialclonefilter"], { encoding: "utf8" });
     const full = vcRun(bridge, [tool, "-C", root, "fetch", "--refetch", "origin", ref], 1_800_000);
     if (full.code !== 0) throw new Stop(`fetch of ${branch} failed: ${full.text}`, 2);
-    if (!checkout(branch)) throw new Stop(`checkout of ${branch} failed after a full fetch`, 2);
+    r = checkout(branch);
   }
+  if (!r.ok) throw new Stop(`checkout of ${branch} failed: ${r.err}`, 2);
   git(["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"]);
   return branch;
 }
 
+/** git's own words for a blob the filtered fetch left out (lazy fetching is off). */
+const MISSING_OBJECT = /promisor|lazy fetching|unable to read|missing (blob|object)|could not fetch/i;
+
 /**
- * Check out the fetched default branch; false when a file it needs was left out by the fetch filter. Lazy fetching is
- * off: plain git has no token, so it would only fail, or ask for one.
+ * Check out the fetched default branch: { ok } or { ok: false, kind, err } — kind "missing-object" when a file it needs
+ * was left out by the fetch filter (lazy fetching is off: plain git has no token, so it would only fail, or ask for
+ * one). A checkout an earlier run cut short leaves HEAD unborn and part of the tree on disk as untracked files: those
+ * that are byte for byte the branch's own are removed and the checkout is tried again; any other file in the way stops.
  */
 function checkout(branch) {
-  const r = spawnSync("git", ["-C", root, "checkout", "-q", "-b", branch, "--track", `origin/${branch}`],
+  const run = () => spawnSync("git", ["-C", root, "checkout", "-q", "-b", branch, "--track", `origin/${branch}`],
     { encoding: "utf8", env: { ...process.env, GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0" } });
-  if (r.status === 0) return true;
+  let r = run();
+  if (r.status !== 0 && /would be overwritten/.test(r.stderr || "") && clearPartialCheckout(branch)) r = run();
+  if (r.status === 0) return { ok: true };
   spawnSync("git", ["-C", root, "branch", "-q", "-D", branch], { encoding: "utf8" });
-  return false;
+  const err = /would be overwritten/.test(r.stderr || "")
+    ? "files in this folder stand where the harness's own go, and differ from them — move them away, or run /loadtest-init in an empty folder"
+    : (r.stderr || "").trim().split("\n").pop() || `exit ${r.status}`;
+  return { ok: false, kind: MISSING_OBJECT.test(r.stderr || "") ? "missing-object" : "other", err };
+}
+
+/**
+ * Remove the untracked files an interrupted checkout of `branch` wrote — only those whose content is the branch's own
+ * blob (`git hash-object` against `ls-tree`). False when nothing was removed, or a file in the way differs (it is the
+ * operator's then, and the checkout stops on it).
+ */
+function clearPartialCheckout(branch) {
+  const tree = spawnSync("git", ["-C", root, "ls-tree", "-r", "-z", `origin/${branch}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (tree.status !== 0) return false;
+  const entries = tree.stdout.split("\0").filter(Boolean).map((l) => {
+    const tab = l.indexOf("\t");
+    const [, type, sha] = l.slice(0, tab).split(" ");
+    return { type, sha, path: l.slice(tab + 1) };
+  }).filter((e) => e.type === "blob" && existsSync(join(root, e.path)));
+  if (!entries.length) return false;
+  const hashed = spawnSync("git", ["-C", root, "hash-object", "--stdin-paths"], { input: `${entries.map((e) => e.path).join("\n")}\n`, encoding: "utf8" });
+  if (hashed.status !== 0) return false;
+  const shas = hashed.stdout.trim().split("\n");
+  if (shas.length !== entries.length || entries.some((e, k) => shas[k] !== e.sha)) return false;
+  for (const e of entries) unlinkSync(join(root, e.path));
+  return true;
 }
 
 /**
@@ -369,14 +404,19 @@ function restoreCheckout(bridge, tool, branch) {
   if (existsSync(join(root, ".git", "index.lock"))) throw new Stop(`.git/index.lock is left from an interrupted git command in this folder — make sure no git runs here, delete that file, then /loadtest-init again`, 2);
   const files = missingFiles();
   if (!files.length) return branch;
-  const put = () => spawnSync("git", ["-C", root, "restore", "--source=HEAD", "--staged", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
+  // With the index gone, rebuild it from HEAD first: restoring a few paths into an empty index would stage every other
+  // tracked file as deleted.
+  if (!existsSync(join(root, ".git", "index"))) git(["read-tree", "HEAD"]);
+  const put = () => spawnSync("git", ["-C", root, "restore", "--source=HEAD", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
     { input: `${files.join("\0")}\0`, encoding: "utf8", env: { ...process.env, GIT_LITERAL_PATHSPECS: "1", GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0" } });
   let r = put();
   if (r.status === 0) return branch;
-  if (!/promisor|lazy fetching|unable to read|missing (blob|object)|could not fetch/i.test(r.stderr || "")) throw new Stop(`writing back the harness files missing from this folder failed: ${(r.stderr || "").trim().split("\n").pop()}`, 2);
+  if (!MISSING_OBJECT.test(r.stderr || "")) throw new Stop(`writing back the harness files missing from this folder failed: ${(r.stderr || "").trim().split("\n").pop()}`, 2);
   spawnSync("git", ["-C", root, "config", "--unset", "remote.origin.partialclonefilter"], { encoding: "utf8" });
-  const full = vcRun(bridge, [tool, "-C", root, "fetch", "--refetch", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], 1_800_000);
-  if (full.code !== 0) throw new Stop(`fetch of ${branch} failed: ${full.text}`, 2);
+  // The branch HEAD is on (a sprint branch, maybe), not only the default one.
+  const on = spawnSync("git", ["-C", root, "symbolic-ref", "-q", "--short", "HEAD"], { encoding: "utf8" }).stdout.trim() || branch;
+  const full = vcRun(bridge, [tool, "-C", root, "fetch", "--refetch", "origin", `+refs/heads/${on}:refs/remotes/origin/${on}`], 1_800_000);
+  if (full.code !== 0) throw new Stop(`fetch of ${on} failed: ${full.text}`, 2);
   r = put();
   if (r.status !== 0) throw new Stop(`the harness files missing from this folder could not be written back from git (${(r.stderr || "").trim().split("\n").pop()}) — move the folder away and run /loadtest-init in an empty one`, 2);
   return branch;
@@ -424,30 +464,6 @@ function suggest() {
   emit({ status: "suggest", repoUrl: str(lt?.repo?.url), standUrl: str(lt?.stand?.url), adminLogin: str(lt?.stand?.adminLogin) });
 }
 
-/** The stored password each sign-in of `loadtest-stand whoami` uses. */
-const SIGN_IN_SECRET = Object.freeze({ admin: "loadtest-admin-password", pool: "loadtest-account-password" });
-/** A refused sign-in, kept so that a re-run of init does not send the same wrong password again (five lock an account). */
-const REFUSED = join(".vc-loadtest", "sign-in-refused.json");
-
-function readRefused() {
-  try {
-    const r = JSON.parse(readFileSync(join(root, REFUSED), "utf8"));
-    return Array.isArray(r.ids) && r.ids.length ? { ids: r.ids.filter((id) => SIGN_IN_SECRET[id]), at: String(r.at || "") } : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeRefused(ids) {
-  const file = join(root, REFUSED);
-  if (!ids.length) {
-    if (existsSync(file)) unlinkSync(file);
-    return;
-  }
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${JSON.stringify({ ids, at: new Date().toISOString() })}\n`);
-}
-
 /**
  * The secrets the run workflow reads (`secrets.X` and `secrets['X']`, comment lines skipped), against the repository's
  * and the organization's secrets (names only, through the bridge; GitHub keeps names upper-case). A name in neither is
@@ -491,22 +507,27 @@ function liveChecks(bridge, repo, workflow, who, refusedBefore) {
     live.push({ id: "folder", ok: false, detail: `this folder cannot write test-results/ (${e.code || e.message})` });
   }
   if (repo.host === "github") live.push(repoSecrets(bridge, repo, workflow));
-  if (refusedBefore) {
-    for (const id of refusedBefore.ids) {
-      live.push({ id, ok: null, secret: SIGN_IN_SECRET[id], detail: `not tried again: the last sign-in (${refusedBefore.at}) was refused — store the right ${SIGN_IN_SECRET[id]}, then /loadtest-init --retry-sign-in` });
+  if (refusedBefore.length) {
+    for (const e of refusedBefore) {
+      live.push({ id: e.id, ok: null, secret: SIGN_IN_SECRET[e.id], detail: `not tried again: ${e.user}'s last sign-in on ${e.host} (${e.at}) was refused — store the right ${SIGN_IN_SECRET[e.id]}, then /loadtest-init --retry-sign-in` });
     }
     return live;
   }
-  let w = null;
-  try {
-    w = JSON.parse(who.stdout.trim().split("\n").pop());
-  } catch {
-    w = null;
+  // One JSON line per check, printed as each is known: what arrived before a timeout still counts.
+  const seen = new Map();
+  for (const line of who.stdout.split("\n")) {
+    let j = null;
+    try {
+      j = JSON.parse(line);
+    } catch {
+      j = null;
+    }
+    if (j?.check?.id) seen.set(j.check.id, j.check);
   }
-  if (Array.isArray(w?.checks)) {
-    for (const c of w.checks) live.push({ id: c.id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[c.id] } : {}) });
-    writeRefused(w.checks.filter((c) => c.refused).map((c) => c.id));
-  } else live.push({ id: "stand", ok: false, detail: `the sign-ins on the stand may have run, but gave no report: ${w?.error || who.text || `exit ${who.code}`}` });
+  for (const c of seen.values()) live.push({ id: c.id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[c.id] } : {}) });
+  if (!seen.size || who.code !== 0 && !["admin", "pool", "storefront"].every((id) => seen.has(id))) {
+    live.push({ id: "stand", ok: false, detail: `the sign-ins on the stand may have run, but did not all report: ${who.text || `exit ${who.code}`}` });
+  }
   return live;
 }
 
@@ -656,8 +677,9 @@ async function main() {
   // 6. The check: the settings, then the live checks (repository secrets, sign-ins on the stand, this folder). The
   // stand task runs first: vc-secrets refuses an untrusted one before it signs in anywhere, and a declaration written
   // by an interrupted run was never trusted even though this run did not change it.
-  const refusedBefore = retrySignIn ? null : readRefused();
-  const who = refusedBefore ? null : vcRun(bridge, ["loadtest-stand", "whoami", "--json"], 300_000);
+  // A refusal on record for these accounts on this host: no sign-in until the operator asks for one retry.
+  const refusedBefore = retrySignIn ? [] : refusedFor(root, pins.host, { admin: adminLogin, pool: poolUser(model) });
+  const who = refusedBefore.length ? null : vcRun(bridge, ["loadtest-stand", "whoami", "--json"], 300_000);
   if (who && /is not trusted|changed since you trusted|run "vc-secrets trust"/.test(who.text)) return needs([code, ...passwords], [trustStep], { pins });
   const { ok, problems } = check(bridge, repo, model, workflow);
   const lane = checkLane(declared);
@@ -697,7 +719,7 @@ function tokenStored(shim, secret) {
   }
   if (a?.name === secret && (a.present === true || a.present === false)) return { stored: a.present, reason: null, why: null };
   const reason = a?.name === secret && typeof a.reason === "string" ? a.reason : null;
-  const why = String(r.stderr || "").trim().split("\n").pop().replace(/^vc-secrets:\s*/, "").slice(0, 400);
+  const why = String(r.stderr || "").trim().split("\n").filter((l) => !/^vc-secrets: this directory belongs to none of/.test(l)).pop()?.replace(/^vc-secrets:\s*/, "").slice(0, 400) || "";
   return { stored: "unknown", reason, why: why || (r.error ? `vc-secrets did not answer (${r.error.code || r.error.message})` : null) };
 }
 

@@ -10,13 +10,16 @@
 //     store, then `me` over GraphQL — the sign-in the storefront and k6 make;
 //   - storefront: model.json's storefront URL answers a GET (no credential is sent there: its host is not pinned).
 // The passwords arrive from vc-secrets through the bridge; nothing here prints them, a token or a response body.
+// Each check is printed as its own JSON line ({"check": …}) the moment it is known, and a refused sign-in is written to
+// the refusal record (lib/sign-in.mjs) at once: a timeout that kills this tool or init loses neither.
 // The other verbs the bridge knows (check, cleanup, restore, …) belong to stage 3 and are not built yet.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { markSignIn, poolUser } from "../lib/sign-in.mjs";
 import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
 
 const MODEL = join("K6_Platform", "load-tests", "model.json");
-const TIMEOUT = 30_000;
+const TIMEOUT = 20_000;
 
 const pins = requirePins("loadtest-stand");
 const { verb } = parseArgs(process.argv.slice(2), ["--json"]);
@@ -67,11 +70,20 @@ async function signIn(username, password, extra = {}) {
   if (r.error) return { why: r.error };
   if (r.status === 200 && typeof r.json?.access_token === "string") return { token: r.json.access_token };
   const code = typeof r.json?.error === "string" ? `: ${r.json.error}` : "";
-  return { why: `HTTP ${r.status}${code}`, refused: r.status === 400 || r.status === 401 };
+  // Only invalid_grant is the password (or the account) turned down; any other code is a setup problem, not a lockout risk.
+  return { why: `HTTP ${r.status}${code}`, refused: r.json?.error === "invalid_grant" };
 }
 
 const checks = [];
-const add = (id, ok, detail, refused = false) => checks.push({ id, ok, detail, ...(refused ? { refused: true } : {}) });
+const add = (id, ok, detail, refused = false) => {
+  const c = { id, ok, detail, ...(refused ? { refused: true } : {}) };
+  checks.push(c);
+  process.stdout.write(`${JSON.stringify({ check: c })}\n`);
+};
+/** One sign-in's outcome into the refusal record: a refusal added, a success cleared; anything else left as it was. */
+const record = (id, user, s) => {
+  if (s.token || s.refused) markSignIn(root, { id, host: pins.host, user, refused: !s.token });
+};
 const done = () => out({ status: checks.every((c) => c.ok) ? "ok" : "failed", host: pins.host, checks }, checks.every((c) => c.ok) ? EX.OK : EX.FAILED);
 // Whatever happens below, the checks made so far are reported: a sign-in already sent must not read as "did not run".
 process.on("uncaughtException", (e) => { add("error", false, `whoami stopped: ${e?.message || e}`); done(); });
@@ -80,6 +92,7 @@ process.on("unhandledRejection", (e) => { add("error", false, `whoami stopped: $
 // Admin.
 {
   const s = await signIn(adminLogin, process.env.LOADTEST_ADMIN_PASSWORD);
+  record("admin", adminLogin, s);
   if (!s.token) add("admin", false, `admin ${adminLogin} could not sign in on ${pins.host} (${s.why})`, s.refused);
   else {
     const me = await call(`${origin}/api/platform/security/currentuser`, { headers: { authorization: `Bearer ${s.token}`, accept: "application/json" } });
@@ -90,13 +103,12 @@ process.on("unhandledRejection", (e) => { add("error", false, `whoami stopped: $
 
 // Pool account.
 {
-  const g = Object.values(model.groups || {})[0];
-  const a = g?.accounts;
+  const user = poolUser(model);
   const storeId = model.environment?.storeId;
-  if (typeof a?.prefix !== "string" || typeof a?.domain !== "string" || !Number.isInteger(a?.from) || typeof storeId !== "string" || !storeId) add("pool", false, "model.json names no pool account (groups.*.accounts) or no environment.storeId");
+  if (!user || typeof storeId !== "string" || !storeId) add("pool", false, "model.json names no pool account (groups.*.accounts) or no environment.storeId");
   else {
-    const user = `${a.prefix}${a.from}@${a.domain}`;
     const s = await signIn(user, process.env.LOADTEST_ACCOUNT_PASSWORD, { storeId });
+    record("pool", user, s);
     if (!s.token) add("pool", false, `pool account ${user} could not sign in on ${pins.host} (${s.why})`, s.refused);
     else {
       const me = await call(`${origin}/graphql`, {
