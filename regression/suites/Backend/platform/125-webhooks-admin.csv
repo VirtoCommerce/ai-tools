@@ -1,0 +1,117 @@
+ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
+WHK-001,"Webhook secrets are masked: basic password, bearer token and custom header value come back as ******** for the administrator and for a read-only user, in single reads and in search",Platform > Webhooks > Secret Masking,Critical,,ECL-10.2,"Runner-native. WebHooks module 3.1009.0-pr-94 (vc-module-webhooks#94): secrets are masked on every read. Fixture created in Steps (AGENT-TEST- prefix, deactivated, removed in Cleanup): three INACTIVE webhooks pointing at the non-resolving host agent-test-nohost.invalid, one per auth type (Basic, BearerToken, CustomHeader), each with a dummy secret value known to the case (DUMMY_BASIC, DUMMY_BEARER, DUMMY_HEADER; never a real credential); a back-office user READER whose role holds only webhooks:read (and platform access), created over REST.","nohost_url=https://agent-test-nohost.invalid/hook; receiver_url={{nohost_url}} (DV-002-OK deliberate unresolvable receiver); echo_url={{WEBHOOK_ECHO_URL}}; secrets {{DUMMY_BASIC}}, {{DUMMY_BEARER}}, {{DUMMY_HEADER}} = random strings generated at run start; {{READER_TOKEN}} = token of the read-only reader account signed in at run start; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}; DUMMY_BASIC=random string generated at run start; DUMMY_BEARER=random string generated at run start; DUMMY_HEADER=random string generated at run start; READER_TOKEN=token of the read-only reader account signed in at run start; dummy secrets and reader sign-in captured at run start -> DUMMY_BASIC, DUMMY_BEARER, DUMMY_HEADER, READER_TOKEN;","[AUTH role=ADMIN_DEFAULT]
+[REST-OP create_basic]
+POST {{BACK_URL}}/api/webhooks
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-7307-basic-{{TIMESTAMP}}"", ""url"": ""{{nohost_url}}"", ""isActive"": false, ""eventSubscriptions"": [{""eventId"": ""VirtoCommerce.Platform.Core.Security.Events.UserChangedEvent""}], ""authType"": ""Basic"", ""basicUsername"": ""agent-test-user"", ""basicPassword"": ""{{DUMMY_BASIC}}""}
+[REST-EXEC create_basic]
+[REST-CAPTURE create_basic.body.id -> WH_BASIC_ID]
+[REST-OP create_bearer]
+POST {{BACK_URL}}/api/webhooks
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-7307-bearer-{{TIMESTAMP}}"", ""url"": ""{{nohost_url}}"", ""isActive"": false, ""eventSubscriptions"": [{""eventId"": ""VirtoCommerce.Platform.Core.Security.Events.UserChangedEvent""}], ""authType"": ""BearerToken"", ""bearerToken"": ""{{DUMMY_BEARER}}""}
+[REST-EXEC create_bearer]
+[REST-CAPTURE create_bearer.body.id -> WH_BEARER_ID]
+[REST-OP create_header]
+POST {{BACK_URL}}/api/webhooks
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-7307-header-{{TIMESTAMP}}"", ""url"": ""{{nohost_url}}"", ""isActive"": false, ""eventSubscriptions"": [{""eventId"": ""VirtoCommerce.Platform.Core.Security.Events.UserChangedEvent""}], ""authType"": ""CustomHeader"", ""customHttpHeaderName"": ""X-Agent-Test"", ""customHttpHeaderValue"": ""{{DUMMY_HEADER}}""}
+[REST-EXEC create_header]
+[REST-CAPTURE create_header.body.id -> WH_HEADER_ID]
+[SETUP] create role READER (webhooks:read) and user READER over REST as in ORGROLE-021; token READER_TOKEN
+[REST-OP get_basic_admin]
+GET {{BACK_URL}}/api/webhooks/{{WH_BASIC_ID}}
+[REST-EXEC get_basic_admin]
+[REST-OP search_admin]
+POST {{BACK_URL}}/api/webhooks/search
+Content-Type: application/json
+Body: {""keyword"": ""AGENT-TEST-7307"", ""take"": 10}
+[REST-EXEC search_admin]
+[REST-OP get_basic_reader]
+GET {{BACK_URL}}/api/webhooks/{{WH_BASIC_ID}}
+Authorization: Bearer {{READER_TOKEN}}
+[REST-EXEC get_basic_reader]
+[REST-OP get_bearer_reader]
+GET {{BACK_URL}}/api/webhooks/{{WH_BEARER_ID}}
+Authorization: Bearer {{READER_TOKEN}}
+[REST-EXEC get_bearer_reader]
+[REST-OP get_header_reader]
+GET {{BACK_URL}}/api/webhooks/{{WH_HEADER_ID}}
+Authorization: Bearer {{READER_TOKEN}}
+[REST-EXEC get_header_reader]
+[REST-OP search_reader]
+POST {{BACK_URL}}/api/webhooks/search
+Content-Type: application/json
+Authorization: Bearer {{READER_TOKEN}}
+Body: {""keyword"": ""AGENT-TEST-7307"", ""take"": 10}
+[REST-EXEC search_reader]
+[REST-OP update_reader]
+POST {{BACK_URL}}/api/webhooks
+Content-Type: application/json
+Authorization: Bearer {{READER_TOKEN}}
+Body: {""id"": ""{{WH_BASIC_ID}}"", ""name"": ""AGENT-TEST-7307-basic-{{TIMESTAMP}}"", ""url"": ""{{nohost_url}}"", ""isActive"": false, ""authType"": ""Basic"", ""basicPassword"": ""********""}
+[REST-EXEC update_reader]","[BODY label=create_basic] the response holds basicPassword ******** and not DUMMY_BASIC (same for bearer and header responses) {DOC} (#94 README) {OBSERVED} vcptcore 2026-12-16
+[BODY label=get_basic_admin] basicUsername agent-test-user and basicPassword ******** {OBSERVED}
+[BODY label=search_admin] total 3; each item carries ******** in its own secret field and null in the others {OBSERVED}
+[BODY label=get_basic_reader] basicPassword ******** {OBSERVED} (A28)
+[BODY label=get_bearer_reader] bearerToken ******** {OBSERVED}
+[BODY label=get_header_reader] customHttpHeaderName X-Agent-Test, customHttpHeaderValue ******** {OBSERVED}
+[BODY label=search_reader] none of DUMMY_BASIC, DUMMY_BEARER, DUMMY_HEADER occurs in the serialized response {OBSERVED}
+[STATUS label=update_reader] 403 {OBSERVED} (a read-only user cannot save)",[API] GET /api/webhooks/{id}/feed or the stored record read by an administrator never shows the plain secrets,"a plain secret value in any response, in the search for a read-only user, or in the feed; the reader can save","[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/webhooks?ids={{WH_BASIC_ID}},{{WH_BEARER_ID}},{{WH_HEADER_ID}}]
+[REST DELETE the READER user and role]",VCST-7307; checklist A28; vc-module-webhooks#94 README; Archetype:SCOPE Technique:DT Catches:webhook-secret-readable,Draft
+WHK-002,"Saving a webhook back with the masked value keeps the stored secret: the next delivery still authenticates with the original secret, never the mask",Platform > Webhooks > Secret Masking,High,,ECL-8.1,"Runner-native. Same webhook fixture as WHK-001, but pointed at a public echo receiver controlled by the run (WEBHOOK_ECHO_URL, https://httpbin.org/post from .env.defaults; never a customer address), so that the Authorization header a delivery carries can be read back. Dummy secrets only. The webhook is activated for one delivery, triggered by a role change on an AGENT-TEST user (UserRoleAddedEvent), then deactivated. If the echo receiver is unreachable from the stand the case is BLOCKED, not FAIL. Delivery timing: poll the feed up to 3 minutes.","nohost_url=https://agent-test-nohost.invalid/hook; receiver_url={{nohost_url}} (DV-002-OK deliberate unresolvable receiver); echo_url={{WEBHOOK_ECHO_URL}}; secrets {{DUMMY_BASIC}}, {{DUMMY_BEARER}}, {{DUMMY_HEADER}} = random strings generated at run start; {{READER_TOKEN}} = token of the read-only reader account signed in at run start; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}; DUMMY_BASIC=random string generated at run start; DUMMY_BEARER=random string generated at run start; DUMMY_HEADER=random string generated at run start; READER_TOKEN=token of the read-only reader account signed in at run start; dummy secrets and reader sign-in captured at run start -> DUMMY_BASIC, DUMMY_BEARER, DUMMY_HEADER, READER_TOKEN;","[AUTH role=ADMIN_DEFAULT]
+[REST-OP create_basic]
+POST {{BACK_URL}}/api/webhooks
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-7307-basic-{{TIMESTAMP}}"", ""url"": ""{{WEBHOOK_ECHO_URL}}"", ""isActive"": false, ""eventSubscriptions"": [{""eventId"": ""VirtoCommerce.Platform.Core.Security.Events.UserChangedEvent""}], ""authType"": ""Basic"", ""basicUsername"": ""agent-test-user"", ""basicPassword"": ""{{DUMMY_BASIC}}""}
+[REST-EXEC create_basic]
+[REST-CAPTURE create_basic.body.id -> WH_BASIC_ID]
+[REST-OP read_masked]
+GET {{BACK_URL}}/api/webhooks/{{WH_BASIC_ID}}
+[REST-EXEC read_masked]
+[REST-OP save_back]
+POST {{BACK_URL}}/api/webhooks
+Content-Type: application/json
+Body: {""id"": ""{{WH_BASIC_ID}}"", ""name"": ""AGENT-TEST-7307-basic-{{TIMESTAMP}}"", ""url"": ""{{WEBHOOK_ECHO_URL}}"", ""isActive"": true, ""authType"": ""Basic"", ""basicUsername"": ""agent-test-user"", ""basicPassword"": ""********"", ""eventSubscriptions"": [{""eventId"": ""VirtoCommerce.Platform.Core.Security.Events.UserChangedEvent""}]}
+[REST-EXEC save_back]
+[SETUP] add a role to an AGENT-TEST user over PUT /api/platform/security/users to raise the event; poll the webhook feed until a record exists
+[REST-OP feed]
+POST {{BACK_URL}}/api/webhooks/feed/search
+Content-Type: application/json
+Body: {""webHookId"": ""{{WH_BASIC_ID}}"", ""take"": 5}
+[REST-EXEC feed]
+[SETUP] read the echoed Authorization header from the feed record response body (the receiver echoes the request headers)
+[REST-OP deactivate]
+POST {{BACK_URL}}/api/webhooks
+Content-Type: application/json
+Body: {""id"": ""{{WH_BASIC_ID}}"", ""name"": ""AGENT-TEST-7307-basic-{{TIMESTAMP}}"", ""url"": ""{{WEBHOOK_ECHO_URL}}"", ""isActive"": false, ""authType"": ""Basic"", ""basicUsername"": ""agent-test-user"", ""basicPassword"": ""********""}
+[REST-EXEC deactivate]","[BODY label=read_masked] basicPassword ******** {OBSERVED}
+[STATUS label=save_back] 200 {OBSERVED} (A29)
+[BODY label=feed] the newest record has status 200 and no error {OBSERVED}
+[BODY] the echoed Authorization header decodes to agent-test-user:DUMMY_BASIC and not to the mask {DOC} {OBSERVED}",[API] the stored webhook is not changed by the deactivating save either (authentication still works on the next activation),the mask literal arrives as the credential; delivery rejected by the receiver; secret blanked,"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/webhooks?ids={{WH_BASIC_ID}}]",VCST-7307; checklist A29; vc-module-webhooks#94 README; Archetype:TAMPER Technique:FLOW Catches:mask-saved-as-secret,Draft
+WHK-003,"Webhook payload: the offered properties of a user event exclude password hash, security stamp and concurrency stamp, and a delivered payload carries no value for them",Platform > Webhooks > Payload,High,,ECL-10.2,"Runner-native. Webhook fixture as in WHK-002 (public echo receiver, dummy secrets, one delivery, deactivated afterwards). The user event is raised by a role change on an AGENT-TEST user. Observed 2026-12-16: names listed explicitly in a webhook's payload configuration are still accepted on save and appear in the delivered body as keys with null values; the contract asserted here is that no VALUE for them is ever delivered.","nohost_url=https://agent-test-nohost.invalid/hook; receiver_url={{nohost_url}} (DV-002-OK deliberate unresolvable receiver); echo_url={{WEBHOOK_ECHO_URL}}; secrets {{DUMMY_BASIC}}, {{DUMMY_BEARER}}, {{DUMMY_HEADER}} = random strings generated at run start; {{READER_TOKEN}} = token of the read-only reader account signed in at run start; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}; DUMMY_BASIC=random string generated at run start; DUMMY_BEARER=random string generated at run start; DUMMY_HEADER=random string generated at run start; READER_TOKEN=token of the read-only reader account signed in at run start; dummy secrets and reader sign-in captured at run start -> DUMMY_BASIC, DUMMY_BEARER, DUMMY_HEADER, READER_TOKEN;","[AUTH role=ADMIN_DEFAULT]
+[REST-OP offered]
+GET {{BACK_URL}}/api/webhooks/properties?objectType=VirtoCommerce.Platform.Core.Security.Events.UserChangedEvent
+[REST-EXEC offered]
+[REST-OP create_explicit]
+POST {{BACK_URL}}/api/webhooks
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-7307-explicit-{{TIMESTAMP}}"", ""url"": ""{{WEBHOOK_ECHO_URL}}"", ""isActive"": true, ""eventSubscriptions"": [{""eventId"": ""VirtoCommerce.Platform.Core.Security.Events.UserChangedEvent""}], ""authType"": ""None"", ""payloads"": [{""name"": ""PasswordHash""}, {""name"": ""SecurityStamp""}, {""name"": ""ConcurrencyStamp""}, {""name"": ""UserName""}, {""name"": ""Email""}]}
+[REST-EXEC create_explicit]
+[REST-CAPTURE create_explicit.body.id -> WH_EXPLICIT_ID]
+[SETUP] raise the event on an AGENT-TEST user; poll the feed up to 3 minutes
+[REST-OP feed]
+POST {{BACK_URL}}/api/webhooks/feed/search
+Content-Type: application/json
+Body: {""webHookId"": ""{{WH_EXPLICIT_ID}}"", ""take"": 5}
+[REST-EXEC feed]
+[REST-OP deactivate]
+POST {{BACK_URL}}/api/webhooks
+Content-Type: application/json
+Body: {""id"": ""{{WH_EXPLICIT_ID}}"", ""name"": ""AGENT-TEST-7307-explicit-{{TIMESTAMP}}"", ""url"": ""{{WEBHOOK_ECHO_URL}}"", ""isActive"": false, ""authType"": ""None""}
+[REST-EXEC deactivate]","[BODY label=offered] the property list contains none of PasswordHash, SecurityStamp, ConcurrencyStamp, Password {DOC} {OBSERVED} (A31: 28 properties offered)
+[BODY label=feed] the requestBody holds UserName and Email with values {OBSERVED}
+[BODY label=feed] PasswordHash, SecurityStamp and ConcurrencyStamp are absent or null; no hash-shaped or stamp-shaped value occurs anywhere in the body {DOC} {OBSERVED}",[API] the receiver's own copy of the body equals the feed's requestBody,"a non-null value for PasswordHash, SecurityStamp or ConcurrencyStamp; the properties list offering them","[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/webhooks?ids={{WH_EXPLICIT_ID}}]",VCST-7307; checklist A31; vc-module-webhooks#94 README; Archetype:SILENT Technique:EG Catches:webhook-payload-carries-secret-fields,Draft
