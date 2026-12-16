@@ -67,6 +67,8 @@
   `fix/vcst-6059-security` (b3f5eb1) — GitHub не успел перенацелить, в main контракта нет (model.json 404). Открыт
   [#226](https://github.com/VirtoCommerce/vc-loadtests/pull/226): та же ветка `feat/vcst-6059-contract` (e7bd897) в main;
   пробное слияние с main чистое, `validateModel` → [], YAML ок. Сливать merge-коммитом.
+- 2026-12-16: #226 слит в main харнеса (f5ef9e4), `model.json` и `write-run-json.mjs` на main. Все PR этапа 1 слиты;
+  ждёт владельца: смена пароля пула (F-03), приёмка (D-054).
 
 ## 2026-12-15 — этап 0 (init)
 

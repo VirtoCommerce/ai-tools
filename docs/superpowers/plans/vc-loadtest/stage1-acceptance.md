@@ -8,7 +8,7 @@
 | # | PR | Что | Заметка |
 |---|---|---|---|
 | 1 | [vc-loadtests#223](https://github.com/VirtoCommerce/vc-loadtests/pull/223) | безопасность | ✅ слит |
-| 2 | [vc-loadtests#226](https://github.com/VirtoCommerce/vc-loadtests/pull/226) | контракт в `main` (#224 слился в ветку #223) | слить **merge-коммитом** |
+| 2 | [vc-loadtests#226](https://github.com/VirtoCommerce/vc-loadtests/pull/226) | контракт в `main` (#224 слился в ветку #223) | ✅ слит |
 | 2a | [vc-loadtests#225](https://github.com/VirtoCommerce/vc-loadtests/pull/225) | пароли из старых JMeter-файлов | ✅ слит |
 | 3 | [ai-tools#794](https://github.com/VirtoCommerce/ai-tools/pull/794) | vc-init 0.14.0 (линия обхода) | ✅ слит, тег `vc-init--v0.14.0` поставлен 2026-12-16 |
 | 4 | [ai-tools#795](https://github.com/VirtoCommerce/ai-tools/pull/795) | vc-loadtest 0.4.0 | ✅ слит |
