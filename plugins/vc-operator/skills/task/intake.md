@@ -36,7 +36,10 @@ continues as above.
    task touches and write each in the task notes as `Design: <link> — <state> — <what it shows>`: layout, spacing,
    colours, texts, states. A prototype is the designer's intent made with AI, not a spec: the ticket's text wins
    where they differ, and what looks like a slip (a colour outside the theme, a hand-built control instead of a kit
-   one) is a product question for the operator, not something to copy.
+   one) is a product question for the operator, not something to copy. Comparing the built page with the prototype
+   side by side (SKILL.md phase 5) is asked first, in two or three short plain lines: what, how long, what they get.
+   "Сравнить страницу с прототипом из Claude Design? Открою их рядом и сверю отступы, цвета и состояния, займёт
+   минут 5–10. Покажу, где отличается, и поправлю." Without a yes, visual-check runs without the prototype.
 4. Continue with "Taking the ticket".
 
 ## Plain words

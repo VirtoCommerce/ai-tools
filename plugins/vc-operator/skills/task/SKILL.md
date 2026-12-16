@@ -181,7 +181,7 @@ resumes there instead (intake.md, "Resuming").
 Follow [environment.md](environment.md) for the dev server, the browser pane and sign-in.
 
 - For a visible change, start `vc-operator:visual-check` first, with the route (or story), the task in plain words,
-  any Figma frame, the Claude Design prototype states from the notes' `Design:` lines, the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
+  any Figma frame, the prototype states (`Design:`, on a yes: intake.md), the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
   what the page showed at `origin/dev`) and the observed behaviour of the page from the `KB:` line that must stay as it is. It sweeps another preset, dark mode and every design only when a style line
   changed (review.md, "Choose the lenses"); a text-only change is checked on desktop and at 375px. Fix what it finds; a prototype difference the ticket does not settle is a product question.
 - Then open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is

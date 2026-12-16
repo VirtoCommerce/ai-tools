@@ -120,8 +120,10 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    (the storefront address plus the changed page's path), so the operator and the team can open it themselves. A
    failed run or a storefront that does not show the build after the runs succeed: show the run link and give the
    devops message (asking.md, "Who to go to").
-6. **Check it against the ticket.** Once the storefront serves the build, start `vc-operator:env-check` with the
-   storefront address, the ticket's acceptance criteria as numbered (intake.md), the changed pages, the task in
+6. **Check it against the ticket, on a yes.** Once the storefront serves the build, ask first, in two or three short
+   plain lines: what you will do, how long it takes, what they get. "Проверить задачу на vcst-qa по критериям из
+   тикета? Пройду каждый пункт как покупатель, займёт минут 10. Пришлю список: что работает, что нет, со ссылками."
+   Count about two minutes per criterion. On a yes, start `vc-operator:env-check` with the storefront address, the ticket's acceptance criteria as numbered (intake.md), the changed pages, the task in
    plain words and the test data the task notes name. It walks each criterion on the environment. Show the operator
    one line per criterion, in their language, the criterion in their words and a link to the spot:
    ```
