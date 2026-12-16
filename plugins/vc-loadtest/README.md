@@ -65,7 +65,9 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
    GitHub the token's push right and the run workflow active; the lane declared, recording a HAR, in `.mcp.json`. Then
    the **live checks**, a table of real attempts: this folder writes `test-results/`; the repository holds every secret
    the run workflow reads (names only); the admin signs in on the stand; the first pool account of `model.json` signs in
-   with the store, as the storefront and k6 do; the storefront answers. The sign-ins go through the bridge tool
+   with the store, as the storefront and k6 do; the storefront answers; the browser lane of the script update starts
+   (through vc-secrets, as Claude Code starts it), receives the pool password and opens the storefront
+   (`scripts/lib/lane-check.mjs`, no sign-in). The sign-ins go through the bridge tool
    `loadtest-stand whoami` (`scripts/tools/stand.mjs`): the passwords stay in it, only the pinned host is called, each
    sign-in is tried once. The platform's `code` decides what a failure is: only `login_failed` (a wrong password, or on a
    Production stand also a locked account) is a refusal; `two_factor_required` and the rest are stand settings,
@@ -79,6 +81,9 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
 The three answers are offered from this folder's `project-profile.json` when it holds them (`init.mjs --suggest`), each
 as an option next to «Other». A clone an earlier run left part way (the branch checked out, the harness files missing)
 is finished on the next run: the missing tracked files are written back, and nothing else is touched.
+
+A first setup takes two terminal rounds, each one block of commands run in order: `trust` and the repository token
+(the clone needs it); then, after the clone, `trust` of the pins it read and the stand's two passwords.
 
 Every secret goes the same way: `vc-secrets has` says whether the project holds it (from the store, never the value,
 and only in a folder trusted for the project); a stored one gets one question, «Use it or overwrite it?»; a missing one

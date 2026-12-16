@@ -33,6 +33,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { checkLane as startLane } from "./lib/lane-check.mjs";
 import { SIGN_IN_SECRET, markSignIn, poolUser } from "./lib/sign-in.mjs";
 
 class Stop extends Error {
@@ -578,6 +579,16 @@ async function main() {
   const deps = spawnSync(process.execPath, [join(w.vcInit, "skills", "project-init", "install-deps.mjs")], { cwd: root, encoding: "utf8", timeout: 600_000 });
   if (deps.status !== 0) throw new Stop(`installing the plugins' npm dependencies failed: ${(deps.stderr || deps.stdout || "").trim().split("\n").pop()} — check the network and npm, then /loadtest-init again`, 2);
 
+  // A setup that never got past the token (no stand name in the loadtest block yet): its secrets cannot be stored yet, so a terminal step may ask
+  // for trust and the secrets together instead of one round each.
+  const firstSetup = (() => {
+    try {
+      // The stand name is written only after the clone: without it, the setup never got past the token.
+      return !JSON.parse(readFileSync(join(root, "project-profile.json"), "utf8")).loadtest?.stand?.name;
+    } catch {
+      return true;
+    }
+  })();
   // 1. Settings: the code host and the short profile (vc-init decides both), vc-loadtest's block, the code token.
   const min = vcInit(w.vcInit, "profile-minimal.mjs", ["--for", "loadtest", "--repo-url", f["repo-url"]]);
   if (min.code !== 0 || !min.out?.repo) {
@@ -640,7 +651,8 @@ async function main() {
 
   // 2. trust, then the code token — the clone needs it.
   const [code] = secretStates(shim, [codeSecret]);
-  if (code.stored === "unknown" && code.reason === "untrusted") return needs([code], [trustStep]);
+  // Untrusted, vc-secrets cannot say whether the token is stored; on a first setup it is not, so `set` rides along.
+  if (code.stored === "unknown" && code.reason === "untrusted") return needs([code], firstSetup ? [trustStep, setCommand(code.name)] : [trustStep]);
   if (unreadable(code)) throw new Stop(`vc-secrets could not say whether ${code.name} is stored: ${code.why || "no answer"}`, 2);
   if (code.stored !== true) return needs([code], [...(declared.trustNeeded ? [trustStep] : []), setCommand(code.name)]);
 
@@ -689,7 +701,12 @@ async function main() {
   // The browser lane first: vc-init builds the lane server from this config (recordHar) when it declares.
   writeLane(w.vcSecrets);
   declared = declare(["--loadtest", JSON.stringify(pins)]);
-  if (declared.trustNeeded) return needs([code], [trustStep], { pins });
+  if (declared.trustNeeded) {
+    // The stand's passwords were declared by this same write: one terminal round for trust and every missing password.
+    const pw = secretStates(shim, STAND_SECRETS);
+    const toSet = pw.filter((x) => x.stored !== true && !unreadable(x));
+    return needs([code, ...pw], [trustStep, ...toSet.map((x) => setCommand(x.name))], { pins });
+  }
 
   // 5. The stand's passwords.
   const passwords = secretStates(shim, STAND_SECRETS);
@@ -717,6 +734,10 @@ async function main() {
   ok.push(...lane.ok);
   problems.push(...lane.problems);
   const live = liveChecks(bridge, repo, workflow, who);
+  // The browser lane of the script update, started once as Claude Code would start it (no sign-in: see lane-check.mjs).
+  const front = model.environment?.storefrontUrl;
+  if (typeof front === "string" && /^https?:\/\//.test(front) && URL.canParse(front)) live.push({ id: "browser", ...(await startLane(root, LANE.mcpName, front)) });
+  else live.push({ id: "browser", ok: null, detail: "the browser lane was not checked: model.json has no valid environment.storefrontUrl" });
   // A sign-in not tried again (a refusal is on record) is not a pass either.
   for (const c of live) if (c.ok === false || c.onRecord) problems.push(c.detail);
   const secrets = [code, ...passwords].map(({ name, purpose, stored }) => ({ name, purpose, stored }));
