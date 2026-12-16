@@ -146,6 +146,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     const lead = subs[0]?.title.match(/^[^:]{1,30}:\s+/)?.[0];
     if (lead && subs.length > 1 && subs.every((x) => x.title.startsWith(lead)))
       tasks = tasks.map((x) => (subs.includes(x) ? { ...x, title: capital(x.title.slice(lead.length)) } : x));
+    tasks = tasks.map((x) => (x.about ? { ...x, title: String(x.about) } : x));
   }
   const story = Array.isArray(tasks) && tasks.length > 0;
   const group = (p) => (story ? p.task : key);
@@ -184,7 +185,8 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   else if (work.some((p) => p.state === "MERGED")) turn = t.done;
   else turn = t.closed;
 
-  const title = jira?.title || (work[0] ? capital(cleanTitle(work[0].title)) : "");
+  // `about`: one plain sentence the agent wrote on what the task does; the Jira title only when there is none.
+  const title = jira?.about || jira?.title || (work[0] ? capital(cleanTitle(work[0].title)) : "");
   const lines = [`**${link(md(key), jira?.url)}${title ? ` — ${md(title)}` : ""}**${jira?.status ? ` · Jira: ${md(jira.status)}` : ""}`, ""];
 
   // The summary up front: what is going on, in a line or a few, by what needs doing.

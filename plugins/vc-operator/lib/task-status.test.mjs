@@ -228,3 +228,10 @@ test("keys, failed checks and stacked-on parts are links, and blocks are apart",
   assert.match(text, /стоит на: \[FE часть 1\]\(https:\/\/github\.com\/o\/r\/pull\/10\)/);
   assert.match(text, /можно отдавать на ревью\n\n🔴/);
 });
+
+test("the plain sentence on what the task does stands in for the Jira title", () => {
+  const jira = { title: "Configurable products: new product page configurator: new look, long option lists", about: "Новый вид конфигуратора на странице товара", url: "https://jira.example/browse/VCST-1" };
+  const { text } = status([pr({})], "ru", { jira });
+  assert.match(text, /^\*\*\[VCST-1\]\(https:\/\/jira\.example\/browse\/VCST-1\) — Новый вид конфигуратора на странице товара\*\*/);
+  assert.doesNotMatch(text, /Configurable products/);
+});

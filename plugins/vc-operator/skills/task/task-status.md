@@ -6,9 +6,11 @@ in the chat. One task: the one they name, else the current one; with none in thi
 [deploy.md](deploy.md), "Which task", says.
 
 1. If the ticket is readable ([intake.md](intake.md)), write its title and status to
-   `<worktree>/.claude/tmp/jira.json` as `{"title","status","url"}` (`url`: the ticket's web address, so the key
-   becomes a link). A story with subtasks (JQL `parent = <KEY>`) adds them as
-   `"children": [{"key","title","status","url"}]`: their pull requests are the story's, grouped by subtask.
+   `<worktree>/.claude/tmp/jira.json` as `{"title","about","status","url"}`. `about` is what the task does in one
+   short sentence in the operator's language, the way they would say it to a colleague, shown in place of the Jira
+   title: "Новый вид конфигуратора на странице товара: длинные списки опций с фильтрами и выбор количества". No
+   tags, no component or field names. `url` is the ticket's web address, so the key becomes a link. A story with subtasks (JQL `parent = <KEY>`) adds them as
+   `"children": [{"key","title","about","status","url"}]`, each with its own short `about`: their pull requests are the story's, grouped by subtask.
    Without a ticket, skip the file.
 2. Run `node "<plugin folder>/bin/task-status.mjs" --key <KEY> --lang <en or ru: the operator's language> --jira
    <that file> --notes <worktree>/.claude/tmp/task-notes.md`. Outside a task's worktree, leave out `--notes`.
