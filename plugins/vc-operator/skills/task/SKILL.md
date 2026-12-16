@@ -21,7 +21,8 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
 [backend.md](backend.md) (phases 2 to 7 on a `vc-module-*` repository), [asking.md](asking.md),
 [knowledge.md](knowledge.md) (domain maps and observed platform behaviour: when and how to look them up),
 [deploy.md](deploy.md) (putting the pull requests' builds on a test environment),
-[new-environment.md](new-environment.md) (the one-time setup of an environment that has no store yet).
+[new-environment.md](new-environment.md) (the one-time setup of an environment that has no store yet),
+[task-status.md](task-status.md) (where the task and its pull requests stand, told in the chat).
 
 ## Ground rules
 

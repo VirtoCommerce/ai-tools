@@ -224,7 +224,8 @@ Your browser-pane screenshots come back to you as images, not files, so you cann
 
 Tell the operator in a short summary, a few lines: what was done, what was checked (pages, mobile, presets, dark
 mode, the code review), what is left for the reviewer or still open (offer to keep working on what is open), and the
-pull request's link. In a split task, its last line says which part starts next.
+pull request's link. In a split task, its last line says which part starts next. In a task with more than one pull
+request, follow it with the task status ([task-status.md](task-status.md)).
 Then, one question at a time:
 
 1. **Watching the PR.** When the PR's repository is not the session's working folder (a module's pull request, or a

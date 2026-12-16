@@ -8,6 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The task status in the chat — `vc-operator` `0.1.24` — 2026-12-16
+
+### Added
+- **Where a task stands, in a few chat lines:** whose move it is; each open pull request with a lamp, its status, checks and comments as numbers (open and total) and what it is stacked on; merged ones in one line; the test environments. Replaces the task page of 0.1.23, reverted.
+
 ## Buyer account step — `vc-operator` `0.1.20` — 2026-12-15
 
 ### Changed
