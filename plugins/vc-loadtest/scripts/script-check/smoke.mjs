@@ -14,13 +14,23 @@
 //                                 never a threshold, a check() or a retry around a call)
 //                        after the 3rd failure ─► blocked-smoke (no run)
 //
+// Before an attempt is dispatched: `dry-run` must have passed at the branch head (script-check/dry-run.mjs). A running
+// attempt recorded at another sha than the head is discarded (state and journal) and never reused: the next attempt
+// runs at the head. Every smoke is a debug run (knowledge/harness-rules.md §Debug mode).
+//
+// A failed attempt in which no Token passed and every Token failed with invalid_grant, while `loadtest-stand whoami`
+// signs the pool account in (it respects the refusal record of lib/sign-in.mjs and sends nothing for a refused
+// account), is `blocked-secret`: the repository secret LOADTEST_ACCOUNT_PASSWORD is wrong, not the script. It does not
+// count as an attempt; the operator stores the secret (`gh secret set LOADTEST_ACCOUNT_PASSWORD -R <repo>` — the plugin
+// never sees or types the value) and runs smoke again.
+//
 // PASS: the run is complete with k6 exit 0 (no breached threshold, no aborted run), every iteration of the smoke
 // profile completed, k6 logged no exception and no interrupted iteration, no LOADTEST_ERROR line of class "product"
 // or "script", and every operation the update changed was called. Environment-data and network errors do not fail
 // it: the stand is prepared by hand before the official run (stage 3 automates that).
 import { join } from "node:path";
 import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
-import { harness, outputRoot, readJson, readState, Stop, updateState } from "../lib/core.mjs";
+import { branchHead, harness, outputRoot, readJson, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { errorLines, launch, pollOnce, registerRun } from "../run.mjs";
 
 export const MAX_ATTEMPTS = 3;
@@ -131,6 +141,37 @@ export function judgeSmoke({ run, summary, log, model, changedOps = [], findingO
   return { pass: reasons.length === 0, reasons, errors: byClass, blockedProduct, signatures };
 }
 
+/**
+ * No Token passed and every Token failed with invalid_grant: the CI's password is refused. Read from the log's
+ * LOADTEST_ERROR lines (status 400/401 and "invalid_grant" in the body or messages) and, when the summary has it, from
+ * the Token's op_errors rate (1 = every sign-in failed). Pure.
+ */
+export function tokensRefused({ summary, log }) {
+  const tokens = errorLines(log).filter((e) => e.op === "Token");
+  if (!tokens.length) return false;
+  if (!tokens.every((e) => [400, 401].includes(Number(e.status)) && /invalid_grant/.test(`${e.body || ""} ${(e.messages || []).join(" ")} ${(e.codes || []).join(" ")}`))) return false;
+  const m = Object.entries((summary && summary.metrics) || {}).filter(([k]) => /^op_errors\{/.test(k) && /name:Token[,}]/.test(k));
+  return m.every(([, v]) => !v.values || v.values.rate === undefined || v.values.rate === 1);
+}
+
+/** The pool row of `loadtest-stand whoami`'s last JSON line: { ok, detail } or null when it did not run. Pure. */
+export function poolOfWhoami(stdout) {
+  const lines = String(stdout || "").trim().split("\n").reverse();
+  for (const l of lines) {
+    try {
+      const j = JSON.parse(l);
+      if (Array.isArray(j.checks)) { const c = j.checks.find((x) => x.n === 2); return c ? { ok: c.ok === true, detail: c.detail || "" } : null; }
+    } catch { /* not the report line */ }
+  }
+  return null;
+}
+
+/** The dry-run gate: it passed at exactly this sha, on a clean tree. Pure. */
+export function dryRunPassed(sc, sha) {
+  const d = sc && sc.dryRun;
+  return Boolean(d && d.pass === true && d.sha === sha && !d.dirty);
+}
+
 // ── the loop ──
 
 function journal(root, sprint, mutate) {
@@ -146,23 +187,44 @@ function journal(root, sprint, mutate) {
  * One step of the smoke loop: dispatch an attempt, or look at the running one (and judge it when it ended).
  * `once`: return after one look instead of polling until the attempt ends.
  */
-export async function runSmoke({ root = outputRoot(), once = false, model, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export async function runSmoke({
+  root = outputRoot(),
+  once = false,
+  model,
+  sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+  headOf = (branch) => branchHead(readSettings(root).repo.name, branch, root),
+  whoami = () => vcRun(["loadtest-stand", "whoami", "--json"], { cwd: root, timeoutMs: 300_000 }),
+  launchSmoke = () => launch({ profile: "smoke", on: "sprint", scriptSmoke: true, debug: true }, root),
+  poll = (runId) => pollOnce(runId, root),
+  register = (runId) => registerRun(runId, readState(root).runs[runId], root),
+}) {
   const sc = readState(root).script;
   if (!sc || !sc.branch || !sc.sha) throw new Stop("no pushed sprint branch — run triage and fix first", 2);
   if (sc.phase === "passed") return { status: "passed", branch: sc.branch, passedSha: sc.passedSha };
   if (["blocked-product", "blocked-smoke"].includes(sc.phase)) return { status: sc.phase, branch: sc.branch, reasons: sc.blocked || [] };
+  const head = headOf(sc.branch);
   const attempts = sc.attempts || [];
   let current = attempts.find((a) => a.status === "running");
+  // An attempt running at another sha than the head is not this script's smoke: discarded, never reused (0.4.4 took
+  // a run of 02f77b0 while the head was c6df7b9).
+  if (current && head && current.sha && current.sha !== head) {
+    const reason = `the attempt ran at ${String(current.sha).slice(0, 10)}, the branch head is ${String(head).slice(0, 10)}`;
+    updateState((s) => { const a = s.script.attempts.find((x) => x.runId === current.runId); if (a) Object.assign(a, { status: "discarded", reason, endedAt: new Date().toISOString() }); }, root);
+    journal(root, sc.sprint, (d) => { const a = d.smokes.attempts.find((x) => x.runId === current.runId); if (a) Object.assign(a, { discarded: true, reasons: [reason] }); });
+    current = null;
+  }
   if (!current) {
     if (attempts.filter((a) => a.status === "failed").length >= MAX_ATTEMPTS) throw new Stop(`${MAX_ATTEMPTS} smokes failed already`, 3);
-    const r = await launch({ profile: "smoke", on: "sprint", scriptSmoke: true }, root);
+    if (!dryRunPassed(sc, head)) return { status: "refused", reasons: [`dry-run has not passed at the branch head ${String(head || "?").slice(0, 10)}${sc.dryRun ? ` (last: ${sc.dryRun.pass ? "passed" : "failed"} at ${String(sc.dryRun.sha).slice(0, 10)}${sc.dryRun.dirty ? ", uncommitted changes" : ""})` : ""} — run script-check.mjs dry-run first`] };
+    const r = await launchSmoke();
     if (r.status === "refused") return { status: "refused", reasons: r.reasons };
-    current = { n: attempts.filter((a) => a.status !== "discarded").length + 1, runId: r.runId, sha: r.sha, status: "running", startedAt: new Date().toISOString(), url: r.url };
+    const now = readState(root).script.attempts || [];
+    current = { n: now.filter((a) => a.status !== "discarded").length + 1, runId: r.runId, sha: r.sha, status: "running", startedAt: new Date().toISOString(), url: r.url };
     updateState((s) => { s.script.attempts = [...(s.script.attempts || []), current]; s.script.phase = "smoking"; }, root);
     journal(root, sc.sprint, (d) => { d.smokes.attempts.push({ n: current.n, runId: current.runId, sha: current.sha }); });
   }
   for (;;) {
-    const p = pollOnce(current.runId, root);
+    const p = poll(current.runId);
     if (p.status === "discarded") {
       // The branch moved under the run: it does not count (state and journal both say so); the next step dispatches
       // at the new head.
@@ -174,7 +236,7 @@ export async function runSmoke({ root = outputRoot(), once = false, model, sleep
     if (once) return { status: "running", attempt: current.n, runId: current.runId, githubStatus: p.githubStatus || p.status };
     await sleep(POLL_MS);
   }
-  const reg = await registerRun(current.runId, readState(root).runs[current.runId], root);
+  const reg = await register(current.runId);
   const run = readJson(join(reg.dir, "run.json"));
   const summary = readJson(join(reg.dir, "summary.json"));
   let log = "";
@@ -182,6 +244,20 @@ export async function runSmoke({ root = outputRoot(), once = false, model, sleep
   const d = readDecisions(harness.loadTests(root), sc.sprint);
   const findingOps = ((d && d.entries) || []).filter((e) => e.bin === "finding" && e.op).map((e) => e.op);
   const verdict = judgeSmoke({ run, summary, log, model, changedOps: sc.changedOps || [], findingOps });
+  if (!verdict.pass && tokensRefused({ summary, log })) {
+    const pool = poolOfWhoami(whoami().stdout);
+    if (pool && pool.ok) {
+      const repo = readSettings(root).repo.name;
+      const reason = "every Token failed with invalid_grant in CI while the pool account signs in with the stored password — the repository secret LOADTEST_ACCOUNT_PASSWORD is wrong";
+      updateState((s) => {
+        const a = s.script.attempts.find((x) => x.runId === current.runId);
+        Object.assign(a, { status: "blocked-secret", reasons: [reason], endedAt: new Date().toISOString() });
+        s.script.phase = "blocked-secret";
+      }, root);
+      journal(root, sc.sprint, (dj) => { const a = dj.smokes.attempts.find((x) => x.runId === current.runId); if (a) Object.assign(a, { blockedSecret: true, reasons: [reason] }); });
+      return { status: "blocked-secret", attempt: current.n, runId: current.runId, counted: false, reasons: [reason], operator: `gh secret set LOADTEST_ACCOUNT_PASSWORD -R ${repo}`, next: "the operator stores the pool password as the repository secret (the plugin never sees it), then smoke again" };
+    }
+  }
   const failedBefore = (sc.attempts || []).filter((a) => a.status === "failed").length;
   const phase = verdict.pass ? "passed" : verdict.blockedProduct ? "blocked-product" : failedBefore + 1 >= MAX_ATTEMPTS ? "blocked-smoke" : "smoking";
   updateState((s) => {
@@ -193,7 +269,7 @@ export async function runSmoke({ root = outputRoot(), once = false, model, sleep
   }, root);
   journal(root, sc.sprint, (dj) => {
     const a = dj.smokes.attempts.find((x) => x.runId === current.runId);
-    if (a) Object.assign(a, { pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, signatures: verdict.signatures });
+    if (a) Object.assign(a, { pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, signatures: verdict.signatures, esIndex: (run && run.esIndex) || null });
     dj.outcome = verdict.pass ? "ready-for-run" : phase.startsWith("blocked") ? phase : dj.outcome;
     if (verdict.pass) {
       dj.smokes.passedSha = current.sha;
