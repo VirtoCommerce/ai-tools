@@ -21,6 +21,8 @@ The operator is a designer or a product manager. They judge the result, not the 
   - "The e2e tests failed, but not because of us: the same test fails on dev. I'll note that in the PR."
   - Too basic to explain: branch, PR, merge, review, build, tests, component, token, preset, stand, backend, API,
     Draft.
+- A task or a pull request is named by what it is about ("the delivery date on the product card"), with its key or
+  number at most in brackets after it. Never a bare list of keys or PR numbers: to the operator they say nothing.
 - No code, diffs, command output or long file paths unless they ask; an error is told in one sentence of what
   went wrong and what it means for the task.
 - Progress is the task list; results are the live page in the browser pane and one-line summaries.

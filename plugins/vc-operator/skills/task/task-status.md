@@ -2,7 +2,8 @@
 
 When the operator asks how the task stands or what its pull requests are doing ("что по задаче", "how is VCST-1234
 going"), and when a part's pull request opens or a review round lands in a task with more than one, tell the status
-in the chat. One task: the one they name, else the current one.
+in the chat. One task: the one they name, else the current one; with none in this session, ask as
+[deploy.md](deploy.md), "Which task", says.
 
 1. If the ticket is readable ([intake.md](intake.md)), write its title and status to
    `<worktree>/.claude/tmp/jira.json` as `{"title","status"}`. Without a ticket, skip the file.

@@ -19,7 +19,12 @@ say so instead of offering.
 
 On request ("задеплой", "выкати на qa", "put it on the environment"), ask nothing that the plan answers:
 
-- **Which task:** the current one, or the one they name.
+- **Which task:** the current one, or the one they name. A session with no task yet (no worktree, nothing about a
+  task in the conversation) has nothing to go on: say so plainly and ask, without guessing and without listing
+  tickets or pull requests: "In this session we haven't worked on a task yet, so I can't tell what to put on the
+  environment. Which task is it? A Jira link or a few words about it is enough." From a few words, find it yourself
+  (their tickets in progress, their open pull requests) and check it by what it is about: "The new look of the
+  product configurator, right?".
 - **Which pull requests:** `plan` picks them. In a stack the top PR carries everything below it, so it goes alone;
   each module PR of the task goes with it; merged PRs reach the environment with their release; a `[DO NOT MERGE]`
   build, a closed PR and a repository with no build (the autotests) stay out. `skipped` says why for each.
