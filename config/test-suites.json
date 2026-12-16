@@ -4898,7 +4898,12 @@
       ],
       "envRiskGate": "staging",
       "customerApplicability": "reference",
-      "notes": "VCST-7307. Webhook secret handling: masked reads for every caller, a save of a masked record keeps the stored secret, and delivered payloads carry no credential fields. Needs the WebHooks module and an HTTP echo receiver ({{WEBHOOK_ECHO_URL}})."
+      "notes": "VCST-7307. Webhook secret handling: masked reads for every caller, a save of a masked record keeps the stored secret, and delivered payloads carry no credential fields. Needs the WebHooks module and an HTTP echo receiver ({{WEBHOOK_ECHO_URL}}).",
+      "lanes": {
+        "machine": 3,
+        "browser": 0,
+        "manual": 0
+      }
     }
   ],
   "selections": {

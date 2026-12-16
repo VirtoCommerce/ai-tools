@@ -1901,5 +1901,16 @@
     "email": "AGENT-TEST-mcp-norole@test.virtocommerce.com",
     "role_id": null,
     "role_name": null
+  },
+  "B2B_STORE_MEMBERSHIP_ROLES": {
+    "pre_state": "[\"Organization employee\",\"Purchasing agent\",\"Organization maintainer\"]",
+    "captured_at": "2026-12-16T20:02:57.210Z",
+    "seeded_values": "Organization employee;Purchasing agent;Organization maintainer;Sales Representative;AGENT-TEST-VP9306-Impersonator;AGENT-TEST-salesrep-role-2;Advanced Sales Representative",
+    "seeded_values_json": "[\"Organization employee\",\"Purchasing agent\",\"Organization maintainer\",\"Sales Representative\",\"AGENT-TEST-VP9306-Impersonator\",\"AGENT-TEST-salesrep-role-2\",\"Advanced Sales Representative\"]",
+    "sales_rep_roles": "Sales Representative;AGENT-TEST-VP9306-Impersonator;AGENT-TEST-salesrep-role-2;Advanced Sales Representative",
+    "returns_roles": "",
+    "narrowed_values": "[\"Organization employee\",\"Organization maintainer\",\"Sales Representative\",\"AGENT-TEST-VP9306-Impersonator\",\"AGENT-TEST-salesrep-role-2\",\"Advanced Sales Representative\"]",
+    "narrowed_omitted_role": "Purchasing agent",
+    "narrowed_picker_keyword": "Purchasing agent"
   }
 }

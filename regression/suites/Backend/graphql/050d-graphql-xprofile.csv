@@ -1,5 +1,5 @@
 ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
-"PRF-GQL-030","xProfile — updateOrganization Rejects HTML Markup in the Organization Name and Saves Nothing","GraphQL > xProfile","High","BL-GQL-001; BL-GQL-004","ECL-5.1; ECL-10.2","Runner-native (scripts/graphql/graphql-runner.ts, no browser). The xAPI createOrganization mutation was removed (ProfileExperienceApi #169), so the organization-name validation is exercised on updateOrganization by an organization maintainer (TECHFLOW_ADMIN, maintainer of the TechFlow fixture organization). The refused call must change nothing: the case reads the name first and again after. No valid-name rename is made (shared fixture); the accepted-name half is covered by the unchanged-name call.","markup_name=@td(ORG_XSS.payload); org_id=@td(MULTI_ORG_TF_BR.org_techflow_id)","[AUTH role=TECHFLOW_ADMIN]
+"PRF-GQL-030","xProfile — updateOrganization Rejects HTML Markup in the Organization Name and Saves Nothing","GraphQL > xProfile","High","BL-GQL-001; BL-GQL-004","ECL-5.1; ECL-10.2","Runner-native (scripts/graphql/graphql-runner.ts, no browser). The xAPI createOrganization mutation was removed (ProfileExperienceApi #169), so the organization-name validation is exercised on updateOrganization by an organization maintainer (MULTI_ORG_TF_BR, maintainer of the TechFlow fixture organization; TECHFLOW_ADMIN belongs to no organization on vcptcore). The refused call must change nothing: the case reads the name first and again after. No valid-name rename is made (shared fixture); the accepted-name half is covered by the unchanged-name call.","markup_name=@td(ORG_XSS.payload); org_id=@td(ORG_TECHFLOW.platform_id)","[AUTH role=MULTI_ORG_TF_BR]
 [GQL-OP read_before]
   query($id: String!) { organization(id: $id) { id name } }
 [GQL-VARS read_before] {""id"": ""{{org_id}}""}
@@ -2125,7 +2125,7 @@ DELETE {{BACK_URL}}/api/platform/security/users?names=AGENT-TEST-prfgql113-<ts>@
 DELETE {{BACK_URL}}/api/members?ids=ACTOR_CONTACT_ID&ids=COLLEAGUE_ID (the address of the colleague goes with its contact)
 DELETE {{BACK_URL}}/api/platform/security/roles?ids=ROLE_NAME
 If the case aborted midway: search the contacts for the last name prefix Addr113, the users for the name prefix AGENT-TEST-prfgql113 and the roles for the prefix AGENT-TEST-addr-, delete every match, and confirm no AGENT-TEST-prfgql113 address is left in the organization.","VCST-7207 | Purpose:FUNC Archetype:SCOPE Technique:EP Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, same steps run live) | Promoted: REG-2026-12-09-1648 (2026-12-09)",Automated
-PRF-GQL-114,"xProfile - HTML markup in an address name, middle name, country name, region name, postal code or zip is refused with a validation error and nothing is saved",GraphQL > xProfile > Input Validation,High,BL-GQL-001,ECL-5.1; ECL-10.2,"Runner-native. ORG_USER authenticated; the target is its own contact. Since ProfileExperienceApi #170 the address fields name, middleName, countryName, regionName, postalCode and zip (not only city and line1, PRF-GQL-032) are validated against HTML markup, as is the contact middleName. FIRST_NAME and LAST_NAME are read from contact(id) first, as in PRF-GQL-031. Nothing from the refused calls may be stored; the control call leaves a known-good address.",markup value = <b>x</b>; valid control name = Home office; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH] POST {{BACK_URL}}/connect/token for ORG_USER (password grant from the env test account, storeId B2B-store) -> OU_TOKEN
+"PRF-GQL-114","xProfile - HTML markup in an address name, middle name, country name, region name, postal code or zip is refused with a validation error and nothing is saved","GraphQL > xProfile > Input Validation","High","BL-GQL-001","ECL-5.1; ECL-10.2","Runner-native. ORG_USER authenticated; the target is its own contact. Since ProfileExperienceApi #170 the address fields name, middleName, countryName, regionName, postalCode and zip (not only city and line1, PRF-GQL-032) are validated against HTML markup, as is the contact middleName. FIRST_NAME and LAST_NAME are read from contact(id) first, as in PRF-GQL-031. Nothing from the refused calls may be stored; the control call leaves a known-good address.","markup value = <b>x</b>; valid control name = Home office; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH] POST {{BACK_URL}}/connect/token for ORG_USER (password grant from the env test account, storeId B2B-store) -> OU_TOKEN
 [GQL-OP setup_me]
 query { me { memberId } }
 [GQL-EXEC setup_me]
@@ -2136,28 +2136,28 @@ query { contact(id: ""{{MEMBER_ID}}"") { id firstName lastName } }
 [GQL-CAPTURE fetch_contact.data.contact.firstName -> FIRST_NAME]
 [GQL-CAPTURE fetch_contact.data.contact.lastName -> LAST_NAME]
 [GQL-OP html_name]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ name: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ name: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_name {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC html_name]
 [GQL-OP html_middleName]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ middleName: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ middleName: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_middleName {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC html_middleName]
 [GQL-OP html_countryName]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ countryName: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ countryName: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_countryName {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC html_countryName]
 [GQL-OP html_regionName]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ regionName: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ regionName: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_regionName {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC html_regionName]
 [GQL-OP html_postalCode]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ postalCode: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ postalCode: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_postalCode {{TIMESTAMP}}"" }] }) { id } }
 [GQL-EXEC html_postalCode]
 [GQL-OP html_zip]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ zip: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ zip: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_zip {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC html_zip]
 [GQL-OP html_contact_middle]
 mutation { updateContact(command: { id: ""{{MEMBER_ID}}"" firstName: ""{{FIRST_NAME}}"" lastName: ""{{LAST_NAME}}"" middleName: ""<b>x</b>"" }) { id } }
 [GQL-EXEC html_contact_middle]
 [GQL-OP control_plain]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ name: ""Home office"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ name: ""Home office"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-control_plain {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC control_plain]
 [GQL-OP read_back]
 query { currentCustomerAddresses(first: 50) { items { name middleName countryName regionName postalCode zip } } }
@@ -2177,38 +2177,38 @@ query { currentCustomerAddresses(first: 50) { items { name middleName countryNam
 [DATA label=html_contact_middle] data.updateContact is null {SPEC}
 [ERRORS label=control_plain] errors[] empty {OBSERVED}
 [DATA label=control_plain] data.updateMemberAddresses.id is non-null {OBSERVED} (the same call without markup is saved)
-[EVIDENCE label=read_back] no stored address contains the characters < or > {OBSERVED}",[API] GET /api/members/{{MEMBER_ID}} with an administrator token shows no markup in any address field,errors[] empty or data non-null on a markup probe; a stored value containing markup; the control call refused,none - the control call leaves a known-good address on the member,VCST-7307; checklist A22; ProfileExperienceApi #170 README; extends PRF-GQL-032; Archetype:TAMPER Technique:EP Catches:address-field-markup-accepted,Draft
-PRF-GQL-115,"xProfile - address postal code is accepted at 32 characters and refused at 33; middle name, region name and country name at 128 and 129",GraphQL > xProfile > Input Validation,High,BL-GQL-001,ECL-5.1; ECL-8.1,"Runner-native. ORG_USER authenticated; limits observed 2026-12-16 on vcptcore with ProfileExperienceApi pr-170 (postalCode 32; middleName, regionName, countryName 128). The strings are generated by the runner as N repetitions of 'a' (never typed out). Each probe uses a unique line1 so a saved address is identifiable. NOTE: zip is accepted at 32 and refused at 33 but is not stored (observed, finding in the run); it is therefore NOT asserted here.","lengths: postalCode 32/33; middleName, regionName, countryName 128/129; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH] POST {{BACK_URL}}/connect/token for ORG_USER (password grant from the env test account, storeId B2B-store) -> OU_TOKEN
+[EVIDENCE label=read_back] no stored address contains the characters < or > {OBSERVED}","[API] GET /api/members/{{MEMBER_ID}} with an administrator token shows no markup in any address field","errors[] empty or data non-null on a markup probe; a stored value containing markup; the control call refused","none - the control call leaves a known-good address on the member","VCST-7307; checklist A22; ProfileExperienceApi #170 README; extends PRF-GQL-032; Archetype:TAMPER Technique:EP Catches:address-field-markup-accepted","Draft"
+"PRF-GQL-115","xProfile - address postal code is accepted at 32 characters and refused at 33; middle name, region name and country name at 128 and 129","GraphQL > xProfile > Input Validation","High","BL-GQL-001","ECL-5.1; ECL-8.1","Runner-native. ORG_USER authenticated; limits observed 2026-12-16 on vcptcore with ProfileExperienceApi pr-170 (postalCode 32; middleName, regionName, countryName 128). The strings are generated by the runner as N repetitions of 'a' (never typed out). Each probe uses a unique line1 (AGENT-TEST-7307-<probe> plus the run timestamp) so a saved address is identifiable and never merges into an existing one. The stored values are read back by those line1 values: the 32-character postalCode and the 128-character middleName are kept as sent; the 33- and 129-character probes are refused and store nothing.","lengths: postalCode 32/33; middleName, regionName, countryName 128/129; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH] POST {{BACK_URL}}/connect/token for ORG_USER (password grant from the env test account, storeId B2B-store) -> OU_TOKEN
 [GQL-OP setup_me]
 query { me { memberId } }
 [GQL-EXEC setup_me]
 [GQL-CAPTURE setup_me.data.me.memberId -> MEMBER_ID]
 [GQL-OP postalCode_32]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ postalCode: ""xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ postalCode: ""xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-postalCode_32-{{TIMESTAMP}}"" }] }) { id } }
 [GQL-EXEC postalCode_32]
 [GQL-OP postalCode_33]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ postalCode: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ postalCode: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-postalCode_33-{{TIMESTAMP}}"" }] }) { id } }
 [GQL-EXEC postalCode_33]
 [GQL-OP middleName_128]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ middleName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ middleName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-middleName_128-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC middleName_128]
 [GQL-OP middleName_129]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ middleName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ middleName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-middleName_129-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC middleName_129]
 [GQL-OP regionName_128]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ regionName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ regionName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-regionName_128-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC regionName_128]
 [GQL-OP regionName_129]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ regionName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ regionName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-regionName_129-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC regionName_129]
 [GQL-OP countryName_128]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ countryName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ countryName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-countryName_128-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC countryName_128]
 [GQL-OP countryName_129]
-mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ countryName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""123 Main St"" postalCode: ""10001"" }] }) { id } }
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ countryName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-countryName_129-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
 [GQL-EXEC countryName_129]
 [GQL-OP read_back]
-query { currentCustomerAddresses(first: 50) { items { postalCode middleName regionName countryName } } }
+query { currentCustomerAddresses(first: 50) { items { line1 postalCode middleName regionName countryName } } }
 [GQL-EXEC read_back]","[ERRORS label=postalCode_32] errors[] empty {OBSERVED} (A23)
 [DATA label=postalCode_32] data.updateMemberAddresses.id is non-null {OBSERVED}
 [ERRORS label=postalCode_33] errors[] non-empty {OBSERVED} (MaximumLengthValidator on addresses[0].postalCode)
@@ -2225,7 +2225,9 @@ query { currentCustomerAddresses(first: 50) { items { postalCode middleName regi
 [DATA label=countryName_128] data.updateMemberAddresses.id is non-null {OBSERVED}
 [ERRORS label=countryName_129] errors[] non-empty {OBSERVED} (MaximumLengthValidator on addresses[0].countryName)
 [DATA label=countryName_129] data.updateMemberAddresses is null {SPEC}
-[EVIDENCE label=read_back] the stored postalCode of the 32-character probe has length 32 {OBSERVED}",[API] an administrator GET of the member shows the 128-character values stored in full (no silent truncation),a probe at the limit refused; a probe over the limit accepted or truncated silently,none - restore the member to a known-good address with the control call of PRF-GQL-114,VCST-7307; checklist A23; ProfileExperienceApi #170 README; Archetype:BOUNDARY Technique:BVA Catches:address-length-limit-off-by-one,Draft
+[DATA label=read_back] data.currentCustomerAddresses.items[*?line1=AGENT-TEST-7307-postalCode_32-{{TIMESTAMP}}].postalCode matches /^x{32}$/ {OBSERVED}
+[DATA label=read_back] data.currentCustomerAddresses.items[*?line1=AGENT-TEST-7307-middleName_128-{{TIMESTAMP}}].middleName matches /^a{128}$/ {OBSERVED}
+[COUNT label=read_back] data.currentCustomerAddresses.items[*?line1=AGENT-TEST-7307-postalCode_33-{{TIMESTAMP}}].length = 0 {OBSERVED}","[API] an administrator GET of the member shows the 128-character values stored in full (no silent truncation)","a probe at the limit refused; a probe over the limit accepted or truncated silently","none - restore the member to a known-good address with the control call of PRF-GQL-114","VCST-7307; checklist A23; ProfileExperienceApi #170 README; Archetype:BOUNDARY Technique:BVA Catches:address-length-limit-off-by-one","Draft"
 PRF-GQL-116,"xProfile - a legitimate international address (accented letters, apostrophe, dotted hyphenated city, UK postal code) is saved unchanged",GraphQL > xProfile > Input Validation,Medium,BL-GQL-001,ECL-5.1,"Runner-native. ORG_USER authenticated. Guard against over-blocking by the new markup validation (#170): characters that look like markup but are not (apostrophe, dot, hyphen) must still pass.",first name Zoë; last name O'Neil; city St.-Petersburg; postal code SW1A 1AA; country GBR; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH] POST {{BACK_URL}}/connect/token for ORG_USER (password grant from the env test account, storeId B2B-store) -> OU_TOKEN
 [GQL-OP setup_me]
 query { me { memberId } }

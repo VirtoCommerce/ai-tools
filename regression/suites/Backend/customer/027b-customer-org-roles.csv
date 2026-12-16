@@ -1,5 +1,5 @@
 "ID","Title","Section","Priority","Business_Rule","Edge_Case_Refs","Preconditions","Test_Data","Steps","Assertions","Cross_Layer_Checks","Failure_Signals","Cleanup","References","Automation_Status"
-"ORGROLE-001","Organization roles whitelist (Settings > Customer > Roles) is enforced on the roles an organization can hold: removing a role from the whitelist refuses it afterwards while the remaining whitelisted role is still accepted","Org Roles > Organization Whitelist > Dropdown Filter","High","BL-B2B-011","","Admin logged into {{BACK_URL}}. Since Customer 3.1039.0 (vc-module-customer#332) the Organization roles whitelist is enforced by the server: a role outside it is refused with HTTP 400 and not stored. The whitelist is a platform-level (global) setting edited in Settings > Customer > Roles, field 'Organization roles whitelist'; its editor is a one-column 'Value' grid with Add / Save / Reset / Delete. The org-level 'Change roles' action of the old design is not on an organization row (the toolbar action 'Change roles' works on a selected contact only), so the effect is read through the server and through the editor blade. The whitelist value is read and restored as a set. A throwaway AGENT-TEST organization is created in Steps so the shared TechFlow/BuildRight fixtures are never touched.","back_url={{BACK_URL}}; org_whitelist_initial=Organization employee,Organization maintainer; org_whitelist_after_removal=Organization employee; timestamp={{TIMESTAMP}}","[AUTH role=ADMIN_DEFAULT]
+"ORGROLE-001","Organization roles whitelist (Settings > Customer > Roles): adding a whitelisted role is accepted; a role that later leaves the whitelist stays held and can be re-saved; adding a role that is not on the whitelist is refused and nothing is saved","Org Roles > Organization Whitelist > Dropdown Filter","High","BL-B2B-011","","Admin logged into {{BACK_URL}}. Since Customer 3.1039.0 (vc-module-customer#332, OrganizationRoleAssignmentAuthorizer) the Organization roles whitelist is checked on the roles that are ADDED or REMOVED by a save: adding a role outside the whitelist is refused with HTTP 400 ('... is not allowed for organizations') and nothing is stored, while re-saving an organization that already holds a role which has since left the whitelist is accepted (204) and keeps that role. PUT /api/organizations answers 204 No Content. The whitelist is a platform-level (global) setting edited in Settings > Customer > Roles, field 'Organization roles whitelist'; its editor is a one-column 'Value' grid with Add / Save / Reset / Delete. The whitelist value is read and restored as a set. A throwaway AGENT-TEST organization is created in Steps so the shared TechFlow/BuildRight fixtures are never touched.","back_url={{BACK_URL}}; org_whitelist_initial=Organization employee,Organization maintainer; org_whitelist_after_removal=Organization employee; timestamp={{TIMESTAMP}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_org_wl_before]
 GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist
 [REST-EXEC read_org_wl_before]
@@ -20,14 +20,14 @@ Body: {""name"": ""AGENT-TEST-OrgRole-001-{{TIMESTAMP}}"", ""memberType"": ""Org
 [REST-EXEC create_org]
 [REST-CAPTURE create_org.body.id → ORG_ID]
 [REST-CAPTURE create_org.body.name → ORG_NAME]
-[REST-OP put_both]
+[REST-OP put_whitelisted_role]
 PUT {{BACK_URL}}/api/organizations
 Content-Type: application/json
-Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Organization"", ""roles"": [{""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}, {""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}]}
-[REST-EXEC put_both]
-[REST-OP verify_both]
+Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Organization"", ""roles"": [{""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}]}
+[REST-EXEC put_whitelisted_role]
+[REST-OP verify_added]
 GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
-[REST-EXEC verify_both]
+[REST-EXEC verify_added]
 [NAV] Full page reload with cache disabled/ignored (cache-reset)
 [NAV] Left menu: More > Settings
 [ACT] In the Settings blade scroll to the group 'Customer > Roles'
@@ -41,22 +41,22 @@ POST {{BACK_URL}}/api/platform/settings
 Content-Type: application/json
 Body: [{""name"": ""Customer.OrganizationRolesWhitelist"", ""value"": null, ""allowedValues"": [""Organization employee""], ""isDictionary"": true}]
 [REST-EXEC remove_from_whitelist]
-[REST-OP put_removed_role]
+[REST-OP resave_held_role]
 PUT {{BACK_URL}}/api/organizations
 Content-Type: application/json
 Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Organization"", ""roles"": [{""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}]}
-[REST-EXEC put_removed_role]
+[REST-EXEC resave_held_role]
+[REST-OP verify_after_resave]
+GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
+[REST-EXEC verify_after_resave]
+[REST-OP put_added_non_whitelisted]
+PUT {{BACK_URL}}/api/organizations
+Content-Type: application/json
+Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Organization"", ""roles"": [{""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}, {""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""org-manager"", ""roleName"": ""Organization manager""}]}
+[REST-EXEC put_added_non_whitelisted]
 [REST-OP verify_after_refusal]
 GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
 [REST-EXEC verify_after_refusal]
-[REST-OP put_remaining_role]
-PUT {{BACK_URL}}/api/organizations
-Content-Type: application/json
-Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Organization"", ""roles"": [{""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}]}
-[REST-EXEC put_remaining_role]
-[REST-OP verify_after_put]
-GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
-[REST-EXEC verify_after_put]
 [NAV] Full page reload with cache disabled/ignored (cache-reset)
 [NAV] Left menu: More > Settings
 [ACT] In the Settings blade scroll to the group 'Customer > Roles'
@@ -64,16 +64,16 @@ GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
 [ACT] Click the pencil icon next to 'Organization roles whitelist'
 [BLADE] Blade 'Organization roles whitelist' opens: toolbar Save, Reset, Add, Delete; 'Search keyword...' box; one-column grid headed 'Value'
 [ASSERT] Read the 'Value' grid again -- record as AFTER_REMOVAL_ROWS","[STATUS label=create_org] 200
-[STATUS label=put_both] 200
-[COUNT label=verify_both] body.roles.length = 2
+[STATUS label=put_whitelisted_role] 2xx (204 No Content)
+[COUNT label=verify_added] body.roles[*?roleId=org-maintainer].length = 1
 [BLADE] BASELINE_ROWS == {Organization employee, Organization maintainer} -- exactly the whitelist just written
-[STATUS label=put_removed_role] 400
-[COUNT label=verify_after_refusal] body.roles.length = 2
-[STATUS label=put_remaining_role] 200
-[COUNT label=verify_after_put] body.roles[?roleId=org-employee].length = 1
-[COUNT label=verify_after_put] body.roles[?roleId=org-maintainer].length = 0
+[STATUS label=resave_held_role] 2xx (204 No Content)
+[COUNT label=verify_after_resave] body.roles[*?roleId=org-maintainer].length = 1
+[STATUS label=put_added_non_whitelisted] 400
+[BODY label=put_added_non_whitelisted] the error text contains 'is not allowed for organizations'
+[COUNT label=verify_after_refusal] body.roles.length = 1
 [BLADE] AFTER_REMOVAL_ROWS == {Organization employee} only -- 'Organization maintainer' is gone from the editor after the reload","[API] GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist -- allowedValues == the set written at each stage (two entries, then [""Organization employee""])
-[REL] after the restore, GET the Organization whitelist and the B2B-store Membership whitelist: both equal what the case read before it changed anything (ORG_WL_BEFORE, STORE_WL_BEFORE)","put_removed_role answers 200, or the organization stores the role after the whitelist dropped it (filter not enforced); put_remaining_role is refused although its role is still whitelisted (over-restriction); the blade still lists 'Organization maintainer' after a cache-reset reload (stale editor or write not persisted)","[REST DELETE /api/members?ids={{ORG_ID}}]
+[REL] after the restore, GET the Organization whitelist and the B2B-store Membership whitelist: both equal what the case read before it changed anything (ORG_WL_BEFORE, STORE_WL_BEFORE)","put_added_non_whitelisted answers 2xx, or the organization stores the added role (filter not enforced on an ADD); put_whitelisted_role is refused (over-restriction); the blade still lists 'Organization maintainer' after a cache-reset reload (stale editor or write not persisted); resave_held_role drops the held role (a re-save removes a role it was not asked to remove)","[REST DELETE /api/members?ids={{ORG_ID}}]
 [AUTH role=ADMIN_DEFAULT]
 [REST-OP restore_org_wl]
 POST {{BACK_URL}}/api/platform/settings
@@ -140,8 +140,8 @@ GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
 [ACT] Click the pencil icon next to 'Organization roles whitelist'
 [BLADE] Blade 'Organization roles whitelist' opens: toolbar Save, Reset, Add, Delete; 'Search keyword...' box; one-column grid headed 'Value'
 [ASSERT] Read the 'Value' grid -- record as NARROW_ROWS","[STATUS label=create_org] 200
-[STATUS label=put_whitelisted] 200
-[COUNT label=verify_whitelisted] body.roles[?roleId=org-maintainer].length = 1
+[STATUS label=put_whitelisted] 2xx (204 No Content)
+[COUNT label=verify_whitelisted] body.roles[*?roleId=org-maintainer].length = 1
 [STATUS label=put_dropped_role] 400
 [STATUS label=put_never_listed_role] 400
 [COUNT label=verify_after_refusals] body.roles.length = 1
@@ -350,6 +350,7 @@ Body: {""userId"": ""{{USER_ID}}"", ""organizationId"": ""{{ORG_ID}}"", ""organi
 [ACT] Choose 'Change roles'
 [ASSERT] The action is enabled only for a selected contact; a contact without a linked security account would answer with the dialog 'No account'
 [WAIT] The role picker for that account opens
+[ACT] If the picker offers a search box, type 'Organization' into it so that paging of the role list is excluded (the deployed picker was seen to offer no search box)
 [ASSERT] Read the role options of the picker -- record as BASELINE_OPTIONS
 [AUTH role=ADMIN_DEFAULT]
 [REST-OP narrow_membership_wl]
@@ -366,6 +367,7 @@ Body: {""Customer.MembershipRolesWhitelist"": [""Organization employee"", ""Purc
 [ACT] Choose 'Change roles'
 [ASSERT] The action is enabled only for a selected contact; a contact without a linked security account would answer with the dialog 'No account'
 [WAIT] The role picker for that account opens
+[ACT] If the picker offers a search box, type 'Organization' into it so that paging of the role list is excluded (the deployed picker was seen to offer no search box)
 [ASSERT] Read the role options again -- record as AFTER_REMOVAL_OPTIONS","[STATUS label=create_org] 200
 [BLADE] BASELINE_OPTIONS == {Organization employee, Organization maintainer, Purchasing agent} -- exactly the store's Membership whitelist
 [BLADE] AFTER_REMOVAL_OPTIONS == {Organization employee, Purchasing agent} -- 'Organization maintainer' (removed from the store whitelist) is now ABSENT","[API] GET {{BACK_URL}}/api/platform/settings/v2/tenant/Store/B2B-store/values -- body['Customer.MembershipRolesWhitelist'] equals the array just POSTed at each stage
@@ -440,6 +442,7 @@ Body: {""userId"": ""{{USER_ID}}"", ""organizationId"": ""{{ORG_ID}}"", ""organi
 [ACT] Choose 'Change roles'
 [ASSERT] The action is enabled only for a selected contact; a contact without a linked security account would answer with the dialog 'No account'
 [WAIT] The role picker for that account opens
+[ACT] If the picker offers a search box, type 'Organization' into it so that paging of the role list is excluded (the deployed picker was seen to offer no search box)
 [ASSERT] Read the role options of the picker -- record as BEFORE_OPTIONS
 [AUTH role=ADMIN_DEFAULT]
 [REST-OP widen_org_wl]
@@ -456,6 +459,7 @@ Body: [{""name"": ""Customer.OrganizationRolesWhitelist"", ""value"": null, ""al
 [ACT] Choose 'Change roles'
 [ASSERT] The action is enabled only for a selected contact; a contact without a linked security account would answer with the dialog 'No account'
 [WAIT] The role picker for that account opens
+[ACT] If the picker offers a search box, type 'Organization' into it so that paging of the role list is excluded (the deployed picker was seen to offer no search box)
 [ASSERT] Read the role options again -- record as AFTER_OPTIONS","[STATUS label=create_org] 200
 [BLADE] BEFORE_OPTIONS == {Organization employee} -- the store's Membership whitelist
 [BLADE] AFTER_OPTIONS == {Organization employee} -- unchanged although the Organization whitelist was widened to three roles
@@ -578,6 +582,7 @@ Body: {""userId"": ""{{USER_ID}}"", ""organizationId"": ""{{ORG_ID}}"", ""organi
 [ACT] Choose 'Change roles'
 [ASSERT] The action is enabled only for a selected contact; a contact without a linked security account would answer with the dialog 'No account'
 [WAIT] The role picker for that account opens
+[ACT] If the picker offers a search box, type 'Organization' into it so that paging of the role list is excluded (the deployed picker was seen to offer no search box)
 [ASSERT] Read the role options of the picker -- record as FALLBACK_OPTIONS
 [AUTH role=ADMIN_DEFAULT]
 [REST-OP set_store_wl]
@@ -594,6 +599,7 @@ Body: {""Customer.MembershipRolesWhitelist"": [""Purchasing agent""]}
 [ACT] Choose 'Change roles'
 [ASSERT] The action is enabled only for a selected contact; a contact without a linked security account would answer with the dialog 'No account'
 [WAIT] The role picker for that account opens
+[ACT] If the picker offers a search box, type 'Organization' into it so that paging of the role list is excluded (the deployed picker was seen to offer no search box)
 [ASSERT] Read the role options again -- record as OVERRIDE_OPTIONS","[STATUS label=create_org] 200
 [BLADE] FALLBACK_OPTIONS == {Organization employee} -- the platform value drives the picker while the store value is empty
 [BLADE] OVERRIDE_OPTIONS == {Purchasing agent} -- the non-empty store value wins, the platform value is no longer offered","[API] GET {{BACK_URL}}/api/platform/settings/v2/tenant/Store/B2B-store/values -- body['Customer.MembershipRolesWhitelist'] == [] at the first read and [""Purchasing agent""] at the second
@@ -640,9 +646,9 @@ Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Org
 [REST-OP verify_org]
 GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
 [REST-EXEC verify_org]","[STATUS label=put_non_whitelisted] 400
-[COUNT label=verify_org] body.roles[?roleId=org-manager].length = 0","[API] Whitelisted role assignment still succeeds via the same PUT path -- see ORGROLE-011 (no-over-blocking twin)","put_non_whitelisted returns 2xx (no server-side check); verify_org shows the excluded role persisted in the organization's roles array despite the assignment attempt being non-whitelisted","[AUTH role=ADMIN_DEFAULT]
+[COUNT label=verify_org] body.roles[*?roleId=org-manager].length = 0","[API] Whitelisted role assignment still succeeds via the same PUT path -- see ORGROLE-011 (no-over-blocking twin)","put_non_whitelisted returns 2xx (no server-side check); verify_org shows the excluded role persisted in the organization's roles array despite the assignment attempt being non-whitelisted","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5239; Story EPIC-5239-03 AC-1; profile-experience-api#137 (zero whitelist refs per backend finding F1) | Synced: VCST-7307 (2026-12-16)","Draft"
-"ORGROLE-010","Direct REST write of a non-whitelisted membership role (PUT organization-memberships) is refused server-side","Org Roles > Server-Side Enforcement > Membership Whitelist","Critical","BL-B2B-011","","Runner-native. Same server-side rule as ORGROLE-009 on the membership-level surface: since Customer 3.1039.0 (#332) a role outside Customer.MembershipRolesWhitelist is refused with HTTP 400 and the membership is unchanged (observed 2026-12-16 on vcptcore, VCST-7307 A9). Throwaway AGENT-TEST org (created over REST) + member + membership created in Steps. CORRECTED 2026-07-09 (live-verified): the GraphQL changeOrganizationContactRole mutation resolves its organization context from the CALLER's own JWT organization_id claim, not from an explicit argument -- an ADMIN_DEFAULT-authenticated call (no organization_id claim) fails with a generic 'OrganizationIdRequired' error unrelated to whitelist enforcement (would make this case pass for the wrong reason); a maintainer-scoped alias (TECHFLOW_ADMIN / MULTI_ORG_TF_BR_MAINTAINER) instead hits the separate, already-tracked VCST-5028 Finding #1 authorization bug (Forbidden) -- out of scope to re-litigate here. `PUT {{BACK_URL}}/api/customer/organization-memberships/{id}` (the membership-role write surface; a platform-admin token has no org-context ambiguity) exercises the SAME membership-role-write surface with an ADMIN_DEFAULT token and no org-context ambiguity, so this case writes through that REST endpoint instead of the GraphQL mutation.","back_url={{BACK_URL}}; excluded_role_id=org-manager; password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
+"ORGROLE-010","Direct REST write of a non-whitelisted membership role (PUT organization-memberships) is refused server-side","Org Roles > Server-Side Enforcement > Membership Whitelist","Critical","BL-B2B-011","","Runner-native. Same server-side rule as ORGROLE-009 on the membership-level surface: since Customer 3.1039.0 (#332) a role outside Customer.MembershipRolesWhitelist is refused with HTTP 400 and the membership is unchanged (observed 2026-12-16 on vcptcore, VCST-7307 A9). Throwaway AGENT-TEST org (created over REST) + member + membership created in Steps. CORRECTED 2026-07-09 (live-verified): the GraphQL changeOrganizationContactRole mutation resolves its organization context from the CALLER's own JWT organization_id claim, not from an explicit argument -- an ADMIN_DEFAULT-authenticated call (no organization_id claim) fails with a generic 'OrganizationIdRequired' error unrelated to whitelist enforcement (would make this case pass for the wrong reason); a maintainer-scoped alias (TECHFLOW_ADMIN / MULTI_ORG_TF_BR_MAINTAINER) instead hits the separate, already-tracked VCST-5028 Finding #1 authorization bug (Forbidden) -- out of scope to re-litigate here. `PUT {{BACK_URL}}/api/customer/organization-memberships/{id}` (the membership-role write surface; a platform-admin token has no org-context ambiguity) exercises the SAME membership-role-write surface with an ADMIN_DEFAULT token and no org-context ambiguity, so this case writes through that REST endpoint instead of the GraphQL mutation.","back_url={{BACK_URL}}; excluded_role_id=org-manager; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP set_membership_wl]
 POST {{BACK_URL}}/api/platform/settings
 Content-Type: application/json
@@ -686,13 +692,13 @@ Content-Type: application/json
 Body: {""userId"": ""{{USER_ID}}""}
 [REST-EXEC verify_unchanged]","[STATUS label=create_org] 200
 [STATUS label=put_non_whitelisted_role] 400
-[COUNT label=verify_unchanged] body.results[?organizationId={{ORG_ID}}].roles[?roleId=org-manager].length = 0
+[COUNT label=verify_unchanged] body.results[*?organizationId={{ORG_ID}}].roles[*?roleId=org-manager].length = 0
 [DATA label=verify_unchanged] body.results[?organizationId={{ORG_ID}}].roles[0].roleId = org-employee","[API] Whitelisted role assignment via the same REST path still succeeds -- see ORGROLE-011","put_non_whitelisted_role returns 2xx with the role persisted (no whitelist check on this write path); verify_unchanged shows roleId=org-manager persisted despite the non-whitelisted attempt","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/platform/security/users?names=AGENT-TEST-orgrole010@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}}]
 [REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5239; Story EPIC-5239-03 AC-2; profile-experience-api#137 (F1) | Synced: VCST-7307 (2026-12-16)","Draft"
-"ORGROLE-011","A WHITELISTED membership role via the same direct REST path still succeeds -- no over-blocking once server enforcement ships","Org Roles > Server-Side Enforcement > No Over-Blocking","High","BL-B2B-011","","Runner-native. Story EPIC-5239-03 AC-3 -- the positive twin of ORGROLE-010: server enforcement (once shipped) must not reject a WHITELISTED role. The server-side check shipped in Customer 3.1039.0 (#332); this case guards it against over-blocking: a role inside the whitelist must still be accepted. Throwaway AGENT-TEST org + member + membership created in Steps. CORRECTED 2026-07-09 (same live finding as ORGROLE-010): uses the REST `PUT {{BACK_URL}}/api/customer/organization-memberships/{id}` write path (ADMIN_DEFAULT, live-verified 2026-07-09) instead of the GraphQL changeOrganizationContactRole mutation, which fails with a caller-org-context error (or a Forbidden on a maintainer-scoped alias) unrelated to whitelist enforcement -- see ORGROLE-010's note for the full explanation.","back_url={{BACK_URL}}; whitelisted_role_id=org-maintainer; password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
+"ORGROLE-011","A WHITELISTED membership role via the same direct REST path still succeeds -- no over-blocking once server enforcement ships","Org Roles > Server-Side Enforcement > No Over-Blocking","High","BL-B2B-011","","Runner-native. Story EPIC-5239-03 AC-3 -- the positive twin of ORGROLE-010: server enforcement (once shipped) must not reject a WHITELISTED role. The server-side check shipped in Customer 3.1039.0 (#332); this case guards it against over-blocking: a role inside the whitelist must still be accepted. Throwaway AGENT-TEST org + member + membership created in Steps. CORRECTED 2026-07-09 (same live finding as ORGROLE-010): uses the REST `PUT {{BACK_URL}}/api/customer/organization-memberships/{id}` write path (ADMIN_DEFAULT, live-verified 2026-07-09) instead of the GraphQL changeOrganizationContactRole mutation, which fails with a caller-org-context error (or a Forbidden on a maintainer-scoped alias) unrelated to whitelist enforcement -- see ORGROLE-010's note for the full explanation.","back_url={{BACK_URL}}; whitelisted_role_id=org-maintainer; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP set_membership_wl]
 POST {{BACK_URL}}/api/platform/settings
 Content-Type: application/json
@@ -735,13 +741,13 @@ POST {{BACK_URL}}/api/customer/organization-memberships/search
 Content-Type: application/json
 Body: {""userId"": ""{{USER_ID}}""}
 [REST-EXEC verify_changed]","[STATUS label=create_org] 200
-[STATUS label=whitelisted_membership_put] 200
+[STATUS label=whitelisted_membership_put] 2xx (204 No Content)
 [DATA label=verify_changed] body.results[?organizationId={{ORG_ID}}].roles[0].roleId = org-maintainer","[API] The same {{MEMBERSHIP_ID}} round-trips via GET {{BACK_URL}}/api/customer/organization-memberships/search -- confirms whitelisted_membership_put's 200 reflects a real persisted write, not a false-positive status code","whitelisted_membership_put returns non-2xx for a WHITELISTED role (over-blocking regression of the server-side whitelist check); role not persisted despite a 200 response","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/platform/security/users?names=AGENT-TEST-orgrole011@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}}]
 [REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5239; Story EPIC-5239-03 AC-3 | Synced: VCST-7307 (2026-12-16)","Draft"
-"ORGROLE-012","Whitelist tightened after an org-level role was already assigned -- existing assignment is not purged, but assigning it to a different org is refused","Org Roles > Server-Side Enforcement > Retroactive Tightening","Medium","BL-B2B-011","","Runner-native. Story EPIC-5239-03 AC-4 (state-transition / retroactive-whitelist edge case flagged in tests/Sprint-current/VCST-5239/testing-checklist.md AC12). Server-side whitelist check since Customer 3.1039.0 (#332): the existing assignment is kept when the whitelist is tightened (observed 2026-12-16, VCST-7307 A15: stored roles stay, the sign-in token omits their permissions), and a new assignment of the now non-whitelisted role is refused with HTTP 400. Two throwaway organizations (created over REST) in Steps for isolation.","back_url={{BACK_URL}}; role_id=org-manager; role_name=Organization manager","[AUTH role=ADMIN_DEFAULT]
+"ORGROLE-012","Whitelist tightened after an org-level role was already assigned -- existing assignment is not purged, but assigning it to a different org is refused","Org Roles > Server-Side Enforcement > Retroactive Tightening","Medium","BL-B2B-011","","Runner-native. Story EPIC-5239-03 AC-4 (state-transition / retroactive-whitelist edge case flagged in tests/Sprint-current/VCST-5239/testing-checklist.md AC12). Server-side whitelist check since Customer 3.1039.0 (#332): the existing assignment is kept when the whitelist is tightened (observed 2026-12-16, VCST-7307 A15: stored roles stay, the sign-in token omits their permissions), and a new assignment of the now non-whitelisted role is refused with HTTP 400. Two throwaway organizations (created over REST) in Steps for isolation.","back_url={{BACK_URL}}; role_id=org-manager; role_name=Organization manager; timestamp={{TIMESTAMP}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP set_org_wl_permissive]
 POST {{BACK_URL}}/api/platform/settings
 Content-Type: application/json
@@ -784,9 +790,9 @@ Body: {""id"": ""{{ORG_B_ID}}"", ""name"": ""{{ORG_B_NAME}}"", ""memberType"": "
 [REST-EXEC reassign_role_org_b]
 [REST-OP verify_org_b]
 GET {{BACK_URL}}/api/organizations/{{ORG_B_ID}}
-[REST-EXEC verify_org_b]","[COUNT label=verify_not_purged] body.roles[?roleId=org-manager].length = 1
+[REST-EXEC verify_org_b]","[COUNT label=verify_not_purged] body.roles[*?roleId=org-manager].length = 1
 [STATUS label=reassign_role_org_b] 400
-[COUNT label=verify_org_b] body.roles[?roleId=org-manager].length = 0","","verify_not_purged shows the pre-existing role silently stripped when the whitelist tightened (a retroactive-purge regression, worse than the acceptance criterion); reassign_role_org_b is accepted (2xx) for the fresh assignment on org B after the whitelist was tightened","[AUTH role=ADMIN_DEFAULT]
+[COUNT label=verify_org_b] body.roles[*?roleId=org-manager].length = 0","","verify_not_purged shows the pre-existing role silently stripped when the whitelist tightened (a retroactive-purge regression, worse than the acceptance criterion); reassign_role_org_b is accepted (2xx) for the fresh assignment on org B after the whitelist was tightened","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_A_ID}}]
 [REST DELETE /api/members?ids={{ORG_B_ID}}]","VCST-5239; Story EPIC-5239-03 AC-4; testing-checklist.md AC12 | Synced: VCST-7307 (2026-12-16)","Draft"
 "ORGROLE-013","Org-level role lifecycle on a throwaway organization: assigning it gives ALL its members the role with no per-member write; removing it revokes it from all of them","Org Roles > Organization-Level Inheritance > Lifecycle","High","BL-B2B-005","","Admin logged into {{BACK_URL}}. Regression guard for the org-level role mechanic (Organization.Roles, PUT /api/organizations, BL-B2B-005): every member inherits it with zero per-member assignment. rolesInOrganization resolves from the CALLING user's own token, so the case signs in as two throwaway members itself (agent-run sign-ins; role aliases cannot target created accounts). The throwaway organization replaces the shared TechFlow fixture, so nothing here mutates shared state and the case no longer collides with ORGROLE-014. Since vc-module-customer#332 the Organization whitelist must contain the role being assigned: the case records the whitelist, sets it to include 'Organization employee', and restores it as a set. Members are created with no membership role, so the only source of 'Organization employee' is the org-level assignment.","back_url={{BACK_URL}}; org_level_role_id=org-employee; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}","[AUTH role=ADMIN_DEFAULT]
@@ -852,8 +858,8 @@ Content-Type: application/json
 Body: {""userId"": ""{{USER_B_ID}}"", ""organizationId"": ""{{ORG_ID}}"", ""organizationName"": ""AGENT-TEST-OrgRole-013"", ""roles"": []}
 [REST-EXEC create_membership_b]
 [REST-CAPTURE create_membership_b.body.id → MEMBERSHIP_B_ID]
-[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013a@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, scope=offline_access) → A_TOKEN
-[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013b@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, scope=offline_access) → B_TOKEN
+[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013a@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, storeId={{STORE_ID}}, scope=offline_access) → A_TOKEN
+[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013b@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, storeId={{STORE_ID}}, scope=offline_access) → B_TOKEN
 [HTTP POST] {{BACK_URL}}/graphql with Authorization: Bearer {{A_TOKEN}} and body {""query"": ""query { me { contact { id rolesInOrganization { id name } } } }""} (label me_before_a)
 [HTTP POST] {{BACK_URL}}/graphql with Authorization: Bearer {{B_TOKEN}} and body {""query"": ""query { me { contact { id rolesInOrganization { id name } } } }""} (label me_before_b)
 [AUTH role=ADMIN_DEFAULT]
@@ -867,8 +873,8 @@ POST {{BACK_URL}}/api/customer/organization-memberships/search
 Content-Type: application/json
 Body: {""organizationId"": ""{{ORG_ID}}""}
 [REST-EXEC verify_memberships_untouched]
-[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013a@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, scope=offline_access) → A_TOKEN_2
-[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013b@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, scope=offline_access) → B_TOKEN_2
+[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013a@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, storeId={{STORE_ID}}, scope=offline_access) → A_TOKEN_2
+[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013b@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, storeId={{STORE_ID}}, scope=offline_access) → B_TOKEN_2
 [HTTP POST] {{BACK_URL}}/graphql with Authorization: Bearer {{A_TOKEN_2}} and body {""query"": ""query { me { contact { id rolesInOrganization { id name } } } }""} (label me_after_assign_a)
 [HTTP POST] {{BACK_URL}}/graphql with Authorization: Bearer {{B_TOKEN_2}} and body {""query"": ""query { me { contact { id rolesInOrganization { id name } } } }""} (label me_after_assign_b)
 [AUTH role=ADMIN_DEFAULT]
@@ -877,18 +883,18 @@ PUT {{BACK_URL}}/api/organizations
 Content-Type: application/json
 Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Organization"", ""roles"": []}
 [REST-EXEC remove_org_role]
-[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013a@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, scope=offline_access) → A_TOKEN_3
-[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013b@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, scope=offline_access) → B_TOKEN_3
+[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013a@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, storeId={{STORE_ID}}, scope=offline_access) → A_TOKEN_3
+[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole013b@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, storeId={{STORE_ID}}, scope=offline_access) → B_TOKEN_3
 [HTTP POST] {{BACK_URL}}/graphql with Authorization: Bearer {{A_TOKEN_3}} and body {""query"": ""query { me { contact { id rolesInOrganization { id name } } } }""} (label me_after_remove_a)
 [HTTP POST] {{BACK_URL}}/graphql with Authorization: Bearer {{B_TOKEN_3}} and body {""query"": ""query { me { contact { id rolesInOrganization { id name } } } }""} (label me_after_remove_b)
 ","[STATUS label=create_org] 200
-[STATUS label=assign_org_role] 200
+[STATUS label=assign_org_role] 2xx (204 No Content)
 [BODY label=me_before_a] rolesInOrganization holds no entry with id org-employee
 [BODY label=me_before_b] rolesInOrganization holds no entry with id org-employee
 [BODY label=me_after_assign_a] rolesInOrganization holds exactly one entry with id org-employee
 [BODY label=me_after_assign_b] rolesInOrganization holds exactly one entry with id org-employee
 [COUNT label=verify_memberships_untouched] body.results[*].roles.length = 0 for both memberships -- the grant is org-level, not a per-member write
-[STATUS label=remove_org_role] 200
+[STATUS label=remove_org_role] 2xx (204 No Content)
 [BODY label=me_after_remove_a] rolesInOrganization holds no entry with id org-employee
 [BODY label=me_after_remove_b] rolesInOrganization holds no entry with id org-employee","[API] verify_memberships_untouched proves neither member's OrganizationMembership.roles changed while rolesInOrganization gained org-employee (BL-B2B-005)
 [REL] after the restore, GET the Organization whitelist and the B2B-store Membership whitelist: both equal what the case read before it changed anything (ORG_WL_BEFORE, STORE_WL_BEFORE)","Either member does not show org-employee after the org-level assignment (inheritance broken, P0 on BL-B2B-005); the role is still present for either member after the removal (revoke did not propagate); assign_org_role answers 400 because the whitelist step did not apply (setup, not an inheritance result); a member's token is issued without organization_id (the claim falls back to another organization)","[REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_A_ID}}]
@@ -992,8 +998,8 @@ GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
 [REST-OP verify_org_b]
 GET {{BACK_URL}}/api/organizations/{{ORG_B_ID}}
 [REST-EXEC verify_org_b]
-[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole014a@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, scope=offline_access) → A_TOKEN
-[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole014b@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_B_ID}}, scope=offline_access) → B_TOKEN
+[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole014a@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_ID}}, storeId={{STORE_ID}}, scope=offline_access) → A_TOKEN
+[AUTH] POST {{BACK_URL}}/connect/token (form: grant_type=password, username=AGENT-TEST-orgrole014b@yopmail.com, password={{DEFAULT_TEST_PASSWORD}}, organization_id={{ORG_B_ID}}, storeId={{STORE_ID}}, scope=offline_access) → B_TOKEN
 [HTTP POST] {{BACK_URL}}/graphql with Authorization: Bearer {{A_TOKEN}} and body {""query"": ""query { me { contact { id rolesInOrganization { id name } } } }""} (label me_a)
 [HTTP POST] {{BACK_URL}}/graphql with Authorization: Bearer {{B_TOKEN}} and body {""query"": ""query { me { contact { id rolesInOrganization { id name } } } }""} (label me_b)
 [AUTH role=ADMIN_DEFAULT]
@@ -1004,12 +1010,12 @@ GET {{BACK_URL}}/api/platform/security/users/AGENT-TEST-orgrole014a@yopmail.com
 GET {{BACK_URL}}/api/platform/security/users/AGENT-TEST-orgrole014a@yopmail.com/locked
 [REST-EXEC verify_locked_a]
 ","[STATUS label=create_org] 200
-[STATUS label=assign_org_role_a] 200
-[COUNT label=verify_org_a] body.roles[?roleId=org-employee].length = 1
-[COUNT label=verify_org_b] body.roles[?roleId=org-employee].length = 0
+[STATUS label=assign_org_role_a] 2xx (204 No Content)
+[COUNT label=verify_org_a] body.roles[*?roleId=org-employee].length = 1
+[COUNT label=verify_org_b] body.roles[*?roleId=org-employee].length = 0
 [BODY label=me_a] rolesInOrganization holds exactly one entry with id org-employee
 [BODY label=me_b] rolesInOrganization holds no entry with id org-employee
-[COUNT label=verify_global_a] body.roles[?id=org-employee].length = 0
+[COUNT label=verify_global_a] body.roles[*?id=org-employee].length = 0
 [DATA label=verify_locked_a] body.locked = false","[API] The org-level grant on organization A never appears in the global roles of member A (global vs org-level roles remain distinct storage, BL-B2B-008)
 [REL] after the restore, GET the Organization whitelist and the B2B-store Membership whitelist: both equal what the case read before it changed anything (ORG_WL_BEFORE, STORE_WL_BEFORE)","verify_org_b or me_b shows the role reaching organization B (cross-org bleed, P0 on BL-B2B-008); verify_global_a shows org-employee among the member's global roles (org-level role promoted to global); verify_locked_a returns locked=true (BL-AUTH-012, unrelated mechanism touched); assign_org_role_a answers 400 because the whitelist step did not apply (setup, not an isolation result)","[REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_A_ID}}]
 [REST DELETE /api/platform/security/users?names=AGENT-TEST-orgrole014a@yopmail.com]
@@ -1100,8 +1106,8 @@ query {
     }
   }
 }
-[GQL-EXEC introspect_contact_fields]","[COUNT label=introspect_contact_fields] data.__type.fields[?name=rolesInOrganization].args.length = 0
-[COUNT label=introspect_contact_fields] data.__type.fields[?name=isLockedInOrganization].args.length = 0","[API] ORGROLE-013/014's existing `rolesInOrganization` queries (already written with no `organizationId` arg) continue to resolve without `errors[]` for a multi-org actor -- confirms no stale-fixture regression per testing-checklist.md AC11 second bullet","either field's args array is non-empty (an organizationId argument was reintroduced -- reopens the cross-org spoofing risk PROPOSED-BL-CROSS-013 describes); introspection itself returns null for ContactType (type renamed/removed -- broader schema drift, investigate before assuming this specific regression)","No cleanup required -- introspection only, no state mutated","VCST-5239; testing-checklist.md AC11; bl-proposals-2026-07-09.md PROPOSED-BL-CROSS-013 (pending approval)","Automated"
+[GQL-EXEC introspect_contact_fields]","[COUNT label=introspect_contact_fields] data.__type.fields[*?name=rolesInOrganization].args.length = 0
+[COUNT label=introspect_contact_fields] data.__type.fields[*?name=isLockedInOrganization].args.length = 0","[API] ORGROLE-013/014's existing `rolesInOrganization` queries (already written with no `organizationId` arg) continue to resolve without `errors[]` for a multi-org actor -- confirms no stale-fixture regression per testing-checklist.md AC11 second bullet","either field's args array is non-empty (an organizationId argument was reintroduced -- reopens the cross-org spoofing risk PROPOSED-BL-CROSS-013 describes); introspection itself returns null for ContactType (type renamed/removed -- broader schema drift, investigate before assuming this specific regression)","No cleanup required -- introspection only, no state mutated","VCST-5239; testing-checklist.md AC11; bl-proposals-2026-07-09.md PROPOSED-BL-CROSS-013 (pending approval)","Automated"
 "ORGROLE-017","Permission union: a member with BOTH an org-inherited role AND a distinct own membership role is discoverable under either role; changing/removing the individual role override does not strip the org-inherited grant","Org Roles > Permission Union > AC13","High","BL-B2B-005","","Runner-native. Closes testing-checklist.md AC13 (GAP -- zero direct coverage per the checklist's own note). Combines both AC13 sub-cases the BA docs flag in one lifecycle case (same assign-then-mutate-then-reassert shape as ORGROLE-013): (a) UNION -- a member holding an org-inherited role AND their own distinct membership role must be discoverable via EITHER role, not just one; (b) OVERRIDE CHANGE -- changing that member's own role does not retroactively strip the org-inherited grant (the sharp edge testing-checklist.md AC13 calls out: 'override-removal accidentally deleting the inherited base is a highly plausible implementation bug in a union-merge'). Uses the SAME `organization.contacts(roleIds:)` technique live-verified in ORGROLE-015 as the oracle -- deliberately NOT the `changeOrganizationContactRole` GraphQL mutation as the ORACLE query (that mutation is fine for the WRITE in this case since it is called via the safe REST equivalent, `PUT {{BACK_URL}}/api/customer/organization-memberships/{id}`, live-verified 2026-07-09 -- see ORGROLE-010's note for why the GraphQL mutation itself is avoided with ADMIN_DEFAULT). A fresh throwaway org+member is used (not TechFlow/MULTI_ORG_TF_BR) specifically so the member's OWN role can be safely swapped without risking a widely-shared fixture used by other suites (`027-customer-orgs-invites.csv`, `008-b2b-members.csv`) mid-run. Throwaway AGENT-TEST org + member + membership created in Steps.","back_url={{BACK_URL}}; own_role_id=purchasing-agent; own_role_id_after_swap=org-manager; inherited_role_id=org-employee; timestamp={{TIMESTAMP}}; account_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
@@ -1175,7 +1181,7 @@ query($id: String!) {
 [REST DELETE /api/platform/security/users?names=AGENT-TEST-orgrole017@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}}]
 [REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5239; testing-checklist.md AC13; live-verified 2026-07-09 | Synced: VCST-7307 (2026-12-16)","Draft"
-ORGROLE-019,"STORE-scope Membership whitelist override narrows the picker regardless of GLOBAL, proven by removing a currently-visible role",Org Roles > Membership Whitelist > Store Scope Override,High,BL-B2B-011,,"Admin logged into {{BACK_URL}}. STORE-scope twin of ORGROLE-001, exercising the override half of BL-B2B-011's 2026-09-19 amendment. At STORE tenant scope the whitelist is read/written through the v2 tenant-values surface (GET/POST /api/platform/settings/v2/tenant/Store/{storeId}/values), where a dictionary setting's SELECTED set is the `value` field of a flat {settingName: value} map -- inverted from the legacy v1 `allowedValues` field the GLOBAL-scope cases in this suite use (ORGROLE-001/003/004/etc). Source of truth: scripts/seed-data/b2b/membership-roles-whitelist-specs.mjs + set-membership-roles-whitelist.mjs (npm run seed:membership-roles); confirmed live on vcst 2026-09-19 that the fixture alias @td(B2B_STORE_MEMBERSHIP_ROLES.seeded_values) -- Organization employee, Purchasing agent, Organization maintainer, Sales Representative, Advanced Sales Representative (the module's 3 hardcoded pool roles per ModuleConstants.cs plus 2 live-resolved sales-rep roles) -- is already applied to {{STORE_ID}}'s Customer.MembershipRolesWhitelist, and that @td(B2B_STORE_MEMBERSHIP_ROLES.narrowed_omitted_role) ('Purchasing agent') is the single pool role the narrowed variant deliberately omits -- confirmed live on vcst 2026-09-19 via POST /api/platform/security/roles/search {keyword:"""", take:20} returning 20 of 60 roles with 'Purchasing agent' at position 19, i.e. inside the picker's default un-keyworded page, so its disappearance is genuine filtering, not a paging artifact ('Organization employee' and 'Organization maintainer' are both outside that page). The seeder re-checks this property live on every apply and aborts if the role drifts out of the window, so this case no longer has to assume it. This case narrows the STORE value to @td(B2B_STORE_MEMBERSHIP_ROLES.narrowed_values) -- the seeded set minus narrowed_omitted_role -- and asserts the disappearance of @td(B2B_STORE_MEMBERSHIP_ROLES.narrowed_omitted_role), so the case and the fixture can never disagree about which role is the evidence. PICKER PAGING (live-measured 2026-09-18): the Admin SPA roles picker fetches a fixed un-keyworded page of 20 (rolesPickerService.js roles.search({take:20})); this case falsifies via a role that is visible WITHOUT typing a keyword, so its disappearance after narrowing is not confounded by paging (constraint: falsify by removing a currently-visible role, never by adding one that may not be applicable). REFRESH REQUIREMENT: Settings -> Reset cache + a FULL page reload after every settings write, or the picker serves the previous value. Use CDP (not a synthetic click) to open the select2, per the interaction-method correction in ORGROLE-001. Throwaway AGENT-TEST org + member + membership created in Steps.",back_url={{BACK_URL}}; store_id={{STORE_ID}}; password={{DEFAULT_TEST_PASSWORD}}; global_control_role=Organization maintainer,"[AUTH role=ADMIN_DEFAULT]
+"ORGROLE-019","STORE-scope Membership whitelist override narrows the picker regardless of GLOBAL, proven by removing a currently-visible role","Org Roles > Membership Whitelist > Store Scope Override","High","BL-B2B-011","","Admin logged into {{BACK_URL}}. STORE-scope twin of ORGROLE-001, exercising the override half of BL-B2B-011's 2026-09-19 amendment. At STORE tenant scope the whitelist is read/written through the v2 tenant-values surface (GET/POST /api/platform/settings/v2/tenant/Store/{storeId}/values), where a dictionary setting's SELECTED set is the `value` field of a flat {settingName: value} map -- inverted from the legacy v1 `allowedValues` field the GLOBAL-scope cases in this suite use (ORGROLE-001/003/004/etc). Source of truth: scripts/seed-data/b2b/membership-roles-whitelist-specs.mjs + set-membership-roles-whitelist.mjs (npm run seed:membership-roles); confirmed live on vcst 2026-09-19 that the fixture alias @td(B2B_STORE_MEMBERSHIP_ROLES.seeded_values) -- Organization employee, Purchasing agent, Organization maintainer, Sales Representative, Advanced Sales Representative (the module's 3 hardcoded pool roles per ModuleConstants.cs plus 2 live-resolved sales-rep roles) -- is already applied to {{STORE_ID}}'s Customer.MembershipRolesWhitelist, and that @td(B2B_STORE_MEMBERSHIP_ROLES.narrowed_omitted_role) ('Purchasing agent') is the single pool role the narrowed variant deliberately omits -- confirmed live on vcst 2026-09-19 via POST /api/platform/security/roles/search {keyword:"""", take:20} returning 20 of 60 roles with 'Purchasing agent' at position 19, i.e. inside the picker's default un-keyworded page, so its disappearance is genuine filtering, not a paging artifact ('Organization employee' and 'Organization maintainer' are both outside that page). The seeder re-checks this property live on every apply and aborts if the role drifts out of the window, so this case no longer has to assume it. This case narrows the STORE value to @td(B2B_STORE_MEMBERSHIP_ROLES.narrowed_values) -- the seeded set minus narrowed_omitted_role -- and asserts the disappearance of @td(B2B_STORE_MEMBERSHIP_ROLES.narrowed_omitted_role), so the case and the fixture can never disagree about which role is the evidence. PICKER PAGING (live-measured 2026-09-18): the Admin SPA roles picker fetches a fixed un-keyworded page of 20 (rolesPickerService.js roles.search({take:20})); this case falsifies via a role that is visible WITHOUT typing a keyword, so its disappearance after narrowing is not confounded by paging (constraint: falsify by removing a currently-visible role, never by adding one that may not be applicable). REFRESH REQUIREMENT: Settings -> Reset cache + a FULL page reload after every settings write, or the picker serves the previous value. Use CDP (not a synthetic click) to open the select2, per the interaction-method correction in ORGROLE-001. Throwaway AGENT-TEST org + member + membership created in Steps.","back_url={{BACK_URL}}; store_id={{STORE_ID}}; password={{DEFAULT_TEST_PASSWORD}}; global_control_role=Organization maintainer; timestamp={{TIMESTAMP}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP set_global_control]
 POST {{BACK_URL}}/api/platform/settings
 Content-Type: application/json
@@ -1229,7 +1235,7 @@ Body: {""Customer.MembershipRolesWhitelist"": @td(B2B_STORE_MEMBERSHIP_ROLES.nar
 [BLADE] BASELINE_KEYWORD_OPTIONS includes @td(B2B_STORE_MEMBERSHIP_ROLES.narrowed_omitted_role) {OBSERVED} -- read through the keyword because the un-keyworded page holds only the first 20 of every role on the environment (on vcst 'Purchasing agent' fell to #21 on 2026-10-28), so its absence there would be paging; proves the picker is governed by the STORE-scope override (@td(B2B_STORE_MEMBERSHIP_ROLES.seeded_values)), NOT by the GLOBAL control value just written ([Organization maintainer] alone would not include it) -- store wins regardless of global {BL}
 [BLADE] BASELINE_OPTIONS also includes 'Sales Representative' {OBSERVED} -- a role outside the module's hardcoded pool, present only via the STORE override; confirms the picker reads the live STORE tenant value, not the descriptor pool's AllowedValues literal {BL}
 [BLADE] AFTER_NARROW_OPTIONS does NOT include @td(B2B_STORE_MEMBERSHIP_ROLES.narrowed_omitted_role) {OBSERVED} -- narrowing the STORE value to @td(B2B_STORE_MEMBERSHIP_ROLES.narrowed_values) removed a role that was genuinely visible in BASELINE_KEYWORD_OPTIONS under the same keyword, not one added speculatively {BL}
-[BLADE] AFTER_NARROW_ORG_OPTIONS does not equal the GLOBAL control set ([Organization maintainer] only) either -- e.g. 'Organization employee' remains present, as it was in BASELINE_ORG_OPTIONS {OBSERVED} -- confirms the picker keeps reading the STORE value throughout and never falls back to GLOBAL while STORE is non-empty, even a single-entry STORE value {BL}","[API] GET {{BACK_URL}}/api/platform/settings/v2/tenant/Store/{{STORE_ID}}/values -- the ""Customer.MembershipRolesWhitelist"" key equals @td(B2B_STORE_MEMBERSHIP_ROLES.pre_state) after narrow_store, confirming AFTER_NARROW_OPTIONS reflects the persisted STORE value rather than a stale cache",BASELINE_OPTIONS omits 'Purchasing agent' or 'Sales Representative' after a genuine cache-reset+reload (picker wrongly following the GLOBAL control value or the module's hardcoded pool instead of the STORE override -- the exact field-inversion violation BL-B2B-011's 2026-09-19 amendment describes); AFTER_NARROW_OPTIONS still contains 'Purchasing agent' (STORE-scope write not honored / stale cache); AFTER_NARROW_OPTIONS equals the GLOBAL control set alone (picker wrongly fell back to GLOBAL while STORE is still non-empty); a synthetic click that fails to open the select2 dropdown misread as a genuine narrowed result,"[AUTH role=ADMIN_DEFAULT]
+[BLADE] AFTER_NARROW_ORG_OPTIONS does not equal the GLOBAL control set ([Organization maintainer] only) either -- e.g. 'Organization employee' remains present, as it was in BASELINE_ORG_OPTIONS {OBSERVED} -- confirms the picker keeps reading the STORE value throughout and never falls back to GLOBAL while STORE is non-empty, even a single-entry STORE value {BL}","[API] GET {{BACK_URL}}/api/platform/settings/v2/tenant/Store/{{STORE_ID}}/values -- the ""Customer.MembershipRolesWhitelist"" key equals @td(B2B_STORE_MEMBERSHIP_ROLES.pre_state) after narrow_store, confirming AFTER_NARROW_OPTIONS reflects the persisted STORE value rather than a stale cache","BASELINE_OPTIONS omits 'Purchasing agent' or 'Sales Representative' after a genuine cache-reset+reload (picker wrongly following the GLOBAL control value or the module's hardcoded pool instead of the STORE override -- the exact field-inversion violation BL-B2B-011's 2026-09-19 amendment describes); AFTER_NARROW_OPTIONS still contains 'Purchasing agent' (STORE-scope write not honored / stale cache); AFTER_NARROW_OPTIONS equals the GLOBAL control set alone (picker wrongly fell back to GLOBAL while STORE is still non-empty); a synthetic click that fails to open the select2 dropdown misread as a genuine narrowed result","[AUTH role=ADMIN_DEFAULT]
 [REST-OP restore_store]
 POST {{BACK_URL}}/api/platform/settings/v2/tenant/Store/{{STORE_ID}}/values
 Content-Type: application/json
@@ -1243,8 +1249,8 @@ Body: [{""name"": ""Customer.MembershipRolesWhitelist"", ""value"": null, ""allo
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/platform/security/users?names=AGENT-TEST-orgrole019@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}}]
-[REST DELETE /api/members?ids={{ORG_ID}}]",VCST-5239; customer#304; BL-B2B-011 (amended 2026-09-19); Archetype:CONFIG; Technique:DT | Synced: VCST-7307 (2026-12-16),Draft
-ORGROLE-020,Empty STORE-scope Membership whitelist falls through to the live GLOBAL whitelist -- never asserted as unconditional 'all roles',Org Roles > Membership Whitelist > Store Scope Fallback,High,BL-B2B-011,,"Admin logged into {{BACK_URL}}. STORE-scope twin of ORGROLE-018, exercising the fallback half of BL-B2B-011's 2026-09-19 amendment. rolesPickerService.js gates the STORE override with `if (storeValues.length)` -- an empty/absent STORE value is falsy-length, so the override is SKIPPED and the picker falls through to the GLOBAL whitelist, a SECOND hop. On vcst this reads as 'all roles' only because GLOBAL happens to be empty ([]) at rest (see ORGROLE-018's SCOPE NOTE); a deployment with a non-empty GLOBAL whitelist would narrow instead. Per BL-B2B-011's own Violation signal, a case that asserts 'empty STORE ⇒ all roles' without independently confirming GLOBAL is also empty records a coincidence, not the mechanism -- this case therefore WRITES GLOBAL to a KNOWN, deliberately non-empty control set and READS IT BACK live in the same run (EXPECTED_GLOBAL) rather than assuming any ambient state, then asserts the picker against that captured value. Control set chosen for a three-way divergence against the B2B_STORE_MEMBERSHIP_ROLES fixture: 'Purchasing agent' (inside the picker's default un-keyworded page of 20, live-measured 2026-09-18) and 'Organization maintainer' (outside it, requires a keyword) are both in EXPECTED_GLOBAL; 'Advanced Sales Representative' (@td(B2B_STORE_MEMBERSHIP_ROLES.sales_rep_roles), STORE-fixture-only) and 'Organization employee' (module pool, STORE-fixture-only) are both NOT in EXPECTED_GLOBAL, so their absence rules out both 'still serving the stale STORE fixture' and 'empty STORE means unconditional all-roles'. Source of truth: same v1/v2 field-inversion mechanism as ORGROLE-019 -- see that case's Preconditions. REFRESH REQUIREMENT: Settings -> Reset cache + full page reload after every write. Use CDP (not a synthetic click) to open the select2. Throwaway AGENT-TEST org + member + membership created in Steps. Cleanup restores STORE to the full seeded_values set via @td(B2B_STORE_MEMBERSHIP_ROLES.seeded_values_json) and GLOBAL to empty (this suite's established neutral resting state, per ORGROLE-005).","back_url={{BACK_URL}}; store_id={{STORE_ID}}; password={{DEFAULT_TEST_PASSWORD}}; global_control_roles=Organization maintainer,Purchasing agent","[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5239; customer#304; BL-B2B-011 (amended 2026-09-19); Archetype:CONFIG; Technique:DT | Synced: VCST-7307 (2026-12-16)","Draft"
+"ORGROLE-020","Empty STORE-scope Membership whitelist falls through to the live GLOBAL whitelist -- never asserted as unconditional 'all roles'","Org Roles > Membership Whitelist > Store Scope Fallback","High","BL-B2B-011","","Admin logged into {{BACK_URL}}. STORE-scope twin of ORGROLE-018, exercising the fallback half of BL-B2B-011's 2026-09-19 amendment. rolesPickerService.js gates the STORE override with `if (storeValues.length)` -- an empty/absent STORE value is falsy-length, so the override is SKIPPED and the picker falls through to the GLOBAL whitelist, a SECOND hop. On vcst this reads as 'all roles' only because GLOBAL happens to be empty ([]) at rest (see ORGROLE-018's SCOPE NOTE); a deployment with a non-empty GLOBAL whitelist would narrow instead. Per BL-B2B-011's own Violation signal, a case that asserts 'empty STORE ⇒ all roles' without independently confirming GLOBAL is also empty records a coincidence, not the mechanism -- this case therefore WRITES GLOBAL to a KNOWN, deliberately non-empty control set and READS IT BACK live in the same run (EXPECTED_GLOBAL) rather than assuming any ambient state, then asserts the picker against that captured value. Control set chosen for a three-way divergence against the B2B_STORE_MEMBERSHIP_ROLES fixture: 'Purchasing agent' (inside the picker's default un-keyworded page of 20, live-measured 2026-09-18) and 'Organization maintainer' (outside it, requires a keyword) are both in EXPECTED_GLOBAL; 'Advanced Sales Representative' (@td(B2B_STORE_MEMBERSHIP_ROLES.sales_rep_roles), STORE-fixture-only) and 'Organization employee' (module pool, STORE-fixture-only) are both NOT in EXPECTED_GLOBAL, so their absence rules out both 'still serving the stale STORE fixture' and 'empty STORE means unconditional all-roles'. Source of truth: same v1/v2 field-inversion mechanism as ORGROLE-019 -- see that case's Preconditions. REFRESH REQUIREMENT: Settings -> Reset cache + full page reload after every write. Use CDP (not a synthetic click) to open the select2. Throwaway AGENT-TEST org + member + membership created in Steps. Cleanup restores STORE to the full seeded_values set via @td(B2B_STORE_MEMBERSHIP_ROLES.seeded_values_json) and GLOBAL to empty (this suite's established neutral resting state, per ORGROLE-005).","back_url={{BACK_URL}}; store_id={{STORE_ID}}; password={{DEFAULT_TEST_PASSWORD}}; global_control_roles=Organization maintainer,Purchasing agent; timestamp={{TIMESTAMP}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP set_global_control]
 POST {{BACK_URL}}/api/platform/settings
 Content-Type: application/json
@@ -1312,8 +1318,8 @@ Body: [{""name"": ""Customer.MembershipRolesWhitelist"", ""value"": null, ""allo
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/platform/security/users?names=AGENT-TEST-orgrole020@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}}]
-[REST DELETE /api/members?ids={{ORG_ID}}]",VCST-5239; customer#304; BL-B2B-011 (amended 2026-09-19); Archetype:FALLBACK; Technique:DT | Synced: VCST-7307 (2026-12-16),Draft
-ORGROLE-021,Organization roles cannot be added or removed over REST without the role-assignment permission: PUT /api/organizations answers 403 and the roles stay as they were,Org Roles > Server-Side Enforcement > Role-Assignment Permission,Critical,BL-B2B-011,ECL-10.2,"Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles.",back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5239; customer#304; BL-B2B-011 (amended 2026-09-19); Archetype:FALLBACK; Technique:DT | Synced: VCST-7307 (2026-12-16)","Draft"
+"ORGROLE-021","Organization roles cannot be added or removed over REST without the role-assignment permission: PUT /api/organizations answers 403 and the roles stay as they were","Org Roles > Server-Side Enforcement > Role-Assignment Permission","Critical","BL-B2B-011","ECL-10.2","Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles.","back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_wl]
 GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist
 [REST-EXEC read_wl]
@@ -1323,7 +1329,7 @@ GET {{BACK_URL}}/api/platform/security/roles/{{WL_ROLE_NAME}}
 [REST-EXEC resolve_role]
 [REST-CAPTURE resolve_role.body.id -> WL_ROLE_ID]
 [REST-OP create_deny_role]
-POST {{BACK_URL}}/api/platform/security/roles
+PUT {{BACK_URL}}/api/platform/security/roles
 Content-Type: application/json
 Body: {""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}"", ""permissions"": [{""name"": ""customer:access""}, {""name"": ""customer:read""}, {""name"": ""customer:update""}]}
 [REST-EXEC create_deny_role]
@@ -1332,6 +1338,9 @@ POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
 Body: {""userName"": ""agent-test-7307-deny-{{TIMESTAMP}}"", ""email"": ""agent-test-7307-deny-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Manager"", ""roles"": [{""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}""}], ""password"": ""{{DEFAULT_TEST_PASSWORD}}"", ""emailConfirmed"": true}
 [REST-EXEC create_deny_user]
+[REST-OP verify_deny_user]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-deny-{{TIMESTAMP}}
+[REST-EXEC verify_deny_user]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1368,16 +1377,17 @@ Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Org
 [REST-EXEC remove_as_deny]
 [REST-OP read_after_remove]
 GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
-[REST-EXEC read_after_remove]","[STATUS label=assign_as_deny] 403 {DOC} (#332 README) {OBSERVED} vcptcore 2026-12-16
+[REST-EXEC read_after_remove]","[COUNT label=verify_deny_user] body.roles[*?name=AGENT-TEST-7307-deny-{{TIMESTAMP}}].length = 1 (the deny user holds the deny role before any 403 is asserted) {OBSERVED}
+[STATUS label=assign_as_deny] 403 {DOC} (#332 README) {OBSERVED} vcptcore 2026-12-16
 [BODY label=assign_as_deny] body.errors[0] names the platform:security:update:role permission {OBSERVED}
 [COUNT label=read_after_assign] body.roles.length = 0 {OBSERVED}
 [STATUS label=assign_as_admin] 2xx {DOC} (no over-blocking for an administrator)
 [STATUS label=remove_as_deny] 403 {DOC} {OBSERVED}
-[COUNT label=read_after_remove] body.roles[?roleName={{WL_ROLE_NAME}}].length = 1 {OBSERVED}",[API] GET /api/organizations/{{ORG_ID}} after each refused write shows the state from before it,assign_as_deny or remove_as_deny returns 2xx; roles differ after a refused write; assign_as_admin refused,"[AUTH role=ADMIN_DEFAULT]
+[COUNT label=read_after_remove] body.roles[*?roleName={{WL_ROLE_NAME}}].length = 1 {OBSERVED}","[API] GET /api/organizations/{{ORG_ID}} after each refused write shows the state from before it","assign_as_deny or remove_as_deny returns 2xx; roles differ after a refused write; assign_as_admin refused","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A1,A2; vc-module-customer#332 README; Archetype:TAMPER Technique:DT Behavior:b2b.role.assignment-whitelist Catches:role-change-without-permission",Draft
-ORGROLE-022,Organization roles cannot be changed through a PATCH of the organization or of the member: each answers 403 and nothing is saved,Org Roles > Server-Side Enforcement > Role-Assignment Permission,High,BL-B2B-011,ECL-10.2,"Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. Both PATCH surfaces take a JSON Patch document.",back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A1,A2; vc-module-customer#332 README; Archetype:TAMPER Technique:DT Behavior:b2b.role.assignment-whitelist Catches:role-change-without-permission","Draft"
+"ORGROLE-022","Organization roles cannot be changed through a PATCH of the organization or of the member: each answers 403 and nothing is saved","Org Roles > Server-Side Enforcement > Role-Assignment Permission","High","BL-B2B-011","ECL-10.2","Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. Both PATCH surfaces take a JSON Patch document.","back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_wl]
 GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist
 [REST-EXEC read_wl]
@@ -1387,7 +1397,7 @@ GET {{BACK_URL}}/api/platform/security/roles/{{WL_ROLE_NAME}}
 [REST-EXEC resolve_role]
 [REST-CAPTURE resolve_role.body.id -> WL_ROLE_ID]
 [REST-OP create_deny_role]
-POST {{BACK_URL}}/api/platform/security/roles
+PUT {{BACK_URL}}/api/platform/security/roles
 Content-Type: application/json
 Body: {""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}"", ""permissions"": [{""name"": ""customer:access""}, {""name"": ""customer:read""}, {""name"": ""customer:update""}]}
 [REST-EXEC create_deny_role]
@@ -1396,6 +1406,9 @@ POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
 Body: {""userName"": ""agent-test-7307-deny-{{TIMESTAMP}}"", ""email"": ""agent-test-7307-deny-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Manager"", ""roles"": [{""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}""}], ""password"": ""{{DEFAULT_TEST_PASSWORD}}"", ""emailConfirmed"": true}
 [REST-EXEC create_deny_user]
+[REST-OP verify_deny_user]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-deny-{{TIMESTAMP}}
+[REST-EXEC verify_deny_user]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1411,21 +1424,18 @@ Body: grant_type=password&username=agent-test-7307-deny-{{TIMESTAMP}}&password={
 [REST-CAPTURE deny_token.body.access_token -> DENY_TOKEN]
 [REST-OP patch_org_add]
 PATCH {{BACK_URL}}/api/organizations/{{ORG_ID}}
-Content-Type: application/json
 Authorization: Bearer {{DENY_TOKEN}}
 Content-Type: application/json-patch+json
 Body: [{""op"": ""add"", ""path"": ""/roles/-"", ""value"": {""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""{{WL_ROLE_ID}}"", ""roleName"": ""{{WL_ROLE_NAME}}""}}]
 [REST-EXEC patch_org_add]
 [REST-OP patch_org_replace]
 PATCH {{BACK_URL}}/api/organizations/{{ORG_ID}}
-Content-Type: application/json
 Authorization: Bearer {{DENY_TOKEN}}
 Content-Type: application/json-patch+json
 Body: [{""op"": ""replace"", ""path"": ""/roles"", ""value"": [{""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""{{WL_ROLE_ID}}"", ""roleName"": ""{{WL_ROLE_NAME}}""}]}]
 [REST-EXEC patch_org_replace]
 [REST-OP patch_member]
 PATCH {{BACK_URL}}/api/members/{{ORG_ID}}
-Content-Type: application/json
 Authorization: Bearer {{DENY_TOKEN}}
 Content-Type: application/json-patch+json
 Body: [{""op"": ""add"", ""path"": ""/roles/-"", ""value"": {""organizationId"": ""{{ORG_ID}}"", ""roleId"": ""{{WL_ROLE_ID}}"", ""roleName"": ""{{WL_ROLE_NAME}}""}}]
@@ -1433,14 +1443,15 @@ Body: [{""op"": ""add"", ""path"": ""/roles/-"", ""value"": {""organizationId"":
 [AUTH role=ADMIN_DEFAULT]
 [REST-OP read_after]
 GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
-[REST-EXEC read_after]","[STATUS label=patch_org_add] 403 {DOC} {OBSERVED}
+[REST-EXEC read_after]","[COUNT label=verify_deny_user] body.roles[*?name=AGENT-TEST-7307-deny-{{TIMESTAMP}}].length = 1 (the deny user holds the deny role before any 403 is asserted) {OBSERVED}
+[STATUS label=patch_org_add] 403 {DOC} {OBSERVED}
 [STATUS label=patch_org_replace] 403 {DOC} {OBSERVED}
 [STATUS label=patch_member] 403 {DOC} {OBSERVED}
-[COUNT label=read_after] body.roles.length = 0 {OBSERVED}",[API] the same documents sent with an administrator token are not refused for authority,any PATCH returns 2xx; roles non-empty after the case,"[AUTH role=ADMIN_DEFAULT]
+[COUNT label=read_after] body.roles.length = 0 {OBSERVED}","[API] the same documents sent with an administrator token are not refused for authority","any PATCH returns 2xx; roles non-empty after the case","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]",VCST-7307; checklist A3; vc-module-customer#332 README; Archetype:PARITY Technique:DT Behavior:b2b.role.assignment-whitelist Catches:patch-path-skips-role-permission,Draft
-ORGROLE-023,"Member save endpoints, single and bulk, refuse an organization whose roles changed when the caller lacks the role-assignment permission, and a refused batch saves nothing",Org Roles > Server-Side Enforcement > Role-Assignment Permission,High,BL-B2B-011,ECL-10.2,"Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. A second throwaway organization ORG_B is created (renamed in the same batch as the refused change).",back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A3; vc-module-customer#332 README; Archetype:PARITY Technique:DT Behavior:b2b.role.assignment-whitelist Catches:patch-path-skips-role-permission","Draft"
+"ORGROLE-023","Member save endpoints, single and bulk, refuse an organization whose roles changed when the caller lacks the role-assignment permission, and a refused batch saves nothing","Org Roles > Server-Side Enforcement > Role-Assignment Permission","High","BL-B2B-011","ECL-10.2","Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. A second throwaway organization ORG_B is created (renamed in the same batch as the refused change).","back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_wl]
 GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist
 [REST-EXEC read_wl]
@@ -1450,7 +1461,7 @@ GET {{BACK_URL}}/api/platform/security/roles/{{WL_ROLE_NAME}}
 [REST-EXEC resolve_role]
 [REST-CAPTURE resolve_role.body.id -> WL_ROLE_ID]
 [REST-OP create_deny_role]
-POST {{BACK_URL}}/api/platform/security/roles
+PUT {{BACK_URL}}/api/platform/security/roles
 Content-Type: application/json
 Body: {""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}"", ""permissions"": [{""name"": ""customer:access""}, {""name"": ""customer:read""}, {""name"": ""customer:update""}]}
 [REST-EXEC create_deny_role]
@@ -1459,6 +1470,9 @@ POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
 Body: {""userName"": ""agent-test-7307-deny-{{TIMESTAMP}}"", ""email"": ""agent-test-7307-deny-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Manager"", ""roles"": [{""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}""}], ""password"": ""{{DEFAULT_TEST_PASSWORD}}"", ""emailConfirmed"": true}
 [REST-EXEC create_deny_user]
+[REST-OP verify_deny_user]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-deny-{{TIMESTAMP}}
+[REST-EXEC verify_deny_user]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1508,17 +1522,18 @@ GET {{BACK_URL}}/api/organizations/{{ORG_B_ID}}
 POST {{BACK_URL}}/api/members/search
 Content-Type: application/json
 Body: {""keyword"": ""AGENT-TEST-7307-023C-{{TIMESTAMP}}"", ""memberType"": ""Organization"", ""take"": 5}
-[REST-EXEC search_c]","[STATUS label=put_member_roles] 403 {DOC} {OBSERVED}
+[REST-EXEC search_c]","[COUNT label=verify_deny_user] body.roles[*?name=AGENT-TEST-7307-deny-{{TIMESTAMP}}].length = 1 (the deny user holds the deny role before any 403 is asserted) {OBSERVED}
+[STATUS label=put_member_roles] 403 {DOC} {OBSERVED}
 [STATUS label=put_bulk] 403 {DOC} {OBSERVED}
 [STATUS label=post_bulk_new_org] 403 {DOC} {OBSERVED}
 [COUNT label=read_a] body.roles.length = 0 {OBSERVED}
 [BODY label=read_b] body.name = AGENT-TEST-7307-023B-{{TIMESTAMP}} {OBSERVED} (the rename in the same batch was not saved)
-[COUNT label=search_c] body.totalCount = 0 {OBSERVED}",[API] the refused POST left no AGENT-TEST-7307-023C organization behind (search_c),a bulk or single save returns 2xx; ORG_B renamed although the batch was refused; the organization from the refused POST exists,"[AUTH role=ADMIN_DEFAULT]
+[COUNT label=search_c] body.totalCount = 0 {OBSERVED}","[API] the refused POST left no AGENT-TEST-7307-023C organization behind (search_c)","a bulk or single save returns 2xx; ORG_B renamed although the batch was refused; the organization from the refused POST exists","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
 [REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/members?ids={{ORG_B_ID}}]",VCST-7307; checklist A4; vc-module-customer#332 README; Archetype:SCOPE Technique:DT Behavior:b2b.role.assignment-whitelist Catches:bulk-path-skips-role-permission,Draft
-ORGROLE-024,"A membership role change over REST needs the role-assignment permission: PUT organization-memberships answers 403 for the caller without it, and a save without roles clears them only for an administrator",Org Roles > Server-Side Enforcement > Role-Assignment Permission,High,BL-B2B-011,ECL-10.2,"Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. A throwaway customer (contact + account) with a membership in the organization holding org-employee is created in Steps.",back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; membership role to add = org-maintainer; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/members?ids={{ORG_B_ID}}]","VCST-7307; checklist A4; vc-module-customer#332 README; Archetype:SCOPE Technique:DT Behavior:b2b.role.assignment-whitelist Catches:bulk-path-skips-role-permission","Draft"
+"ORGROLE-024","A membership role change over REST needs the role-assignment permission: PUT organization-memberships answers 403 for the caller without it, and a save without roles clears them only for an administrator","Org Roles > Server-Side Enforcement > Role-Assignment Permission","High","BL-B2B-011","ECL-10.2","Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. A throwaway customer (contact + account) with a membership in the organization holding org-employee is created in Steps.","back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; membership role to add = org-maintainer; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_wl]
 GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist
 [REST-EXEC read_wl]
@@ -1528,7 +1543,7 @@ GET {{BACK_URL}}/api/platform/security/roles/{{WL_ROLE_NAME}}
 [REST-EXEC resolve_role]
 [REST-CAPTURE resolve_role.body.id -> WL_ROLE_ID]
 [REST-OP create_deny_role]
-POST {{BACK_URL}}/api/platform/security/roles
+PUT {{BACK_URL}}/api/platform/security/roles
 Content-Type: application/json
 Body: {""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}"", ""permissions"": [{""name"": ""customer:access""}, {""name"": ""customer:read""}, {""name"": ""customer:update""}]}
 [REST-EXEC create_deny_role]
@@ -1537,6 +1552,9 @@ POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
 Body: {""userName"": ""agent-test-7307-deny-{{TIMESTAMP}}"", ""email"": ""agent-test-7307-deny-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Manager"", ""roles"": [{""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}""}], ""password"": ""{{DEFAULT_TEST_PASSWORD}}"", ""emailConfirmed"": true}
 [REST-EXEC create_deny_user]
+[REST-OP verify_deny_user]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-deny-{{TIMESTAMP}}
+[REST-EXEC verify_deny_user]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1599,19 +1617,20 @@ Body: {""id"": ""{{MEMBERSHIP_ID}}"", ""userId"": ""{{USER_ID}}"", ""organizatio
 POST {{BACK_URL}}/api/customer/organization-memberships/search
 Content-Type: application/json
 Body: {""userId"": ""{{USER_ID}}""}
-[REST-EXEC read_roles_after_admin]","[STATUS label=put_roles_as_deny] 403 {DOC} {OBSERVED}
+[REST-EXEC read_roles_after_admin]","[COUNT label=verify_deny_user] body.roles[*?name=AGENT-TEST-7307-deny-{{TIMESTAMP}}].length = 1 (the deny user holds the deny role before any 403 is asserted) {OBSERVED}
+[STATUS label=put_roles_as_deny] 403 {DOC} {OBSERVED}
 [STATUS label=put_no_roles_as_deny] 403 {DOC} {OBSERVED} (a body without roles removes every role)
 [BODY label=read_roles] body.results[?organizationId={{ORG_ID}}].roles is exactly [org-employee] {OBSERVED}
-[STATUS label=put_no_roles_as_admin] 200 {DOC} {OBSERVED}
-[COUNT label=read_roles_after_admin] body.results[?organizationId={{ORG_ID}}].roles.length = 0 {OBSERVED}",[API] the membership read-back after each refused write shows the original role only,a membership write by the caller without the permission returns 2xx; roles changed after a 403; the administrator cannot clear roles,"[AUTH role=ADMIN_DEFAULT]
+[STATUS label=put_no_roles_as_admin] 2xx (204 No Content) {DOC} {OBSERVED}
+[COUNT label=read_roles_after_admin] body.results[*?organizationId={{ORG_ID}}].roles.length = 0 {OBSERVED}","[API] the membership read-back after each refused write shows the original role only","a membership write by the caller without the permission returns 2xx; roles changed after a 403; the administrator cannot clear roles","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-m24-{{TIMESTAMP}}@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}}]
 [AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A5,A13; vc-module-customer#332 README; Archetype:PARITY Technique:DT Behavior:b2b.role.assignment-whitelist Catches:membership-path-skips-role-permission",Draft
-ORGROLE-025,"The role-assignment check does not over-block: a caller without it can still rename the organization, and re-saving the same roles is accepted",Org Roles > Server-Side Enforcement > No Over-Blocking,High,BL-B2B-011,ECL-10.2,"Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. ORG_ID first receives the whitelisted role from an administrator so the caller can re-save it unchanged.",back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A5,A13; vc-module-customer#332 README; Archetype:PARITY Technique:DT Behavior:b2b.role.assignment-whitelist Catches:membership-path-skips-role-permission","Draft"
+"ORGROLE-025","The role-assignment check does not over-block: a caller without it can still rename the organization, and re-saving the same roles is accepted","Org Roles > Server-Side Enforcement > No Over-Blocking","High","BL-B2B-011","ECL-10.2","Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. ORG_ID first receives the whitelisted role from an administrator so the caller can re-save it unchanged.","back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_wl]
 GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist
 [REST-EXEC read_wl]
@@ -1621,7 +1640,7 @@ GET {{BACK_URL}}/api/platform/security/roles/{{WL_ROLE_NAME}}
 [REST-EXEC resolve_role]
 [REST-CAPTURE resolve_role.body.id -> WL_ROLE_ID]
 [REST-OP create_deny_role]
-POST {{BACK_URL}}/api/platform/security/roles
+PUT {{BACK_URL}}/api/platform/security/roles
 Content-Type: application/json
 Body: {""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}"", ""permissions"": [{""name"": ""customer:access""}, {""name"": ""customer:read""}, {""name"": ""customer:update""}]}
 [REST-EXEC create_deny_role]
@@ -1630,6 +1649,9 @@ POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
 Body: {""userName"": ""agent-test-7307-deny-{{TIMESTAMP}}"", ""email"": ""agent-test-7307-deny-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Manager"", ""roles"": [{""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}""}], ""password"": ""{{DEFAULT_TEST_PASSWORD}}"", ""emailConfirmed"": true}
 [REST-EXEC create_deny_user]
+[REST-OP verify_deny_user]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-deny-{{TIMESTAMP}}
+[REST-EXEC verify_deny_user]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1664,14 +1686,15 @@ Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}-renamed"", ""memberType"
 [AUTH role=ADMIN_DEFAULT]
 [REST-OP read_after]
 GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
-[REST-EXEC read_after]","[STATUS label=rename_as_deny] 2xx {DOC} {OBSERVED} (A6: 204)
+[REST-EXEC read_after]","[COUNT label=verify_deny_user] body.roles[*?name=AGENT-TEST-7307-deny-{{TIMESTAMP}}].length = 1 (the deny user holds the deny role before any 403 is asserted) {OBSERVED}
+[STATUS label=rename_as_deny] 2xx {DOC} {OBSERVED} (A6: 204)
 [STATUS label=resave_as_deny] 2xx {DOC} {OBSERVED} (identical roles are not a role change)
 [BODY label=read_after] body.name = {{ORG_NAME}}-renamed {OBSERVED}
-[COUNT label=read_after] body.roles[?roleName={{WL_ROLE_NAME}}].length = 1 {OBSERVED}",[API] a casing-only difference in the resent roleId or roleName is also treated as unchanged (2xx) {DOC},403 on a rename or an unchanged re-save; the role lost after the rename,"[AUTH role=ADMIN_DEFAULT]
+[COUNT label=read_after] body.roles[*?roleName={{WL_ROLE_NAME}}].length = 1 {OBSERVED}","[API] a casing-only difference in the resent roleId or roleName is also treated as unchanged (2xx) {DOC}","403 on a rename or an unchanged re-save; the role lost after the rename","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A6,A11; vc-module-customer#332 README; Archetype:BOUNDARY Technique:EP Behavior:b2b.role.assignment-whitelist Catches:over-blocking-unchanged-roles",Draft
-ORGROLE-026,An administrator adding a whitelisted organization role over REST succeeds and is stored; an unknown role id is refused with a not-found error and nothing is saved,Org Roles > Server-Side Enforcement > Whitelist Validation,High,BL-B2B-011,ECL-10.2,"Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. Only ADMIN_DEFAULT writes; the deny user is created by the shared setup but unused.",back_url={{BACK_URL}}; role = first entry of the saved Customer.OrganizationRolesWhitelist; unknown_role_id=agent-test-unknown-role-7307 (matches no role); timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A6,A11; vc-module-customer#332 README; Archetype:BOUNDARY Technique:EP Behavior:b2b.role.assignment-whitelist Catches:over-blocking-unchanged-roles","Draft"
+"ORGROLE-026","An administrator adding a whitelisted organization role over REST succeeds and is stored; an unknown role id is refused with a not-found error and nothing is saved","Org Roles > Server-Side Enforcement > Whitelist Validation","High","BL-B2B-011","ECL-10.2","Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles. Only ADMIN_DEFAULT writes; the deny user is created by the shared setup but unused.","back_url={{BACK_URL}}; role = first entry of the saved Customer.OrganizationRolesWhitelist; unknown_role_id=agent-test-unknown-role-7307; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_wl]
 GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist
 [REST-EXEC read_wl]
@@ -1681,7 +1704,7 @@ GET {{BACK_URL}}/api/platform/security/roles/{{WL_ROLE_NAME}}
 [REST-EXEC resolve_role]
 [REST-CAPTURE resolve_role.body.id -> WL_ROLE_ID]
 [REST-OP create_deny_role]
-POST {{BACK_URL}}/api/platform/security/roles
+PUT {{BACK_URL}}/api/platform/security/roles
 Content-Type: application/json
 Body: {""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}"", ""permissions"": [{""name"": ""customer:access""}, {""name"": ""customer:read""}, {""name"": ""customer:update""}]}
 [REST-EXEC create_deny_role]
@@ -1690,6 +1713,9 @@ POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
 Body: {""userName"": ""agent-test-7307-deny-{{TIMESTAMP}}"", ""email"": ""agent-test-7307-deny-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Manager"", ""roles"": [{""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}""}], ""password"": ""{{DEFAULT_TEST_PASSWORD}}"", ""emailConfirmed"": true}
 [REST-EXEC create_deny_user]
+[REST-OP verify_deny_user]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-deny-{{TIMESTAMP}}
+[REST-EXEC verify_deny_user]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1719,15 +1745,16 @@ Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}-unknown"", ""memberType"
 [REST-EXEC add_unknown_with_valid]
 [REST-OP read_after_unknown]
 GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
-[REST-EXEC read_after_unknown]","[STATUS label=add_whitelisted] 2xx {BL} BL-B2B-011 {OBSERVED} (A7: 204)
-[COUNT label=read_after_add] body.roles[?roleName={{WL_ROLE_NAME}}].length = 1 {OBSERVED}
+[REST-EXEC read_after_unknown]","[COUNT label=verify_deny_user] body.roles[*?name=AGENT-TEST-7307-deny-{{TIMESTAMP}}].length = 1 (the deny user holds the deny role before any 403 is asserted) {OBSERVED}
+[STATUS label=add_whitelisted] 2xx {BL} BL-B2B-011 {OBSERVED} (A7: 204)
+[COUNT label=read_after_add] body.roles[*?roleName={{WL_ROLE_NAME}}].length = 1 {OBSERVED}
 [STATUS label=add_unknown_with_valid] 400 {DOC} {OBSERVED}
 [BODY label=add_unknown_with_valid] body.errors[0] contains not found {OBSERVED}
-[BODY label=read_after_unknown] body.name = {{ORG_NAME}} and body.roles.length = 1 {OBSERVED} (nothing from the refused body was saved)",[API] the role id is resolved from GET /api/platform/security/roles/{name},a whitelisted role refused; unknown role id accepted; the organization renamed although the request was refused,"[AUTH role=ADMIN_DEFAULT]
+[BODY label=read_after_unknown] body.name = {{ORG_NAME}} and body.roles.length = 1 {OBSERVED} (nothing from the refused body was saved)","[API] the role id is resolved from GET /api/platform/security/roles/{name}","a whitelisted role refused; unknown role id accepted; the organization renamed although the request was refused","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A7,A10; vc-module-customer#332 README; Archetype:SILENT Technique:EP Behavior:b2b.role.assignment-whitelist Catches:partial-save-on-refused-role-write",Draft
-ORGROLE-027,"A PUT /api/members of an organization with roles omitted or null leaves the stored roles unchanged, for an administrator and for the caller without the role-assignment permission",Org Roles > Server-Side Enforcement > Omitted Roles,Medium,BL-B2B-011,ECL-8.1,"Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles.",back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A7,A10; vc-module-customer#332 README; Archetype:SILENT Technique:EP Behavior:b2b.role.assignment-whitelist Catches:partial-save-on-refused-role-write","Draft"
+"ORGROLE-027","A PUT /api/members of an organization with roles omitted or null leaves the stored roles unchanged, for an administrator and for the caller without the role-assignment permission","Org Roles > Server-Side Enforcement > Omitted Roles","Medium","BL-B2B-011","ECL-8.1","Runner-native. Since Customer 3.1039.0 (vc-module-customer#332) assigning or removing organization or membership roles over REST needs the platform:security:update:role permission. Fixture created in Steps (AGENT-TEST- prefix, removed in Cleanup): back-office role DENY_ROLE with customer:access, customer:read, customer:update and NOT platform:security:update:role; back-office user DENY_USER holding only DENY_ROLE; a throwaway organization created over REST (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists). The role-whitelist settings are READ-ONLY unless the case says otherwise: the role used is the first entry of the saved Customer.OrganizationRolesWhitelist. PUT /api/organizations is a full replace (KB-E129A8EF): every PUT resends the full body and changes only roles.","back_url={{BACK_URL}}; deny user with customer:read and customer:update only; role = first entry of the saved Customer.OrganizationRolesWhitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_wl]
 GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist
 [REST-EXEC read_wl]
@@ -1737,7 +1764,7 @@ GET {{BACK_URL}}/api/platform/security/roles/{{WL_ROLE_NAME}}
 [REST-EXEC resolve_role]
 [REST-CAPTURE resolve_role.body.id -> WL_ROLE_ID]
 [REST-OP create_deny_role]
-POST {{BACK_URL}}/api/platform/security/roles
+PUT {{BACK_URL}}/api/platform/security/roles
 Content-Type: application/json
 Body: {""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}"", ""permissions"": [{""name"": ""customer:access""}, {""name"": ""customer:read""}, {""name"": ""customer:update""}]}
 [REST-EXEC create_deny_role]
@@ -1746,6 +1773,9 @@ POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
 Body: {""userName"": ""agent-test-7307-deny-{{TIMESTAMP}}"", ""email"": ""agent-test-7307-deny-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Manager"", ""roles"": [{""name"": ""AGENT-TEST-7307-deny-{{TIMESTAMP}}""}], ""password"": ""{{DEFAULT_TEST_PASSWORD}}"", ""emailConfirmed"": true}
 [REST-EXEC create_deny_user]
+[REST-OP verify_deny_user]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-deny-{{TIMESTAMP}}
+[REST-EXEC verify_deny_user]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1779,12 +1809,13 @@ Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Org
 [AUTH role=ADMIN_DEFAULT]
 [REST-OP read_after]
 GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
-[REST-EXEC read_after]","[STATUS label=omit_as_admin] 2xx {OBSERVED} (A12: 204)
+[REST-EXEC read_after]","[COUNT label=verify_deny_user] body.roles[*?name=AGENT-TEST-7307-deny-{{TIMESTAMP}}].length = 1 (the deny user holds the deny role before any 403 is asserted) {OBSERVED}
+[STATUS label=omit_as_admin] 2xx {OBSERVED} (A12: 204)
 [STATUS label=null_as_deny] 2xx {OBSERVED}
-[COUNT label=read_after] body.roles[?roleName={{WL_ROLE_NAME}}].length = 1 {OBSERVED}",[API] no other organization field changed by the two saves,roles cleared by a member save that carries no roles; a 403 on the null-roles save by the caller without the permission (omitted roles treated as a removal),"[AUTH role=ADMIN_DEFAULT]
+[COUNT label=read_after] body.roles[*?roleName={{WL_ROLE_NAME}}].length = 1 {OBSERVED}","[API] no other organization field changed by the two saves","roles cleared by a member save that carries no roles; a 403 on the null-roles save by the caller without the permission (omitted roles treated as a removal)","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]",VCST-7307; checklist A12; vc-module-customer#332 README; Archetype:SILENT Technique:EG Behavior:b2b.role.assignment-whitelist Catches:null-roles-clears-roles,Draft
+[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]","VCST-7307; checklist A12; vc-module-customer#332 README; Archetype:SILENT Technique:EG Behavior:b2b.role.assignment-whitelist Catches:null-roles-clears-roles","Draft"
 ORGROLE-028,A bulk update holding one refused role change and one unchanged organization is refused as a whole: neither organization is saved,Org Roles > Server-Side Enforcement > Batch Atomicity,High,BL-B2B-011,ECL-8.1,"Runner-native. Administrator token only. Two throwaway organizations created over REST. The role placed on ORG_A in the batch (Test_Data out_role_name) must lie OUTSIDE the saved Customer.OrganizationRolesWhitelist: guard - BLOCKED, not FAIL, when read_wl.allowedValues contains it (the whitelist is read, never written).",back_url={{BACK_URL}}; out_role_name=Pushmessages manager; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_wl]
 GET {{BACK_URL}}/api/platform/settings/Customer.OrganizationRolesWhitelist
@@ -1903,7 +1934,7 @@ Body: [{""name"": ""Customer.OrganizationRolesWhitelist"", ""value"": null, ""al
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-m29-{{TIMESTAMP}}@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}},{{ORG_ID}}]",VCST-7307; checklist A15; vc-module-customer#332 README; Archetype:CONFIG Technique:DT Behavior:b2b.role.effective Catches:non-whitelisted-role-permissions-in-token,Draft
-ORGROLE-030,A saved empty Membership whitelist restricts nothing on the server: an administrator can assign any membership role over REST,Org Roles > Server-Side Enforcement > Empty Whitelist,Medium,BL-B2B-011,ECL-8.1,"Runner-native. NEEDS A WINDOW: the setting is global and shared, so run alone; record the saved allowedValues first and restore them as a set at the end and in Cleanup (restore order may differ: compare as a set). The REST check reads the PLATFORM-level Customer.MembershipRolesWhitelist only, and only once it is saved (OrganizationRoleAssignmentAuthorizer.GetWhitelistAsync; module README): a store-level value (edited in Stores > <store> > Settings > Roles, ORGROLE-019/020) does not take part in it, so no store value is touched here. Throwaway organization, customer and membership created over REST.","back_url={{BACK_URL}}; role = Purchasing agent, outside the saved whitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
+"ORGROLE-030","A saved empty Membership whitelist restricts nothing on the server: an administrator can assign any membership role over REST","Org Roles > Server-Side Enforcement > Empty Whitelist","Medium","BL-B2B-011","ECL-8.1","Runner-native. NEEDS A WINDOW: the setting is global and shared, so run alone; record the saved allowedValues first and restore them as a set at the end and in Cleanup (restore order may differ: compare as a set). The REST check reads the PLATFORM-level Customer.MembershipRolesWhitelist only, and only once it is saved (OrganizationRoleAssignmentAuthorizer.GetWhitelistAsync; module README): a store-level value (edited in Stores > <store> > Settings > Roles, ORGROLE-019/020) does not take part in it, so no store value is touched here. Throwaway organization, customer and membership created over REST.","back_url={{BACK_URL}}; role = Purchasing agent, outside the saved whitelist; password={{DEFAULT_TEST_PASSWORD}}; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_wl]
 GET {{BACK_URL}}/api/platform/settings/Customer.MembershipRolesWhitelist
 [REST-EXEC read_wl]
@@ -1964,9 +1995,9 @@ Body: [{""name"": ""Customer.MembershipRolesWhitelist"", ""value"": null, ""allo
 [REST-OP read_wl_after]
 GET {{BACK_URL}}/api/platform/settings/Customer.MembershipRolesWhitelist
 [REST-EXEC read_wl_after]","[STATUS label=assign_outside] 400 {DOC} {OBSERVED} (A9) -- precondition guard: BLOCKED, not FAIL, when it returns 2xx because the saved list is already empty or holds the role
-[STATUS label=assign_any] 200 {DOC} {OBSERVED} (A16)
+[STATUS label=assign_any] 2xx (204 No Content) {DOC} {OBSERVED} (A16)
 [BODY label=read_membership] body.results[?organizationId={{ORG_ID}}].roles[?roleId=purchasing-agent].length = 1 {OBSERVED}
-[BODY label=read_wl_after] allowedValues equals SAVED_WL as a set {OBSERVED}",[API] the same assignment with the list restored is refused again (400),400 while the saved list is empty (empty read as deny-all); the setting not restored as a set,"[AUTH role=ADMIN_DEFAULT]
+[BODY label=read_wl_after] allowedValues equals SAVED_WL as a set {OBSERVED}","[API] the same assignment with the list restored is refused again (400)","400 while the saved list is empty (empty read as deny-all); the setting not restored as a set","[AUTH role=ADMIN_DEFAULT]
 [REST-OP restore_wl]
 POST {{BACK_URL}}/api/platform/settings
 Content-Type: application/json
@@ -1974,4 +2005,4 @@ Body: [{""name"": ""Customer.MembershipRolesWhitelist"", ""value"": null, ""allo
 [REST-EXEC restore_wl]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-m30-{{TIMESTAMP}}@yopmail.com]
-[REST DELETE /api/members?ids={{MEMBER_ID}},{{ORG_ID}}]",VCST-7307; checklist A16; vc-module-customer#332 README; Archetype:CONFIG Technique:EP Behavior:b2b.role.assignment-whitelist.empty-global-offers-all Catches:empty-whitelist-read-as-deny-all,Draft
+[REST DELETE /api/members?ids={{MEMBER_ID}},{{ORG_ID}}]","VCST-7307; checklist A16; vc-module-customer#332 README; Archetype:CONFIG Technique:EP Behavior:b2b.role.assignment-whitelist.empty-global-offers-all Catches:empty-whitelist-read-as-deny-all","Draft"

@@ -1,55 +1,64 @@
 {
-  "runId": "REG-2026-12-10-W6-0836",
+  "runId": "REG-2026-12-16-1840",
   "status": "completed",
-  "startedAt": "2026-12-10T05:40:08.341Z",
-  "selection": "045,046,048c,070,071 (Sprint 26-24 W6, playwright-edge only)",
-  "env": "vcst",
+  "startedAt": "2026-12-16T18:40:51.819Z",
+  "selection": "027,027b,049,050d,058,125 --ids (VCST-7307 lifecycle 5a, 40 targets)",
+  "env": "vcptcore",
   "suites": {
-    "070": {
+    "125": {
       "status": "done",
-      "lane": "browser",
-      "cases": 57,
-      "browser": "playwright-edge",
-      "pass": 29,
-      "fail": 1,
-      "blocked": 9
+      "lane": "fastpath",
+      "cases": 3,
+      "browser": "playwright-firefox",
+      "pass": 3,
+      "fail": 0,
+      "blocked": 0
     },
-    "046": {
+    "027b": {
       "status": "done",
       "lane": "browser",
-      "cases": 41,
-      "browser": "playwright-edge",
-      "pass": 8,
-      "fail": 1,
-      "blocked": 6
+      "cases": 23,
+      "browser": "playwright-chrome",
+      "pass": 4,
+      "fail": 17,
+      "blocked": 2
     },
-    "045": {
+    "027": {
       "status": "done",
       "lane": "browser",
-      "cases": 32,
+      "cases": 7,
+      "browser": "playwright-edge",
+      "pass": 5,
+      "fail": 2,
+      "blocked": 0
+    },
+    "049": {
+      "status": "done",
+      "lane": "browser",
+      "cases": 2,
       "browser": "playwright-edge",
       "pass": 2,
       "fail": 0,
-      "blocked": 8
+      "blocked": 0
     },
-    "071": {
+    "058": {
       "status": "done",
       "lane": "browser",
-      "cases": 18,
+      "cases": 1,
       "browser": "playwright-edge",
-      "pass": 11,
-      "fail": 0,
-      "blocked": 5
+      "pass": 0,
+      "fail": 1,
+      "blocked": 0
     },
-    "048c": {
+    "050d": {
       "status": "done",
-      "lane": "deterministic",
-      "cases": 49,
-      "browser": null,
-      "pass": 36,
-      "fail": 8,
-      "blocked": 3
+      "lane": "browser",
+      "cases": 4,
+      "browser": "playwright-firefox",
+      "pass": 3,
+      "fail": 1,
+      "blocked": 0
     }
   },
-  "finishedAt": "2026-12-10T07:00:51.060Z"
+  "finishedAt": "2026-12-16T20:01:12.677Z"
 }
