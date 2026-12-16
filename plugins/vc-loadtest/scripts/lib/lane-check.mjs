@@ -55,7 +55,8 @@ export async function checkLane(root, name, url, timeoutMs = 120_000) {
     const send = (msg) => {
       if (!settled && child.stdin.writable) child.stdin.write(`${JSON.stringify(msg)}\n`);
     };
-    child.on("exit", (c) => finish({ ok: false, detail: `the browser lane stopped (exit ${c})${lastErr() ? `: ${lastErr()}` : ""}` }));
+    // "close", not "exit": only then has the last stderr chunk (vc-secrets' reason for refusing) been read.
+    child.on("close", (c) => finish({ ok: false, detail: `the browser lane stopped (exit ${c})${lastErr() ? `: ${lastErr()}` : ""}` }));
     child.stderr.on("data", (d) => {
       err += d;
     });
