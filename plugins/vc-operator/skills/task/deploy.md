@@ -54,8 +54,9 @@ The storefront build was made for the modules in its `backend-packages.json`. Wh
 
 1. **Plan** as above. `notBuilt`: wait for that PR's CI (phase 8 watches it) and plan again. `blockers`: failed
    checks, running checks or a conflict; fix or wait first, and say in one line why the deployment waits.
-2. **Confirm** in two or three lines: what goes where (each PR as its part, "FE part #2780", "BE part (x-cart)
-   #162"), what `--align` raises, and that the environment is shared: the build replaces what the team sees there
+2. **Confirm** in two or three lines, in plain words (asking.md, "How to talk"): what goes where (each PR as its
+   part, "the FE part", "the BE part (x-cart)"), what `--align` raises and why ("the environment's cart module is
+   older than the storefront needs"), and that the environment is shared: the build replaces what the team sees there
    until someone changes it; on `vcst-dev` the next merge into vc-frontend's dev replaces the storefront again. Ask
    "Open the deployment pull request?". Nothing is written before a yes.
 3. **Prepare:** `node "<plugin folder>/bin/deploy.mjs" prepare --key <KEY> --notes <task notes> [--env <branch>]

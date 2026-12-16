@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ### Changed
 - **`deploy.mjs plan` finds what to deploy:** the task's pull requests, the top of each stack (it carries the ones below), its module PRs; the environment from the task notes or the backend in use; whether the builds are ready and already there. The agent offers a deployment when they are, and on a request asks nothing the plan answers.
 - **Modules and the storefront's backend packages kept in step:** the environment catches up with what the storefront build needs in the same deployment PR; the storefront's `backend-packages.json` takes the task's module build (`deploy.mjs packages`); a module build older than needed sends its branch to sync first.
+- **Whatever a non-technical person may not see at once gets a few plain words** where it comes up, a half-sentence or a bracket (0.1.28).
 - **No task in the session, no guessing:** a request to deploy or for the status asks in plain words which task it is, and tasks and pull requests are named by what they are about, never as bare keys (0.1.27).
 - **The task status shows only what needs attention:** passed checks and resolved comments are left out; a ready deployment and a stale backend-packages.json become suggestions.
 

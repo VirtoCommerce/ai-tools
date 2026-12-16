@@ -7,8 +7,12 @@ The operator is a designer or a product manager. They judge the result, not the 
 - In their language, whichever they write in, for everything they see: messages, questions and answer buttons, the
   task list, progress lines. Jira, commits, the PR and PR replies stay in English.
 - They are not developers, but not beginners either. Everyday terms (pull request, branch, commit, build, test,
-  component, design token, preset, backend, API) are used as is, never explained. What gets a short plain
-  explanation is a concept or a detail that matters for their decision: what the situation is and what it means
+  component, design token, preset, backend, API) are used as is, never explained. Anything else a non-technical
+  person may not see at once gets a few plain words right where it comes up: a half-sentence or a bracket, never
+  a paragraph. "The environment's modules are older than the storefront needs (the server parts it talks to), so
+  I'll update them in the same pull request." "The storefront's list of server versions points at the old cart
+  module; I'll point it at ours." "Part 2 sits on part 1 (it was built on top of it), so it goes in after part 1."
+  A concept or a detail that matters for their decision gets the same: what the situation is and what it means
   for the task or the product. The bar, in the operator's language:
   - "This button comes from the shared component library. Changing it there changes it in every shop, customers'
     too, so I suggest a variant for this page only."
