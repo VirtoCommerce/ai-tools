@@ -8,6 +8,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Stage 1: the script update and the CI run — `vc-loadtest` `0.4.0` — 2026-12-15
+
+### Added
+
+- **`/loadtest-script <NN-NN>`** — brings the k6 script in step with the live storefront on the sprint branch
+  `loadtest/sprint-<NN-NN>`: two browser walks per VU group with a HAR, triage against the script's **files**
+  (`model.json` steps × requestMap, `graphql/`, `getVars()` in `requests/` — no request dump), the mechanical fixes
+  applied and the rest wired by the agent, a diff check before every push (only `graphql/`, `requests/`, `scenarios/`,
+  `reports/<NN-NN>/`; no `check()` / `assertions()` removed or changed), a short CI smoke (≤ 3 attempts, judged on
+  k6's exit, exceptions and `LOADTEST_ERROR` classes), and one self-contained **before/after HTML page** from the one
+  journal `reports/<NN-NN>/decisions.json`. Nobody is asked; product defects are findings, never script changes.
+- **`/loadtest-run [sprint|smoke]`** — dispatch through the pinned `loadtest-dispatch` tool (pins `repo`, `workflow`,
+  `base`; the tool checks that `--sha` is the head of `--ref` and that a sprint branch stays in the allowed paths),
+  wait (resumable), register: the artifact (`run.json`, `summary.json`, `report.html`) and the job log in
+  `test-results/<runId>/`. An official run starts only from the sprint branch at the sha its smoke passed.
+- **`/loadtest <NN-NN>`** — the script update, then the run, resumable. The report comes with stage 2.
+- `/loadtest-init` also sets up the **browser lane** of the script update: the lane config with `recordHar`, the
+  `.mcp.json` entry `vc-secrets run playwright-chrome.loadtest` (vc-init `0.14.0`, now the minimum, declares it bound to
+  `loadtest-account-password`), and runs vc-init's install-deps (`graphql`).
+- Offline reference cases: `scripts/reference-check.mjs` on `fixtures/reference/`.
+- Catalog `0.18.0`: the vc-loadtest description.
+
 ## vc-loadtest's browser lane, bound to the pool's own password — `vc-init` `0.14.0` — 2026-12-15
 
 ### Added

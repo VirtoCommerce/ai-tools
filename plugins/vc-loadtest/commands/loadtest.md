@@ -1,0 +1,41 @@
+---
+description: "One command per sprint — bring the k6 script in step with the live storefront on the sprint branch loadtest/sprint-<NN-NN> (/loadtest-script), then launch the run (/loadtest-run), resumable from the first unfinished step. The report comes with the next stage. Usual call: /loadtest 26-25."
+argument-hint: "<sprint NN-NN> [sprint|smoke] [--resume]"
+disable-model-invocation: true
+---
+
+# /loadtest
+
+Write to the operator in the language they write in. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`),
+work **from the harness clone**, and keep the chain's state through `scripts/chain.mjs` — never by editing
+`.vc-loadtest/state.json`.
+
+## Start or continue
+
+```bash
+node "$pluginRoot/scripts/chain.mjs" begin --sprint <NN-NN> [--profile <sprint|smoke>]   # a new /loadtest <NN-NN>
+node "$pluginRoot/scripts/chain.mjs" next                                                # --resume, or after a step
+```
+
+On an unfinished chain `begin` does not start a new one: it names the next step. A chain of another sprint that is
+not finished stops `begin` — finish it, or `chain.mjs end`.
+
+## The steps
+
+Before each step print one line: `Launching /loadtest-<step>`. Run each step exactly as its own command file says
+(`$pluginRoot/commands/loadtest-<step>.md` — read it when you reach the step), then record the outcome with
+`node "$pluginRoot/scripts/chain.mjs" set <step> <done|blocked|stopped|failed> [--note …]`.
+
+1. **script** — `/loadtest-script <NN-NN>`: two browser walks per group, the comparison with the script's files,
+   the fixes on the sprint branch, the short smoke, the before/after page. `passed` ⇒ `set script done` and go on at
+   once. `blocked-product` or `blocked-smoke` ⇒ `set script blocked --note "<outcome>"`, show the page, and stop: no
+   run is made.
+2. **run** — `/loadtest-run <profile>` on the sprint branch at the sha the smoke passed. The stand is prepared by
+   hand until the stand stage ships: ask the operator once whether it is ready. A run already going in CI is waited
+   for again by id, never relaunched. Registered ⇒ `set run done`, then `chain.mjs end`. Aborted ⇒
+   `set run failed --note "aborted"` and stop: a retry needs the stand prepared again.
+
+## Summary
+
+One line per step (✓ / ✗ / …), the before/after page, the run's id, k6 exit code and run folder. The verdict and the
+report come with the next stage of the plugin.

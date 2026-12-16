@@ -1,0 +1,20 @@
+{
+  "_fixture": "synthetic — the output of write-run-json.mjs on harness-inputs.json, captured during the build",
+  "schemaVersion": 1,
+  "kind": "vc-loadtest-run",
+  "runId": "lt-smoke-fixture-0001",
+  "status": "complete",
+  "github": { "repository": null, "runId": "1", "runAttempt": null, "workflow": null, "sha": "0123456789abcdef0123456789abcdef01234567", "ref": null },
+  "profile": "smoke",
+  "profileVersion": "5955c5cf",
+  "modelVersion": "447ef39c",
+  "resetId": null,
+  "environment": "vcptcore-loadtest",
+  "platform": { "version": "3.1071.0", "modules": [{ "id": "VirtoCommerce.Orders", "version": "3.1024.0" }] },
+  "generator": { "location": "github-hosted", "runner": null, "image": null },
+  "startedAt": "2026-12-06T00:00:00Z",
+  "endedAt": "2026-12-06T00:12:00Z",
+  "k6": { "version": "k6 v1.3.0 (go1.24, linux/amd64)\nExtensions:\n  github.com/elastic/xk6-output-elasticsearch v0.3.0, output-elasticsearch [output]", "exitCode": 99, "thresholdsBreached": true, "thresholdFactor": 0.0001, "imageTar": "k6-elasticsearch-v1.3.0-es0.3.0.tar", "imageSha256": "0000000000000000000000000000000000000000000000000000000000000000", "summaryMode": "default", "newMachineReadableSummary": false, "features": "", "httpProtocols": { "HTTP/2.0": 120 } },
+  "esIndex": null,
+  "files": { "summary": true, "report": false }
+}

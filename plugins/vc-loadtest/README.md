@@ -1,11 +1,12 @@
-# vc-loadtest — load testing for Virto Commerce (in development; first stage: init)
+# vc-loadtest — load testing for Virto Commerce (in development; stage 1: script update + run)
 
 **This file is the plugin's normative description.** Change it in the same commit as the behaviour it describes.
 
 > Can make mistakes: check what it writes before relying on it.
 
-This stage ships one command. The load-test cycle (script check, stand data, the CI run, the report) comes in later
-stages, one at a time.
+This stage ships four commands: `/loadtest-init` (set up), `/loadtest-script` (bring the k6 script in step with the
+live storefront), `/loadtest-run` (the CI run) and `/loadtest` (both, once per sprint). The report and the stand
+preparation come in the next stages, one at a time; until then the stand is prepared by hand.
 
 ## Install
 
@@ -23,9 +24,9 @@ Working on the plugin itself, load it from a checkout instead, together with its
 claude --plugin-dir <ai-tools>/plugins/vc-loadtest --plugin-dir <ai-tools>/plugins/vc-init --plugin-dir <ai-tools>/plugins/vc-secrets
 ```
 
-Depends on **vc-init ≥ 0.13.0** (the short profile, profile-set, the secret declarations with vc-loadtest's tasks, the
-`$VC_RUN` bridge) and **vc-secrets ≥ 0.4.0** (`has`: is the token stored, without reading it). Node ≥ 22, built-ins
-only — nothing to install.
+Depends on **vc-init ≥ 0.14.0** (the short profile, profile-set, the secret declarations with vc-loadtest's tasks and
+its browser lane, the `$VC_RUN` bridge, install-deps) and **vc-secrets ≥ 0.4.0** (`has`: is the token stored, without
+reading it). Node ≥ 22; one npm dependency, `graphql`, installed by `/loadtest-init` through vc-init's install-deps.
 
 ## `/loadtest-init`
 
@@ -55,8 +56,13 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
    again shows and approves them.
 6. **The stand's passwords**: `loadtest-admin-password` (the admin above) and `loadtest-account-password` (the load
    accounts in `model.json`, which the script check also walks with).
-7. **The check** — what a run still misses, reported, never written: `model.json` thresholds for the sprint; on
-   GitHub the token's push right and the run workflow active. Then: restart Claude Code once.
+7. **The browser lane** of the script update (D-060): `config/mcp-playwright-chrome.config.json` (Chromium, a HAR of
+   every walk) and the `.mcp.json` entry `playwright-chrome` → `vc-secrets run playwright-chrome.loadtest`, both kept
+   out of the harness's git (`.git/info/exclude`, with `test-results/`, `.vc-fix/`, `.vc-loadtest/`); vc-init declares
+   that server bound to `loadtest-account-password` — the same secret, no copy.
+8. **The check** — what a run still misses, reported, never written: `model.json` thresholds for the sprint; on
+   GitHub the token's push right and the run workflow active; the lane declared, recording a HAR, in `.mcp.json`. Then:
+   restart Claude Code once.
 
 Every secret goes the same way: `vc-secrets has` says whether the project holds it (from the store, never the value,
 and only in a folder trusted for the project); a stored one gets one question, «Use it or overwrite it?»; a missing one
@@ -70,6 +76,62 @@ Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login [--run-workflo
 every operator step. One JSON report: `status` `needs-trust` | `needs-secrets` | `needs-workflow` | `no-harness` |
 `ready` | `incomplete` | `stopped`; `secrets` (name, purpose, stored, and vc-secrets' reason for "unknown");
 `setCommands`; `operatorSteps`; with `ready` / `incomplete` also `pins`, `standName`, `ok`, `problems`. Exit 1 = stopped
-on what the repository holds; 2 = cannot go on — a plugin missing or too old (vc-init < 0.13.0, vc-secrets < 0.4.0,
+on what the repository holds; 2 = cannot go on — a plugin missing or too old (vc-init < 0.14.0, vc-secrets < 0.4.0,
 checked before anything is written), an unreadable profile or trust file, a session-login axis, a failed write: relay
 and stop; 3 = an answer refused: ask it again.
+
+## The harness contract
+
+The plugin reads only: `K6_Platform/load-tests/model.json` (`schemaVersion: 1` — groups, profiles, thresholds, verdict
+parameters) with the harness's own `lib/model.js`; the run workflow's inputs `profile`, `runId`, `thresholdFactor`
+(smoke only); the artifact `loadtest-<runId>` with `run.json`, `summary.json`, `report.html`; the `LOADTEST_ERROR {json}`
+lines of the job log. No versioning: before every run the plugin checks the script against the live site and updates
+it (ADR, D-044).
+
+## `/loadtest-script <NN-NN>` — the script update
+
+On the sprint branch `loadtest/sprint-<NN-NN>` (made from the harness's default branch, or continued from origin):
+
+1. **Two browser walks per VU group** on the lane above, signed in as the first account of the order-creating group's
+   pool — the login typed as text, the password by its NAME `LOADTEST_ACCOUNT_PASSWORD`; each step marked before it
+   starts; the HAR saved per walk.
+2. **Triage** against the script's **files** (no request dump, D-046): the calls of each group from `model.json`
+   (`steps` × `requestMap`), the documents from `graphql/`, the variables' shape from `getVars()` in `requests/`. Every
+   difference and every misbehaviour goes into one bin — follow, finding, noise — by rule; nobody is asked (D-052).
+   Only the steps a walk performed are compared (a step marked missing — no control, no password — is left out),
+   and a step whose calls the previous step's action already sent is not a stop. A finding that stops a user action
+   the run needs blocks the run.
+3. **Fix** on the branch: the mechanical follows are applied (documents, variables, renames); the agent wires the rest
+   in `requests/` / `scenarios/`. Before every push the whole branch diff against the default branch may touch only
+   `graphql/`, `requests/`, `scenarios/` and `reports/<NN-NN>/`, and no `check()` / `assertions()` may be removed or
+   changed (D-051).
+4. **Smoke** in CI on the branch at the pushed sha, at most three attempts: complete, k6 exit 0, no k6 exception, no
+   `LOADTEST_ERROR` of class product or script, every changed operation called. Its sha is where the official run goes.
+5. **One before/after HTML page**, `K6_Platform/load-tests/reports/<NN-NN>/script-update.html`, built from the one
+   journal `reports/<NN-NN>/decisions.json` (D-053): what the live site does, what the script did, what changed (the
+   diff), what was left as a finding, the smoke. A person reviews the branch through a normal PR.
+
+Script: `scripts/script-check.mjs` — `begin`, `walk-plan`, `mark`, `save-har`, `triage`, `schema`, `fix`, `smoke`,
+`report`.
+
+## `/loadtest-run [sprint|smoke]` — the CI run
+
+Dispatches the run workflow through the pinned bridge tool `loadtest-dispatch` (repository, workflow and default
+branch are the trusted task's pins), waits (polls every 5 minutes, resumable), and downloads the artifact and the job
+log into `test-results/<runId>/`. Where a run starts: the default branch or the sprint branch; an **official** run only
+from the sprint branch, at the sha its smoke passed (a later commit that touches only `reports/<NN-NN>/` keeps it). The
+tool itself refuses a sha that is not the head of the ref, and a sprint branch that leaves the allowed paths or loosens a
+check. One run on the stand at a time. Aborted runs are recorded as such; exit 99 (thresholds breached) is a result.
+Every run carries `resetId: "unknown"` until the stand stage. Script: `scripts/run.mjs` — `start`, `wait`,
+`register`, `resume`.
+
+## `/loadtest <NN-NN>` — once per sprint
+
+The script update, then the run, resumable from the first unfinished step (`scripts/chain.mjs`). The verdict and the
+report come with the next stage.
+
+## Offline reference cases
+
+`node scripts/reference-check.mjs` (from the plugin folder) runs the real modules on
+`fixtures/reference/` — preflight, branch rules, run.json, the log lines, the script side from files, the comparison
+with a walk, the smoke judge, the page. No bridge, no network.
