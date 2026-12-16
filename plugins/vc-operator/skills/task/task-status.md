@@ -8,12 +8,25 @@ in the chat. One task: the one they name, else the current one.
    `<worktree>/.claude/tmp/jira.json` as `{"title","status"}`. Without a ticket, skip the file.
 2. Run `node "<plugin folder>/bin/task-status.mjs" --key <KEY> --lang <en or ru: the operator's language> --jira
    <that file> --notes <worktree>/.claude/tmp/task-notes.md`. Outside a task's worktree, leave out `--notes`.
-3. Show its `text` as it is, in your message, with nothing added before it. In another language, translate it line
-   by line and keep the lamps, links and numbers. After it, at most one sentence: what you will do about the move,
-   when the move is yours.
+3. Show its `text` in your message, with nothing before it. In another language, translate it line by line and keep
+   the lamps, links and numbers. Where the task notes know the real reason behind a part's state (a draft kept for a
+   reason, a part waiting for a backend release), put that reason in its `→` line in place of the script's.
+4. When it ends with suggestions, ask about them one at a time ([asking.md](asking.md)), the first one first, and do
+   each on a yes:
+   - **Send for review:** `gh pr ready <number>` in that part's worktree, after phase 6 is clean for it
+     (pull-request.md, "Open it").
+   - **Fix checks, resolve a conflict, answer comments, update from the base:** phase 8 (pull-request.md, "Keeping it
+     alive").
+   - **Ask the team for a review, remind that a part can be merged:** you cannot send messages. Give the message from
+     the text (or one line for a reminder) and say where it goes: the team's chat or the pull request's comments. A
+     comment on the pull request only on the operator's yes to that exact text.
+   - Merging is never yours: the team merges.
 
-The text finds every pull request with the key across VirtoCommerce. Its first line after the title says whose move
-it is and what to do. Then one line per open pull request: a lamp (🔴 something is broken, 🟡 waiting for an answer,
-🟢 fine, ⚪ not started or checks still running), the part, the status, the link; under it the checks and the review
-comments as numbers (open and total, never their text), and which part it is stacked on. Merged pull requests fold
-into one line; the test environments from the task's deployment pull requests close it.
+The text finds every pull request with the key across VirtoCommerce. A part is named by what it changes: the FE
+part (vc-frontend), the BE part with its module (x-cart, x-api, platform), tests, numbered when one repository
+has several. The first line after the title says whose move it is. Then one block per open pull request: a lamp
+(🔴 something is broken, 🟡 waiting for someone, 🟢 fine, ⚪ a draft, checks still running, or a build not meant to be
+merged), the status and the link; the checks and the review comments as numbers (open and total, never their
+text) and what it is stacked on; and `→` what it needs in plain words. Merged parts fold into one line, the test
+environments follow, and the suggestions close it: a review waiting two days or more comes with a ready message for
+the team.

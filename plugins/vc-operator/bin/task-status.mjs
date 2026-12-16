@@ -2,7 +2,7 @@
 // The task status: collects a task's pull requests from GitHub and tells where they stand in a few chat lines.
 //   task-status.mjs --key <KEY> [--jira <file.json>] [--notes <task-notes.md>] [--lang en|ru]
 // --jira: { "title", "status" }, read by the agent through the Atlassian connector.
-// Prints { ok, text, prs, turn }: show `text` to the operator as it is. Reads only.
+// Prints { ok, text, prs, turn, offers }: show `text` to the operator as it is. Reads only.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -20,6 +20,8 @@ const QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner
 number title url state isDraft createdAt baseRefName headRefName reviewDecision mergeStateStatus
 repository{nameWithOwner}
 reviewThreads(first:100){nodes{isResolved}}
+timelineItems(itemTypes:[READY_FOR_REVIEW_EVENT],last:1){nodes{... on ReadyForReviewEvent{createdAt}}}
+reviews(last:1){nodes{submittedAt}}
 commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
 ... on CheckRun{status conclusion} ... on StatusContext{state}}}}}}}}}}`;
 
@@ -75,8 +77,8 @@ function main() {
   const notes = o.notes && existsSync(o.notes) ? readFileSync(o.notes, "utf8") : "";
   const prs = findPrs(key);
   markDeployed(prs, notes);
-  const { text, turn } = statusText({ key, jira, prs, lang: o.lang === "ru" ? "ru" : "en" });
-  out({ ok: true, text, prs: prs.map((p) => `${p.repo}#${p.number}`), turn });
+  const { text, turn, offers } = statusText({ key, jira, prs, lang: o.lang === "ru" ? "ru" : "en" });
+  out({ ok: true, text, prs: prs.map((p) => `${p.repo}#${p.number}`), turn, offers });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

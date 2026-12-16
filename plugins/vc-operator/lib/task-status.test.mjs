@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTitle, deployments, lyingOn, normalizePr, signal, statusText } from "./task-status.mjs";
+import { cleanTitle, deployments, kind, lyingOn, normalizePr, signal, statusText, waitingDays } from "./task-status.mjs";
 
+const NOW = Date.parse("2026-12-16T12:00:00Z");
 const pr = (o) => ({
   repo: "VirtoCommerce/vc-frontend",
   number: 1,
@@ -15,12 +16,15 @@ const pr = (o) => ({
   mergeState: "CLEAN",
   checks: { total: 5, failed: 0, running: 0 },
   threads: { total: 0, open: 0 },
-  createdAt: "2026-12-01T00:00:00Z",
+  createdAt: "2026-12-16T09:00:00Z",
+  readyAt: null,
+  reviewedAt: null,
   deployedOn: [],
   ...o,
 });
+const status = (prs, lang = "en", extra = {}) => statusText({ key: "VCST-1", prs, lang, now: NOW, ...extra });
 
-test("normalizePr counts failed and running checks and open threads", () => {
+test("normalizePr counts failed and running checks, open threads and review timing", () => {
   const contexts = [
     { status: "COMPLETED", conclusion: "FAILURE" },
     { status: "IN_PROGRESS", conclusion: null },
@@ -33,54 +37,80 @@ test("normalizePr counts failed and running checks and open threads", () => {
     state: "OPEN",
     repository: { nameWithOwner: "VirtoCommerce/vc-frontend" },
     reviewThreads: { nodes: [{ isResolved: true }, { isResolved: false }] },
+    timelineItems: { nodes: [{ createdAt: "2026-12-10T00:00:00Z" }] },
+    reviews: { nodes: [{ submittedAt: "2026-12-12T00:00:00Z" }] },
     commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: contexts } } } }] },
   });
   assert.deepEqual(p.checks, { total: 5, failed: 2, running: 2 });
   assert.deepEqual(p.threads, { total: 2, open: 1 });
+  assert.equal(waitingDays(p, NOW), 4);
+});
+
+test("parts are named by what they change: FE, BE with the module, tests", () => {
+  assert.deepEqual(kind("VirtoCommerce/vc-frontend"), { side: "fe" });
+  assert.deepEqual(kind("VirtoCommerce/vc-module-x-cart"), { side: "be", label: "x-cart" });
+  assert.deepEqual(kind("VirtoCommerce/vc-platform"), { side: "be", label: "platform" });
+  assert.deepEqual(kind("VirtoCommerce/vc-test-automation-framework"), { side: "tests" });
+  const { text } = status(
+    [
+      pr({ number: 1, repo: "VirtoCommerce/vc-module-x-cart" }),
+      pr({ number: 2, head: "feat/b" }),
+      pr({ number: 3, head: "feat/c", base: "feat/b", createdAt: "2026-12-16T10:00:00Z" }),
+    ],
+    "ru",
+  );
+  assert.match(text, /\*\*BE часть \(x-cart\) — на ревью\*\*/);
+  assert.match(text, /\*\*FE часть 1 — на ревью\*\*/);
+  assert.match(text, /\*\*FE часть 2 — на ревью\*\*/);
+  assert.match(text, /стоит на: FE часть 1/);
 });
 
 test("the first line after the title names the most urgent move", () => {
-  const broken = pr({ number: 2, checks: { total: 5, failed: 2, running: 0 }, createdAt: "2026-12-02" });
+  const broken = pr({ number: 2, head: "b", checks: { total: 5, failed: 2, running: 0 }, createdAt: "2026-12-16T10:00:00Z" });
   const asked = pr({ number: 1, threads: { total: 3, open: 1 } });
-  assert.equal(statusText({ key: "VCST-1", prs: [asked, broken] }).turn, "The author's move: fix 2 failed checks in part 2.");
-  assert.equal(statusText({ key: "VCST-1", prs: [asked] }).turn, "The author's move: answer 1 open comment in the pull request.");
-  assert.equal(statusText({ key: "VCST-1", prs: [pr({})] }).turn, "The reviewer's move: the pull request waits for a review.");
-  assert.equal(statusText({ key: "VCST-1", prs: [pr({ state: "MERGED" })] }).turn, "Everything is merged.");
-  assert.equal(statusText({ key: "VCST-1", prs: [] }).turn, "No pull requests for this task yet.");
+  assert.equal(status([asked, broken]).turn, "The author's move: fix 2 failed checks in the FE part 2.");
+  assert.equal(status([asked]).turn, "The author's move: answer 1 open comment in the FE part.");
+  assert.equal(status([pr({ createdAt: "2026-12-13T09:00:00Z" })]).turn, "The reviewer's move: the FE part waits for a review, 3 days now.");
+  assert.equal(status([pr({ state: "MERGED" })]).turn, "Everything is merged.");
+  assert.equal(status([pr({ draft: true, title: "[DO NOT MERGE] GA build" })]).turn, "Nothing to do now: the open pull requests are builds for checking, not for merging.");
+  assert.equal(status([]).turn, "No pull requests for this task yet.");
+});
+
+test("each part says in plain words what it needs", () => {
+  const hint = (o) => status([pr(o)], "ru").text.match(/→ (.*)/)[1];
+  assert.equal(hint({ draft: true }), "черновик, но выглядит готовым: проверки прошли, открытых замечаний нет — можно отдавать на ревью");
+  assert.equal(hint({ draft: true, checks: { total: 5, failed: 1, running: 0 } }), "черновик, и проверки упали: сначала починить их");
+  assert.equal(hint({ title: "[DO NOT MERGE] build", checks: { total: 5, failed: 1, running: 0 } }), "сборка для проверки, вливать её не будут");
+  assert.equal(hint({ mergeState: "DIRTY" }), "конфликт с dev: пока его не разрешить, влить нельзя");
+  assert.equal(hint({ review: "APPROVED" }), "одобрено, проверки прошли — можно вливать (вливает команда)");
+  assert.equal(hint({ createdAt: "2026-12-13T09:00:00Z" }), "ждёт ревью уже 3 дня, никто пока не начал");
+  assert.equal(hint({ createdAt: "2026-12-10T09:00:00Z", reviewedAt: "2026-12-11T09:00:00Z" }), "после последнего ревью прошло 5 дней, следующего пока нет");
+  assert.equal(hint({}), "отдано на ревью сегодня");
+});
+
+test("a review waiting for days becomes a suggestion with a message for the team", () => {
+  const { text, offers } = status([pr({ number: 2780, url: "https://github.com/VirtoCommerce/vc-frontend/pull/2780", title: "feat(VCST-1): new configurator", createdAt: "2026-12-13T09:00:00Z" })], "ru");
+  assert.equal(offers, 1);
+  assert.match(text, /\*\*Предлагаю:\*\*\n1\. Попросить команду посмотреть: FE часть \(ждёт 3 дня\)\. Сообщение, которое можно отправить:/);
+  assert.match(text, /   > Привет! Посмотрите, пожалуйста, vc-frontend #2780 «new configurator»: https:\/\/github\.com\/VirtoCommerce\/vc-frontend\/pull\/2780 — ждёт ревью уже 3 дня\. Спасибо!/);
+  assert.equal(status([pr({})]).offers, 0);
 });
 
 test("Russian plurals agree with the number", () => {
-  const turn = (n) => statusText({ key: "VCST-1", prs: [pr({ checks: { total: 30, failed: n, running: 0 } })], lang: "ru" }).turn;
-  assert.equal(turn(1), "Ход автора: PR — починить 1 упавшую проверку.");
-  assert.equal(turn(3), "Ход автора: PR — починить 3 упавшие проверки.");
-  assert.equal(turn(11), "Ход автора: PR — починить 11 упавших проверок.");
-  assert.equal(turn(21), "Ход автора: PR — починить 21 упавшую проверку.");
+  const turn = (n) => status([pr({ checks: { total: 30, failed: n, running: 0 } })], "ru").turn;
+  assert.equal(turn(1), "Ход автора: FE часть — починить 1 упавшую проверку.");
+  assert.equal(turn(3), "Ход автора: FE часть — починить 3 упавшие проверки.");
+  assert.equal(turn(11), "Ход автора: FE часть — починить 11 упавших проверок.");
+  assert.equal(turn(21), "Ход автора: FE часть — починить 21 упавшую проверку.");
 });
 
-test("each open pull request gets a lamp, its status and its numbers; merged ones fold into one line", () => {
-  const { text } = statusText({
-    key: "VCST-1",
-    jira: { title: "Reorder", status: "In Progress" },
-    prs: [
-      pr({ number: 1, state: "MERGED", repo: "VirtoCommerce/vc-module-order", url: "https://x/1" }),
-      pr({ number: 2, head: "feat/b", review: "APPROVED", threads: { total: 4, open: 0 }, createdAt: "2026-12-02" }),
-      pr({ number: 3, base: "feat/b", head: "feat/c", draft: true, checks: { total: 9, failed: 0, running: 4 }, createdAt: "2026-12-03" }),
-    ],
-  });
-  const lines = text.split("\n");
-  assert.equal(lines[0], "**VCST-1 — Reorder** · Jira: In Progress");
-  assert.match(text, /🟢 \*\*Part 2 — approved\*\* · \[vc-frontend #2\]/);
-  assert.match(text, /checks passed · 4 comments, all resolved/);
-  assert.match(text, /⚪ \*\*Part 3 — draft\*\*/);
-  assert.match(text, /checks running \(5 of 9 done\) · no comments · stacked on part 2/);
-  assert.match(text, /✅ Already merged: \[vc-module-order #1\]\(https:\/\/x\/1\)$/m);
-});
-
-test("the lamp is red for broken, yellow for waiting on an answer, green when fine", () => {
-  assert.equal(signal(pr({ mergeState: "DIRTY" })), "🔴");
-  assert.equal(signal(pr({ threads: { total: 1, open: 1 } })), "🟡");
-  assert.equal(signal(pr({ draft: true })), "⚪");
-  assert.equal(signal(pr({})), "🟢");
+test("the lamp is red for broken, yellow for waiting on someone, green when fine", () => {
+  assert.equal(signal(pr({ mergeState: "DIRTY" }), NOW), "🔴");
+  assert.equal(signal(pr({ threads: { total: 1, open: 1 } }), NOW), "🟡");
+  assert.equal(signal(pr({ createdAt: "2026-12-13T09:00:00Z" }), NOW), "🟡");
+  assert.equal(signal(pr({ draft: true }), NOW), "⚪");
+  assert.equal(signal(pr({ title: "[DO NOT MERGE] x", checks: { total: 5, failed: 2, running: 0 } }), NOW), "⚪");
+  assert.equal(signal(pr({}), NOW), "🟢");
 });
 
 test("a PR whose base is another PR's head in the same repository is stacked on it", () => {
@@ -92,6 +122,15 @@ test("a PR whose base is another PR's head in the same repository is stacked on 
   assert.equal(under.has(other), false);
 });
 
+test("merged parts fold into one line grouped by repository", () => {
+  const { text } = status([
+    pr({ number: 1, state: "MERGED", repo: "VirtoCommerce/vc-module-order", url: "https://x/1" }),
+    pr({ number: 2, state: "MERGED", repo: "VirtoCommerce/vc-module-order", url: "https://x/2", head: "b" }),
+    pr({ number: 3, state: "MERGED", url: "https://x/3", head: "c" }),
+  ]);
+  assert.match(text, /✅ Already merged: BE part \(order\) \[#1\]\(https:\/\/x\/1\), \[#2\]\(https:\/\/x\/2\) · FE part \[#3\]\(https:\/\/x\/3\)$/m);
+});
+
 test("deployment PRs become environments, newest per environment, and are not listed as parts", () => {
   const dep = (env, n, state, at) => pr({ repo: "VirtoCommerce/vc-deploy-dev", number: n, head: `VCST-1-${env}-deployment${n > 10 ? `-${n}` : ""}`, state, createdAt: at, url: `https://d/${n}` });
   const prs = [pr({}), dep("vcst-qa", 5, "CLOSED", "2026-12-01"), dep("vcst-qa", 11, "MERGED", "2026-12-03"), dep("vcst-dev", 6, "OPEN", "2026-12-02")];
@@ -99,14 +138,14 @@ test("deployment PRs become environments, newest per environment, and are not li
     deployments(prs, "VCST-1").map((e) => `${e.env}:${e.state}`),
     ["vcst-dev:OPEN", "vcst-qa:MERGED"],
   );
-  const { text } = statusText({ key: "VCST-1", prs });
+  const { text } = status(prs);
   assert.match(text, /🚀 Test environments: \[vcst-dev\]\(https:\/\/d\/6\) — deployment waits for a merge, \[vcst-qa\]\(https:\/\/d\/11\) — deployed/);
-  assert.doesNotMatch(text, /Part \d/);
+  assert.doesNotMatch(text, /deploy-dev #/);
 });
 
 test("titles lose the conventional prefix and the key, and cannot break the markdown", () => {
   assert.equal(cleanTitle("feat(VCST-12): reorder button"), "reorder button");
   assert.equal(cleanTitle("[VCST-12] reorder button"), "reorder button");
-  const { text } = statusText({ key: "VCST-1", prs: [pr({ title: "fix: a [link](http://evil) *bold*" })] });
+  const { text } = status([pr({ title: "fix: a [link](http://evil) *bold*" })]);
   assert.match(text, /«a \\\[link\\\]\(http:\/\/evil\) \\\*bold\\\*»/);
 });

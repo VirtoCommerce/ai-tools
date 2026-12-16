@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ### Added
 - **Where a task stands, in a few chat lines:** whose move it is; each open pull request with a lamp, its status, checks and comments as numbers (open and total) and what it is stacked on; merged ones in one line; the test environments. Replaces the task page of 0.1.23, reverted.
+- **Parts named by what they change, with what each needs:** the FE part, the BE part (x-cart), tests; a plain-words line per part (a draft that looks ready, a build not meant to be merged, a review waiting for days); suggestions to act on, with a ready message asking the team for a review (0.1.25).
 
 ## Buyer account step — `vc-operator` `0.1.20` — 2026-12-15
 

@@ -1,7 +1,10 @@
-// The task status: a task's pull requests told in a few chat lines. Pure: data in, text out.
+// The task status: a task's pull requests told in a few chat lines, with what each one needs. Pure: data in, text out.
 
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"]);
 const DEPLOY_REPO = "VirtoCommerce/vc-deploy-dev";
+const DAY = 86_400_000;
+// After this many days without a review, offer to ask the team.
+export const NUDGE_DAYS = 2;
 
 export function normalizePr(node) {
   const contexts = node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes ?? [];
@@ -26,6 +29,8 @@ export function normalizePr(node) {
     checks: { total: contexts.length, failed, running },
     threads: { total: threads.length, open: threads.filter((t) => !t.isResolved).length },
     createdAt: node.createdAt ?? "",
+    readyAt: node.timelineItems?.nodes?.[0]?.createdAt ?? null,
+    reviewedAt: node.reviews?.nodes?.[0]?.submittedAt ?? null,
     deployedOn: [],
   };
 }
@@ -39,19 +44,38 @@ export function prStatus(pr) {
   return "review";
 }
 
-// Red: something is broken. Yellow: waiting for an answer. Green: fine. White: not started.
-export function signal(p) {
+export const cleanTitle = (t) => t.replace(/^\s*\w+(\([^)]*\))?!?:\s*/, "").replace(/^\s*\[?[A-Z]+-\d+\]?[:\s-]*/, "").trim() || t;
+const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const short = (s, n = 50) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+const md = (s) => String(s).replace(/([\\`*_[\]<>|])/g, "\\$1");
+const doNotMerge = (p) => /do not merge|don't merge|\bdnm\b/i.test(p.title);
+const repoName = (p) => p.repo.split("/").pop();
+
+// FE for the storefront, BE (<module>) for the platform side, tests for the autotests, else the repository's name.
+export function kind(repo) {
+  const name = repo.split("/").pop();
+  if (/^vc-(frontend|theme)/i.test(name)) return { side: "fe" };
+  if (/^vc-module-/i.test(name)) return { side: "be", label: name.replace(/^vc-module-/i, "") };
+  if (/^vc-platform/i.test(name)) return { side: "be", label: "platform" };
+  if (/test-automation/i.test(name)) return { side: "tests" };
+  return { side: "other", label: name };
+}
+
+// Days a pull request has waited for a reviewer: since it was opened or left draft, or since the last review.
+export function waitingDays(p, now) {
+  const since = [p.readyAt, p.reviewedAt, p.createdAt].filter(Boolean).sort().pop();
+  return since ? Math.max(0, Math.floor((now - new Date(since)) / DAY)) : 0;
+}
+
+// Red: something is broken. Yellow: waiting for someone. Green: fine. White: draft or checks still running.
+export function signal(p, now) {
+  if (doNotMerge(p)) return "⚪";
   if (p.checks.failed || p.mergeState === "DIRTY") return "🔴";
   if (p.threads.open || p.review === "CHANGES_REQUESTED" || p.mergeState === "BEHIND") return "🟡";
   if (p.draft || p.checks.running) return "⚪";
+  if (prStatus(p) === "review" && waitingDays(p, now) >= NUDGE_DAYS) return "🟡";
   return "🟢";
 }
-
-export const cleanTitle = (t) => t.replace(/^\s*\w+(\([^)]*\))?!?:\s*/, "").replace(/^\s*\[?[A-Z]+-\d+\]?[:\s-]*/, "").trim() || t;
-const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const short = (s, n = 60) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-const md = (s) => String(s).replace(/([\\`*_[\]<>|])/g, "\\$1");
-const ref = (p) => `[${p.repo.split("/").pop()} #${p.number}](${p.url})`;
 
 // A deployment PR is named <KEY>-<env>-deployment[-n]: the newest one per environment says where the task stands there.
 export function deployments(prs, key) {
@@ -72,26 +96,63 @@ export function lyingOn(prs) {
   return new Map(prs.map((p) => [p, byHead.get(`${p.repo}:${p.base}`)]).filter(([p, under]) => under && under !== p));
 }
 
-export function statusText({ key, jira = null, prs = [], lang = "en" }) {
+// What one open pull request needs, in plain words, and what to offer about it.
+function assess(p, { t, now, under, name }) {
+  const n = name(p);
+  const below = under.get(p);
+  const days = waitingDays(p, now);
+  if (doNotMerge(p)) return { hint: t.hint.dnm };
+  if (p.mergeState === "DIRTY") return { hint: t.hint.conflict(p.base), offer: t.offer.conflict(n) };
+  if (p.checks.failed) return { hint: p.draft ? t.hint.draftFailed : t.hint.failed, offer: t.offer.fix(n) };
+  if (p.draft) {
+    if (p.checks.running) return { hint: t.hint.draftRunning };
+    if (p.threads.open) return { hint: t.hint.draftThreads, offer: t.offer.answer(n) };
+    return { hint: t.hint.draftReady, offer: t.offer.ready(n) };
+  }
+  if (p.threads.open || p.review === "CHANGES_REQUESTED") return { hint: t.hint.answer, offer: t.offer.answer(n) };
+  if (p.review === "APPROVED") {
+    if (below?.state === "OPEN") return { hint: t.hint.afterBelow(name(below)) };
+    if (p.mergeState === "BEHIND") return { hint: t.hint.behind(p.base), offer: t.offer.update(n, p.base) };
+    return { hint: t.hint.mergeable, offer: t.offer.merge(n) };
+  }
+  if (p.checks.running) return { hint: t.hint.reviewRunning };
+  if (days >= NUDGE_DAYS) {
+    const msg = t.message(repoName(p), p.number, md(short(cleanTitle(p.title), 80)), p.url, days);
+    return { hint: p.reviewedAt ? t.hint.sinceReview(days) : t.hint.noReview(days), offer: `${t.offer.nudge(n, days)}\n   > ${msg}` };
+  }
+  return { hint: t.hint.inReview(days) };
+}
+
+export function statusText({ key, jira = null, prs = [], lang = "en", now = Date.now() }) {
   const t = TEXT[lang] ?? TEXT.en;
   const envs = deployments(prs.filter((p) => p.repo === DEPLOY_REPO), key);
   const work = prs.filter((p) => p.repo !== DEPLOY_REPO).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.number - b.number);
-  const part = new Map(work.map((p, i) => [p, work.length > 1 ? i + 1 : null]));
-  const name = (p) => (part.get(p) ? t.partN(part.get(p)) : t.thePr);
   const live = work.filter((p) => p.state === "OPEN");
   const under = lyingOn(work);
 
-  const broken = live.find((p) => p.checks.failed || p.mergeState === "DIRTY");
-  const asked = live.find((p) => p.threads.open || p.review === "CHANGES_REQUESTED");
-  const waiting = live.find((p) => prStatus(p) === "review");
+  // Several pull requests in one repository are numbered in the order they were opened.
+  const nth = new Map();
+  for (const p of work) {
+    const same = work.filter((q) => q.repo === p.repo && q.state !== "CLOSED");
+    if (same.length > 1 && same.includes(p)) nth.set(p, same.indexOf(p) + 1);
+  }
+  const name = (p) => t.part(kind(p.repo), nth.get(p));
+  const assessed = new Map(live.map((p) => [p, assess(p, { t, now, under, name })]));
+
+  const counts = (p) => !doNotMerge(p);
+  const broken = live.find((p) => counts(p) && (p.checks.failed || p.mergeState === "DIRTY"));
+  const asked = live.find((p) => counts(p) && (p.threads.open || p.review === "CHANGES_REQUESTED"));
+  const waiting = live.find((p) => counts(p) && prStatus(p) === "review");
   const approved = live.find((p) => prStatus(p) === "approved");
+  const draft = live.find((p) => counts(p) && p.draft);
   let turn;
   if (!work.length) turn = t.none;
   else if (broken) turn = t.author(broken.checks.failed ? t.fixChecks(broken.checks.failed, name(broken)) : t.fixConflict(name(broken)));
   else if (asked) turn = t.author(t.answer(asked.threads.open, name(asked)));
-  else if (waiting) turn = t.reviewer(name(waiting));
+  else if (waiting) turn = t.reviewer(name(waiting), waitingDays(waiting, now));
   else if (approved) turn = t.team(name(approved));
-  else if (live.length) turn = t.author(t.draft(name(live[0])));
+  else if (draft) turn = t.author(t.draft(name(draft)));
+  else if (live.length) turn = t.nothing;
   else if (work.some((p) => p.state === "MERGED")) turn = t.done;
   else turn = t.closed;
 
@@ -100,22 +161,27 @@ export function statusText({ key, jira = null, prs = [], lang = "en" }) {
 
   if (live.length) lines.push("");
   for (const p of live) {
-    const facts = [t.checks(p.checks)];
-    facts.push(t.threads(p.threads.total, p.threads.open));
-    if (p.mergeState === "DIRTY") facts.push(t.conflict(p.base));
-    else if (p.mergeState === "BEHIND") facts.push(t.behind(p.base));
+    const facts = [t.checks(p.checks), t.threads(p.threads.total, p.threads.open)];
     if (under.get(p)) facts.push(t.liesOn(name(under.get(p))));
     for (const env of p.deployedOn) facts.push(t.onEnv(env));
-    lines.push(`${signal(p)} **${capital(part.get(p) ? `${name(p)} — ${t.status[prStatus(p)]}` : t.status[prStatus(p)])}** · ${ref(p)} «${md(short(cleanTitle(p.title), 50))}»`);
-    lines.push(`   ${facts.filter(Boolean).join(" · ")}`);
+    lines.push(`${signal(p, now)} **${capital(name(p))} — ${t.status[prStatus(p)]}** · [${repoName(p)} #${p.number}](${p.url}) «${md(short(cleanTitle(p.title)))}»`);
+    lines.push(`   ${facts.join(" · ")}`);
+    lines.push(`   → ${assessed.get(p).hint}`);
   }
 
   const merged = work.filter((p) => p.state === "MERGED");
-  if (merged.length && live.length) lines.push("", `✅ ${t.mergedList} ${merged.map(ref).join(", ")}`);
-  else if (merged.length) lines.push("", merged.map((p) => `✅ ${ref(p)} «${md(short(cleanTitle(p.title)))}»`).join("\n"));
+  if (merged.length) {
+    const byRepo = new Map();
+    for (const p of merged) byRepo.set(p.repo, [...(byRepo.get(p.repo) ?? []), p]);
+    const groups = [...byRepo.values()].map((ps) => `${t.part(kind(ps[0].repo))} ${ps.map((p) => `[#${p.number}](${p.url})`).join(", ")}`);
+    lines.push("", `✅ ${t.mergedList} ${groups.join(" · ")}`);
+  }
   if (envs.length) lines.push("", `🚀 ${t.envs} ${envs.map((e) => `[${e.env}](${e.url}) — ${t.envState[e.state] ?? e.state}`).join(", ")}`);
 
-  return { text: lines.join("\n"), turn };
+  const offers = [...assessed.values()].map((a) => a.offer).filter(Boolean);
+  if (offers.length) lines.push("", `**${t.offersTitle}**`, ...offers.map((o, i) => `${i + 1}. ${o}`));
+
+  return { text: lines.join("\n"), turn, offers: offers.length };
 }
 
 const plural = (n, one, few, many) => {
@@ -124,54 +190,110 @@ const plural = (n, one, few, many) => {
   return m10 === 1 && m100 !== 11 ? one : m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14) ? few : many;
 };
 const s = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const ruDays = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
+const num = (n) => (n ? ` ${n}` : "");
 
 export const TEXT = {
   en: {
-    partN: (n) => `part ${n}`,
-    thePr: "the pull request",
+    part: ({ side, label }, n) =>
+      side === "fe" ? `FE part${num(n)}` : side === "be" ? `BE part${num(n)} (${label})` : side === "tests" ? `tests${num(n)}` : `part${num(n)} (${label})`,
     none: "No pull requests for this task yet.",
+    nothing: "Nothing to do now: the open pull requests are builds for checking, not for merging.",
     author: (x) => `The author's move: ${x}.`,
-    reviewer: (p) => `The reviewer's move: ${p} waits for a review.`,
-    team: (p) => `${capital(p)} is approved and waits to be merged.`,
-    fixChecks: (n, p) => `fix ${s(n, "failed check")} in ${p}`,
-    fixConflict: (p) => `resolve the conflict in ${p}`,
-    answer: (n, p) => (n ? `answer ${s(n, "open comment")} in ${p}` : `make the changes the reviewer asked for in ${p}`),
-    draft: (p) => `${p} is a draft, send it for review when ready`,
+    reviewer: (p, d) => `The reviewer's move: the ${p} waits for a review${d ? `, ${s(d, "day")} now` : ""}.`,
+    team: (p) => `The ${p} is approved and waits to be merged.`,
+    fixChecks: (n, p) => `fix ${s(n, "failed check")} in the ${p}`,
+    fixConflict: (p) => `resolve the conflict in the ${p}`,
+    answer: (n, p) => (n ? `answer ${s(n, "open comment")} in the ${p}` : `make the changes the reviewer asked for in the ${p}`),
+    draft: (p) => `the ${p} is a draft; send it for review when it is ready`,
     done: "Everything is merged.",
     closed: "All pull requests are closed.",
     status: { merged: "merged", closed: "closed", draft: "draft", changes: "changes asked", approved: "approved", review: "in review" },
     checks: ({ total, failed, running }) =>
       !total ? "no checks yet" : failed ? `${failed} of ${total} checks failed` : running ? `checks running (${total - running} of ${total} done)` : "checks passed",
     threads: (t, o) => (!t ? "no comments" : o ? `${s(t, "comment")}, ${o} open` : `${s(t, "comment")}, all resolved`),
-    conflict: (b) => `conflicts with ${b}`,
-    behind: (b) => `behind ${b}`,
-    liesOn: (p) => `stacked on ${p}`,
+    liesOn: (p) => `stacked on the ${p}`,
     onEnv: (e) => `running on ${e}`,
+    hint: {
+      dnm: "a build for checking, it will not be merged",
+      conflict: (b) => `conflicts with ${b}: it cannot be merged until the conflict is resolved`,
+      failed: "checks failed: the reviewer will not look until they pass",
+      draftFailed: "a draft, and its checks failed: fix them first",
+      draftRunning: "a draft, its checks are still running",
+      draftThreads: "a draft with open comments",
+      draftReady: "a draft, but it looks ready: checks passed, no open comments, it can go to review",
+      answer: "the reviewer waits for answers to the comments",
+      afterBelow: (p) => `approved; it is merged after the ${p}`,
+      behind: (b) => `approved; ${b} has moved on, update it before merging`,
+      mergeable: "approved and passing: it can be merged (the team merges it)",
+      reviewRunning: "in review, checks are still running",
+      noReview: (d) => `waits for a review ${s(d, "day")}, nobody has started it`,
+      sinceReview: (d) => `${s(d, "day")} since the last review, the next one has not come`,
+      inReview: (d) => (d ? "in review since yesterday" : "sent for review today"),
+    },
+    offersTitle: "I suggest:",
+    offer: {
+      nudge: (p, d) => `Ask the team to review the ${p} (${s(d, "day")} waiting). A message to send:`,
+      ready: (p) => `Send the ${p} for review: it looks ready.`,
+      fix: (p) => `Fix the failed checks in the ${p}.`,
+      conflict: (p) => `Resolve the conflict in the ${p}.`,
+      answer: (p) => `Answer the comments in the ${p}.`,
+      update: (p, b) => `Update the ${p} from ${b}.`,
+      merge: (p) => `Remind the team that the ${p} can be merged.`,
+    },
+    message: (repo, n, title, url, d) => `Hi! Could someone review ${repo} #${n} "${title}"? ${url} It has been waiting ${s(d, "day")}. Thanks!`,
     mergedList: "Already merged:",
     envs: "Test environments:",
     envState: { MERGED: "deployed", OPEN: "deployment waits for a merge", CLOSED: "deployment closed" },
   },
   ru: {
-    partN: (n) => `часть ${n}`,
-    thePr: "PR",
+    part: ({ side, label }, n) =>
+      side === "fe" ? `FE часть${num(n)}` : side === "be" ? `BE часть${num(n)} (${label})` : side === "tests" ? `тесты${num(n)}` : `часть${num(n)} (${label})`,
     none: "По задаче пока нет ни одного PR.",
+    nothing: "Сейчас делать нечего: открытые PR — сборки для проверки, их не вливают.",
     author: (x) => `Ход автора: ${x}.`,
-    reviewer: (p) => `Ход ревьюера: ${p} ждёт ревью.`,
+    reviewer: (p, d) => `Ход ревьюера: ${p} ждёт ревью${d ? ` уже ${ruDays(d)}` : ""}.`,
     team: (p) => `${capital(p)}: одобрено, осталось влить.`,
     fixChecks: (n, p) => `${p} — починить ${n} ${plural(n, "упавшую проверку", "упавшие проверки", "упавших проверок")}`,
     fixConflict: (p) => `${p} — разрешить конфликт`,
     answer: (n, p) => (n ? `${p} — ответить на ${n} ${plural(n, "открытое замечание", "открытых замечания", "открытых замечаний")}` : `${p} — внести правки, о которых просит ревьюер`),
-    draft: (p) => `${p} — черновик, отдать на проверку, когда готово`,
+    draft: (p) => `${p} — черновик, отдать на ревью, когда готово`,
     done: "Всё влито.",
     closed: "Все PR закрыты.",
-    status: { merged: "влит", closed: "закрыт", draft: "черновик", changes: "просят правки", approved: "одобрен", review: "на проверке" },
+    status: { merged: "влито", closed: "закрыто", draft: "черновик", changes: "просят правки", approved: "одобрено", review: "на ревью" },
     checks: ({ total, failed, running }) =>
       !total ? "проверок пока нет" : failed ? `упало ${failed} из ${total} проверок` : running ? `проверки идут (готово ${total - running} из ${total})` : "проверки прошли",
     threads: (t, o) => (!t ? "замечаний нет" : `${t} ${plural(t, "замечание", "замечания", "замечаний")}, ${o ? `открыто ${o}` : "все закрыты"}`),
-    conflict: (b) => `конфликт с ${b}`,
-    behind: (b) => `отстаёт от ${b}`,
     liesOn: (p) => `стоит на: ${p}`,
     onEnv: (e) => `работает на ${e}`,
+    hint: {
+      dnm: "сборка для проверки, вливать её не будут",
+      conflict: (b) => `конфликт с ${b}: пока его не разрешить, влить нельзя`,
+      failed: "упали проверки: пока не пройдут, ревьюер смотреть не станет",
+      draftFailed: "черновик, и проверки упали: сначала починить их",
+      draftRunning: "черновик, проверки ещё идут",
+      draftThreads: "черновик с открытыми замечаниями",
+      draftReady: "черновик, но выглядит готовым: проверки прошли, открытых замечаний нет — можно отдавать на ревью",
+      answer: "ревьюер ждёт ответа на замечания",
+      afterBelow: (p) => `одобрено; вольётся после: ${p}`,
+      behind: (b) => `одобрено; ${b} ушёл вперёд, перед вливанием подтянуть его`,
+      mergeable: "одобрено, проверки прошли — можно вливать (вливает команда)",
+      reviewRunning: "на ревью, проверки ещё идут",
+      noReview: (d) => `ждёт ревью уже ${ruDays(d)}, никто пока не начал`,
+      sinceReview: (d) => `после последнего ревью прошло ${ruDays(d)}, следующего пока нет`,
+      inReview: (d) => (d ? "на ревью со вчера" : "отдано на ревью сегодня"),
+    },
+    offersTitle: "Предлагаю:",
+    offer: {
+      nudge: (p, d) => `Попросить команду посмотреть: ${p} (ждёт ${ruDays(d)}). Сообщение, которое можно отправить:`,
+      ready: (p) => `Перевести из черновика в ревью: ${p} — выглядит готовым.`,
+      fix: (p) => `Починить упавшие проверки: ${p}.`,
+      conflict: (p) => `Разрешить конфликт: ${p}.`,
+      answer: (p) => `Ответить на замечания: ${p}.`,
+      update: (p, b) => `Подтянуть ${b}: ${p}.`,
+      merge: (p) => `Напомнить команде, что можно вливать: ${p}.`,
+    },
+    message: (repo, n, title, url, d) => `Привет! Посмотрите, пожалуйста, ${repo} #${n} «${title}»: ${url} — ждёт ревью уже ${ruDays(d)}. Спасибо!`,
     mergedList: "Уже влиты:",
     envs: "Тестовые среды:",
     envState: { MERGED: "выкачено", OPEN: "выкатка ждёт мержа", CLOSED: "выкатка закрыта" },
