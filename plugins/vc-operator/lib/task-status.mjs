@@ -225,7 +225,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const waitTests = active.filter((p) => p.waitsTests);
   const conflicts = active.filter((p) => !failedNow(p) && p.mergeState === "DIRTY");
   const answers = active.filter((p) => !failedNow(p) && (p.threads.open || p.review === "CHANGES_REQUESTED"));
-  const clean = (p) => !failedNow(p) && !p.checks.running && !p.threads.open && p.review !== "CHANGES_REQUESTED" && p.mergeState !== "DIRTY";
+  const clean = (p) => !failedNow(p) && (p.waitsTests || !p.checks.running) && !p.threads.open && p.review !== "CHANGES_REQUESTED" && p.mergeState !== "DIRTY";
   const readyDrafts = active.filter((p) => p.draft && clean(p));
   const running = active.filter((p) => !failedNow(p) && !p.waitsTests && p.checks.running);
   const reviewing = active.filter((p) => prStatus(p) === "review" && clean(p));

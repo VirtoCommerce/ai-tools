@@ -293,4 +293,6 @@ test("while checks still run, an expected autotest failure is said once and the 
   const { text } = status([fe, tests], "ru");
   assert.match(text, /проверки идут \(готово 13 из 19\)/);
   assert.doesNotMatch(text, /упало 1 из 19|Проверки ещё идут — FE часть/);
+  assert.match(text, /Ждёт ревью — FE часть/);
+  assert.match(text, /➡️ \*\*Что дальше:\*\* делать ничего не нужно, ждём ревью/);
 });
