@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 // cloud/init.mjs — set /vc-start:cloud up on this machine. Idempotent; run it again after an update.
 //
-//   node cloud/init.mjs [portal|deploy]            report what is in place and what is missing; writes nothing
-//   node cloud/init.mjs [portal|deploy] --write    also install the shims and add the declaration entries
+//   node cloud/init.mjs [portal|deploy|deploy-write]            report what is in place; writes nothing
+//   node cloud/init.mjs [portal|deploy|deploy-write] --write    also install the shims and add the declaration entries
 //
-// Two MCP servers, set up independently (no argument = both):
-//   portal  vc-start-cloud   the VirtoCloud portal (create an environment); secret virtocloud-portal-key
-//   deploy  vc-start-deploy  the deploy repository vc-deploy-dev (environment branches); secret
-//                            vc-deploy-dev-read-token — a READ-ONLY GitHub token. Its writes go through `gh` on the
-//                            person's own login, so it also checks `gh auth status`.
+// Set up independently (no argument = portal and deploy):
+//   portal        server vc-start-cloud   the VirtoCloud portal (create an environment); secret virtocloud-portal-key
+//   deploy        server vc-start-deploy  the deploy repository vc-deploy-dev (environment branches); secret
+//                                         vc-deploy-dev-read-token — a READ-ONLY GitHub token. Its writes go through
+//                                         `gh` on the person's own login, so it also checks `gh auth status`.
+//   deploy-write  task vc-start-deploy-write  OPTIONAL, only when gh cannot write: a write token
+//                                         (vc-deploy-dev-write-token) held by a vc-secrets task the deploy server runs
+//                                         per write. A task, not part of the server's env, so the server still starts
+//                                         when it is not stored. Never set up unless named.
 //
 // What --write changes, and nothing else:
 //   1. copies mcp-shim.mjs to ~/.claude/plugins/data/vc-start-ai-tools/<portal|deploy>-mcp.mjs (a stable path the
@@ -42,14 +46,19 @@ const PARTS = {
     server: "vc-start-deploy", secret: "vc-deploy-dev-read-token", envVar: "VC_DEPLOY_READ_TOKEN", shim: "deploy-mcp.mjs",
     what: "a READ-ONLY fine-grained GitHub token on VirtoCommerce/vc-deploy-dev (Contents, Actions, Pull requests: read)", firstTool: "deploy_env_status",
   },
+  "deploy-write": {
+    task: "vc-start-deploy-write", secret: "vc-deploy-dev-write-token", envVar: "VC_DEPLOY_WRITE_TOKEN", shim: "deploy-write.mjs",
+    what: "a fine-grained GitHub token on VirtoCommerce/vc-deploy-dev with Contents and Pull requests: read and WRITE (used only when gh cannot write)",
+  },
 };
+const DEFAULT_PARTS = ["portal", "deploy"];
 const picked = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const bad = picked.filter((p) => !PARTS[p]);
 if (bad.length) {
-  process.stdout.write(`unknown part ${bad.join(", ")}: expected portal, deploy or nothing (both)\n`);
+  process.stdout.write(`unknown part ${bad.join(", ")}: expected portal, deploy, deploy-write, or nothing (portal and deploy)\n`);
   process.exit(2);
 }
-const parts = (picked.length ? picked : Object.keys(PARTS)).map((k) => ({ key: k, ...PARTS[k] }));
+const parts = (picked.length ? picked : DEFAULT_PARTS).map((k) => ({ key: k, ...PARTS[k], name: PARTS[k].server || PARTS[k].task, kind: PARTS[k].server ? "server" : "task" }));
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const say = (s = "") => process.stdout.write(`${s}\n`);
@@ -70,12 +79,12 @@ const shimSource = fs.readFileSync(path.join(HERE, "mcp-shim.mjs"), "utf8");
 for (const p of parts) {
   const at = path.join(DATA, p.shim);
   const now = fs.existsSync(at) ? fs.readFileSync(at, "utf8") : null;
-  if (now === shimSource) say(`shim ${p.server}: up to date (${at})`);
+  if (now === shimSource) say(`shim ${p.name}: up to date (${at})`);
   else if (write) {
     fs.mkdirSync(DATA, { recursive: true });
     fs.writeFileSync(at, shimSource, { mode: 0o644 });
-    say(`shim ${p.server}: ${now === null ? "installed" : "replaced"} (${at})`);
-  } else steps.push(`install the ${p.server} shim (run this script with --write)`);
+    say(`shim ${p.name}: ${now === null ? "installed" : "replaced"} (${at})`);
+  } else steps.push(`install the ${p.name} shim (run this script with --write)`);
 }
 
 // 2. The declaration.
@@ -83,21 +92,23 @@ let decl = { schemaVersion: 1 };
 let declText = null;
 const want = Object.fromEntries(parts.map((p) => [p.key, {
   secret: { backend: "local" },
-  server: { command: "node", args: [path.join(DATA, p.shim)], env: { [p.envVar]: `secret:${p.secret}` } },
+  entry: { command: "node", args: [path.join(DATA, p.shim)], env: { [p.envVar]: `secret:${p.secret}` } },
 }]));
+const block = (kind) => (kind === "server" ? "servers" : "tasks");
 if (fs.existsSync(DECL)) {
   declText = fs.readFileSync(DECL, "utf8");
   try {
     decl = JSON.parse(declText);
   } catch {
     say(`declaration: ${DECL} is not plain JSON (comments?) — not touched. Add these entries by hand:`);
-    say(JSON.stringify({ secrets: Object.fromEntries(parts.map((p) => [p.secret, want[p.key].secret])), servers: Object.fromEntries(parts.map((p) => [p.server, want[p.key].server])) }, null, 2));
+    const by = (kind) => Object.fromEntries(parts.filter((p) => p.kind === kind).map((p) => [p.name, want[p.key].entry]));
+    say(JSON.stringify({ secrets: Object.fromEntries(parts.map((p) => [p.secret, want[p.key].secret])), servers: by("server"), tasks: by("task") }, null, 2));
     process.exit(2);
   }
 }
 const missing = [];
 for (const p of parts) {
-  for (const [kind, name, have, w] of [["secret", p.secret, decl.secrets?.[p.secret], want[p.key].secret], ["server", p.server, decl.servers?.[p.server], want[p.key].server]]) {
+  for (const [kind, name, have, w] of [["secret", p.secret, decl.secrets?.[p.secret], want[p.key].secret], [p.kind, p.name, decl[block(p.kind)]?.[p.name], want[p.key].entry]]) {
     if (have === undefined) missing.push({ kind, name, value: w });
     else if (!same(have, w)) {
       say(`declaration: ${DECL} already has a different ${kind} "${name}" — not overwritten. It is:\n${JSON.stringify(have, null, 2)}\nexpected:\n${JSON.stringify(w, null, 2)}`);
@@ -107,8 +118,11 @@ for (const p of parts) {
 }
 if (!missing.length) say(`declaration: up to date (${DECL})`);
 else if (write) {
-  const next = { ...decl, schemaVersion: decl.schemaVersion ?? 1, secrets: { ...decl.secrets }, servers: { ...decl.servers } };
-  for (const m of missing) next[m.kind === "secret" ? "secrets" : "servers"][m.name] = m.value;
+  const next = { ...decl, schemaVersion: decl.schemaVersion ?? 1, secrets: { ...decl.secrets } };
+  for (const m of missing) {
+    const key = m.kind === "secret" ? "secrets" : block(m.kind);
+    next[key] = { ...next[key], [m.name]: m.value };
+  }
   const tmp = `${DECL}.${process.pid}.tmp`;
   fs.mkdirSync(path.dirname(DECL), { recursive: true });
   fs.writeFileSync(tmp, `${JSON.stringify(next, null, 2)}\n`, { mode: declText === null ? 0o600 : fs.statSync(DECL).mode & 0o777 });
@@ -146,21 +160,22 @@ if (parts.some((p) => p.key === "deploy")) {
   delete env.GH_TOKEN;
   const st = spawnSync("gh", ["auth", "status", "--hostname", "github.com"], { encoding: "utf8", timeout: 30_000, env });
   if (st.error?.code === "ENOENT") steps.push("install the GitHub CLI (gh): the deploy writes go through it");
-  else if (st.status !== 0) steps.push("sign the GitHub CLI in (`gh auth login`) as an account with write on VirtoCommerce/vc-deploy-dev — without it the deploy tools only read");
+  else if (st.status !== 0) steps.push("sign the GitHub CLI in (`gh auth login`) as an account with write on VirtoCommerce/vc-deploy-dev — without it the deploy tools only read, unless a write token is set up (init.mjs deploy-write)");
   else say("gh: signed in (write access is checked on each write)");
 }
 
-// 5. The MCP entries: printed, never written.
-for (const p of parts) {
+// 5. The MCP entries: printed, never written. A task has none: the deploy server runs it.
+for (const p of parts.filter((x) => x.kind === "server")) {
   const listed = spawnSync("claude", ["mcp", "get", p.server], { encoding: "utf8", timeout: 30_000 });
   if (listed.status === 0 && String(listed.stdout).includes(p.server)) say(`MCP server: ${p.server} is registered`);
   else steps.push(`register the MCP server, in a terminal: claude mcp add-json --scope user ${p.server} '${JSON.stringify({ command: "node", args: [launcher, "run", p.server] })}'`);
 }
 
 say("");
-if (!steps.length) say(`Ready. In a new Claude Code session the ${parts.map((p) => p.server).join(" and ")} tools are available; the vc-secrets doctor skill checks the launch.`);
+const servers = parts.filter((p) => p.kind === "server");
+if (!steps.length) say(servers.length ? `Ready. In a new Claude Code session the ${servers.map((p) => p.name).join(" and ")} tools are available; the vc-secrets doctor skill checks the launch.` : "Ready. The deploy server uses the write token whenever gh cannot write; nothing to restart.");
 else {
   say("To do:");
   steps.forEach((s, i) => say(`  ${i + 1}. ${s}`));
-  say(`  ${steps.length + 1}. restart Claude Code, then call ${parts.map((p) => p.firstTool).join(" / ")}`);
+  if (servers.length) say(`  ${steps.length + 1}. restart Claude Code, then call ${servers.map((p) => p.firstTool).join(" / ")}`);
 }

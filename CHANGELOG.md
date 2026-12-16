@@ -40,6 +40,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   (`vc-deploy-dev-read-token`); writes go through `gh` on the person's own login with `GITHUB_TOKEN`/`GH_TOKEN`
   removed, as `/qa-env-upgrade` does, after checking that login has write. Nothing merges, pushes to an
   existing environment branch, or deletes a ref. `cloud/init.mjs [portal|deploy]` sets up either server.
+- **Optional write token for the deploy writes**, for where `gh` cannot write: `cloud/init.mjs deploy-write`
+  declares `vc-deploy-dev-write-token` and the vc-secrets task `vc-start-deploy-write`
+  (`cloud/deploy-write.mjs`). The server tries `gh` first and otherwise runs the task per write, sending the
+  operation on its stdin; the task alone holds the token and performs only the two writes (a new environment
+  branch, a pull request into an environment branch) on the three environment files.
 - **`vc-start` now depends on `vc-secrets` `>=0.4.0`.** Catalog `0.18.0`: the listing's description changed.
 
 ### Verified

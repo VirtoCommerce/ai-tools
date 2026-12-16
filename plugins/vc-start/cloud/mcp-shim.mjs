@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// cloud/mcp-shim.mjs — installed by init.mjs twice, as ~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs and
-// …/deploy-mcp.mjs. Its own file name says which server it starts: cloud/<that name> of the plugin.
+// cloud/mcp-shim.mjs — installed by init.mjs as ~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs,
+// …/deploy-mcp.mjs and (for the optional write task) …/deploy-write.mjs. Its own file name says what it starts:
+// cloud/<that name> of the plugin.
 //
 // The vc-secrets declaration names a command line, and the plugin's own path changes with every version
 // (~/.claude/plugins/cache/ai-tools/vc-start/<version>/). So the declaration names this file at a stable path,
@@ -15,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const MARKETPLACE = "ai-tools";
 const PLUGIN = "vc-start";
-const SERVERS = { "portal-mcp.mjs": "vc-start-cloud", "deploy-mcp.mjs": "vc-start-deploy" };
+const SERVERS = { "portal-mcp.mjs": "vc-start-cloud", "deploy-mcp.mjs": "vc-start-deploy", "deploy-write.mjs": "vc-start-deploy-write" };
 const SELF = path.basename(fileURLToPath(import.meta.url));
 const ENTRY = path.join("cloud", SELF);
 const HOME = os.userInfo().homedir;
@@ -59,4 +60,4 @@ try {
   fail(`cannot load ${entry}: ${e.message}`);
 }
 if (typeof mod.main !== "function") fail(`${entry} exports no main(): this shim is newer than the plugin, update ${PLUGIN}`);
-mod.main();
+await mod.main();

@@ -110,6 +110,7 @@ not all stored, so one missing secret never takes the other server's tools away:
 |---|---|---|
 | `vc-start-cloud` | `virtocloud-portal-key` → `VIRTOCLOUD_PORTAL_KEY` | the portal: create an environment |
 | `vc-start-deploy` | `vc-deploy-dev-read-token` → `VC_DEPLOY_READ_TOKEN` | the deploy repository: environment branches |
+| task `vc-start-deploy-write` (optional) | `vc-deploy-dev-write-token` → `VC_DEPLOY_WRITE_TOKEN` | deploy writes when `gh` cannot write |
 
 ### Setup, once per machine
 
@@ -145,6 +146,25 @@ acts with that user's rights. The deploy token is a **read-only** fine-grained t
 `GITHUB_TOKEN`/`GH_TOKEN` removed from its environment, so it runs on your own keyring login, the way
 `/qa-env-upgrade` does. Restart Claude Code; `portal_whoami` and `deploy_env_status` confirm the secrets.
 
+### Writing without `gh` — optional
+
+Where `gh` cannot write (not installed, not signed in, or its account has no write on the deploy repository),
+a write token can carry the deploy writes instead:
+
+```bash
+node <vc-start install>/cloud/init.mjs deploy-write --write
+```
+
+It declares the secret `vc-deploy-dev-write-token` (a fine-grained token on `VirtoCommerce/vc-deploy-dev`:
+Contents and Pull requests, read and write) and the vc-secrets **task** `vc-start-deploy-write`
+(`cloud/deploy-write.mjs`), then prints the `vc-secrets set` line. It is a task rather than part of the
+server's environment for two reasons. The server must keep starting when no write token is stored, and the
+token must stay out of the long-running server process. For each write, the server tries `gh` first; only if
+`gh` cannot write does it run `vc-secrets task vc-start-deploy-write` and send the planned operation on its
+stdin. The task accepts exactly the two operations below, for the one repository, environment branches and
+the three environment files only, refuses a new branch that exists and a pull request whose base moved, and
+answers one JSON line without the token. No MCP registration and no restart are needed.
+
 ### Tools
 
 | Tool | Writes | Does |
@@ -157,12 +177,12 @@ acts with that user's rights. The deploy token is a **read-only** fine-grained t
 | `portal_status` | no | portal status and sync, the platform's `/health` checks, whether the storefront host answers |
 | `deploy_env_status` | no | an environment branch: head, platform, module counts, the theme artifact and the infra theme line (and whether they agree), the last workflow runs, open pull requests into it, `/health` |
 | `deploy_new_env_plan` | no | a new environment's branch composed from a base branch: the base's released modules bumped to the boot image's platform (container pins kept, known holds and exclusions applied, dependency minima checked), every package URL checked, the infra diff; a code |
-| `deploy_new_env_create` | **yes** | creates the planned branch by its code — only if it does not exist and the environment's `/health` is Healthy, after checking the base files did not move and the `gh` login has write |
+| `deploy_new_env_create` | **yes** | creates the planned branch by its code — only if it does not exist and the environment's `/health` is Healthy, after checking the base files did not move; through `gh`, or the write token when `gh` cannot write |
 | `deploy_change_plan` | no | add, set or remove released modules and/or point the theme at a vc-frontend-next release or zip on an existing branch: platform, dependencies, minima, dependants, package URLs; the diffs and a code |
-| `deploy_change_pr` | **yes** | opens a pull request with the planned change into the environment branch, from a new `vc-start/<branch>-<time>` branch; never merges |
+| `deploy_change_pr` | **yes** | opens a pull request with the planned change into the environment branch, from a new `vc-start/<branch>-<time>` branch, refused if the branch moved since the plan; through `gh`, or the write token when `gh` cannot write; never merges |
 
-The portal key goes only to `https://portal.virtocommerce.cloud` and the read token only to
-`https://api.github.com`, both constants; no input can point them elsewhere. Neither appears in a tool result,
+The portal key goes only to `https://portal.virtocommerce.cloud`, and the read and write tokens only to
+`https://api.github.com`, all constants; no input can point them elsewhere. Neither appears in a tool result,
 an error or a log. Nothing pushes to an existing environment branch, merges, deletes a ref or force-updates
 one: an existing branch changes only through a pull request a person merges, and the one direct write — a new
 environment's branch — is refused when that branch exists. The project is `vcptcore` (`VIRTOCLOUD_PORTAL_PROJECT`

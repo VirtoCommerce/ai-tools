@@ -3,7 +3,9 @@
 // deploy repository VirtoCommerce/vc-deploy-dev. Node built-ins only.
 //
 // Started by `vc-secrets run vc-start-deploy`, which puts a read-only GitHub PAT in VC_DEPLOY_READ_TOKEN.
-// Writes go through `gh` on the person's own login (deploy/github.mjs). A separate server from the portal's
+// Writes go through `gh` on the person's own login, or, when gh cannot write, through the vc-secrets task
+// vc-start-deploy-write (cloud/deploy-write.mjs), the only process that holds the write token
+// (deploy/github.mjs, chooseWriter). A separate server from the portal's
 // on purpose: vc-secrets launches nothing whose declared secrets are not all stored, so one shared server
 // would lose the portal tools whenever the GitHub token is missing, and the other way round.
 //
@@ -16,7 +18,7 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { serve, ToolError, httpStatus, platformHealth, frontendRelease } from "./mcp-stdio.mjs";
-import { makeReader, makeWriter, envBranch, assertEnvBranch, mapPool, DEPLOY_REPO } from "./deploy/github.mjs";
+import { makeReader, chooseWriter, envBranch, assertEnvBranch, mapPool, DEPLOY_REPO } from "./deploy/github.mjs";
 import { loadRegistry, findModule, suggest, pickVersion, sourceForVersion, requiredDependencies, FORBIDDEN, compareVersions } from "./deploy/registry.mjs";
 import { parseManifest, declaredModules, findDeclared, platformCompatible, addEntryText, removeEntryText, verifyEdit, lineDiff } from "./deploy/manifest.mjs";
 import { setEntryVersionText } from "./deploy/platform.mjs";
@@ -33,7 +35,6 @@ const PLAN_TTL_MS = 30 * 60 * 1000;
 const plans = new Map();
 let readerClient = null;
 const reader = () => (readerClient ||= makeReader());
-const writer = makeWriter();
 const lc = (s) => String(s || "").toLowerCase();
 
 function remember(plan) {
@@ -52,11 +53,6 @@ function spend(confirm, kind) {
   return p;
 }
 
-async function requireWrite() {
-  const me = await writer.who();
-  if (!me.canWrite) throw new ToolError(`the gh login ${me.login} has "${me.permission}" on ${DEPLOY_REPO}, not write: nothing was sent. Someone with write access runs this, or \`gh auth login\` as such an account.`);
-  return me;
-}
 
 const infraValue = (text, re) => (String(text || "").match(re) || [])[1] || null;
 const infraImageTag = (t) => infraValue(t, /^ {2}platform:\s*\n(?:(?! {2}\S)[^\n]*\n)*? {4}imageTag:\s*(\S+)/m);
@@ -180,7 +176,7 @@ const TOOLS = {
   },
 
   deploy_new_env_create: {
-    description: "WRITE: create the new environment branch a deploy_new_env_plan of this session composed, by its code, after the user's yes. Refused if the branch exists, if the environment's /health is not Healthy yet (a branch pushed during the portal's first sync waits ~16 minutes for it to give up), or if the gh login has no write on vc-deploy-dev. The infra, theme and platform workflows start on the push.",
+    description: "WRITE: create the new environment branch a deploy_new_env_plan of this session composed, by its code, after the user's yes. Refused if the branch exists, if the environment's /health is not Healthy yet (a branch pushed during the portal's first sync waits ~16 minutes for it to give up), or if neither the gh login nor a stored write token may write to vc-deploy-dev. The infra, theme and platform workflows start on the push.",
     inputSchema: { type: "object", required: ["confirm"], properties: { confirm: str("the code deploy_new_env_plan returned"), allowUnhealthy: { type: "boolean", description: "only when the user explicitly accepts pushing before Healthy" } }, additionalProperties: false },
     async run({ confirm, allowUnhealthy = false }) {
       const p = spend(confirm, "new-env");
@@ -192,11 +188,10 @@ const TOOLS = {
         const cur = await gh.fileAt(f.path, p.baseSha);
         if (!cur || cur.sha !== f.baseBlob) throw new ToolError(`${f.path} at ${p.baseSha.slice(0, 9)} is not the file the plan was built on: plan again`);
       }
-      const me = await requireWrite();
-      const commit = await writer.commitFiles({ parent: p.baseSha, parentTree: await gh.commitTree(p.baseSha), files: p.files, message: p.message });
-      await writer.createBranch(p.branch, commit);
+      const { writer, me } = await chooseWriter();
+      const out = await writer.newEnvBranch({ branch: p.branch, parent: p.baseSha, files: p.files.map(({ path, text }) => ({ path, text })), message: p.message });
       return {
-        created: true, branch: p.branch, commit: commit.slice(0, 9), by: me.login,
+        created: true, branch: out.branch, commit: out.commit.slice(0, 9), by: me.login, via: me.carrier === "gh" ? "gh" : "the write token (vc-secrets task)",
         next: `The push starts the infra, theme and platform workflows; the platform run builds ${p.branch}'s own image (~3–10 min). Follow with deploy_env_status. Pod logs ("Loaded modules: N, with errors: 0") are in ArgoCD, outside these tools.`,
       };
     },
@@ -344,7 +339,7 @@ const TOOLS = {
   },
 
   deploy_change_pr: {
-    description: "WRITE: open a pull request into the environment branch with the change a deploy_change_plan of this session composed, by its code, after the user's yes. One commit on a new vc-start/<branch>-<time> branch; never merges. Refused if the gh login has no write on vc-deploy-dev or the files moved since the plan.",
+    description: "WRITE: open a pull request into the environment branch with the change a deploy_change_plan of this session composed, by its code, after the user's yes. One commit on a new vc-start/<branch>-<time> branch; never merges. Refused if the environment branch moved since the plan, or if neither the gh login nor a stored write token may write to vc-deploy-dev.",
     inputSchema: { type: "object", required: ["confirm"], properties: { confirm: str("the code deploy_change_plan returned") }, additionalProperties: false },
     async run({ confirm }) {
       const p = spend(confirm, "change");
@@ -356,19 +351,15 @@ const TOOLS = {
         const cur = await gh.fileAt(f.path, head);
         if (!cur || cur.sha !== f.baseBlob) throw new ToolError(`${f.path} on ${p.branch} changed since the plan: nothing was written, plan again`);
       }
-      const me = await requireWrite();
-      const stamp = new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14);
-      const work = `vc-start/${p.branch}-${stamp}`;
-      const commit = await writer.commitFiles({ parent: head, parentTree: await gh.commitTree(head), files: p.files, message: p.title });
-      await writer.createBranch(work, commit);
       const body = [
         `Deploy change for \`${p.branch}\`, composed by /vc-start:cloud. Merging this pull request deploys it.`,
         "", "### Changes", ...p.changes.map((c) => `- ${c}`),
         "", "### Checks", ...(p.checks.length ? p.checks.map((c) => `- ${c}`) : ["- none"]),
         ...(p.warnings.length ? ["", "### Warnings", ...p.warnings.map((w) => `- ${w}`)] : []),
       ].join("\n");
-      const pr = await writer.openPull({ base: p.branch, head: work, title: p.title, body });
-      return { opened: true, pullRequest: pr.url, number: pr.number, branch: work, into: p.branch, by: me.login, next: "A person with merge rights merges it; the merge deploys. Then follow with deploy_env_status." };
+      const { writer, me } = await chooseWriter();
+      const pr = await writer.changePr({ base: p.branch, parent: p.head, files: p.files.map(({ path, text }) => ({ path, text })), message: p.title, title: p.title, body });
+      return { opened: true, pullRequest: pr.url, number: pr.number, branch: pr.branch, into: p.branch, by: me.login, via: me.carrier === "gh" ? "gh" : "the write token (vc-secrets task)", next: "A person with merge rights merges it; the merge deploys. Then follow with deploy_env_status." };
     },
   },
 };

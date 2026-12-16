@@ -4,7 +4,8 @@
 //   READS  with a read-only PAT from vc-secrets (VC_DEPLOY_READ_TOKEN, injected by `vc-secrets run
 //          vc-start-deploy`), sent to api.github.com only;
 //   WRITES through `gh` on the person's own login, with GITHUB_TOKEN / GH_TOKEN removed from its environment so
-//          gh uses its keyring credential — the one with write on the deploy repo — and never the read PAT.
+//          gh uses its keyring credential and never the read PAT; or, when gh cannot write, through a write
+//          token that only the vc-secrets task process holds (see Writes below).
 //
 // Writes are Git Data API calls (blob, tree, commit, ref) and one pull request. Nothing here merges, pushes to
 // an existing environment branch, deletes a ref or force-updates one: an environment branch that already exists
@@ -12,6 +13,9 @@
 // is refused when that branch exists.
 
 import { execFile } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 import { ToolError } from "../mcp-stdio.mjs";
 
@@ -92,64 +96,160 @@ export function makeReader({ token = process.env.VC_DEPLOY_READ_TOKEN, repo = DE
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Writes, through gh
+// Writes. Two operations only, each validated HERE, whichever credential carries it:
+//   newEnvBranch  a NEW environment branch: one commit on `parent`, refused if the branch exists;
+//   changePr      one commit on an environment branch's CURRENT head (refused if it moved), on a new
+//                 vc-start/<branch>-<time> branch, and a pull request into the environment branch.
+// Only the three environment files may change, in the one deploy repository. Two carriers:
+//   gh     the person's own login (keyring), GITHUB_TOKEN / GH_TOKEN removed — the first choice;
+//   token  a write token from vc-secrets, held only by the task process cloud/deploy-write.mjs
+//          (`vc-secrets task vc-start-deploy-write`), which runs these same functions. The MCP server never
+//          holds that token: it sends the operation on the task's stdin and reads the result.
 
-const GH_ENV = (() => {
+export const WRITABLE_PATHS = ["infra/environments.yml", "theme/artifact.json", "backend/packages.json"];
+export const WRITE_TASK = "vc-start-deploy-write";
+
+const stripped = (extra = []) => {
   const e = { ...process.env };
-  delete e.GITHUB_TOKEN;
-  delete e.GH_TOKEN;
-  delete e.VC_DEPLOY_READ_TOKEN;
+  for (const k of ["GITHUB_TOKEN", "GH_TOKEN", "VC_DEPLOY_READ_TOKEN", "VC_DEPLOY_WRITE_TOKEN", ...extra]) delete e[k];
   return e;
-})();
+};
 
-function gh(args, input) {
-  return new Promise((resolve, reject) => {
-    const child = execFile("gh", args, { env: GH_ENV, encoding: "utf8", maxBuffer: 1 << 26, timeout: 60_000 }, (err, stdout, stderr) => {
-      if (err) {
-        const why = String(stderr || err.message).trim().split("\n").filter(Boolean).pop() || "gh failed";
-        reject(new ToolError(err.code === "ENOENT" ? "gh is not installed: writes to the deploy repository go through the GitHub CLI (`gh auth login`)" : `gh ${args.slice(0, 4).join(" ")}: ${why.slice(0, 300)}`));
-      } else resolve(stdout);
+/** api(method, path, body?) through gh; resolves null for a 404 when allow404. */
+export function ghApi() {
+  return (method, path, body, { allow404 = false } = {}) => new Promise((resolve, reject) => {
+    const args = ["api", "--method", method, path, ...(body ? ["--input", "-"] : [])];
+    const child = execFile("gh", args, { env: stripped(), encoding: "utf8", maxBuffer: 1 << 26, timeout: 60_000 }, (err, stdout, stderr) => {
+      if (!err) return resolve(stdout.trim() ? JSON.parse(stdout) : null);
+      if (allow404 && /HTTP 404/.test(String(stderr))) return resolve(null);
+      const why = String(stderr || err.message).trim().split("\n").filter(Boolean).pop() || "gh failed";
+      reject(new ToolError(err.code === "ENOENT" ? "gh is not installed" : `gh api ${method} ${path}: ${why.slice(0, 300)}`));
     });
-    if (input !== undefined) child.stdin.end(input);
+    if (body) child.stdin.end(JSON.stringify(body));
   });
 }
 
-const ghApi = async (method, path, body) => JSON.parse(await gh(["api", "--method", method, path, ...(body ? ["--input", "-"] : [])], body ? JSON.stringify(body) : undefined) || "null");
+/** api(method, path, body?) with a token, to api.github.com only; resolves null for a 404 when allow404. */
+export function tokenApi(token, { fetchImpl = fetch } = {}) {
+  if (!token) throw new ToolError("no GitHub write token in this process");
+  return async (method, path, body, { allow404 = false } = {}) => {
+    const r = await fetchImpl(`${API}/${path}`, {
+      method,
+      headers: { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "vc-start-deploy", Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (r.status === 404 && allow404) return null;
+    if (r.status === 401) throw new ToolError("GitHub rejected the write token (401): store a new one with `vc-secrets set vc-deploy-dev-write-token`");
+    if (!r.ok) throw new ToolError(`GitHub ${method} ${path} → ${r.status}: ${(await r.text()).slice(0, 300)}`);
+    const text = await r.text();
+    return text ? JSON.parse(text) : null;
+  };
+}
 
-export function makeWriter({ repo = DEPLOY_REPO } = {}) {
-  const repoPath = (p) => `repos/${repo}/${p}`;
+function checkFiles(files) {
+  if (!Array.isArray(files) || !files.length) throw new ToolError("no files to write");
+  for (const f of files) {
+    if (!WRITABLE_PATHS.includes(f?.path)) throw new ToolError(`refusing to write ${JSON.stringify(f?.path)}: only ${WRITABLE_PATHS.join(", ")} change here`);
+    if (typeof f.text !== "string") throw new ToolError(`no text for ${f.path}`);
+  }
+}
+
+/** The two write operations over an api(); used by the gh carrier in the server and by the token task. */
+export function makeWriteCore(api, { repo = DEPLOY_REPO, carrier = "gh" } = {}) {
+  const rp = (p) => `repos/${repo}/${p}`;
+  const head = async (branch) => (await api("GET", rp(`git/ref/heads/${encodeURIComponent(branch)}`), null, { allow404: true }))?.object?.sha || null;
+  async function commit({ parent, files, message }) {
+    const parentTree = (await api("GET", rp(`git/commits/${parent}`))).tree.sha;
+    const tree = [];
+    for (const f of files) {
+      const blob = await api("POST", rp("git/blobs"), { content: f.text, encoding: "utf-8" });
+      tree.push({ path: f.path, mode: "100644", type: "blob", sha: blob.sha });
+    }
+    const t = await api("POST", rp("git/trees"), { base_tree: parentTree, tree });
+    return (await api("POST", rp("git/commits"), { message: String(message).slice(0, 2000), tree: t.sha, parents: [parent] })).sha;
+  }
   return {
-    /** The gh login and its permission on the repo (admin|maintain|write|triage|read|none). */
+    carrier,
+    /** The login behind this carrier and whether it may push to the deploy repository. */
     async who() {
-      const login = (await ghApi("GET", "user")).login;
-      let permission = "none";
-      try {
-        permission = (await ghApi("GET", repoPath(`collaborators/${encodeURIComponent(login)}/permission`))).permission || "none";
-      } catch {
-        // not a collaborator, or no right to ask
-      }
-      return { login, permission, canWrite: ["admin", "maintain", "write"].includes(permission) };
+      const login = (await api("GET", "user"))?.login || "?";
+      const r = await api("GET", `repos/${repo}`, null, { allow404: true });
+      const perms = r?.permissions || {};
+      const permission = perms.admin ? "admin" : perms.maintain ? "maintain" : perms.push ? "write" : perms.pull ? "read" : "none";
+      return { carrier, login, permission, canWrite: Boolean(perms.push || perms.maintain || perms.admin) };
     },
-    /** One commit on top of `parent` that replaces `files` ([{ path, text }]); returns the commit sha. */
-    async commitFiles({ parent, parentTree, files, message }) {
-      const tree = [];
-      for (const f of files) {
-        const blob = await ghApi("POST", repoPath("git/blobs"), { content: f.text, encoding: "utf-8" });
-        tree.push({ path: f.path, mode: "100644", type: "blob", sha: blob.sha });
-      }
-      const t = await ghApi("POST", repoPath("git/trees"), { base_tree: parentTree, tree });
-      const c = await ghApi("POST", repoPath("git/commits"), { message, tree: t.sha, parents: [parent] });
-      return c.sha;
+    async newEnvBranch({ branch, parent, files, message }) {
+      assertEnvBranch(branch);
+      checkFiles(files);
+      if (!/^[0-9a-f]{40}$/.test(String(parent))) throw new ToolError("parent must be a full commit sha");
+      if (await head(branch)) throw new ToolError(`${branch} already exists in ${repo}: nothing was written`);
+      const sha = await commit({ parent, files, message });
+      await api("POST", rp("git/refs"), { ref: `refs/heads/${branch}`, sha });
+      return { branch, commit: sha };
     },
-    /** Create a NEW branch at `sha`. GitHub refuses an existing ref (422); the callers check first anyway. */
-    async createBranch(branch, sha) {
-      await ghApi("POST", repoPath("git/refs"), { ref: `refs/heads/${branch}`, sha });
-    },
-    async openPull({ base, head, title, body }) {
-      const p = await ghApi("POST", repoPath("pulls"), { base, head, title, body, maintainer_can_modify: true });
-      return { number: p.number, url: p.html_url };
+    async changePr({ base, parent, files, message, title, body }) {
+      assertEnvBranch(base);
+      checkFiles(files);
+      const now = await head(base);
+      if (!now) throw new ToolError(`${base} does not exist in ${repo}: nothing was written`);
+      if (now !== parent) throw new ToolError(`${base} moved since the plan (${String(parent).slice(0, 9)} → ${now.slice(0, 9)}): nothing was written, plan again`);
+      const work = `vc-start/${base}-${new Date().toISOString().replace(/[-:T]/g, "").slice(0, 14)}`;
+      const sha = await commit({ parent, files, message });
+      await api("POST", rp("git/refs"), { ref: `refs/heads/${work}`, sha });
+      const p = await api("POST", rp("pulls"), { base, head: work, title: String(title).slice(0, 250), body: String(body || "").slice(0, 60_000), maintainer_can_modify: true });
+      return { branch: work, commit: sha, number: p.number, url: p.html_url };
     },
   };
+}
+
+/** The token carrier, seen from the server: runs `vc-secrets task vc-start-deploy-write` per operation. */
+export function makeTaskWriter({ launcher = vcSecretsLauncher(), timeoutMs = 180_000 } = {}) {
+  function call(op, args = {}) {
+    if (!launcher) return Promise.reject(new ToolError("vc-secrets is not installed, so there is no write token to use"));
+    return new Promise((resolve, reject) => {
+      const child = execFile(process.execPath, [launcher, "task", WRITE_TASK], { env: stripped(), encoding: "utf8", maxBuffer: 1 << 24, timeout: timeoutMs }, (err, stdout, stderr) => {
+        const last = String(stdout || "").trim().split("\n").filter(Boolean).pop();
+        let msg = null;
+        try { msg = last ? JSON.parse(last) : null; } catch { /* not ours */ }
+        if (msg?.ok === true) return resolve(msg.result);
+        if (msg?.ok === false) return reject(new ToolError(msg.error));
+        const why = String(stderr || (err && err.message) || "").trim().split("\n").filter(Boolean).pop() || "no answer";
+        reject(new ToolError(`the write task ${WRITE_TASK} did not run: ${why.slice(0, 300)}`));
+      });
+      child.stdin.end(JSON.stringify({ op, args }));
+    });
+  }
+  return {
+    carrier: "token",
+    who: () => call("who"),
+    newEnvBranch: (a) => call("newEnvBranch", a),
+    changePr: (a) => call("changePr", a),
+  };
+}
+
+export function vcSecretsLauncher() {
+  const home = os.userInfo().homedir;
+  return [process.env.VC_SECRETS, path.join(home, ".claude", "plugins", "data", "vc-secrets-ai-tools", "vc-secrets-shim.mjs")].find((p) => p && fs.existsSync(p)) || null;
+}
+
+/**
+ * The carrier for a write: gh when its login may push, else the token task when its token may push.
+ * Refuses, saying why for both, when neither can.
+ */
+export async function chooseWriter({ gh = makeWriteCore(ghApi()), task = makeTaskWriter() } = {}) {
+  const tried = [];
+  for (const w of [gh, task]) {
+    try {
+      const me = await w.who();
+      if (me.canWrite) return { writer: w, me };
+      tried.push(`${w.carrier}: ${me.login} has "${me.permission}" on ${DEPLOY_REPO}`);
+    } catch (e) {
+      tried.push(`${w.carrier}: ${e.message}`);
+    }
+  }
+  throw new ToolError(`no credential may write to ${DEPLOY_REPO}, nothing was sent:\n  ${tried.join("\n  ")}\n`
+    + "Either `gh auth login` as an account with write, or store a write token: /vc-start:cloud, Setup (init.mjs deploy-write).");
 }
 
 /** Run `fn` over `items` with at most `n` in flight. */

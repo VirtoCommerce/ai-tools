@@ -31,8 +31,11 @@ plugin's folder, two levels above this skill's base directory; use that absolute
    key is a portal user's API key (portal → profile → API key) and acts with that user's rights; the deploy
    token is a **read-only** fine-grained GitHub token on vc-deploy-dev. A secret pasted into the chat is not
    used or repeated: it is in the transcript now, so tell the user to revoke it and store a new one.
-4. Deploy writes go through `gh` on the person's own login (`gh auth login`), never through the token; the
-   server checks that login's write permission before each write.
+4. Deploy writes go through `gh` on the person's own login (`gh auth login`), never through the read token;
+   the server checks that login's write permission before each write. Only if `gh` cannot write there (not
+   installed, not signed in, no write) and the user asks for it: `init.mjs deploy-write` sets up a **write**
+   token (`vc-deploy-dev-write-token`, Contents and Pull requests read/write) held by a vc-secrets task that
+   the server runs per write. Same rules: stored by the person in a terminal, never in chat.
 5. After a restart: `portal_whoami` / `deploy_env_status`. A 401 means the secret must be stored again.
 
 ## Plan
