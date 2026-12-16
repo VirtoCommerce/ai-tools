@@ -5,13 +5,16 @@ going"), and when a part's pull request opens or a review round lands in a task 
 in the chat. One task: the one they name, else the current one; with none in this session, ask as
 [deploy.md](deploy.md), "Which task", says.
 
-1. If the ticket is readable ([intake.md](intake.md)), write its title and status to
-   `<worktree>/.claude/tmp/jira.json` as `{"title","about","status","url"}`. `about` is what the task does in one
-   short sentence in the operator's language, the way they would say it to a colleague, shown in place of the Jira
-   title: "Новый вид конфигуратора на странице товара: длинные списки опций с фильтрами и выбор количества". No
-   tags, no component or field names. `url` is the ticket's web address, so the key becomes a link. A story with subtasks (JQL `parent = <KEY>`) adds them as
-   `"children": [{"key","title","about","status","url"}]`, each with its own short `about`: their pull requests are the story's, grouped by subtask.
-   Without a ticket, skip the file.
+1. Write `<worktree>/.claude/tmp/jira.json`; everything in it is shown in place of the raw titles:
+   - from the ticket ([intake.md](intake.md)): `title`, `status`, `url` (its web address, so the key becomes a link),
+     and `about`: what the task does in one short sentence in the operator's language, the way they would say it to
+     a colleague: "Новый вид конфигуратора на странице товара: длинные списки опций с фильтрами и выбор количества".
+     No tags, no component or field names;
+   - a story with subtasks (JQL `parent = <KEY>`): `"children": [{"key","title","about","status","url"}]`, each
+     with its own short `about`; their pull requests are the story's, grouped by subtask;
+   - `"parts": {"<PR url>": "<what it does>"}`: each open pull request in one plain line, from its description:
+     "считает цену выбранных опций в корзине", "проверяют новый вид конфигуратора".
+   Without a ticket, write only `parts`.
 2. Run `node "<plugin folder>/bin/task-status.mjs" --key <KEY> --lang <en or ru: the operator's language> --jira
    <that file> --notes <worktree>/.claude/tmp/task-notes.md`. Outside a task's worktree, leave out `--notes`.
 3. Every line you write into the status is one short sentence: what it means for the task and what happens next.
@@ -42,11 +45,13 @@ in the chat. One task: the one they name, else the current one; with none in thi
 The text finds every pull request with the key across VirtoCommerce. A part is named by what it changes: the FE
 part (vc-frontend), the BE part with its module (x-cart, x-api, platform), tests, numbered when one repository
 has several. Under the title, "In short": what is going on, by what needs doing ("all fine, waiting for the
-review", "can go to review", "checks fail: I'll look into why"). A story then says in a line why there are several
+review", "can go to review", "checks fail: I'll look into why"). "What next" closes it in one sentence: who moves
+now and what the operator does (say yes, send the team a message, or nothing but wait, and for how long); when
+you rewrite a line from the logs, rewrite this one to match. A story then says in a line why there are several
 subtasks and which are not started, and gives each subtask with pull requests its numbered section; a part is
 named with its subtask number ("the BE part (x-order) in subtask 1"). Then one block per open pull request: a lamp
 (🔴 something is broken, 🟡 waiting for someone, 🟢 fine, ⚪ a draft, checks still running, or a build not meant to be
-merged), the status and the link; only what needs attention under it (failed or running checks, open comments as
+merged), the status and the link; only what needs attention under it (failed checks as one link to the PR's checks, never their names; running checks; open comments as
 numbers, never their text; what it is stacked on); and `→` what it needs in plain words. Merged parts fold into one line, the test
 environments follow, and the suggestions close it, the same move for several parts as one suggestion: a review waiting two days or more comes with a ready message for
 the team, and a deployment when the builds are ready ([deploy.md](deploy.md), "When"), or, when a deployment for

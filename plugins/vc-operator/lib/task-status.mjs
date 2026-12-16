@@ -228,6 +228,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   for (const e of pendingDeploys) sum.push(t.sum.deployWaits(e.env));
   if (!live.length || !sum.length) sum.push(turn);
   lines.push(sum.length === 1 ? `${work.length && !live.length ? "✅" : "👉"} **${t.sum.title}** ${capital(sum[0])}` : `👉 **${t.sum.title}**\n${sum.map((x) => `- ${capital(x)}`).join("\n")}`);
+  const summaryAt = lines.length;
 
   const parts = (ps, k) => {
     const open = ps.filter((p) => p.state === "OPEN");
@@ -235,12 +236,15 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
       lines.push("");
       // Only what needs attention: passed checks and resolved comments say nothing.
       const facts = [];
-      if (p.checks.failed) facts.push(t.failedNames((p.failedChecks ?? []).map((c) => link(md(c.name), c.url))));
+      // Which checks failed says nothing to the operator: one link to the PR's checks, the agent reads the rest.
+      if (p.checks.failed) facts.push(t.failed(`${p.url}/checks`));
       else if (p.checks.running) facts.push(t.checks(p.checks));
       if (p.threads.open) facts.push(t.threads(p.threads.total, p.threads.open));
       if (under.get(p)) facts.push(t.liesOn(link(part(under.get(p)), under.get(p).url)));
       for (const env of p.deployedOn) facts.push(t.onEnv(env));
-      lines.push(`${signal(p, now)} **${capital(part(p))} — ${t.status[prStatus(p)]}** · [${repoName(p)} #${p.number}](${p.url}) «${md(short(cleanTitle(p.title)))}»`);
+      // `jira.parts[url]`: one plain line the agent wrote on what this part does; the PR title only without it.
+      const about = jira?.parts?.[p.url];
+      lines.push(`${signal(p, now)} **${capital(part(p))} — ${t.status[prStatus(p)]}** · [${repoName(p)} #${p.number}](${p.url}) ${about ? `— ${md(about)}` : `«${md(short(cleanTitle(p.title)))}»`}`);
       if (facts.length) lines.push(`   ${facts.join(" · ")}`);
       lines.push(`   → ${assessed.get(p).hint}`);
     }
@@ -279,6 +283,9 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     acts.set(id, { what, extra, ps: [...(acts.get(id)?.ps ?? []), a.p] });
   }
   const offers = [...[...acts.values()].map((x) => t.offer[x.what](list(x.ps), x.extra)), ...[...assessed.values()].map((a) => a.offer).filter(Boolean)];
+  // Who moves next: what the agent can do on a yes, a message only the operator can send, or nothing but waiting.
+  let byAgent = acts.size;
+  let toSend = offers.length - acts.size;
   const byUrl = (url) => work.find((p) => p.url === url);
   const label = (url) => (byUrl(url) ? name(byUrl(url)) : url);
   const plans = story ? Object.entries(deploys ?? {}) : [[key, deploy]];
@@ -286,13 +293,31 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     if (!plan) continue;
     for (const f of plan.frontendPackagesBehind ?? []) {
       const fe = (plan.builds ?? []).find((b) => b.kind === "theme");
-      if (fe) offers.push(t.offer.packages(label(fe.pr), label(f.pr)));
+      if (fe) {
+        offers.push(t.offer.packages(label(fe.pr), label(f.pr)));
+        byAgent++;
+      }
     }
     // A deployment already waiting for its merge is the one to push, not a new one.
     const pending = deployments(deployPrs, k).filter((e) => e.state === "OPEN");
-    if (pending.length) for (const e of pending) offers.push(`${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`);
-    else if (plan.ready) offers.push(t.offer.deploy(plan.builds.map((b) => label(b.pr)).join(", "), plan.suggested));
+    if (pending.length)
+      for (const e of pending) {
+        offers.push(`${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`);
+        toSend++;
+      }
+    else if (plan.ready) {
+      offers.push(t.offer.deploy(plan.builds.map((b) => label(b.pr)).join(", "), plan.suggested));
+      byAgent++;
+    }
   }
+  let next = null;
+  if (byAgent) next = t.next.agent;
+  else if (toSend) next = t.next.send;
+  else if (reviewing.length) next = t.next.waitReview(Math.max(1, NUDGE_DAYS - longest));
+  else if (running.length) next = t.next.waitChecks;
+  else if (approvedAll.length && approvedAll.length === active.length) next = t.next.test;
+  else if (baseFails.length) next = t.next.waitBase;
+  if (next) lines.splice(summaryAt, 0, "", `➡️ **${t.next.title}** ${next}`);
   if (offers.length) lines.push("", `**${t.offersTitle}**`, "", offers.map((o, i) => `${i + 1}. ${o}`).join("\n\n"));
 
   return { text: lines.join("\n"), turn, offers: offers.length };
@@ -319,6 +344,15 @@ export const TEXT = {
       `The task is split into ${s(all, "subtask")} in Jira, each its own piece of work; ${withPrs} have pull requests.${without.length ? `\nNot started yet: ${without.join(", ")}.` : ""}`,
     subtaskHead: (n, all) => `Subtask ${n} of ${all}`,
     storyHead: "The story itself",
+    next: {
+      title: "What next:",
+      agent: "say yes and I'll start with the first suggestion below.",
+      send: "send the team the message below: I can't send messages.",
+      waitReview: (d) => `nothing to do: we wait for the review. If nobody looks within ${s(d, "day")}, I'll write a message for the team.`,
+      waitChecks: "nothing to do: the checks are still running; ask me again in a while.",
+      test: "the whole task gets tested: say so and I'll put it on a test environment.",
+      waitBase: "nothing to do here: the failing check is being fixed in the main branch.",
+    },
     sum: {
       title: "In short:",
       failing: (ps) => `checks fail in ${ps}: I'll look into why and say what to do`,
@@ -347,7 +381,7 @@ export const TEXT = {
     checks: ({ total, failed, running }) =>
       !total ? "no checks yet" : failed ? `${failed} of ${total} checks failed` : running ? `checks running (${total - running} of ${total} done)` : "checks passed",
     threads: (t, o) => (!t ? "no comments" : o ? `${s(t, "comment")}, ${o} open` : `${s(t, "comment")}, all resolved`),
-    failedNames: (names) => `failed: ${names.slice(0, 2).map((x) => `"${x}"`).join(", ")}${names.length > 2 ? ` and ${names.length - 2} more` : ""}`,
+    failed: (url) => `${link("checks", url)} failed`,
     liesOn: (p) => `stacked on the ${p}`,
     onEnv: (e) => `running on ${e}`,
     hint: {
@@ -362,7 +396,7 @@ export const TEXT = {
       answer: "the reviewer waits for answers to the comments",
       afterBelow: (p) => `approved; it is merged after the ${p}`,
       behind: (b) => `approved; ${b} has moved on, update it before merging`,
-      mergeable: "approved: merged once the whole task is tested",
+      mergeable: "merged once the whole task is tested",
       reviewRunning: "in review, checks are still running",
       noReview: (d) => `waits for a review ${s(d, "day")}, nobody has started it`,
       sinceReview: (d) => `${s(d, "day")} since the last review, the next one has not come`,
@@ -397,6 +431,15 @@ export const TEXT = {
       `Задачу в Jira разбили на ${all} ${plural(all, "подзадачу", "подзадачи", "подзадач")} — каждая отдельный кусок работы. PR есть в ${withPrs}.${without.length ? `\nЕщё не начаты: ${without.join(", ")}.` : ""}`,
     subtaskHead: (n, all) => `Подзадача ${n} из ${all}`,
     storyHead: "Сама история",
+    next: {
+      title: "Что дальше:",
+      agent: "скажи «да» — начну с первого пункта из предложений ниже.",
+      send: "отправь команде сообщение из предложений ниже — сам я писать не могу.",
+      waitReview: (d) => `делать ничего не нужно, ждём ревью. Если за ${ruDays(d)} никто не посмотрит, подготовлю сообщение команде.`,
+      waitChecks: "делать ничего не нужно: проверки ещё идут, спроси меня чуть позже.",
+      test: "проверить задачу целиком: скажи, и я выкачу её на тестовую среду.",
+      waitBase: "здесь делать нечего: падающую проверку чинят в основной ветке.",
+    },
     sum: {
       title: "Коротко:",
       failing: (ps) => `падают проверки — ${ps}: разберусь, в чём дело, и скажу, что делать`,
@@ -425,7 +468,7 @@ export const TEXT = {
     checks: ({ total, failed, running }) =>
       !total ? "проверок пока нет" : failed ? `упало ${failed} из ${total} проверок` : running ? `проверки идут (готово ${total - running} из ${total})` : "проверки прошли",
     threads: (t, o) => (!t ? "замечаний нет" : `${t} ${plural(t, "замечание", "замечания", "замечаний")}, ${o ? `открыто ${o}` : "все закрыты"}`),
-    failedNames: (names) => `${names.length === 1 ? "упала проверка" : "упали проверки"} ${names.slice(0, 2).map((x) => `«${x}»`).join(", ")}${names.length > 2 ? ` и ещё ${names.length - 2}` : ""}`,
+    failed: (url) => `упали ${link("проверки", url)}`,
     liesOn: (p) => `стоит на: ${p}`,
     onEnv: (e) => `работает на ${e}`,
     hint: {
@@ -440,7 +483,7 @@ export const TEXT = {
       answer: "ревьюер ждёт ответа на замечания",
       afterBelow: (p) => `одобрено; вольётся после: ${p}`,
       behind: (b) => `одобрено; ${b} ушёл вперёд, перед вливанием подтянуть его`,
-      mergeable: "одобрено; вольют, когда задачу проверят целиком",
+      mergeable: "вольют, когда задачу проверят целиком",
       reviewRunning: "на ревью, проверки ещё идут",
       noReview: (d) => `ждёт ревью уже ${ruDays(d)}, никто пока не начал`,
       sinceReview: (d) => `после последнего ревью прошло ${ruDays(d)}, следующего пока нет`,

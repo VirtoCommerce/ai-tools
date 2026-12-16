@@ -83,7 +83,7 @@ test("each part says in plain words what it needs", () => {
   assert.equal(hint({ draft: true, checks: { total: 5, failed: 1, running: 0 } }), "черновик, и проверки упали: сначала починить их");
   assert.equal(hint({ title: "[DO NOT MERGE] build", checks: { total: 5, failed: 1, running: 0 } }), "сборка для проверки, вливать её не будут");
   assert.equal(hint({ mergeState: "DIRTY" }), "конфликт с dev: пока его не разрешить, влить нельзя");
-  assert.equal(hint({ review: "APPROVED" }), "одобрено; вольют, когда задачу проверят целиком");
+  assert.equal(hint({ review: "APPROVED" }), "вольют, когда задачу проверят целиком");
   assert.equal(hint({ createdAt: "2026-12-13T09:00:00Z" }), "ждёт ревью уже 3 дня, никто пока не начал");
   assert.equal(hint({ createdAt: "2026-12-10T09:00:00Z", reviewedAt: "2026-12-11T09:00:00Z" }), "после последнего ревью прошло 5 дней, следующего пока нет");
   assert.equal(hint({}), "отдано на ревью сегодня");
@@ -173,7 +173,8 @@ test("a deploy plan that is ready becomes a suggestion, and so does a storefront
 test("a failed check is named, and one that fails on the base branch too is not the task's to fix", () => {
   const failing = pr({ checks: { total: 6, failed: 1, running: 0 }, failedChecks: [{ name: "ci", onBase: null }] });
   let { text } = status([failing], "ru");
-  assert.match(text, /упала проверка «ci»/);
+  assert.match(text, /   упали \[проверки\]\(https:\/\/github\.com\/VirtoCommerce\/vc-frontend\/pull\/1\/checks\)\n/);
+  assert.doesNotMatch(text, /«ci»/);
   assert.match(text, /Починить упавшие проверки: FE часть\./);
   ({ text } = status([{ ...failing, failedChecks: [{ name: "ci", onBase: "failure" }] }], "ru"));
   assert.match(text, /та же проверка падает и на dev: дело не в этой задаче/);
@@ -218,13 +219,13 @@ test("a deployment already waiting for its merge is pushed, not offered again", 
   assert.doesNotMatch(text, /Выкатить на тестовую среду/);
 });
 
-test("keys, failed checks and stacked-on parts are links, and blocks are apart", () => {
+test("keys, the checks of a failed PR and stacked-on parts are links, and blocks are apart", () => {
   const a = pr({ number: 10, url: "https://github.com/o/r/pull/10", draft: true });
   const b = pr({ number: 11, url: "https://github.com/o/r/pull/11", head: "feat/b", base: "feat/a", createdAt: "2026-12-16T10:00:00Z",
     checks: { total: 2, failed: 1, running: 0 }, failedChecks: [{ name: "ci", url: "https://github.com/o/r/actions/runs/1" }] });
   const { text } = status([a, b], "ru", { jira: { title: "T", url: "https://jira.example/browse/VCST-1" } });
   assert.match(text, /^\*\*\[VCST-1\]\(https:\/\/jira\.example\/browse\/VCST-1\) — T\*\*/);
-  assert.match(text, /упала проверка «\[ci\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/1\)»/);
+  assert.match(text, /упали \[проверки\]\(https:\/\/github\.com\/o\/r\/pull\/11\/checks\)/);
   assert.match(text, /стоит на: \[FE часть 1\]\(https:\/\/github\.com\/o\/r\/pull\/10\)/);
   assert.match(text, /можно отдавать на ревью\n\n🔴/);
 });
@@ -243,4 +244,21 @@ test("approval is read from the reviews when the repository gives no decision, a
   const { text } = status([pr({ review: "APPROVED" })], "ru");
   assert.match(text, /Всё одобрено: дальше задачу проверяют целиком на тестовой среде, потом вливают/);
   assert.doesNotMatch(text, /можно вливать|Напомнить команде/);
+});
+
+test("each part is told in one plain line when the agent wrote one", () => {
+  const p = pr({ url: "https://github.com/VirtoCommerce/vc-module-x-cart/pull/162", repo: "VirtoCommerce/vc-module-x-cart", number: 162, title: "feat(VCST-1): Add optionsPrice to the configured line item" });
+  const { text } = status([p], "ru", { jira: { about: "Цена опций", parts: { [p.url]: "считает цену выбранных опций в корзине" } } });
+  assert.match(text, /\[vc-module-x-cart #162\]\([^)]+\) — считает цену выбранных опций в корзине/);
+  assert.doesNotMatch(text, /optionsPrice/);
+});
+
+test("the status says who moves next and what the operator does", () => {
+  const today = pr({ createdAt: "2026-12-16T09:00:00Z" });
+  assert.match(status([today], "ru").text, /➡️ \*\*Что дальше:\*\* делать ничего не нужно, ждём ревью\. Если за 2 дня никто не посмотрит, подготовлю сообщение команде\./);
+  assert.match(status([pr({ createdAt: "2026-12-13T09:00:00Z" })], "ru").text, /Что дальше:\*\* отправь команде сообщение из предложений ниже/);
+  assert.match(status([pr({ draft: true })], "ru").text, /Что дальше:\*\* скажи «да» — начну с первого пункта/);
+  assert.match(status([pr({ review: "APPROVED" })], "ru").text, /Что дальше:\*\* проверить задачу целиком: скажи, и я выкачу её на тестовую среду\./);
+  const t = status([today], "ru").text;
+  assert.ok(t.indexOf("Коротко") < t.indexOf("Что дальше"));
 });
