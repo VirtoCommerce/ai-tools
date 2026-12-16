@@ -30,7 +30,7 @@
 // relay and stop (a dependency missing or too old, an unreadable profile, a session-login axis, a failed write);
 // 3 = an answer is refused (a bad repository URL, stand URL, login or workflow) — ask it again. Node built-ins only.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { SIGN_IN_SECRET, markSignIn, poolUser } from "./lib/sign-in.mjs";
@@ -321,8 +321,9 @@ function clearPartialCheckout(branch) {
   const shas = hashed.stdout.trim().split("\n");
   if (shas.length !== entries.length) return false;
   // git writes a file in place, so the one a kill cut short is a leading part of its blob: that one is ours too.
+  // Compared with the content as checkout writes it (smudge and end-of-line filters applied), not the raw blob.
   const cutShort = (e) => {
-    const blob = spawnSync("git", ["-C", root, "cat-file", "blob", e.sha], { maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_NO_LAZY_FETCH: "1" } });
+    const blob = spawnSync("git", ["-C", root, "cat-file", "--filters", `origin/${branch}:${e.path}`], { maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_NO_LAZY_FETCH: "1" } });
     if (blob.status !== 0) return false;
     const have = readFileSync(join(root, e.path));
     return have.length < blob.stdout.length && blob.stdout.subarray(0, have.length).equals(have);
@@ -393,7 +394,18 @@ function unfinishedClone(repoUrl) {
   return !existsSync(join(root, MODEL)) && spawnSync("git", ["-C", root, "cat-file", "-e", `HEAD:${MODEL.replace(/\\/g, "/")}`], { encoding: "utf8" }).status === 0;
 }
 
+/** HEAD of THIS folder's own repository — never of a work tree it sits inside (git walks up past the folder). */
 function headExists() {
+  if (!existsSync(join(root, ".git"))) return false;
+  const top = spawnSync("git", ["-C", root, "rev-parse", "--show-toplevel"], { encoding: "utf8" });
+  const real = (p) => {
+    try {
+      return realpathSync.native(p);
+    } catch {
+      return resolve(p);
+    }
+  };
+  if (top.status !== 0 || real(top.stdout.trim()) !== real(root)) return false;
   return spawnSync("git", ["-C", root, "rev-parse", "--verify", "-q", "HEAD"], { encoding: "utf8" }).status === 0;
 }
 
@@ -529,7 +541,10 @@ function liveChecks(bridge, repo, workflow, who) {
   }
   for (const c of seen.values()) {
     // A sign-in skipped because a refusal is on record was not checked: null, with the secret to store and retry.
-    if (c.onRecord) live.push({ id: c.id, ok: null, secret: SIGN_IN_SECRET[c.id], detail: `${c.detail} — store the right ${SIGN_IN_SECRET[c.id]}, then /loadtest-init --retry-sign-in ${c.id}` });
+    if (c.onRecord) {
+      const next = c.unknown ? `check that the stand answers, then /loadtest-init --retry-sign-in ${c.id}` : `store the right ${SIGN_IN_SECRET[c.id]}, then /loadtest-init --retry-sign-in ${c.id}`;
+      live.push({ id: c.id, ok: null, secret: SIGN_IN_SECRET[c.id], ...(c.unknown ? { unknown: true } : {}), detail: `${c.detail} — ${next}` });
+    }
     else live.push({ id: c.id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[c.id] } : {}), ...(c.unknown ? { unknown: true } : {}) });
   }
   if (!seen.size || who.code !== 0 && !["admin", "pool", "storefront"].every((id) => seen.has(id))) {

@@ -59,7 +59,7 @@ async function call(url, init = {}) {
 }
 
 /** Network failures that happen before the request is sent: nothing reached the stand, so nothing is recorded. */
-const NOT_SENT = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|CERT_|ERR_TLS_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT|UNABLE_TO_)/;
+const NOT_SENT = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|UND_ERR_CONNECT$|CERT_|ERR_TLS_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT|UNABLE_TO_)/;
 
 /**
  * One password sign-in on the pinned host: { token } or { why, refused } — `why` the status and the server's error code
@@ -92,7 +92,7 @@ const record = (id, user, s) => {
 const onRecord = (id, user) => {
   const e = refusedFor(root, pins.host, { [id]: user })[0];
   if (!e) return false;
-  checks.push({ id, ok: false, refused: true, onRecord: true, detail: `${user}: not tried — its last sign-in on ${pins.host} (${e.at}) ${e.outcome === "unknown" ? "got no answer" : "was refused"}` });
+  checks.push({ id, ok: false, refused: true, onRecord: true, ...(e.outcome === "unknown" ? { unknown: true } : {}), detail: `${user}: not tried — its last sign-in on ${pins.host} (${e.at}) ${e.outcome === "unknown" ? "got no answer, or the record cannot be read" : "was refused"}` });
   process.stdout.write(`${JSON.stringify({ check: checks[checks.length - 1] })}\n`);
   return true;
 };

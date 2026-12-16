@@ -21,12 +21,20 @@ export function poolUser(model) {
   return typeof a?.prefix === "string" && typeof a?.domain === "string" && Number.isInteger(a?.from) ? `${a.prefix}${a.from}@${a.domain}` : null;
 }
 
+/** The record: { list } — or { broken } when it exists but cannot be read, which counts as a refusal for everyone. */
 function read(root) {
+  let text;
   try {
-    const r = JSON.parse(readFileSync(join(root, REFUSED), "utf8"));
-    return Array.isArray(r.refused) ? r.refused.filter((e) => e && SIGN_IN_SECRET[e.id] && typeof e.host === "string" && typeof e.user === "string") : [];
+    text = readFileSync(join(root, REFUSED), "utf8");
+  } catch (e) {
+    return e?.code === "ENOENT" ? { list: [] } : { broken: e?.code || "unreadable" };
+  }
+  try {
+    const r = JSON.parse(text);
+    if (!Array.isArray(r.refused)) return { broken: "not a refusal record" };
+    return { list: r.refused.filter((e) => e && SIGN_IN_SECRET[e.id] && typeof e.host === "string" && typeof e.user === "string") };
   } catch {
-    return [];
+    return { broken: "not valid JSON" };
   }
 }
 
@@ -37,18 +45,36 @@ function write(root, list) {
     return;
   }
   mkdirSync(dirname(file), { recursive: true });
+  const text = `${JSON.stringify({ refused: list }, null, 2)}\n`;
   const tmp = `${file}.${process.pid}`;
-  writeFileSync(tmp, `${JSON.stringify({ refused: list }, null, 2)}\n`);
-  renameSync(tmp, file);
+  try {
+    writeFileSync(tmp, text);
+    renameSync(tmp, file);
+  } catch {
+    // A rename another program blocks (Windows): write in place; a second failure throws, and the caller sends nothing more.
+    try {
+      if (existsSync(tmp)) unlinkSync(tmp);
+    } catch {
+      // the temp file stays; harmless
+    }
+    writeFileSync(file, text);
+  }
 }
+
+const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
 
 /** The refusals on record for these accounts on this host (`users`: check id → user name). */
 export function refusedFor(root, host, users) {
-  return read(root).filter((e) => e.host === host && users[e.id] === e.user);
+  const r = read(root);
+  // An unreadable record fails closed: every account counts as refused until a person fixes or deletes the file.
+  if (r.broken) return Object.entries(users).filter(([, user]) => user).map(([id, user]) => ({ id, host, user, at: `record unreadable: ${r.broken}`, outcome: "unknown" }));
+  return r.list.filter((e) => same(e.host, host) && users[e.id] && same(users[e.id], e.user));
 }
 
 /** Record the outcome of one sign-in: a refusal is added (replacing an older one), a success removes it. */
 export function markSignIn(root, { id, host, user, refused, unknown = false }) {
-  const rest = read(root).filter((e) => !(e.id === id && e.host === host && e.user === user));
-  write(root, refused ? [...rest, { id, host, user, at: new Date().toISOString(), ...(unknown ? { outcome: "unknown" } : {}) }] : rest);
+  const r = read(root);
+  if (r.broken) throw new Error(`${REFUSED} cannot be read (${r.broken}) — fix or delete it`);
+  const rest = r.list.filter((e) => !(e.id === id && same(e.host, host) && same(e.user, user)));
+  write(root, refused ? [...rest, { id, host, user: String(user).toLowerCase(), at: new Date().toISOString(), ...(unknown ? { outcome: "unknown" } : {}) }] : rest);
 }

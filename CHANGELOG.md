@@ -21,7 +21,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   answer never came counts the same. The tool reads that record before every sign-in, whoever calls it, so neither a
   timeout nor a re-run nor a direct call sends the same wrong password again until the operator stores the right one
   and runs init with `--retry-sign-in <admin|pool>`, which lifts that account only (five failures lock a shared
-  account). No refresh token is asked for.
+  account). User names and hosts match case-blind; an unreadable record counts as a refusal for every account; a
+  connect timeout or refused connection (nothing sent) is not recorded. No refresh token is asked for.
 - The repository-secrets check also reads the organization's secrets, compares names case-blind, skips commented-out
   lines and reads `secrets['X']`; a name found in neither list is "not checked", since it may be an environment secret.
 - **The form offers what the folder already holds**: `init.mjs --suggest` reads the repository URL, stand URL and
@@ -33,7 +34,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   finishes it: with the branch checked out, the tracked files missing from the folder are written back from HEAD
   (literal paths, the index rebuilt first if it is gone, nothing else touched); with HEAD not yet moved, the untracked
   files that are the branch's own (byte for byte, or the leading part of one, as a cut-short write leaves it) are
-  removed and the checkout runs again; a leftover `.git/index.lock` is named. A full re-fetch happens only
+  removed and the checkout runs again (compared after git's end-of-line filters); a leftover `.git/index.lock` is
+  named. Only the folder's own repository counts: a folder inside another work tree is never taken for a clone. A full re-fetch happens only
   when git reports a file the filtered fetch left out.
 - **A declaration such a run wrote was never trusted**, and init did not ask for `trust`, because it asks only when it
   changes the file. The stand task now runs first; vc-secrets refusing it as untrusted or changed makes it a `trust` step, before any
