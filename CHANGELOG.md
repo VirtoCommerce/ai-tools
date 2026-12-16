@@ -8,6 +8,47 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## /loadtest-init proves the setup with real sign-ins — `vc-loadtest` `0.4.3` — 2026-12-16
+
+### Added
+
+- **Live checks at the end of `/loadtest-init`**, shown as a table: this folder writes `test-results/`; the repository
+  holds every secret the run workflow reads (names only); the stand's admin signs in; the first pool account signs in
+  with the store; the storefront answers. The sign-ins run in the new bridge tool **`loadtest-stand whoami`**
+  (`scripts/tools/stand.mjs`): the passwords arrive from vc-secrets and stay there, only the pinned stand host is
+  called, and each sign-in is tried once. Each check is printed as soon as it is known, and a refusal (`invalid_grant`)
+  is written to `.vc-loadtest/sign-in-refused.json` by the tool at once, per host and user name; a sign-in whose
+  answer never came counts the same. The tool reads that record before every sign-in, whoever calls it, so neither a
+  timeout nor a re-run nor a direct call sends the same wrong password again until the operator stores the right one
+  and runs init with `--retry-sign-in <admin|pool>`, which lifts that account only (five failures lock a shared
+  account). User names and hosts match case-blind; an unreadable record counts as a refusal for every account; a
+  connect timeout or refused connection (nothing sent) is not recorded. The platform's `code` decides: only
+  `login_failed` (or no code) is recorded — a wrong password, or on a Production stand also a locked account, which
+  the operator is told to check first; `two_factor_required` (the password accepted, MFA on), a lock the stand names,
+  a store that does not admit the user and the like are shown with the stand's reason, when it gives one, and not
+  recorded.
+  No refresh token is asked for.
+- The repository-secrets check also reads the organization's secrets, compares names case-blind, skips commented-out
+  lines and reads `secrets['X']`; a name found in neither list is "not checked", since it may be an environment secret.
+- **The form offers what the folder already holds**: `init.mjs --suggest` reads the repository URL, stand URL and
+  admin login from `project-profile.json`; each becomes an option next to «Other».
+
+### Fixed
+
+- **A clone an earlier run left part way** was taken as finished, and init answered `no-harness`. The next run now
+  finishes it: with the branch checked out, the tracked files missing from the folder are written back from HEAD
+  (literal paths, the index rebuilt first if it is gone, nothing else touched); with HEAD not yet moved, the untracked
+  files that are the branch's own (byte for byte, or the leading part of one, as a cut-short write leaves it) are
+  removed and the checkout runs again (compared after git's end-of-line filters); a leftover `.git/index.lock` is
+  named. Only the folder's own repository counts: a folder inside another work tree is never taken for a clone. A full re-fetch happens only
+  when git reports a file the filtered fetch left out.
+- **A declaration such a run wrote was never trusted**, and init did not ask for `trust`, because it asks only when it
+  changes the file. The stand task now runs first; vc-secrets refusing it as untrusted or changed makes it a `trust` step, before any
+  sign-in.
+- vc-secrets' note on which install it uses no longer hides the real error in init's messages.
+- A loopback stand is `http://localhost:<port>` only: the pin carries no scheme, and the stand tool calls loopback over
+  http, so an `https://localhost` answer is refused up front instead of failing as a wrong password.
+
 ## /loadtest-init clones the harness without its big history files — `vc-loadtest` `0.4.2` — 2026-12-16
 
 ### Fixed

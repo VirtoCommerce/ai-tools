@@ -14,24 +14,38 @@ stored by the operator in a terminal with a command this flow prints.
 
 ## 2. Three answers — one AskUserQuestion form
 
-One AskUserQuestion call with three questions. Each value is **typed by the operator** in the form's free-text
-field («Other»); the two options of each question only show the accepted shapes (the tool needs at least two), and
-the question text says so:
+First ask the folder what it already holds:
 
-| Header | Question | The two options (shapes, not values) |
+```bash
+node "$pluginRoot/scripts/init.mjs" --suggest
+```
+
+It prints `repoUrl`, `standUrl` and `adminLogin` from this folder's `project-profile.json` (null for each one it
+lacks). Then one AskUserQuestion call with three questions:
+
+| Header | Question | Options |
 |---|---|---|
-| Repository | The URL of the repository that holds the load-test harness — type it in «Other». | `https://github.com/<owner>/<repo>` · `https://dev.azure.com/<org>/<project>/_git/<repo>` |
-| Stand | The URL of the stand under load — type it in «Other». | `https://<host>` (no port, no path) · `http://localhost:<port>` (a local copy) |
-| Admin | The stand's admin login (not the password) — type it in «Other». | a user name · an e-mail |
+| Repository | The URL of the repository that holds the load-test harness. | `repoUrl` |
+| Stand | The URL of the stand under load. | `standUrl` |
+| Admin | The stand's admin login (not the password). | `adminLogin` |
 
-An answer that is one of the options rather than a typed value is not an answer: ask that one question again, in
-the same way. Do not guess, complete or "fix" a value; the script checks them.
+- **A value the folder holds** is the question's first option, labelled with the value itself and described as «from
+  project-profile.json»; picking it is an answer. The question text adds «or type another in «Other»».
+- **A value it lacks:** the two options only show the accepted shapes (the tool needs at least two), and the question
+  text says «type it in «Other»»: Repository `https://github.com/<owner>/<repo>` · `https://dev.azure.com/<org>/<project>/_git/<repo>`;
+  Stand `https://<host>` (no port, no path) · `http://localhost:<port>` (a local copy); Admin a user name · an e-mail.
+  A shape picked instead of a typed value is not an answer: ask that one question again, in the same way.
+
+Do not guess, complete or "fix" a value; the script checks them.
 
 ## 3. Run init — again after every operator step
 
 ```bash
 node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stand>' --admin-login '<login>'
 ```
+
+Run it with a 10-minute Bash timeout (600000 ms): the first run installs dependencies and clones, and the last one
+signs in on the stand. `--retry-sign-in <id>` is added only as the live checks below say.
 
 Each run goes as far as it can and stops at the first step that needs the operator; run it again, with the same
 three values (and `--run-workflow` once given), after each one. The first time, show in one short table the code
@@ -58,11 +72,33 @@ as a terminal step (the rule above), then init again. A secret already answered 
 | `needs-secrets` | the terminal steps in `operatorSteps` (`set` for each missing secret; `trust` first when it is listed) |
 | `needs-workflow` | the clone does not tell which workflow runs the load: one AskUserQuestion, options from `candidates`; then init again with `--run-workflow <file>` |
 | `no-harness` (exit 1) | relay `message`: the repository holds no harness yet; generating one is not built yet. Stop |
-| `ready` | the readiness table: `ok`, the secrets (stored, never their values), `pins`, `standName`; then `restart` |
-| `incomplete` | the same table, then `problems` — what a run still misses; init writes none of it (a person changes the harness or the repository settings) — then `restart` |
+| `ready` | the readiness table: `ok`, the secrets (stored, never their values), `pins`, `standName`; then the **live checks** table (below); then `restart` |
+| `incomplete` | the same tables, then `problems` — what a run still misses; init writes none of it (a person changes the harness, the repository settings or a stored password) — then `restart` |
 | `stopped` | exit 3: `error` names the refused answer — ask only that question again and re-run. Exit 1 or 2: relay `error` and stop (Azure Repos is cloned but not runnable yet; a plugin too old — vc-init < 0.13.0, vc-secrets < 0.4.0; an unreadable profile or trust file; access recorded as a session login; a failed write) |
 
 When a secret's `stored` is `"unknown"` with a `why`, show `why` in one line — vc-secrets' own reason.
+
+**Live checks** — `live`, one row each, in its order: a column «Check» (`folder` — this folder writes its run folders;
+`repo-secrets` — the repository holds the secrets the run workflow reads; `admin` — the admin signs in on the stand;
+`pool` — a pool account signs in, as the storefront and k6 do; `storefront` — the storefront answers), a column
+«Result» (✅ for `ok: true`, ❌ for `false`, ⚠ not checked for `null`) and `detail`.
+
+**A failed sign-in** — the row's flags and `code` (the platform's own) decide; never re-run init to try again:
+- `broken: true` — the refusal record cannot be read: relay the detail (fix or delete the file); no `set` step.
+- `unknown: true` — the request went out and no answer came; the password may be right. Ask the operator to check that
+  the stand answers, then run init again with `--retry-sign-in <id>`.
+- `refused: true` (code `login_failed`, or none) — the password is wrong **or** the account is locked: a stand in
+  Production mode does not say which. Ask the operator to check the lock first (the stand's user page, or wait out a
+  temporary lock); if the account is not locked, give `setCommands[<secret>]` as a terminal step; after "done", run init
+  again with `--retry-sign-in <id>` (`admin` or `pool`; `admin,pool` for both).
+- any other `code` (not recorded: the stored password is not the problem) — relay the stand's reason in `detail`:
+  `two_factor_required` = the password was accepted, but multi-factor sign-in is on for this account or store, and
+  k6 cannot sign in with it; `user_is_locked_out` / `user_is_temporary_locked_out` = locked; `user_cannot_login_in_store`
+  = the store does not admit this user; `password_expired`, `sign_in_not_allowed`, … — a person changes it on the stand,
+  then init runs again; no `set` step.
+
+Add `--retry-sign-in` only right after such a step, and only for the account it was about; every other re-run goes
+without it. A refusal is kept per host and user name, so a corrected stand URL or login is tried anew.
 
 Re-running is safe: an existing profile is kept (only its `loadtest` block changes), the clone happens once, an
 unchanged declaration needs no new `trust`, and stored secrets are offered to keep.

@@ -62,8 +62,23 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
    out of the harness's git (`.git/info/exclude`, with `test-results/`, `.vc-fix/`, `.vc-loadtest/`); vc-init declares
    that server bound to `loadtest-account-password` — the same secret, no copy.
 8. **The check** — what a run still misses, reported, never written: `model.json` thresholds for the sprint; on
-   GitHub the token's push right and the run workflow active; the lane declared, recording a HAR, in `.mcp.json`. Then:
-   restart Claude Code once.
+   GitHub the token's push right and the run workflow active; the lane declared, recording a HAR, in `.mcp.json`. Then
+   the **live checks**, a table of real attempts: this folder writes `test-results/`; the repository holds every secret
+   the run workflow reads (names only); the admin signs in on the stand; the first pool account of `model.json` signs in
+   with the store, as the storefront and k6 do; the storefront answers. The sign-ins go through the bridge tool
+   `loadtest-stand whoami` (`scripts/tools/stand.mjs`): the passwords stay in it, only the pinned host is called, each
+   sign-in is tried once. The platform's `code` decides what a failure is: only `login_failed` (a wrong password, or on a
+   Production stand also a locked account) is a refusal; `two_factor_required` and the rest are stand settings,
+   reported with the stand's reason and never recorded. The tool itself writes a refusal to `.vc-loadtest/sign-in-refused.json` the
+   moment it happens, per host and user name (`scripts/lib/sign-in.mjs`), so neither a timeout nor a re-run sends the
+   same wrong password again; a sign-in whose answer never came counts the same. The tool checks that record before
+   every sign-in, whoever calls it; the operator stores the right password, then init runs with `--retry-sign-in <id>`
+   (`admin`, `pool`), which lifts that account only. An untrusted declaration (one an interrupted run wrote) makes it a `trust` step, before any
+   sign-in. Then: restart Claude Code once.
+
+The three answers are offered from this folder's `project-profile.json` when it holds them (`init.mjs --suggest`), each
+as an option next to «Other». A clone an earlier run left part way (the branch checked out, the harness files missing)
+is finished on the next run: the missing tracked files are written back, and nothing else is touched.
 
 Every secret goes the same way: `vc-secrets has` says whether the project holds it (from the store, never the value,
 and only in a folder trusted for the project); a stored one gets one question, «Use it or overwrite it?»; a missing one
@@ -74,10 +89,10 @@ The stand URL is `https://<host>` (a DNS name, no port, no path) or `http://loca
 stand. An existing profile whose access to that code host is a session login (gh-cli / az-login) stops init: change
 it to a PAT with `/project-init` first. A GitHub MCP server the project already declares is kept as it is.
 
-Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login [--run-workflow]`), run again after
+Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login [--run-workflow] [--retry-sign-in admin|pool]`, or `--suggest` alone), run again after
 every operator step. One JSON report: `status` `needs-trust` | `needs-secrets` | `needs-workflow` | `no-harness` |
 `ready` | `incomplete` | `stopped`; `secrets` (name, purpose, stored, and vc-secrets' reason for "unknown");
-`setCommands`; `operatorSteps`; with `ready` / `incomplete` also `pins`, `standName`, `ok`, `problems`. Exit 1 = stopped
+`setCommands`; `operatorSteps`; with `ready` / `incomplete` also `pins`, `standName`, `ok`, `problems`, `live` (id, ok true/false/null, detail). Exit 1 = stopped
 on what the repository holds; 2 = cannot go on — a plugin missing or too old (vc-init < 0.14.0, vc-secrets < 0.4.0,
 checked before anything is written), an unreadable profile or trust file, a session-login axis, a failed write: relay
 and stop; 3 = an answer refused: ask it again.
