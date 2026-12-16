@@ -84,6 +84,7 @@ function readPr(ref) {
     head: pr.headRefName,
     base: pr.baseRefName,
     failed: checks.filter((c) => FAILED.has(c.conclusion ?? c.state)).length,
+    failedNames: checks.filter((c) => FAILED.has(c.conclusion ?? c.state)).map((c) => c.name ?? c.context ?? ""),
     running: checks.filter((c) => (c.status && c.status !== "COMPLETED") || c.state === "PENDING").length,
     build: artifactOf(pr.body),
   };
@@ -278,8 +279,11 @@ function plan(o) {
   const { picked, skipped } = selection(o);
   const builds = picked.map((p) => ({ pr: p.url, kind: p.build?.kind ?? null, id: p.build?.id, version: p.build?.version ?? null }));
   const notBuilt = picked.filter((p) => !p.build).map((p) => p.url);
+  // The storefront's autotests fail while the task's new tests wait unmerged in its tests part: not a blocker.
+  const testsOpen = skipped.some((x) => /test-automation/i.test(x.pr) && !/^(merged|closed)/.test(x.why));
+  const waitsForTests = (p) => testsOpen && /\/vc-(frontend|theme)/.test(p.repo) && p.failedNames.length > 0 && p.failedNames.every((n) => /auto-?tests|e2e|playwright/i.test(n));
   const blockers = [
-    ...picked.filter((p) => p.failed).map((p) => ({ pr: p.url, why: `${p.failed} failed checks` })),
+    ...picked.filter((p) => p.failed && !waitsForTests(p)).map((p) => ({ pr: p.url, why: `${p.failed} failed checks` })),
     ...picked.filter((p) => p.running).map((p) => ({ pr: p.url, why: "checks still running" })),
     ...picked.filter((p) => p.mergeable === "CONFLICTING").map((p) => ({ pr: p.url, why: "conflicts with its base" })),
   ];

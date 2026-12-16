@@ -68,6 +68,19 @@ const copyable = (msg) => `\n\n   \`\`\`text\n${msg.split("\n").map((l) => `   $
 const link = (text, url) => (/^https:\/\//.test(String(url ?? "")) ? `[${text}](${url})` : text);
 
 // FE for the storefront, BE (<module>) for the platform side, tests for the autotests, else the repository's name.
+// Storefront end-to-end checks fail while the task's new tests sit unmerged in its tests part: CI runs the tests from
+// the main branch, which still checks the old behaviour. Expected, nothing to fix: they pass once the tests go in.
+const E2E_CHECK = /auto-?tests|e2e|playwright/i;
+export const failedNow = (p) => Boolean(p.checks.failed) && !p.waitsTests;
+function markWaitsForTests(prs) {
+  const testsOpen = prs.some((p) => p.state === "OPEN" && kind(p.repo).side === "tests");
+  return prs.map((p) =>
+    testsOpen && p.state === "OPEN" && kind(p.repo).side === "fe" && p.checks.failed && (p.failedChecks ?? []).length && p.failedChecks.every((c) => E2E_CHECK.test(c.name))
+      ? { ...p, waitsTests: true }
+      : p,
+  );
+}
+
 export function kind(repo) {
   const name = repo.split("/").pop();
   if (/^vc-(frontend|theme)/i.test(name)) return { side: "fe" };
@@ -86,7 +99,8 @@ export function waitingDays(p, now) {
 // Red: something is broken. Yellow: waiting for someone. Green: fine. White: draft or checks still running.
 export function signal(p, now) {
   if (doNotMerge(p)) return "⚪";
-  if (p.checks.failed || p.mergeState === "DIRTY") return "🔴";
+  if (failedNow(p) || p.mergeState === "DIRTY") return "🔴";
+  if (p.waitsTests) return "⚪";
   if (p.threads.open || p.review === "CHANGES_REQUESTED" || p.mergeState === "BEHIND") return "🟡";
   if (p.draft || p.checks.running) return "⚪";
   if (prStatus(p) === "review" && waitingDays(p, now) >= NUDGE_DAYS) return "🟡";
@@ -119,7 +133,8 @@ function assess(p, { t, now, under, name, tested = false }) {
   const days = waitingDays(p, now);
   if (doNotMerge(p)) return { hint: t.hint.dnm };
   if (p.mergeState === "DIRTY") return { hint: t.hint.conflict(p.base), act: ["conflict", n] };
-  if (p.checks.failed) {
+  if (p.waitsTests) return { hint: t.hint.waitTests };
+  if (failedNow(p)) {
     const fc = p.failedChecks ?? [];
     if (fc.length && fc.every((c) => c.onBase === "failure")) return { hint: t.hint.failsOnBase(p.base) };
     return { hint: p.draft ? t.hint.draftFailed : t.hint.failed, act: ["fix", n] };
@@ -160,7 +175,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const story = Array.isArray(tasks) && tasks.length > 0;
   const group = (p) => (story ? p.task : key);
   const deployPrs = prs.filter((p) => p.repo === DEPLOY_REPO);
-  const work = prs.filter((p) => p.repo !== DEPLOY_REPO).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.number - b.number);
+  const work = markWaitsForTests(prs.filter((p) => p.repo !== DEPLOY_REPO).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.number - b.number));
   const live = work.filter((p) => p.state === "OPEN");
   const under = lyingOn(work);
 
@@ -180,14 +195,14 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const assessed = new Map(live.map((p) => [p, { ...assess(p, { t, now, under, name, tested }), p }]));
 
   const counts = (p) => !doNotMerge(p);
-  const broken = live.find((p) => counts(p) && (p.checks.failed || p.mergeState === "DIRTY"));
+  const broken = live.find((p) => counts(p) && (failedNow(p) || p.mergeState === "DIRTY"));
   const asked = live.find((p) => counts(p) && (p.threads.open || p.review === "CHANGES_REQUESTED"));
   const waiting = live.find((p) => counts(p) && prStatus(p) === "review");
   const approved = live.find((p) => prStatus(p) === "approved");
   const draft = live.find((p) => counts(p) && p.draft);
   let turn;
   if (!work.length) turn = story ? t.noneInStory : t.none;
-  else if (broken) turn = t.author(broken.checks.failed ? t.fixChecks(broken.checks.failed, name(broken)) : t.fixConflict(name(broken)));
+  else if (broken) turn = t.author(failedNow(broken) ? t.fixChecks(broken.checks.failed, name(broken)) : t.fixConflict(name(broken)));
   else if (asked) turn = t.author(t.answer(asked.threads.open, name(asked)));
   else if (waiting) turn = t.reviewer(name(waiting), waitingDays(waiting, now));
   else if (approved) turn = t.team(name(approved));
@@ -205,13 +220,14 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const list = (ps) => [...ps].sort((a, b) => order(a) - order(b)).map(name).join(", ");
   const onBase = (p) => (p.failedChecks ?? []).length > 0 && p.failedChecks.every((c) => c.onBase === "failure");
   const active = live.filter(counts);
-  const failing = active.filter((p) => p.checks.failed && !onBase(p));
-  const baseFails = active.filter((p) => p.checks.failed && onBase(p));
-  const conflicts = active.filter((p) => !p.checks.failed && p.mergeState === "DIRTY");
-  const answers = active.filter((p) => !p.checks.failed && (p.threads.open || p.review === "CHANGES_REQUESTED"));
-  const clean = (p) => !p.checks.failed && !p.checks.running && !p.threads.open && p.review !== "CHANGES_REQUESTED" && p.mergeState !== "DIRTY";
+  const failing = active.filter((p) => failedNow(p) && !onBase(p));
+  const baseFails = active.filter((p) => failedNow(p) && onBase(p));
+  const waitTests = active.filter((p) => p.waitsTests);
+  const conflicts = active.filter((p) => !failedNow(p) && p.mergeState === "DIRTY");
+  const answers = active.filter((p) => !failedNow(p) && (p.threads.open || p.review === "CHANGES_REQUESTED"));
+  const clean = (p) => !failedNow(p) && !p.checks.running && !p.threads.open && p.review !== "CHANGES_REQUESTED" && p.mergeState !== "DIRTY";
   const readyDrafts = active.filter((p) => p.draft && clean(p));
-  const running = active.filter((p) => !p.checks.failed && p.checks.running);
+  const running = active.filter((p) => !failedNow(p) && p.checks.running);
   const reviewing = active.filter((p) => prStatus(p) === "review" && clean(p));
   const approvedAll = live.filter((p) => prStatus(p) === "approved");
   const pendingDeploys = (story ? tasks.map((x) => x.key) : [key]).flatMap((k) => deployments(deployPrs, k)).filter((e) => e.state === "OPEN");
@@ -222,6 +238,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   if (answers.length) sum.push(t.sum.answer(list(answers)));
   if (readyDrafts.length) sum.push(t.sum.ready(list(readyDrafts)));
   if (baseFails.length) sum.push(t.sum.onBase(list(baseFails)));
+  if (waitTests.length) sum.push(t.sum.waitTests(list(waitTests)));
   const fine = !sum.length;
   if (approvedAll.length && fine && approvedAll.length === active.length) sum.push(t.sum.allApproved);
   else if (approvedAll.length) sum.push(t.sum.approved(list(approvedAll)));
@@ -238,7 +255,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
       // Only what needs attention: passed checks and resolved comments say nothing.
       const facts = [];
       // Which checks failed says nothing to the operator: one link to the PR's checks, the agent reads the rest.
-      if (p.checks.failed) facts.push(t.failed(`${p.url}/checks`));
+      if (failedNow(p)) facts.push(t.failed(`${p.url}/checks`));
       else if (p.checks.running) facts.push(t.checks(p.checks));
       if (p.threads.open) facts.push(t.threads(p.threads.total, p.threads.open));
       if (under.get(p)) facts.push(t.liesOn(link(part(under.get(p)), under.get(p).url)));
@@ -369,6 +386,7 @@ export const TEXT = {
       allWaiting: (d) => `all fine, waiting for the review${d >= NUDGE_DAYS ? `: ${s(d, "day")} now, worth a reminder` : ""}`,
       waiting: (ps, d) => `${ps} waits for a review${d >= NUDGE_DAYS ? `, ${s(d, "day")} now` : ""}`,
       running: (ps) => `checks still running in ${ps}`,
+      waitTests: (ps) => `the autotests of ${ps} fail, as they should until the task's new tests go in`,
       deployWaits: (env) => `the deployment to ${env} waits for a merge`,
     },
     nothing: "Nothing to do now: the open pull requests are builds for checking, not for merging.",
@@ -393,6 +411,7 @@ export const TEXT = {
       conflict: (b) => `conflicts with ${b}: it cannot be merged until the conflict is resolved`,
       failed: "checks failed: the reviewer will not look until they pass",
       failsOnBase: (b) => `the same check fails on ${b} too: not this task's fault, nothing to fix here`,
+      waitTests: "the autotests wait for the task's new tests: they go in with the task, then the checks pass",
       draftFailed: "a draft, and its checks failed: fix them first",
       draftRunning: "a draft, its checks are still running",
       draftThreads: "a draft with open comments",
@@ -460,6 +479,7 @@ export const TEXT = {
       allWaiting: (d) => `всё в порядке, ждём ревью${d >= NUDGE_DAYS ? ` — уже ${ruDays(d)}, стоит напомнить команде` : ""}`,
       waiting: (ps, d) => `ждёт ревью${d >= NUDGE_DAYS ? ` уже ${ruDays(d)}` : ""} — ${ps}`,
       running: (ps) => `проверки ещё идут — ${ps}`,
+      waitTests: (ps) => `автотесты падают — ${ps}: так и должно быть, пока не вольют новые тесты задачи`,
       deployWaits: (env) => `выкатка на ${env} ждёт мержа`,
     },
     nothing: "Сейчас делать нечего: открытые PR — сборки для проверки, их не вливают.",
@@ -484,6 +504,7 @@ export const TEXT = {
       conflict: (b) => `конфликт с ${b}: пока его не разрешить, влить нельзя`,
       failed: "упали проверки: пока не пройдут, ревьюер смотреть не станет",
       failsOnBase: (b) => `та же проверка падает и на ${b}: дело не в этой задаче, чинить здесь нечего`,
+      waitTests: "автотесты ждут новых тестов задачи: их вольют вместе с задачей, тогда проверки пройдут",
       draftFailed: "черновик, и проверки упали: сначала починить их",
       draftRunning: "черновик, проверки ещё идут",
       draftThreads: "черновик с открытыми замечаниями",

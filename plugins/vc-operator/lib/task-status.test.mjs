@@ -271,3 +271,17 @@ test("the status says who moves next and what the operator does", () => {
   const end = status([pr({ draft: true })], "ru").text;
   assert.ok(end.lastIndexOf("➡️") > end.lastIndexOf("FE часть — черновик"), "the next step closes the status");
 });
+
+test("storefront autotests failing while the task's tests part is open are expected, not a fix", () => {
+  const fe = pr({ number: 2780, url: "https://github.com/VirtoCommerce/vc-frontend/pull/2780", checks: { total: 9, failed: 2, running: 0 },
+    failedChecks: [{ name: "auto-tests / tests (mysql, opensearch)" }, { name: "auto-tests / auto-tests-result" }] });
+  const tests = pr({ repo: "VirtoCommerce/vc-test-automation-framework", number: 273, url: "u273", review: "APPROVED" });
+  const { text } = status([fe, tests], "ru");
+  assert.match(text, /Автотесты падают — FE часть: так и должно быть, пока не вольют новые тесты задачи/);
+  assert.match(text, /→ автотесты ждут новых тестов задачи: их вольют вместе с задачей, тогда проверки пройдут/);
+  assert.doesNotMatch(text, /Починить|🔴|упали \[проверки\]/);
+  assert.match(text, /Ждёт ревью — FE часть/);
+  const lint = { ...fe, failedChecks: [{ name: "lint" }, { name: "auto-tests / auto-tests-result" }] };
+  assert.match(status([lint, tests], "ru").text, /Починить упавшие проверки: FE часть/);
+  assert.match(status([fe], "ru").text, /Починить упавшие проверки: FE часть/);
+});

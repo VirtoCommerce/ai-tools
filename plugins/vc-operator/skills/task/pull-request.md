@@ -260,6 +260,10 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
     a module. Tell the operator in one line before you push: "The build fell not because of our code (a security
     update came out); I'll fix it the way the neighbouring task did." Versions and what an environment will need
     stay with you: a raised platformVersion shows up in the next deploy plan, which raises the environment itself.
+  - **Waits for the task's tests part** (the storefront's autotests fail on the very scenarios the task's tests
+    pull request rewrites; CI takes the tests from the main branch): nothing to fix. Say "the autotests wait for the
+    new tests: they go in with the task". The task status marks it when every failed check is an autotest and the
+    tests part is open; read the log to be sure the failing specs are the ones that part changes, else sort it above.
   - **Broken for everyone** (the same check fails on the base branch): not fixed in this PR. Say so in a PR comment
     and to the operator in one sentence, with a message for the team if nobody is on it.
   - **Needs a person** (a missing secret, a permission, a quota): say what it is and who can fix it.
