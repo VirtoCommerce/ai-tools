@@ -67,7 +67,9 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
    the run workflow reads (names only); the admin signs in on the stand; the first pool account of `model.json` signs in
    with the store, as the storefront and k6 do; the storefront answers. The sign-ins go through the bridge tool
    `loadtest-stand whoami` (`scripts/tools/stand.mjs`): the passwords stay in it, only the pinned host is called, each
-   sign-in is tried once. The tool itself writes a refusal (`invalid_grant`) to `.vc-loadtest/sign-in-refused.json` the
+   sign-in is tried once. The platform's `code` decides what a failure is: only `login_failed` (a wrong password, or on a
+   Production stand also a locked account) is a refusal; `two_factor_required` and the rest are stand settings,
+   reported with the stand's reason and never recorded. The tool itself writes a refusal to `.vc-loadtest/sign-in-refused.json` the
    moment it happens, per host and user name (`scripts/lib/sign-in.mjs`), so neither a timeout nor a re-run sends the
    same wrong password again; a sign-in whose answer never came counts the same. The tool checks that record before
    every sign-in, whoever calls it; the operator stores the right password, then init runs with `--retry-sign-in <id>`

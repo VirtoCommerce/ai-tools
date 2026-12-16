@@ -83,15 +83,19 @@ When a secret's `stored` is `"unknown"` with a `why`, show `why` in one line —
 `pool` — a pool account signs in, as the storefront and k6 do; `storefront` — the storefront answers), a column
 «Result» (✅ for `ok: true`, ❌ for `false`, ⚠ not checked for `null`) and `detail`.
 
-**A refused sign-in** — a row with `refused: true`, or a `null` row with a `secret` (a refusal on record: the tool sends
-nothing for that account until it is lifted, since five failures lock a shared account):
-- `unknown: true` — the request went out and no answer came; the password may be right. Say so, ask the operator to
-  check that the stand answers, then run init again with `--retry-sign-in <id>`.
-- a `detail` whose server reason (after `invalid_grant —`, or in brackets) says the account is locked out or not
-  allowed in the store — that is not a wrong password: relay the reason, ask the operator to have the account unlocked
-  or allowed on the stand, then run init again with `--retry-sign-in <id>`; give no `set` step.
-- otherwise give its `setCommands[<secret>]` as a terminal step, saying the stand turned that password down; after
-  "done", run init again with `--retry-sign-in <id>` (the row's `id`: `admin` or `pool`; `admin,pool` for both).
+**A failed sign-in** — the row's flags and `code` (the platform's own) decide; never re-run init to try again:
+- `broken: true` — the refusal record cannot be read: relay the detail (fix or delete the file); no `set` step.
+- `unknown: true` — the request went out and no answer came; the password may be right. Ask the operator to check that
+  the stand answers, then run init again with `--retry-sign-in <id>`.
+- `refused: true` (code `login_failed`, or none) — the password is wrong **or** the account is locked: a stand in
+  Production mode does not say which. Ask the operator to check the lock first (the stand's user page, or wait out a
+  temporary lock); if the account is not locked, give `setCommands[<secret>]` as a terminal step; after "done", run init
+  again with `--retry-sign-in <id>` (`admin` or `pool`; `admin,pool` for both).
+- any other `code` (not recorded: the stored password is not the problem) — relay the stand's reason in `detail`:
+  `two_factor_required` = the password was accepted, but multi-factor sign-in is on for this account or store, and
+  k6 cannot sign in with it; `user_is_locked_out` / `user_is_temporary_locked_out` = locked; `user_cannot_login_in_store`
+  = the store does not admit this user; `password_expired`, `sign_in_not_allowed`, … — a person changes it on the stand,
+  then init runs again; no `set` step.
 
 Add `--retry-sign-in` only right after such a step, and only for the account it was about; every other re-run goes
 without it. A refusal is kept per host and user name, so a corrected stand URL or login is tried anew.

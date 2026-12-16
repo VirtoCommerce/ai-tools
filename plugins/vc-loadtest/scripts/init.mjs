@@ -544,9 +544,11 @@ function liveChecks(bridge, repo, workflow, who) {
   for (const [id, c] of seen) {
     // A sign-in skipped because a refusal is on record was not checked: null, with the secret to store and retry.
     if (c.onRecord) {
-      const next = c.unknown ? `check that the stand answers, then /loadtest-init --retry-sign-in ${id}` : `store the right ${SIGN_IN_SECRET[id]}, then /loadtest-init --retry-sign-in ${id}`;
-      live.push({ id, ok: null, secret: SIGN_IN_SECRET[id], onRecord: true, ...(c.unknown ? { unknown: true } : {}), detail: `${c.detail} — ${next}` });
-    } else live.push({ id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[id] } : {}), ...(c.unknown ? { unknown: true } : {}) });
+      const next = c.broken ? "fix or delete .vc-loadtest/sign-in-refused.json, then /loadtest-init"
+        : c.unknown ? `check that the stand answers, then /loadtest-init --retry-sign-in ${id}`
+          : `the password is wrong or the account is locked — check the lock first, then store the right ${SIGN_IN_SECRET[id]} and /loadtest-init --retry-sign-in ${id}`;
+      live.push({ id, ok: null, secret: SIGN_IN_SECRET[id], onRecord: true, ...(c.broken ? { broken: true } : c.unknown ? { unknown: true } : {}), detail: `${c.detail} — ${next}` });
+    } else live.push({ id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[id] } : {}), ...(c.unknown ? { unknown: true } : {}), ...(c.code ? { code: c.code } : {}) });
   }
   if (seen.size < 3) {
     live.push({ id: "stand", ok: false, detail: `the sign-ins on the stand may have run, but did not all report: ${who.text || `exit ${who.code}`}` });
@@ -703,7 +705,11 @@ async function main() {
   // A refusal on record makes the tool skip that account (it reads the record itself, whoever calls it); the operator
   // lifts it for the one account whose password they have just stored.
   const users = { admin: adminLogin, pool: poolUser(model) };
-  for (const id of retrySignIn) if (users[id]) markSignIn(root, { id, host: pins.host, user: users[id], refused: false });
+  try {
+    for (const id of retrySignIn) if (users[id]) markSignIn(root, { id, host: pins.host, user: users[id], refused: false });
+  } catch (e) {
+    throw new Stop(e.message, 2);
+  }
   const who = vcRun(bridge, ["loadtest-stand", "whoami", "--json"], 300_000);
   if (who && /is not trusted|changed since you trusted|run "vc-secrets trust"/.test(who.text)) return needs([code, ...passwords], [trustStep], { pins });
   const { ok, problems } = check(bridge, repo, model, workflow);

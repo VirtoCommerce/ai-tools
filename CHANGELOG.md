@@ -22,8 +22,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   timeout nor a re-run nor a direct call sends the same wrong password again until the operator stores the right one
   and runs init with `--retry-sign-in <admin|pool>`, which lifts that account only (five failures lock a shared
   account). User names and hosts match case-blind; an unreadable record counts as a refusal for every account; a
-  connect timeout or refused connection (nothing sent) is not recorded. The stand's own reason (`error_description`) is
-  shown and kept, so a locked account or a store that does not admit the user is not mistaken for a wrong password.
+  connect timeout or refused connection (nothing sent) is not recorded. The platform's `code` decides: only
+  `login_failed` (or no code) is recorded — a wrong password, or on a Production stand also a locked account, which
+  the operator is told to check first; `two_factor_required` (the password accepted, MFA on), a lock the stand names,
+  a store that does not admit the user and the like are shown with the stand's reason, when it gives one, and not
+  recorded.
   No refresh token is asked for.
 - The repository-secrets check also reads the organization's secrets, compares names case-blind, skips commented-out
   lines and reads `secrets['X']`; a name found in neither list is "not checked", since it may be an environment secret.

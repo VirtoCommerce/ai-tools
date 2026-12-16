@@ -74,11 +74,16 @@ async function signIn(username, password, extra = {}) {
   // Sent, but no answer (a timeout, a reset): the stand may have counted a failure, so it counts as one.
   if (r.error) return { why: r.error, ...(NOT_SENT.test(r.error) ? {} : { refused: true, unknown: true }) };
   if (r.status === 200 && typeof r.json?.access_token === "string") return { token: r.json.access_token };
-  // The server's own reason tells a wrong password from a locked account or a store that does not admit the user.
+  // The platform's machine code (`code`) says what happened; only login_failed (or no code at all) may be a wrong
+  // password, and only that is recorded as a refusal. A stand in Production mode answers login_failed for a locked
+  // account too, so the operator is told it can be either. Any other code (two_factor_required — the password was
+  // accepted, MFA is on —, user_is_locked_out, user_cannot_login_in_store, password_expired, …) is a stand setting, not
+  // the stored password: it is reported with the stand's own reason and not recorded.
   const desc = typeof r.json?.error_description === "string" ? r.json.error_description.replace(/\s+/g, " ").trim().slice(0, 200) : "";
-  const code = typeof r.json?.error === "string" ? `: ${r.json.error}${desc ? ` — ${desc}` : ""}` : "";
-  // Only invalid_grant is the password (or the account) turned down; any other code is a setup problem, not a lockout risk.
-  return { why: `HTTP ${r.status}${code}`, refused: r.json?.error === "invalid_grant", ...(desc ? { reason: desc } : {}) };
+  const vcCode = typeof r.json?.code === "string" ? r.json.code : null;
+  const errorText = typeof r.json?.error === "string" ? `: ${r.json.error}${vcCode ? ` / ${vcCode}` : ""}${desc ? ` — ${desc}` : ""}` : "";
+  const refused = r.json?.error === "invalid_grant" && (!vcCode || vcCode === "login_failed");
+  return { why: `HTTP ${r.status}${errorText}`, refused, ...(vcCode ? { code: vcCode } : {}), ...(desc ? { reason: desc } : {}) };
 }
 
 const checks = [];
@@ -87,8 +92,8 @@ const checks = [];
  * password such as "admin" or "store" would rewrite the id itself — the number is what init reads.
  */
 const NUM = Object.freeze({ admin: 1, pool: 2, storefront: 3 });
-const add = (id, ok, detail, refused = false, unknown = false) => {
-  const c = { n: NUM[id] || 0, id, ok, detail, ...(refused ? { refused: true } : {}), ...(unknown ? { unknown: true } : {}) };
+const add = (id, ok, detail, refused = false, unknown = false, code = null) => {
+  const c = { n: NUM[id] || 0, id, ok, detail, ...(refused ? { refused: true } : {}), ...(unknown ? { unknown: true } : {}), ...(code ? { code } : {}) };
   checks.push(c);
   process.stdout.write(`${JSON.stringify({ check: c })}\n`);
 };
@@ -100,7 +105,8 @@ const record = (id, user, s) => {
 const onRecord = (id, user) => {
   const e = refusedFor(root, pins.host, { [id]: user })[0];
   if (!e) return false;
-  checks.push({ n: NUM[id], id, ok: false, refused: true, onRecord: true, ...(e.outcome === "unknown" ? { unknown: true } : {}), detail: `${user}: not tried — its last sign-in on ${pins.host} (${e.at}) ${e.outcome === "unknown" ? "got no answer, or the record cannot be read" : `was refused${e.reason ? ` (${e.reason})` : ""}`}` });
+  const broken = String(e.at).startsWith("record unreadable");
+  checks.push({ n: NUM[id], id, ok: false, refused: true, onRecord: true, ...(broken ? { broken: true } : e.outcome === "unknown" ? { unknown: true } : {}), detail: `${user}: not tried — its last sign-in on ${pins.host} (${e.at}) ${e.outcome === "unknown" ? "got no answer, or the record cannot be read" : `was refused${e.reason ? ` (${e.reason})` : ""}`}` });
   process.stdout.write(`${JSON.stringify({ check: checks[checks.length - 1] })}\n`);
   return true;
 };
@@ -113,7 +119,7 @@ process.on("unhandledRejection", (e) => { add("error", false, `whoami stopped: $
 if (!onRecord("admin", adminLogin)) {
   const s = await signIn(adminLogin, process.env.LOADTEST_ADMIN_PASSWORD);
   record("admin", adminLogin, s);
-  if (!s.token) add("admin", false, `admin ${adminLogin} could not sign in on ${pins.host} (${s.why}${s.unknown ? ": no answer, the stand may have counted it" : ""})`, s.refused, s.unknown);
+  if (!s.token) add("admin", false, `admin ${adminLogin} could not sign in on ${pins.host} (${s.why}${s.unknown ? ": no answer, the stand may have counted it" : ""})`, s.refused, s.unknown, s.code);
   else {
     const me = await call(`${origin}/api/platform/security/currentuser`, { headers: { authorization: `Bearer ${s.token}`, accept: "application/json" } });
     if (me.status === 200 && me.json?.userName) add("admin", true, `admin ${me.json.userName} signed in on ${pins.host}${me.json.isAdministrator ? " (administrator)" : ""}`);
@@ -129,7 +135,7 @@ if (!onRecord("admin", adminLogin)) {
   else if (!onRecord("pool", user)) {
     const s = await signIn(user, process.env.LOADTEST_ACCOUNT_PASSWORD, { storeId });
     record("pool", user, s);
-    if (!s.token) add("pool", false, `pool account ${user} could not sign in on ${pins.host} (${s.why}${s.unknown ? ": no answer, the stand may have counted it" : ""})`, s.refused, s.unknown);
+    if (!s.token) add("pool", false, `pool account ${user} could not sign in on ${pins.host} (${s.why}${s.unknown ? ": no answer, the stand may have counted it" : ""})`, s.refused, s.unknown, s.code);
     else {
       const me = await call(`${origin}/graphql`, {
         method: "POST",
