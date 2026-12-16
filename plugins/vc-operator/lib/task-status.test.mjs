@@ -198,7 +198,7 @@ test("a story explains its subtasks, gives each a numbered section, and lists th
     pr({ number: 11, url: "u11", task: "VCST-3", head: "feat/b", base: "feat/a", draft: true, createdAt: "2026-12-16T10:00:00Z" }),
   ];
   const { text } = statusText({ key: "VCST-1", jira: { title: "Reorder" }, prs, lang: "ru", now: NOW, tasks, deploys: {} });
-  assert.match(text, /Задачу в Jira разбили на 3 подзадачи — каждая отдельный кусок работы\. PR есть в 2\.\nЕщё не начаты: 3\. «Theme styles» \(VCST-4\)\./);
+  assert.match(text, /Задачу в Jira разбили на 3 подзадачи — каждая отдельный кусок работы\. PR есть в 2\.\nЕщё не начаты:\n- 3\. «Theme styles» \(VCST-4\)$/m);
   assert.match(text, /---\n\n### Подзадача 1 из 3: Search by SKU\nVCST-2 · Jira: In review/);
   assert.match(text, /### Подзадача 2 из 3: Quick reorder[\s\S]*FE часть 1 — черновик[\s\S]*FE часть 2 — черновик/);
   assert.match(text, /Перевести из черновика в ревью: BE часть \(x-order\) в подзадаче 1, FE часть 1 в подзадаче 2, FE часть 2 в подзадаче 2/);
@@ -320,4 +320,25 @@ test("every combination of part states ends in one next step, with nothing undef
         const short = text.slice(text.indexOf("👉"), text.indexOf("\n\n", text.indexOf("👉")));
         assert.match(short, lang === "ru" ? /FE часть|Всё в порядке|Всё одобрено/ : /FE part|All fine|Everything is approved/, `the summary covers the open part: ${label}`);
       }
+});
+
+test("a subtask not started says what it waits for, or that it can start on top of the parts it builds on", () => {
+  const be = pr({ number: 63, repo: "VirtoCommerce/vc-module-x-order", url: "https://be/63", task: "VCST-3", checks: { total: 5, failed: 1, running: 0 } });
+  const fe1 = pr({ number: 2784, url: "https://fe/2784", task: "VCST-4", head: "a" });
+  const fe2 = pr({ number: 2785, url: "https://fe/2785", task: "VCST-4", head: "b", base: "a", draft: true, createdAt: "2026-12-16T10:00:00Z" });
+  const tasks = [
+    { key: "VCST-1", title: "Orders" },
+    { key: "VCST-3", title: "Data", needs: [] },
+    { key: "VCST-4", title: "Quick reorder", needs: [] },
+    { key: "VCST-5", title: "Order by item", needs: ["VCST-3", "VCST-4"] },
+    { key: "VCST-6", title: "Mercury", needs: ["VCST-4", "VCST-5"], waits: ["проверку дизайна в Mercury"] },
+    { key: "VCST-7", title: "Later" },
+  ];
+  const { text } = status([be, fe1, fe2], "ru", { tasks, key: "VCST-1" });
+  assert.match(text, /^- 3\. «Order by item» \(VCST-5\) — можно начинать: опирается на подзадачи 1 и 2, их код уже есть$/m);
+  assert.match(text, /^- 4\. «Mercury» \(VCST-6\) — ждёт подзадачу 3 и проверку дизайна в Mercury$/m);
+  assert.match(text, /^- 5\. «Later» \(VCST-7\)$/m);
+  assert.match(text, /Можно начинать подзадачу 3: то, на что она опирается, уже готово/);
+  assert.match(text, /Начать подзадачу 3 «Order by item»: построю её поверх: FE часть 2 в подзадаче 2; BE часть \(x-order\) в подзадаче 1 выкачу на тестовую среду, как только починю её сборку, чтобы новый фронт сразу работал с её данными\./);
+  assert.doesNotMatch(text, /Начать подзадачу 4/);
 });

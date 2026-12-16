@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The task status: collects a task's pull requests from GitHub and tells where they stand in a few chat lines.
 //   task-status.mjs --key <KEY> [--jira <file.json>] [--notes <task-notes.md>] [--lang en|ru]
-// --jira: { "title", "about", "status", "url", "children": [{ "key", "title", "about", "status", "url" }] }; `about` is
+// --jira: { "title", "about", "status", "url", "children": [{ "key", "title", "about", "status", "url", "needs", "waits" }] }; `about` is
 // one plain sentence on what the task does, shown in place of the Jira title., read by the agent through the Atlassian
 // connector; with children (a story's subtasks) the status covers their pull requests, grouped by subtask.
 // Prints { ok, text, prs, turn, offers, failedChecks }: `failedChecks` (pr, name, url, runId, onBase) are for the

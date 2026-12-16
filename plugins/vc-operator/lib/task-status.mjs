@@ -81,6 +81,9 @@ function markWaitsForTests(prs) {
   );
 }
 
+// "a", "a and b", "a, b and c".
+const and = (xs, word) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${word} ${xs[xs.length - 1]}`);
+
 export function kind(repo) {
   const name = repo.split("/").pop();
   if (/^vc-(frontend|theme)/i.test(name)) return { side: "fe" };
@@ -232,6 +235,19 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const approvedAll = live.filter((p) => prStatus(p) === "approved");
   const pendingDeploys = (story ? tasks.map((x) => x.key) : [key]).flatMap((k) => deployments(deployPrs, k)).filter((e) => e.state === "OPEN");
   const longest = Math.max(0, ...reviewing.map((p) => waitingDays(p, now)));
+  // A subtask not started yet: what it waits for (`needs`: the subtasks it builds on, `waits`: anything else the
+  // ticket names, in plain words), or that it can start now on top of the code its subtasks already have.
+  const notStarted = subtasks.filter((x) => !work.some((p) => p.task === x.key)).map((x) => {
+    const needs = (x.needs ?? []).filter((k) => numberOf.has(k));
+    const missing = needs.filter((k) => !work.some((p) => p.task === k && p.state !== "CLOSED"));
+    const waits = [...missing.map((k) => t.subtaskRef(numberOf.get(k))), ...(x.waits ?? []).map(String)];
+    const base = work.filter((p) => needs.includes(p.task) && p.state === "OPEN" && counts(p));
+    const fe = base.filter((p) => kind(p.repo).side === "fe");
+    const top = fe.filter((p) => !fe.some((q) => q.base === p.head)).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const be = base.filter((p) => kind(p.repo).side === "be");
+    return { x, n: numberOf.get(x.key), known: Array.isArray(x.needs) || Array.isArray(x.waits), needs, waits, top, be };
+  });
+  const startable = notStarted.filter((s) => s.known && !s.waits.length);
   const sum = [];
   if (failing.length) sum.push(t.sum.failing(list(failing)));
   if (conflicts.length) sum.push(t.sum.conflict(list(conflicts)));
@@ -239,6 +255,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   if (readyDrafts.length) sum.push(t.sum.ready(list(readyDrafts)));
   if (baseFails.length) sum.push(t.sum.onBase(list(baseFails)));
   if (waitTests.length) sum.push(t.sum.waitTests(list(waitTests)));
+  if (startable.length) sum.push(t.sum.canStart(startable.map((s) => s.n)));
   const fine = !sum.length;
   if (approvedAll.length && fine && approvedAll.length === active.length) sum.push(t.sum.allApproved);
   else if (approvedAll.length) sum.push(t.sum.approved(list(approvedAll)));
@@ -280,8 +297,10 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   if (!story) parts(work, key);
   else {
     const withPrs = subtasks.filter((x) => work.some((p) => p.task === x.key));
-    const without = subtasks.filter((x) => !withPrs.includes(x));
-    lines.push("", t.structure(subtasks.length, withPrs.length, without.map((x) => `${numberOf.get(x.key)}. «${md(short(x.title || x.key, 50))}» (${link(md(x.key), x.url)})`)));
+    lines.push("", t.structure(subtasks.length, withPrs.length, notStarted.map((s) => {
+      const state = !s.known ? "" : s.waits.length ? ` — ${t.notStarted.waits(s.waits)}` : ` — ${t.notStarted.ready(s.needs.map((k) => numberOf.get(k)))}`;
+      return `${s.n}. «${md(short(s.x.title || s.x.key, 80))}» (${link(md(s.x.key), s.x.url)})${state}`;
+    })));
     for (const task of tasks) {
       const ps = work.filter((p) => p.task === task.key);
       if (!ps.length) continue;
@@ -330,6 +349,10 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     offers.push(t.offer.afterTest(list(modules)));
     byAgent++;
   }
+  for (const s of startable) {
+    offers.push(t.offer.start(s.n, md(short(s.x.title || s.x.key, 80)), s.top && name(s.top), s.be.length && list(s.be), s.be.some(failedNow)));
+    byAgent++;
+  }
   let next = null;
   if (byAgent) next = t.next.agent;
   else if (toSend) next = t.next.send;
@@ -364,8 +387,13 @@ export const TEXT = {
     inTask: (p, n) => `${p} in subtask ${n}`,
     inStory: (p) => `${p} of the story itself`,
     structure: (all, withPrs, without) =>
-      `The task is split into ${s(all, "subtask")} in Jira, each its own piece of work; ${withPrs} have pull requests.${without.length ? `\nNot started yet: ${without.join(", ")}.` : ""}`,
+      `The task is split into ${s(all, "subtask")} in Jira, each its own piece of work; ${withPrs} have pull requests.${without.length ? `\nNot started yet:\n${without.map((x) => `- ${x}`).join("\n")}` : ""}`,
     subtaskHead: (n, all) => `Subtask ${n} of ${all}`,
+    subtaskRef: (n) => `subtask ${n}`,
+    notStarted: {
+      waits: (what) => `waits for ${and(what, "and")}`,
+      ready: (ns) => (ns.length ? `can start: it builds on ${ns.length > 1 ? "subtasks" : "subtask"} ${and(ns.map(String), "and")}, whose code is already there` : "can start"),
+    },
     storyHead: "The story itself",
     next: {
       title: "What next:",
@@ -390,6 +418,7 @@ export const TEXT = {
       waiting: (ps, d) => `${ps} waits for a review${d >= NUDGE_DAYS ? `, ${s(d, "day")} now` : ""}`,
       running: (ps) => `checks still running in ${ps}`,
       waitTests: (ps) => `the autotests of ${ps} fail, as they should until the task's new tests go in`,
+      canStart: (ns) => `${ns.length > 1 ? "Subtasks" : "Subtask"} ${and(ns.map(String), "and")} can start: what ${ns.length > 1 ? "they build" : "it builds"} on is ready`,
       deployWaits: (env) => `the deployment to ${env} waits for a merge`,
     },
     nothing: "Nothing to do now: the open pull requests are builds for checking, not for merging.",
@@ -436,6 +465,8 @@ export const TEXT = {
       conflict: (p) => `Resolve the conflict in the ${p}.`,
       answer: (p) => `Answer the comments in the ${p}.`,
       update: (p, b) => `Update the ${p} from ${b}.`,
+      start: (n, title, fe, be, broken) =>
+        `Start subtask ${n} «${title}»${fe || be ? ":" : "."}${fe ? ` I'll build it on top of ${fe}` : ""}${be ? `${fe ? " and" : ""} put ${be} on a test environment${broken ? " once its build is fixed" : ""}, so the new storefront works with its data` : ""}${fe || be ? "." : ""}`,
       afterTest: (ps) => `The task is tested: the team merges and releases ${ps}; once the release is out I'll put it on the environment and update the storefront to it (its module list and types).`,
       types: {
         notYet: (fe, be) => `Bring the ${fe} up to the ${be}'s changes: the storefront doesn't know them yet. I'll put the ${be} on a test environment and update the storefront from it.`,
@@ -458,8 +489,13 @@ export const TEXT = {
     inTask: (p, n) => `${p} в подзадаче ${n}`,
     inStory: (p) => `${p} самой истории`,
     structure: (all, withPrs, without) =>
-      `Задачу в Jira разбили на ${all} ${plural(all, "подзадачу", "подзадачи", "подзадач")} — каждая отдельный кусок работы. PR есть в ${withPrs}.${without.length ? `\nЕщё не начаты: ${without.join(", ")}.` : ""}`,
+      `Задачу в Jira разбили на ${all} ${plural(all, "подзадачу", "подзадачи", "подзадач")} — каждая отдельный кусок работы. PR есть в ${withPrs}.${without.length ? `\nЕщё не начаты:\n${without.map((x) => `- ${x}`).join("\n")}` : ""}`,
     subtaskHead: (n, all) => `Подзадача ${n} из ${all}`,
+    subtaskRef: (n) => `подзадачу ${n}`,
+    notStarted: {
+      waits: (what) => `ждёт ${and(what, "и")}`,
+      ready: (ns) => (ns.length ? `можно начинать: опирается на ${ns.length > 1 ? "подзадачи" : "подзадачу"} ${and(ns.map(String), "и")}, их код уже есть` : "можно начинать"),
+    },
     storyHead: "Сама история",
     next: {
       title: "Что дальше:",
@@ -484,6 +520,7 @@ export const TEXT = {
       waiting: (ps, d) => `ждёт ревью${d >= NUDGE_DAYS ? ` уже ${ruDays(d)}` : ""} — ${ps}`,
       running: (ps) => `проверки ещё идут — ${ps}`,
       waitTests: (ps) => `автотесты падают — ${ps}: так и должно быть, пока не вольют новые тесты задачи`,
+      canStart: (ns) => `Можно начинать ${ns.length > 1 ? "подзадачи" : "подзадачу"} ${and(ns.map(String), "и")}: то, на что ${ns.length > 1 ? "они опираются" : "она опирается"}, уже готово`,
       deployWaits: (env) => `выкатка на ${env} ждёт мержа`,
     },
     nothing: "Сейчас делать нечего: открытые PR — сборки для проверки, их не вливают.",
@@ -530,6 +567,8 @@ export const TEXT = {
       conflict: (p) => `Разрешить конфликт: ${p}.`,
       answer: (p) => `Ответить на замечания: ${p}.`,
       update: (p, b) => `Подтянуть ${b}: ${p}.`,
+      start: (n, title, fe, be, broken) =>
+        `Начать подзадачу ${n} «${title}»${fe || be ? ":" : "."}${fe ? ` построю её поверх: ${fe}` : ""}${be ? `${fe ? "; " : " "}${be} выкачу на тестовую среду${broken ? ", как только починю её сборку" : ""}, чтобы новый фронт сразу работал с её данными` : ""}${fe || be ? "." : ""}`,
       afterTest: (ps) => `Задача проверена: команда вливает и выпускает ${ps}. Как только выйдет релиз, поставлю его на среду и обновлю под него фронт (список модулей и типы).`,
       types: {
         notYet: (fe, be) => `Подтянуть ${fe} к изменениям ${be.replace(/^BE часть/, "BE части")}: фронт о них ещё не знает. Выкачу ${be} на тестовую среду и обновлю по ней фронт.`,

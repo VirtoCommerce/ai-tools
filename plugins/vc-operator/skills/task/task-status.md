@@ -10,8 +10,12 @@ in the chat. One task: the one they name, else the current one; with none in thi
      and `about`: what the task does in one short sentence in the operator's language, the way they would say it to
      a colleague: "Новый вид конфигуратора на странице товара: длинные списки опций с фильтрами и выбор количества".
      No tags, no component or field names;
-   - a story with subtasks (JQL `parent = <KEY>`): `"children": [{"key","title","about","status","url"}]`, each
-     with its own short `about`; their pull requests are the story's, grouped by subtask;
+   - a story with subtasks (JQL `parent = <KEY>`): `"children": [{"key","title","about","status","url","needs","waits"}]`,
+     each with its own short `about`; their pull requests are the story's, grouped by subtask. From each subtask's
+     description and links: `needs`, the keys of the subtasks it builds on (`[]` when none); `waits`, anything else it
+     waits for, in a few plain words ("проверку дизайна в Mercury"). "Starts after X is merged" is a `needs`, not a
+     wait: a subtask builds on the open pull requests of X (its frontend stacked on X's, X's backend on a test
+     environment), so the status offers to start it as soon as X has its code;
    - `"parts": {"<PR url>": "<what it does>"}`: each open pull request in one plain line, from its description:
      "считает цену выбранных опций в корзине", "проверяют новый вид конфигуратора".
    Without a ticket, write only `parts`.
