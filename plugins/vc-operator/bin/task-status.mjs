@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // The task status: collects a task's pull requests from GitHub and tells where they stand in a few chat lines.
 //   task-status.mjs --key <KEY> [--jira <file.json>] [--notes <task-notes.md>] [--lang en|ru]
-// --jira: { "title", "status" }, read by the agent through the Atlassian connector.
-// Prints { ok, text, prs, turn, offers }: show `text` to the operator as it is. Reads only.
+// --jira: { "title", "status", "children": [{ "key", "title", "status" }] }, read by the agent through the Atlassian
+// connector; with children (a story's subtasks) the status covers their pull requests, grouped by subtask.
+// Prints { ok, text, prs, turn, offers, failedChecks }: `failedChecks` (pr, name, url, runId, onBase) are for the
+// agent to read before it shows `text` (skills/task/task-status.md). Reads only.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -23,7 +25,7 @@ reviewThreads(first:100){nodes{isResolved}}
 timelineItems(itemTypes:[READY_FOR_REVIEW_EVENT],last:1){nodes{... on ReadyForReviewEvent{createdAt}}}
 reviews(last:1){nodes{submittedAt}}
 commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
-... on CheckRun{status conclusion} ... on StatusContext{state}}}}}}}}}}`;
+... on CheckRun{name status conclusion detailsUrl checkSuite{workflowRun{databaseId}}} ... on StatusContext{context state targetUrl}}}}}}}}}}`;
 
 function args(argv) {
   const o = {};
@@ -50,6 +52,21 @@ function findPrs(key) {
     if (node && (mark.test(node.title) || mark.test(node.headRefName))) prs.push(normalizePr(node));
   }
   return prs;
+}
+
+// Whether each failed check fails on the PR's base branch too: then it is not the task's fault.
+function markOnBase(prs) {
+  for (const p of prs) {
+    for (const c of p.failedChecks) {
+      if (!c.name || p.state !== "OPEN") continue;
+      try {
+        const q = `repos/${p.repo}/commits/${encodeURIComponent(p.base)}/check-runs?check_name=${encodeURIComponent(c.name)}&per_page=1`;
+        c.onBase = gh("api", q, "--jq", ".check_runs[0].conclusion // empty").trim() || null;
+      } catch {
+        c.onBase = null;
+      }
+    }
+  }
 }
 
 // Environments the task notes say the task was deployed to; deploy.mjs status says whether each still serves its builds.
@@ -90,10 +107,34 @@ function main() {
   if (!/^[A-Z][A-Z0-9]+-\d+$/.test(key)) return out({ ok: false, stop: "usage: task-status.mjs --key <KEY> [--jira <file>] [--notes <file>] [--lang en|ru]" }, 1);
   const jira = o.jira && existsSync(o.jira) ? JSON.parse(readFileSync(o.jira, "utf8")) : null;
   const notes = o.notes && existsSync(o.notes) ? readFileSync(o.notes, "utf8") : "";
-  const prs = findPrs(key);
+  const children = (Array.isArray(jira?.children) ? jira.children : []).filter((c) => /^[A-Z][A-Z0-9]+-\d+$/.test(String(c?.key ?? "")));
+  const lang = o.lang === "ru" ? "ru" : "en";
+  let prs;
+  let view;
+  if (!children.length) {
+    prs = findPrs(key);
+    view = { deploy: deployPlan(key, o.notes) };
+  } else {
+    // A story: its own pull requests first, then each subtask's; a PR naming two of them counts once.
+    const tasks = [{ key, title: jira?.title || key, status: null }, ...children];
+    const seen = new Set();
+    prs = [];
+    for (const task of tasks)
+      for (const p of findPrs(task.key)) {
+        if (seen.has(p.url)) continue;
+        seen.add(p.url);
+        prs.push({ ...p, task: task.key });
+      }
+    const deploys = {};
+    for (const task of tasks)
+      if (prs.some((p) => p.task === task.key && p.state === "OPEN" && p.repo !== "VirtoCommerce/vc-deploy-dev")) deploys[task.key] = deployPlan(task.key, o.notes);
+    view = { tasks: tasks.filter((x, i) => i > 0 || prs.some((p) => p.task === key)), deploys };
+  }
   markDeployed(prs, notes);
-  const { text, turn, offers } = statusText({ key, jira, prs, lang: o.lang === "ru" ? "ru" : "en", deploy: deployPlan(key, o.notes) });
-  out({ ok: true, text, prs: prs.map((p) => `${p.repo}#${p.number}`), turn, offers });
+  markOnBase(prs);
+  const { text, turn, offers } = statusText({ key, jira, prs, lang, ...view });
+  const failedChecks = prs.flatMap((p) => p.failedChecks.map((c) => ({ pr: p.url, ...c })));
+  out({ ok: true, text, prs: prs.map((p) => `${p.repo}#${p.number}`), turn, offers, failedChecks });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

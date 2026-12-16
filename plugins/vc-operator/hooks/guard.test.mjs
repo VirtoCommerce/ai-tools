@@ -558,10 +558,10 @@ test("allows git only in the flow's subcommands and shapes", () => {
 test("allows gh only in the flow's group and action pairs", () => {
   for (const cmd of ["gh pr view 1", "gh pr checks 1", "gh pr list", "gh pr diff 1", "gh pr status", "gh pr ready 1",
     "gh pr edit 1 --add-label x", "gh pr comment 1 --body ok", "gh issue view 1", "gh issue list", "gh run view 1",
-    "gh run list", "gh run watch 1", "gh repo view", "gh auth status", "gh pr -R o/r view 1"])
+    "gh run list", "gh run watch 1", "gh run rerun 1 --failed", "gh repo view", "gh auth status", "gh pr -R o/r view 1"])
     assert.deepEqual(run(bash(cmd)), allow, cmd);
   for (const cmd of ["gh pr close 1", "gh pr reopen 1", "gh pr review 1 --approve", "gh issue close 1",
-    "gh run rerun 1", "gh run cancel 1", "gh repo fork", "gh repo create x", "gh release create v1", "gh auth login",
+    "gh run rerun 1 --debug", "gh run cancel 1", "gh repo fork", "gh repo create x", "gh release create v1", "gh auth login",
     "gh auth logout", "gh label create x", "gh copilot suggest x", "gh codespace create", "gh pr --title view merge 1",
     "gh repo clone o/r"])
     assert.notDeepEqual(run(bash(cmd)), allow, cmd);

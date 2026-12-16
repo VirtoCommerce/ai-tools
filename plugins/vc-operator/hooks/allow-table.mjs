@@ -111,6 +111,7 @@ export const GH = {
   "run view": { ...GH_READ, "--log": F, "--log-failed": F, "--job": V, "-j": V },
   "run list": { ...GH_READ, "--limit": V, "-L": V, "--branch": V, "-b": V, "--workflow": V, "-w": V, "--status": V, "-s": V },
   "run watch": { "--exit-status": F, "--interval": V, "-i": V },
+  "run rerun": { "--failed": F, "--job": V, "-j": V },
   "repo view": { ...GH_READ },
   "search code": { ...GH_READ, "--extension": V, "--filename": V, "--language": V, "--limit": V, "-L": V, "--match": V,
     "--owner": V, "--size": V },

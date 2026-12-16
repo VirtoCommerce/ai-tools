@@ -6,10 +6,16 @@ in the chat. One task: the one they name, else the current one; with none in thi
 [deploy.md](deploy.md), "Which task", says.
 
 1. If the ticket is readable ([intake.md](intake.md)), write its title and status to
-   `<worktree>/.claude/tmp/jira.json` as `{"title","status"}`. Without a ticket, skip the file.
+   `<worktree>/.claude/tmp/jira.json` as `{"title","status"}`. A story with subtasks (JQL `parent = <KEY>`) adds
+   them as `"children": [{"key","title","status"}]`: their pull requests are the story's, grouped by subtask.
+   Without a ticket, skip the file.
 2. Run `node "<plugin folder>/bin/task-status.mjs" --key <KEY> --lang <en or ru: the operator's language> --jira
    <that file> --notes <worktree>/.claude/tmp/task-notes.md`. Outside a task's worktree, leave out `--notes`.
-3. Show its `text` in your message, with nothing before it. In another language, translate it line by line and keep
+3. Before you show it, find out what broke in each of `failedChecks` (pull-request.md, "Keeping it alive", CI
+   failure; `runId` is the run to read, `onBase` "failure" means the base branch fails it too) and put that in the
+   part's `→` line, plainly, with what you will do: "fell not on our code: a security warning in Microsoft packages
+   came out yesterday; the neighbouring task fixed it by moving to platform 3.1113, I'll do the same". The matching
+   suggestion becomes that action. Then show `text` in your message, with nothing before it. In another language, translate it line by line and keep
    the lamps, links and numbers. Where the task notes know the real reason behind a part's state (a draft kept for a
    reason, a part waiting for a backend release), put that reason in its `→` line in place of the script's.
 4. When it ends with suggestions, ask about them one at a time ([asking.md](asking.md)), the first one first, and do
@@ -31,4 +37,6 @@ has several. The first line after the title says whose move it is. Then one bloc
 merged), the status and the link; only what needs attention under it (failed or running checks, open comments as
 numbers, never their text; what it is stacked on); and `→` what it needs in plain words. Merged parts fold into one line, the test
 environments follow, and the suggestions close it: a review waiting two days or more comes with a ready message for
-the team, and a deployment when the builds are ready ([deploy.md](deploy.md), "When").
+the team, and a deployment when the builds are ready ([deploy.md](deploy.md), "When"), or, when a deployment for
+the task already waits for its merge, a message asking the team to merge it. If the builds changed since that
+deployment was opened, a new one goes through deploy.md on the operator's yes.

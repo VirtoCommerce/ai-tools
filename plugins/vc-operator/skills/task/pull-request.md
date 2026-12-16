@@ -248,10 +248,22 @@ Then, one question at a time:
 
 Each event the PR monitoring brings back (CI failure, merge conflict, review comment) is yours.
 
-- **CI failure:** read the failing check's log (`gh pr checks <number>`, then `gh run view <run id> --log-failed`),
-  fix the cause in the worktree, run lint, the failing check and the tests of the touched files (CI runs the rest),
-  commit, push. A failure unrelated to the change (a flaky
-  job, a broken `dev`) is not fixed in this PR: say so in a PR comment and to the operator in one sentence.
+- **CI failure:** first find out what broke. Read the failing job's log (`gh pr checks <number>`, then
+  `gh run view <run id> --log-failed`, the error lines first) and sort it:
+  - **This change broke it** (a build error, a test or lint failing in touched code): fix the cause in the worktree,
+    run lint, the failing check and the tests of the touched files (CI runs the rest), commit, push.
+  - **Flaky** (a timeout, a network or runner error, a test far from the change): rerun the failed jobs once,
+    `gh run rerun <run id> --failed`. Failing again the same way, sort it again below.
+  - **New rules from outside** (a package got a published vulnerability, NuGet NU1902/NU1903 or npm audit; a tool
+    or image update): see how the repository's other recent pull requests got green (`gh run list`, then the diff
+    of one that went from red to green) and do the same here, usually a version bump such as the platform version of
+    a module. Tell the operator before you push, plainly: "The build stopped on a security warning in Microsoft
+    packages that came out yesterday, not on our code. The neighbouring task fixed it by moving the module to
+    platform 3.1113; I'll do the same." A bump that raises what an environment needs (a module's platformVersion)
+    shows up in the next deploy plan.
+  - **Broken for everyone** (the same check fails on the base branch): not fixed in this PR. Say so in a PR comment
+    and to the operator in one sentence, with a message for the team if nobody is on it.
+  - **Needs a person** (a missing secret, a permission, a quota): say what it is and who can fix it.
 - **Merge conflict:** bring the base in by merge ("Staying in sync"), resolve, re-run the phase 4 checks, commit,
   push.
 - **Review comment:** fix what the reviewer asks the way the repository does it, run lint and the tests of the touched

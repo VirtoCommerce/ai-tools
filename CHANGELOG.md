@@ -13,6 +13,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 ### Changed
 - **`deploy.mjs plan` finds what to deploy:** the task's pull requests, the top of each stack (it carries the ones below), its module PRs; whether the builds are ready and already there. The agent offers a deployment when they are, and on a request asks nothing the plan answers but the environment.
 - **Modules and the storefront's backend packages kept in step:** the environment catches up with what the storefront build needs in the same deployment PR; the storefront's `backend-packages.json` takes the task's module build (`deploy.mjs packages`); a module build older than needed sends its branch to sync first.
+- **A failed check is looked into before it is shown:** the agent reads the log and says plainly whose it is and what it will do: fix our code, rerun a flaky job, repeat what neighbouring pull requests did for a new outside rule (a package vulnerability → a platform bump), or leave a check that fails on the base too (0.1.30).
+- **A story shows its subtasks' pull requests,** grouped by subtask, with the subtasks that have none listed (0.1.30).
+- **A deployment already waiting for its merge** gets a message for the team instead of an offer to deploy again (0.1.30).
 - **The environment is always the operator's choice:** the agent remembers the ones they chose and suggests the last one, but asks every time; `plan` only suggests, `prepare` needs the chosen one (0.1.29).
 - **Whatever a non-technical person may not see at once gets a few plain words** where it comes up, a half-sentence or a bracket (0.1.28).
 - **No task in the session, no guessing:** a request to deploy or for the status asks in plain words which task it is, and tasks and pull requests are named by what they are about, never as bare keys (0.1.27).

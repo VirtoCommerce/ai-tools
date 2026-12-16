@@ -169,3 +169,42 @@ test("a deploy plan that is ready becomes a suggestion, and so does a storefront
   assert.match(text, /Выкатить на тестовую среду: BE часть \(x-cart\), FE часть\. Сборки готовы, проверки прошли\. В прошлый раз была vcst-qa, среду выбираешь ты\./);
   assert.doesNotMatch(status([fe, be], "ru", { deploy: { ...deploy, ready: false, frontendPackagesBehind: [] } }).text, /Выкатить/);
 });
+
+test("a failed check is named, and one that fails on the base branch too is not the task's to fix", () => {
+  const failing = pr({ checks: { total: 6, failed: 1, running: 0 }, failedChecks: [{ name: "ci", onBase: null }] });
+  let { text } = status([failing], "ru");
+  assert.match(text, /упала проверка «ci»/);
+  assert.match(text, /Починить упавшие проверки: FE часть\./);
+  ({ text } = status([{ ...failing, failedChecks: [{ name: "ci", onBase: "failure" }] }], "ru"));
+  assert.match(text, /та же проверка падает и на dev: дело не в этой задаче/);
+  assert.doesNotMatch(text, /Починить упавшие проверки/);
+});
+
+test("a story groups its subtasks' pull requests under each subtask and lists the subtasks without any", () => {
+  const tasks = [
+    { key: "VCST-2", title: "[xAPI] Orders: search by SKU", status: "In review" },
+    { key: "VCST-3", title: "[vc-frontend] Orders: quick reorder", status: "In progress" },
+    { key: "VCST-4", title: "[vc-frontend] Orders: theme styles", status: "In progress" },
+  ];
+  const prs = [
+    pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "u62", task: "VCST-2", draft: true }),
+    pr({ number: 10, url: "u10", task: "VCST-3", draft: true, createdAt: "2026-12-16T09:00:00Z" }),
+    pr({ number: 11, url: "u11", task: "VCST-3", head: "feat/b", base: "feat/a", draft: true, createdAt: "2026-12-16T10:00:00Z" }),
+  ];
+  const { text } = statusText({ key: "VCST-1", jira: { title: "Reorder" }, prs, lang: "ru", now: NOW, tasks, deploys: {} });
+  assert.match(text, /\*\*Search by SKU\*\* \(VCST-2\) · Jira: In review/);
+  assert.match(text, /\*\*Quick reorder\*\* \(VCST-3\)/);
+  assert.match(text, /FE часть 1 — черновик[\s\S]*FE часть 2 — черновик[\s\S]*стоит на: FE часть 1/);
+  assert.match(text, /⏳ Ещё без PR: «Theme styles» \(VCST-4\)/);
+  assert.match(text, /Перевести из черновика в ревью: BE часть \(x-order\) в «Search by SKU»/);
+  assert.ok(text.indexOf("VCST-2)") < text.indexOf("x-order #62") && text.indexOf("x-order #62") < text.indexOf("VCST-3)"));
+});
+
+test("a deployment already waiting for its merge is pushed, not offered again", () => {
+  const deployPr = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 7281, url: "d7281", head: "VCST-1-qa-deployment", state: "OPEN" });
+  const plan = { ready: true, builds: [{ pr: "u1", kind: "theme" }], suggested: "qa" };
+  const { text } = status([pr({ url: "u1", review: null }), deployPr], "ru", { deploy: plan });
+  assert.match(text, /Выкатка на qa ждёт мержа: попросить команду влить её/);
+  assert.match(text, /> Привет! Влейте, пожалуйста, выкатку на qa: d7281/);
+  assert.doesNotMatch(text, /Выкатить на тестовую среду/);
+});

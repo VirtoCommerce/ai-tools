@@ -10,9 +10,13 @@ export function normalizePr(node) {
   const contexts = node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes ?? [];
   let failed = 0;
   let running = 0;
+  const failedChecks = [];
   for (const c of contexts) {
     if ((c.status && c.status !== "COMPLETED") || c.state === "PENDING" || c.state === "EXPECTED") running++;
-    else if (FAILED.has(c.conclusion ?? c.state)) failed++;
+    else if (FAILED.has(c.conclusion ?? c.state)) {
+      failed++;
+      failedChecks.push({ name: c.name ?? c.context ?? "", url: c.detailsUrl ?? c.targetUrl ?? null, runId: c.checkSuite?.workflowRun?.databaseId ?? null, onBase: null });
+    }
   }
   const threads = node.reviewThreads?.nodes ?? [];
   return {
@@ -27,6 +31,7 @@ export function normalizePr(node) {
     review: node.reviewDecision ?? null,
     mergeState: node.mergeStateStatus ?? null,
     checks: { total: contexts.length, failed, running },
+    failedChecks,
     threads: { total: threads.length, open: threads.filter((t) => !t.isResolved).length },
     createdAt: node.createdAt ?? "",
     readyAt: node.timelineItems?.nodes?.[0]?.createdAt ?? null,
@@ -103,7 +108,11 @@ function assess(p, { t, now, under, name }) {
   const days = waitingDays(p, now);
   if (doNotMerge(p)) return { hint: t.hint.dnm };
   if (p.mergeState === "DIRTY") return { hint: t.hint.conflict(p.base), offer: t.offer.conflict(n) };
-  if (p.checks.failed) return { hint: p.draft ? t.hint.draftFailed : t.hint.failed, offer: t.offer.fix(n) };
+  if (p.checks.failed) {
+    const fc = p.failedChecks ?? [];
+    if (fc.length && fc.every((c) => c.onBase === "failure")) return { hint: t.hint.failsOnBase(p.base) };
+    return { hint: p.draft ? t.hint.draftFailed : t.hint.failed, offer: t.offer.fix(n) };
+  }
   if (p.draft) {
     if (p.checks.running) return { hint: t.hint.draftRunning };
     if (p.threads.open) return { hint: t.hint.draftThreads, offer: t.offer.answer(n) };
@@ -123,21 +132,35 @@ function assess(p, { t, now, under, name }) {
   return { hint: t.hint.inReview(days) };
 }
 
-// `deploy` is deploy.mjs plan's answer for the task, when there is one.
-export function statusText({ key, jira = null, prs = [], lang = "en", now = Date.now(), deploy = null }) {
+// `deploy` is deploy.mjs plan's answer for the task, when there is one. A story passes its subtasks as `tasks`
+// ([{ key, title, status }], each PR carrying its subtask in `task`) and one plan per subtask in `deploys`.
+export function statusText({ key, jira = null, prs = [], lang = "en", now = Date.now(), deploy = null, tasks = null, deploys = null }) {
   const t = TEXT[lang] ?? TEXT.en;
-  const envs = deployments(prs.filter((p) => p.repo === DEPLOY_REPO), key);
+  // Jira's "[xAPI] " and "[vc-frontend] " tags say what the part names already say.
+  // So is an "Orders: " every subtask starts with.
+  if (Array.isArray(tasks)) {
+    tasks = tasks.map((x) => ({ ...x, title: String(x.title ?? "").replace(/^(\[[^\]]*\]\s*)+/, "") }));
+    const subs = tasks.slice(tasks[0]?.key === key ? 1 : 0);
+    const lead = subs[0]?.title.match(/^[^:]{1,30}:\s+/)?.[0];
+    if (lead && subs.length > 1 && subs.every((x) => x.title.startsWith(lead)))
+      tasks = tasks.map((x) => (subs.includes(x) ? { ...x, title: capital(x.title.slice(lead.length)) } : x));
+  }
+  const story = Array.isArray(tasks) && tasks.length > 0;
+  const group = (p) => (story ? p.task : key);
+  const deployPrs = prs.filter((p) => p.repo === DEPLOY_REPO);
   const work = prs.filter((p) => p.repo !== DEPLOY_REPO).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.number - b.number);
   const live = work.filter((p) => p.state === "OPEN");
   const under = lyingOn(work);
 
-  // Several pull requests in one repository are numbered in the order they were opened.
+  // Several pull requests in one repository (and one subtask) are numbered in the order they were opened.
   const nth = new Map();
   for (const p of work) {
-    const same = work.filter((q) => q.repo === p.repo && q.state !== "CLOSED");
+    const same = work.filter((q) => q.repo === p.repo && group(q) === group(p) && q.state !== "CLOSED");
     if (same.length > 1 && same.includes(p)) nth.set(p, same.indexOf(p) + 1);
   }
-  const name = (p) => t.part(kind(p.repo), nth.get(p));
+  const taskTitle = new Map((tasks ?? []).map((x) => [x.key, x.title || x.key]));
+  const part = (p) => t.part(kind(p.repo), nth.get(p));
+  const name = (p) => (story ? t.inTask(part(p), md(short(taskTitle.get(p.task) ?? p.task ?? "", 40))) : part(p));
   const assessed = new Map(live.map((p) => [p, assess(p, { t, now, under, name })]));
 
   const counts = (p) => !doNotMerge(p);
@@ -147,7 +170,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const approved = live.find((p) => prStatus(p) === "approved");
   const draft = live.find((p) => counts(p) && p.draft);
   let turn;
-  if (!work.length) turn = t.none;
+  if (!work.length) turn = story ? t.noneInStory : t.none;
   else if (broken) turn = t.author(broken.checks.failed ? t.fixChecks(broken.checks.failed, name(broken)) : t.fixConflict(name(broken)));
   else if (asked) turn = t.author(t.answer(asked.threads.open, name(asked)));
   else if (waiting) turn = t.reviewer(name(waiting), waitingDays(waiting, now));
@@ -160,36 +183,62 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const title = jira?.title || (work[0] ? capital(cleanTitle(work[0].title)) : "");
   const lines = [`**${md(key)}${title ? ` — ${md(title)}` : ""}**${jira?.status ? ` · Jira: ${md(jira.status)}` : ""}`, "", `${work.length && !live.length ? "✅" : "👉"} ${turn}`];
 
-  if (live.length) lines.push("");
-  for (const p of live) {
-    // Only what needs attention: passed checks and resolved comments say nothing.
-    const facts = [];
-    if (p.checks.failed || p.checks.running) facts.push(t.checks(p.checks));
-    if (p.threads.open) facts.push(t.threads(p.threads.total, p.threads.open));
-    if (under.get(p)) facts.push(t.liesOn(name(under.get(p))));
-    for (const env of p.deployedOn) facts.push(t.onEnv(env));
-    lines.push(`${signal(p, now)} **${capital(name(p))} — ${t.status[prStatus(p)]}** · [${repoName(p)} #${p.number}](${p.url}) «${md(short(cleanTitle(p.title)))}»`);
-    if (facts.length) lines.push(`   ${facts.join(" · ")}`);
-    lines.push(`   → ${assessed.get(p).hint}`);
-  }
+  const parts = (ps, k) => {
+    const open = ps.filter((p) => p.state === "OPEN");
+    if (open.length) lines.push("");
+    for (const p of open) {
+      // Only what needs attention: passed checks and resolved comments say nothing.
+      const facts = [];
+      if (p.checks.failed) facts.push(t.failedNames((p.failedChecks ?? []).map((c) => c.name)));
+      else if (p.checks.running) facts.push(t.checks(p.checks));
+      if (p.threads.open) facts.push(t.threads(p.threads.total, p.threads.open));
+      if (under.get(p)) facts.push(t.liesOn(part(under.get(p))));
+      for (const env of p.deployedOn) facts.push(t.onEnv(env));
+      lines.push(`${signal(p, now)} **${capital(part(p))} — ${t.status[prStatus(p)]}** · [${repoName(p)} #${p.number}](${p.url}) «${md(short(cleanTitle(p.title)))}»`);
+      if (facts.length) lines.push(`   ${facts.join(" · ")}`);
+      lines.push(`   → ${assessed.get(p).hint}`);
+    }
+    const merged = ps.filter((p) => p.state === "MERGED");
+    if (merged.length) {
+      const byRepo = new Map();
+      for (const p of merged) byRepo.set(p.repo, [...(byRepo.get(p.repo) ?? []), p]);
+      const groups = [...byRepo.values()].map((g) => `${t.part(kind(g[0].repo))} ${g.map((p) => `[#${p.number}](${p.url})`).join(", ")}`);
+      lines.push("", `✅ ${t.mergedList} ${groups.join(" · ")}`);
+    }
+    const envs = deployments(deployPrs, k);
+    if (envs.length) lines.push("", `🚀 ${t.envs} ${envs.map((e) => `[${e.env}](${e.url}) — ${t.envState[e.state] ?? e.state}`).join(", ")}`);
+  };
 
-  const merged = work.filter((p) => p.state === "MERGED");
-  if (merged.length) {
-    const byRepo = new Map();
-    for (const p of merged) byRepo.set(p.repo, [...(byRepo.get(p.repo) ?? []), p]);
-    const groups = [...byRepo.values()].map((ps) => `${t.part(kind(ps[0].repo))} ${ps.map((p) => `[#${p.number}](${p.url})`).join(", ")}`);
-    lines.push("", `✅ ${t.mergedList} ${groups.join(" · ")}`);
+  if (!story) parts(work, key);
+  else {
+    const without = [];
+    for (const task of tasks) {
+      const ps = work.filter((p) => p.task === task.key);
+      if (!ps.length) {
+        without.push(`«${md(short(task.title || task.key, 60))}» (${md(task.key)})`);
+        continue;
+      }
+      lines.push("", `**${md(task.title || task.key)}** (${md(task.key)})${task.status ? ` · Jira: ${md(task.status)}` : ""}`);
+      parts(ps, task.key);
+    }
+    if (without.length) lines.push("", `⏳ ${t.withoutPrs} ${without.join(", ")}`);
   }
-  if (envs.length) lines.push("", `🚀 ${t.envs} ${envs.map((e) => `[${e.env}](${e.url}) — ${t.envState[e.state] ?? e.state}`).join(", ")}`);
 
   const offers = [...assessed.values()].map((a) => a.offer).filter(Boolean);
   const byUrl = (url) => work.find((p) => p.url === url);
   const label = (url) => (byUrl(url) ? name(byUrl(url)) : url);
-  for (const f of deploy?.frontendPackagesBehind ?? []) {
-    const fe = (deploy.builds ?? []).find((b) => b.kind === "theme");
-    if (fe) offers.push(t.offer.packages(label(fe.pr), label(f.pr)));
+  const plans = story ? Object.entries(deploys ?? {}) : [[key, deploy]];
+  for (const [k, plan] of plans) {
+    if (!plan) continue;
+    for (const f of plan.frontendPackagesBehind ?? []) {
+      const fe = (plan.builds ?? []).find((b) => b.kind === "theme");
+      if (fe) offers.push(t.offer.packages(label(fe.pr), label(f.pr)));
+    }
+    // A deployment already waiting for its merge is the one to push, not a new one.
+    const pending = deployments(deployPrs, k).filter((e) => e.state === "OPEN");
+    if (pending.length) for (const e of pending) offers.push(`${t.offer.deployMerge(e.env)}\n   > ${t.deployMessage(e.env, e.url)}`);
+    else if (plan.ready) offers.push(t.offer.deploy(plan.builds.map((b) => label(b.pr)).join(", "), plan.suggested));
   }
-  if (deploy?.ready) offers.push(t.offer.deploy(deploy.builds.map((b) => label(b.pr)).join(", "), deploy.suggested));
   if (offers.length) lines.push("", `**${t.offersTitle}**`, ...offers.map((o, i) => `${i + 1}. ${o}`));
 
   return { text: lines.join("\n"), turn, offers: offers.length };
@@ -209,6 +258,9 @@ export const TEXT = {
     part: ({ side, label }, n) =>
       side === "fe" ? `FE part${num(n)}` : side === "be" ? `BE part${num(n)} (${label})` : side === "tests" ? `tests${num(n)}` : `part${num(n)} (${label})`,
     none: "No pull requests for this task yet.",
+    noneInStory: "No pull requests in any of its subtasks yet.",
+    inTask: (p, task) => `${p} of «${task}»`,
+    withoutPrs: "No pull requests yet:",
     nothing: "Nothing to do now: the open pull requests are builds for checking, not for merging.",
     author: (x) => `The author's move: ${x}.`,
     reviewer: (p, d) => `The reviewer's move: the ${p} waits for a review${d ? `, ${s(d, "day")} now` : ""}.`,
@@ -223,12 +275,14 @@ export const TEXT = {
     checks: ({ total, failed, running }) =>
       !total ? "no checks yet" : failed ? `${failed} of ${total} checks failed` : running ? `checks running (${total - running} of ${total} done)` : "checks passed",
     threads: (t, o) => (!t ? "no comments" : o ? `${s(t, "comment")}, ${o} open` : `${s(t, "comment")}, all resolved`),
+    failedNames: (names) => `failed: ${names.slice(0, 2).map((x) => `"${x}"`).join(", ")}${names.length > 2 ? ` and ${names.length - 2} more` : ""}`,
     liesOn: (p) => `stacked on the ${p}`,
     onEnv: (e) => `running on ${e}`,
     hint: {
       dnm: "a build for checking, it will not be merged",
       conflict: (b) => `conflicts with ${b}: it cannot be merged until the conflict is resolved`,
       failed: "checks failed: the reviewer will not look until they pass",
+      failsOnBase: (b) => `the same check fails on ${b} too: not this task's fault, nothing to fix here`,
       draftFailed: "a draft, and its checks failed: fix them first",
       draftRunning: "a draft, its checks are still running",
       draftThreads: "a draft with open comments",
@@ -252,9 +306,11 @@ export const TEXT = {
       update: (p, b) => `Update the ${p} from ${b}.`,
       merge: (p) => `Remind the team that the ${p} can be merged.`,
       packages: (fe, be) => `Point the ${fe}'s backend-packages.json at the ${be} build, so the storefront is built against the task's module.`,
+      deployMerge: (env) => `The deployment to ${env} waits for a merge: ask the team to merge it. A message you can send:`,
       deploy: (parts, last) => `Put it on a test environment: ${parts}. The builds are ready and their checks passed.${last ? ` Last time it was ${last}; you choose.` : " You choose which one."}`,
     },
     message: (repo, n, title, url, d) => `Hi! Could someone review ${repo} #${n} "${title}"? ${url} It has been waiting ${s(d, "day")}. Thanks!`,
+    deployMessage: (env, url) => `Hi! Could you merge the deployment to ${env}: ${url}? I want to check the task there. Thanks!`,
     mergedList: "Already merged:",
     envs: "Test environments:",
     envState: { MERGED: "deployed", OPEN: "deployment waits for a merge", CLOSED: "deployment closed" },
@@ -263,6 +319,9 @@ export const TEXT = {
     part: ({ side, label }, n) =>
       side === "fe" ? `FE часть${num(n)}` : side === "be" ? `BE часть${num(n)} (${label})` : side === "tests" ? `тесты${num(n)}` : `часть${num(n)} (${label})`,
     none: "По задаче пока нет ни одного PR.",
+    noneInStory: "Ни в одной подзадаче пока нет PR.",
+    inTask: (p, task) => `${p} в «${task}»`,
+    withoutPrs: "Ещё без PR:",
     nothing: "Сейчас делать нечего: открытые PR — сборки для проверки, их не вливают.",
     author: (x) => `Ход автора: ${x}.`,
     reviewer: (p, d) => `Ход ревьюера: ${p} ждёт ревью${d ? ` уже ${ruDays(d)}` : ""}.`,
@@ -277,12 +336,14 @@ export const TEXT = {
     checks: ({ total, failed, running }) =>
       !total ? "проверок пока нет" : failed ? `упало ${failed} из ${total} проверок` : running ? `проверки идут (готово ${total - running} из ${total})` : "проверки прошли",
     threads: (t, o) => (!t ? "замечаний нет" : `${t} ${plural(t, "замечание", "замечания", "замечаний")}, ${o ? `открыто ${o}` : "все закрыты"}`),
+    failedNames: (names) => `${names.length === 1 ? "упала проверка" : "упали проверки"} ${names.slice(0, 2).map((x) => `«${x}»`).join(", ")}${names.length > 2 ? ` и ещё ${names.length - 2}` : ""}`,
     liesOn: (p) => `стоит на: ${p}`,
     onEnv: (e) => `работает на ${e}`,
     hint: {
       dnm: "сборка для проверки, вливать её не будут",
       conflict: (b) => `конфликт с ${b}: пока его не разрешить, влить нельзя`,
       failed: "упали проверки: пока не пройдут, ревьюер смотреть не станет",
+      failsOnBase: (b) => `та же проверка падает и на ${b}: дело не в этой задаче, чинить здесь нечего`,
       draftFailed: "черновик, и проверки упали: сначала починить их",
       draftRunning: "черновик, проверки ещё идут",
       draftThreads: "черновик с открытыми замечаниями",
@@ -306,9 +367,11 @@ export const TEXT = {
       update: (p, b) => `Подтянуть ${b}: ${p}.`,
       merge: (p) => `Напомнить команде, что можно вливать: ${p}.`,
       packages: (fe, be) => `Обновить backend-packages.json в ${fe.replace(/^FE часть/, "FE части")} на сборку из ${be.replace(/^BE часть/, "BE части")}: фронт должен собираться против модуля задачи.`,
+      deployMerge: (env) => `Выкатка на ${env} ждёт мержа: попросить команду влить её. Сообщение, которое можно отправить:`,
       deploy: (parts, last) => `Выкатить на тестовую среду: ${parts}. Сборки готовы, проверки прошли.${last ? ` В прошлый раз была ${last}, среду выбираешь ты.` : " Среду выбираешь ты."}`,
     },
     message: (repo, n, title, url, d) => `Привет! Посмотрите, пожалуйста, ${repo} #${n} «${title}»: ${url} — ждёт ревью уже ${ruDays(d)}. Спасибо!`,
+    deployMessage: (env, url) => `Привет! Влейте, пожалуйста, выкатку на ${env}: ${url} — хочу проверить задачу на среде. Спасибо!`,
     mergedList: "Уже влиты:",
     envs: "Тестовые среды:",
     envState: { MERGED: "выкачено", OPEN: "выкатка ждёт мержа", CLOSED: "выкатка закрыта" },
