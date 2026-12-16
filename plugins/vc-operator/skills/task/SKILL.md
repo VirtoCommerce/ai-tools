@@ -22,7 +22,6 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
 [knowledge.md](knowledge.md) (domain maps and observed platform behaviour: when and how to look them up),
 [deploy.md](deploy.md) (putting the pull requests' builds on a test environment),
 [new-environment.md](new-environment.md) (the one-time setup of an environment that has no store yet).
-[task-page.md](task-page.md) (one page that shows the task and its pull requests).
 
 ## Ground rules
 
@@ -230,11 +229,6 @@ every part's commits and pull request carry the same key.
   it opens").
 - A task that changes a module and the storefront is already two pull requests in two repositories and keeps
   "Backend modules" above; a split inside one repository stacks as described here.
-
-## Showing the task
-
-When the operator asks how the task stands or to see it, and when a part's pull request opens or a review round lands,
-offer the task page: [task-page.md](task-page.md).
 
 ## Finishing
 

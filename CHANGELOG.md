@@ -8,11 +8,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## The task page — `vc-operator` `0.1.23` — 2026-12-16
-
-### Added
-- **One page per task:** every pull request with the key, as sheets on a desk; a stacked part lies on the one below it and the stack spreads on hover; backend and storefront clipped as a pair; whose move it is, the stages with each part on its own, and the test environments. Comments only as counts, open and total.
-
 ## Buyer account step — `vc-operator` `0.1.20` — 2026-12-15
 
 ### Changed
