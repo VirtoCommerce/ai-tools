@@ -1,33 +1,39 @@
 ---
 name: cloud
-description: Use when someone wants a NEW VirtoCloud environment (portal.virtocommerce.cloud) — to create one, to see which platform image it would boot on (including a pull request's build for a task code such as VCST-7307), or to follow a new environment until it is healthy — or wants to list the portal's environments. Plans, creates on an explicit yes, and checks status through the vc-start-cloud MCP server, whose portal key lives in vc-secrets. Not for a local or cloud-routine stack (that is /vc-start:remote), and not for the environment's GitOps branch.
+description: Use when someone wants a NEW VirtoCloud environment (portal.virtocommerce.cloud) — to create one, to see which platform image it would boot on (including a pull request's build for a task code such as VCST-7307), to follow it until healthy, or to give it its GitOps branch in VirtoCommerce/vc-deploy-dev — or wants to add, bump or remove a released module or change the storefront theme of an EXISTING environment through a pull request into its branch, or to see an environment branch's state. Plans first; writes only on an explicit yes, through the vc-start-cloud and vc-start-deploy MCP servers, whose keys live in vc-secrets. Not for a local or cloud-routine stack (/vc-start:remote), bringing an environment to every latest release, or deploying a pull request's build (ai-tools' /qa-env-upgrade and /qa-deploy-pr).
 ---
 
 # Cloud
 
-A new VirtoCloud environment through the portal API, in three moves: **plan** (reads only), **create**
-(the one write, after the user's yes), **status** (until Healthy). The tools are the `vc-start-cloud` MCP
-server's; this skill decides when each is called and what the user is told.
+A new VirtoCloud environment through the portal API — **plan** (reads only), **create** (after the user's
+yes), **status** (until Healthy) — then its **branch** in the deploy repository `VirtoCommerce/vc-deploy-dev`;
+and **changes** to an existing environment's branch, as a pull request a person merges. Two MCP servers:
+`vc-start-cloud` (`portal_*`) and `vc-start-deploy` (`deploy_*`). This skill decides when each tool is called
+and what the user is told.
 
 > **Can make mistakes.** Read the plan back before saying yes, and open the environment before relying on it.
 
 ## Setup — once per machine
 
-If the `portal_*` tools are not in this session, set up and stop. `${CLAUDE_PLUGIN_ROOT}` below is the
+If the tools the request needs are not in this session (`portal_*`, `deploy_*`), set up and stop. `${CLAUDE_PLUGIN_ROOT}` below is the
 plugin's folder, two levels above this skill's base directory; use that absolute path if it is not expanded.
 
-1. `node "${CLAUDE_PLUGIN_ROOT}/cloud/init.mjs"` — reports what is in place; writes nothing.
-2. Tell the user what `--write` adds: a shim at `~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs`,
-   and two entries in **their** vc-secrets user declaration `~/.claude/vc-secrets.json` (secret
-   `virtocloud-portal-key`, server `vc-start-cloud`); nothing else in it changes, a different existing
-   entry is never overwritten. On their yes: `node "${CLAUDE_PLUGIN_ROOT}/cloud/init.mjs" --write`.
-3. Relay its **To do** list as it is. The person runs both commands in a terminal: `vc-secrets set
-   virtocloud-portal-key` (a hidden prompt) and `claude mcp add-json --scope user vc-start-cloud …`.
-   **Never ask for the key in chat**, never put it in a file, an env var or a command line, and never
-   run `set` yourself. The key is a portal user's API key (portal → profile → API key); it acts with that
-   user's rights. A key pasted into the chat is not used or repeated: it is in the transcript now, so tell
-   the user to generate a new one in the portal and store that.
-4. After a restart: `portal_whoami`. A 401 means the key must be stored again.
+1. `node "${CLAUDE_PLUGIN_ROOT}/cloud/init.mjs" [portal|deploy]` — reports what is in place; writes nothing.
+   No argument covers both servers.
+2. Tell the user what `--write` adds: a shim per server under `~/.claude/plugins/data/vc-start-ai-tools/`,
+   and entries in **their** vc-secrets user declaration `~/.claude/vc-secrets.json` (portal: secret
+   `virtocloud-portal-key`, server `vc-start-cloud`; deploy: secret `vc-deploy-dev-read-token`, server
+   `vc-start-deploy`); nothing else in it changes, a different existing entry is never overwritten. On their
+   yes: the same command with `--write`.
+3. Relay its **To do** list as it is. The person runs the commands in a terminal: `vc-secrets set <secret>`
+   (a hidden prompt) and `claude mcp add-json --scope user <server> …`. **Never ask for a key or token in
+   chat**, never put one in a file, an env var or a command line, and never run `set` yourself. The portal
+   key is a portal user's API key (portal → profile → API key) and acts with that user's rights; the deploy
+   token is a **read-only** fine-grained GitHub token on vc-deploy-dev. A secret pasted into the chat is not
+   used or repeated: it is in the transcript now, so tell the user to revoke it and store a new one.
+4. Deploy writes go through `gh` on the person's own login (`gh auth login`), never through the token; the
+   server checks that login's write permission before each write.
+5. After a restart: `portal_whoami` / `deploy_env_status`. A 401 means the secret must be stored again.
 
 ## Plan
 
@@ -66,12 +72,48 @@ plugin's folder, two levels above this skill's base directory; use that absolute
 as it is; say "not healthy yet" rather than guessing a cause. Pod logs are in ArgoCD
 (`argo.virtocommerce.cloud`, Azure AD sign-in), outside this tool.
 
+## Branch — a new environment's GitOps branch
+
+Until it has a branch `vcptcore-<name>`, a new environment runs the boot image's module set and the stock
+storefront. Offer the branch after a create.
+
+1. **Base.** Ask which existing environment's module set to start from (an existing branch `vcptcore-*`); never pick
+   one silently. The branch is that branch's tree plus one commit changing `infra/environments.yml`,
+   `theme/artifact.json` and `backend/packages.json`.
+2. **`deploy_new_env_plan`** with `name`, `base`, and `imageTag` / `frontendZip` from the `portal_plan`. It
+   bumps the base's released modules to the image's platform, keeps prerelease-container pins, applies the
+   known holds (Xapi for AIDocumentProcessing) and exclusions (MFA: a new stand's admin mailbox is nobody's;
+   `keepModules` keeps it), checks dependency minima and every package URL, and sets the admin at `/`.
+3. **Show** the base, the platform move, the bumped count, every hold, exclusion and container pin, and the
+   infra diff. Ask, in a paragraph of its own: create branch `vcptcore-<name>` from `<base>`?
+4. On an explicit yes, **once `portal_status` says Healthy** (a branch pushed during the portal's first sync
+   waits ~16 minutes for it to give up): `deploy_new_env_create { confirm }`. The push starts the infra,
+   theme and platform workflows; follow with `deploy_env_status`.
+
+## Change — an existing environment
+
+An existing environment belongs to whoever works on it. **First `deploy_env_status`**, and say what is
+there: platform, module count, theme (and whether `infra/environments.yml` agrees with the artifact), open
+pull requests, `/health`. Then:
+
+1. **`deploy_change_plan`** with `env` and any of `addModules` / `setModules` (`Id` or `Id@version`;
+   latest stable without one), `removeModules`, and `frontendVersion` or `themeUrl`. Released modules from
+   the registry only. It refuses a module the platform cannot run, a missing dependency, a dependency
+   minimum broken, a removal others need, a package that does not answer 200, and ElasticSearch9 (never
+   change the search engine to fix something). Relay a refusal as it is.
+2. **Show** the changes, checks, warnings (a theme the infra file would revert) and diffs; ask, in a
+   paragraph of its own: open a pull request into `vcptcore-<env>` with these changes?
+3. On an explicit yes: `deploy_change_pr { confirm }`. It opens the pull request; a person with merge
+   rights merges it, and the merge deploys. Never merge it, and never push to an environment branch.
+
+The same yes rules as **Create** hold for both writes: a yes to that plan, in chat, in this session; a
+changed input is a new plan and a new yes; codes live 30 minutes and are used once.
+
 ## What this does not do
 
-- **The GitOps branch.** A new environment runs the boot image's module set and the stock storefront until
-  someone gives it a branch in the deploy repository (modules, theme). Say so after a create; it is outside
-  this skill.
-- **Delete, scale, or change** an environment. Existing environments belong to whoever works on them:
-  list and read them, change nothing.
+- **Delete or scale** an environment, or change one through the portal.
+- **Bring an environment to every latest release**, **deploy a pull request's build** or a
+  prerelease-container module: those are `/qa-env-upgrade` and `/qa-deploy-pr`, project skills of an
+  ai-tools checkout. Nor merge anything.
 - **Cloud routines.** No OS keystore there and the portal host is not on the environment's network
   allowlist: this skill works on a person's machine only.

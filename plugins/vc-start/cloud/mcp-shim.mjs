@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// cloud/portal-mcp-shim.mjs — installed by init.mjs as ~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs.
+// cloud/mcp-shim.mjs — installed by init.mjs twice, as ~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs and
+// …/deploy-mcp.mjs. Its own file name says which server it starts: cloud/<that name> of the plugin.
 //
 // The vc-secrets declaration names a command line, and the plugin's own path changes with every version
 // (~/.claude/plugins/cache/ai-tools/vc-start/<version>/). So the declaration names this file at a stable path,
@@ -10,17 +11,20 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const MARKETPLACE = "ai-tools";
 const PLUGIN = "vc-start";
-const ENTRY = path.join("cloud", "portal-mcp.mjs");
+const SERVERS = { "portal-mcp.mjs": "vc-start-cloud", "deploy-mcp.mjs": "vc-start-deploy" };
+const SELF = path.basename(fileURLToPath(import.meta.url));
+const ENTRY = path.join("cloud", SELF);
 const HOME = os.userInfo().homedir;
 
 const fail = (m) => {
-  fs.writeSync(2, `vc-start-cloud: ${m}\n`);
+  fs.writeSync(2, `${SERVERS[SELF] || "vc-start"}: ${m}\n`);
   process.exit(69);
 };
+if (!SERVERS[SELF]) fail(`this shim is installed as ${SELF}; init installs it as ${Object.keys(SERVERS).join(" or ")}`);
 const entryIn = (dir) => (typeof dir === "string" && dir && fs.existsSync(path.join(dir, ENTRY)) ? path.join(dir, ENTRY) : null);
 const key = (v) => String(v || "").split("-")[0].split(".").map((x) => (/^\d+$/.test(x) ? Number(x) : -1));
 const newer = (a, b) => {

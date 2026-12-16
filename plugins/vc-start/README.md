@@ -17,8 +17,9 @@ vc-secrets and never reaches the chat. "Cloud" here means VirtoCloud; the routin
 |---|---|
 | SessionStart hook `hooks/cloud-stack-session.mjs` | In a cloud session only (`CLAUDE_CODE_REMOTE=true`): starts `dockerd` and writes `/work/ca.yml`, the compose override that makes the platform container trust the agent proxy's CA. Elsewhere it does nothing. |
 | Skill `/vc-start:remote` | The pre-flight and the routine prompt: attach the repositories, prepare one of three configurations (binary module, module from source, platform from source), install [start-local 2.0](https://github.com/VirtoCommerce/start-local/pull/9) non-interactively, do the task. Schedules through the built-in `/schedule`. Its *Long runs* section runs a long job whole: the session wakes itself hourly, resumes the workflow after a usage-limit reset, and reports only when nothing is missing; a kickoff template covers plugins that require the user's consent. |
-| Skill `/vc-start:cloud` | A new VirtoCloud environment through the portal API: the boot image from the registry's tag list, a plan with every check made, the create on an explicit yes, then status until Healthy. See [VirtoCloud environments](#virtocloud-environments--vc-startcloud). |
+| Skill `/vc-start:cloud` | A new VirtoCloud environment through the portal API (the boot image from the registry's tag list, a plan with every check made, the create on an explicit yes, status until Healthy), its GitOps branch in `VirtoCommerce/vc-deploy-dev`, and module or theme changes to an existing environment as a pull request into its branch. See [VirtoCloud environments](#virtocloud-environments--vc-startcloud). |
 | MCP server `cloud/portal-mcp.mjs` | `vc-start-cloud`: six `portal_*` tools, started by `vc-secrets run vc-start-cloud`. Node built-ins only. |
+| MCP server `cloud/deploy-mcp.mjs` | `vc-start-deploy`: five `deploy_*` tools, started by `vc-secrets run vc-start-deploy`; reads with a read-only token, writes through `gh`. Node built-ins only. |
 | `environment/setup.sh` | The setup script of the cloud environment `start-remote`: .NET 10, Node 24 and Yarn 4, PowerShell, `vc-build`, Serena, the plugin clones and the Docker registry mirror. |
 | `skills/remote/cloud-routines.md` | What a routine can and can't do: checkout, permissions, plugins, network, the GitHub proxy, follow-ups, usage caps and limits, waking a session, waiting, resuming a workflow. |
 
@@ -99,18 +100,28 @@ mirror and the network below.
 ## VirtoCloud environments — `/vc-start:cloud`
 
 Works on a person's machine, not in a cloud routine (no OS keystore there, and the portal is not on the
-routine environment's network allowlist). Depends on **vc-secrets ≥ 0.4.0**.
+routine environment's network allowlist). Depends on **vc-secrets ≥ 0.4.0**; the deploy writes need the
+GitHub CLI signed in as an account with write on `VirtoCommerce/vc-deploy-dev`.
+
+Two MCP servers, set up and started independently — vc-secrets starts no server whose declared secrets are
+not all stored, so one missing secret never takes the other server's tools away:
+
+| Server | Secret | For |
+|---|---|---|
+| `vc-start-cloud` | `virtocloud-portal-key` → `VIRTOCLOUD_PORTAL_KEY` | the portal: create an environment |
+| `vc-start-deploy` | `vc-deploy-dev-read-token` → `VC_DEPLOY_READ_TOKEN` | the deploy repository: environment branches |
 
 ### Setup, once per machine
 
 ```bash
-node <vc-start install>/cloud/init.mjs           # what is in place; writes nothing
-node <vc-start install>/cloud/init.mjs --write   # installs the shim, adds two declaration entries
+node <vc-start install>/cloud/init.mjs [portal|deploy]           # what is in place; writes nothing
+node <vc-start install>/cloud/init.mjs [portal|deploy] --write   # installs the shims, adds the declaration entries
 ```
 
-`--write` copies `cloud/portal-mcp-shim.mjs` to `~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs` (a
-path that survives plugin updates; it loads the newest installed vc-start) and adds to your vc-secrets user
-declaration `~/.claude/vc-secrets.json`:
+No argument means both. `--write` copies `cloud/mcp-shim.mjs` to `~/.claude/plugins/data/vc-start-ai-tools/`
+as `portal-mcp.mjs` and `deploy-mcp.mjs` (paths that survive plugin updates; the file name says which server the
+shim starts, from the newest installed vc-start) and adds to your vc-secrets user declaration
+`~/.claude/vc-secrets.json` — shown here for the portal; the deploy pair is the same shape:
 
 ```json
 {
@@ -126,10 +137,13 @@ declaration `~/.claude/vc-secrets.json`:
 ```
 
 (the path is written absolute). It keeps every other key of the file, never overwrites a different entry of
-either name, and leaves a file with comments alone, printing the block instead. It then prints what is left,
-for you to run in a terminal: `vc-secrets set virtocloud-portal-key` (hidden prompt; the key is a portal
-user's API key and acts with that user's rights) and `claude mcp add-json --scope user vc-start-cloud …`
-with the literal paths. Restart Claude Code; `portal_whoami` confirms the key.
+the same name, and leaves a file with comments alone, printing the block instead. It then prints what is left,
+for you to run in a terminal: `vc-secrets set <secret>` (hidden prompt) and `claude mcp add-json --scope user
+<server> …` with the literal paths, and checks `gh auth status`. The portal key is a portal user's API key and
+acts with that user's rights. The deploy token is a **read-only** fine-grained token on
+`VirtoCommerce/vc-deploy-dev` (Contents, Actions, Pull requests: read): every write goes through `gh` with
+`GITHUB_TOKEN`/`GH_TOKEN` removed from its environment, so it runs on your own keyring login, the way
+`/qa-env-upgrade` does. Restart Claude Code; `portal_whoami` and `deploy_env_status` confirm the secrets.
 
 ### Tools
 
@@ -141,9 +155,17 @@ with the literal paths. Restart Claude Code; `portal_whoami` confirms the key.
 | `portal_plan` | no | name free, plan offered, `can-create` yes, image in the registry, vc-frontend-next zip answers 200; the exact create request and a confirmation code (30 minutes, this server process, single use) |
 | `portal_create` | **yes** | creates the planned environment by its code; re-checks the name and `can-create` first, never retries |
 | `portal_status` | no | portal status and sync, the platform's `/health` checks, whether the storefront host answers |
+| `deploy_env_status` | no | an environment branch: head, platform, module counts, the theme artifact and the infra theme line (and whether they agree), the last workflow runs, open pull requests into it, `/health` |
+| `deploy_new_env_plan` | no | a new environment's branch composed from a base branch: the base's released modules bumped to the boot image's platform (container pins kept, known holds and exclusions applied, dependency minima checked), every package URL checked, the infra diff; a code |
+| `deploy_new_env_create` | **yes** | creates the planned branch by its code — only if it does not exist and the environment's `/health` is Healthy, after checking the base files did not move and the `gh` login has write |
+| `deploy_change_plan` | no | add, set or remove released modules and/or point the theme at a vc-frontend-next release or zip on an existing branch: platform, dependencies, minima, dependants, package URLs; the diffs and a code |
+| `deploy_change_pr` | **yes** | opens a pull request with the planned change into the environment branch, from a new `vc-start/<branch>-<time>` branch; never merges |
 
-The key goes only to `https://portal.virtocommerce.cloud`, a constant; no input can point it elsewhere. It
-never appears in a tool result, an error or a log. The project is `vcptcore` (`VIRTOCLOUD_PORTAL_PROJECT`
+The portal key goes only to `https://portal.virtocommerce.cloud` and the read token only to
+`https://api.github.com`, both constants; no input can point them elsewhere. Neither appears in a tool result,
+an error or a log. Nothing pushes to an existing environment branch, merges, deletes a ref or force-updates
+one: an existing branch changes only through a pull request a person merges, and the one direct write — a new
+environment's branch — is refused when that branch exists. The project is `vcptcore` (`VIRTOCLOUD_PORTAL_PROJECT`
 changes it, as a `literal:` env value in the declaration).
 
 ### The boot image
@@ -163,7 +185,20 @@ code. In this order:
 Never empty: with no tag the portal applies its default `3.832.0-stable`, which is not in the registry, and
 the platform never starts.
 
+### Deploy repository rules the tools keep
+
+- **A new branch = the base branch's tree plus one commit** changing exactly `infra/environments.yml`,
+  `theme/artifact.json` and `backend/packages.json`. Pushed only once the environment is Healthy: a branch
+  that lands during the portal's first sync leaves the workflows waiting ~16 minutes for it to give up.
+- **Holds and exclusions.** Xapi stays at 3.1031.0 (and XCatalog with it) while AIDocumentProcessing is
+  declared: 3.1032+ dropped the AutoMapper shim and the pod never gets ready. MFA is left out of a new
+  environment: its admin login sends a code to a mailbox nobody reads.
+- **One 404 rolls back the whole deploy**, every module: every package URL a plan adds or changes is checked
+  for 200 first.
+- **The theme lives in two places.** `theme/artifact.json` deploys it, and `infra/environments.yml` carries a
+  `themes.FE` line that the next infra commit re-applies. A theme change that leaves them disagreeing says so.
+
 ### Not covered
 
-The environment's GitOps branch in the deploy repository (module set, theme), deleting or scaling an
-environment, and ArgoCD pod logs.
+Deleting or scaling an environment, bringing one to every latest release (`/qa-env-upgrade`), deploying a pull
+request's build or a prerelease-container module (`/qa-deploy-pr`), and ArgoCD pod logs.

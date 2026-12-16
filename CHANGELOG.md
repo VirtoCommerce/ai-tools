@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## A new VirtoCloud environment through the portal API — `vc-start` `0.2.0` — 2026-12-15
+## A new VirtoCloud environment through the portal API, and its deploy branch — `vc-start` `0.2.0` — 2026-12-16
 
 ### Added
 
@@ -24,10 +24,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   the most recently pushed build, not the highest version). The create request never leaves the tag empty — the portal's default
   `3.832.0-stable` is not in the registry and the platform never starts.
 - **The portal key lives in vc-secrets:** `cloud/init.mjs --write` installs a stable shim
-  (`~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs`) and adds the secret `virtocloud-portal-key` and
+  (`~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs`, one per server) and adds the secret `virtocloud-portal-key` and
   the server `vc-start-cloud` to the user declaration (never overwriting a different entry), asks
   `vc-secrets has` whether the key is stored, and prints `vc-secrets set` and `claude mcp add-json` for the
   person to run. The key is sent only to `portal.virtocommerce.cloud`.
+- **The deploy repository `VirtoCommerce/vc-deploy-dev`**, through a second stdio MCP server
+  `vc-start-deploy` (`cloud/deploy-mcp.mjs`) — separate so that a missing secret of one never stops the
+  other: `deploy_env_status`; `deploy_new_env_plan` / `deploy_new_env_create` (a NEW environment's branch: the
+  base branch's tree plus one commit to `infra/environments.yml`, `theme/artifact.json`,
+  `backend/packages.json`, the base's released modules bumped to the boot image's platform with
+  prerelease-container pins kept, the Xapi hold for AIDocumentProcessing and the MFA exclusion applied,
+  dependency minima and every package URL checked; created only if absent and once the environment is
+  Healthy); `deploy_change_plan` / `deploy_change_pr` (add, set or remove released modules, or the theme, on an
+  EXISTING branch, delivered as a pull request a person merges). Reads use a read-only token from vc-secrets
+  (`vc-deploy-dev-read-token`); writes go through `gh` on the person's own login with `GITHUB_TOKEN`/`GH_TOKEN`
+  removed, as `/qa-env-upgrade` does, after checking that login has write. Nothing merges, pushes to an
+  existing environment branch, or deletes a ref. `cloud/init.mjs [portal|deploy]` sets up either server.
 - **`vc-start` now depends on `vc-secrets` `>=0.4.0`.** Catalog `0.18.0`: the listing's description changed.
 
 ### Verified

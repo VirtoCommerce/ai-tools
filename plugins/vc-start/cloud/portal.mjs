@@ -14,10 +14,12 @@
 //   GET  api/saas/environments/tags?imageName=<project>%2Fplatform   registry tags, a bare array, newest first at the head
 //   GET  api/saas/templates/client-settings/<project>       availableServicePlans, availableRegions
 
+import { ToolError } from "./mcp-stdio.mjs";
+
 export const PORTAL_URL = "https://portal.virtocommerce.cloud";
 const TIMEOUT_MS = 30_000;
 
-export class PortalError extends Error {}
+export class PortalError extends ToolError {}
 
 /** A portal client bound to one key. `fetchImpl` is the seam a temporary test uses. */
 export function makePortal({ key, project, fetchImpl = fetch }) {

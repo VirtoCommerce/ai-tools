@@ -1,6 +1,6 @@
 {
   "name": "vc-start",
-  "description": "Run a Virto Commerce platform where an agent can use it. /vc-start:remote: inside a Claude Code cloud routine — a SessionStart hook prepares the VM (dockerd, the proxy CA for containers), and the skill composes the routine prompt that installs start-local 2.0 with a binary module, the module from source, or the platform from source; needs a cloud environment that loads the plugin. /vc-start:cloud: a new VirtoCloud environment through the portal API — plan (boot image from the registry's tag list), create on an explicit yes, follow it to Healthy — through an MCP server whose portal key lives in vc-secrets. Can make mistakes: open every run's transcript, and read a plan back before saying yes.",
+  "description": "Run a Virto Commerce platform where an agent can use it. /vc-start:remote: inside a Claude Code cloud routine — a SessionStart hook prepares the VM (dockerd, the proxy CA for containers), and the skill composes the routine prompt that installs start-local 2.0 with a binary module, the module from source, or the platform from source; needs a cloud environment that loads the plugin. /vc-start:cloud: a new VirtoCloud environment through the portal API — plan (boot image from the registry's tag list), create on an explicit yes, follow it to Healthy — and its GitOps branch in vc-deploy-dev, plus released-module and theme changes to an existing environment as a pull request into its branch, through two MCP servers whose keys live in vc-secrets (deploy writes go through gh). Can make mistakes: open every run's transcript, and read a plan back before saying yes.",
   "version": "0.2.0",
   "displayName": "Virto Commerce Start",
   "author": {
@@ -21,7 +21,9 @@
     "virtocommerce",
     "virtocloud",
     "portal",
-    "environment"
+    "environment",
+    "gitops",
+    "deploy"
   ],
   "dependencies": [
     {

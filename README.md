@@ -29,8 +29,8 @@ This repo hosts two things:
      `/loadtest-init` sets a project up from an empty folder (repository, stand, admin login). Depends on `vc-init` + `vc-secrets`.
    - **[`vc-start`](plugins/vc-start/)** — runs a platform with your module inside a Claude Code cloud
      routine: a hook prepares the VM, a skill composes the routine that installs start-local 2.0. The cloud
-     environment loads it. `/vc-start:cloud` creates a new VirtoCloud environment through the portal API,
-     the key kept in vc-secrets. Depends on `vc-secrets`.
+     environment loads it. `/vc-start:cloud` creates a new VirtoCloud environment through the portal API
+     and gives it its GitOps branch, and changes an existing one by a pull request; keys kept in vc-secrets. Depends on `vc-secrets`.
 2. **The full `vc-qa` agent crew** (regression, BA analysis, the regression suites, the agent crew) — the source
    `vc-fix` was extracted from. It lives project-scoped under `.claude/` (auto-discovered on any
    clone, no plugin manifest) but is **not marketplace-installable**: not listed in the marketplace,

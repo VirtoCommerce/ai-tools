@@ -10,18 +10,14 @@
 // no answer is never sent twice — the caller checks portal_environments and plans again.
 
 import { createHash, randomBytes } from "node:crypto";
-import { createInterface } from "node:readline";
-import { readFileSync, realpathSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 import { makePortal, assertEnvName, newEnvironmentBody, PortalError } from "./portal.mjs";
 import { pickBootImage } from "./boot-image.mjs";
+import { serve, httpStatus, platformHealth, frontendRelease } from "./mcp-stdio.mjs";
 
-const VERSION = JSON.parse(readFileSync(new URL("../.claude-plugin/plugin.json", import.meta.url), "utf8")).version;
 const PROJECT = process.env.VIRTOCLOUD_PORTAL_PROJECT || "vcptcore";
 const ENV_DOMAIN = "govirto.com";
 const REGISTRY = "virtopaasregistrymain.azurecr.io";
-const FRONTEND_REPO = "VirtoCommerce/vc-frontend-next";
 const FRONTEND_APP = "FE";
 const DB_PROVIDER = "AzureSQL Database";
 const DEFAULT_PLAN = "B1";
@@ -31,34 +27,6 @@ const log = (...a) => process.stderr.write(`vc-start-cloud: ${a.join(" ")}\n`);
 const plans = new Map();
 let portalClient = null;
 const portal = () => (portalClient ||= makePortal({ key: process.env.VIRTOCLOUD_PORTAL_KEY, project: PROJECT }));
-
-// ---------------------------------------------------------------------------------------------------------
-// Public reads outside the portal: GitHub releases (anonymous) and the new environment's own hosts.
-
-async function httpStatus(url, { method = "GET", redirect = "manual" } = {}) {
-  try {
-    const r = await fetch(url, { method, redirect, signal: AbortSignal.timeout(20_000) });
-    return r.status;
-  } catch (e) {
-    const c = String(e.cause?.code || e.cause?.message || e.message);
-    return /ENOTFOUND|getaddrinfo/i.test(c) ? "no DNS" : `no answer (${c.slice(0, 60)})`;
-  }
-}
-
-async function frontendRelease(version) {
-  const path = version ? `releases/tags/${encodeURIComponent(version)}` : "releases/latest";
-  const r = await fetch(`https://api.github.com/repos/${FRONTEND_REPO}/${path}`, {
-    headers: { Accept: "application/vnd.github+json", "User-Agent": "vc-start-cloud" },
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (r.status === 404) throw new PortalError(`${FRONTEND_REPO} has no release ${version || "(latest)"}`);
-  if (!r.ok) throw new PortalError(`GitHub answered ${r.status} for ${FRONTEND_REPO} ${path} (anonymous reads are limited to 60 an hour)`);
-  const rel = await r.json();
-  const v = rel.tag_name;
-  const asset = (rel.assets || []).find((a) => /^vc-frontend-next-.*\.zip$/i.test(a.name));
-  const zip = asset ? asset.browser_download_url : `https://github.com/${FRONTEND_REPO}/releases/download/${v}/vc-frontend-next-${v}.zip`;
-  return { version: v, zip, published: rel.published_at };
-}
 
 // ---------------------------------------------------------------------------------------------------------
 // Tools
@@ -179,14 +147,7 @@ const TOOLS = {
       if (!env) return { exists: false, environment: `${PROJECT}-${name}` };
       const platform = `https://${PROJECT}-${name}.${ENV_DOMAIN}`;
       const storefront = `https://front-${PROJECT}-${name}.${ENV_DOMAIN}`;
-      let health;
-      try {
-        const r = await fetch(`${platform}/health`, { signal: AbortSignal.timeout(20_000) });
-        health = { code: r.status };
-        if (r.ok) health.checks = Object.fromEntries(Object.entries(await r.json()).map(([k, v]) => [k, v?.Status ?? v]));
-      } catch (e) {
-        health = { code: /ENOTFOUND|getaddrinfo/i.test(String(e.cause?.code || e.message)) ? "no DNS" : `no answer (${String(e.cause?.code || e.name).slice(0, 60)})` };
-      }
+      const health = await platformHealth(platform);
       const front = await httpStatus(storefront);
       return {
         exists: true, environment: `${PROJECT}-${name}`, status: env.status || null, syncStatus: env.syncStatus || null,
@@ -198,55 +159,10 @@ const TOOLS = {
   },
 };
 
-// ---------------------------------------------------------------------------------------------------------
-// JSON-RPC over stdio, one message per line.
-
-const send = (msg) => process.stdout.write(`${JSON.stringify(msg)}\n`);
-
-async function handle(msg) {
-  const { id, method, params } = msg;
-  if (method === "initialize") {
-    return send({ jsonrpc: "2.0", id, result: {
-      protocolVersion: params?.protocolVersion || "2025-06-18",
-      capabilities: { tools: {} },
-      serverInfo: { name: "vc-start-cloud", version: VERSION },
-      instructions: "VirtoCloud portal tools of /vc-start:cloud. portal_create is the only write and needs a portal_plan code the user approved in chat.",
-    } });
-  }
-  if (method === "ping") return send({ jsonrpc: "2.0", id, result: {} });
-  if (method === "tools/list") {
-    return send({ jsonrpc: "2.0", id, result: { tools: Object.entries(TOOLS).map(([name, t]) => ({ name, description: t.description, inputSchema: t.inputSchema })) } });
-  }
-  if (method === "tools/call") {
-    const tool = TOOLS[params?.name];
-    if (!tool) return send({ jsonrpc: "2.0", id, error: { code: -32602, message: `unknown tool ${params?.name}` } });
-    try {
-      const out = await tool.run(params.arguments || {});
-      return send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(out, null, 2) }] } });
-    } catch (e) {
-      const message = e instanceof PortalError ? e.message : `unexpected error: ${e.message}`;
-      if (!(e instanceof PortalError)) log(`${params.name}: ${e.stack || e.message}`);
-      return send({ jsonrpc: "2.0", id, result: { content: [{ type: "text", text: message }], isError: true } });
-    }
-  }
-  if (id !== undefined) send({ jsonrpc: "2.0", id, error: { code: -32601, message: `method not found: ${method}` } });
-}
-
 export function main() {
-  const rl = createInterface({ input: process.stdin });
-  rl.on("line", (line) => {
-    if (!line.trim()) return;
-    let msg;
-    try {
-      msg = JSON.parse(line);
-    } catch {
-      return send({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "parse error" } });
-    }
-    handle(msg).catch((e) => log(`handler: ${e.message}`));
+  serve({
+    name: "vc-start-cloud",
+    instructions: "VirtoCloud portal tools of /vc-start:cloud. portal_create is the only write and needs a portal_plan code the user approved in chat.",
+    tools: TOOLS,
   });
-  rl.on("close", () => process.exit(0));
 }
-
-// Run directly (`node portal-mcp.mjs`); the installed shim imports it and calls main() itself.
-const direct = (() => { try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; } })();
-if (direct) main();
