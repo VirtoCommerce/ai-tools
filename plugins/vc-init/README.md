@@ -197,7 +197,10 @@ tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-
 `vc-init-loadtest-publish` (the stored `jira-token` again, declared only while Jira is a PAT axis — added on its own
 once the stand task exists and Jira becomes one, since it takes no pin); once the
 golden Inventory ZIP exists, `--loadtest-golden on` also binds its one-time password, `loadtest-golden-password`,
-to the stand task. **The pins** — the harness repository, the workflow it may dispatch, the harness's default
+to the stand task. The same `--loadtest` also declares **vc-loadtest's browser lane**, the vc-secrets server
+`playwright-chrome.loadtest`: the template's chrome lane (with the project's `config/mcp-playwright-chrome.config.json`
+when it has one) run with `--vc-env loadtest` and only `loadtest-account-password`, as `LOADTEST_ACCOUNT_PASSWORD` — the
+script update signs in to the storefront with it, and the pool password stays one secret (0.14.0). **The pins** — the harness repository, the workflow it may dispatch, the harness's default
 branch, the stand host — are
 `--pin` arguments of those task declarations, written by `/loadtest-init` through `write-secrets-decl.mjs
 --loadtest '{"repo":…,"workflow":…,"base":…,"host":…}'` and shown by `vc-secrets trust`; the inner
