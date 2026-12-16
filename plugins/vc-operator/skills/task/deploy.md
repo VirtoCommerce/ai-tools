@@ -111,7 +111,7 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    per change (from → to, with the PR link), the ticket link, and "Revert when <KEY> is verified." Then ask how it
    gets merged, with the operator's rights in mind: "Merge it yourself on GitHub" (give the link; the agent never
    merges) or "Send it to the team" (the message below). `canPush` false: no fork; give the team message with the
-   `compare` link and the changes.
+   `compare` link.
 5. **Check it.** After the merge, run `node "<plugin folder>/bin/deploy.mjs" status --env <branch> --pr …` until
    the deploy runs end (a few minutes; check every couple of minutes, never more than 20 minutes in all). `pinned`
    says the branch carries each build, `runs` how the deploy workflows ended, `storefrontServesBuild` whether the
@@ -145,7 +145,8 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    deploy it in the same way. A deployment PR still open when a part gets a newer build is stale (the task status
    says so): never ask the team to merge it. Plan again with the same `--env` and `--own`, and only when "Before it
    goes" finds nothing in the way, prepare, open the new one, close the stale one with a comment linking it, and
-   ask how the new one gets merged (step 4).
+   ask how the new one gets merged (step 4). This replacement needs no new yes: the operator chose this environment
+   for the task already.
 
 The team message (asking.md, "A message for the team"; an environment problem goes to devops, "Who to go to"), in
 English, with one link: the deployment pull request, or without one (no fork) the `compare` link with the changes:

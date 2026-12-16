@@ -504,3 +504,29 @@ test("a task that could not be read stays in the digest", () => {
   const { text } = digestText({ items: [{ key: "VCST-5", title: "Новая задача", url: "https://j/VCST-5", error: true }], lang: "ru" });
   assert.match(text, /1 в работе\.\n\n1\. ❔ \[Новая задача\]\(https:\/\/j\/VCST-5\) \(VCST-5\)\n   - Не получилось прочитать её PR/);
 });
+
+test("a deployment of the lower part of a stack is stale once the part on top has a build", () => {
+  const lower = pr({ number: 10, url: "f10" });
+  const top = pr({ number: 11, url: "f11", head: "feat/b", base: "feat/a" });
+  const be = pr({ repo: "VirtoCommerce/vc-module-x-cart", number: 5, url: "x5" });
+  const dep = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 9, url: "d9", head: "VCST-1-qa-deployment", pins: ["vc-theme-b2b-vue-2.65.0-pr-10-a.zip", "VirtoCommerce.XCart_3.1.0-pr-5-a.zip"] });
+  const plan = { ready: true, builds: [{ pr: "f11", kind: "theme", file: "vc-theme-b2b-vue-2.65.0-pr-11-b.zip" }, { pr: "x5", id: "VirtoCommerce.XCart", file: "VirtoCommerce.XCart_3.1.0-pr-5-a.zip" }] };
+  const { doing } = status([lower, top, be, dep], "ru", { deploy: plan });
+  assert.deepEqual(doing.map((d) => [d.what, d.prs, d.parts, d.key]), [["deployStale", ["f11"], ["f11", "x5"], "VCST-1"]], "the replacement keeps the module it held");
+});
+
+test("branches that point at each other do not hang the status", () => {
+  const a = pr({ number: 10, url: "f10", head: "feat/a", base: "feat/b" });
+  const b = pr({ number: 11, url: "f11", head: "feat/b", base: "feat/a" });
+  const dep = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 9, url: "d9", head: "VCST-1-qa-deployment", pins: ["vc-theme-b2b-vue-2.65.0-pr-10-a.zip"] });
+  const plan = { ready: true, builds: [{ pr: "f11", kind: "theme", file: "vc-theme-b2b-vue-2.65.0-pr-11-b.zip" }] };
+  assert.ok(status([a, b, dep], "ru", { deploy: plan }).text);
+});
+
+test("an open deployment whose parts are merged since still gets its line in what next", () => {
+  const tasks = [{ key: "VCST-2", title: "A" }];
+  const merged = pr({ number: 10, url: "f10", task: "VCST-2", state: "MERGED" });
+  const dep = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 9, url: "d9", head: "VCST-2-qa-deployment", pins: ["vc-theme-b2b-vue-2.65.0-pr-10-a.zip"] });
+  const { text } = statusText({ key: "VCST-1", jira: { title: "S" }, prs: [merged, dep], lang: "ru", now: NOW, tasks, deploys: {} });
+  assert.match(text, /Выкатка на qa ждёт мержа: попросить команду влить её/);
+});

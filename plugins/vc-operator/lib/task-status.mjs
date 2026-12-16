@@ -129,7 +129,7 @@ export function deployments(prs, key) {
     const prev = latest.get(env);
     if (!prev || prev.createdAt < p.createdAt) latest.set(env, p);
   }
-  return [...latest].map(([env, p]) => ({ env, state: p.state, url: p.url, pins: p.pins ?? null, site: p.storefront ?? null })).sort((a, b) => a.env.localeCompare(b.env));
+  return [...latest].map(([env, p]) => ({ env, key, state: p.state, url: p.url, pins: p.pins ?? null, site: p.storefront ?? null })).sort((a, b) => a.env.localeCompare(b.env));
 }
 
 // Within one repository a PR whose base is another PR's head lies on it.
@@ -254,7 +254,6 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   // pinned build there is this build ("same"), an older build of the same pull request or of a part this one is
   // stacked on ("older"), or a part stacked on this one, which carries it ("covered"); anything else is someone
   // else's or unknown (null).
-  const allBuilds = Object.values(story ? (deploys ?? {}) : { [key]: deploy }).flatMap((plan) => plan?.builds ?? []);
   const slot = (file) => (/^vc-theme/i.test(file) ? "theme" : String(file).split("_")[0]);
   const place = (e, b) => {
     if (!e.pins || !b.file) return null;
@@ -264,12 +263,12 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     const nx = prOfBuild(pinned);
     if (nx === null) return null;
     if (nx === prOfBuild(b.file)) return "older";
-    const bx = allBuilds.find((x) => x.file && slot(x.file) === slot(b.file) && prOfBuild(x.file) === nx);
-    const px = bx && byUrl(bx.pr);
+    // The same place means the same storefront or module, so the same repository as this build's pull request.
     const py = byUrl(b.pr);
-    if (!px || !py) return null;
+    const px = py && work.find((p) => p.repo === py.repo && p.number === nx);
+    if (!px) return null;
     // A part stacked on this one carries it; the one it is stacked on is older.
-    const onTop = (a, b) => { for (let x = under.get(a); x; x = under.get(x)) if (x === b) return true; return false; };
+    const onTop = (a, b) => { const seen = new Set(); for (let x = under.get(a); x && !seen.has(x); x = under.get(x)) { if (x === b) return true; seen.add(x); } return false; };
     if (onTop(px, py)) return "covered";
     if (onTop(py, px)) return "older";
     if (group(px) === group(py)) return px.number < py.number ? "older" : "covered";
@@ -433,9 +432,11 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     const pending = deploymentsOf(k, plan).filter((e) => e.state === "OPEN");
     // Before asking for its merge: does it still carry the parts' newest builds? A push since makes it stale.
     for (const e of pending) {
-      const d = byDeployment.get(e.url) ?? { e, stale: [], waits: false };
+      const d = byDeployment.get(e.url) ?? { e, stale: [], parts: [], waits: false };
       const stale = staleOf(e, plan);
       d.stale.push(...stale.map((b) => b.pr));
+      // What the new deployment carries: every build it holds now or holds older (not the ones a stacked part carries).
+      d.parts.push(...(plan.builds ?? []).filter((b) => ["same", "older"].includes(place(e, b))).map((b) => b.pr));
       d.waits ||= stale.length > 0 && !plan.ready;
       byDeployment.set(e.url, d);
     }
@@ -443,9 +444,11 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     if (plan.ready && !onEnvironment(k, plan)) toDeploy.push(plan);
   }
   // One line per open deployment: wait for the new builds, replace it, or ask for its merge.
-  for (const { e, stale, waits } of byDeployment.values()) {
+  // An open deployment no plan speaks for (its parts merged or closed since) still waits for its merge.
+  for (const e of pendingDeploys) if (!byDeployment.has(e.url)) byDeployment.set(e.url, { e, stale: [], parts: [], waits: false });
+  for (const { e, stale, parts, waits } of byDeployment.values()) {
     if (waits) staleWait.push(e.env);
-    else if (stale.length) doing.push({ what: "deployStale", prs: stale, extra: e.env, deployment: e.url, text: t.doing.deployStale(e.env, stale.map(label).join(", ")) });
+    else if (stale.length) doing.push({ what: "deployStale", prs: stale, parts: [...new Set(parts)], key: e.key, extra: e.env, deployment: e.url, text: t.doing.deployStale(e.env, stale.map(label).join(", ")) });
     else {
       offers.push(`${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`);
       toSend++;
@@ -484,7 +487,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   let next = null;
   if (byAgent) next = t.next.agent;
   else if (toSend) next = t.next.send;
-  else if (staleWait.length) next = t.next.staleBuild(staleWait.join(", "));
+  else if (staleWait.length) next = t.next.staleBuild([...new Set(staleWait)].join(", "));
   else if (reviewing.length) next = t.next.waitReview(Math.max(1, NUDGE_DAYS - longest));
   else if (running.length) next = t.next.waitChecks;
   else if (approvedAll.length && approvedAll.length === active.length) next = t.next.test;

@@ -44,8 +44,9 @@ in the chat. One task: the one they name, else the current one; with none in thi
      it"). Skip it, and say why in its `→` line, when the task notes keep that draft for a reason.
    - `deployStale`: deploy.md, step 7, on the environment it already has (`extra`). First `plan --env` with `--own`
      and its environment check (deploy.md, "Before it goes"): when the environment is down or another task's
-     deployment sets the same parts, it is not safe; it becomes a question. Otherwise open the new deployment, close
-     the stale one, and ask how the new one gets merged (deploy.md, step 4).
+     deployment sets the same parts, it is not safe; it becomes a question. Otherwise prepare with `--key <key>` and
+     every pull request in `parts` as `--pr` (the old deployment's parts with their newest builds), open the new
+     deployment, close the stale one, and ask how the new one gets merged (deploy.md, step 4).
    A move that turns out not to be safe once you look (the fix needs a product decision, a conflict is in someone
    else's change) becomes a question like the suggestions below.
 5. When it ends with suggestions, ask about them one at a time ([asking.md](asking.md)), the first one first, and do
