@@ -38,7 +38,8 @@ in the chat. One task: the one they name, else the current one; with none in thi
    - **Ask the team for a review:** you cannot send messages. Give the message from
      the text as it is, in its code block (a bare link turns into a card in the chat), and say where it goes: the team's chat or the pull request's comments. A
      comment on the pull request only on the operator's yes to that exact text.
-   - **Put it on a test environment, point the storefront's backend packages at the task's module:** [deploy.md](deploy.md).
+   - **Put it on a test environment, bring the FE part up to a module's changes, what follows a tested task:**
+     [deploy.md](deploy.md).
    - Merging is never yours: the team merges, and only once the whole task is tested. An approved part is not a
      reason to suggest merging.
 

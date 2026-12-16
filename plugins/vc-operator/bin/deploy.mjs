@@ -12,8 +12,8 @@
 //     Without --pr it deploys what plan picks.
 //   status --env <branch> --pr <owner/repo#n> ...
 //     Read-only: is each build pinned on the branch, how did the last deploy runs end, does the storefront serve it.
-//   packages --file <storefront worktree>/backend-packages.json --pr <owner/repo#n> ...
-//     Pins each module pull request's build in the storefront's backend-packages.json (edits that file only).
+//   packages --file <storefront worktree>/backend-packages.json --release <ModuleId>=<version> ...
+//     After a module's release, lists that release in the storefront's backend-packages.json (edits that file only).
 // Prints JSON. Exit 0 done, 1 nothing to do or a stop the JSON explains, 3 could not read GitHub.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -25,7 +25,8 @@ import {
   compareCore,
   deploysOnPush,
   envFromUrl,
-  packagesBehind,
+  isSchemaFile,
+  isTypesFile,
   pickBuilds,
   pinModule,
   pinPlatform,
@@ -35,6 +36,7 @@ import {
   requiredPlatform,
   storefrontUrl,
   themeUrl,
+  typesState,
 } from "../lib/deploy.mjs";
 
 const REPO = "VirtoCommerce/vc-deploy-dev";
@@ -238,17 +240,35 @@ function compute(o, prs, text) {
     platformBehind = null;
   }
 
-  return { changes, unsupported, reformatted, lagging, platformBehind, taskModuleBehind, frontendPackagesBehind: storefrontPackagesBehind(prs), needs, themes };
+  return { changes, unsupported, reformatted, lagging, platformBehind, taskModuleBehind, frontendTypes: frontendTypes(prs), needs, themes };
 }
 
-// The storefront's own backend-packages.json, where it pins another build of a module this task changes.
-function storefrontPackagesBehind(prs) {
-  const theme = prs.find((p) => p.build?.kind === "theme");
+// The newest commit on a PR's head that touched one of `files`.
+function lastTouched(p, files) {
+  let at = null;
+  for (const f of files) {
+    try {
+      const d = gh("api", `repos/${p.repo}/commits?sha=${p.headRefOid}&path=${encodeURIComponent(f)}&per_page=1`, "--jq", ".[0].commit.committer.date // empty").trim();
+      if (d && (!at || d > at)) at = d;
+    } catch {
+      // unreadable: left out
+    }
+  }
+  return at;
+}
+
+// For each module PR that changes the GraphQL schema: does the FE part's generated types know it yet?
+function frontendTypes(prs) {
+  const theme = prs.find((p) => p.build?.kind === "theme" || /\/vc-(frontend|theme)/.test(p.repo));
   if (!theme) return [];
-  const modules = prs.filter((p) => p.build?.kind === "module").map((p) => ({ id: p.build.id, file: p.build.file, version: p.build.version, pr: p.url }));
-  if (!modules.length) return [];
-  const manifest = fileAt(theme.repo, "backend-packages.json", theme.headRefOid);
-  return packagesBehind(manifest ? JSON.parse(manifest) : null, modules);
+  const files = (p) => ghJson("pr", "view", String(p.number), "-R", p.repo, "--json", "files").files.map((f) => f.path);
+  const typesAt = lastTouched(theme, files(theme).filter(isTypesFile));
+  const out = [];
+  for (const m of prs.filter((p) => p !== theme && /\/vc-module-/.test(p.repo) && p.state === "OPEN")) {
+    const state = typesState({ schemaAt: lastTouched(m, files(m).filter(isSchemaFile)), typesAt });
+    if (state === "notYet" || state === "stale") out.push({ pr: m.url, fe: theme.url, state });
+  }
+  return out;
 }
 
 function plan(o) {
@@ -269,7 +289,7 @@ function plan(o) {
       ...base,
       ...suggestEnv(o),
       ready: Boolean(picked.length && !notBuilt.length && !blockers.length),
-      frontendPackagesBehind: storefrontPackagesBehind(picked),
+      frontendTypes: frontendTypes(picked),
       next: "ask the operator which environment, the suggested one first, then plan again with --env",
     });
   if (!picked.length) return out({ ...base, ready: false, stop: "nothing to deploy: the task has no open pull request with a build" });
@@ -286,7 +306,7 @@ function plan(o) {
     modulesBehind: r.lagging,
     platformBehind: r.platformBehind,
     taskModuleBehind: r.taskModuleBehind,
-    frontendPackagesBehind: r.frontendPackagesBehind,
+    frontendTypes: r.frontendTypes,
     unsupported: r.unsupported,
   });
 }
@@ -340,7 +360,7 @@ function prepare(o) {
     modulesBehind: r.lagging,
     platformBehind: r.platformBehind,
     taskModuleBehind: r.taskModuleBehind,
-    frontendPackagesBehind: r.frontendPackagesBehind,
+    frontendTypes: r.frontendTypes,
     checkedAgainst: r.needs ? "the storefront build's backend-packages.json" : null,
     notBuilt,
     unsupported: r.unsupported,
@@ -350,20 +370,18 @@ function prepare(o) {
 }
 
 // Pins module pull requests' builds in a storefront's backend-packages.json.
+// After a module's release: the storefront's backend-packages.json lists that release.
 function packages(o) {
-  if (!o.file || !o.pr.length || !existsSync(o.file)) return out({ ok: false, stop: "usage: packages --file <backend-packages.json> --pr <owner/repo#n> ..." }, 1);
+  const pins = o.release.map((r) => r.match(/^([\w.]+)=(\d[\w.-]*)$/)).filter(Boolean);
+  if (!o.file || !pins.length || !existsSync(o.file)) return out({ ok: false, stop: "usage: packages --file <backend-packages.json> --release <ModuleId>=<version> ..." }, 1);
   let text = readFileSync(o.file, "utf8");
   const changes = [];
-  for (const p of o.pr.map(readPr)) {
-    if (p.build?.kind !== "module") {
-      changes.push({ pr: p.url, skipped: "no module build in the PR" });
-      continue;
-    }
-    const before = pinnedModules(JSON.parse(text)).get(p.build.id);
-    const r = pinModule(text, p.build.id, { file: p.build.file });
+  for (const [, id, version] of pins) {
+    const before = pinnedModules(JSON.parse(text)).get(id);
+    const r = pinModule(text, id, { version });
     if (r.text === text) continue;
     text = r.text;
-    changes.push({ module: p.build.id, from: before?.blob ?? (before ? `${before.version} (release)` : "not listed"), to: p.build.file, pr: p.url });
+    changes.push({ module: id, from: before?.blob ?? before?.version ?? "not listed", to: version });
   }
   writeFileSync(o.file, text);
   out({ ok: true, file: o.file, changes });

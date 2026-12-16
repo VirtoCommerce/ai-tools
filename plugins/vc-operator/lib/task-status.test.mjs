@@ -92,7 +92,7 @@ test("each part says in plain words what it needs", () => {
 test("a review waiting for days becomes a suggestion with a message for the team", () => {
   const { text, offers } = status([pr({ number: 2780, url: "https://github.com/VirtoCommerce/vc-frontend/pull/2780", title: "feat(VCST-1): new configurator", createdAt: "2026-12-13T09:00:00Z" })], "ru");
   assert.equal(offers, 1);
-  assert.match(text, /\*\*Предлагаю:\*\*\n\n1\. Попросить команду посмотреть: FE часть \(ждёт 3 дня\)\. Сообщение, которое можно отправить:/);
+  assert.match(text, /➡️ \*\*Что дальше:\*\* отправь команде сообщение \(сам я писать не могу\):\n\n1\. Попросить команду посмотреть: FE часть \(ждёт 3 дня\)\. Сообщение, которое можно отправить:/);
   assert.match(text, /   ```text\n   Привет! Посмотрите, пожалуйста, «new configurator» — ждёт ревью уже 3 дня\.\n   https:\/\/github\.com\/VirtoCommerce\/vc-frontend\/pull\/2780\n   Спасибо!\n   ```/);
   assert.equal(status([pr({})]).offers, 0);
   const quiet = status([pr({ threads: { total: 4, open: 0 } })], "ru").text;
@@ -154,7 +154,7 @@ test("titles lose the conventional prefix and the key, and cannot break the mark
   assert.match(text, /«a \\\[link\\\]\(http:\/\/evil\) \\\*bold\\\*»/);
 });
 
-test("a deploy plan that is ready becomes a suggestion, and so does a storefront pinned to an older module build", () => {
+test("a ready deploy plan is a suggestion, so is FE types behind a module's schema, and a tested task names what follows", () => {
   const fe = pr({ number: 2780, url: "https://fe/2780" });
   const be = pr({ number: 162, repo: "VirtoCommerce/vc-module-x-cart", url: "https://be/162", review: "APPROVED" });
   const deploy = {
@@ -162,12 +162,17 @@ test("a deploy plan that is ready becomes a suggestion, and so does a storefront
     suggested: "vcst-qa",
     ready: true,
     builds: [{ pr: "https://be/162", kind: "module" }, { pr: "https://fe/2780", kind: "theme" }],
-    frontendPackagesBehind: [{ id: "VirtoCommerce.XCart", pr: "https://be/162" }],
+    frontendTypes: [{ pr: "https://be/162", fe: "https://fe/2780", state: "notYet" }],
   };
   const { text } = status([fe, be], "ru", { deploy });
-  assert.match(text, /Направить FE часть на новую сборку BE части \(x-cart\): сейчас фронт смотрит на старую\. Сделаю сам\./);
-  assert.match(text, /Выкатить на тестовую среду: BE часть \(x-cart\), FE часть\. Сборки готовы, проверки прошли\. В прошлый раз была vcst-qa, среду выбираешь ты\./);
-  assert.doesNotMatch(status([fe, be], "ru", { deploy: { ...deploy, ready: false, frontendPackagesBehind: [] } }).text, /Выкатить/);
+  assert.match(text, /Подтянуть FE часть к изменениям BE части \(x-cart\): фронт о них ещё не знает\./);
+  assert.match(text, /Выкатить на тестовую среду: BE часть \(x-cart\), FE часть\./);
+  assert.match(status([fe, be], "ru", { deploy: { ...deploy, frontendTypes: [{ ...deploy.frontendTypes[0], state: "stale" }] } }).text, /BE часть \(x-cart\) поменялась после того, как под неё обновили фронт/);
+  const quiet = status([fe, be], "ru", { deploy: { ...deploy, ready: false, frontendTypes: [] } }).text;
+  assert.doesNotMatch(quiet, /Выкатить|Подтянуть/);
+  const tested = status([fe, be], "ru", { jira: { status: "Tested" }, deploy: { ...deploy, ready: false, frontendTypes: [] } }).text;
+  assert.match(tested, /Задача проверена: команда вливает и выпускает BE часть \(x-cart\)\. Как только выйдет релиз, поставлю его на среду и обновлю под него фронт/);
+  assert.match(tested, /задача проверена — можно вливать/);
 });
 
 test("a failed check is named, and one that fails on the base branch too is not the task's to fix", () => {
@@ -256,9 +261,13 @@ test("each part is told in one plain line when the agent wrote one", () => {
 test("the status says who moves next and what the operator does", () => {
   const today = pr({ createdAt: "2026-12-16T09:00:00Z" });
   assert.match(status([today], "ru").text, /➡️ \*\*Что дальше:\*\* делать ничего не нужно, ждём ревью\. Если за 2 дня никто не посмотрит, подготовлю сообщение команде\./);
-  assert.match(status([pr({ createdAt: "2026-12-13T09:00:00Z" })], "ru").text, /Что дальше:\*\* отправь команде сообщение из предложений ниже/);
-  assert.match(status([pr({ draft: true })], "ru").text, /Что дальше:\*\* скажи «да» — начну с первого пункта/);
+  assert.match(status([pr({ createdAt: "2026-12-13T09:00:00Z" })], "ru").text, /Что дальше:\*\* отправь команде сообщение \(сам я писать не могу\):/);
+  assert.match(status([pr({ draft: true })], "ru").text, /Что дальше:\*\* скажи «да» — сделаю по порядку, или назови номер:\n\n1\. /);
   assert.match(status([pr({ review: "APPROVED" })], "ru").text, /Что дальше:\*\* проверить задачу целиком: скажи, и я выкачу её на тестовую среду\./);
   const t = status([today], "ru").text;
   assert.ok(t.indexOf("Коротко") < t.indexOf("Что дальше"));
+  assert.equal(t.match(/Что дальше/g).length, 1);
+  assert.doesNotMatch(t, /Предлагаю/);
+  const end = status([pr({ draft: true })], "ru").text;
+  assert.ok(end.lastIndexOf("➡️") > end.lastIndexOf("FE часть — черновик"), "the next step closes the status");
 });

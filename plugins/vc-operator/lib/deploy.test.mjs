@@ -6,7 +6,9 @@ import {
   compareCore,
   deploysOnPush,
   envFromUrl,
-  packagesBehind,
+  isSchemaFile,
+  isTypesFile,
+  typesState,
   pickBuilds,
   pinModule,
   pinTheme,
@@ -148,13 +150,14 @@ test("of independent parts in one repository the newest is deployed; a part with
   assert.match(skipped[0].why, /one build per repository/);
 });
 
-test("the storefront's backend-packages.json falls behind when it pins another build of the task's module", () => {
-  const sf = { Sources: [{ Name: "GithubReleases", Modules: [{ Id: "VirtoCommerce.XCart", Version: "3.1051.0" }, { Id: "VirtoCommerce.Orders", Version: "3.900.0" }] }] };
-  const mod = { id: "VirtoCommerce.XCart", file: "VirtoCommerce.XCart_3.1052.0-pr-162-792c.zip", version: "3.1052.0-pr-162-792c", pr: "u/162" };
-  assert.deepEqual(packagesBehind(sf, [mod]), [{ id: "VirtoCommerce.XCart", pinned: "3.1051.0 (release)", want: mod.file, pr: "u/162" }]);
-  const pinned = { Sources: [{ Name: "AzureBlob", Modules: [{ BlobName: mod.file }] }] };
-  assert.deepEqual(packagesBehind(pinned, [mod]), []);
-  const newer = { Sources: [{ Name: "GithubReleases", Modules: [{ Id: "VirtoCommerce.XCart", Version: "3.1060.0" }] }] };
-  assert.deepEqual(packagesBehind(newer, [mod]), []);
-  assert.deepEqual(packagesBehind(null, [mod]), []);
+test("the FE part's types are behind a module PR that changes the schema after them, or never caught up", () => {
+  assert.ok(isSchemaFile("src/VirtoCommerce.XCart.Core/Schemas/ConfigurationLineItemType.cs"));
+  assert.ok(isSchemaFile("src/X/queries/cart.graphql"));
+  assert.ok(!isSchemaFile("src/VirtoCommerce.XCart.Core/Models/ExpConfigurationLineItem.cs"));
+  assert.ok(isTypesFile("client-app/core/api/graphql/types.ts"));
+  assert.ok(isTypesFile("client-app/modules/quotes/api/graphql/types.ts"));
+  assert.equal(typesState({ schemaAt: null, typesAt: null }), "none");
+  assert.equal(typesState({ schemaAt: "2026-12-15T12:00:00Z", typesAt: null }), "notYet");
+  assert.equal(typesState({ schemaAt: "2026-12-15T12:00:00Z", typesAt: "2026-12-15T13:00:00Z" }), "inSync");
+  assert.equal(typesState({ schemaAt: "2026-12-16T09:00:00Z", typesAt: "2026-12-15T13:00:00Z" }), "stale");
 });

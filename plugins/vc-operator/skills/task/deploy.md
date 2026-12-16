@@ -43,16 +43,25 @@ The storefront build was made for the modules in its `backend-packages.json`. Wh
   build needs (a PR's list is the PR merged with vc-frontend's dev, as CI builds it; a release's, the one at its
   tag). The environment catches up: prepare with `--align`, in the same deployment PR. Never deploy the storefront
   onto a mismatch without the operator's yes after hearing what will break.
-- `frontendPackagesBehind`: the storefront's `backend-packages.json` pins an older build of a module this task
-  changes. The storefront uses the task's module, so its list takes that build: in the FE part's worktree run
-  `node "<plugin folder>/bin/deploy.mjs" packages --file <worktree>/backend-packages.json --pr <module PR>`, commit
-  `<KEY>: build against <module> from <module PR link>` and push (pull-request.md, "Commits"). The deployment does
-  not wait for that build: the storefront's code is the same.
+- `frontendTypes`: a module PR of the task changes the GraphQL schema and the FE part does not know it: `notYet`
+  (the FE part never took it), `stale` (the schema changed after the FE part last did). Put the module PR's build on
+  a test environment (this deployment), point the FE worktree's `.env.local` `APP_BACKEND_URL` at it, run
+  `yarn generate:graphql-types`, commit `<KEY>: types from <module> <module PR link>` and push. The storefront's
+  `backend-packages.json` keeps listing releases: a PR build never goes there. Nothing listed means the FE part is
+  in step with the module; say nothing about it.
 - `taskModuleBehind`, or a change with `drop: true`: the task's module build is older than the storefront needs or
   the environment runs, because the module branch is behind its base. Bring the module branch up to date
   (pull-request.md, "Staying in sync"), let CI build again, then plan again. Do not deploy the older build.
 - The environment runs a newer module than the storefront lists: nothing to do; refreshing the storefront's list is
   the release's job, not this task's.
+
+## After the task is tested
+
+The team merges only once the whole task is tested (Jira says so), never because a part is approved. Then the
+module goes first: the team merges and releases it (the release is theirs, not yours). Once the release is out,
+put it on the environment (`prepare --release <ModuleId>=<version>`), and update the FE part to it: in its worktree
+`node "<plugin folder>/bin/deploy.mjs" packages --file <worktree>/backend-packages.json --release
+<ModuleId>=<version>`, regenerate the types against that environment, commit and push; then the FE part is merged.
 
 ## Steps
 

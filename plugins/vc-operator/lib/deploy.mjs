@@ -192,12 +192,12 @@ export function pickBuilds(prs) {
   return { picked, skipped };
 }
 
-// Modules this deployment brings that the storefront's own backend-packages.json pins at another build: the
-// storefront should be built against the task's module, so its backend-packages.json takes that build.
-export function packagesBehind(storefrontManifest, modules) {
-  if (!storefrontManifest) return [];
-  const pins = pinnedModules(storefrontManifest);
-  return modules
-    .filter((m) => m.file && pins.has(m.id) && pins.get(m.id).blob !== m.file && compareCore(pins.get(m.id).version, m.version) !== 1)
-    .map((m) => ({ id: m.id, pinned: pins.get(m.id).blob ?? `${pins.get(m.id).version} (release)`, want: m.file, pr: m.pr }));
+// Whether the storefront part knows the API a task's module changes: the module PR changes its GraphQL schema, and
+// the FE part has not regenerated its types since (`notYet`: never in this PR; `stale`: the schema changed later).
+export const isSchemaFile = (path) => /(^|\/)Schemas?\//i.test(path) || /\.graphql$/i.test(path);
+export const isTypesFile = (path) => /(^|\/)api\/graphql\/types\.ts$/.test(path);
+export function typesState({ schemaAt, typesAt }) {
+  if (!schemaAt) return "none";
+  if (!typesAt) return "notYet";
+  return schemaAt > typesAt ? "stale" : "inSync";
 }
