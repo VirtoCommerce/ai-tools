@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTitle, deployments, kind, lyingOn, normalizePr, pinsOf, signal, statusText, waitingDays } from "./task-status.mjs";
+import { cleanTitle, deployments, digestText, kind, lyingOn, normalizePr, pinsOf, signal, statusText, waitingDays } from "./task-status.mjs";
 
 const NOW = Date.parse("2026-12-16T12:00:00Z");
 const pr = (o) => ({
@@ -417,4 +417,42 @@ test("a deployment's pins are read from the storefront URL and the modules' blob
 +          "BlobName": "VirtoCommerce.XOrder_3.1022.0-pr-63-4ca9.zip"
            "BlobName": "VirtoCommerce.XCart_3.1052.0-pr-162-792c.zip"`;
   assert.deepEqual(pinsOf(diff), ["vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip", "VirtoCommerce.XOrder_3.1022.0-pr-63-4ca9.zip"]);
+});
+
+test("the digest is one line per task and one closing block, each move named by its task", () => {
+  const failing = pr({ number: 2, url: "u2", repo: "VirtoCommerce/vc-module-x-cart", checks: { total: 3, failed: 1, running: 0 }, failedChecks: [{ name: "ci" }] });
+  const a = status([failing], "ru", { jira: { title: "Cart", about: "Цена опций в корзине", url: "https://j/VCST-1" } }).digest;
+  const waiting = pr({ createdAt: "2026-12-13T09:00:00Z", url: "u9" });
+  const b = statusText({ key: "VCST-9", jira: { about: "Подсветка зоны", url: "https://j/VCST-9" }, prs: [waiting], lang: "ru", now: NOW }).digest;
+  const c = statusText({ key: "VCST-5", jira: { about: "Новая задача" }, prs: [], lang: "ru", now: NOW }).digest;
+  const { text, moves } = digestText({ items: [a, b, c], lang: "ru" });
+  assert.match(text, /^\*\*Твои задачи:\*\* 3 в работе\.\n\n1\. 🔴 \[Цена опций в корзине\]\(https:\/\/j\/VCST-1\) \(VCST-1\) — падают проверки — чиню\n2\. 🟡 \[Подсветка зоны\]\(https:\/\/j\/VCST-9\) \(VCST-9\) — на ревью 3 дня\n3\. ⚪ Новая задача \(VCST-5\) — PR пока нет/);
+  assert.match(text, /Делаю сам, каждую задачу — в её отдельной сессии:\n- Задача 1: чиню упавшие проверки: BE часть \(x-cart\)\./);
+  assert.match(text, /От тебя: назови номер — сделаю в отдельной сессии этой задачи:\n\n1\. Задача 2: попросить разработчиков посмотреть: FE часть/);
+  assert.deepEqual(moves.map((m) => m.task), ["VCST-9"]);
+  assert.equal((text.match(/➡️/g) ?? []).length, 1);
+  assert.doesNotMatch(text, /Коротко|Подзадачи|→/);
+  assert.match(digestText({ items: [], lang: "ru" }).text, /Задач в работе у тебя нет/);
+});
+
+test("subtasks building the same module are separate deployments, and builds already on an environment are not offered", () => {
+  const tasks = [{ key: "VCST-2", title: "A" }, { key: "VCST-3", title: "B" }, { key: "VCST-4", title: "C" }];
+  const prs = [
+    pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "x62", task: "VCST-2" }),
+    pr({ repo: "VirtoCommerce/vc-module-x-order", number: 63, url: "x63", task: "VCST-3", head: "feat/c" }),
+    pr({ repo: "VirtoCommerce/vc-module-order", number: 519, url: "o519", task: "VCST-4", head: "feat/d" }),
+  ];
+  const deploys = {
+    "VCST-2": { ready: true, builds: [{ pr: "x62", id: "VirtoCommerce.XOrder", file: "X_62.zip" }] },
+    "VCST-3": { ready: true, builds: [{ pr: "x63", id: "VirtoCommerce.XOrder", file: "X_63.zip" }] },
+    "VCST-4": { ready: true, builds: [{ pr: "o519", id: "VirtoCommerce.Orders", file: "O_519.zip" }] },
+  };
+  const apart = statusText({ key: "VCST-1", jira: { title: "S" }, prs, lang: "ru", now: NOW, tasks, deploys });
+  assert.equal(apart.text.match(/Выкатить на тестовую среду/g).length, 2);
+  assert.match(apart.text, /Выкатить на тестовую среду: BE часть \(x-order\) в подзадаче 1, BE часть \(order\) в подзадаче 3\./);
+  assert.match(apart.text, /отдельная выкатка/);
+  const merged = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 9, url: "d9", head: "VCST-3-qa-deployment", state: "MERGED", pins: ["X_63.zip"] });
+  const there = statusText({ key: "VCST-1", jira: { title: "S" }, prs: [...prs, merged], lang: "ru", now: NOW, tasks, deploys });
+  assert.equal(there.text.match(/Выкатить на тестовую среду/g).length, 1);
+  assert.doesNotMatch(there.text, /в подзадаче 2\. Сборки/);
 });

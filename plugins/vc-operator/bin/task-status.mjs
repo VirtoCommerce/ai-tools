@@ -90,7 +90,7 @@ function markDeployed(prs, notes) {
 
 // The builds an open deployment pull request puts on its environment: the artifact files its diff adds.
 function markPins(prs) {
-  for (const p of prs.filter((x) => x.repo === "VirtoCommerce/vc-deploy-dev" && x.state === "OPEN")) {
+  for (const p of prs.filter((x) => x.repo === "VirtoCommerce/vc-deploy-dev" && x.state !== "CLOSED")) {
     try {
       const diff = gh("pr", "diff", p.url);
       p.pins = pinsOf(diff);
@@ -115,19 +115,16 @@ function deployPlan(key, notes) {
   }
 }
 
-function main() {
-  const o = args(process.argv.slice(2));
-  const key = String(o.key ?? "").trim().toUpperCase();
-  if (!/^[A-Z][A-Z0-9]+-\d+$/.test(key)) return out({ ok: false, stop: "usage: task-status.mjs --key <KEY> [--jira <file>] [--notes <file>] [--lang en|ru]" }, 1);
-  const jira = o.jira && existsSync(o.jira) ? JSON.parse(readFileSync(o.jira, "utf8")) : null;
-  const notes = o.notes && existsSync(o.notes) ? readFileSync(o.notes, "utf8") : "";
+// One task's status, from GitHub and the Jira data the agent wrote (`jira`), as statusText returns it, with its
+// failed checks for the agent to read. `notesFile`: the task notes, when run in the task's worktree.
+export function taskStatus({ key, jira = null, notesFile = null, lang = "en" }) {
+  const notes = notesFile && existsSync(notesFile) ? readFileSync(notesFile, "utf8") : "";
   const children = (Array.isArray(jira?.children) ? jira.children : []).filter((c) => /^[A-Z][A-Z0-9]+-\d+$/.test(String(c?.key ?? "")));
-  const lang = o.lang === "ru" ? "ru" : "en";
   let prs;
   let view;
   if (!children.length) {
     prs = findPrs(key);
-    view = { deploy: deployPlan(key, o.notes) };
+    view = { deploy: deployPlan(key, notesFile) };
   } else {
     // A story: its own pull requests first, then each subtask's; a PR naming two of them counts once.
     const tasks = [{ key, title: jira?.title || key, about: jira?.about, status: null, url: jira?.url }, ...children];
@@ -141,15 +138,24 @@ function main() {
       }
     const deploys = {};
     for (const task of tasks)
-      if (prs.some((p) => p.task === task.key && p.state === "OPEN" && p.repo !== "VirtoCommerce/vc-deploy-dev")) deploys[task.key] = deployPlan(task.key, o.notes);
+      if (prs.some((p) => p.task === task.key && p.state === "OPEN" && p.repo !== "VirtoCommerce/vc-deploy-dev")) deploys[task.key] = deployPlan(task.key, notesFile);
     view = { tasks: tasks.filter((x, i) => i > 0 || prs.some((p) => p.task === key)), deploys };
   }
   markDeployed(prs, notes);
   markPins(prs);
   markOnBase(prs);
-  const { text, turn, offers, doing } = statusText({ key, jira, prs, lang, ...view });
+  const result = statusText({ key, jira, prs, lang, ...view });
   const failedChecks = prs.flatMap((p) => p.failedChecks.map((c) => ({ pr: p.url, ...c })));
-  out({ ok: true, text, prs: prs.map((p) => `${p.repo}#${p.number}`), turn, offers, doing, failedChecks });
+  return { ...result, prs: prs.map((p) => `${p.repo}#${p.number}`), failedChecks };
+}
+
+function main() {
+  const o = args(process.argv.slice(2));
+  const key = String(o.key ?? "").trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9]+-\d+$/.test(key)) return out({ ok: false, stop: "usage: task-status.mjs --key <KEY> [--jira <file>] [--notes <file>] [--lang en|ru]" }, 1);
+  const jira = o.jira && existsSync(o.jira) ? JSON.parse(readFileSync(o.jira, "utf8")) : null;
+  const { text, turn, offers, doing, prs, failedChecks } = taskStatus({ key, jira, notesFile: o.notes ?? null, lang: o.lang === "ru" ? "ru" : "en" });
+  out({ ok: true, text, prs, turn, offers, doing, failedChecks });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

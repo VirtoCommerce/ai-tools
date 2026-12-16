@@ -1,6 +1,6 @@
 ---
 name: task
-description: "Use for every change request from the operator (a designer or PM in operator mode): a Jira VCST link, or plain words such as \"make …\", \"fix …\", \"change …\", \"add …\", \"сделай …\", \"поправь …\", with or without a screenshot or a Figma link; and for questions about where a task stands (\"что по задаче VCST-1234\", \"покажи статус\", \"how is VCST-1234 going\", \"what's with my PRs\"). Carries the task from the ticket through understanding, plan, build, show and review to an open pull request, and keeps the PR alive afterwards."
+description: "Use for every change request from the operator (a designer or PM in operator mode): a Jira VCST link, or plain words such as \"make …\", \"fix …\", \"change …\", \"add …\", \"сделай …\", \"поправь …\", with or without a screenshot or a Figma link; and for questions about where a task stands (\"что по задаче VCST-1234\", \"покажи статус\", \"how is VCST-1234 going\", \"what's with my PRs\") and about all their tasks at once (\"что по моим задачам\", \"what's on my plate\"). Carries the task from the ticket through understanding, plan, build, show and review to an open pull request, and keeps the PR alive afterwards."
 argument-hint: "<jira-url | what to do>"
 ---
 
@@ -22,7 +22,8 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
 [knowledge.md](knowledge.md) (domain maps and observed platform behaviour: when and how to look them up),
 [deploy.md](deploy.md) (putting the pull requests' builds on a test environment),
 [new-environment.md](new-environment.md) (the one-time setup of an environment that has no store yet),
-[task-status.md](task-status.md) (where the task and its pull requests stand, told in the chat).
+[task-status.md](task-status.md) (where the task and its pull requests stand, told in the chat),
+[digest.md](digest.md) (all the operator's tasks at a glance; each move in that task's own session).
 
 ## Ground rules
 
