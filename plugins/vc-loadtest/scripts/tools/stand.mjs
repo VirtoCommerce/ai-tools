@@ -74,9 +74,11 @@ async function signIn(username, password, extra = {}) {
   // Sent, but no answer (a timeout, a reset): the stand may have counted a failure, so it counts as one.
   if (r.error) return { why: r.error, ...(NOT_SENT.test(r.error) ? {} : { refused: true, unknown: true }) };
   if (r.status === 200 && typeof r.json?.access_token === "string") return { token: r.json.access_token };
-  const code = typeof r.json?.error === "string" ? `: ${r.json.error}` : "";
+  // The server's own reason tells a wrong password from a locked account or a store that does not admit the user.
+  const desc = typeof r.json?.error_description === "string" ? r.json.error_description.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+  const code = typeof r.json?.error === "string" ? `: ${r.json.error}${desc ? ` — ${desc}` : ""}` : "";
   // Only invalid_grant is the password (or the account) turned down; any other code is a setup problem, not a lockout risk.
-  return { why: `HTTP ${r.status}${code}`, refused: r.json?.error === "invalid_grant" };
+  return { why: `HTTP ${r.status}${code}`, refused: r.json?.error === "invalid_grant", ...(desc ? { reason: desc } : {}) };
 }
 
 const checks = [];
@@ -92,13 +94,13 @@ const add = (id, ok, detail, refused = false, unknown = false) => {
 };
 /** One sign-in's outcome into the refusal record: a refusal added, a success cleared; anything else left as it was. */
 const record = (id, user, s) => {
-  if (s.token || s.refused) markSignIn(root, { id, host: pins.host, user, refused: !s.token, unknown: !!s.unknown });
+  if (s.token || s.refused) markSignIn(root, { id, host: pins.host, user, refused: !s.token, unknown: !!s.unknown, reason: s.reason });
 };
 /** A refusal on record for this account: report it and send nothing (init clears it for `--retry-sign-in <id>`). */
 const onRecord = (id, user) => {
   const e = refusedFor(root, pins.host, { [id]: user })[0];
   if (!e) return false;
-  checks.push({ n: NUM[id], id, ok: false, refused: true, onRecord: true, ...(e.outcome === "unknown" ? { unknown: true } : {}), detail: `${user}: not tried — its last sign-in on ${pins.host} (${e.at}) ${e.outcome === "unknown" ? "got no answer, or the record cannot be read" : "was refused"}` });
+  checks.push({ n: NUM[id], id, ok: false, refused: true, onRecord: true, ...(e.outcome === "unknown" ? { unknown: true } : {}), detail: `${user}: not tried — its last sign-in on ${pins.host} (${e.at}) ${e.outcome === "unknown" ? "got no answer, or the record cannot be read" : `was refused${e.reason ? ` (${e.reason})` : ""}`}` });
   process.stdout.write(`${JSON.stringify({ check: checks[checks.length - 1] })}\n`);
   return true;
 };

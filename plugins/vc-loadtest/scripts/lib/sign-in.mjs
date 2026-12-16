@@ -72,9 +72,9 @@ export function refusedFor(root, host, users) {
 }
 
 /** Record the outcome of one sign-in: a refusal is added (replacing an older one), a success removes it. */
-export function markSignIn(root, { id, host, user, refused, unknown = false }) {
+export function markSignIn(root, { id, host, user, refused, unknown = false, reason }) {
   const r = read(root);
   if (r.broken) throw new Error(`${REFUSED} cannot be read (${r.broken}) — fix or delete it`);
   const rest = r.list.filter((e) => !(e.id === id && same(e.host, host) && same(e.user, user)));
-  write(root, refused ? [...rest, { id, host, user: String(user).toLowerCase(), at: new Date().toISOString(), ...(unknown ? { outcome: "unknown" } : {}) }] : rest);
+  write(root, refused ? [...rest, { id, host, user: String(user).toLowerCase(), at: new Date().toISOString(), ...(unknown ? { outcome: "unknown" } : {}), ...(typeof reason === "string" && reason ? { reason: reason.slice(0, 200) } : {}) }] : rest);
 }

@@ -87,6 +87,9 @@ When a secret's `stored` is `"unknown"` with a `why`, show `why` in one line —
 nothing for that account until it is lifted, since five failures lock a shared account):
 - `unknown: true` — the request went out and no answer came; the password may be right. Say so, ask the operator to
   check that the stand answers, then run init again with `--retry-sign-in <id>`.
+- a `detail` whose server reason (after `invalid_grant —`, or in brackets) says the account is locked out or not
+  allowed in the store — that is not a wrong password: relay the reason, ask the operator to have the account unlocked
+  or allowed on the stand, then run init again with `--retry-sign-in <id>`; give no `set` step.
 - otherwise give its `setCommands[<secret>]` as a terminal step, saying the stand turned that password down; after
   "done", run init again with `--retry-sign-in <id>` (the row's `id`: `admin` or `pool`; `admin,pool` for both).
 

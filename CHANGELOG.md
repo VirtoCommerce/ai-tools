@@ -22,7 +22,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   timeout nor a re-run nor a direct call sends the same wrong password again until the operator stores the right one
   and runs init with `--retry-sign-in <admin|pool>`, which lifts that account only (five failures lock a shared
   account). User names and hosts match case-blind; an unreadable record counts as a refusal for every account; a
-  connect timeout or refused connection (nothing sent) is not recorded. No refresh token is asked for.
+  connect timeout or refused connection (nothing sent) is not recorded. The stand's own reason (`error_description`) is
+  shown and kept, so a locked account or a store that does not admit the user is not mistaken for a wrong password.
+  No refresh token is asked for.
 - The repository-secrets check also reads the organization's secrets, compares names case-blind, skips commented-out
   lines and reads `secrets['X']`; a name found in neither list is "not checked", since it may be an environment secret.
 - **The form offers what the folder already holds**: `init.mjs --suggest` reads the repository URL, stand URL and
