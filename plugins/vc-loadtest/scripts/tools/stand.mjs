@@ -15,7 +15,7 @@
 // The other verbs the bridge knows (check, cleanup, restore, …) belong to stage 3 and are not built yet.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { markSignIn, poolUser } from "../lib/sign-in.mjs";
+import { markSignIn, poolUser, refusedFor } from "../lib/sign-in.mjs";
 import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
 
 const MODEL = join("K6_Platform", "load-tests", "model.json");
@@ -58,6 +58,9 @@ async function call(url, init = {}) {
   }
 }
 
+/** Network failures that happen before the request is sent: nothing reached the stand, so nothing is recorded. */
+const NOT_SENT = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|CERT_|ERR_TLS_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT|UNABLE_TO_)/;
+
 /**
  * One password sign-in on the pinned host: { token } or { why, refused } — `why` the status and the server's error code
  * only; `refused` when the server turned the credentials down (400/401), which the caller must not try again.
@@ -67,7 +70,8 @@ async function signIn(username, password, extra = {}) {
   // No offline_access: a check needs no refresh token, and the stand would store one per run.
   const body = new URLSearchParams({ grant_type: "password", username, password, ...extra });
   const r = await call(`${origin}/connect/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body });
-  if (r.error) return { why: r.error };
+  // Sent, but no answer (a timeout, a reset): the stand may have counted a failure, so it counts as one.
+  if (r.error) return { why: r.error, ...(NOT_SENT.test(r.error) ? {} : { refused: true, unknown: true }) };
   if (r.status === 200 && typeof r.json?.access_token === "string") return { token: r.json.access_token };
   const code = typeof r.json?.error === "string" ? `: ${r.json.error}` : "";
   // Only invalid_grant is the password (or the account) turned down; any other code is a setup problem, not a lockout risk.
@@ -75,14 +79,22 @@ async function signIn(username, password, extra = {}) {
 }
 
 const checks = [];
-const add = (id, ok, detail, refused = false) => {
-  const c = { id, ok, detail, ...(refused ? { refused: true } : {}) };
+const add = (id, ok, detail, refused = false, unknown = false) => {
+  const c = { id, ok, detail, ...(refused ? { refused: true } : {}), ...(unknown ? { unknown: true } : {}) };
   checks.push(c);
   process.stdout.write(`${JSON.stringify({ check: c })}\n`);
 };
 /** One sign-in's outcome into the refusal record: a refusal added, a success cleared; anything else left as it was. */
 const record = (id, user, s) => {
-  if (s.token || s.refused) markSignIn(root, { id, host: pins.host, user, refused: !s.token });
+  if (s.token || s.refused) markSignIn(root, { id, host: pins.host, user, refused: !s.token, unknown: !!s.unknown });
+};
+/** A refusal on record for this account: report it and send nothing (init clears it for `--retry-sign-in <id>`). */
+const onRecord = (id, user) => {
+  const e = refusedFor(root, pins.host, { [id]: user })[0];
+  if (!e) return false;
+  checks.push({ id, ok: false, refused: true, onRecord: true, detail: `${user}: not tried — its last sign-in on ${pins.host} (${e.at}) ${e.outcome === "unknown" ? "got no answer" : "was refused"}` });
+  process.stdout.write(`${JSON.stringify({ check: checks[checks.length - 1] })}\n`);
+  return true;
 };
 const done = () => out({ status: checks.every((c) => c.ok) ? "ok" : "failed", host: pins.host, checks }, checks.every((c) => c.ok) ? EX.OK : EX.FAILED);
 // Whatever happens below, the checks made so far are reported: a sign-in already sent must not read as "did not run".
@@ -90,10 +102,10 @@ process.on("uncaughtException", (e) => { add("error", false, `whoami stopped: ${
 process.on("unhandledRejection", (e) => { add("error", false, `whoami stopped: ${e?.message || e}`); done(); });
 
 // Admin.
-{
+if (!onRecord("admin", adminLogin)) {
   const s = await signIn(adminLogin, process.env.LOADTEST_ADMIN_PASSWORD);
   record("admin", adminLogin, s);
-  if (!s.token) add("admin", false, `admin ${adminLogin} could not sign in on ${pins.host} (${s.why})`, s.refused);
+  if (!s.token) add("admin", false, `admin ${adminLogin} could not sign in on ${pins.host} (${s.why}${s.unknown ? ": no answer, the stand may have counted it" : ""})`, s.refused, s.unknown);
   else {
     const me = await call(`${origin}/api/platform/security/currentuser`, { headers: { authorization: `Bearer ${s.token}`, accept: "application/json" } });
     if (me.status === 200 && me.json?.userName) add("admin", true, `admin ${me.json.userName} signed in on ${pins.host}${me.json.isAdministrator ? " (administrator)" : ""}`);
@@ -106,10 +118,10 @@ process.on("unhandledRejection", (e) => { add("error", false, `whoami stopped: $
   const user = poolUser(model);
   const storeId = model.environment?.storeId;
   if (!user || typeof storeId !== "string" || !storeId) add("pool", false, "model.json names no pool account (groups.*.accounts) or no environment.storeId");
-  else {
+  else if (!onRecord("pool", user)) {
     const s = await signIn(user, process.env.LOADTEST_ACCOUNT_PASSWORD, { storeId });
     record("pool", user, s);
-    if (!s.token) add("pool", false, `pool account ${user} could not sign in on ${pins.host} (${s.why})`, s.refused);
+    if (!s.token) add("pool", false, `pool account ${user} could not sign in on ${pins.host} (${s.why}${s.unknown ? ": no answer, the stand may have counted it" : ""})`, s.refused, s.unknown);
     else {
       const me = await call(`${origin}/graphql`, {
         method: "POST",

@@ -69,7 +69,9 @@ password, created with the ZIP by `/loadtest-data golden`. Jira publishing is se
    `loadtest-stand whoami` (`scripts/tools/stand.mjs`): the passwords stay in it, only the pinned host is called, each
    sign-in is tried once. The tool itself writes a refusal (`invalid_grant`) to `.vc-loadtest/sign-in-refused.json` the
    moment it happens, per host and user name (`scripts/lib/sign-in.mjs`), so neither a timeout nor a re-run sends the
-   same wrong password again: the operator stores the right one, then init runs with `--retry-sign-in`. An untrusted declaration (one an interrupted run wrote) makes it a `trust` step, before any
+   same wrong password again; a sign-in whose answer never came counts the same. The tool checks that record before
+   every sign-in, whoever calls it; the operator stores the right password, then init runs with `--retry-sign-in <id>`
+   (`admin`, `pool`), which lifts that account only. An untrusted declaration (one an interrupted run wrote) makes it a `trust` step, before any
    sign-in. Then: restart Claude Code once.
 
 The three answers are offered from this folder's `project-profile.json` when it holds them (`init.mjs --suggest`), each
@@ -85,7 +87,7 @@ The stand URL is `https://<host>` (a DNS name, no port, no path) or `http://loca
 stand. An existing profile whose access to that code host is a session login (gh-cli / az-login) stops init: change
 it to a PAT with `/project-init` first. A GitHub MCP server the project already declares is kept as it is.
 
-Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login [--run-workflow] [--retry-sign-in]`, or `--suggest` alone), run again after
+Script: `scripts/init.mjs` (`--repo-url --stand-url --admin-login [--run-workflow] [--retry-sign-in admin|pool]`, or `--suggest` alone), run again after
 every operator step. One JSON report: `status` `needs-trust` | `needs-secrets` | `needs-workflow` | `no-harness` |
 `ready` | `incomplete` | `stopped`; `secrets` (name, purpose, stored, and vc-secrets' reason for "unknown");
 `setCommands`; `operatorSteps`; with `ready` / `incomplete` also `pins`, `standName`, `ok`, `problems`, `live` (id, ok true/false/null, detail). Exit 1 = stopped

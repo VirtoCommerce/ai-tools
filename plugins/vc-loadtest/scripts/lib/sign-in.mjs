@@ -3,8 +3,10 @@
 // Five failed sign-ins lock a shared account (the stand's admin, a pool account used by everyone). So a sign-in the
 // stand turned down is written down the moment it happens — by the bridge tool that made it (tools/stand.mjs), not at
 // the end of init, which a timeout may cut short — and nothing signs in with that account again until the operator
-// has stored the right password and asks for one retry (`/loadtest-init --retry-sign-in`). A record holds no secret:
-// the check id, the host, the user name, when.
+// has stored the right password and asks for a retry of that account (`/loadtest-init --retry-sign-in <id>`). A sign-in
+// whose answer never came (a timeout after the request went out) counts the same: the stand may have counted it. The
+// tool checks the record before every sign-in, whoever calls it. A record holds no secret: the check id, the host, the
+// user name, when.
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -46,7 +48,7 @@ export function refusedFor(root, host, users) {
 }
 
 /** Record the outcome of one sign-in: a refusal is added (replacing an older one), a success removes it. */
-export function markSignIn(root, { id, host, user, refused }) {
+export function markSignIn(root, { id, host, user, refused, unknown = false }) {
   const rest = read(root).filter((e) => !(e.id === id && e.host === host && e.user === user));
-  write(root, refused ? [...rest, { id, host, user, at: new Date().toISOString() }] : rest);
+  write(root, refused ? [...rest, { id, host, user, at: new Date().toISOString(), ...(unknown ? { outcome: "unknown" } : {}) }] : rest);
 }

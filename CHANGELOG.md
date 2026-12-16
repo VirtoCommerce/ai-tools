@@ -17,9 +17,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   with the store; the storefront answers. The sign-ins run in the new bridge tool **`loadtest-stand whoami`**
   (`scripts/tools/stand.mjs`): the passwords arrive from vc-secrets and stay there, only the pinned stand host is
   called, and each sign-in is tried once. Each check is printed as soon as it is known, and a refusal (`invalid_grant`)
-  is written to `.vc-loadtest/sign-in-refused.json` by the tool at once, per host and user name: neither a timeout nor
-  a re-run sends the same wrong password again until the operator stores the right one and runs init with
-  `--retry-sign-in` (five failures lock a shared account). No refresh token is asked for.
+  is written to `.vc-loadtest/sign-in-refused.json` by the tool at once, per host and user name; a sign-in whose
+  answer never came counts the same. The tool reads that record before every sign-in, whoever calls it, so neither a
+  timeout nor a re-run nor a direct call sends the same wrong password again until the operator stores the right one
+  and runs init with `--retry-sign-in <admin|pool>`, which lifts that account only (five failures lock a shared
+  account). No refresh token is asked for.
 - The repository-secrets check also reads the organization's secrets, compares names case-blind, skips commented-out
   lines and reads `secrets['X']`; a name found in neither list is "not checked", since it may be an environment secret.
 - **The form offers what the folder already holds**: `init.mjs --suggest` reads the repository URL, stand URL and
@@ -30,7 +32,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **A clone an earlier run left part way** was taken as finished, and init answered `no-harness`. The next run now
   finishes it: with the branch checked out, the tracked files missing from the folder are written back from HEAD
   (literal paths, the index rebuilt first if it is gone, nothing else touched); with HEAD not yet moved, the untracked
-  files that are byte for byte the branch's own are removed and the checkout runs again. A full re-fetch happens only
+  files that are the branch's own (byte for byte, or the leading part of one, as a cut-short write leaves it) are
+  removed and the checkout runs again; a leftover `.git/index.lock` is named. A full re-fetch happens only
   when git reports a file the filtered fetch left out.
 - **A declaration such a run wrote was never trusted**, and init did not ask for `trust`, because it asks only when it
   changes the file. The stand task now runs first; vc-secrets refusing it as untrusted or changed makes it a `trust` step, before any

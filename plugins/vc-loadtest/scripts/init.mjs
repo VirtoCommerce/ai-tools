@@ -33,7 +33,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { SIGN_IN_SECRET, poolUser, refusedFor } from "./lib/sign-in.mjs";
+import { SIGN_IN_SECRET, markSignIn, poolUser } from "./lib/sign-in.mjs";
 
 class Stop extends Error {
   constructor(message, code = 3) {
@@ -250,6 +250,7 @@ function defaultBranch(bridge, repo, shape) {
  */
 function clone(bridge, repo, branch, marker) {
   const tool = repo.host === "azure-repos" ? "git-ado" : "git-gh";
+  if (existsSync(join(root, ".git", "index.lock"))) throw new Stop(`.git/index.lock is left from an interrupted git command in this folder — make sure no git runs here, delete that file, then /loadtest-init again`, 2);
   if (headExists()) return restoreCheckout(bridge, tool, branch);
   if (!existsSync(join(root, ".git"))) git(["init", "-q"]);
   const excl = join(root, ".git", "info", "exclude");
@@ -318,7 +319,15 @@ function clearPartialCheckout(branch) {
   const hashed = spawnSync("git", ["-C", root, "hash-object", "--stdin-paths"], { input: `${entries.map((e) => e.path).join("\n")}\n`, encoding: "utf8" });
   if (hashed.status !== 0) return false;
   const shas = hashed.stdout.trim().split("\n");
-  if (shas.length !== entries.length || entries.some((e, k) => shas[k] !== e.sha)) return false;
+  if (shas.length !== entries.length) return false;
+  // git writes a file in place, so the one a kill cut short is a leading part of its blob: that one is ours too.
+  const cutShort = (e) => {
+    const blob = spawnSync("git", ["-C", root, "cat-file", "blob", e.sha], { maxBuffer: 256 * 1024 * 1024, env: { ...process.env, GIT_NO_LAZY_FETCH: "1" } });
+    if (blob.status !== 0) return false;
+    const have = readFileSync(join(root, e.path));
+    return have.length < blob.stdout.length && blob.stdout.subarray(0, have.length).equals(have);
+  };
+  if (entries.some((e, k) => shas[k] !== e.sha && !cutShort(e))) return false;
   for (const e of entries) unlinkSync(join(root, e.path));
   return true;
 }
@@ -494,7 +503,7 @@ function repoSecrets(bridge, repo, workflow) {
  * only, through the bridge); the stand's admin and a pool account sign in, and the storefront answers (`who`: the
  * loadtest-stand bridge tool's whoami, already run by main — the passwords stay in it, each sign-in tried once).
  */
-function liveChecks(bridge, repo, workflow, who, refusedBefore) {
+function liveChecks(bridge, repo, workflow, who) {
   const live = [];
   try {
     const dir = join(root, "test-results");
@@ -507,12 +516,6 @@ function liveChecks(bridge, repo, workflow, who, refusedBefore) {
     live.push({ id: "folder", ok: false, detail: `this folder cannot write test-results/ (${e.code || e.message})` });
   }
   if (repo.host === "github") live.push(repoSecrets(bridge, repo, workflow));
-  if (refusedBefore.length) {
-    for (const e of refusedBefore) {
-      live.push({ id: e.id, ok: null, secret: SIGN_IN_SECRET[e.id], detail: `not tried again: ${e.user}'s last sign-in on ${e.host} (${e.at}) was refused — store the right ${SIGN_IN_SECRET[e.id]}, then /loadtest-init --retry-sign-in` });
-    }
-    return live;
-  }
   // One JSON line per check, printed as each is known: what arrived before a timeout still counts.
   const seen = new Map();
   for (const line of who.stdout.split("\n")) {
@@ -524,7 +527,11 @@ function liveChecks(bridge, repo, workflow, who, refusedBefore) {
     }
     if (j?.check?.id) seen.set(j.check.id, j.check);
   }
-  for (const c of seen.values()) live.push({ id: c.id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[c.id] } : {}) });
+  for (const c of seen.values()) {
+    // A sign-in skipped because a refusal is on record was not checked: null, with the secret to store and retry.
+    if (c.onRecord) live.push({ id: c.id, ok: null, secret: SIGN_IN_SECRET[c.id], detail: `${c.detail} — store the right ${SIGN_IN_SECRET[c.id]}, then /loadtest-init --retry-sign-in ${c.id}` });
+    else live.push({ id: c.id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[c.id] } : {}), ...(c.unknown ? { unknown: true } : {}) });
+  }
   if (!seen.size || who.code !== 0 && !["admin", "pool", "storefront"].every((id) => seen.has(id))) {
     live.push({ id: "stand", ok: false, detail: `the sign-ins on the stand may have run, but did not all report: ${who.text || `exit ${who.code}`}` });
   }
@@ -533,9 +540,9 @@ function liveChecks(bridge, repo, workflow, who, refusedBefore) {
 
 async function main() {
   if (process.argv.slice(2).join(" ") === "--suggest") return suggest();
-  const argv = process.argv.slice(2);
-  const retrySignIn = argv.includes("--retry-sign-in");
-  const f = parseFlags(argv.filter((a) => a !== "--retry-sign-in"));
+  const f = parseFlags(process.argv.slice(2));
+  const retrySignIn = f["retry-sign-in"] === undefined ? [] : String(f["retry-sign-in"]).split(",").map((x) => x.trim());
+  if (retrySignIn.some((id) => !SIGN_IN_SECRET[id])) throw new Stop(`--retry-sign-in takes ${Object.keys(SIGN_IN_SECRET).join(" or ")} (comma-separated): the account whose password the operator has just stored`);
   for (const k of ["repo-url", "stand-url", "admin-login"]) if (!f[k]) throw new Stop(`--${k} is required`);
   const stand = standOrigin(f["stand-url"]);
   if (!stand) throw new Stop("the stand URL must be https://<host> (a DNS name, no port, no path), or http://localhost:<port> for a local copy of a stand");
@@ -677,15 +684,17 @@ async function main() {
   // 6. The check: the settings, then the live checks (repository secrets, sign-ins on the stand, this folder). The
   // stand task runs first: vc-secrets refuses an untrusted one before it signs in anywhere, and a declaration written
   // by an interrupted run was never trusted even though this run did not change it.
-  // A refusal on record for these accounts on this host: no sign-in until the operator asks for one retry.
-  const refusedBefore = retrySignIn ? [] : refusedFor(root, pins.host, { admin: adminLogin, pool: poolUser(model) });
-  const who = refusedBefore.length ? null : vcRun(bridge, ["loadtest-stand", "whoami", "--json"], 300_000);
+  // A refusal on record makes the tool skip that account (it reads the record itself, whoever calls it); the operator
+  // lifts it for the one account whose password they have just stored.
+  const users = { admin: adminLogin, pool: poolUser(model) };
+  for (const id of retrySignIn) if (users[id]) markSignIn(root, { id, host: pins.host, user: users[id], refused: false });
+  const who = vcRun(bridge, ["loadtest-stand", "whoami", "--json"], 300_000);
   if (who && /is not trusted|changed since you trusted|run "vc-secrets trust"/.test(who.text)) return needs([code, ...passwords], [trustStep], { pins });
   const { ok, problems } = check(bridge, repo, model, workflow);
   const lane = checkLane(declared);
   ok.push(...lane.ok);
   problems.push(...lane.problems);
-  const live = liveChecks(bridge, repo, workflow, who, refusedBefore);
+  const live = liveChecks(bridge, repo, workflow, who);
   // A sign-in not tried again (a refusal is on record) is not a pass either.
   for (const c of live) if (c.ok === false || (c.ok === null && c.secret)) problems.push(c.detail);
   const secrets = [code, ...passwords].map(({ name, purpose, stored }) => ({ name, purpose, stored }));
