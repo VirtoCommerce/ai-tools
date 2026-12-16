@@ -5,6 +5,9 @@ import {
   behind,
   compareCore,
   deploysOnPush,
+  envFromUrl,
+  packagesBehind,
+  pickBuilds,
   pinModule,
   pinTheme,
   pinnedModules,
@@ -109,4 +112,49 @@ test("deploysOnPush reads the push trigger's branch globs", () => {
 test("storefrontUrl finds the storefront host", () => {
   assert.equal(storefrontUrl("a: https://vcst-qa-storefront.govirto.com/ucp/mcp"), "https://vcst-qa-storefront.govirto.com/");
   assert.equal(storefrontUrl("nothing"), null);
+});
+
+test("an environment address names its vc-deploy-dev branch", () => {
+  assert.equal(envFromUrl("https://vcst-qa.govirto.com"), "vcst-qa");
+  assert.equal(envFromUrl("https://vcst-qa-storefront.govirto.com/"), "vcst-qa");
+  assert.equal(envFromUrl("https://vcptcore-qa1-platform.govirto.com"), "vcptcore-qa1");
+  assert.equal(envFromUrl("not a url"), null);
+  assert.equal(envFromUrl(undefined), null);
+});
+
+const tp = (o) => ({ repo: "VirtoCommerce/vc-frontend", state: "OPEN", title: "feat(VCST-1): x", base: "dev", head: "a", createdAt: "2026-12-01", build: { kind: "theme" }, ...o, url: `u/${o.n}` });
+
+test("the top of a stack is deployed, with the task's modules; merged, closed and test-only PRs are not", () => {
+  const { picked, skipped } = pickBuilds([
+    tp({ n: 1, head: "a" }),
+    tp({ n: 2, head: "b", base: "a", createdAt: "2026-12-02" }),
+    tp({ n: 3, head: "c", base: "b", createdAt: "2026-12-03" }),
+    tp({ n: 4, repo: "VirtoCommerce/vc-module-x-cart", build: { kind: "module" } }),
+    tp({ n: 5, repo: "VirtoCommerce/vc-module-x-api", state: "MERGED" }),
+    tp({ n: 6, repo: "VirtoCommerce/vc-test-automation-framework", build: null }),
+    tp({ n: 7, title: "[DO NOT MERGE] GA build", head: "z" }),
+  ]);
+  assert.deepEqual(picked.map((p) => p.url), ["u/3", "u/4"]);
+  assert.match(skipped.find((x) => x.pr === "u/1").why, /stacked under u\/3/);
+  assert.match(skipped.find((x) => x.pr === "u/2").why, /stacked under u\/3/);
+  assert.match(skipped.find((x) => x.pr === "u/5").why, /merged/);
+  assert.match(skipped.find((x) => x.pr === "u/6").why, /nothing to deploy/);
+  assert.match(skipped.find((x) => x.pr === "u/7").why, /not meant to be merged/);
+});
+
+test("of independent parts in one repository the newest is deployed; a part with no build yet still counts", () => {
+  const { picked, skipped } = pickBuilds([tp({ n: 1, head: "a" }), tp({ n: 2, head: "b", createdAt: "2026-12-05", build: null })]);
+  assert.deepEqual(picked.map((p) => p.url), ["u/2"]);
+  assert.match(skipped[0].why, /one build per repository/);
+});
+
+test("the storefront's backend-packages.json falls behind when it pins another build of the task's module", () => {
+  const sf = { Sources: [{ Name: "GithubReleases", Modules: [{ Id: "VirtoCommerce.XCart", Version: "3.1051.0" }, { Id: "VirtoCommerce.Orders", Version: "3.900.0" }] }] };
+  const mod = { id: "VirtoCommerce.XCart", file: "VirtoCommerce.XCart_3.1052.0-pr-162-792c.zip", version: "3.1052.0-pr-162-792c", pr: "u/162" };
+  assert.deepEqual(packagesBehind(sf, [mod]), [{ id: "VirtoCommerce.XCart", pinned: "3.1051.0 (release)", want: mod.file, pr: "u/162" }]);
+  const pinned = { Sources: [{ Name: "AzureBlob", Modules: [{ BlobName: mod.file }] }] };
+  assert.deepEqual(packagesBehind(pinned, [mod]), []);
+  const newer = { Sources: [{ Name: "GithubReleases", Modules: [{ Id: "VirtoCommerce.XCart", Version: "3.1060.0" }] }] };
+  assert.deepEqual(packagesBehind(newer, [mod]), []);
+  assert.deepEqual(packagesBehind(null, [mod]), []);
 });

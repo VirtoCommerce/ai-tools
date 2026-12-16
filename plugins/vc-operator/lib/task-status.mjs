@@ -123,7 +123,8 @@ function assess(p, { t, now, under, name }) {
   return { hint: t.hint.inReview(days) };
 }
 
-export function statusText({ key, jira = null, prs = [], lang = "en", now = Date.now() }) {
+// `deploy` is deploy.mjs plan's answer for the task, when there is one.
+export function statusText({ key, jira = null, prs = [], lang = "en", now = Date.now(), deploy = null }) {
   const t = TEXT[lang] ?? TEXT.en;
   const envs = deployments(prs.filter((p) => p.repo === DEPLOY_REPO), key);
   const work = prs.filter((p) => p.repo !== DEPLOY_REPO).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.number - b.number);
@@ -161,11 +162,14 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
 
   if (live.length) lines.push("");
   for (const p of live) {
-    const facts = [t.checks(p.checks), t.threads(p.threads.total, p.threads.open)];
+    // Only what needs attention: passed checks and resolved comments say nothing.
+    const facts = [];
+    if (p.checks.failed || p.checks.running) facts.push(t.checks(p.checks));
+    if (p.threads.open) facts.push(t.threads(p.threads.total, p.threads.open));
     if (under.get(p)) facts.push(t.liesOn(name(under.get(p))));
     for (const env of p.deployedOn) facts.push(t.onEnv(env));
     lines.push(`${signal(p, now)} **${capital(name(p))} — ${t.status[prStatus(p)]}** · [${repoName(p)} #${p.number}](${p.url}) «${md(short(cleanTitle(p.title)))}»`);
-    lines.push(`   ${facts.join(" · ")}`);
+    if (facts.length) lines.push(`   ${facts.join(" · ")}`);
     lines.push(`   → ${assessed.get(p).hint}`);
   }
 
@@ -179,6 +183,13 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   if (envs.length) lines.push("", `🚀 ${t.envs} ${envs.map((e) => `[${e.env}](${e.url}) — ${t.envState[e.state] ?? e.state}`).join(", ")}`);
 
   const offers = [...assessed.values()].map((a) => a.offer).filter(Boolean);
+  const byUrl = (url) => work.find((p) => p.url === url);
+  const label = (url) => (byUrl(url) ? name(byUrl(url)) : url);
+  for (const f of deploy?.frontendPackagesBehind ?? []) {
+    const fe = (deploy.builds ?? []).find((b) => b.kind === "theme");
+    if (fe) offers.push(t.offer.packages(label(fe.pr), label(f.pr)));
+  }
+  if (deploy?.ready) offers.push(t.offer.deploy(deploy.env, deploy.builds.map((b) => label(b.pr)).join(", ")));
   if (offers.length) lines.push("", `**${t.offersTitle}**`, ...offers.map((o, i) => `${i + 1}. ${o}`));
 
   return { text: lines.join("\n"), turn, offers: offers.length };
@@ -240,6 +251,8 @@ export const TEXT = {
       answer: (p) => `Answer the comments in the ${p}.`,
       update: (p, b) => `Update the ${p} from ${b}.`,
       merge: (p) => `Remind the team that the ${p} can be merged.`,
+      packages: (fe, be) => `Point the ${fe}'s backend-packages.json at the ${be} build, so the storefront is built against the task's module.`,
+      deploy: (env, parts) => `Put it on ${env ?? "a test environment"}: ${parts}. The builds are ready and their checks passed.`,
     },
     message: (repo, n, title, url, d) => `Hi! Could someone review ${repo} #${n} "${title}"? ${url} It has been waiting ${s(d, "day")}. Thanks!`,
     mergedList: "Already merged:",
@@ -292,6 +305,8 @@ export const TEXT = {
       answer: (p) => `Ответить на замечания: ${p}.`,
       update: (p, b) => `Подтянуть ${b}: ${p}.`,
       merge: (p) => `Напомнить команде, что можно вливать: ${p}.`,
+      packages: (fe, be) => `Обновить backend-packages.json в ${fe.replace(/^FE часть/, "FE части")} на сборку из ${be.replace(/^BE часть/, "BE части")}: фронт должен собираться против модуля задачи.`,
+      deploy: (env, parts) => `Выкатить на ${env ?? "тестовую среду"}: ${parts}. Сборки готовы, проверки прошли.`,
     },
     message: (repo, n, title, url, d) => `Привет! Посмотрите, пожалуйста, ${repo} #${n} «${title}»: ${url} — ждёт ревью уже ${ruDays(d)}. Спасибо!`,
     mergedList: "Уже влиты:",

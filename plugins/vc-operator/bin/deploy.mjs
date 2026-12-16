@@ -1,21 +1,31 @@
 #!/usr/bin/env node
 // Prepares and checks putting pull-request builds on a test environment (skills/task/deploy.md).
-//   prepare --env <branch> --key <KEY> --pr <owner/repo#n> ...   [--theme-url <url>] [--release <Id>=<version>] [--align]
+//   plan --key <KEY> [--env <branch>] [--notes <task-notes.md>] [--pr <owner/repo#n> ...]
+//     Read-only: which of the task's pull requests to deploy (the top of each stack, the modules), to which
+//     environment (given, the task notes' last Deploy line, or the backend in use), whether their builds are ready
+//     and already there, and what stands between the storefront build and the environment's modules.
+//   prepare --key <KEY> [--env <branch>] [--notes <file>] [--pr <owner/repo#n> ...] [--theme-url <url>] [--release <Id>=<version>] [--align]
 //     Reads each PR's build, checks the environment branch of VirtoCommerce/vc-deploy-dev, and writes the change
 //     into the plugin's own clone on a new local branch <KEY>-<env>-deployment. Commits, pushes and opens nothing.
 //     --align also brings the environment's modules and platform up to the storefront build's backend-packages.json.
+//     Without --pr it deploys what plan picks.
 //   status --env <branch> --pr <owner/repo#n> ...
 //     Read-only: is each build pinned on the branch, how did the last deploy runs end, does the storefront serve it.
+//   packages --file <storefront worktree>/backend-packages.json --pr <owner/repo#n> ...
+//     Pins each module pull request's build in the storefront's backend-packages.json (edits that file only).
 // Prints JSON. Exit 0 done, 1 nothing to do or a stop the JSON explains, 3 could not read GitHub.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { statePath } from "../lib/state.mjs";
+import { readState, statePath } from "../lib/state.mjs";
 import {
   artifactOf,
   behind,
   compareCore,
   deploysOnPush,
+  envFromUrl,
+  packagesBehind,
+  pickBuilds,
   pinModule,
   pinPlatform,
   pinTheme,
@@ -56,11 +66,58 @@ function args(argv) {
   return o;
 }
 
+const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"]);
+
 function readPr(ref) {
   const m = String(ref).match(/^([\w.-]+\/[\w.-]+)#(\d+)$/);
   if (!m) throw new Error(`not owner/repo#number: ${ref}`);
-  const pr = ghJson("pr", "view", m[2], "-R", m[1], "--json", "body,headRefOid,headRefName,state,url,title");
-  return { ref, repo: m[1], number: Number(m[2]), ...pr, build: artifactOf(pr.body) };
+  const pr = ghJson("pr", "view", m[2], "-R", m[1], "--json", "body,headRefOid,headRefName,baseRefName,state,url,title,createdAt,mergeable,statusCheckRollup");
+  const checks = pr.statusCheckRollup ?? [];
+  return {
+    ref,
+    repo: m[1],
+    number: Number(m[2]),
+    ...pr,
+    head: pr.headRefName,
+    base: pr.baseRefName,
+    failed: checks.filter((c) => FAILED.has(c.conclusion ?? c.state)).length,
+    running: checks.filter((c) => (c.status && c.status !== "COMPLETED") || c.state === "PENDING").length,
+    build: artifactOf(pr.body),
+  };
+}
+
+// Every pull request with the key across VirtoCommerce, but the deployment ones.
+function taskPrs(key) {
+  const mark = new RegExp(`\\b${key}\\b`, "i");
+  const hits = ghJson("search", "prs", key, "--owner", "VirtoCommerce", "--limit", "50", "--json", "repository,number");
+  const refs = [...new Set(hits.map((h) => `${h.repository.nameWithOwner}#${h.number}`))].filter((r) => !r.startsWith(`${REPO}#`));
+  return refs.map(readPr).filter((p) => mark.test(p.title) || mark.test(p.head));
+}
+
+const branchExists = (env) => {
+  try {
+    gh("api", `repos/${REPO}/branches/${encodeURIComponent(env)}`, "--jq", ".name");
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+// The environment: given; else the last one the task deployed to; else the backend the operator works against.
+function resolveEnv(o) {
+  if (o.env) return { env: o.env, from: "given" };
+  const notes = o.notes && existsSync(o.notes) ? readFileSync(o.notes, "utf8") : "";
+  const last = [...notes.matchAll(/^\s*-?\s*Deploy:\s*(\S+)/gim)].map((m) => m[1]).pop();
+  if (last && branchExists(last)) return { env: last, from: "task notes" };
+  const backend = envFromUrl(readState().environments[0]);
+  if (backend && branchExists(backend)) return { env: backend, from: "backend in use" };
+  return { env: null, from: null };
+}
+
+// The task's builds to deploy, picked from its pull requests, or the ones named with --pr.
+function selection(o) {
+  if (o.pr.length) return { picked: o.pr.map(readPr), skipped: [] };
+  return pickBuilds(taskPrs(o.key));
 }
 
 const fileAt = (repo, path, ref) => {
@@ -107,32 +164,16 @@ function freeBranch(dir, name) {
   return candidate;
 }
 
-function prepare(o) {
-  if (!o.env || !o.key || (!o.pr.length && !o.themeUrl && !o.release.length))
-    return out({ ok: false, stop: "usage: prepare --env <branch> --key <KEY> --pr <owner/repo#n> ..." }, 1);
-  try {
-    gh("api", `repos/${REPO}/branches/${encodeURIComponent(o.env)}`, "--jq", ".name");
-  } catch {
-    return out({ ok: false, stop: `${REPO} has no branch ${o.env}: ask which environment, by its branch name` }, 1);
-  }
-  const prs = o.pr.map(readPr);
-  const notBuilt = prs.filter((p) => !p.build).map((p) => ({ pr: p.url, why: "no build link in the PR yet (CI still running, or it failed)" }));
-  const dir = clone(o.env);
-  const branch = freeBranch(dir, `${o.key}-${o.env}-deployment`);
-  run("git", ["checkout", "--quiet", "-f", "-B", branch, `origin/${o.env}`], dir);
-
-  const files = {
-    theme: join(dir, "theme", "artifact.json"),
-    backend: join(dir, "backend", "packages.json"),
-  };
-  const text = { theme: tryRead(files.theme), backend: tryRead(files.backend) };
+// What deploying `prs` onto the environment's files changes. `text` holds the environment's theme/artifact.json and
+// backend/packages.json; it is updated in place.
+function compute(o, prs, text) {
   const changes = [];
   const unsupported = [];
   const deploying = new Map();
   let reformatted = false;
 
   const themes = [...prs.filter((p) => p.build?.kind === "theme").map((p) => ({ url: p.build.url, pr: p })), ...(o.themeUrl ? [{ url: o.themeUrl }] : [])];
-  if (themes.length > 1) return out({ ok: false, stop: "more than one storefront build: deploy one theme at a time" }, 1);
+  if (themes.length > 1) return { stop: "more than one storefront build: deploy one theme at a time" };
   for (const t of themes) {
     if (!text.theme) {
       unsupported.push({ what: t.url, why: `${o.env} keeps no theme/artifact.json: its theme is set another way` });
@@ -145,7 +186,7 @@ function prepare(o) {
   }
 
   const modules = [
-    ...prs.filter((p) => p.build?.kind === "module").map((p) => ({ id: p.build.id, file: p.build.file, version: p.build.version, pr: p })),
+    ...prs.filter((p) => p.build?.kind === "module").map((p) => ({ id: p.build.id, file: p.build.file, version: p.build.version, pr: p.url })),
     ...o.release.map((r) => {
       const [id, version] = r.split("=");
       return { id, version };
@@ -157,22 +198,25 @@ function prepare(o) {
       unsupported.push({ what: m.id, why: `${o.env} keeps no backend/packages.json` });
       continue;
     }
+    deploying.set(m.id, m.version);
     const before = envPins.get(m.id);
     const r = pinModule(text.backend, m.id, m.file ? { file: m.file } : { version: m.version });
     if (r.text === text.backend) continue;
     reformatted ||= r.reformatted;
     text.backend = r.text;
-    deploying.set(m.id, m.version);
     // A build below the environment's version: the PR branch is behind its base, so the environment loses newer work.
     const drop = Boolean(before && compareCore(m.version, before.version) === -1);
-    changes.push({ file: "backend/packages.json", module: m.id, from: before ? `${before.version} (${before.from})` : "not installed", to: m.file ?? `${m.version} (release)`, drop, pr: m.pr?.url ?? null });
+    changes.push({ file: "backend/packages.json", module: m.id, from: before ? `${before.version} (${before.from})` : "not installed", to: m.file ?? `${m.version} (release)`, drop, pr: m.pr ?? null });
   }
   for (const p of prs.filter((x) => x.build === null && /\/vc-platform$/i.test(x.repo)))
     unsupported.push({ what: p.url, why: "a platform build is a container image: ask the team" });
 
-  // What the storefront build expects of the platform; --align brings the environment up to it in the same PR.
+  // What the storefront build expects of the platform. A module this deployment brings that is older than that is
+  // the task's module branch being behind; every other lagging module or platform --align raises in the same PR.
   const needs = themes.length && text.backend ? storefrontNeeds(themes[0]) : null;
-  let lagging = needs ? behind(needs.modules, envPins, deploying) : [];
+  const all = needs ? behind(needs.modules, envPins, deploying) : [];
+  const taskModuleBehind = all.filter((m) => deploying.has(m.id)).map((m) => ({ id: m.id, build: m.have, storefrontNeeds: m.need }));
+  let lagging = all.filter((m) => !deploying.has(m.id));
   const envPlatform = text.backend ? JSON.parse(text.backend).PlatformVersion : null;
   let platformBehind = needs?.platform && compareCore(envPlatform, needs.platform) === -1 ? { need: needs.platform, have: envPlatform } : null;
   if (o.align !== undefined && needs) {
@@ -190,16 +234,84 @@ function prepare(o) {
     platformBehind = null;
   }
 
+  return { changes, unsupported, reformatted, lagging, platformBehind, taskModuleBehind, frontendPackagesBehind: storefrontPackagesBehind(prs), needs, themes };
+}
+
+// The storefront's own backend-packages.json, where it pins another build of a module this task changes.
+function storefrontPackagesBehind(prs) {
+  const theme = prs.find((p) => p.build?.kind === "theme");
+  if (!theme) return [];
+  const modules = prs.filter((p) => p.build?.kind === "module").map((p) => ({ id: p.build.id, file: p.build.file, version: p.build.version, pr: p.url }));
+  if (!modules.length) return [];
+  const manifest = fileAt(theme.repo, "backend-packages.json", theme.headRefOid);
+  return packagesBehind(manifest ? JSON.parse(manifest) : null, modules);
+}
+
+function plan(o) {
+  if (!o.key && !o.pr.length) return out({ ok: false, stop: "usage: plan --key <KEY> [--env <branch>] [--notes <file>] [--pr <owner/repo#n> ...]" }, 1);
+  const { env, from } = resolveEnv(o);
+  const { picked, skipped } = selection(o);
+  const builds = picked.map((p) => ({ pr: p.url, kind: p.build?.kind ?? null, id: p.build?.id, version: p.build?.version ?? null }));
+  const notBuilt = picked.filter((p) => !p.build).map((p) => p.url);
+  const blockers = [
+    ...picked.filter((p) => p.failed).map((p) => ({ pr: p.url, why: `${p.failed} failed checks` })),
+    ...picked.filter((p) => p.running).map((p) => ({ pr: p.url, why: "checks still running" })),
+    ...picked.filter((p) => p.mergeable === "CONFLICTING").map((p) => ({ pr: p.url, why: "conflicts with its base" })),
+  ];
+  const base = { ok: true, env, envFrom: from, builds, skipped, notBuilt, blockers };
+  if (!env)
+    return out({
+      ...base,
+      ready: Boolean(picked.length && !notBuilt.length && !blockers.length),
+      frontendPackagesBehind: storefrontPackagesBehind(picked),
+      stop: "no environment known: ask which one, by its vc-deploy-dev branch",
+    });
+  if (!picked.length) return out({ ...base, ready: false, stop: "nothing to deploy: the task has no open pull request with a build" });
+  const text = { theme: fileAt(REPO, "theme/artifact.json", env), backend: fileAt(REPO, "backend/packages.json", env) };
+  const r = compute({ ...o, env, align: undefined }, picked.filter((p) => p.build), text);
+  if (r.stop) return out({ ...base, ready: false, stop: r.stop }, 1);
+  const alreadyThere = !notBuilt.length && !r.changes.length;
+  out({
+    ...base,
+    storefront: storefrontUrl(fileAt(REPO, "infra/environments.yml", env)),
+    alreadyThere,
+    ready: !alreadyThere && !notBuilt.length && !blockers.length && !r.taskModuleBehind.length && !r.changes.some((c) => c.drop),
+    changes: r.changes,
+    modulesBehind: r.lagging,
+    platformBehind: r.platformBehind,
+    taskModuleBehind: r.taskModuleBehind,
+    frontendPackagesBehind: r.frontendPackagesBehind,
+    unsupported: r.unsupported,
+  });
+}
+
+function prepare(o) {
+  if (!o.key)
+    return out({ ok: false, stop: "usage: prepare --key <KEY> [--env <branch>] [--pr <owner/repo#n> ...]" }, 1);
+  const { env } = resolveEnv(o);
+  if (!env || !branchExists(env)) return out({ ok: false, stop: `no environment ${env ?? ""}: ask which one, by its vc-deploy-dev branch` }, 1);
+  o.env = env;
+  const { picked, skipped } = o.themeUrl || o.release.length ? { picked: o.pr.map(readPr), skipped: [] } : selection(o);
+  const notBuilt = picked.filter((p) => !p.build).map((p) => ({ pr: p.url, why: "no build link in the PR yet (CI still running, or it failed)" }));
+  const dir = clone(env);
+  const branch = freeBranch(dir, `${o.key}-${env}-deployment`);
+  run("git", ["checkout", "--quiet", "-f", "-B", branch, `origin/${env}`], dir);
+
+  const files = { theme: join(dir, "theme", "artifact.json"), backend: join(dir, "backend", "packages.json") };
+  const text = { theme: tryRead(files.theme), backend: tryRead(files.backend) };
+  const r = compute(o, picked.filter((p) => p.build), text);
+  if (r.stop) return out({ ok: false, stop: r.stop }, 1);
+
   const workflows = {};
   for (const [kind, wf] of Object.entries(WORKFLOWS)) {
-    if (!changes.some((c) => c.file.startsWith(kind === "theme" ? "theme/" : "backend/"))) continue;
-    workflows[kind] = deploysOnPush(tryRead(join(dir, ".github", "workflows", wf)), o.env);
+    if (!r.changes.some((c) => c.file.startsWith(kind === "theme" ? "theme/" : "backend/"))) continue;
+    workflows[kind] = deploysOnPush(tryRead(join(dir, ".github", "workflows", wf)), env);
   }
 
-  if (!changes.length)
-    return out({ ok: false, env: o.env, stop: "nothing to change: the environment already has these builds, or none is ready", notBuilt, unsupported }, 1);
-  if (changes.some((c) => c.file === "theme/artifact.json")) writeFileSync(files.theme, text.theme);
-  if (changes.some((c) => c.file === "backend/packages.json")) writeFileSync(files.backend, text.backend);
+  if (!r.changes.length)
+    return out({ ok: false, env, stop: "nothing to change: the environment already has these builds, or none is ready", notBuilt, skipped, unsupported: r.unsupported }, 1);
+  if (r.changes.some((c) => c.file === "theme/artifact.json")) writeFileSync(files.theme, text.theme);
+  if (r.changes.some((c) => c.file === "backend/packages.json")) writeFileSync(files.backend, text.backend);
 
   let canPush = false;
   try {
@@ -209,22 +321,46 @@ function prepare(o) {
   }
   out({
     ok: true,
-    env: o.env,
+    env,
     clone: dir,
     branch,
-    changes,
-    files: [...new Set(changes.map((c) => c.file))],
-    reformatted,
+    deployed: picked.map((p) => p.url),
+    skipped,
+    changes: r.changes,
+    files: [...new Set(r.changes.map((c) => c.file))],
+    reformatted: r.reformatted,
     deploysOnPush: workflows,
     storefront: storefrontUrl(tryRead(join(dir, "infra", "environments.yml"))),
-    modulesBehind: lagging,
-    platformBehind,
-    checkedAgainst: needs ? "the storefront build's backend-packages.json" : null,
+    modulesBehind: r.lagging,
+    platformBehind: r.platformBehind,
+    taskModuleBehind: r.taskModuleBehind,
+    frontendPackagesBehind: r.frontendPackagesBehind,
+    checkedAgainst: r.needs ? "the storefront build's backend-packages.json" : null,
     notBuilt,
-    unsupported,
+    unsupported: r.unsupported,
     canPush,
-    compare: `https://github.com/${REPO}/compare/${encodeURIComponent(o.env)}...${encodeURIComponent(branch)}`,
+    compare: `https://github.com/${REPO}/compare/${encodeURIComponent(env)}...${encodeURIComponent(branch)}`,
   });
+}
+
+// Pins module pull requests' builds in a storefront's backend-packages.json.
+function packages(o) {
+  if (!o.file || !o.pr.length || !existsSync(o.file)) return out({ ok: false, stop: "usage: packages --file <backend-packages.json> --pr <owner/repo#n> ..." }, 1);
+  let text = readFileSync(o.file, "utf8");
+  const changes = [];
+  for (const p of o.pr.map(readPr)) {
+    if (p.build?.kind !== "module") {
+      changes.push({ pr: p.url, skipped: "no module build in the PR" });
+      continue;
+    }
+    const before = pinnedModules(JSON.parse(text)).get(p.build.id);
+    const r = pinModule(text, p.build.id, { file: p.build.file });
+    if (r.text === text) continue;
+    text = r.text;
+    changes.push({ module: p.build.id, from: before?.blob ?? (before ? `${before.version} (release)` : "not listed"), to: p.build.file, pr: p.url });
+  }
+  writeFileSync(o.file, text);
+  out({ ok: true, file: o.file, changes });
 }
 
 function status(o) {
@@ -264,9 +400,11 @@ function status(o) {
 
 const [cmd, ...rest] = process.argv.slice(2);
 try {
-  if (cmd === "prepare") prepare(args(rest));
+  if (cmd === "plan") plan(args(rest));
+  else if (cmd === "prepare") prepare(args(rest));
+  else if (cmd === "packages") packages(args(rest));
   else if (cmd === "status") status(args(rest));
-  else out({ ok: false, stop: "commands: prepare, status" }, 1);
+  else out({ ok: false, stop: "commands: plan, prepare, status, packages" }, 1);
 } catch (err) {
   out({ ok: false, stop: String(err.stderr || err.message).trim().split("\n").slice(-3).join(" ") }, 3);
 }

@@ -142,3 +142,62 @@ export function storefrontUrl(environmentsYml) {
   const host = String(environmentsYml ?? "").match(/https:\/\/([a-z0-9-]+-storefront\.[a-z0-9.-]+)/i)?.[1];
   return host ? `https://${host}/` : null;
 }
+
+// The vc-deploy-dev branch an environment address belongs to: its first host label without -storefront/-platform.
+export function envFromUrl(url) {
+  try {
+    return new URL(url).hostname.split(".")[0].replace(/-(storefront|platform|admin)$/i, "") || null;
+  } catch {
+    return null;
+  }
+}
+
+const doNotMerge = (p) => /do not merge|don't merge|\bdnm\b/i.test(p.title ?? "");
+
+// Which of a task's pull requests to deploy. In a stack the top one carries everything below it; one storefront
+// build and one build per module at a time, so of several independent tops in one repository the newest wins.
+// Merged PRs reach an environment with their release; builds not meant to be merged and repositories without a
+// deployable build are left out. `prs` carry repo, url, state, title, head, base, createdAt and build (artifactOf).
+export function pickBuilds(prs) {
+  const picked = [];
+  const skipped = [];
+  const open = prs.filter((p) => p.state === "OPEN");
+  for (const p of prs.filter((x) => x.state !== "OPEN")) skipped.push({ pr: p.url, why: p.state === "MERGED" ? "merged: reaches the environment with its release" : "closed" });
+  const candidates = [];
+  for (const p of open) {
+    if (doNotMerge(p)) skipped.push({ pr: p.url, why: "a build for checking, not meant to be merged" });
+    else candidates.push(p);
+  }
+  const byRepo = new Map();
+  for (const p of candidates) byRepo.set(p.repo, [...(byRepo.get(p.repo) ?? []), p]);
+  for (const ps of byRepo.values()) {
+    const above = (p) => ps.find((q) => q !== p && q.base === p.head);
+    for (const p of ps) {
+      const top = above(p);
+      if (top) {
+        let t = top;
+        while (above(t)) t = above(t);
+        skipped.push({ pr: p.url, why: `stacked under ${t.url}, which carries it` });
+      }
+    }
+    const [first, ...rest] = ps.filter((p) => !above(p)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    if (!first) continue;
+    if (!first.build && !/\/vc-(frontend|theme|module-|platform)/i.test(first.repo)) {
+      skipped.push({ pr: first.url, why: "nothing to deploy from this repository" });
+      continue;
+    }
+    picked.push(first);
+    for (const p of rest) skipped.push({ pr: p.url, why: `another independent part in ${p.repo}: one build per repository at a time, ${first.url} is newer` });
+  }
+  return { picked, skipped };
+}
+
+// Modules this deployment brings that the storefront's own backend-packages.json pins at another build: the
+// storefront should be built against the task's module, so its backend-packages.json takes that build.
+export function packagesBehind(storefrontManifest, modules) {
+  if (!storefrontManifest) return [];
+  const pins = pinnedModules(storefrontManifest);
+  return modules
+    .filter((m) => m.file && pins.has(m.id) && pins.get(m.id).blob !== m.file && compareCore(pins.get(m.id).version, m.version) !== 1)
+    .map((m) => ({ id: m.id, pinned: pins.get(m.id).blob ?? `${pins.get(m.id).version} (release)`, want: m.file, pr: m.pr }));
+}

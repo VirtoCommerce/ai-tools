@@ -69,6 +69,21 @@ function markDeployed(prs, notes) {
   }
 }
 
+// Whether the task can go on a test environment now, and what stands in the way (deploy.mjs plan).
+function deployPlan(key, notes) {
+  const deploy = join(dirname(fileURLToPath(import.meta.url)), "deploy.mjs");
+  try {
+    const res = JSON.parse(execFileSync(process.execPath, [deploy, "plan", "--key", key, ...(notes ? ["--notes", notes] : [])], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+    return res.ok ? res : null;
+  } catch (e) {
+    try {
+      return JSON.parse(e.stdout);
+    } catch {
+      return null;
+    }
+  }
+}
+
 function main() {
   const o = args(process.argv.slice(2));
   const key = String(o.key ?? "").trim().toUpperCase();
@@ -77,7 +92,7 @@ function main() {
   const notes = o.notes && existsSync(o.notes) ? readFileSync(o.notes, "utf8") : "";
   const prs = findPrs(key);
   markDeployed(prs, notes);
-  const { text, turn, offers } = statusText({ key, jira, prs, lang: o.lang === "ru" ? "ru" : "en" });
+  const { text, turn, offers } = statusText({ key, jira, prs, lang: o.lang === "ru" ? "ru" : "en", deploy: deployPlan(key, o.notes) });
   out({ ok: true, text, prs: prs.map((p) => `${p.repo}#${p.number}`), turn, offers });
 }
 

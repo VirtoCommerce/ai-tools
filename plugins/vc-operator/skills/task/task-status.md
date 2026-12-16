@@ -20,13 +20,14 @@ in the chat. One task: the one they name, else the current one.
    - **Ask the team for a review, remind that a part can be merged:** you cannot send messages. Give the message from
      the text (or one line for a reminder) and say where it goes: the team's chat or the pull request's comments. A
      comment on the pull request only on the operator's yes to that exact text.
+   - **Put it on a test environment, point the storefront's backend packages at the task's module:** [deploy.md](deploy.md).
    - Merging is never yours: the team merges.
 
 The text finds every pull request with the key across VirtoCommerce. A part is named by what it changes: the FE
 part (vc-frontend), the BE part with its module (x-cart, x-api, platform), tests, numbered when one repository
 has several. The first line after the title says whose move it is. Then one block per open pull request: a lamp
 (🔴 something is broken, 🟡 waiting for someone, 🟢 fine, ⚪ a draft, checks still running, or a build not meant to be
-merged), the status and the link; the checks and the review comments as numbers (open and total, never their
-text) and what it is stacked on; and `→` what it needs in plain words. Merged parts fold into one line, the test
+merged), the status and the link; only what needs attention under it (failed or running checks, open comments as
+numbers, never their text; what it is stacked on); and `→` what it needs in plain words. Merged parts fold into one line, the test
 environments follow, and the suggestions close it: a review waiting two days or more comes with a ready message for
-the team.
+the team, and a deployment when the builds are ready ([deploy.md](deploy.md), "When").

@@ -63,6 +63,7 @@ test("parts are named by what they change: FE, BE with the module, tests", () =>
   assert.match(text, /\*\*FE часть 1 — на ревью\*\*/);
   assert.match(text, /\*\*FE часть 2 — на ревью\*\*/);
   assert.match(text, /стоит на: FE часть 1/);
+  assert.doesNotMatch(text, /проверки прошли|замечаний нет/);
 });
 
 test("the first line after the title names the most urgent move", () => {
@@ -94,6 +95,9 @@ test("a review waiting for days becomes a suggestion with a message for the team
   assert.match(text, /\*\*Предлагаю:\*\*\n1\. Попросить команду посмотреть: FE часть \(ждёт 3 дня\)\. Сообщение, которое можно отправить:/);
   assert.match(text, /   > Привет! Посмотрите, пожалуйста, vc-frontend #2780 «new configurator»: https:\/\/github\.com\/VirtoCommerce\/vc-frontend\/pull\/2780 — ждёт ревью уже 3 дня\. Спасибо!/);
   assert.equal(status([pr({})]).offers, 0);
+  const quiet = status([pr({ threads: { total: 4, open: 0 } })], "ru").text;
+  assert.doesNotMatch(quiet, /замечани|проверки прошли/);
+  assert.match(status([pr({ threads: { total: 4, open: 1 }, checks: { total: 9, failed: 0, running: 3 } })], "ru").text, /   проверки идут \(готово 6 из 9\) · 4 замечания, открыто 1/);
 });
 
 test("Russian plurals agree with the number", () => {
@@ -148,4 +152,19 @@ test("titles lose the conventional prefix and the key, and cannot break the mark
   assert.equal(cleanTitle("[VCST-12] reorder button"), "reorder button");
   const { text } = status([pr({ title: "fix: a [link](http://evil) *bold*" })]);
   assert.match(text, /«a \\\[link\\\]\(http:\/\/evil\) \\\*bold\\\*»/);
+});
+
+test("a deploy plan that is ready becomes a suggestion, and so does a storefront pinned to an older module build", () => {
+  const fe = pr({ number: 2780, url: "https://fe/2780" });
+  const be = pr({ number: 162, repo: "VirtoCommerce/vc-module-x-cart", url: "https://be/162", review: "APPROVED" });
+  const deploy = {
+    env: "vcst-qa",
+    ready: true,
+    builds: [{ pr: "https://be/162", kind: "module" }, { pr: "https://fe/2780", kind: "theme" }],
+    frontendPackagesBehind: [{ id: "VirtoCommerce.XCart", pr: "https://be/162" }],
+  };
+  const { text } = status([fe, be], "ru", { deploy });
+  assert.match(text, /Обновить backend-packages\.json в FE части на сборку из BE части \(x-cart\): фронт должен собираться против модуля задачи\./);
+  assert.match(text, /Выкатить на vcst-qa: BE часть \(x-cart\), FE часть\. Сборки готовы, проверки прошли\./);
+  assert.doesNotMatch(status([fe, be], "ru", { deploy: { ...deploy, ready: false, frontendPackagesBehind: [] } }).text, /Выкатить/);
 });
