@@ -8,6 +8,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## /loadtest-init proves the setup with real sign-ins — `vc-loadtest` `0.4.3` — 2026-12-16
+
+### Added
+
+- **Live checks at the end of `/loadtest-init`**, shown as a table: this folder writes `test-results/`; the repository
+  holds every secret the run workflow reads (names only); the stand's admin signs in; the first pool account signs in
+  with the store; the storefront answers. The sign-ins run in the new bridge tool **`loadtest-stand whoami`**
+  (`scripts/tools/stand.mjs`): the passwords arrive from vc-secrets and stay there, only the pinned stand host is
+  called, and each sign-in is tried once. A refused one is kept in `.vc-loadtest/sign-in-refused.json`: re-runs do not
+  sign in again until the operator stores the right password and runs init once with `--retry-sign-in` (five failures
+  lock a shared account). No refresh token is asked for.
+- The repository-secrets check also reads the organization's secrets, compares names case-blind, skips commented-out
+  lines and reads `secrets['X']`; a name found in neither list is "not checked", since it may be an environment secret.
+- **The form offers what the folder already holds**: `init.mjs --suggest` reads the repository URL, stand URL and
+  admin login from `project-profile.json`; each becomes an option next to «Other».
+
+### Fixed
+
+- **A clone an earlier run left part way** (the branch checked out, the harness files not yet written) was taken as
+  finished, and init answered `no-harness`. The next run now writes the missing tracked files back.
+- **A declaration such a run wrote was never trusted**, and init did not ask for `trust`, because it asks only when it
+  changes the file. The stand task now runs first; vc-secrets refusing it as untrusted or changed makes it a `trust` step, before any
+  sign-in.
+- vc-secrets' note on which install it uses no longer hides the real error in init's messages.
+- A loopback stand is `http://localhost:<port>` only: the pin carries no scheme, and the stand tool calls loopback over
+  http, so an `https://localhost` answer is refused up front instead of failing as a wrong password.
+
 ## /loadtest-init clones the harness without its big history files — `vc-loadtest` `0.4.2` — 2026-12-16
 
 ### Fixed

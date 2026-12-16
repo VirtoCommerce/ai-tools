@@ -73,7 +73,7 @@ export function standOrigin(raw) {
   }
   if (u.username || u.password || u.search || u.hash || !["", "/"].includes(u.pathname)) return null;
   const host = u.hostname.toLowerCase();
-  if (host === "localhost" || host === "127.0.0.1") return u.port && /^https?:$/.test(u.protocol) ? u.origin : null;
+  if (host === "localhost" || host === "127.0.0.1") return u.port && u.protocol === "http:" ? u.origin : null;
   if (u.protocol !== "https:" || u.port) return null;
   if (/^\d+(\.\d+){3}$/.test(host) || host.startsWith("[")) return null;
   return /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,63}|xn--[a-z0-9-]{1,59})$/.test(host) ? u.origin : null;
@@ -194,7 +194,9 @@ function vcInit(vcInitRoot, name, args) {
 /** A bridge tool in the project folder (the token stays in the bridge): exit code and output. */
 function vcRun(bridge, args, timeout = 120_000) {
   const r = spawnSync(process.execPath, [bridge, ...args], { cwd: root, encoding: "utf8", timeout });
-  return { code: r.status ?? 1, stdout: r.stdout || "", text: (r.stderr || r.stdout || "").trim().split("\n").pop() || (r.error ? r.error.message : "") };
+  // vc-secrets' note on which install it uses is not the answer: the last other line is, stderr's first.
+  const last = (t) => String(t || "").trim().split("\n").filter((l) => l.trim() && !/^vc-secrets: this directory belongs to none of/.test(l)).pop();
+  return { code: r.status ?? 1, stdout: r.stdout || "", text: last(r.stderr) || last(r.stdout) || (r.error ? r.error.message : "") };
 }
 
 /** git in the folder, without a token (local operations only). */
@@ -247,6 +249,7 @@ function defaultBranch(bridge, repo, shape) {
  */
 function clone(bridge, repo, branch, marker) {
   const tool = repo.host === "azure-repos" ? "git-ado" : "git-gh";
+  if (headExists()) return restoreCheckout(bridge, tool, branch);
   if (!existsSync(join(root, ".git"))) git(["init", "-q"]);
   const excl = join(root, ".git", "info", "exclude");
   const exclText = existsSync(excl) ? readFileSync(excl, "utf8") : "";
@@ -336,8 +339,47 @@ function checkLane(declared) {
 }
 
 /** A `.git` with no commit checked out yet: a clone that stopped after `git init` (a failed fetch). */
-function unfinishedClone() {
-  return spawnSync("git", ["-C", root, "rev-parse", "--verify", "-q", "HEAD"], { encoding: "utf8" }).status !== 0;
+function unfinishedClone(repoUrl) {
+  if (!headExists()) return true;
+  // The branch was checked out, but the checkout stopped part way (an interrupted run): the harness's own files are
+  // tracked at HEAD and missing from the folder. Only in a clone of the harness's own repository.
+  const origin = spawnSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" });
+  const norm = (u) => u.trim().replace(/\.git$/, "").toLowerCase();
+  if (origin.status !== 0 || norm(origin.stdout) !== norm(repoUrl)) return false;
+  return !existsSync(join(root, MODEL)) && spawnSync("git", ["-C", root, "cat-file", "-e", `HEAD:${MODEL.replace(/\\/g, "/")}`], { encoding: "utf8" }).status === 0;
+}
+
+function headExists() {
+  return spawnSync("git", ["-C", root, "rev-parse", "--verify", "-q", "HEAD"], { encoding: "utf8" }).status === 0;
+}
+
+/** The files tracked at HEAD that are missing from the folder (read from HEAD, not the index, which may be gone). */
+function missingFiles() {
+  const r = spawnSync("git", ["-C", root, "ls-tree", "-r", "-z", "--name-only", "HEAD"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  return r.status === 0 ? r.stdout.split("\0").filter((f) => f && !existsSync(join(root, f))) : [];
+}
+
+/**
+ * Finish a checkout an earlier run left part way: write back, from HEAD, the tracked files missing from the folder —
+ * only those, as literal paths on stdin (no length limit, no pathspec magic), so no file the operator changed is
+ * touched. A file the filtered fetch left out cannot be fetched by plain git (no token): then, and only then,
+ * everything is fetched through the bridge, as in clone().
+ */
+function restoreCheckout(bridge, tool, branch) {
+  if (existsSync(join(root, ".git", "index.lock"))) throw new Stop(`.git/index.lock is left from an interrupted git command in this folder — make sure no git runs here, delete that file, then /loadtest-init again`, 2);
+  const files = missingFiles();
+  if (!files.length) return branch;
+  const put = () => spawnSync("git", ["-C", root, "restore", "--source=HEAD", "--staged", "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"],
+    { input: `${files.join("\0")}\0`, encoding: "utf8", env: { ...process.env, GIT_LITERAL_PATHSPECS: "1", GIT_NO_LAZY_FETCH: "1", GIT_TERMINAL_PROMPT: "0" } });
+  let r = put();
+  if (r.status === 0) return branch;
+  if (!/promisor|lazy fetching|unable to read|missing (blob|object)|could not fetch/i.test(r.stderr || "")) throw new Stop(`writing back the harness files missing from this folder failed: ${(r.stderr || "").trim().split("\n").pop()}`, 2);
+  spawnSync("git", ["-C", root, "config", "--unset", "remote.origin.partialclonefilter"], { encoding: "utf8" });
+  const full = vcRun(bridge, [tool, "-C", root, "fetch", "--refetch", "origin", `+refs/heads/${branch}:refs/remotes/origin/${branch}`], 1_800_000);
+  if (full.code !== 0) throw new Stop(`fetch of ${branch} failed: ${full.text}`, 2);
+  r = put();
+  if (r.status !== 0) throw new Stop(`the harness files missing from this folder could not be written back from git (${(r.stderr || "").trim().split("\n").pop()}) — move the folder away and run /loadtest-init in an empty one`, 2);
+  return branch;
 }
 
 /** The secrets init needs, with whether each is stored — `has`, never the value. */
@@ -367,8 +409,112 @@ function check(bridge, repo, model, workflow) {
   return { ok, problems };
 }
 
+/**
+ * `--suggest`: the answers this folder already holds (project-profile.json's loadtest block), for the form to offer as
+ * options. Only the three non-secret values; null for each one missing.
+ */
+function suggest() {
+  let lt = null;
+  try {
+    lt = JSON.parse(readFileSync(join(root, "project-profile.json"), "utf8")).loadtest || null;
+  } catch {
+    lt = null;
+  }
+  const str = (v) => (typeof v === "string" && v ? v : null);
+  emit({ status: "suggest", repoUrl: str(lt?.repo?.url), standUrl: str(lt?.stand?.url), adminLogin: str(lt?.stand?.adminLogin) });
+}
+
+/** The stored password each sign-in of `loadtest-stand whoami` uses. */
+const SIGN_IN_SECRET = Object.freeze({ admin: "loadtest-admin-password", pool: "loadtest-account-password" });
+/** A refused sign-in, kept so that a re-run of init does not send the same wrong password again (five lock an account). */
+const REFUSED = join(".vc-loadtest", "sign-in-refused.json");
+
+function readRefused() {
+  try {
+    const r = JSON.parse(readFileSync(join(root, REFUSED), "utf8"));
+    return Array.isArray(r.ids) && r.ids.length ? { ids: r.ids.filter((id) => SIGN_IN_SECRET[id]), at: String(r.at || "") } : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeRefused(ids) {
+  const file = join(root, REFUSED);
+  if (!ids.length) {
+    if (existsSync(file)) unlinkSync(file);
+    return;
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ ids, at: new Date().toISOString() })}\n`);
+}
+
+/**
+ * The secrets the run workflow reads (`secrets.X` and `secrets['X']`, comment lines skipped), against the repository's
+ * and the organization's secrets (names only, through the bridge; GitHub keeps names upper-case). A name in neither is
+ * `null`, not a failure: it may be an environment secret, which this check does not list.
+ */
+function repoSecrets(bridge, repo, workflow) {
+  const wf = join(root, ".github", "workflows", workflow);
+  const text = (existsSync(wf) ? readFileSync(wf, "utf8") : "").split(/\r?\n/).filter((l) => !/^\s*#/.test(l)).join("\n");
+  const names = [...new Set([...text.matchAll(/secrets(?:\.([A-Za-z0-9_]+)|\[\s*['"]([A-Za-z0-9_]+)['"]\s*\])/g)].map((m) => (m[1] || m[2]).toUpperCase()))]
+    .filter((n) => n !== "GITHUB_TOKEN").sort();
+  if (!names.length) return { id: "repo-secrets", ok: true, detail: `${workflow} reads no secret` };
+  const listed = (path) => {
+    const r = vcRun(bridge, ["gh", "api", path, "--paginate", "--jq", ".secrets[].name"]);
+    return r.code === 0 ? new Set(r.stdout.split("\n").map((x) => x.trim().toUpperCase()).filter(Boolean)) : { error: r.text };
+  };
+  const own = listed(`repos/${repo.name}/actions/secrets`);
+  if (own.error) return { id: "repo-secrets", ok: null, detail: `the repository secrets were not checked: the token cannot list them (${own.error})` };
+  const org = listed(`repos/${repo.name}/actions/organization-secrets`);
+  const lack = names.filter((n) => !own.has(n) && !(org instanceof Set && org.has(n)));
+  return lack.length
+    ? { id: "repo-secrets", ok: null, detail: `${workflow} reads ${lack.join(", ")}, not found among the repository${org instanceof Set ? " or organization" : ""} secrets — add ${lack.length > 1 ? "them" : "it"} in the repository settings, unless an environment holds ${lack.length > 1 ? "them" : "it"}` }
+    : { id: "repo-secrets", ok: true, detail: `the repository holds every secret ${workflow} reads (${names.join(", ")})` };
+}
+
+/**
+ * The live checks of a ready setup, each { id, ok: true | false | null, detail } (null = could not be checked, not a
+ * problem): this folder can write its run folders; the repository holds every secret the run workflow reads (names
+ * only, through the bridge); the stand's admin and a pool account sign in, and the storefront answers (`who`: the
+ * loadtest-stand bridge tool's whoami, already run by main — the passwords stay in it, each sign-in tried once).
+ */
+function liveChecks(bridge, repo, workflow, who, refusedBefore) {
+  const live = [];
+  try {
+    const dir = join(root, "test-results");
+    mkdirSync(dir, { recursive: true });
+    const probe = join(dir, `.write-check-${process.pid}`);
+    writeFileSync(probe, "");
+    unlinkSync(probe);
+    live.push({ id: "folder", ok: true, detail: "this folder can write its run folders (test-results/)" });
+  } catch (e) {
+    live.push({ id: "folder", ok: false, detail: `this folder cannot write test-results/ (${e.code || e.message})` });
+  }
+  if (repo.host === "github") live.push(repoSecrets(bridge, repo, workflow));
+  if (refusedBefore) {
+    for (const id of refusedBefore.ids) {
+      live.push({ id, ok: null, secret: SIGN_IN_SECRET[id], detail: `not tried again: the last sign-in (${refusedBefore.at}) was refused — store the right ${SIGN_IN_SECRET[id]}, then /loadtest-init --retry-sign-in` });
+    }
+    return live;
+  }
+  let w = null;
+  try {
+    w = JSON.parse(who.stdout.trim().split("\n").pop());
+  } catch {
+    w = null;
+  }
+  if (Array.isArray(w?.checks)) {
+    for (const c of w.checks) live.push({ id: c.id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[c.id] } : {}) });
+    writeRefused(w.checks.filter((c) => c.refused).map((c) => c.id));
+  } else live.push({ id: "stand", ok: false, detail: `the sign-ins on the stand may have run, but gave no report: ${w?.error || who.text || `exit ${who.code}`}` });
+  return live;
+}
+
 async function main() {
-  const f = parseFlags(process.argv.slice(2));
+  if (process.argv.slice(2).join(" ") === "--suggest") return suggest();
+  const argv = process.argv.slice(2);
+  const retrySignIn = argv.includes("--retry-sign-in");
+  const f = parseFlags(argv.filter((a) => a !== "--retry-sign-in"));
   for (const k of ["repo-url", "stand-url", "admin-login"]) if (!f[k]) throw new Stop(`--${k} is required`);
   const stand = standOrigin(f["stand-url"]);
   if (!stand) throw new Stop("the stand URL must be https://<host> (a DNS name, no port, no path), or http://localhost:<port> for a local copy of a stand");
@@ -465,10 +611,10 @@ async function main() {
   if (existsSync(join(root, ".git"))) {
     const origin = spawnSync("git", ["-C", root, "remote", "get-url", "origin"], { encoding: "utf8" }).stdout.trim();
     // No origin AND no commit is a clone stopped right after `git init`; anything else is someone else's checkout.
-    const ours = origin ? origin.replace(/\.git$/, "").toLowerCase() === repo.url.replace(/\.git$/, "").toLowerCase() : unfinishedClone();
+    const ours = origin ? origin.replace(/\.git$/, "").toLowerCase() === repo.url.replace(/\.git$/, "").toLowerCase() : !headExists();
     if (!ours) throw new Stop(`this folder is already a git checkout of ${origin || "a local repository with no remote"}, not ${repo.url} — run /loadtest-init in an empty folder`, 2);
   }
-  if (!existsSync(join(root, ".git")) || unfinishedClone()) clone(bridge, repo, branch, marker);
+  if (!existsSync(join(root, ".git")) || unfinishedClone(repo.url)) clone(bridge, repo, branch, marker);
   if (!existsSync(join(root, MODEL))) return report("no-harness", { secrets: [code], message: `the repository holds no harness yet (no ${MODEL.replace(/\\/g, "/")}). Generating a harness for a client is a separate part, not built yet` }, 1);
   if (repo.host !== "github") return report("stopped", { secrets: [code], error: "Azure Repos: the harness is cloned, but running the load on Azure Pipelines is not built yet" }, 1);
 
@@ -507,11 +653,19 @@ async function main() {
   const missing = passwords.filter((s) => s.stored !== true);
   if (missing.length) return needs([code, ...passwords], missing.map((s) => setCommand(s.name)));
 
-  // 6. The check.
+  // 6. The check: the settings, then the live checks (repository secrets, sign-ins on the stand, this folder). The
+  // stand task runs first: vc-secrets refuses an untrusted one before it signs in anywhere, and a declaration written
+  // by an interrupted run was never trusted even though this run did not change it.
+  const refusedBefore = retrySignIn ? null : readRefused();
+  const who = refusedBefore ? null : vcRun(bridge, ["loadtest-stand", "whoami", "--json"], 300_000);
+  if (who && /is not trusted|changed since you trusted|run "vc-secrets trust"/.test(who.text)) return needs([code, ...passwords], [trustStep], { pins });
   const { ok, problems } = check(bridge, repo, model, workflow);
   const lane = checkLane(declared);
   ok.push(...lane.ok);
   problems.push(...lane.problems);
+  const live = liveChecks(bridge, repo, workflow, who, refusedBefore);
+  // A sign-in not tried again (a refusal is on record) is not a pass either.
+  for (const c of live) if (c.ok === false || (c.ok === null && c.secret)) problems.push(c.detail);
   const secrets = [code, ...passwords].map(({ name, purpose, stored }) => ({ name, purpose, stored }));
   return report(problems.length ? "incomplete" : "ready", {
     secrets,
@@ -521,6 +675,7 @@ async function main() {
     operatorSteps: [],
     ok,
     problems,
+    live,
     restart: "restart Claude Code once, so its sessions see the bridge and the declarations",
   });
 }

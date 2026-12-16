@@ -1,0 +1,125 @@
+#!/usr/bin/env node
+// scripts/tools/stand.mjs — the `loadtest-stand` bridge tool.
+//
+//   node "$VC_RUN" loadtest-stand whoami [--json]
+//
+// Signs in on the PINNED stand host only (VC_LOADTEST_PINS.host, written by /loadtest-init into the trusted vc-secrets
+// task), each sign-in tried ONCE — a refused password is reported, never retried (five failures lock a shared account):
+//   - admin: the profile's admin login with LOADTEST_ADMIN_PASSWORD → /connect/token, then the current user;
+//   - pool: the first account of model.json's first group with LOADTEST_ACCOUNT_PASSWORD → /connect/token with the
+//     store, then `me` over GraphQL — the sign-in the storefront and k6 make;
+//   - storefront: model.json's storefront URL answers a GET (no credential is sent there: its host is not pinned).
+// The passwords arrive from vc-secrets through the bridge; nothing here prints them, a token or a response body.
+// The other verbs the bridge knows (check, cleanup, restore, …) belong to stage 3 and are not built yet.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
+
+const MODEL = join("K6_Platform", "load-tests", "model.json");
+const TIMEOUT = 30_000;
+
+const pins = requirePins("loadtest-stand");
+const { verb } = parseArgs(process.argv.slice(2), ["--json"]);
+if (verb !== "whoami") fail(`loadtest-stand ${verb}: not built yet — this vc-loadtest has only whoami`, EX.REFUSED);
+if (!pins.host) fail("the trusted task lacks the stand host pin — run /loadtest-init again, then vc-secrets trust", EX.SETUP);
+
+const root = process.cwd();
+const readJson = (p) => {
+  try {
+    return JSON.parse(readFileSync(join(root, p), "utf8"));
+  } catch {
+    return null;
+  }
+};
+const profile = readJson("project-profile.json");
+const model = existsSync(join(root, MODEL)) ? readJson(MODEL) : null;
+const adminLogin = profile?.loadtest?.stand?.adminLogin;
+if (!adminLogin) fail("project-profile.json has no loadtest.stand.adminLogin — run /loadtest-init", EX.SETUP);
+if (!model) fail(`${MODEL} is missing or not valid JSON`, EX.SETUP);
+
+const origin = /^(localhost|127\.0\.0\.1):\d+$/.test(pins.host) ? `http://${pins.host}` : `https://${pins.host}`;
+
+/** fetch with a timeout; { status, json } or { error }. The body is parsed, never returned whole. */
+async function call(url, init = {}) {
+  try {
+    const r = await fetch(url, { ...init, redirect: init.redirect || "manual", signal: AbortSignal.timeout(TIMEOUT) });
+    let json = null;
+    try {
+      json = await r.json();
+    } catch {
+      json = null;
+    }
+    return { status: r.status, json };
+  } catch (e) {
+    return { error: e?.cause?.code || e?.name || "network error" };
+  }
+}
+
+/**
+ * One password sign-in on the pinned host: { token } or { why, refused } — `why` the status and the server's error code
+ * only; `refused` when the server turned the credentials down (400/401), which the caller must not try again.
+ */
+async function signIn(username, password, extra = {}) {
+  if (!password) return { why: "the password did not arrive from vc-secrets" };
+  // No offline_access: a check needs no refresh token, and the stand would store one per run.
+  const body = new URLSearchParams({ grant_type: "password", username, password, ...extra });
+  const r = await call(`${origin}/connect/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body });
+  if (r.error) return { why: r.error };
+  if (r.status === 200 && typeof r.json?.access_token === "string") return { token: r.json.access_token };
+  const code = typeof r.json?.error === "string" ? `: ${r.json.error}` : "";
+  return { why: `HTTP ${r.status}${code}`, refused: r.status === 400 || r.status === 401 };
+}
+
+const checks = [];
+const add = (id, ok, detail, refused = false) => checks.push({ id, ok, detail, ...(refused ? { refused: true } : {}) });
+const done = () => out({ status: checks.every((c) => c.ok) ? "ok" : "failed", host: pins.host, checks }, checks.every((c) => c.ok) ? EX.OK : EX.FAILED);
+// Whatever happens below, the checks made so far are reported: a sign-in already sent must not read as "did not run".
+process.on("uncaughtException", (e) => { add("error", false, `whoami stopped: ${e?.message || e}`); done(); });
+process.on("unhandledRejection", (e) => { add("error", false, `whoami stopped: ${e?.message || e}`); done(); });
+
+// Admin.
+{
+  const s = await signIn(adminLogin, process.env.LOADTEST_ADMIN_PASSWORD);
+  if (!s.token) add("admin", false, `admin ${adminLogin} could not sign in on ${pins.host} (${s.why})`, s.refused);
+  else {
+    const me = await call(`${origin}/api/platform/security/currentuser`, { headers: { authorization: `Bearer ${s.token}`, accept: "application/json" } });
+    if (me.status === 200 && me.json?.userName) add("admin", true, `admin ${me.json.userName} signed in on ${pins.host}${me.json.isAdministrator ? " (administrator)" : ""}`);
+    else add("admin", false, `admin ${adminLogin} got a token, but the current user did not answer (${me.error || `HTTP ${me.status}`})`);
+  }
+}
+
+// Pool account.
+{
+  const g = Object.values(model.groups || {})[0];
+  const a = g?.accounts;
+  const storeId = model.environment?.storeId;
+  if (typeof a?.prefix !== "string" || typeof a?.domain !== "string" || !Number.isInteger(a?.from) || typeof storeId !== "string" || !storeId) add("pool", false, "model.json names no pool account (groups.*.accounts) or no environment.storeId");
+  else {
+    const user = `${a.prefix}${a.from}@${a.domain}`;
+    const s = await signIn(user, process.env.LOADTEST_ACCOUNT_PASSWORD, { storeId });
+    if (!s.token) add("pool", false, `pool account ${user} could not sign in on ${pins.host} (${s.why})`, s.refused);
+    else {
+      const me = await call(`${origin}/graphql`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${s.token}`, "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ query: "{ me { userName } }" }),
+      });
+      const name = me.json?.data?.me?.userName;
+      if (me.status === 200 && name) add("pool", true, `pool account ${name} signed in (store ${storeId})`);
+      else add("pool", false, `pool account ${user} got a token, but GraphQL me did not answer (${me.error || `HTTP ${me.status}`})`);
+    }
+  }
+}
+
+// Storefront: a GET, no credential.
+{
+  const url = model.environment?.storefrontUrl;
+  if (typeof url !== "string" || !/^https?:\/\//.test(url) || !URL.canParse(url)) add("storefront", false, "model.json has no valid environment.storefrontUrl");
+  else {
+    const r = await call(url, { redirect: "follow", headers: { accept: "text/html" } });
+    if (r.status >= 200 && r.status < 400) add("storefront", true, `storefront ${new URL(url).host} answers (HTTP ${r.status})`);
+    else add("storefront", false, `storefront ${new URL(url).host} does not answer (${r.error || `HTTP ${r.status}`})`);
+  }
+}
+
+done();
