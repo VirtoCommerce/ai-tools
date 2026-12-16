@@ -37,7 +37,7 @@ export function prBody({ decisions: d = {}, classes, sprint, repoUrl = null, pha
   const anyCrit = (c.changes || []).some((x) => x.class === "critical") || (c.newOps || []).length;
   if (!anyCrit) lines.push("Nothing: the update changes no step map, pause, threshold or credential code.", "");
   if (v && v.newHistoryLine) lines.push(`- **modelVersion** \`${v.before.modelVersion}\` → \`${v.after.modelVersion}\` — ${NEW_HISTORY_LINE}.`);
-  else if (crit("comparability").length) lines.push(`- **The step map changes** (\`modelVersion\` not computed here) — ${NEW_HISTORY_LINE}.`);
+  else if (crit("comparability").length) lines.push(`- **The step map changes** (\`modelVersion\` not computed${c.versionsError ? `: ${c.versionsError}` : " here"}) — ${NEW_HISTORY_LINE}.`);
   for (const x of crit("comparability").filter((y) => y.zone === "model" && y.path.includes("profileVersion"))) lines.push(`- ${x.detail}`);
   const steps = crit("comparability").filter((x) => x.zone === "step-map" || x.zone === "group-steps");
   if (steps.length) lines.push(`- Step map: ${steps.length} change(s) — ${steps.map((x) => x.detail.split(" — ")[0]).join(", ")} (the page shows each step before and after).`);

@@ -134,7 +134,7 @@ export function renderReport({ decisions: d, diff = "", classes = null, base = "
   ].filter(Boolean);
   const critical = critCount || (c.newOps || []).length ? `<section class="crit">
 <h2>Critical changes — owner approval needed</h2>
-${v ? `<p>${v.newHistoryLine ? `<b>${esc(NEW_HISTORY_LINE)}.</b>` : "The versions are unchanged: the history line continues."}</p><table><tr><th>Version</th><th>Before</th><th>After</th><th></th></tr>${versionRows}</table>` : stepCrit.length ? `<p><b>The step map changes: ${esc(NEW_HISTORY_LINE)}.</b> (The versions were not computed here.)</p>` : ""}
+${v ? `<p>${v.newHistoryLine ? `<b>${esc(NEW_HISTORY_LINE)}.</b>` : "The versions are unchanged: the history line continues."}</p><table><tr><th>Version</th><th>Before</th><th>After</th><th></th></tr>${versionRows}</table>` : stepCrit.length ? `<p><b>The step map changes: ${esc(NEW_HISTORY_LINE)}.</b> (The versions were not computed${c.versionsError ? `: ${esc(c.versionsError)}` : " here"}.)</p>` : ""}
 ${stepCrit.length ? `<h3>Step map ${tag("comparability")}</h3><ul>${stepCrit.map((x) => `<li>${esc(x.detail)}</li>`).join("")}</ul>` : ""}
 ${thRows ? `<h3>Thresholds</h3><table><tr><th>Profile</th><th>Operation</th><th>Before</th><th>After</th><th>Action</th></tr>${thRows}</table>` : ""}
 ${pauseRows ? `<h3>Pauses</h3><p class="sub">A new pause is an estimate, not a measurement: it changes the load, and no hash sees it.</p><table><tr><th>Pause</th><th>User action</th><th>min–max</th><th></th></tr>${pauseRows}</table>` : ""}

@@ -26,7 +26,11 @@ const MODEL_FREE = [["groups", "*", "requestMap"], ["groups", "*", "steps"], ["t
 const CONFIG_FREE = Object.freeze(["delay", "logValidationErrors", "headers"]);
 const NETWORK_MODULES = /from\s+['"](k6\/ws|k6\/net\/grpc|k6\/experimental\/[a-z-]*websocket[a-z-]*|k6\/experimental\/streams)['"]/;
 const HTTP_CALL = /\bhttp\s*\.\s*(get|post|put|patch|del|head|options|request|batch|asyncRequest)\s*\(/g;
-const ENV_BASED = /\b(?:ctx\.conf|ctx|conf)\.env\./;
+/** An address that STARTS with the storefront from conf.env and a "/": `${conf.env.X}/…` or conf.env.X + "/…". */
+const ENV_BASED = /^(?:`\$\{\s*(?:ctx\.conf|ctx|conf)\.env\.[A-Za-z_$][\w$]*\s*\}\/|(?:ctx\.conf|ctx|conf)\.env\.[A-Za-z_$][\w$]*\s*\+\s*['"`]\/)/;
+/** The one way the harness imports k6/http; any other binding (an alias, a named import) would hide calls from the check. */
+const HTTP_IMPORT = /\bfrom\s+['"]k6\/http['"]|\bimport\s*\(\s*['"]k6\/http['"]/;
+const HTTP_IMPORT_OK = /^import\s+http\s+from\s+['"]k6\/http['"];?$/;
 export const THRESHOLDS_DERIVED = "thresholds are derived, never written by the script update";
 
 export const sprintBranch = (sprint) => `loadtest/sprint-${sprint}`;
@@ -295,13 +299,16 @@ export function secretRefusals(path, before, after, storefrontHost) {
     const envs = (t) => { const m = new Map(); for (const x of stripComments(t || "").matchAll(ENV_READ)) { const k = x[1] || x[2] || "?"; m.set(k, (m.get(k) || 0) + 1); } return m; };
     const be = envs(before);
     for (const [k, n] of envs(after)) if (n > (be.get(k) || 0)) refusals.push(`${path}: a new read of __ENV.${k} — the branch's code may not read the job's environment, where the secrets are`);
-    for (const line of addedLines(before, after, true)) if (NETWORK_MODULES.test(line)) refusals.push(`${path}: a new network module (\`${line.slice(0, 80)}\`)`);
+    for (const line of addedLines(before, after, true)) {
+      if (NETWORK_MODULES.test(line)) refusals.push(`${path}: a new network module (\`${line.slice(0, 80)}\`)`);
+      if (HTTP_IMPORT.test(line) && !HTTP_IMPORT_OK.test(line)) refusals.push(`${path}: k6/http imported otherwise than \`import http from 'k6/http'\` (\`${line.slice(0, 80)}\`) — an alias hides its calls from the address check`);
+    }
     const have = new Map();
     for (const t of httpTargets(before)) have.set(t.call, (have.get(t.call) || 0) + 1);
     for (const t of httpTargets(after)) {
       const n = have.get(t.call) || 0;
       if (n) { have.set(t.call, n - 1); continue; }
-      if (!ENV_BASED.test(t.target)) refusals.push(`${path}: a new ${t.call.split("(")[0]}() whose address (${t.target.slice(0, 80)}) is not built from conf.env`);
+      if (!ENV_BASED.test(t.target)) refusals.push(`${path}: a new ${t.call.split("(")[0]}() whose address (${t.target.slice(0, 80)}) does not start with the storefront from conf.env and a "/"`);
     }
   }
   return [...new Set(refusals)];
@@ -366,7 +373,7 @@ export function classifyModel(baseText, branchText) {
   for (const p of Object.keys(head.thresholds || {})) {
     const bt = (base.thresholds || {})[p];
     const ht = head.thresholds[p];
-    if (!bt || !ht || typeof ht !== "object" || typeof bt !== "object" || !ht.operations) continue;
+    if (!bt || !ht || typeof ht !== "object" || typeof bt !== "object" || (!ht.operations && !bt.operations)) continue;
     const bo = bt.operations || {};
     const ho = ht.operations || {};
     const co = ht._carriedOver || {};
@@ -395,6 +402,8 @@ export function classifyModel(baseText, branchText) {
       if (!added.includes(n)) refusals.push(`model.json thresholds.${p}._carriedOver names ${n} ← ${o}, which this branch did not rename`);
     }
     for (const r of removed.filter((x) => !used.has(x))) {
+      // Only the threshold of an operation the storefront dropped goes: one the script still sends keeps it.
+      if (headOps.has(r)) { refusals.push(`model.json thresholds.${p}.operations.${r} removed while the step map still sends ${r} — a threshold goes only with its operation`); continue; }
       changes.push({ zone: "thresholds", path: `model.json#thresholds.${p}.operations.${r}`, kind: "removed", class: "critical", critical: "thresholds", detail: `${r}: removed (gone from the storefront)` });
       out.thresholds.push({ profile: p, op: r, before: bo[r], after: null, action: "removed" });
     }

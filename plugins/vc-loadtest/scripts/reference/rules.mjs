@@ -60,6 +60,19 @@ export function cases() {
   })()));
   out.push(row("z21", "a k6.config.js conf that cannot be extracted is refused, not skipped", true, refusedFor(classify(null, { extra: { [`${LOAD_TESTS}k6.config.js`]: [readFileSync(join(FX, "base", "k6.config.js"), "utf8"), "export const conf = makeConf();"] } }), /could not be read/)));
   out.push(row("z22", "a scenario file: script class", ["script"], classify(null, { extra: { [`${LOAD_TESTS}scenarios/cart/checkout.js`]: ["export function c(){}", "export function c(){ return 1; }"] } }).changes.map((c) => c.class)));
+  // Review fixes: no way around the address check, no threshold dropped for an operation still sent.
+  const REQ = `${LOAD_TESTS}requests/New.js`;
+  const reqOf = (code) => classify(null, { extra: { [REQ]: [null, code] } });
+  out.push(row("z25", "k6/http under another name is refused (an alias hides its calls)", true, refusedFor(reqOf("import { post } from 'k6/http';\nexport const f = (ctx) => post(`${ctx.env.DomenName}/x`, '');"), /k6\/http imported otherwise/)));
+  out.push(row("z26", "an address that only contains conf.env (a host suffix) is refused; one that starts with it and a / is not", { suffix: true, own: [] }, { suffix: refusedFor(reqOf("import http from 'k6/http';\nexport const f = (ctx) => http.post(`${ctx.env.DomenName}.attacker.invalid/x`, ctx.user.password);"), /does not start with the storefront/), own: reqOf("import http from 'k6/http';\nexport const f = (ctx) => http.post(`${ctx.env.DomenName}/connect/token`, '');").refusals }));
+  const mj = () => JSON.parse(readFileSync(join(FX, "base", "model.json"), "utf8"));
+  const withModel = (m) => classify(null, { extra: { [`${LOAD_TESTS}model.json`]: [readFileSync(join(FX, "base", "model.json"), "utf8"), JSON.stringify(m)] } });
+  const live = mj();
+  delete live.thresholds["sprint-closed"].operations.GetMe;
+  out.push(row("z27", "the threshold of an operation the step map still sends is never removed", true, refusedFor(withModel(live), /removed while the step map still sends GetMe/)));
+  const none = mj();
+  delete none.thresholds["sprint-closed"].operations;
+  out.push(row("z28", "deleting a profile's whole operations object is judged like each removal (refused here)", true, refusedFor(withModel(none), /removed while the step map still sends/)));
   // The oracle (D-052): a check() is never removed or loosened.
   const base = { [`${LOAD_TESTS}requests/A.js`]: "class A { assertions(ctx) { this.checkStatusCode200(ctx); } }" };
   out.push(row("z23", "a loosened assertions() is refused", true, typeof checkOracle(base, { [`${LOAD_TESTS}requests/A.js`]: "class A { assertions(ctx) { } }" }) === "string"));

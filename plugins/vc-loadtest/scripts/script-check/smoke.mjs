@@ -202,9 +202,12 @@ export async function runSmoke({
   if (!sc || !sc.branch || !sc.sha) throw new Stop("no pushed sprint branch — run triage and fix first", 2);
   if (sc.phase === "passed") return { status: "passed", branch: sc.branch, passedSha: sc.passedSha };
   if (["blocked-product", "blocked-smoke"].includes(sc.phase)) return { status: sc.phase, branch: sc.branch, reasons: sc.blocked || [] };
-  const head = headOf(sc.branch);
   const attempts = sc.attempts || [];
   let current = attempts.find((a) => a.status === "running");
+  // The head decides whether a running attempt is still this script's, and gates a new one. A failed lookup while an
+  // attempt runs does not stop the poll (the run's own head_sha check in pollOnce still discards a moved branch).
+  let head = null;
+  try { head = headOf(sc.branch); } catch (e) { if (!current) throw e; }
   // An attempt running at another sha than the head is not this script's smoke: discarded, never reused (0.4.4 took
   // a run of 02f77b0 while the head was c6df7b9).
   if (current && head && current.sha && current.sha !== head) {

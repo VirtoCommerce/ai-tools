@@ -346,8 +346,14 @@ export function zoneFiles(deps, base, treeish) {
 /** classifyBranchDiff over zoneFiles, with the harness's versions when deps can compute them. */
 export async function classifyAt(deps, base, treeish, sprint) {
   const z = zoneFiles(deps, base, treeish);
-  const versionsOf = deps.versionsOf ? await deps.versionsOf().catch(() => null) : null;
-  return { names: z.names, result: classifyBranchDiff(z.baseFiles, z.branchFiles, { sprint, versionsOf }) };
+  let versionsOf = null;
+  let versionsError = null;
+  // Without the harness's lib/model.js the push still goes (the bridge checks without versions too), but the page,
+  // the PR and fix say why the versions are missing.
+  if (deps.versionsOf) try { versionsOf = await deps.versionsOf(); } catch (e) { versionsError = e.message; }
+  const result = classifyBranchDiff(z.baseFiles, z.branchFiles, { sprint, versionsOf });
+  if (versionsError) result.versionsError = versionsError;
+  return { names: z.names, result };
 }
 
 /** What the journal keeps of a classification: the page and the PR are built from it. */
@@ -356,6 +362,7 @@ export function journalClasses(result, sha = null) {
     checkedAt: new Date().toISOString(),
     sha,
     versions: result.versions,
+    ...(result.versionsError ? { versionsError: result.versionsError } : {}),
     changes: result.changes.filter((c) => c.zone !== "report"),
     thresholds: result.thresholds,
     delays: result.delays,
@@ -456,5 +463,5 @@ export async function runFix({ sprint, compare = null, commitOnly = false, messa
     };
   }, root);
   const crit = pushed.classes.changes.filter((c) => c.class === "critical");
-  return { status: plan.edits.length || commitOnly ? "pushed" : "nothing-to-fix", branch, sha: pushed.sha, files: pushed.files, changedOps: pushed.changedOps, notApplied: plan.notApplied, applied: plan.applied, versions: pushed.classes.versions, critical: crit.map((c) => `${c.critical}: ${c.detail}`) };
+  return { status: plan.edits.length || commitOnly ? "pushed" : "nothing-to-fix", branch, sha: pushed.sha, files: pushed.files, changedOps: pushed.changedOps, notApplied: plan.notApplied, applied: plan.applied, versions: pushed.classes.versions, ...(pushed.classes.versionsError ? { versionsError: pushed.classes.versionsError } : {}), critical: crit.map((c) => `${c.critical}: ${c.detail}`) };
 }
