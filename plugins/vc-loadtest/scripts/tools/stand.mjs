@@ -54,12 +54,13 @@ async function call(url, init = {}) {
     }
     return { status: r.status, json };
   } catch (e) {
-    return { error: e?.cause?.code || e?.name || "network error" };
+    // A TypeError with no code is fetch refusing before it sends (a blocked port, a bad URL).
+    return { error: e?.cause?.code || (e?.name === "TypeError" ? "FETCH_REFUSED" : e?.name) || "network error" };
   }
 }
 
 /** Network failures that happen before the request is sent: nothing reached the stand, so nothing is recorded. */
-const NOT_SENT = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|UND_ERR_CONNECT$|CERT_|ERR_TLS_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT|UNABLE_TO_)/;
+const NOT_SENT = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|UND_ERR_CONNECT$|CERT_|ERR_TLS_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT|UNABLE_TO_|FETCH_REFUSED$)/;
 
 /**
  * One password sign-in on the pinned host: { token } or { why, refused } — `why` the status and the server's error code
@@ -79,8 +80,13 @@ async function signIn(username, password, extra = {}) {
 }
 
 const checks = [];
+/**
+ * Each check also carries its number (`n`): the bridge masks a stand password wherever it appears in the output, and a
+ * password such as "admin" or "store" would rewrite the id itself — the number is what init reads.
+ */
+const NUM = Object.freeze({ admin: 1, pool: 2, storefront: 3 });
 const add = (id, ok, detail, refused = false, unknown = false) => {
-  const c = { id, ok, detail, ...(refused ? { refused: true } : {}), ...(unknown ? { unknown: true } : {}) };
+  const c = { n: NUM[id] || 0, id, ok, detail, ...(refused ? { refused: true } : {}), ...(unknown ? { unknown: true } : {}) };
   checks.push(c);
   process.stdout.write(`${JSON.stringify({ check: c })}\n`);
 };
@@ -92,7 +98,7 @@ const record = (id, user, s) => {
 const onRecord = (id, user) => {
   const e = refusedFor(root, pins.host, { [id]: user })[0];
   if (!e) return false;
-  checks.push({ id, ok: false, refused: true, onRecord: true, ...(e.outcome === "unknown" ? { unknown: true } : {}), detail: `${user}: not tried — its last sign-in on ${pins.host} (${e.at}) ${e.outcome === "unknown" ? "got no answer, or the record cannot be read" : "was refused"}` });
+  checks.push({ n: NUM[id], id, ok: false, refused: true, onRecord: true, ...(e.outcome === "unknown" ? { unknown: true } : {}), detail: `${user}: not tried — its last sign-in on ${pins.host} (${e.at}) ${e.outcome === "unknown" ? "got no answer, or the record cannot be read" : "was refused"}` });
   process.stdout.write(`${JSON.stringify({ check: checks[checks.length - 1] })}\n`);
   return true;
 };

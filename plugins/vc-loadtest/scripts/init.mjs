@@ -528,7 +528,9 @@ function liveChecks(bridge, repo, workflow, who) {
     live.push({ id: "folder", ok: false, detail: `this folder cannot write test-results/ (${e.code || e.message})` });
   }
   if (repo.host === "github") live.push(repoSecrets(bridge, repo, workflow));
-  // One JSON line per check, printed as each is known: what arrived before a timeout still counts.
+  // One JSON line per check, printed as each is known: what arrived before a timeout still counts. The check is told by
+  // its number, never its id: the bridge masks a stand password anywhere in the output, ids included.
+  const ID = { 1: "admin", 2: "pool", 3: "storefront" };
   const seen = new Map();
   for (const line of who.stdout.split("\n")) {
     let j = null;
@@ -537,17 +539,16 @@ function liveChecks(bridge, repo, workflow, who) {
     } catch {
       j = null;
     }
-    if (j?.check?.id) seen.set(j.check.id, j.check);
+    if (j?.check && ID[j.check.n]) seen.set(ID[j.check.n], j.check);
   }
-  for (const c of seen.values()) {
+  for (const [id, c] of seen) {
     // A sign-in skipped because a refusal is on record was not checked: null, with the secret to store and retry.
     if (c.onRecord) {
-      const next = c.unknown ? `check that the stand answers, then /loadtest-init --retry-sign-in ${c.id}` : `store the right ${SIGN_IN_SECRET[c.id]}, then /loadtest-init --retry-sign-in ${c.id}`;
-      live.push({ id: c.id, ok: null, secret: SIGN_IN_SECRET[c.id], ...(c.unknown ? { unknown: true } : {}), detail: `${c.detail} — ${next}` });
-    }
-    else live.push({ id: c.id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[c.id] } : {}), ...(c.unknown ? { unknown: true } : {}) });
+      const next = c.unknown ? `check that the stand answers, then /loadtest-init --retry-sign-in ${id}` : `store the right ${SIGN_IN_SECRET[id]}, then /loadtest-init --retry-sign-in ${id}`;
+      live.push({ id, ok: null, secret: SIGN_IN_SECRET[id], onRecord: true, ...(c.unknown ? { unknown: true } : {}), detail: `${c.detail} — ${next}` });
+    } else live.push({ id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[id] } : {}), ...(c.unknown ? { unknown: true } : {}) });
   }
-  if (!seen.size || who.code !== 0 && !["admin", "pool", "storefront"].every((id) => seen.has(id))) {
+  if (seen.size < 3) {
     live.push({ id: "stand", ok: false, detail: `the sign-ins on the stand may have run, but did not all report: ${who.text || `exit ${who.code}`}` });
   }
   return live;
@@ -711,7 +712,7 @@ async function main() {
   problems.push(...lane.problems);
   const live = liveChecks(bridge, repo, workflow, who);
   // A sign-in not tried again (a refusal is on record) is not a pass either.
-  for (const c of live) if (c.ok === false || (c.ok === null && c.secret)) problems.push(c.detail);
+  for (const c of live) if (c.ok === false || c.onRecord) problems.push(c.detail);
   const secrets = [code, ...passwords].map(({ name, purpose, stored }) => ({ name, purpose, stored }));
   return report(problems.length ? "incomplete" : "ready", {
     secrets,
