@@ -295,25 +295,39 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
       const groups = [...byRepo.values()].map((g) => `${t.part(kind(g[0].repo))} ${g.map((p) => `[#${p.number}](${p.url})`).join(", ")}`);
       lines.push("", `✅ ${t.mergedList} ${groups.join(" · ")}`);
     }
-    const envs = deployments(deployPrs, k);
-    if (envs.length) lines.push("", `🚀 ${t.envs} ${envs.map((e) => `[${e.env}](${e.url}) — ${e.state === "OPEN" && staleOf(e, planOf(k)).length ? t.envState.STALE : (t.envState[e.state] ?? e.state)}`).join(", ")}`);
+    // Only where the task can be looked at: a deployment waiting for its merge is in the summary and the next step.
+    const envs = deployments(deployPrs, k).filter((e) => e.state === "MERGED");
+    if (envs.length) lines.push("", `🚀 ${t.envs} ${envs.map((e) => link(e.env, e.url)).join(", ")}`);
   };
 
   if (!story) parts(work, key);
   else {
-    const withPrs = subtasks.filter((x) => work.some((p) => p.task === x.key));
-    lines.push("", t.structure(subtasks.length, withPrs.length, notStarted.map((s) => {
-      const state = !s.known ? "" : s.waits.length ? ` — ${t.notStarted.waits(s.waits)}` : ` — ${t.notStarted.ready(s.needs.map((k) => numberOf.get(k)))}`;
-      return `${s.n}. «${md(short(s.x.title || s.x.key, 80))}» (${link(md(s.x.key), s.x.url)})${state}`;
-    })));
-    for (const task of tasks) {
-      const ps = work.filter((p) => p.task === task.key);
-      if (!ps.length) continue;
-      const head = numberOf.has(task.key) ? t.subtaskHead(numberOf.get(task.key), subtasks.length) : t.storyHead;
-      lines.push("", "---", "", `### ${head}: ${md(task.title || task.key)}`, `${link(md(task.key), task.url)}${task.status ? ` · Jira: ${md(task.status)}` : ""}`);
-      parts(ps, task.key);
+    // A story: one line per subtask, in Jira's order: its parts, each a link with a word on where it is. What to do
+    // about them is in the summary and the next step; the details are one click away.
+    const state = (p) => {
+      if (p.state === "MERGED") return t.short.merged;
+      if (doNotMerge(p)) return t.short.dnm;
+      if (failedNow(p)) return onBase(p) ? t.short.failsOnBase : t.short.failed;
+      if (p.mergeState === "DIRTY") return t.short.conflict;
+      if (p.threads.open || p.review === "CHANGES_REQUESTED") return t.short.comments;
+      if (p.draft) return clean(p) ? t.short.draftReady : t.short.draft;
+      if (p.checks.running && !p.waitsTests) return t.short.running;
+      return t.status[prStatus(p)];
+    };
+    const lamp = (p) => (p.state === "MERGED" ? "✅" : signal(p, now));
+    const row = (ps) => ps.map((p) => `${lamp(p)} ${link(capital(part(p)), p.url)} ${state(p)}`).join(", ");
+    const rows = [];
+    const own = work.filter((p) => p.task === key && p.state !== "CLOSED");
+    if (own.length) rows.push(`- ${t.storyHead}: ${row(own)}`);
+    for (const x of subtasks) {
+      const ps = work.filter((p) => p.task === x.key && p.state !== "CLOSED");
+      const s0 = notStarted.find((q) => q.x === x);
+      const what = ps.length ? row(ps) : !s0?.known ? t.notStarted.plain : s0.waits.length ? `${t.notStarted.plain}, ${t.notStarted.waits(s0.waits)}` : `${t.notStarted.plain}, ${t.notStarted.ready(s0.needs.map((k) => numberOf.get(k)))}`;
+      rows.push(`${numberOf.get(x.key)}. ${md(short(x.title || x.key, 80))} (${link(md(x.key), x.url)}) — ${what}`);
     }
-    lines.push("", "---");
+    lines.push("", t.structure(subtasks.length), "", rows.join("\n"));
+    const envs = (story ? tasks.map((x) => x.key) : [key]).flatMap((k) => deployments(deployPrs, k)).filter((e) => e.state === "MERGED");
+    if (envs.length) lines.push("", `🚀 ${t.envs} ${[...new Map(envs.map((e) => [e.env, e])).values()].map((e) => link(e.env, e.url)).join(", ")}`);
   }
 
   // The same move for several parts is one suggestion naming them all.
@@ -401,13 +415,13 @@ export const TEXT = {
     noneInStory: "No pull requests in any of its subtasks yet.",
     inTask: (p, n) => `${p} in subtask ${n}`,
     inStory: (p) => `${p} of the story itself`,
-    structure: (all, withPrs, without) =>
-      `The task is split into ${s(all, "subtask")} in Jira, each its own piece of work; ${withPrs} have pull requests.${without.length ? `\nNot started yet:\n${without.map((x) => `- ${x}`).join("\n")}` : ""}`,
-    subtaskHead: (n, all) => `Subtask ${n} of ${all}`,
+    structure: (all) => `**Subtasks:** the task is split into ${all} pieces in Jira, each done on its own.`,
+    short: { merged: "merged", dnm: "a build for checking", failsOnBase: "fails on the main branch too", failed: "checks failed", conflict: "conflict", comments: "has comments", draftReady: "draft, ready for review", draft: "draft", running: "checks running" },
     subtaskRef: (n) => `subtask ${n}`,
     notStarted: {
+      plain: "not started",
       waits: (what) => `waits for ${and(what, "and")}`,
-      ready: (ns) => (ns.length ? `can start: it builds on ${ns.length > 1 ? "subtasks" : "subtask"} ${and(ns.map(String), "and")}, whose code is already there` : "can start"),
+      ready: (ns) => (ns.length ? `can start: ${ns.length > 1 ? "subtasks" : "subtask"} ${and(ns.map(String), "and")} it builds on already have code` : "can start"),
     },
     storyHead: "The story itself",
     next: {
@@ -496,7 +510,7 @@ export const TEXT = {
     message: (title, url, d) => `Hi! Could someone review "${title}"? It has been waiting ${s(d, "day")}.\n${url}\nThanks!`,
     deployMessage: (env, url) => `Hi! Could you merge the deployment to ${env}? I want to check the task there.\n${url}\nThanks!`,
     mergedList: "Already merged:",
-    envs: "Test environments:",
+    envs: "See it on:",
     envState: { MERGED: "deployed", OPEN: "deployment waits for a merge",
       STALE: "the deployment is out of date", CLOSED: "deployment closed" },
   },
@@ -507,13 +521,13 @@ export const TEXT = {
     noneInStory: "Ни в одной подзадаче пока нет PR.",
     inTask: (p, n) => `${p} в подзадаче ${n}`,
     inStory: (p) => `${p} самой истории`,
-    structure: (all, withPrs, without) =>
-      `Задачу в Jira разбили на ${all} ${plural(all, "подзадачу", "подзадачи", "подзадач")} — каждая отдельный кусок работы. PR есть в ${withPrs}.${without.length ? `\nЕщё не начаты:\n${without.map((x) => `- ${x}`).join("\n")}` : ""}`,
-    subtaskHead: (n, all) => `Подзадача ${n} из ${all}`,
+    structure: (all) => `**Подзадачи:** задачу в Jira разбили на ${all} ${plural(all, "кусок", "куска", "кусков")}, каждый делается отдельно.`,
+    short: { merged: "влито", dnm: "сборка для проверки", failsOnBase: "падает и на основной ветке", failed: "упали проверки", conflict: "конфликт", comments: "есть замечания", draftReady: "черновик, готов к ревью", draft: "черновик", running: "проверки идут" },
     subtaskRef: (n) => `подзадачу ${n}`,
     notStarted: {
+      plain: "не начата",
       waits: (what) => `ждёт ${and(what, "и")}`,
-      ready: (ns) => (ns.length ? `можно начинать: опирается на ${ns.length > 1 ? "подзадачи" : "подзадачу"} ${and(ns.map(String), "и")}, их код уже есть` : "можно начинать"),
+      ready: (ns) => (ns.length ? `можно начинать: код ${ns.length > 1 ? "подзадач" : "подзадачи"} ${and(ns.map(String), "и")}, на который она опирается, уже есть` : "можно начинать"),
     },
     storyHead: "Сама история",
     next: {
@@ -602,7 +616,7 @@ export const TEXT = {
     message: (title, url, d) => `Привет! Посмотрите, пожалуйста, «${title}» — ждёт ревью уже ${ruDays(d)}.\n${url}\nСпасибо!`,
     deployMessage: (env, url) => `Привет! Влейте, пожалуйста, выкатку на ${env} — хочу проверить задачу на среде.\n${url}\nСпасибо!`,
     mergedList: "Уже влиты:",
-    envs: "Тестовые среды:",
+    envs: "Посмотреть можно на:",
     envState: { MERGED: "выкачено", OPEN: "выкатка ждёт мержа",
       STALE: "выкатка устарела", CLOSED: "выкатка закрыта" },
   },

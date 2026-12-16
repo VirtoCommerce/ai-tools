@@ -143,7 +143,8 @@ test("deployment PRs become environments, newest per environment, and are not li
     ["vcst-dev:OPEN", "vcst-qa:MERGED"],
   );
   const { text } = status(prs);
-  assert.match(text, /🚀 Test environments: \[vcst-dev\]\(https:\/\/d\/6\) — deployment waits for a merge, \[vcst-qa\]\(https:\/\/d\/11\) — deployed/);
+  assert.match(text, /🚀 See it on: \[vcst-qa\]\(https:\/\/d\/11\)$/m);
+  assert.doesNotMatch(text, /🚀.*vcst-dev/);
   assert.doesNotMatch(text, /deploy-dev #/);
 });
 
@@ -186,23 +187,21 @@ test("a failed check is named, and one that fails on the base branch too is not 
   assert.doesNotMatch(text, /Починить упавшие проверки/);
 });
 
-test("a story explains its subtasks, gives each a numbered section, and lists the ones not started", () => {
+test("a story is one line per subtask: its parts as links with a word each, and the ones not started", () => {
   const tasks = [
     { key: "VCST-2", title: "[xAPI] Orders: search by SKU", status: "In review" },
     { key: "VCST-3", title: "[vc-frontend] Orders: quick reorder", status: "In progress" },
     { key: "VCST-4", title: "[vc-frontend] Orders: theme styles", status: "In progress" },
   ];
   const prs = [
-    pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "u62", task: "VCST-2", draft: true }),
-    pr({ number: 10, url: "u10", task: "VCST-3", draft: true, createdAt: "2026-12-16T09:00:00Z" }),
-    pr({ number: 11, url: "u11", task: "VCST-3", head: "feat/b", base: "feat/a", draft: true, createdAt: "2026-12-16T10:00:00Z" }),
+    pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "https://x/62", task: "VCST-2", checks: { total: 3, failed: 1, running: 0 } }),
+    pr({ number: 10, url: "https://f/10", task: "VCST-3", createdAt: "2026-12-16T09:00:00Z" }),
+    pr({ number: 11, url: "https://f/11", task: "VCST-3", head: "feat/b", base: "feat/a", draft: true, createdAt: "2026-12-16T10:00:00Z" }),
   ];
   const { text } = statusText({ key: "VCST-1", jira: { title: "Reorder" }, prs, lang: "ru", now: NOW, tasks, deploys: {} });
-  assert.match(text, /Задачу в Jira разбили на 3 подзадачи — каждая отдельный кусок работы\. PR есть в 2\.\nЕщё не начаты:\n- 3\. «Theme styles» \(VCST-4\)$/m);
-  assert.match(text, /---\n\n### Подзадача 1 из 3: Search by SKU\nVCST-2 · Jira: In review/);
-  assert.match(text, /### Подзадача 2 из 3: Quick reorder[\s\S]*FE часть 1 — черновик[\s\S]*FE часть 2 — черновик/);
-  assert.match(text, /Перевести из черновика в ревью: BE часть \(x-order\) в подзадаче 1, FE часть 1 в подзадаче 2, FE часть 2 в подзадаче 2/);
-  assert.ok(text.indexOf("Подзадача 1") < text.indexOf("x-order #62") && text.indexOf("x-order #62") < text.indexOf("Подзадача 2"));
+  assert.match(text, /\*\*Подзадачи:\*\* задачу в Jira разбили на 3 куска, каждый делается отдельно\.\n\n1\. Search by SKU \(VCST-2\) — 🔴 \[BE часть \(x-order\)\]\(https:\/\/x\/62\) упали проверки\n2\. Quick reorder \(VCST-3\) — 🟢 \[FE часть 1\]\(https:\/\/f\/10\) на ревью, ⚪ \[FE часть 2\]\(https:\/\/f\/11\) черновик, готов к ревью\n3\. Theme styles \(VCST-4\) — не начата$/m);
+  assert.doesNotMatch(text, /###|---|→|стоит на|Jira: In review/);
+  assert.match(text, /Перевести из черновика в ревью: FE часть 2 в подзадаче 2/);
 });
 
 test("the summary up front says in a line what is going on", () => {
@@ -349,9 +348,9 @@ test("a subtask not started says what it waits for, or that it can start on top 
     { key: "VCST-7", title: "Later" },
   ];
   const { text } = status([be, fe1, fe2], "ru", { tasks, key: "VCST-1" });
-  assert.match(text, /^- 3\. «Order by item» \(VCST-5\) — можно начинать: опирается на подзадачи 1 и 2, их код уже есть$/m);
-  assert.match(text, /^- 4\. «Mercury» \(VCST-6\) — ждёт подзадачу 3 и проверку дизайна в Mercury$/m);
-  assert.match(text, /^- 5\. «Later» \(VCST-7\)$/m);
+  assert.match(text, /^3\. Order by item \(VCST-5\) — не начата, можно начинать: код подзадач 1 и 2, на который она опирается, уже есть$/m);
+  assert.match(text, /^4\. Mercury \(VCST-6\) — не начата, ждёт подзадачу 3 и проверку дизайна в Mercury$/m);
+  assert.match(text, /^5\. Later \(VCST-7\) — не начата$/m);
   assert.match(text, /Можно начинать подзадачу 3: то, на что она опирается, уже готово/);
   assert.match(text, /Начать подзадачу 3 «Order by item»: построю её поверх: FE часть 2 в подзадаче 2; BE часть \(x-order\) в подзадаче 1 выкачу на тестовую среду, как только починю её сборку, чтобы новый фронт сразу работал с её данными\./);
   assert.doesNotMatch(text, /Начать подзадачу 4/);

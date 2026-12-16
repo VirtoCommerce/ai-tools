@@ -52,13 +52,16 @@ part (vc-frontend), the BE part with its module (x-cart, x-api, platform), tests
 has several. Under the title, "In short": what is going on, by what needs doing ("all fine, waiting for the
 review", "can go to review", "checks fail: I'll look into why"). "What next" closes it in one sentence: who moves
 now and what the operator does (say yes, send the team a message, or nothing but wait, and for how long); when
-you rewrite a line from the logs, rewrite this one to match. A story then says in a line why there are several
-subtasks and which are not started, and gives each subtask with pull requests its numbered section; a part is
-named with its subtask number ("the BE part (x-order) in subtask 1"). Then one block per open pull request: a lamp
+you rewrite a line from the logs, rewrite this one to match. A story then lists its subtasks, one line each in Jira's order:
+its parts as links with a lamp and a word on where each is, or that it is not started and what it waits for; what
+to do about them is in "In short" and "What next", never repeated in between. A part is named with its subtask
+number ("the BE part (x-order) in subtask 1"). One task without subtasks: one block per open pull request: a lamp
 (🔴 something is broken, 🟡 waiting for someone, 🟢 fine, ⚪ a draft, checks still running, or a build not meant to be
-merged), the status and the link; only what needs attention under it (failed checks as one link to the PR's checks, never their names; running checks; open comments as
-numbers, never their text; what it is stacked on); and `→` what it needs in plain words. Merged parts fold into one line, the test
-environments follow, and the suggestions close it, the same move for several parts as one suggestion: a review waiting two days or more comes with a ready message for
-the team, and a deployment when the builds are ready ([deploy.md](deploy.md), "When"), or, when a deployment for
-the task already waits for its merge, a message asking the team to merge it. If the builds changed since that
-deployment was opened, a new one goes through deploy.md on the operator's yes.
+merged), the status and the link; only what needs attention under it (failed checks as one link to the PR's checks,
+never their names; running checks; open comments as numbers, never their text; what it is stacked on); and `→` what
+it needs in plain words. Merged parts fold into one line. The environments line names only where the task can be
+seen already; a deployment waiting for its merge is said in "In short" and "What next". The suggestions close it,
+the same move for several parts as one suggestion: a review waiting two days or more comes with a ready message for
+the team; a deployment when the builds are ready ([deploy.md](deploy.md), "When"); a deployment already waiting for
+its merge, a message asking the team to merge it, unless it carries an older build of a part than its newest: then
+updating it, on the operator's yes.
