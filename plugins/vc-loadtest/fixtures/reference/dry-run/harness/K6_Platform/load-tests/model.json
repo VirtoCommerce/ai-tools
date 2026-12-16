@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "sprint": "smoke",
+  "environment": { "name": "fixture-stand", "storefrontUrl": "https://storefront.invalid" },
+  "groups": {
+    "Group1": { "share": 40, "accounts": { "prefix": "loadtest", "domain": "example.invalid", "from": 1, "to": 2 } },
+    "Group2": { "share": 30, "accounts": { "prefix": "loadtest", "domain": "example.invalid", "from": 1, "to": 2 } },
+    "Group3": { "share": 30, "accounts": { "prefix": "loadtest", "domain": "example.invalid", "from": 1, "to": 2 } }
+  },
+  "profiles": { "smoke": { "executor": "per-vu-iterations", "vusPerGroup": 1, "iterations": 1, "maxDuration": "5m", "debug": true } }
+}

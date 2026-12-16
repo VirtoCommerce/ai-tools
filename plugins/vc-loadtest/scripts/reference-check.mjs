@@ -1,17 +1,17 @@
 #!/usr/bin/env node
-// scripts/reference-check.mjs — the offline reference cases of vc-loadtest (stage 1).
+// scripts/reference-check.mjs — the offline reference cases of vc-loadtest.
 //
 // Each area module under scripts/reference/ exports `cases()`, which runs the plugin's REAL modules on the fixtures
 // under fixtures/reference/ and returns one row per case: { id, title, expected, actual, pass }. This script only
 // collects and prints them. Exit 1 on any mismatch.
 //
-//   node scripts/reference-check.mjs [--json] [area…]      (areas: run, script)
+//   node scripts/reference-check.mjs [--json] [area…]      (areas: rules, run, script)
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const AREAS = ["run", "script"];
+const AREAS = ["rules", "run", "script"];
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const wanted = args.filter((a) => !a.startsWith("--"));
