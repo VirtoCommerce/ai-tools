@@ -8,6 +8,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## /loadtest-init: two terminal rounds and a browser check — `vc-loadtest` `0.4.4` — 2026-12-16
+
+### Changed
+
+- **A first setup takes two terminal rounds instead of five.** Round one: `trust` and `set` of the repository token
+  together, in a folder with no vc-secrets declarations yet (nothing can be stored there; any other untrusted folder
+  gets `trust` alone, since it may already hold the token). Round two,
+  after the clone: `trust` of the pins it read together with `set` of the stand's two passwords, declared by the same
+  write. Every round's commands go out in one message, each in its own block.
+
+### Added
+
+- **Browser lane in the live checks** (`browser`): init starts the script update's lane through vc-secrets, as Claude
+  Code would, and checks that it received the pool password and that its browser opens the storefront
+  (`scripts/lib/lane-check.mjs`). No sign-in is made in the browser: the pool password is proven by the API sign-in,
+  and every extra attempt counts toward a shared account's lockout.
+
 ## /loadtest-init proves the setup with real sign-ins — `vc-loadtest` `0.4.3` — 2026-12-16
 
 ### Added

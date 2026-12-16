@@ -56,7 +56,9 @@ open the app shows only the form, so the message behind it — and the Run butto
 line saying what the commands do (`trust` shows the declarations and pins it approves and asks y/N; `set <name>` asks
 for that secret in a hidden prompt — its `purpose` says which), then each command **exactly, in its own fenced block
 tagged `bash`, on one line**: the app gives a single-line `bash` block a Run button, and each can be copied alone. End
-the message with one line — «Run it in a terminal, then write "done" here (or "not now" to stop)» — and end the turn.
+the message with one line — «Run it in a terminal, then write "done" here (or "not now" to stop)», or, with several
+commands, «Run them in a terminal in this order, then write "done" here» — and end the turn. All of a status's
+`operatorSteps` go out in one message: never one per round.
 "done" ⇒ run init again; "not now" ⇒ stop, saying /loadtest-init picks up from here. Never put a command only in
 prose or only inside a form, never two commands in one block, and never skip a block.
 
@@ -69,7 +71,7 @@ as a terminal step (the rule above), then init again. A secret already answered 
 | `status` | What to do |
 |---|---|
 | `needs-trust` | the terminal step `vc-secrets trust` (a new folder, or new tasks and pins after the clone — show `pins` when present: the repository, the run workflow, the default branch, the stand host) |
-| `needs-secrets` | the terminal steps in `operatorSteps` (`set` for each missing secret; `trust` first when it is listed) |
+| `needs-secrets` | the terminal steps in `operatorSteps`, all in one message, in their order (`trust` first when it is listed, then `set` for each secret to store; show `pins` when present). A first setup takes two such rounds: trust + the repository token, then — after the clone — trust of the pins + the stand's passwords |
 | `needs-workflow` | the clone does not tell which workflow runs the load: one AskUserQuestion, options from `candidates`; then init again with `--run-workflow <file>` |
 | `no-harness` (exit 1) | relay `message`: the repository holds no harness yet; generating one is not built yet. Stop |
 | `ready` | the readiness table: `ok`, the secrets (stored, never their values), `pins`, `standName`; then the **live checks** table (below); then `restart` |
@@ -80,7 +82,8 @@ When a secret's `stored` is `"unknown"` with a `why`, show `why` in one line —
 
 **Live checks** — `live`, one row each, in its order: a column «Check» (`folder` — this folder writes its run folders;
 `repo-secrets` — the repository holds the secrets the run workflow reads; `admin` — the admin signs in on the stand;
-`pool` — a pool account signs in, as the storefront and k6 do; `storefront` — the storefront answers), a column
+`pool` — a pool account signs in, as the storefront and k6 do; `storefront` — the storefront answers; `browser` — the
+script update's browser lane starts with the pool password and opens the storefront), a column
 «Result» (✅ for `ok: true`, ❌ for `false`, ⚠ not checked for `null`) and `detail`.
 
 **A failed sign-in** — the row's flags and `code` (the platform's own) decide; never re-run init to try again:
