@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { median, metricsText, prMetrics, summarize } from "./metrics.mjs";
+
+const node = (over = {}) => ({
+  url: "u",
+  state: "MERGED",
+  isDraft: false,
+  author: { login: "op" },
+  repository: { nameWithOwner: "VirtoCommerce/vc-frontend" },
+  createdAt: "2026-12-01T10:00:00Z",
+  mergedAt: "2026-12-03T10:00:00Z",
+  reviews: { nodes: [
+    { state: "COMMENTED", submittedAt: "2026-12-01T16:00:00Z", author: { login: "dev" } },
+    { state: "COMMENTED", submittedAt: "2026-12-01T11:00:00Z", author: { login: "copilot-pull-request-reviewer" } },
+    { state: "CHANGES_REQUESTED", submittedAt: "2026-12-02T10:00:00Z", author: { login: "dev" } },
+    { state: "APPROVED", submittedAt: "2026-12-03T09:00:00Z", author: { login: "dev" } },
+  ] },
+  reviewThreads: { totalCount: 4 },
+  timelineItems: { nodes: [] },
+  commits: { nodes: [
+    { commit: { statusCheckRollup: { state: "FAILURE", contexts: { nodes: [{ name: "build", conclusion: "FAILURE" }, { name: "lint", conclusion: "SUCCESS" }] } } } },
+    { commit: { statusCheckRollup: { state: "SUCCESS", contexts: { nodes: [] } } } },
+  ] },
+  ...over,
+});
+
+test("a pull request's numbers: review wait from ready, human rounds, failed CI", () => {
+  const m = prMetrics(node(), { ticketCreated: "2026-11-30T10:00:00Z" });
+  assert.equal(m.hoursTicketToPr, 24);
+  assert.equal(m.hoursToFirstReview, 6, "bots do not count as the first review");
+  assert.equal(m.hoursToMerge, 48);
+  assert.equal(m.reviewRounds, 2);
+  assert.equal(m.failedCommits, 1);
+  assert.deepEqual(m.failedChecks, ["build"]);
+  const draft = prMetrics(node({ isDraft: false, timelineItems: { nodes: [{ createdAt: "2026-12-01T15:00:00Z" }] } }));
+  assert.equal(draft.hoursToFirstReview, 1, "a draft waits for review from the moment it is ready");
+});
+
+test("the summary counts, takes medians and ranks the failing checks", () => {
+  const a = prMetrics(node());
+  const b = prMetrics(node({ url: "v", state: "OPEN", mergedAt: null, commits: { nodes: [] } }));
+  const s = summarize([a, b]);
+  assert.deepEqual([s.prs, s.merged, s.open, s.closed], [2, 1, 1, 0]);
+  assert.equal(s.medianHoursToMerge, 48);
+  assert.equal(s.ciFailedShare, 0.5);
+  assert.deepEqual(s.topFailedChecks, [{ name: "build", prs: 1 }]);
+  assert.equal(median([3, 1, 2, null]), 2);
+  assert.equal(median([]), null);
+  const text = metricsText(s, { since: "2026-12-01", lang: "ru" });
+  assert.match(text, /^\*\*Фабрика с 2026-12-01:\*\* 2 PR, влито 1, открыто 1, закрыто без мержа 0\./);
+  assert.match(text, /От PR до мержа: 2 дн/);
+  assert.match(text, /Падал CI хотя бы раз: 50% PR; чаще всего: build \(1\)/);
+  assert.match(text, /От тикета до PR: —/);
+});

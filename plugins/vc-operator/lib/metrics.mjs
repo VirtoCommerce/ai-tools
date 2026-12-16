@@ -1,0 +1,82 @@
+// Pure parts of the factory metrics (bin/metrics.mjs): per pull request, then for all of them.
+import { isBot } from "./review.mjs";
+
+const HOUR = 3600e3;
+const hours = (a, b) => (a && b ? Math.max(0, (Date.parse(b) - Date.parse(a)) / HOUR) : null);
+export const median = (xs) => {
+  const v = xs.filter((x) => typeof x === "number" && Number.isFinite(x)).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const m = v.length >> 1;
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+};
+const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED"]);
+
+// One pull request (the graphql node bin/metrics.mjs reads) as the numbers the factory is judged by.
+export function prMetrics(pr, { ticketCreated = null } = {}) {
+  const author = pr.author?.login ?? null;
+  const reviews = (pr.reviews?.nodes ?? []).filter((r) => !isBot(r.author) && r.author?.login !== author && r.submittedAt);
+  const readyAt = (pr.timelineItems?.nodes ?? []).map((n) => n.createdAt).filter(Boolean).sort()[0] ?? (pr.isDraft ? null : pr.createdAt);
+  const firstReview = reviews.map((r) => r.submittedAt).sort()[0] ?? null;
+  const failedNames = new Set();
+  let failedCommits = 0;
+  for (const c of pr.commits?.nodes ?? []) {
+    const roll = c.commit?.statusCheckRollup;
+    if (!roll || !FAILED.has(roll.state)) continue;
+    failedCommits++;
+    for (const x of roll.contexts?.nodes ?? []) if (FAILED.has(x.conclusion ?? x.state)) failedNames.add(x.name ?? x.context);
+  }
+  return {
+    url: pr.url,
+    repo: pr.repository?.nameWithOwner ?? null,
+    state: pr.state,
+    hoursTicketToPr: hours(ticketCreated, pr.createdAt),
+    hoursToFirstReview: hours(readyAt, firstReview),
+    hoursToMerge: pr.mergedAt ? hours(pr.createdAt, pr.mergedAt) : null,
+    reviewRounds: reviews.filter((r) => r.state === "CHANGES_REQUESTED" || r.state === "COMMENTED").length,
+    threads: pr.reviewThreads?.totalCount ?? 0,
+    failedCommits,
+    failedChecks: [...failedNames].filter(Boolean),
+  };
+}
+
+// All of them: counts, medians, the share that ever failed CI and the checks that failed most.
+export function summarize(ms) {
+  const byCheck = new Map();
+  for (const m of ms) for (const n of m.failedChecks) byCheck.set(n, (byCheck.get(n) ?? 0) + 1);
+  return {
+    prs: ms.length,
+    merged: ms.filter((m) => m.state === "MERGED").length,
+    open: ms.filter((m) => m.state === "OPEN").length,
+    closed: ms.filter((m) => m.state === "CLOSED").length,
+    medianHoursTicketToPr: median(ms.map((m) => m.hoursTicketToPr)),
+    medianHoursToFirstReview: median(ms.map((m) => m.hoursToFirstReview)),
+    medianHoursToMerge: median(ms.map((m) => m.hoursToMerge)),
+    medianReviewRounds: median(ms.map((m) => m.reviewRounds)),
+    medianThreads: median(ms.map((m) => m.threads)),
+    ciFailedShare: ms.length ? ms.filter((m) => m.failedCommits > 0).length / ms.length : null,
+    topFailedChecks: [...byCheck].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([name, prs]) => ({ name, prs })),
+  };
+}
+
+const fmtH = (h, lang) => {
+  if (h === null) return "—";
+  if (h < 48) return lang === "ru" ? `${Math.round(h)} ч` : `${Math.round(h)} h`;
+  return lang === "ru" ? `${Math.round(h / 24)} дн` : `${Math.round(h / 24)} d`;
+};
+const pct = (x) => (x === null ? "—" : `${Math.round(x * 100)}%`);
+const num = (x) => (x === null ? "—" : String(Math.round(x * 10) / 10));
+
+// A few lines for the chat, in the reader's language.
+export function metricsText(s, { since, lang = "en" }) {
+  const ru = lang === "ru";
+  const top = s.topFailedChecks.map((c) => `${c.name} (${c.prs})`).join(", ") || "—";
+  return [
+    ru ? `**Фабрика с ${since}:** ${s.prs} PR, влито ${s.merged}, открыто ${s.open}, закрыто без мержа ${s.closed}.` : `**The factory since ${since}:** ${s.prs} PRs, ${s.merged} merged, ${s.open} open, ${s.closed} closed unmerged.`,
+    "",
+    ru ? `- От тикета до PR: ${fmtH(s.medianHoursTicketToPr, lang)} (медиана)` : `- Ticket to PR: ${fmtH(s.medianHoursTicketToPr, lang)} (median)`,
+    ru ? `- До первого ревью: ${fmtH(s.medianHoursToFirstReview, lang)}` : `- To the first review: ${fmtH(s.medianHoursToFirstReview, lang)}`,
+    ru ? `- От PR до мержа: ${fmtH(s.medianHoursToMerge, lang)}` : `- PR to merge: ${fmtH(s.medianHoursToMerge, lang)}`,
+    ru ? `- Раундов ревью: ${num(s.medianReviewRounds)}, замечаний: ${num(s.medianThreads)} на PR` : `- Review rounds: ${num(s.medianReviewRounds)}, comments: ${num(s.medianThreads)} per PR`,
+    ru ? `- Падал CI хотя бы раз: ${pct(s.ciFailedShare)} PR; чаще всего: ${top}` : `- CI failed at least once: ${pct(s.ciFailedShare)} of PRs; most often: ${top}`,
+  ].join("\n");
+}

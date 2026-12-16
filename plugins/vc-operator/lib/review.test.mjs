@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isBot, openThreads, parsePr, reviewersToAsk } from "./review.mjs";
+import { isBot, openThreads, remarks, parsePr, reviewersToAsk } from "./review.mjs";
 
 const thread = (id, login, extra = {}) => ({
   id,
@@ -32,4 +32,13 @@ test("after a round, the people whose threads it answered and who asked for chan
     { state: "CHANGES_REQUESTED", author: { login: "coderabbitai", __typename: "Bot" } },
   ];
   assert.deepEqual(reviewersToAsk({ threads, answered: ["T1", "T2", "T3", "T5"], latestReviews, author: "me" }), ["alice", "dave"]);
+});
+
+test("remarks keep people's review threads, not bots' or the author's own", () => {
+  const nodes = [
+    { path: "a.vue", isResolved: true, comments: { nodes: [{ author: { login: "dev" }, body: " Use VcButton here ", url: "c1" }, { author: { login: "op" }, body: "Done in abc" }] } },
+    { path: "b.ts", isResolved: false, comments: { nodes: [{ author: { login: "github-advanced-security[bot]" }, body: "x" }] } },
+    { path: "c.ts", isResolved: false, comments: { nodes: [{ author: { login: "op" }, body: "note to self" }] } },
+  ];
+  assert.deepEqual(remarks(nodes, "op"), [{ path: "a.vue", resolved: true, by: "dev", body: "Use VcButton here", url: "c1", replies: ["Done in abc"] }]);
 });

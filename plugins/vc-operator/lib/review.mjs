@@ -41,3 +41,22 @@ export function reviewersToAsk({ threads = [], answered = [], latestReviews = []
   ];
   return [...new Set(people.filter((p) => p && p !== author))];
 }
+
+// What people (not bots, not the author) remarked in a pull request's review threads, for learning from them:
+// each thread's first remark, where, whether it was resolved, and the replies after it.
+export function remarks(nodes, author) {
+  return (nodes ?? [])
+    .map((t) => {
+      const [first, ...rest] = t.comments?.nodes ?? [];
+      return { t, first, rest };
+    })
+    .filter(({ first }) => first && !isBot(first.author) && first.author?.login !== author)
+    .map(({ t, first, rest }) => ({
+      path: t.path ?? null,
+      resolved: Boolean(t.isResolved),
+      by: first.author?.login ?? null,
+      body: String(first.body ?? "").trim(),
+      url: first.url ?? null,
+      replies: rest.map((c) => String(c.body ?? "").trim()).filter(Boolean),
+    }));
+}
