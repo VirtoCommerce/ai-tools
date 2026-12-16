@@ -21,10 +21,12 @@ exactly that address.
    caller saved one). Note every difference a person would call a mistake: text, spacing, alignment,
    colour, missing or extra elements, something cut off or overflowing, an empty or broken state.
    A Claude Design prototype the caller names (its address and the state to open): open it in a second tab
-   (`tabs_create`), bring it to that state, and look at both at the same width, side by side, state by state
+   (`tabs_create`). claude.ai shows the prototype in a frame from another address, whose styles the page cannot
+   read: open that frame's own address (its `src`, from `find` or `read_page`) in the tab instead. Bring it to that state, and look at both at the same width, side by side, state by state
    (hover, open, empty, error, selected). Measure instead of guessing where it matters: read the computed padding,
    gap, font size and colour of the same element in both tabs (`javascript_tool` with `getComputedStyle`, reading
    only). Name each difference with both values ("the zone's padding: 12px in the prototype, 8px on the page").
+   When the prototype's styles still cannot be read, compare by eye at the same width and say the values are by eye.
    The prototype is intent, not law: a difference that follows the ticket's text or the theme is not a mistake;
    say it as a difference the caller decides on.
 4. **Other places a style can break**, only when the caller says a style line changed (otherwise skip this step), per

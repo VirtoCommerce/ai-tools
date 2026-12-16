@@ -20,11 +20,12 @@ function main() {
   const i = argv.indexOf("--since");
   const since = i >= 0 ? argv[i + 1] : new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(since))) return out({ ok: false, stop: "usage: lessons.mjs [--since YYYY-MM-DD]" }, 1);
-  const hits = JSON.parse(gh("search", "prs", "--owner", "VirtoCommerce", "--label", "ai-factory", "--updated", `>=${since}`, "--limit", "200", "--json", "repository,number"));
+  const hits = JSON.parse(gh("search", "prs", "--owner", "VirtoCommerce", "--label", "ai-factory", "--updated", `>=${since}`, "--limit", "200", "--json", "repository,number,title")).filter((h) => !/^chore\(factory\)/i.test(h.title));
   const repos = {};
   for (const h of hits) {
     const [o, r] = h.repository.nameWithOwner.split("/");
-    const pr = JSON.parse(gh("api", "graphql", "-f", `query=${QUERY}`, "-F", `o=${o}`, "-F", `r=${r}`, "-F", `n=${h.number}`)).data.repository.pullRequest;
+    const pr = JSON.parse(gh("api", "graphql", "-f", `query=${QUERY}`, "-F", `o=${o}`, "-F", `r=${r}`, "-F", `n=${h.number}`))?.data?.repository?.pullRequest;
+    if (!pr) continue;
     const found = remarks(pr.reviewThreads?.nodes, pr.author?.login).map((x) => ({ pr: pr.url, ...x }));
     if (found.length) (repos[h.repository.nameWithOwner] ??= []).push(...found);
   }

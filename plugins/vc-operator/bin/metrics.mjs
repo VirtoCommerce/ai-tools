@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The factory's numbers from GitHub, for the pull requests labelled ai-factory (skills/factory/SKILL.md).
 //   metrics.mjs [--since <YYYY-MM-DD>] [--jira <file.json>] [--lang en|ru]
+//   metrics.mjs --keys [--since <YYYY-MM-DD>]   only the ticket keys those pull requests name, for --jira
 // --since: pull requests created on or after it (default: 28 days ago). --jira: { "<KEY>": "<the ticket's created
 // time>" } for the ticket-to-PR time, read by the agent through the Atlassian connector. Prints { ok, text, summary,
 // prs }. Reads only.
@@ -13,10 +14,12 @@ const out = (obj, code = 0) => {
   process.stdout.write(`${JSON.stringify(obj, null, 2)}\n`);
   process.exitCode = code;
 };
+const KEY = /\b[A-Z][A-Z0-9]+-\d+\b/;
+const FACTORY = /^chore\(factory\)/i;
 const QUERY = `query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){
   url title state isDraft createdAt mergedAt closedAt author{login} repository{nameWithOwner}
-  reviews(first:100){nodes{state submittedAt author{login __typename}}}
-  reviewThreads(first:1){totalCount}
+  reviews(first:100){nodes{state submittedAt commit{oid} author{login __typename}}}
+  reviewThreads(first:100){nodes{comments(first:1){nodes{author{login __typename}}}}}
   timelineItems(itemTypes:[READY_FOR_REVIEW_EVENT],first:5){nodes{... on ReadyForReviewEvent{createdAt}}}
   commits(last:100){nodes{commit{statusCheckRollup{state contexts(first:60){nodes{
     ... on CheckRun{name conclusion} ... on StatusContext{context state}}}}}}}}}}`;
@@ -30,16 +33,23 @@ function main() {
   const since = get("since") ?? new Date(Date.now() - 28 * 864e5).toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) return out({ ok: false, stop: "usage: metrics.mjs [--since YYYY-MM-DD] [--jira <file>] [--lang en|ru]" }, 1);
   const jira = get("jira") && existsSync(get("jira")) ? JSON.parse(readFileSync(get("jira"), "utf8")) : {};
-  const hits = JSON.parse(gh("search", "prs", "--owner", "VirtoCommerce", "--label", "ai-factory", "--created", `>=${since}`, "--limit", "200", "--json", "repository,number"));
+  // The factory's own rule changes (chore(factory): …) are about the factory, not its work.
+  const hits = JSON.parse(gh("search", "prs", "--owner", "VirtoCommerce", "--label", "ai-factory", "--created", `>=${since}`, "--limit", "200", "--json", "repository,number,title")).filter((h) => !FACTORY.test(h.title));
+  if (argv.includes("--keys")) return out({ ok: true, since, keys: [...new Set(hits.map((h) => h.title.match(KEY)?.[0]).filter(Boolean))] });
   const prs = [];
+  const unread = [];
   for (const h of hits) {
     const [o, r] = h.repository.nameWithOwner.split("/");
-    const node = JSON.parse(gh("api", "graphql", "-f", `query=${QUERY}`, "-F", `o=${o}`, "-F", `r=${r}`, "-F", `n=${h.number}`)).data.repository.pullRequest;
-    const key = String(node.title).match(/\b[A-Z][A-Z0-9]+-\d+\b/)?.[0];
+    const node = JSON.parse(gh("api", "graphql", "-f", `query=${QUERY}`, "-F", `o=${o}`, "-F", `r=${r}`, "-F", `n=${h.number}`))?.data?.repository?.pullRequest;
+    if (!node) {
+      unread.push(`${h.repository.nameWithOwner}#${h.number}`);
+      continue;
+    }
+    const key = String(node.title).match(KEY)?.[0];
     prs.push(prMetrics(node, { ticketCreated: key ? (jira[key] ?? null) : null }));
   }
   const summary = summarize(prs);
-  out({ ok: true, text: metricsText(summary, { since, lang: get("lang") === "ru" ? "ru" : "en" }), summary, prs });
+  out({ ok: true, text: metricsText(summary, { since, lang: get("lang") === "ru" ? "ru" : "en" }), summary, prs, unread });
 }
 
 try {

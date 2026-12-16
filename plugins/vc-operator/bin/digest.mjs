@@ -30,8 +30,8 @@ function main() {
       return { key: jira.key, error: String(e.stderr || e.message).trim().slice(0, 300) };
     }
   });
-  const ok = results.filter((r) => !r.error);
-  const { text } = digestText({ items: ok.map((r) => r.digest), lang });
+  const items = results.map((r, i) => r.digest ?? { key: r.key, title: tasks[i].about || tasks[i].title, url: tasks[i].url ?? null, status: tasks[i].status ?? null, error: true });
+  const { text } = digestText({ items, lang });
   out({
     ok: true,
     text,

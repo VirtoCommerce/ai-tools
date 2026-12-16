@@ -229,9 +229,9 @@ test("a deployment carrying an older build than the part's newest is updated, no
   const part = pr({ url: "u1", review: null });
   const stale = status([part, dep(["vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip"])], "ru", { deploy: plan }).text;
   assert.match(stale, /В выкатке на qa старая сборка: заменю её на новую/);
-  assert.match(stale, /Делаю сам, от тебя ничего не нужно:\n- заменяю выкатку на qa: в ней старая сборка — FE часть; потом попросим команду влить\./);
+  assert.match(stale, /Делаю сам, от тебя ничего не нужно:\n- обновляю выкатку на qa: в ней старая сборка — FE часть; когда откроется новая, спрошу, как её влить\./);
   assert.doesNotMatch(stale, /Влейте|ждёт мержа/);
-  const building = status([part, dep(["old.zip"])], "ru", { deploy: { ...plan, ready: false } }).text;
+  const building = status([part, dep(["vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip"])], "ru", { deploy: { ...plan, ready: false } }).text;
   assert.match(building, /➡️ \*\*Что дальше:\*\* пока ничего не нужно: новая сборка ещё собирается, потом обновлю выкатку на qa\./);
   const fresh = status([part, dep(["vc-theme-b2b-vue-2.65.0-pr-2785-08dc-08dc66a0.zip"])], "ru", { deploy: plan }).text;
   assert.match(fresh, /Выкатка на qa ждёт мержа: попросить команду влить её/);
@@ -406,7 +406,9 @@ test("one deployment of the whole story is recognised for every subtask it carri
   assert.equal(fresh.text.match(/ждёт мержа: попросить команду/g).length, 1);
   assert.doesNotMatch(fresh.text, /Выкатить на тестовую среду/);
   const stale = statusText({ key: "VCST-1", jira: { title: "S" }, prs, lang: "ru", now: NOW, tasks, deploys: plans("VirtoCommerce.XOrder_3.1.0-pr-62-b.zip", "VirtoCommerce.XOrder_3.1.0-pr-63-c.zip") });
-  assert.deepEqual(stale.doing.map((d) => [d.what, d.prs, d.deployment]), [["deployStale", ["x62", "x63"], "d9"]]);
+  // Subtask 2's older x-order build is replaced; subtask 3 builds the same module in another pull request, so it is
+  // not pushed into that deployment: one environment runs one build of a module.
+  assert.deepEqual(stale.doing.map((d) => [d.what, d.prs, d.deployment]), [["deployStale", ["x62"], "d9"]]);
   assert.doesNotMatch(stale.text, /ждёт мержа: попросить/);
   assert.equal(stale.text.match(/В выкатке на qa старая сборка/g).length, 1);
 });
@@ -438,7 +440,7 @@ test("a story in the digest says how its subtasks stand", () => {
   const tasks = [{ key: "VCST-2", title: "A", needs: [] }, { key: "VCST-3", title: "B", needs: ["VCST-2"] }, { key: "VCST-4", title: "C", needs: ["VCST-3"] }];
   const prs = [pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "x62", task: "VCST-2" })];
   const d = statusText({ key: "VCST-1", jira: { about: "История" }, prs, lang: "ru", now: NOW, tasks, deploys: {} }).digest;
-  assert.deepEqual(d.facts.slice(0, 3), ["Подзадач 3: 1 в работе, 2 не начато", "Можно начинать подзадачу 2: то, на что она опирается, уже готово", "Подзадача 3 ждёт подзадачу 2"]);
+  assert.deepEqual(d.facts.slice(0, 3), ["Подзадачи: в работе 1, не начато 2", "Можно начинать подзадачу 2: то, на что она опирается, уже готово", "Подзадача 3 ждёт подзадачу 2"]);
 });
 test("subtasks building the same module are separate deployments, and builds already on an environment are not offered", () => {
   const tasks = [{ key: "VCST-2", title: "A" }, { key: "VCST-3", title: "B" }, { key: "VCST-4", title: "C" }];
@@ -460,4 +462,45 @@ test("subtasks building the same module are separate deployments, and builds alr
   const there = statusText({ key: "VCST-1", jira: { title: "S" }, prs: [...prs, merged], lang: "ru", now: NOW, tasks, deploys });
   assert.equal(there.text.match(/Выкатить на тестовую среду/g).length, 1);
   assert.doesNotMatch(there.text, /в подзадаче 2\. Сборки/);
+});
+
+test("a story with several storefront parts: the part stacked on the earlier one carries it", () => {
+  const tasks = [{ key: "VCST-2", title: "A" }, { key: "VCST-3", title: "B" }];
+  const fe10 = pr({ number: 10, url: "f10", task: "VCST-2" });
+  const fe11 = pr({ number: 11, url: "f11", task: "VCST-3", head: "feat/b", base: "feat/a" });
+  const plans = {
+    "VCST-2": { ready: true, builds: [{ pr: "f10", kind: "theme", file: "vc-theme-b2b-vue-2.65.0-pr-10-a.zip" }] },
+    "VCST-3": { ready: true, builds: [{ pr: "f11", kind: "theme", file: "vc-theme-b2b-vue-2.65.0-pr-11-b.zip" }] },
+  };
+  const dep = (state) => pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 9, url: "d9", head: "VCST-1-qa-deployment", state, pins: ["vc-theme-b2b-vue-2.65.0-pr-11-b.zip"], storefront: "https://qa-storefront.example/" });
+  const open = statusText({ key: "VCST-1", jira: { title: "S" }, prs: [fe10, fe11, dep("OPEN")], lang: "ru", now: NOW, tasks, deploys: plans });
+  assert.equal(open.doing.filter((d) => d.what === "deployStale").length, 0, "not stale: subtask 2's storefront is in subtask 3's");
+  assert.equal(open.text.match(/Выкатка на qa ждёт мержа: попросить/g).length, 1);
+  const merged = statusText({ key: "VCST-1", jira: { title: "S" }, prs: [fe10, fe11, dep("MERGED")], lang: "ru", now: NOW, tasks, deploys: plans });
+  assert.doesNotMatch(merged.text, /Выкатить на тестовую среду/, "nothing offered again: both are on the environment");
+  assert.match(merged.digest.facts.join("\n"), /Посмотреть можно на: \[qa\]\(https:\/\/qa-storefront\.example\/\)/);
+});
+
+test("a deployment holding another task's build of the module is not ours to replace", () => {
+  const dep = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 9, url: "d9", head: "VCST-1-qa-deployment", pins: ["VirtoCommerce.XOrderExtensions_1.0.0-pr-5-a.zip"] });
+  const be = pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "x62" });
+  const plan = { ready: true, builds: [{ pr: "x62", id: "VirtoCommerce.XOrder", file: "VirtoCommerce.XOrder_3.1.0-pr-62-a.zip" }] };
+  const { doing } = status([be, dep], "ru", { deploy: plan });
+  assert.equal(doing.filter((d) => d.what === "deployStale").length, 0);
+});
+
+test("the summary promises only the move the agent makes", () => {
+  const both = pr({ url: "u1", mergeState: "DIRTY", checks: { total: 3, failed: 1, running: 0 }, failedChecks: [{ name: "ci" }] });
+  const a = status([both], "ru");
+  assert.deepEqual(a.doing.map((d) => d.what), ["conflict"]);
+  assert.doesNotMatch(a.text, /выясняю, в чём дело, и чиню/);
+  const draft = pr({ url: "u2", draft: true, waitsTests: true });
+  const b = status([draft], "ru");
+  assert.equal(b.doing.length, 0);
+  assert.doesNotMatch(b.text, /отправляю/);
+});
+
+test("a task that could not be read stays in the digest", () => {
+  const { text } = digestText({ items: [{ key: "VCST-5", title: "Новая задача", url: "https://j/VCST-5", error: true }], lang: "ru" });
+  assert.match(text, /1 в работе\.\n\n1\. ❔ \[Новая задача\]\(https:\/\/j\/VCST-5\) \(VCST-5\)\n   - Не получилось прочитать её PR/);
 });

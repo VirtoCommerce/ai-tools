@@ -101,9 +101,9 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    (the status recognises that one deployment for each subtask whose modules it pins). It reads GitHub and edits the plugin's own clone of
    vc-deploy-dev on a new local branch; its JSON says what it changed and what stands in the way:
    - `unsupported`: this environment sets that part another way (no `theme/artifact.json`, a platform build). Give the
-     operator the team message (below) for that part.
+     operator the devops message for that part ([asking.md](asking.md), "Who to go to").
    - `deploysOnPush` false for a part: the branch has no deploy workflow that runs on a merge; the pin lands but
-     nothing redeploys. Tell the operator and give the team message instead of opening the PR.
+     nothing redeploys. Tell the operator and give the devops message instead of opening the PR.
    - `reformatted`: the manifest's layout changed beyond the pin; say so in the PR body ("review with Hide
      whitespace").
 4. **Open it** (`canPush` true): in the clone, `git add` the files the JSON lists, commit `<KEY>: deploy to <env>`,
@@ -123,8 +123,11 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
 6. **Check it against the ticket, on a yes.** Once the storefront serves the build, ask first, in two or three short
    plain lines: what you will do, how long it takes, what they get. "Проверить задачу на vcst-qa по критериям из
    тикета? Пройду каждый пункт как покупатель, займёт минут 10. Пришлю список: что работает, что нет, со ссылками."
-   Count about two minutes per criterion. On a yes, start `vc-operator:env-check` with the storefront address, the ticket's acceptance criteria as numbered (intake.md), the changed pages, the task in
-   plain words and the test data the task notes name. It walks each criterion on the environment. Show the operator
+   Count about two minutes per criterion. A storefront that asks to sign in (most B2B stores do): say in the same
+   question that they sign in there first in the browser pane with the store's test account (environment.md,
+   "Signing in"); otherwise most points come back "could not check". On a yes, start `vc-operator:env-check` with
+   the storefront address, the ticket's acceptance criteria numbered in the ticket's order, the changed pages, the
+   task in plain words and the test data the task notes name. It walks each criterion on the environment. Show the operator
    one line per criterion, in their language, the criterion in their words and a link to the spot:
    ```
    Проверил на vcst-qa по критериям из задачи:
@@ -135,18 +138,19 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    A failed criterion is your work: fix it (phase 4 in the part's worktree, then the review round), deploy the new
    build the same way and check again. A criterion it could not check goes to the operator with what they need to
    check it themselves. Then offer, once: "Add this check to the pull request so the reviewer sees it?" On a yes,
-   post the same list in English as a comment on the FE part's pull request (`gh pr comment <number> --body-file
+   post the same list in English as a comment on the FE part's pull request (no FE part: the first BE part's) (`gh pr comment <number> --body-file
    <file>`), with the environment and the build.
 7. **Record** in the task notes: `Deploy: <env> <deployment PR link> <what it replaced>`. The PR summary's
    "checked" line says where it runs. A new build of a deployed part (a push after review): plan again and offer to
    deploy it in the same way. A deployment PR still open when a part gets a newer build is stale (the task status
-   says so): never ask the team to merge it. Prepare again with the same `--env`, open the new one, and close the
-   stale one with a comment linking it.
+   says so): never ask the team to merge it. Plan again with the same `--env` and `--own`, and only when "Before it
+   goes" finds nothing in the way, prepare, open the new one, close the stale one with a comment linking it, and
+   ask how the new one gets merged (step 4).
 
-The team message (asking.md, "A message for the team"; an environment that is down or did not redeploy goes to devops, "Who to go to"), in English:
+The team message (asking.md, "A message for the team"; an environment problem goes to devops, "Who to go to"), in
+English, with one link: the deployment pull request, or without one (no fork) the `compare` link with the changes:
 
-> To check <KEY> (<one-line summary>), please deploy <PR links> to <env>. <The deployment PR link, when there is
-> one.> From the ai-tools repository this is `/qa-deploy-pr <KEY> <env>`.
+> To check <KEY> (<one-line summary>) on <env>, could you merge this deployment? <the one link>
 
 ## Putting it back
 

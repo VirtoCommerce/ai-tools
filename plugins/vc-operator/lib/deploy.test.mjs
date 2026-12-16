@@ -117,6 +117,7 @@ test("deploysOnPush reads the push trigger's branch globs", () => {
 
 test("storefrontUrl finds the storefront host", () => {
   assert.equal(storefrontUrl("a: https://vcst-qa-storefront.govirto.com/ucp/mcp"), "https://vcst-qa-storefront.govirto.com/");
+  assert.equal(storefrontUrl("  storefront:\n  - host: vcst-demo-storefront.govirto.com\n"), "https://vcst-demo-storefront.govirto.com/", "a bare host: line counts too");
   assert.equal(storefrontUrl("nothing"), null);
 });
 
@@ -200,4 +201,12 @@ test("environmentCheck: a dead storefront or a failed deploy run is down; others
   assert.equal(environmentCheck({ live: false }).down, true);
   assert.equal(environmentCheck({ runs: { backend: { status: "completed", conclusion: "failure", url: "r" } } }).down, true);
   assert.equal(environmentCheck({ runs: { backend: { status: "in_progress", conclusion: "" } } }).down, false);
+});
+
+test("environmentCheck: the task's own builds are matched by repository, not by number alone", () => {
+  const changes = [{ file: "theme/artifact.json", from: "https://x/packages/vc-theme-b2b-vue-2.65.0-pr-63-f0fd.zip", to: "t" }];
+  const other = environmentCheck({ live: true, changes, ownPrs: [{ repo: "VirtoCommerce/vc-module-x-order", number: 63 }] });
+  assert.deepEqual(other.replaces, [{ what: "theme", pr: 63 }], "x-order #63 is not the storefront's #63");
+  const mine = environmentCheck({ live: true, changes, ownPrs: [{ repo: "VirtoCommerce/vc-frontend", number: 63 }] });
+  assert.deepEqual(mine.replaces, []);
 });

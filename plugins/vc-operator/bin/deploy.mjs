@@ -7,7 +7,7 @@
 //     task's last, the last one the operator chose, or the backend in use. The operator always picks.
 //     With --env it also checks the environment (`environment`): whether the storefront answers, whether its last
 //     deploy runs failed, and the open deployments of other tasks into it (--own: more keys that count as this
-//     task's, a story's subtasks).
+//     task's, a story's subtasks, comma-separated in one value).
 //   prepare --key <KEY> --env <branch> [--notes <file>] [--pr <owner/repo#n> ...] [--theme-url <url>] [--release <Id>=<version>] [--align]
 //     Reads each PR's build, checks the environment branch of VirtoCommerce/vc-deploy-dev, and writes the change
 //     into the plugin's own clone on a new local branch <KEY>-<env>-deployment. Commits, pushes and opens nothing.
@@ -94,6 +94,15 @@ function readPr(ref) {
     running: checks.filter((c) => (c.status && c.status !== "COMPLETED") || c.state === "PENDING").length,
     build: artifactOf(pr.body),
   };
+}
+
+// The pull requests a key names, without reading them: { repo, number }.
+function refsOf(key) {
+  try {
+    return ghJson("search", "prs", key, "--owner", "VirtoCommerce", "--limit", "50", "--json", "repository,number").map((h) => ({ repo: h.repository.nameWithOwner, number: h.number }));
+  } catch {
+    return [];
+  }
 }
 
 // Every pull request with the key across VirtoCommerce, but the deployment ones.
@@ -345,18 +354,21 @@ function plan(o) {
   const r = compute({ ...o, env, align: undefined }, picked.filter((p) => p.build), text);
   if (r.stop) return out({ ...base, ready: false, stop: r.stop }, 1);
   const alreadyThere = !notBuilt.length && !r.changes.length;
-  const keys = [o.key, ...String(o.own ?? "").split(",")].filter(Boolean);
-  // A build of the same pull request is an update; any other pull request's build is someone's test it replaces.
-  const ownPrs = picked.map((p) => p.number);
-  const environment = checkEnvironment(env, keys, r.changes, ownPrs);
+  const ownKeys = String(o.own ?? "").split(",").map((k) => k.trim()).filter(Boolean);
+  const keys = [o.key, ...ownKeys];
+  // A build of the task's own pull requests (the story's subtasks named in --own included) is an update; any other
+  // pull request's build is someone's test it replaces. Nothing to check when the builds are there already.
+  const ref = (url) => url.match(/github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)/);
+  const ownPrs = [...[...picked.map((p) => p.url), ...skipped.map((x) => x.pr)].map(ref).filter(Boolean).map((m) => ({ repo: m[1], number: Number(m[2]) })), ...ownKeys.flatMap(refsOf)];
+  const environment = alreadyThere ? null : checkEnvironment(env, keys, r.changes, ownPrs);
   const sameModule = sameModuleTwice(picked.filter((p) => p.build?.kind === "module").map((p) => ({ id: p.build.id, pr: p.url })));
   out({
     ...base,
-    storefront: environment.storefront,
+    storefront: environment?.storefront ?? storefrontUrl(fileAt(REPO, "infra/environments.yml", env)),
     environment,
     sameModule,
     alreadyThere,
-    ready: !alreadyThere && !notBuilt.length && !blockers.length && !r.taskModuleBehind.length && !r.changes.some((c) => c.drop) && !sameModule.length && !environment.down,
+    ready: !alreadyThere && !notBuilt.length && !blockers.length && !r.taskModuleBehind.length && !r.changes.some((c) => c.drop) && !sameModule.length && !environment?.down,
     changes: r.changes,
     modulesBehind: r.lagging,
     platformBehind: r.platformBehind,

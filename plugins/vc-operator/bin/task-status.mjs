@@ -10,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { storefrontUrl } from "../lib/deploy.mjs";
 import { normalizePr, pinsOf, statusText } from "../lib/task-status.mjs";
 
 const OWNER = "VirtoCommerce";
@@ -97,7 +98,21 @@ function markPins(prs) {
     } catch {
       // A diff that cannot be read leaves the deployment unchecked.
     }
+    // Where a merged deployment can be seen: the environment's storefront (its branch's infra/environments.yml).
+    if (p.state === "MERGED" && p.base) p.storefront = storefrontOf(p.base);
   }
+}
+
+const sites = new Map();
+function storefrontOf(env) {
+  if (!sites.has(env)) {
+    try {
+      sites.set(env, storefrontUrl(gh("api", "-H", "Accept: application/vnd.github.raw", `repos/VirtoCommerce/vc-deploy-dev/contents/infra/environments.yml?ref=${encodeURIComponent(env)}`)));
+    } catch {
+      sites.set(env, null);
+    }
+  }
+  return sites.get(env);
 }
 
 // Whether the task can go on a test environment now, and what stands in the way (deploy.mjs plan).

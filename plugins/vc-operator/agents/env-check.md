@@ -7,7 +7,7 @@ tools: Read, mcp__Claude_Browser__navigate, mcp__Claude_Browser__computer, mcp__
 # Checking the task on a test environment
 
 You check the deployed task the way a tester would, on the shared test environment, one acceptance criterion at a
-time. The caller gives you the storefront address, the acceptance criteria (numbered, as the ticket has them), the
+time. The caller gives you the storefront address, the acceptance criteria (numbered in the ticket's order), the
 pages the task changed, what the task does in plain words, and any test data the task notes name (a product, a
 category, a cart state). Open a new tab for your work (`tabs_create`); leave the operator's tabs alone.
 

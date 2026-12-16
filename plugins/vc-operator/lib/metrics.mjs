@@ -12,7 +12,7 @@ export const median = (xs) => {
 const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED"]);
 
 // One pull request (the graphql node bin/metrics.mjs reads) as the numbers the factory is judged by.
-export function prMetrics(pr, { ticketCreated = null } = {}) {
+export function prMetrics(pr, { ticketCreated = null, now = Date.now() } = {}) {
   const author = pr.author?.login ?? null;
   const reviews = (pr.reviews?.nodes ?? []).filter((r) => !isBot(r.author) && r.author?.login !== author && r.submittedAt);
   const readyAt = (pr.timelineItems?.nodes ?? []).map((n) => n.createdAt).filter(Boolean).sort()[0] ?? (pr.isDraft ? null : pr.createdAt);
@@ -31,9 +31,12 @@ export function prMetrics(pr, { ticketCreated = null } = {}) {
     state: pr.state,
     hoursTicketToPr: hours(ticketCreated, pr.createdAt),
     hoursToFirstReview: hours(readyAt, firstReview),
+    // Still waiting for its first review: how long so far (an open, ready pull request nobody has reviewed yet).
+    hoursWaitingForReview: !firstReview && readyAt && pr.state === "OPEN" && !pr.isDraft ? hours(readyAt, new Date(now).toISOString()) : null,
     hoursToMerge: pr.mergedAt ? hours(pr.createdAt, pr.mergedAt) : null,
-    reviewRounds: reviews.filter((r) => r.state === "CHANGES_REQUESTED" || r.state === "COMMENTED").length,
-    threads: pr.reviewThreads?.totalCount ?? 0,
+    // A round is a version of the code people reviewed: replies in a thread add reviews, not rounds.
+    reviewRounds: new Set(reviews.map((r) => r.commit?.oid ?? r.submittedAt.slice(0, 10))).size,
+    threads: (pr.reviewThreads?.nodes ?? []).filter((x) => { const a = x.comments?.nodes?.[0]?.author; return a && !isBot(a) && a.login !== author; }).length,
     failedCommits,
     failedChecks: [...failedNames].filter(Boolean),
   };
@@ -50,6 +53,8 @@ export function summarize(ms) {
     closed: ms.filter((m) => m.state === "CLOSED").length,
     medianHoursTicketToPr: median(ms.map((m) => m.hoursTicketToPr)),
     medianHoursToFirstReview: median(ms.map((m) => m.hoursToFirstReview)),
+    waitingForReview: ms.filter((m) => m.hoursWaitingForReview !== null).length,
+    longestWaitHours: Math.max(0, ...ms.map((m) => m.hoursWaitingForReview ?? 0)),
     medianHoursToMerge: median(ms.map((m) => m.hoursToMerge)),
     medianReviewRounds: median(ms.map((m) => m.reviewRounds)),
     medianThreads: median(ms.map((m) => m.threads)),
@@ -71,10 +76,11 @@ export function metricsText(s, { since, lang = "en" }) {
   const ru = lang === "ru";
   const top = s.topFailedChecks.map((c) => `${c.name} (${c.prs})`).join(", ") || "—";
   return [
-    ru ? `**Фабрика с ${since}:** ${s.prs} PR, влито ${s.merged}, открыто ${s.open}, закрыто без мержа ${s.closed}.` : `**The factory since ${since}:** ${s.prs} PRs, ${s.merged} merged, ${s.open} open, ${s.closed} closed unmerged.`,
+    ru ? `**Фабрика с ${since}:** ${s.prs} PR, влито ${s.merged}, открыто ${s.open}, закрыто без мержа ${s.closed}.` : `**The factory since ${since}:** ${s.prs} ${s.prs === 1 ? "PR" : "PRs"}, ${s.merged} merged, ${s.open} open, ${s.closed} closed unmerged.`,
     "",
     ru ? `- От тикета до PR: ${fmtH(s.medianHoursTicketToPr, lang)} (медиана)` : `- Ticket to PR: ${fmtH(s.medianHoursTicketToPr, lang)} (median)`,
-    ru ? `- До первого ревью: ${fmtH(s.medianHoursToFirstReview, lang)}` : `- To the first review: ${fmtH(s.medianHoursToFirstReview, lang)}`,
+    (ru ? `- До первого ревью: ${fmtH(s.medianHoursToFirstReview, lang)}` : `- To the first review: ${fmtH(s.medianHoursToFirstReview, lang)}`) +
+      (s.waitingForReview ? (ru ? `; ещё ждут ревью: ${s.waitingForReview}, дольше всех ${fmtH(s.longestWaitHours, lang)}` : `; still waiting: ${s.waitingForReview}, the longest ${fmtH(s.longestWaitHours, lang)}`) : ""),
     ru ? `- От PR до мержа: ${fmtH(s.medianHoursToMerge, lang)}` : `- PR to merge: ${fmtH(s.medianHoursToMerge, lang)}`,
     ru ? `- Раундов ревью: ${num(s.medianReviewRounds)}, замечаний: ${num(s.medianThreads)} на PR` : `- Review rounds: ${num(s.medianReviewRounds)}, comments: ${num(s.medianThreads)} per PR`,
     ru ? `- Падал CI хотя бы раз: ${pct(s.ciFailedShare)} PR; чаще всего: ${top}` : `- CI failed at least once: ${pct(s.ciFailedShare)} of PRs; most often: ${top}`,

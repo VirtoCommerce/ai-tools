@@ -17,13 +17,6 @@ can be seen). Only facts: no suggestions and no next step here. What to do about
 4. **Before you show it**, read every task's `failedChecks` the way task-status.md, step 3, says, and rewrite the
    task's line if a check fails for a reason the line does not tell, still as a fact ("падают проверки — не из-за
    нас, вышло обновление безопасности").
-5. **Show** `text` as it is, with nothing before or after it.
+5. **Show** `text` with the lines you rewrote, nothing before or after it. A task marked ❔ could not be read this
+   time; it stays in the list.
 
-## Its own session
-
-A move on a task the operator picks from that task's status (starting a subtask, putting it on an environment) runs
-in that task's own session, so each task keeps its context. Start it with the app's session tool when you have it
-(`start_session`, the task's worktree as its folder when the task notes name one, else the repository): a short
-brief in the operator's language with the task's key and Jira link, the move in one sentence, "use the vc-operator
-task skill", and that the operator decides the environment and product questions there. Say in one line that you
-started it, as its link. Without that tool, do it here.

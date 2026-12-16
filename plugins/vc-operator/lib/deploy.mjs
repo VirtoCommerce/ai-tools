@@ -139,7 +139,7 @@ export function deploysOnPush(workflow, branch) {
 
 // The storefront's address from the environment's infra/environments.yml, when it names one.
 export function storefrontUrl(environmentsYml) {
-  const host = String(environmentsYml ?? "").match(/https:\/\/([a-z0-9-]+-storefront\.[a-z0-9.-]+)/i)?.[1];
+  const host = String(environmentsYml ?? "").match(/(?:https:\/\/|host:\s*["']?)([a-z0-9-]+-storefront\.[a-z0-9.-]+)/i)?.[1];
   return host ? `https://${host}/` : null;
 }
 
@@ -230,15 +230,16 @@ export function sameModuleTwice(modules) {
 //   runs: { theme | backend: the last deploy run's conclusion };
 //   others: open deployment pull requests into the environment that are not this task's, with `overlap`, what both set;
 //   replaces: what this deployment replaces that is another pull request's build, someone's test in progress.
+// ownPrs: the task's own pull requests as { repo, number } (a bare number matches any repository).
 export function environmentCheck({ live = null, runs = {}, others = [], changes = [], ownPrs = [] }) {
   const ours = new Set(changes.map((c) => (c.file === "theme/artifact.json" ? "theme" : c.module)).filter(Boolean));
-  const own = new Set(ownPrs.map(Number));
+  const own = (what, n) => ownPrs.some((o) => (typeof o === "number" ? o === n : o.number === n && (what === "theme" ? /\/vc-(frontend|theme)/i.test(o.repo) : /\/vc-(module-|platform)/i.test(o.repo))));
   const failedRuns = Object.entries(runs).filter(([, r]) => r && r.status === "completed" && r.conclusion && r.conclusion !== "success").map(([kind, r]) => ({ kind, url: r.url ?? null }));
   const othersOut = others.map((o) => ({ ...o, overlap: (o.parts ?? []).filter((p) => ours.has(p)) }));
   const replaces = changes
     .filter((c) => !c.align)
     .map((c) => ({ what: c.file === "theme/artifact.json" ? "theme" : c.module, pr: prOfBuild(c.from) }))
-    .filter((x) => x.pr !== null && !own.has(x.pr));
+    .filter((x) => x.pr !== null && !own(x.what, x.pr));
   const down = live === false || failedRuns.length > 0;
   return { live, failedRuns, others: othersOut, replaces, down, collides: othersOut.some((o) => o.overlap.length) };
 }

@@ -13,10 +13,12 @@ Answer in the reader's language; everything written to GitHub or Jira is in Engl
 ## Metrics
 
 1. Period: what the reader names, else the last four weeks.
-2. For the ticket-to-PR time, read the created time of each ticket the factory's pull requests name, through the
-   Atlassian connector, and write `<scratch folder>/created.json` as `{ "<KEY>": "<created>" }`. Without the
-   connector, skip it: that line shows a dash.
-3. Run `node "<plugin folder>/bin/metrics.mjs" --since <date> --jira <that file> --lang <en or ru>` and show `text`.
+2. For the ticket-to-PR time: `node "${CLAUDE_PLUGIN_ROOT}/bin/metrics.mjs" --keys --since <date>` lists the
+   tickets the factory's pull requests name. Read each one's created time through the Atlassian connector and write
+   a JSON file in your temporary folder as `{ "<KEY>": "<created>" }`. Without the connector, skip it: that line
+   shows a dash.
+3. Run `node "${CLAUDE_PLUGIN_ROOT}/bin/metrics.mjs" --since <date> --jira <that file> --lang <en or ru>` and show
+   `text`. A pull request in `unread` could not be read; name it under the text.
 4. Add at most three lines of what stands out and what to do about it, from `summary` and `prs`: a check that fails
    on most pull requests (fix its cause in the task skill or the repository, then name it), reviews waiting long,
    many rounds in one repository (its rules are missing something: the lessons below). No line without numbers
@@ -24,7 +26,7 @@ Answer in the reader's language; everything written to GitHub or Jira is in Engl
 
 ## Lessons from reviews
 
-1. Run `node "<plugin folder>/bin/lessons.mjs" --since <date>`: every remark people made in the review threads of
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/bin/lessons.mjs" --since <date>`: every remark people made in the review threads of
    the factory's pull requests, by repository, with the replies.
 2. Sort the remarks. Keep one when it recurs on two or more pull requests, or when it states a convention ("always",
    "never", "we use X here") that the next task would break again. Drop one-off product decisions and remarks the
@@ -32,13 +34,16 @@ Answer in the reader's language; everything written to GitHub or Jira is in Engl
 3. For each kept remark, find where it belongs and whether it is there already:
    - the repository's own rules (vc-frontend: `.claude/rules/` and `CLAUDE.md`; a module: its `CLAUDE.md` or
      `.claude/rules/`, if it has them): a convention of that code;
-   - the task skill's review lenses (`skills/task/lenses.md` in VirtoCommerce/ai-tools): something the factory's own
-     review should have caught;
+   - the task skill's review lenses: something the factory's own review should have caught. `skills/task/lenses.md`
+     in VirtoCommerce/ai-tools is a copy: the change goes to its source, the vc-frontend plugin's `code-review`
+     skill, and to the copy in the same pull request, with the copy's first line naming the new source commit
+     (the vc-operator README, "The lens copy");
    - already covered: then the rule was not applied; name it as a review gap, not a new rule.
 4. Show the reader the list: each proposed rule in one line, where it goes, and the remarks behind it as links. Ask
    which to propose. Nothing is written before their answer.
 5. Per repository: a worktree on a new branch from its default branch, the smallest change to the rule file in the
-   file's own style, one commit, and a **Draft** pull request labelled `ai-factory` whose description lists each
+   file's own style, one commit, and a **Draft** pull request titled `chore(factory): <what it adds>` (the metrics leave these out) and labelled
+   `ai-factory`, whose description lists each
    rule with the review threads that led to it. Humans review and merge it; you never merge.
 
 For a weekly run, the reader can set up a scheduled task in their app with "factory metrics and lessons for the
