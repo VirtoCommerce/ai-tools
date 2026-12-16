@@ -33,12 +33,21 @@ in the chat. One task: the one they name, else the current one; with none in thi
    suggestion become that too: "checks fail, not because of our code; I can fix all three myself". Then show `text` in your message, with nothing before it. In another language, translate it line by line and keep
    the lamps, links and numbers. Where the task notes know the real reason behind a part's state (a draft kept for a
    reason, a part waiting for a backend release), put that reason in its `→` line in place of the script's.
-4. When it ends with suggestions, ask about them one at a time ([asking.md](asking.md)), the first one first, and do
+4. `doing` lists the moves you make right away, without asking: they touch only the task's own pull requests, can
+   be undone by another push, and the text already says them under "Делаю сам" / "I'm doing these myself". Make them
+   after showing the status, in that order, and when each is done say it in one line with a link ("починил
+   проверки в [FE части](<PR>): упал тест после переименования"):
+   - `fix`, `conflict`, `answer`, `update`: phase 8 (pull-request.md, "Keeping it alive"). Its own stops still hold:
+     a check that needs a person, a conflict or a reviewer's comment that is a product question goes to the operator
+     as a question, and the rest of the move goes on.
+   - `ready`: `gh pr ready <number>` in that part's worktree, after phase 6 is clean for it (pull-request.md, "Open
+     it"). Skip it, and say why in its `→` line, when the task notes keep that draft for a reason.
+   - `deployStale`: deploy.md, a stale open deployment, with the environment it already has (`extra`); the message
+     asking the team to merge the new one follows in your line.
+   A move that turns out not to be safe once you look (the fix needs a product decision, a conflict is in someone
+   else's change) becomes a question like the suggestions below.
+5. When it ends with suggestions, ask about them one at a time ([asking.md](asking.md)), the first one first, and do
    each on a yes:
-   - **Send for review:** `gh pr ready <number>` in that part's worktree, after phase 6 is clean for it
-     (pull-request.md, "Open it").
-   - **Fix checks, resolve a conflict, answer comments, update from the base:** phase 8 (pull-request.md, "Keeping it
-     alive").
    - **Ask the team for a review:** you cannot send messages. Give the message from
      the text as it is, in its code block (a bare link turns into a card in the chat), and say where it goes: the team's chat or the pull request's comments. A
      comment on the pull request only on the operator's yes to that exact text.
@@ -60,8 +69,10 @@ number ("the BE part (x-order) in subtask 1"). One task without subtasks: one bl
 merged), the status and the link; only what needs attention under it (failed checks as one link to the PR's checks,
 never their names; running checks; open comments as numbers, never their text; what it is stacked on); and `→` what
 it needs in plain words. Merged parts fold into one line. The environments line names only where the task can be
-seen already; a deployment waiting for its merge is said in "In short" and "What next". The suggestions close it,
-the same move for several parts as one suggestion: a review waiting two days or more comes with a ready message for
-the team; a deployment when the builds are ready ([deploy.md](deploy.md), "When"); a deployment already waiting for
-its merge, a message asking the team to merge it, unless it carries an older build of a part than its newest: then
-updating it, on the operator's yes.
+seen already; a deployment waiting for its merge is said in "In short" and "What next". "What next" closes it: first
+what you are doing yourself (fixing checks, resolving a conflict, answering comments, sending a ready draft for
+review, updating from the base, replacing a deployment that carries an older build), then the suggestions that are
+the operator's to decide, the same move for several parts as one: a review waiting two days or more comes with a
+ready message for the team; a deployment when the builds are ready ([deploy.md](deploy.md), "When"); a deployment
+already waiting for its merge, a message asking the team to merge it; starting a subtask; what follows a tested task.
+A draft stacked on an open part is not sent for review: it waits for that part's merge.

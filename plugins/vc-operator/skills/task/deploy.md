@@ -73,7 +73,9 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    until someone changes it; on `vcst-dev` the next merge into vc-frontend's dev replaces the storefront again. Ask
    "Open the deployment pull request?". Nothing is written before a yes.
 3. **Prepare:** `node "<plugin folder>/bin/deploy.mjs" prepare --key <KEY> --env <their choice> --notes <task notes>
-   [--align]`. Without `--pr` it deploys what plan picked, and it remembers the environment for the next suggestion. It reads GitHub and edits the plugin's own clone of
+   [--align]`. Without `--pr` it deploys what plan picked, and it remembers the environment for the next suggestion.
+   A story's subtasks go in one deployment: `--key <the story's key>` and every part the status names as `--pr`
+   (the status recognises that one deployment for each subtask whose modules it pins). It reads GitHub and edits the plugin's own clone of
    vc-deploy-dev on a new local branch; its JSON says what it changed and what stands in the way:
    - `unsupported`: this environment sets that part another way (no `theme/artifact.json`, a platform build). Give the
      operator the team message (below) for that part.

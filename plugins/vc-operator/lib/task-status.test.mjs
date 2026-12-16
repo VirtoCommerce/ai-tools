@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanTitle, deployments, kind, lyingOn, normalizePr, signal, statusText, waitingDays } from "./task-status.mjs";
+import { cleanTitle, deployments, kind, lyingOn, normalizePr, pinsOf, signal, statusText, waitingDays } from "./task-status.mjs";
 
 const NOW = Date.parse("2026-12-16T12:00:00Z");
 const pr = (o) => ({
@@ -181,10 +181,10 @@ test("a failed check is named, and one that fails on the base branch too is not 
   let { text } = status([failing], "ru");
   assert.match(text, /   упали \[проверки\]\(https:\/\/github\.com\/VirtoCommerce\/vc-frontend\/pull\/1\/checks\)\n/);
   assert.doesNotMatch(text, /«ci»/);
-  assert.match(text, /Починить упавшие проверки: FE часть\./);
+  assert.match(text, /Делаю сам, от тебя ничего не нужно:\n- чиню упавшие проверки: FE часть\./);
   ({ text } = status([{ ...failing, failedChecks: [{ name: "ci", onBase: "failure" }] }], "ru"));
   assert.match(text, /та же проверка падает и на dev: дело не в этой задаче/);
-  assert.doesNotMatch(text, /Починить упавшие проверки/);
+  assert.doesNotMatch(text, /чиню упавшие проверки/);
 });
 
 test("a story is one line per subtask: its parts as links with a word each, and the ones not started", () => {
@@ -196,12 +196,12 @@ test("a story is one line per subtask: its parts as links with a word each, and 
   const prs = [
     pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "https://x/62", task: "VCST-2", checks: { total: 3, failed: 1, running: 0 } }),
     pr({ number: 10, url: "https://f/10", task: "VCST-3", createdAt: "2026-12-16T09:00:00Z" }),
-    pr({ number: 11, url: "https://f/11", task: "VCST-3", head: "feat/b", base: "feat/a", draft: true, createdAt: "2026-12-16T10:00:00Z" }),
+    pr({ number: 11, url: "https://f/11", task: "VCST-3", head: "feat/b", base: "dev", draft: true, createdAt: "2026-12-16T10:00:00Z" }),
   ];
   const { text } = statusText({ key: "VCST-1", jira: { title: "Reorder" }, prs, lang: "ru", now: NOW, tasks, deploys: {} });
   assert.match(text, /\*\*Подзадачи:\*\* задачу в Jira разбили на 3 куска, каждый делается отдельно\.\n\n1\. Search by SKU \(VCST-2\) — 🔴 \[BE часть \(x-order\)\]\(https:\/\/x\/62\) упали проверки\n2\. Quick reorder \(VCST-3\) — 🟢 \[FE часть 1\]\(https:\/\/f\/10\) на ревью, ⚪ \[FE часть 2\]\(https:\/\/f\/11\) черновик, готов к ревью\n3\. Theme styles \(VCST-4\) — не начата$/m);
   assert.doesNotMatch(text, /###|---|→|стоит на|Jira: In review/);
-  assert.match(text, /Перевести из черновика в ревью: FE часть 2 в подзадаче 2/);
+  assert.match(text, /- перевожу из черновика в ревью: FE часть 2 в подзадаче 2/);
 });
 
 test("the summary up front says in a line what is going on", () => {
@@ -211,7 +211,7 @@ test("the summary up front says in a line what is going on", () => {
   const failing = pr({ number: 2, url: "u2", repo: "VirtoCommerce/vc-module-x-cart", checks: { total: 3, failed: 1, running: 0 }, failedChecks: [{ name: "ci" }] });
   const draft = pr({ number: 3, url: "u3", draft: true });
   const { text } = status([failing, draft], "ru");
-  assert.match(text, /\*\*Коротко:\*\*\n- Падают проверки — BE часть \(x-cart\): разберусь[^\n]*\n- Можно отдавать на ревью — FE часть/);
+  assert.match(text, /\*\*Коротко:\*\*\n- Падают проверки — BE часть \(x-cart\): выясняю, в чём дело, и чиню\n- Готово к ревью — FE часть: отправляю/);
 });
 
 test("a deployment already waiting for its merge is pushed, not offered again", () => {
@@ -228,8 +228,8 @@ test("a deployment carrying an older build than the part's newest is updated, no
   const plan = { ready: true, builds: [{ pr: "u1", kind: "theme", file: "vc-theme-b2b-vue-2.65.0-pr-2785-08dc-08dc66a0.zip" }], suggested: "qa" };
   const part = pr({ url: "u1", review: null });
   const stale = status([part, dep(["vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip"])], "ru", { deploy: plan }).text;
-  assert.match(stale, /Выкатка на qa устарела: в ней старая сборка/);
-  assert.match(stale, /Обновить выкатку на qa: в ней старая сборка — FE часть, а в PR уже есть новые изменения\. Заменю её, потом попросим команду влить\./);
+  assert.match(stale, /В выкатке на qa старая сборка: заменю её на новую/);
+  assert.match(stale, /Делаю сам, от тебя ничего не нужно:\n- заменяю выкатку на qa: в ней старая сборка — FE часть; потом попросим команду влить\./);
   assert.doesNotMatch(stale, /Влейте|ждёт мержа/);
   const building = status([part, dep(["old.zip"])], "ru", { deploy: { ...plan, ready: false } }).text;
   assert.match(building, /➡️ \*\*Что дальше:\*\* пока ничего не нужно: новая сборка ещё собирается, потом обновлю выкатку на qa\./);
@@ -275,7 +275,7 @@ test("the status says who moves next and what the operator does", () => {
   const today = pr({ createdAt: "2026-12-16T09:00:00Z" });
   assert.match(status([today], "ru").text, /➡️ \*\*Что дальше:\*\* делать ничего не нужно, ждём ревью\. Если за 2 дня никто не посмотрит, подготовлю сообщение команде\./);
   assert.match(status([pr({ createdAt: "2026-12-13T09:00:00Z" })], "ru").text, /Что дальше:\*\* отправь команде сообщение \(сам я писать не могу\):/);
-  assert.match(status([pr({ draft: true })], "ru").text, /Что дальше:\*\* скажи «да» — сделаю по порядку, или назови номер:\n\n1\. /);
+  assert.match(status([pr({ draft: true })], "ru").text, /Что дальше:\*\*\n\nДелаю сам, от тебя ничего не нужно:\n- перевожу из черновика в ревью/);
   assert.match(status([pr({ review: "APPROVED" })], "ru").text, /Что дальше:\*\* проверить задачу целиком: скажи, и я выкачу её на тестовую среду\./);
   const t = status([today], "ru").text;
   assert.ok(t.indexOf("Коротко") < t.indexOf("Что дальше"));
@@ -292,11 +292,11 @@ test("storefront autotests failing while the task's tests part is open are expec
   const { text } = status([fe, tests], "ru");
   assert.match(text, /Автотесты падают — FE часть: так и должно быть, пока не вольют новые тесты задачи/);
   assert.match(text, /→ автотесты ждут новых тестов задачи: их вольют вместе с задачей, тогда проверки пройдут/);
-  assert.doesNotMatch(text, /Починить|🔴|упали \[проверки\]/);
+  assert.doesNotMatch(text, /чиню|🔴|упали \[проверки\]/);
   assert.match(text, /Ждёт ревью — FE часть/);
   const lint = { ...fe, failedChecks: [{ name: "lint" }, { name: "auto-tests / auto-tests-result" }] };
-  assert.match(status([lint, tests], "ru").text, /Починить упавшие проверки: FE часть/);
-  assert.match(status([fe], "ru").text, /Починить упавшие проверки: FE часть/);
+  assert.match(status([lint, tests], "ru").text, /чиню упавшие проверки: FE часть/);
+  assert.match(status([fe], "ru").text, /чиню упавшие проверки: FE часть/);
 });
 
 test("while checks still run, an expected autotest failure is said once and the count shows the running checks", () => {
@@ -354,4 +354,67 @@ test("a subtask not started says what it waits for, or that it can start on top 
   assert.match(text, /Можно начинать подзадачу 3: то, на что она опирается, уже готово/);
   assert.match(text, /Начать подзадачу 3 «Order by item»: построю её поверх: FE часть 2 в подзадаче 2; BE часть \(x-order\) в подзадаче 1 выкачу на тестовую среду, как только починю её сборку, чтобы новый фронт сразу работал с её данными\./);
   assert.doesNotMatch(text, /Начать подзадачу 4/);
+});
+
+test("safe moves on the task's own pull requests are done without asking; only the operator's choices are asked", () => {
+  const failing = pr({ number: 2, url: "u2", repo: "VirtoCommerce/vc-module-x-cart", checks: { total: 3, failed: 1, running: 0 }, failedChecks: [{ name: "ci" }] });
+  const behind = pr({ number: 4, url: "u4", review: "APPROVED", mergeState: "BEHIND" });
+  const plan = { ready: true, builds: [{ pr: "u2", kind: "module" }], suggested: "qa" };
+  const { text, doing, offers } = status([failing, behind], "ru", { deploy: plan });
+  assert.deepEqual(doing.map((d) => [d.what, d.prs]), [["fix", ["u2"]], ["update", ["u4"]]]);
+  assert.equal(offers, 1);
+  assert.match(text, /➡️ \*\*Что дальше:\*\*\n\nДелаю сам:\n- чиню упавшие проверки: BE часть \(x-cart\);\n- подтягиваю dev: FE часть\.\n\nОт тебя: скажи «да» — сделаю по порядку, или назови номер:\n\n1\. Выкатить на тестовую среду/);
+  assert.doesNotMatch(text, /Починить|Подтянуть dev/);
+  const en = status([failing, behind], "en", { deploy: plan }).text;
+  assert.match(en, /I'm doing these myself:\n- fixing the failed checks in the BE part \(x-cart\);\n- updating the FE part from dev\.\n\nFrom you: say yes/);
+});
+
+test("a draft stacked on an open part is not sent for review on its own", () => {
+  const a = pr({ number: 10, url: "https://github.com/o/r/pull/10", head: "feat/a" });
+  const b = pr({ number: 11, url: "https://github.com/o/r/pull/11", head: "feat/b", base: "feat/a", draft: true, createdAt: "2026-12-16T10:00:00Z" });
+  const { text, doing } = status([a, b], "ru");
+  assert.deepEqual(doing, []);
+  assert.match(text, /→ черновик, пока не вольют: FE часть 1; потом уйдёт на ревью/);
+  assert.doesNotMatch(text, /Готово к ревью|перевожу/);
+});
+
+test("subtasks ready for a test environment are one deployment offer", () => {
+  const tasks = [{ key: "VCST-2", title: "A" }, { key: "VCST-3", title: "B" }];
+  const prs = [
+    pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "x62", task: "VCST-2" }),
+    pr({ repo: "VirtoCommerce/vc-module-x-order", number: 63, url: "x63", task: "VCST-3", head: "feat/c" }),
+  ];
+  const deploys = { "VCST-2": { ready: true, builds: [{ pr: "x62" }] }, "VCST-3": { ready: true, builds: [{ pr: "x63" }], suggested: "qa" } };
+  const { text, offers } = statusText({ key: "VCST-1", jira: { title: "S" }, prs, lang: "ru", now: NOW, tasks, deploys });
+  assert.equal(offers, 1);
+  assert.equal(text.match(/Выкатить на тестовую среду/g).length, 1);
+  assert.match(text, /Выкатить на тестовую среду: BE часть \(x-order\) в подзадаче 1, BE часть \(x-order\) в подзадаче 2\. Сборки готовы, проверки прошли\. В прошлый раз была qa/);
+});
+
+test("one deployment of the whole story is recognised for every subtask it carries", () => {
+  const tasks = [{ key: "VCST-2", title: "A" }, { key: "VCST-3", title: "B" }];
+  const prs = [
+    pr({ repo: "VirtoCommerce/vc-module-x-order", number: 62, url: "x62", task: "VCST-2" }),
+    pr({ repo: "VirtoCommerce/vc-module-x-order", number: 63, url: "x63", task: "VCST-3", head: "feat/c" }),
+    pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 9, url: "d9", head: "VCST-1-qa-deployment", pins: ["VirtoCommerce.XOrder_3.1.0-pr-62-a.zip"] }),
+  ];
+  const plans = (file62, file63) => ({
+    "VCST-2": { ready: true, builds: [{ pr: "x62", id: "VirtoCommerce.XOrder", file: file62 }] },
+    "VCST-3": { ready: true, builds: [{ pr: "x63", id: "VirtoCommerce.XOrder", file: file63 }] },
+  });
+  const fresh = statusText({ key: "VCST-1", jira: { title: "S" }, prs, lang: "ru", now: NOW, tasks, deploys: plans("VirtoCommerce.XOrder_3.1.0-pr-62-a.zip", "VirtoCommerce.XOrder_3.1.0-pr-62-a.zip") });
+  assert.equal(fresh.text.match(/ждёт мержа: попросить команду/g).length, 1);
+  assert.doesNotMatch(fresh.text, /Выкатить на тестовую среду/);
+  const stale = statusText({ key: "VCST-1", jira: { title: "S" }, prs, lang: "ru", now: NOW, tasks, deploys: plans("VirtoCommerce.XOrder_3.1.0-pr-62-b.zip", "VirtoCommerce.XOrder_3.1.0-pr-63-c.zip") });
+  assert.deepEqual(stale.doing.map((d) => [d.what, d.prs, d.deployment]), [["deployStale", ["x62", "x63"], "d9"]]);
+  assert.doesNotMatch(stale.text, /ждёт мержа: попросить/);
+  assert.equal(stale.text.match(/В выкатке на qa старая сборка/g).length, 1);
+});
+
+test("a deployment's pins are read from the storefront URL and the modules' blob names", () => {
+  const diff = `+  "URL": "https://x.blob.core.windows.net/packages/vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip"
+-  "URL": "https://x.blob.core.windows.net/packages/old.zip"
++          "BlobName": "VirtoCommerce.XOrder_3.1022.0-pr-63-4ca9.zip"
+           "BlobName": "VirtoCommerce.XCart_3.1052.0-pr-162-792c.zip"`;
+  assert.deepEqual(pinsOf(diff), ["vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip", "VirtoCommerce.XOrder_3.1022.0-pr-63-4ca9.zip"]);
 });

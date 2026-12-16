@@ -3,6 +3,9 @@
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "ERROR"]);
 const DEPLOY_REPO = "VirtoCommerce/vc-deploy-dev";
 const DAY = 86_400_000;
+// Moves the agent makes on its own, without a yes: they touch only the task's own pull requests (and a deployment
+// to the environment the operator already chose) and can be undone by another push.
+const SAFE = new Set(["fix", "conflict", "answer", "ready", "update"]);
 // After this many days without a review, offer to ask the team.
 export const NUDGE_DAYS = 2;
 
@@ -111,6 +114,11 @@ export function signal(p, now) {
 }
 
 // A deployment PR is named <KEY>-<env>-deployment[-n]: the newest one per environment says where the task stands there.
+// The build files a deployment pull request adds: the storefront's artifact URL and the modules' blob names.
+export function pinsOf(diff) {
+  return [...String(diff).matchAll(/^\+.*?(?:\/packages\/|"BlobName":\s*")([A-Za-z0-9._-]+\.zip)/gm)].map((m) => m[1]);
+}
+
 export function deployments(prs, key) {
   const re = new RegExp(`^${key}-(.+?)-deployment(?:-\\d+)?$`, "i");
   const latest = new Map();
@@ -145,6 +153,8 @@ function assess(p, { t, now, under, name, tested = false }) {
   if (p.draft) {
     if (p.checks.running) return { hint: t.hint.draftRunning };
     if (p.threads.open) return { hint: t.hint.draftThreads, act: ["answer", n] };
+    // A part stacked on an open one stays a draft until that one is merged and it targets the base branch.
+    if (below?.state === "OPEN") return { hint: t.hint.draftStacked(name(below)) };
     return { hint: t.hint.draftReady, act: ["ready", n] };
   }
   if (p.threads.open || p.review === "CHANGES_REQUESTED") return { hint: t.hint.answer, act: ["answer", n] };
@@ -229,16 +239,21 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   const conflicts = active.filter((p) => !failedNow(p) && p.mergeState === "DIRTY");
   const answers = active.filter((p) => !failedNow(p) && (p.threads.open || p.review === "CHANGES_REQUESTED"));
   const clean = (p) => !failedNow(p) && (p.waitsTests || !p.checks.running) && !p.threads.open && p.review !== "CHANGES_REQUESTED" && p.mergeState !== "DIRTY";
-  const readyDrafts = active.filter((p) => p.draft && clean(p));
+  const readyDrafts = active.filter((p) => p.draft && clean(p) && under.get(p)?.state !== "OPEN");
   const running = active.filter((p) => !failedNow(p) && !p.waitsTests && p.checks.running);
   const reviewing = active.filter((p) => prStatus(p) === "review" && clean(p));
   const approvedAll = live.filter((p) => prStatus(p) === "approved");
   // An open deployment is stale when a part it carries has a newer build than the one it puts on the environment.
   const planOf = (k) => (story ? deploys?.[k] : deploy);
   const staleOf = (e, plan) => (e.pins && plan ? (plan.builds ?? []).filter((b) => b.file && !e.pins.includes(b.file)) : []);
-  const pendingDeploys = (story ? tasks.map((x) => x.key) : [key])
-    .flatMap((k) => deployments(deployPrs, k).map((e) => ({ ...e, stale: staleOf(e, planOf(k)).length > 0 })))
-    .filter((e) => e.state === "OPEN");
+  // A story goes on a test environment as one deployment under its own key; it carries a subtask when it pins that
+  // subtask's modules (a deployment whose files are unknown, or a subtask with only the storefront, counts as carrying it).
+  const carries = (e, plan) => !e.pins || !(plan?.builds ?? []).some((b) => b.id) || plan.builds.some((b) => b.id && e.pins.some((f) => f.startsWith(b.id)));
+  const deploymentsOf = (k, plan) => [...deployments(deployPrs, k), ...(story && k !== key ? deployments(deployPrs, key).filter((e) => carries(e, plan)) : [])];
+  const pendingDeploys = [...((story ? [...new Set([key, ...tasks.map((x) => x.key)])] : [key])
+    .flatMap((k) => deploymentsOf(k, planOf(k)).map((e) => ({ ...e, stale: staleOf(e, planOf(k)).length > 0 })))
+    .filter((e) => e.state === "OPEN")
+    .reduce((m, e) => m.set(e.url, { ...e, stale: e.stale || !!m.get(e.url)?.stale }), new Map())).values()];
   const longest = Math.max(0, ...reviewing.map((p) => waitingDays(p, now)));
   // A subtask not started yet: what it waits for (`needs`: the subtasks it builds on, `waits`: anything else the
   // ticket names, in plain words), or that it can start now on top of the code its subtasks already have.
@@ -310,7 +325,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
       if (failedNow(p)) return onBase(p) ? t.short.failsOnBase : t.short.failed;
       if (p.mergeState === "DIRTY") return t.short.conflict;
       if (p.threads.open || p.review === "CHANGES_REQUESTED") return t.short.comments;
-      if (p.draft) return clean(p) ? t.short.draftReady : t.short.draft;
+      if (p.draft) return clean(p) && under.get(p)?.state !== "OPEN" ? t.short.draftReady : t.short.draft;
       if (p.checks.running && !p.waitsTests) return t.short.running;
       return t.status[prStatus(p)];
     };
@@ -326,7 +341,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
       rows.push(`${numberOf.get(x.key)}. ${md(short(x.title || x.key, 80))} (${link(md(x.key), x.url)}) — ${what}`);
     }
     lines.push("", t.structure(subtasks.length), "", rows.join("\n"));
-    const envs = (story ? tasks.map((x) => x.key) : [key]).flatMap((k) => deployments(deployPrs, k)).filter((e) => e.state === "MERGED");
+    const envs = (story ? [...new Set([key, ...tasks.map((x) => x.key)])] : [key]).flatMap((k) => deployments(deployPrs, k)).filter((e) => e.state === "MERGED");
     if (envs.length) lines.push("", `🚀 ${t.envs} ${[...new Map(envs.map((e) => [e.env, e])).values()].map((e) => link(e.env, e.url)).join(", ")}`);
   }
 
@@ -338,11 +353,24 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
     const id = `${what}:${extra ?? ""}`;
     acts.set(id, { what, extra, ps: [...(acts.get(id)?.ps ?? []), a.p] });
   }
-  const offers = [...[...acts.values()].map((x) => t.offer[x.what](list(x.ps), x.extra)), ...[...assessed.values()].map((a) => a.offer).filter(Boolean)];
+  // Moves on the task's own pull requests that change nothing anyone else owns are done without asking, and said in
+  // one line each; the operator is asked only for what is theirs (an environment, a message, starting more work).
+  const doing = [];
+  const offers = [];
+  let byAgent = 0;
+  for (const x of acts.values()) {
+    if (SAFE.has(x.what)) doing.push({ what: x.what, prs: x.ps.map((p) => p.url), extra: x.extra ?? null, text: t.doing[x.what](list(x.ps), x.extra) });
+    else {
+      offers.push(t.offer[x.what](list(x.ps), x.extra));
+      byAgent++;
+    }
+  }
+  offers.push(...[...assessed.values()].map((a) => a.offer).filter(Boolean));
   // Who moves next: what the agent can do on a yes, a message only the operator can send, or nothing but waiting.
-  let byAgent = acts.size;
-  let toSend = offers.length - acts.size;
+  let toSend = offers.length - byAgent;
   const staleWait = [];
+  const toDeploy = [];
+  const byDeployment = new Map();
   const byUrl = (url) => work.find((p) => p.url === url);
   const label = (url) => (byUrl(url) ? name(byUrl(url)) : url);
   const plans = story ? Object.entries(deploys ?? {}) : [[key, deploy]];
@@ -352,25 +380,42 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
       offers.push(t.offer.types[f.state](label(f.fe), label(f.pr)));
       byAgent++;
     }
-    // A deployment already waiting for its merge is the one to push, not a new one.
-    const pending = deployments(deployPrs, k).filter((e) => e.state === "OPEN");
+    // A deployment already waiting for its merge is the one to push, not a new one: the subtask's own, or the story's
+    // one deployment when it carries this subtask's modules.
+    const pending = deploymentsOf(k, plan).filter((e) => e.state === "OPEN");
     // Before asking for its merge: does it still carry the parts' newest builds? A push since makes it stale.
     if (pending.length)
       for (const e of pending) {
         const stale = staleOf(e, plan);
+        const seen = byDeployment.get(e.url);
         if (stale.length && plan.ready) {
-          offers.push(t.offer.deployStale(e.env, stale.map((b) => label(b.pr)).join(", ")));
-          byAgent++;
+          if (seen?.what === "deployStale") {
+            seen.prs.push(...stale.map((b) => b.pr));
+            seen.text = t.doing.deployStale(e.env, seen.prs.map(label).join(", "));
+          } else {
+            if (seen) offers.splice(offers.indexOf(seen.offer), 1), toSend--;
+            const d = { what: "deployStale", prs: stale.map((b) => b.pr), extra: e.env, deployment: e.url, text: t.doing.deployStale(e.env, stale.map((b) => label(b.pr)).join(", ")) };
+            doing.push(d);
+            byDeployment.set(e.url, d);
+          }
         } else if (stale.length) staleWait.push(e.env);
-        else {
-          offers.push(`${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`);
+        else if (!seen) {
+          const offer = `${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`;
+          offers.push(offer);
+          byDeployment.set(e.url, { what: "deployMerge", offer });
           toSend++;
         }
       }
-    else if (plan.ready) {
-      offers.push(t.offer.deploy(plan.builds.map((b) => label(b.pr)).join(", "), plan.suggested));
-      byAgent++;
-    }
+    else if (plan.ready) toDeploy.push(plan);
+  }
+  // Putting several subtasks on a test environment is one move: one environment, one deployment.
+  if (toDeploy.length) {
+    // An environment runs one storefront: the last subtask's, which is built on top of the ones before it.
+    const all = toDeploy.flatMap((plan) => plan.builds);
+    const theme = all.filter((b) => b.kind === "theme").at(-1);
+    const builds = [...new Set(all.filter((b) => b.kind !== "theme" || b === theme).map((b) => b.pr))];
+    offers.push(t.offer.deploy(builds.map(label).join(", "), toDeploy.find((plan) => plan.suggested)?.suggested));
+    byAgent++;
   }
   const modules = live.filter((p) => /\/vc-module-/.test(p.repo) && prStatus(p) === "approved");
   if (tested && modules.length) {
@@ -391,11 +436,16 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   else if (baseFails.length) next = t.next.waitBase;
   // Every open task ends with a next step, also in a state none of the cases above foresaw.
   if (!next && live.length) next = t.next.fallback;
-  // One closing block: who moves now, then the moves themselves.
-  if (offers.length) lines.push("", `➡️ **${t.next.title}** ${byAgent ? t.next.agent : t.next.send}`, "", offers.map((o, i) => `${i + 1}. ${o}`).join("\n\n"));
+  // One closing block: what the agent is doing already, then who moves now and the moves themselves.
+  const doingList = doing.map((d, i) => `- ${i === doing.length - 1 ? d.text.replace(/;$/, ".") : d.text}`).join("\n");
+  const asks = offers.map((o, i) => `${i + 1}. ${o}`).join("\n\n");
+  const who = byAgent ? t.next.agent : t.next.send;
+  if (doing.length && offers.length) lines.push("", `➡️ **${t.next.title}**`, "", t.next.doing, doingList, "", `${t.next.yours} ${who}`, "", asks);
+  else if (doing.length) lines.push("", `➡️ **${t.next.title}**`, "", t.next.doingOnly, doingList);
+  else if (offers.length) lines.push("", `➡️ **${t.next.title}** ${who}`, "", asks);
   else if (next) lines.push("", `➡️ **${t.next.title}** ${next}`);
 
-  return { text: lines.join("\n"), turn, offers: offers.length };
+  return { text: lines.join("\n"), turn, offers: offers.length, doing };
 }
 
 const plural = (n, one, few, many) => {
@@ -434,13 +484,16 @@ export const TEXT = {
       waitBase: "nothing to do here: the failing check is being fixed in the main branch.",
       staleBuild: (env) => `nothing to do yet: the new build is still being made; then I'll update the deployment to ${env}.`,
       fallback: "nothing for you to do right now; ask me again later.",
+      doing: "I'm doing these myself:",
+      doingOnly: "I'm doing these myself, nothing needed from you:",
+      yours: "From you:",
     },
     sum: {
       title: "In short:",
-      failing: (ps) => `checks fail in ${ps}: I'll look into why and say what to do`,
-      conflict: (ps) => `a conflict with the base branch in ${ps}: I can resolve it`,
-      answer: (ps) => `the reviewer waits for answers in ${ps}`,
-      ready: (ps) => `${ps} can go to review`,
+      failing: (ps) => `checks fail in ${ps}: I'm finding out why and fixing it`,
+      conflict: (ps) => `a conflict with the base branch in ${ps}: I'm resolving it`,
+      answer: (ps) => `the reviewer left comments in ${ps}: I'm answering them`,
+      ready: (ps) => `${ps} is ready: I'm sending it for review`,
       onBase: (ps) => `${ps}: the check fails on the base branch too, not this task's fault`,
       approved: (ps) => `${ps} approved: merged once the whole task is tested`,
       allApproved: "everything is approved: next, the whole task is tested on a test environment, then merged",
@@ -450,7 +503,7 @@ export const TEXT = {
       waitTests: (ps) => `the autotests of ${ps} fail, as they should until the task's new tests go in`,
       canStart: (ns) => `${ns.length > 1 ? "Subtasks" : "Subtask"} ${and(ns.map(String), "and")} can start: what ${ns.length > 1 ? "they build" : "it builds"} on is ready`,
       deployWaits: (env) => `the deployment to ${env} waits for a merge`,
-      deployStale: (env) => `the deployment to ${env} is out of date: it carries an older build`,
+      deployStale: (env) => `the deployment to ${env} carries an older build: I'll replace it with the new one`,
     },
     nothing: "Nothing to do now: the open pull requests are builds for checking, not for merging.",
     author: (x) => `The author's move: ${x}.`,
@@ -479,6 +532,7 @@ export const TEXT = {
       draftRunning: "a draft, its checks are still running",
       draftThreads: "a draft with open comments",
       draftReady: "a draft, but it looks ready: checks passed, no open comments, it can go to review",
+      draftStacked: (p) => `a draft until the ${p} is merged; then it goes to review`,
       answer: "the reviewer waits for answers to the comments",
       afterBelow: (p) => `approved; it is merged after the ${p}`,
       behind: (b) => `approved; ${b} has moved on, update it before merging`,
@@ -503,9 +557,16 @@ export const TEXT = {
         notYet: (fe, be) => `Bring the ${fe} up to the ${be}'s changes: the storefront doesn't know them yet. I'll put the ${be} on a test environment and update the storefront from it.`,
         stale: (fe, be) => `The ${be} changed after the ${fe} was updated for it: I'll update the storefront again.`,
       },
-      deployStale: (env, ps) => `Update the deployment to ${env}: it still carries an older build of ${ps}, there are newer changes. I'll replace it, then we ask the team to merge it.`,
       deployMerge: (env) => `The deployment to ${env} waits for a merge: ask the team to merge it. A message you can send:`,
       deploy: (parts, last) => `Put it on a test environment: ${parts}. The builds are ready and their checks passed.${last ? ` Last time it was ${last}; you choose.` : " You choose which one."}`,
+    },
+    doing: {
+      fix: (p) => `fixing the failed checks in the ${p};`,
+      conflict: (p) => `resolving the conflict in the ${p};`,
+      answer: (p) => `answering the comments in the ${p}, then asking the reviewers to look again;`,
+      ready: (p) => `sending the ${p} for review;`,
+      update: (p, b) => `updating the ${p} from ${b};`,
+      deployStale: (env, ps) => `replacing the deployment to ${env}: it carries an older build of ${ps}; then we ask the team to merge it;`,
     },
     message: (title, url, d) => `Hi! Could someone review "${title}"? It has been waiting ${s(d, "day")}.\n${url}\nThanks!`,
     deployMessage: (env, url) => `Hi! Could you merge the deployment to ${env}? I want to check the task there.\n${url}\nThanks!`,
@@ -540,13 +601,16 @@ export const TEXT = {
       waitBase: "здесь делать нечего: падающую проверку чинят в основной ветке.",
       staleBuild: (env) => `пока ничего не нужно: новая сборка ещё собирается, потом обновлю выкатку на ${env}.`,
       fallback: "сейчас от тебя ничего не нужно; спроси меня чуть позже.",
+      doing: "Делаю сам:",
+      doingOnly: "Делаю сам, от тебя ничего не нужно:",
+      yours: "От тебя:",
     },
     sum: {
       title: "Коротко:",
-      failing: (ps) => `падают проверки — ${ps}: разберусь, в чём дело, и скажу, что делать`,
-      conflict: (ps) => `конфликт с основной веткой — ${ps}: могу разрешить сам`,
-      answer: (ps) => `ревьюер ждёт ответов на замечания — ${ps}`,
-      ready: (ps) => `можно отдавать на ревью — ${ps}`,
+      failing: (ps) => `падают проверки — ${ps}: выясняю, в чём дело, и чиню`,
+      conflict: (ps) => `конфликт с основной веткой — ${ps}: разрешаю сам`,
+      answer: (ps) => `ревьюер оставил замечания — ${ps}: отвечаю на них`,
+      ready: (ps) => `готово к ревью — ${ps}: отправляю`,
       onBase: (ps) => `${ps}: проверка падает и в основной ветке, дело не в задаче`,
       approved: (ps) => `одобрено — ${ps}: вольют, когда задачу проверят целиком`,
       allApproved: "всё одобрено: дальше задачу проверяют целиком на тестовой среде, потом вливают",
@@ -556,7 +620,7 @@ export const TEXT = {
       waitTests: (ps) => `автотесты падают — ${ps}: так и должно быть, пока не вольют новые тесты задачи`,
       canStart: (ns) => `Можно начинать ${ns.length > 1 ? "подзадачи" : "подзадачу"} ${and(ns.map(String), "и")}: то, на что ${ns.length > 1 ? "они опираются" : "она опирается"}, уже готово`,
       deployWaits: (env) => `выкатка на ${env} ждёт мержа`,
-      deployStale: (env) => `выкатка на ${env} устарела: в ней старая сборка`,
+      deployStale: (env) => `в выкатке на ${env} старая сборка: заменю её на новую`,
     },
     nothing: "Сейчас делать нечего: открытые PR — сборки для проверки, их не вливают.",
     author: (x) => `Ход автора: ${x}.`,
@@ -585,6 +649,7 @@ export const TEXT = {
       draftRunning: "черновик, проверки ещё идут",
       draftThreads: "черновик с открытыми замечаниями",
       draftReady: "черновик, но выглядит готовым: проверки прошли, открытых замечаний нет — можно отдавать на ревью",
+      draftStacked: (p) => `черновик, пока не вольют: ${p}; потом уйдёт на ревью`,
       answer: "ревьюер ждёт ответа на замечания",
       afterBelow: (p) => `одобрено; вольётся после: ${p}`,
       behind: (b) => `одобрено; ${b} ушёл вперёд, перед вливанием подтянуть его`,
@@ -609,9 +674,16 @@ export const TEXT = {
         notYet: (fe, be) => `Подтянуть ${fe} к изменениям ${be.replace(/^BE часть/, "BE части")}: фронт о них ещё не знает. Выкачу ${be} на тестовую среду и обновлю по ней фронт.`,
         stale: (fe, be) => `${capital(be)} поменялась после того, как под неё обновили фронт: обновлю ${fe} ещё раз.`,
       },
-      deployStale: (env, ps) => `Обновить выкатку на ${env}: в ней старая сборка — ${ps}, а в PR уже есть новые изменения. Заменю её, потом попросим команду влить.`,
       deployMerge: (env) => `Выкатка на ${env} ждёт мержа: попросить команду влить её. Сообщение, которое можно отправить:`,
       deploy: (parts, last) => `Выкатить на тестовую среду: ${parts}. Сборки готовы, проверки прошли.${last ? ` В прошлый раз была ${last}, среду выбираешь ты.` : " Среду выбираешь ты."}`,
+    },
+    doing: {
+      fix: (p) => `чиню упавшие проверки: ${p};`,
+      conflict: (p) => `разрешаю конфликт: ${p};`,
+      answer: (p) => `отвечаю на замечания и прошу ревьюеров посмотреть ещё раз: ${p};`,
+      ready: (p) => `перевожу из черновика в ревью: ${p};`,
+      update: (p, b) => `подтягиваю ${b}: ${p};`,
+      deployStale: (env, ps) => `заменяю выкатку на ${env}: в ней старая сборка — ${ps}; потом попросим команду влить;`,
     },
     message: (title, url, d) => `Привет! Посмотрите, пожалуйста, «${title}» — ждёт ревью уже ${ruDays(d)}.\n${url}\nСпасибо!`,
     deployMessage: (env, url) => `Привет! Влейте, пожалуйста, выкатку на ${env} — хочу проверить задачу на среде.\n${url}\nСпасибо!`,

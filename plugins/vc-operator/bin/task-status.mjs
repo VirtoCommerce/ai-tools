@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { normalizePr, statusText } from "../lib/task-status.mjs";
+import { normalizePr, pinsOf, statusText } from "../lib/task-status.mjs";
 
 const OWNER = "VirtoCommerce";
 const gh = (...args) => execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 << 20 });
@@ -93,7 +93,7 @@ function markPins(prs) {
   for (const p of prs.filter((x) => x.repo === "VirtoCommerce/vc-deploy-dev" && x.state === "OPEN")) {
     try {
       const diff = gh("pr", "diff", p.url);
-      p.pins = [...diff.matchAll(/^\+.*?\/packages\/([A-Za-z0-9._-]+\.zip)/gm)].map((m) => m[1]);
+      p.pins = pinsOf(diff);
     } catch {
       // A diff that cannot be read leaves the deployment unchecked.
     }
@@ -147,9 +147,9 @@ function main() {
   markDeployed(prs, notes);
   markPins(prs);
   markOnBase(prs);
-  const { text, turn, offers } = statusText({ key, jira, prs, lang, ...view });
+  const { text, turn, offers, doing } = statusText({ key, jira, prs, lang, ...view });
   const failedChecks = prs.flatMap((p) => p.failedChecks.map((c) => ({ pr: p.url, ...c })));
-  out({ ok: true, text, prs: prs.map((p) => `${p.repo}#${p.number}`), turn, offers, failedChecks });
+  out({ ok: true, text, prs: prs.map((p) => `${p.repo}#${p.number}`), turn, offers, doing, failedChecks });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
