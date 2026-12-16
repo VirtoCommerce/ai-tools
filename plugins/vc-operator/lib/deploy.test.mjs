@@ -6,6 +6,10 @@ import {
   compareCore,
   deploysOnPush,
   envFromUrl,
+  environmentCheck,
+  pinnedBy,
+  prOfBuild,
+  sameModuleTwice,
   isSchemaFile,
   isTypesFile,
   typesState,
@@ -160,4 +164,40 @@ test("the FE part's types are behind a module PR that changes the schema after t
   assert.equal(typesState({ schemaAt: "2026-12-15T12:00:00Z", typesAt: null }), "notYet");
   assert.equal(typesState({ schemaAt: "2026-12-15T12:00:00Z", typesAt: "2026-12-15T13:00:00Z" }), "inSync");
   assert.equal(typesState({ schemaAt: "2026-12-16T09:00:00Z", typesAt: "2026-12-15T13:00:00Z" }), "stale");
+});
+
+test("prOfBuild reads the pull request a build was made from", () => {
+  assert.equal(prOfBuild("3.1022.0-pr-63-4ca9 (blob)"), 63);
+  assert.equal(prOfBuild("https://x/packages/vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip"), 2785);
+  assert.equal(prOfBuild("3.1021.0 (release)"), null);
+});
+
+test("pinnedBy names the storefront and the modules a deployment diff sets", () => {
+  const diff = `+  "URL": "https://x/packages/vc-theme-b2b-vue-2.65.0-pr-2785-2210-22100a8e.zip"
++          "BlobName": "VirtoCommerce.XOrder_3.1022.0-pr-63-4ca9.zip"
++          "Id": "VirtoCommerce.Orders",
+           "BlobName": "VirtoCommerce.XCart_3.1052.0-pr-162-792c.zip"`;
+  assert.deepEqual(pinnedBy(diff), ["theme", "VirtoCommerce.XOrder", "VirtoCommerce.Orders"]);
+});
+
+test("sameModuleTwice finds two builds of one module in one deployment", () => {
+  assert.deepEqual(sameModuleTwice([{ id: "X", pr: "a" }, { id: "Y", pr: "b" }, { id: "X", pr: "c" }]), [{ id: "X", prs: ["a", "c"] }]);
+  assert.deepEqual(sameModuleTwice([{ id: "X", pr: "a" }]), []);
+});
+
+test("environmentCheck: a dead storefront or a failed deploy run is down; others' deployments and builds are named", () => {
+  const changes = [
+    { file: "theme/artifact.json", from: "https://x/packages/vc-theme-b2b-vue-2.65.0-pr-2780-f0fd.zip", to: "t" },
+    { file: "backend/packages.json", module: "VirtoCommerce.XOrder", from: "3.1022.0-pr-63-4ca9 (blob)", to: "m" },
+    { file: "backend/packages.json", module: "VirtoCommerce.Cart", from: "3.1.0-pr-9-a (blob)", to: "3.2.0 (release)", align: true },
+  ];
+  const others = [{ url: "d1", parts: ["VirtoCommerce.XOrder"] }, { url: "d2", parts: ["VirtoCommerce.Store"] }];
+  const r = environmentCheck({ live: true, runs: { theme: { status: "completed", conclusion: "success" } }, others, changes, ownPrs: [63] });
+  assert.equal(r.down, false);
+  assert.equal(r.collides, true);
+  assert.deepEqual(r.others.map((o) => o.overlap), [["VirtoCommerce.XOrder"], []]);
+  assert.deepEqual(r.replaces, [{ what: "theme", pr: 2780 }]);
+  assert.equal(environmentCheck({ live: false }).down, true);
+  assert.equal(environmentCheck({ runs: { backend: { status: "completed", conclusion: "failure", url: "r" } } }).down, true);
+  assert.equal(environmentCheck({ runs: { backend: { status: "in_progress", conclusion: "" } } }).down, false);
 });

@@ -269,8 +269,9 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
     new tests: they go in with the task". The task status marks it when every failed check is an autotest and the
     tests part is open; read the log to be sure the failing specs are the ones that part changes, else sort it above.
   - **Broken for everyone** (the same check fails on the base branch): not fixed in this PR. Say so in a PR comment
-    and to the operator in one sentence, with a message for the team if nobody is on it.
-  - **Needs a person** (a missing secret, a permission, a quota): say what it is and who can fix it.
+    and to the operator in one sentence, with a message for the developers if nobody is on it.
+  - **Needs a person** (a missing secret, a permission, a quota): say what it is and where to go with it, devops or
+    the developers (asking.md, "Who to go to"), with the message.
 - **Merge conflict:** bring the base in by merge ("Staying in sync"), resolve, re-run the phase 4 checks, commit,
   push.
 - **Review comments:** a round handles every open thread, then closes it the way a developer would. The threads:

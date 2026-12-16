@@ -544,7 +544,7 @@ export const TEXT = {
       inReview: (d) => (d ? "in review since yesterday" : "sent for review today"),
     },
     offer: {
-      nudge: (p, d) => `Ask the team to review the ${p} (${s(d, "day")} waiting). A message to send:`,
+      nudge: (p, d) => `Ask the developers to review the ${p} (${s(d, "day")} waiting). A message for their chat:`,
       ready: (p) => `Send the ${p} for review: it looks ready.`,
       fix: (p) => `Fix the failed checks in the ${p}.`,
       conflict: (p) => `Resolve the conflict in the ${p}.`,
@@ -661,7 +661,7 @@ export const TEXT = {
       inReview: (d) => (d ? "на ревью со вчера" : "отдано на ревью сегодня"),
     },
     offer: {
-      nudge: (p, d) => `Попросить команду посмотреть: ${p} (ждёт ${ruDays(d)}). Сообщение, которое можно отправить:`,
+      nudge: (p, d) => `Попросить разработчиков посмотреть: ${p} (ждёт ${ruDays(d)}). Сообщение для их чата:`,
       ready: (p) => `Перевести из черновика в ревью: ${p} — выглядит готовым.`,
       fix: (p) => `Починить упавшие проверки: ${p}.`,
       conflict: (p) => `Разрешить конфликт: ${p}.`,

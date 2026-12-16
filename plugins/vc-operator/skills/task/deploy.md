@@ -35,6 +35,29 @@ On request ("задеплой", "выкати на qa", "put it on the environme
   confirmation. Then plan again with `--env <their choice>`: `alreadyThere` true means it already runs these
   builds; say so and stop.
 
+## Before it goes: the environment itself
+
+`plan --env` also looks at the environment (`environment`); pass `--own` with the story's and the other subtasks'
+keys so their deployments count as this task's. Say what it finds in the confirmation, in plain words, never as a
+list of fields:
+
+- `down`: the storefront does not answer (`live` false) or the last deploy of the environment failed
+  (`failedRuns`, each with its run). A deployment onto a broken environment shows nothing. Do not open one: tell the
+  operator in one line ("the environment is broken right now, its last deploy failed") and give the devops message
+  ([asking.md](asking.md), "Who to go to"). Offer another environment meanwhile.
+- `others` with an `overlap`: another task's deployment into this environment waits for its merge and sets the same
+  storefront or modules. Whichever is merged last wins, and the other task's check breaks. Say whose work it is in
+  plain words (its title, its link) and let the operator choose: another environment, or this one after that
+  deployment is merged and checked. Others without an overlap change nothing here; say nothing about them.
+- `replaces`: the environment runs another pull request's build (the storefront or a module) that this deployment
+  replaces, someone's test in progress, maybe a sibling subtask's. Name it in the confirmation: "on vcst-qa the
+  cart module is subtask 2's build now; this replaces it". When it is a sibling subtask's module, both cannot run at
+  once: suggest one deployment for the story (prepare, step 3) or another environment.
+- `sameModule`: two of the task's pull requests build the same module; one environment runs one of them. Deploy
+  them in turn, or ask the developer side to stack one on the other.
+
+`ready` is false while the environment is down or two builds of one module are picked.
+
 ## Before it goes: the modules and the storefront's backend packages
 
 The storefront build was made for the modules in its `backend-packages.json`. What the plan finds, and what to do:
@@ -103,7 +126,7 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    says so): never ask the team to merge it. Prepare again with the same `--env`, open the new one, and close the
    stale one with a comment linking it.
 
-The team message (asking.md, "When something has to come from the team"), in English:
+The team message (asking.md, "A message for the team"; an environment that is down or did not redeploy goes to devops, "Who to go to"), in English:
 
 > To check <KEY> (<one-line summary>), please deploy <PR links> to <env>. <The deployment PR link, when there is
 > one.> From the ai-tools repository this is `/qa-deploy-pr <KEY> <env>`.

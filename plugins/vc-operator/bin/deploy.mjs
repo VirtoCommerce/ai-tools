@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // Prepares and checks putting pull-request builds on a test environment (skills/task/deploy.md).
-//   plan --key <KEY> [--env <branch>] [--notes <task-notes.md>] [--pr <owner/repo#n> ...]
+//   plan --key <KEY> [--env <branch>] [--notes <task-notes.md>] [--pr <owner/repo#n> ...] [--own <KEY,KEY>]
 //     Read-only: which of the task's pull requests to deploy (the top of each stack, the modules), whether their
 //     builds are ready, and, with the environment the operator chose (--env), whether they are already there and
 //     what stands between the storefront build and its modules. Without --env it only suggests one to offer: the
 //     task's last, the last one the operator chose, or the backend in use. The operator always picks.
+//     With --env it also checks the environment (`environment`): whether the storefront answers, whether its last
+//     deploy runs failed, and the open deployments of other tasks into it (--own: more keys that count as this
+//     task's, a story's subtasks).
 //   prepare --key <KEY> --env <branch> [--notes <file>] [--pr <owner/repo#n> ...] [--theme-url <url>] [--release <Id>=<version>] [--align]
 //     Reads each PR's build, checks the environment branch of VirtoCommerce/vc-deploy-dev, and writes the change
 //     into the plugin's own clone on a new local branch <KEY>-<env>-deployment. Commits, pushes and opens nothing.
@@ -24,16 +27,19 @@ import {
   behind,
   compareCore,
   deploysOnPush,
+  environmentCheck,
   envFromUrl,
   isSchemaFile,
   isTypesFile,
   pickBuilds,
+  pinnedBy,
   pinModule,
   pinPlatform,
   pinTheme,
   pinnedModules,
   requiredModules,
   requiredPlatform,
+  sameModuleTwice,
   storefrontUrl,
   themeUrl,
   typesState,
@@ -244,6 +250,44 @@ function compute(o, prs, text) {
   return { changes, unsupported, reformatted, lagging, platformBehind, taskModuleBehind, frontendTypes: frontendTypes(prs), needs, themes };
 }
 
+// Is the environment alive, and whose unfinished work is on it (lib/deploy.mjs, environmentCheck).
+function checkEnvironment(env, keys, changes, ownPrs) {
+  const site = storefrontUrl(fileAt(REPO, "infra/environments.yml", env));
+  let live = null;
+  if (site)
+    try {
+      run("curl", ["-fsS", "--max-time", "20", "-o", "/dev/null", site]);
+      live = true;
+    } catch {
+      live = false;
+    }
+  const runs = {};
+  for (const [kind, wf] of Object.entries(WORKFLOWS))
+    try {
+      runs[kind] = ghJson("run", "list", "-R", REPO, "--branch", env, "--workflow", wf, "--limit", "1", "--json", "status,conclusion,url")[0] ?? null;
+    } catch {
+      runs[kind] = null;
+    }
+  const mine = (head) => keys.some((k) => head.toUpperCase().startsWith(`${k.toUpperCase()}-`));
+  let others = [];
+  try {
+    others = ghJson("pr", "list", "-R", REPO, "--base", env, "--state", "open", "--limit", "30", "--json", "url,title,headRefName,author,createdAt")
+      .filter((p) => !mine(p.headRefName))
+      .map((p) => {
+        let parts = [];
+        try {
+          parts = pinnedBy(gh("pr", "diff", p.url));
+        } catch {
+          // An unreadable diff names nothing it sets.
+        }
+        return { url: p.url, title: p.title, author: p.author?.login ?? null, createdAt: p.createdAt, parts };
+      });
+  } catch {
+    others = [];
+  }
+  return { storefront: site, ...environmentCheck({ live, runs, others, changes, ownPrs }) };
+}
+
 // The newest commit on a PR's head that touched one of `files`.
 function lastTouched(p, files) {
   let at = null;
@@ -301,11 +345,18 @@ function plan(o) {
   const r = compute({ ...o, env, align: undefined }, picked.filter((p) => p.build), text);
   if (r.stop) return out({ ...base, ready: false, stop: r.stop }, 1);
   const alreadyThere = !notBuilt.length && !r.changes.length;
+  const keys = [o.key, ...String(o.own ?? "").split(",")].filter(Boolean);
+  // A build of the same pull request is an update; any other pull request's build is someone's test it replaces.
+  const ownPrs = picked.map((p) => p.number);
+  const environment = checkEnvironment(env, keys, r.changes, ownPrs);
+  const sameModule = sameModuleTwice(picked.filter((p) => p.build?.kind === "module").map((p) => ({ id: p.build.id, pr: p.url })));
   out({
     ...base,
-    storefront: storefrontUrl(fileAt(REPO, "infra/environments.yml", env)),
+    storefront: environment.storefront,
+    environment,
+    sameModule,
     alreadyThere,
-    ready: !alreadyThere && !notBuilt.length && !blockers.length && !r.taskModuleBehind.length && !r.changes.some((c) => c.drop),
+    ready: !alreadyThere && !notBuilt.length && !blockers.length && !r.taskModuleBehind.length && !r.changes.some((c) => c.drop) && !sameModule.length && !environment.down,
     changes: r.changes,
     modulesBehind: r.lagging,
     platformBehind: r.platformBehind,

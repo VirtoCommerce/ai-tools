@@ -135,6 +135,6 @@ the flow:
 Then:
 
 1. Tell the operator in two plain sentences what is missing and what it means for the task.
-2. Give the developers' message and ask what to do now, as [asking.md](asking.md), "A message for the developers"
+2. Give the team message and ask what to do now, as [asking.md](asking.md), "A message for the team"
    says (in English; filing it as a VCST issue is one of the answers).
 3. Carry on as answered, and say in one line what will work once it lands.

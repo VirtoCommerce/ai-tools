@@ -58,9 +58,10 @@ The operator is a designer or a product manager. They judge the result, not the 
   the browser pane, or a screenshot in your message, pointing at the spot. Option previews can carry a short text
   sketch of each variant.
 
-## A message for the developers
+## A message for the team
 
-When something has to come from the team, give the operator a ready-to-send message, so they only paste it. In the
+When something has to come from the team, give the operator a ready-to-send message, so they only paste it, in a
+code block with one link (a bare link turns into a card in the chat). In the
 language the team uses there (English for GitHub and Jira, the team chat's language otherwise; ask only if unsure).
 One or two sentences, answering: **what** is needed, **for whom**, **why**.
 
@@ -70,8 +71,20 @@ One or two sentences, answering: **what** is needed, **for whom**, **why**.
 > pull request <link> running on a test environment before it can be finished and checked. Could someone deploy
 > its build to one and tell me which?
 
-Tell the operator in one line who to send it to (the team chat, the ticket's reporter, the person who gave them the
-task). Then ask what to do now, with buttons: for example "Carry on with the rest meanwhile" (naming what does not depend
+### Who to go to
+
+Say where it goes by the kind of problem, never by a person's name, and never split the developers into backend and
+frontend:
+
+- **To devops** ("сходи к девопсам"), only for a real environment or infrastructure problem: the environment does
+  not answer or its last deploy failed (deploy.md, "The environment itself"), a merged deployment did not redeploy,
+  the environment sets a part another way or has no deploy on merge, a new environment, a CI runner, secret or quota
+  that is missing.
+- **To the developers** ("сходи к разработчикам"), for everything else: a review, merging, write access, a module
+  release, a check that fails for everyone on the base branch, a question about how the backend should work.
+
+One line: who, and where they are reached (the team chat; the pull request's comments for a review).
+Then ask what to do now, with buttons: for example "Carry on with the rest meanwhile" (naming what does not depend
 on it), "I've sent it, wait", "Pause the task", and where the team tracks such work, "File it as a ticket for the
 team" (a VCST issue linked to the original ticket). Never offer a workaround as an option ("Always asked, never
 worked around" below).
@@ -80,7 +93,7 @@ worked around" below).
 
 Sparing the operator is a priority, but never at the price of a workaround. When the right way is blocked by
 something only a person can give, ask for it: plainly, with a metaphor when it helps ("it's like needing a key to the
-office: the team has to hand you one"), with the developers' message and the question after it ("A message for the developers"). A workaround that "works for now" is a failure even when it would spare the
+office: the team has to hand you one"), with the team message and the question after it ("A message for the team"). A workaround that "works for now" is a failure even when it would spare the
 operator a step. Always ask for:
 
 - **Write access to the repository.** Never a fork or another repository instead.

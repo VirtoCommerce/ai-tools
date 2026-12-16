@@ -201,3 +201,44 @@ export function typesState({ schemaAt, typesAt }) {
   if (!typesAt) return "notYet";
   return schemaAt > typesAt ? "stale" : "inSync";
 }
+
+// The pull request a build was made from ("3.1022.0-pr-63-4ca9", ".../vc-theme-b2b-vue-2.65.0-pr-2785-…zip"), or null for a release.
+export function prOfBuild(s) {
+  const m = String(s ?? "").match(/-pr-(\d+)-/);
+  return m ? Number(m[1]) : null;
+}
+
+// What a deployment pull request's diff puts on its environment: "theme" for the storefront, else the module ids.
+export function pinnedBy(diff) {
+  const parts = new Set();
+  for (const m of String(diff).matchAll(/^\+.*?(?:\/packages\/|"BlobName":\s*"|"Id":\s*")([A-Za-z0-9._-]+?)(?:\.zip|")/gm)) {
+    const name = m[1];
+    parts.add(/^vc-theme/i.test(name) ? "theme" : name.split("_")[0]);
+  }
+  return [...parts];
+}
+
+// Two builds of one module cannot run on one environment: the second pin replaces the first.
+export function sameModuleTwice(modules) {
+  const byId = new Map();
+  for (const m of modules) byId.set(m.id, [...(byId.get(m.id) ?? []), m]);
+  return [...byId].filter(([, ms]) => ms.length > 1).map(([id, ms]) => ({ id, prs: ms.map((m) => m.pr ?? null) }));
+}
+
+// Before a deployment: is the environment alive, and does it hold anyone else's work this one would collide with.
+//   live: the storefront answered (true), did not (false), or there is nothing to ask (null);
+//   runs: { theme | backend: the last deploy run's conclusion };
+//   others: open deployment pull requests into the environment that are not this task's, with `overlap`, what both set;
+//   replaces: what this deployment replaces that is another pull request's build, someone's test in progress.
+export function environmentCheck({ live = null, runs = {}, others = [], changes = [], ownPrs = [] }) {
+  const ours = new Set(changes.map((c) => (c.file === "theme/artifact.json" ? "theme" : c.module)).filter(Boolean));
+  const own = new Set(ownPrs.map(Number));
+  const failedRuns = Object.entries(runs).filter(([, r]) => r && r.status === "completed" && r.conclusion && r.conclusion !== "success").map(([kind, r]) => ({ kind, url: r.url ?? null }));
+  const othersOut = others.map((o) => ({ ...o, overlap: (o.parts ?? []).filter((p) => ours.has(p)) }));
+  const replaces = changes
+    .filter((c) => !c.align)
+    .map((c) => ({ what: c.file === "theme/artifact.json" ? "theme" : c.module, pr: prOfBuild(c.from) }))
+    .filter((x) => x.pr !== null && !own.has(x.pr));
+  const down = live === false || failedRuns.length > 0;
+  return { live, failedRuns, others: othersOut, replaces, down, collides: othersOut.some((o) => o.overlap.length) };
+}

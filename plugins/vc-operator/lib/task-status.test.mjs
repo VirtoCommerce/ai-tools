@@ -92,7 +92,7 @@ test("each part says in plain words what it needs", () => {
 test("a review waiting for days becomes a suggestion with a message for the team", () => {
   const { text, offers } = status([pr({ number: 2780, url: "https://github.com/VirtoCommerce/vc-frontend/pull/2780", title: "feat(VCST-1): new configurator", createdAt: "2026-12-13T09:00:00Z" })], "ru");
   assert.equal(offers, 1);
-  assert.match(text, /➡️ \*\*Что дальше:\*\* отправь команде сообщение \(сам я писать не могу\):\n\n1\. Попросить команду посмотреть: FE часть \(ждёт 3 дня\)\. Сообщение, которое можно отправить:/);
+  assert.match(text, /➡️ \*\*Что дальше:\*\* отправь команде сообщение \(сам я писать не могу\):\n\n1\. Попросить разработчиков посмотреть: FE часть \(ждёт 3 дня\)\. Сообщение для их чата:/);
   assert.match(text, /   ```text\n   Привет! Посмотрите, пожалуйста, «new configurator» — ждёт ревью уже 3 дня\.\n   https:\/\/github\.com\/VirtoCommerce\/vc-frontend\/pull\/2780\n   Спасибо!\n   ```/);
   assert.equal(status([pr({})]).offers, 0);
   const quiet = status([pr({ threads: { total: 4, open: 0 } })], "ru").text;
