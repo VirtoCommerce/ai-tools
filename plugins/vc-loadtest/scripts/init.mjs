@@ -547,7 +547,7 @@ function liveChecks(bridge, repo, workflow, who) {
       const next = c.broken ? "fix or delete .vc-loadtest/sign-in-refused.json, then /loadtest-init"
         : c.unknown ? `check that the stand answers, then /loadtest-init --retry-sign-in ${id}`
           : `the password is wrong or the account is locked — check the lock first, then store the right ${SIGN_IN_SECRET[id]} and /loadtest-init --retry-sign-in ${id}`;
-      live.push({ id, ok: null, secret: SIGN_IN_SECRET[id], onRecord: true, ...(c.broken ? { broken: true } : c.unknown ? { unknown: true } : {}), detail: `${c.detail} — ${next}` });
+      live.push({ id, ok: null, secret: SIGN_IN_SECRET[id], onRecord: true, ...(c.broken ? { broken: true } : c.unknown ? { unknown: true } : { refused: true }), detail: `${c.detail} — ${next}` });
     } else live.push({ id, ok: c.ok === true, detail: c.detail, ...(c.refused ? { refused: true, secret: SIGN_IN_SECRET[id] } : {}), ...(c.unknown ? { unknown: true } : {}), ...(c.code ? { code: c.code } : {}) });
   }
   if (seen.size < 3) {
