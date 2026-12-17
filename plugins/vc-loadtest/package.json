@@ -1,0 +1,15 @@
+{
+  "name": "vc-loadtest",
+  "private": true,
+  "type": "module",
+  "description": "vc-loadtest plugin scripts (Node >= 22). Runtime dependency: graphql (the script update parses and validates GraphQL documents).",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "reference": "node scripts/reference-check.mjs"
+  },
+  "dependencies": {
+    "graphql": "^16.14.2"
+  }
+}

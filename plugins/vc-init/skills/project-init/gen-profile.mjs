@@ -59,7 +59,7 @@ import { readFileSync, writeFileSync, existsSync } from "fs";
 import { resolve } from "path";
 import { PROFILE_DEFAULTS, PROFILE_SCHEMA_VERSION } from "../../scripts/lib/project-profile.mjs";
 import { outputRoot, resolveOutPath } from "./lib/paths.mjs";
-import { ensureGitignoreEntries, ensureProjectIgnores, removeGitignoreBlock } from "./lib/gitignore.mjs";
+import { ensureGitignoreEntries, ensureProjectIgnores, ignoreFile, removeGitignoreBlock } from "./lib/gitignore.mjs";
 
 /** The .gitignore block a host-governed project gets for its env files (removed when it stops being one). */
 const HOST_ENV_IGNORE = "vc-init (/project-init) — host-governed: env files are local";
@@ -535,7 +535,7 @@ async function main() {
     const dropped = removeGitignoreBlock(outputRoot(), HOST_ENV_IGNORE);
     if (dropped.length) console.log(`[gen-profile] .gitignore -= ${dropped.join(", ")} (not host-governed any more)`);
   }
-  if (ignored.length) console.log(`[gen-profile] .gitignore += ${ignored.join(", ")}`);
+  if (ignored.length) console.log(`[gen-profile] ${ignoreFile(outputRoot())} += ${ignored.join(", ")}`);
   writeFileSync(outPath, JSON.stringify(withMeta, null, 2) + "\n");
   console.log(`[gen-profile] wrote ${outPath}`);
   const g = profile.governance;
