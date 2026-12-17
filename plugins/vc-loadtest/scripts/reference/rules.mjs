@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkOracle, classifyBranchDiff, LOAD_TESTS, notV2Reason } from "../lib/branch-rules.mjs";
+import { checkOracle, classifyBranchDiff, LOAD_TESTS, notV2Reason, sprintCodeRefusals } from "../lib/branch-rules.mjs";
 import { canonical, modelVersionInput } from "../../fixtures/reference/rules/base/lib/model.js";
 import { removeVarKey, renameSuper } from "../script-check/fix.mjs";
 
@@ -113,6 +113,14 @@ export function cases() {
   out.push(row("z36", "removeVarKey: a sole key with a trailing comma leaves an empty object; the last of two keeps the other", [true, true], [
     /return \{\s*\};/.test(removeVarKey(ONE, "GetMe", "storeId") || ""),
     /return \{\s*storeId: 'x',\s*\};/.test(removeVarKey(ONE.replace("storeId: 'x',", "storeId: 'x',\n      cultureName: 'en',"), "GetMe", "cultureName") || ""),
+  ]));
+  // A template literal's ${…} is code: __ENV / http. inside it are refused as anywhere else; inside the text they are not.
+  const PG = `${LOAD_TESTS}pages/ProductPage.ts`;
+  const SEND = (v) => `export function f(c) { return c.send({ a: ${v} }); }\n`;
+  out.push(row("z38", "__ENV and http. inside a template's ${…} are refused; the same words in a template's text are not", [true, true, 0], [
+    sprintCodeRefusals(PG, SEND("1"), SEND("`${__ENV.LOADTEST_ACCOUNT_PASSWORD}`")).some((r) => /__ENV/.test(r)),
+    sprintCodeRefusals(PG, SEND("1"), SEND("`x ${ { b: `${http.get('u')}` }.b }`")).some((r) => /k6\/http/.test(r)),
+    sprintCodeRefusals(PG, SEND("1"), SEND("`http. and __ENV are words here`")).length,
   ]));
   return out;
 }

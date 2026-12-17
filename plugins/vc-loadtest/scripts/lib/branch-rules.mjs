@@ -85,8 +85,54 @@ export function stripComments(src) {
   return out;
 }
 
-/** The source with every string literal emptied (its quotes kept): a number or a name inside a string is not code. */
-export const stripStrings = (src) => String(src || "").replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, "$1$1");
+/**
+ * The source with every string literal emptied (its quotes kept): a number or a name inside a string is not code. The
+ * `${…}` of a template literal IS code and is kept (nested strings and templates inside it emptied in turn), so
+ * `${__ENV.X}` is still seen. A '…' or "…" not closed on its line, or a template never closed, is left as it is.
+ */
+export function stripStrings(src) {
+  const s = String(src || "");
+  let out = "";
+  let i = 0;
+  function template() {
+    const start = i;
+    const mark = out.length;
+    out += "`";
+    for (i++; i < s.length;) {
+      if (s[i] === "\\") { i += 2; continue; }
+      if (s[i] === "`") { out += "`"; i++; return; }
+      if (s[i] === "$" && s[i + 1] === "{") {
+        out += "${";
+        i += 2;
+        code(true);
+        if (i < s.length) { out += "}"; i++; }
+        continue;
+      }
+      i++;
+    }
+    out = out.slice(0, mark) + s.slice(start); // never closed: as it is
+    i = s.length;
+  }
+  function code(inExpr) {
+    let depth = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (c === '"' || c === "'") {
+        let j = i + 1;
+        while (j < s.length && s[j] !== c && s[j] !== "\n") j += s[j] === "\\" ? 2 : 1;
+        if (s[j] === c) { out += c + c; i = j + 1; } else { out += c; i++; }
+        continue;
+      }
+      if (c === "`") { template(); continue; }
+      if (inExpr && c === "{") depth++;
+      else if (inExpr && c === "}") { if (depth === 0) return; depth--; }
+      out += c;
+      i++;
+    }
+  }
+  code(false);
+  return out;
+}
 
 /** Index of the bracket closing the one at `open` ("(", "{" or "["), strings and comments skipped; -1 if never closed. */
 export function closeOf(src, open) {
