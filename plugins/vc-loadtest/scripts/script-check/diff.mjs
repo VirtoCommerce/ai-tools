@@ -2,7 +2,7 @@
 // one result out.
 //
 // Inputs: the walk's calls per group (har.mjs), the script's calls per group read from its files (script-files.mjs:
-// model.json requestMap + getVars() shapes) and the script's documents per operation (graphql/<operationName>.graphql).
+// model.json requestMap + the shapes operations' variables() return) and the script's documents per operation (graphql/<operationName>.graphql).
 //
 // Matching. The key is operationName. Calls of one operation are paired by their order within the journey, so
 // the script's variants of one document (AddOrUpdateCartShipment_Init / _UpdateAddress / _UpdateMethod) meet the
@@ -19,9 +19,9 @@
 //                          … the page sends a variable the script lacks, or a type changed   wiring (a value has to
 //                                                                                            come from the journey:
 //                                                                                            the agent wires it in
-//                                                                                            requests/ while debugging)
+//                                                                                            operations/ and pages/)
 //   removed                the script calls what the page no longer calls                     mechanical (but the call
-//                                                                                            sits in scenarios/, so
+//                                                                                            sits in pages/, so
 //                                                                                            fix.mjs journals it)
 //   added                  the page calls what the script does not, in this journey           wiring
 //   renamed                an added and a removed operation with the same root fields         mechanical (super('Old')
@@ -32,9 +32,9 @@
 //                          by operation type, the script sends `query` for all) — reported
 //                          by NAME and same/different only, never a value                     note
 //   order / call-count     relative order or number of calls differs                          note
-// A note is reported in the summary and never blocks: the headers live in k6.config.js conf.headers /
-// _ParentRequest.js (shared by every request; the agent may align conf.headers by hand, knowledge/harness-rules.md),
-// and a browser fires a page's queries concurrently, so its order is not exact.
+// A note is reported in the summary and never blocks: the headers live in the harness's core (core/browser.ts, shared
+// by every request; a person's PR, knowledge/harness-rules.md), and a browser fires a page's queries concurrently, so
+// its order is not exact.
 import { parse, print } from "graphql";
 
 export const FIX = Object.freeze({ MECHANICAL: "mechanical", WIRING: "wiring", NOTE: "note" });
@@ -141,7 +141,7 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
     removed = removed.filter((x) => x !== match);
   }
   for (const a of added) {
-    push({ kind: "added", op: a, fixability: FIX.WIRING, documentExists: a in scriptDocs, calls: walk.get(a).length, message: `the page calls ${a} in this journey (${walk.get(a).length}×); the script does not — the call is wired in requests/ or journaled as not applied` });
+    push({ kind: "added", op: a, fixability: FIX.WIRING, documentExists: a in scriptDocs, calls: walk.get(a).length, message: `the page calls ${a} in this journey (${walk.get(a).length}×); the script does not — the call is wired in operations/ and pages/ or journaled as not applied` });
   }
   for (const r of removed) {
     const ops = [...new Set(script.get(r).map((c) => c.op))];
@@ -159,7 +159,7 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
     }
     const scriptDoc = normalizeDocument(scriptDocs[name] ?? "");
     if (walkDocs.size > 1) {
-      push({ kind: "different-documents", op: name, fixability: FIX.WIRING, count: walkDocs.size, message: `the page sends ${walkDocs.size} different documents under the name ${name} — one request class per document, wired in requests/` });
+      push({ kind: "different-documents", op: name, fixability: FIX.WIRING, count: walkDocs.size, message: `the page sends ${walkDocs.size} different documents under the name ${name} — one operation class per document, wired in operations/` });
     } else {
       const w = [...walkDocs.values()][0];
       if (!w.ok) push({ kind: "selection-set-changed", op: name, fixability: FIX.WIRING, message: `the page's ${name} document does not parse (${w.error})` });
@@ -198,7 +198,7 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
     }
     const hw = wcalls[0].headers || {};
     const hs = scalls[0].headers || {};
-    // The script's headers are not read from its files (k6.config.js holds one set for every request): compared
+    // The script's headers are not read from its files (core/browser.ts holds one set for every request): compared
     // only when the script side carries them.
     if (Object.keys(hs).length) for (const h of new Set([...Object.keys(hw), ...Object.keys(hs)].filter(isComparedHeader))) {
       // Names and same/different only — a header value never reaches compare.json, a summary or a PR body.

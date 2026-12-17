@@ -6,7 +6,7 @@
 //   follow   a change of a working application, seen in BOTH walks, every call of its user action answered without
 //            an error (E1–E5), the action's business effect observed (not S3), and no detector on its operation —
 //            changed on the sprint branch (fix.mjs) when it fits the script's mechanics, else journaled `applied:
-//            false` with the reason (a call site outside requests/, D-019)
+//            false` with the reason (a call site in pages/, D-019)
 //   finding  an error or a suspicious, wrong or illogical behaviour (detectors below), or a difference that missed
 //            the bar — the script keeps its current form there; a finding that stops a user action blocks the full run
 //   noise    images, fonts, statics, third-party hosts, CORS preflight — counted (walk.mjs), never judged

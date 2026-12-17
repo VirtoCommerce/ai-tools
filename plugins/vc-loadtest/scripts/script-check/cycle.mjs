@@ -121,7 +121,7 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   const followed = t.entries.filter((e) => e.bin === "follow" && e.difference).map((e) => e.difference);
   const compare = compareScriptToWalk({});
   compare.differences = followed;
-  // One request class serves every group that calls it: the groups whose script calls each operation, and the
+  // One operation class serves every group that calls it: the groups whose script calls each operation, and the
   // operations some group did NOT follow — fix.mjs changes a shared class only when every caller followed.
   compare.callers = {};
   // Keyed by the operation and, for a variant class (AddOrUpdateCartShipment_Init), by its own name too.

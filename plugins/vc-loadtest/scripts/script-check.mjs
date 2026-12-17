@@ -182,11 +182,11 @@ async function dryRunVerb(root) {
   // Uncommitted changes in the zones: the dry-run would not judge the sha smoke runs at (the report folder aside).
   const dirty = Boolean(git(["status", "--porcelain", "--", ...changePaths()]).stdout.trim());
   const r = runDryRun({ loadTests: harness.loadTests(root), hars: files.map((f) => JSON.parse(readFileSync(join(dir, f), "utf8"))) });
-  const record = { sha, dirty, pass: r.pass, at: new Date().toISOString(), groups: r.groups.map((g) => ({ group: g.group, ok: g.ok, requests: g.requests, problems: g.problems })) };
+  const record = { sha, dirty, pass: r.pass, at: new Date().toISOString(), groups: r.groups.map((g) => ({ group: g.group, ok: g.ok, requests: g.requests, problems: g.problems, journeys: g.journeys, steps: g.steps })) };
   updateState((st) => { st.script.dryRun = record; }, root);
   const d = readDecisions(harness.loadTests(root), s.sprint);
   if (d) { d.dryRun = record; writeDecisions(harness.loadTests(root), s.sprint, d); }
-  return { status: r.pass && !dirty ? "passed" : "failed", sha, dirty, hars: files.length, groups: r.groups, next: r.pass && !dirty ? "smoke" : dirty ? "commit the change (fix --commit-only), then dry-run again" : "fix what the groups report in graphql/, requests/, scenarios/ (or a pause, harness-rules.md), fix --commit-only, then dry-run again" };
+  return { status: r.pass && !dirty ? "passed" : "failed", sha, dirty, hars: files.length, groups: r.groups, next: r.pass && !dirty ? "smoke" : dirty ? "commit the change (fix --commit-only), then dry-run again" : "fix what the groups report in graphql/, operations/, pages/ (or the step map, a new pause in methodology.think — harness-rules.md), fix --commit-only, then dry-run again" };
 }
 
 async function prVerb(root) {

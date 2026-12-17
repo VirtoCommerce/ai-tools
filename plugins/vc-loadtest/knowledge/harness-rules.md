@@ -1,15 +1,20 @@
-# Harness rules — what a sprint branch may change (D-063)
+# Harness rules — what a sprint branch may change (D-063, D-071)
 
 **This file is normative.** The README, the commands and the code point here and do not restate it. The code that
-applies it is `scripts/lib/branch-rules.mjs` (`classifyBranchDiff`, `checkOracle`); a rule that is in the code but not
-here, or here but not in the code, is a defect.
+applies it is `scripts/lib/branch-rules.mjs` (`classifyBranchDiff`, `sprintCodeRefusals`, `checkOracle`,
+`notV2Reason`); a rule that is in the code but not here, or here but not in the code, is a defect.
 
-D-063 replaces D-051. D-051 let a sprint branch change only `graphql/`, `requests/`, `scenarios/` and its report.
-That was not enough when the storefront changes the user's path (sprint 26-25): the step map, the pauses and the
-helpers then had to go in a second PR into the default branch, and the owner had to review two PRs that make sense
-only together. Since D-063, **the script and the configuration it needs change in one PR per sprint**. The safety comes
-from three things: every change is classified, what breaks comparability is shown first, and the checks run where they
-cannot be skipped (before every push in `fix`, and again in the bridge tool before every dispatch).
+D-063 replaced D-051: **the script and the configuration it needs change in one PR per sprint**, and every change is
+classified by meaning, so what breaks comparability is shown first and the checks run where they cannot be skipped
+(before every push in `fix`, and again in the bridge tool before every dispatch). D-071 maps that onto **harness v2**
+(D-066 … D-070): the TypeScript script in layers — `journeys/` (the user's path) → `pages/` (the requests of one user
+action, inside `step()`) → `operations/` (one GraphQL operation: `variables()`, `parse()`, `checks()`) → `core/`. Every
+load lever is in `model.json` → `methodology`, and `modelVersion` hashes it (`lib/model.js` `modelVersionInput`).
+
+**Only harness v2.** A base without `main.ts`, `operations/GraphQLOperation.ts` or `model.json` `methodology` is not
+v2: `fix` stops with «harness is not v2», and the bridge tool refuses a branch whose base `model.json` has no
+`methodology`. The old script (`main.js`, `requests/`, `scenarios/`, `workflows/`, `k6.config.js`, `lib/utils.js`,
+`lib/steps.js`) is not updated by 0.5.0.
 
 ## Zones
 
@@ -17,56 +22,62 @@ Paths are under `K6_Platform/load-tests/` unless they start with `.github/` or n
 
 | Zone | Paths or keys | On a sprint branch | Class | What follows |
 |---|---|---|---|---|
-| **Script** | `graphql/`, `requests/` (with `requests/_*.js`), `scenarios/`, `workflows/` | free, by the HAR | `script` | listed in the report |
-| **Helpers** | `lib/utils.js` | new functions and changed helpers | `script` | listed |
-| | `Utils.getCredentials`, any line with `LOADTEST_ACCOUNT_PASSWORD` | only when the change needs it | `critical: security` | owner approval in the PR |
-| | `Utils.sleep` | only when the change needs it | `critical: load` | owner approval |
+| **Script** | `graphql/`, `operations/` (except `GraphQLOperation.ts`), `domain/` | free, by the HAR; the code rules below | `script` | listed in the report |
+| **Pages** | `pages/` (`Page.ts` included) | to follow the storefront: which requests one user action sends, in which step; the code rules below | `critical: comparability` | shown first in the report and the PR |
+| **Journeys** | `journeys/` | only when the storefront changed the user's path, with the walks' HAR as evidence; the code rules below | `critical: comparability` | shown first |
 | **Step map** | `model.json` → `groups.<G>.requestMap` | only to follow the storefront: a renamed, new or removed operation, an operation moved between steps | `critical: comparability` | `modelVersion` changes: a new history line |
 | **Group steps** | `model.json` → `groups.<G>.steps` | only when the storefront removed or added an action the group performs, with the HAR as evidence | `critical: comparability` | new history line |
-| **Pauses** | `k6.config.js` → `conf.delay` | a **new** pause for a new user action; an existing value is never changed or removed | `critical: load` | the load changes and the hash does not see it |
-| **Probabilities and search** | `k6.config.js` → `conf.probability`, `conf.search`, `conf.order` | **no** — the owner's decision | refused | |
-| **Other config** | `k6.config.js` → `conf.logValidationErrors`, `conf.headers` | to follow the storefront's operation names and headers | `script` | listed |
-| **Rest of `k6.config.js`** | everything outside the three keys above (`thresholds()`, `scenarios()`, `factor()`, `conf.env`, `conf.options`, …) | **no** | refused | |
+| **Pauses** | `model.json` → `methodology.think.<name>` | only ADDING a pause for a new user action (`[min, max]` whole seconds); an existing one is never changed or removed | `critical: load` | `modelVersion` changes: a new history line |
+| **Other methodology** | `model.json` → `methodology` (`chance`, `search`, `order`, anything but a new `think` entry) | **no** — the owner's decision | refused | |
 | **Thresholds per operation** | `model.json` → `thresholds.<profile>.operations` | only a rename (the same number under the new name, the old name gone, written in `_carriedOver`) and the removal of an operation the storefront dropped. **A number is never written**: a new operation has no threshold and is judged by the overall one | `critical: thresholds` | owner decides whether the carried numbers stay until they are re-derived |
 | **Carried-over marker** | `model.json` → `thresholds.<profile>._carriedOver: { "<new>": "<old>" }` | one entry per rename of this branch | part of the rename | the hash and k6 do not read `_` keys |
-| **Methodology** | `model.json` → `share`, `accounts`, `profiles`, `environment`, `data`, `verdict`, `sprint`, `thresholds.*.overall`, every other `thresholds` key (`_base`, `_headroom`, `_note`, `_status`, any new `_` key); `lib/model.js`, `lib/metrics.js`, `lib/steps.js`, `lib/step-map.js`, any other `lib/` file; `main.js` | **no** — a person's PR | refused | |
+| **Rest of the model** | `model.json` → `share`, `accounts`, `profiles`, `environment`, `data`, `verdict`, `sprint`, `thresholds.*.overall`, every other `thresholds` key (`_base`, `_headroom`, `_note`, `_status`, any new `_` key) | **no** — a person's PR | refused | |
+| **Core** | `core/`, `lib/`, `main.ts`, `operations/GraphQLOperation.ts` | **no** — a person's PR (the ES output, the metrics and the tags are frozen, D-068) | refused | |
+| **Tooling** | `package.json`, `package-lock.json`, `tsconfig*.json` | **no** — a person's PR | refused | |
+| **The old script** | `main.js`, `requests/`, `scenarios/`, `workflows/`, `k6.config.js`, `lib/utils.js`, `lib/steps.js` | **never** — v2 has none of them | refused | |
 | **Infrastructure** | `.github/`, `pipeline/`, `Dockerfile*`, `docker-compose*` | **never**: the branch reaches CI with the secrets before any review | refused | |
 | **Sprint report** | `reports/<NN-NN>/` of this sprint | yes; no code files (`.js`, `.mjs`, `.cjs`, `.ts`) | — | another sprint's folder is refused |
 | **Anything else** | | no | refused | |
 
 How each check is made:
 
-- `model.json` is parsed as JSON and compared without regard to key order. Any difference outside the four free keys
-  is refused with its key path. `requestMap`, `steps`, `model.json` itself and `k6.config.js` are changed in place,
-  never added or removed.
+- `model.json` is parsed as JSON and compared without regard to key order. Any difference outside the free keys is
+  refused with its key path; `methodology.think` may only gain entries. `model.json` is changed in place, never added
+  or removed.
 - In `thresholds.<profile>.operations` a changed number, a new name with a new number, a rename without its
   `_carriedOver` entry and a `_carriedOver` entry that names no rename of this branch are each refused.
-- `k6.config.js`: `conf.delay`, `conf.logValidationErrors` and `conf.headers` are cut out by balanced brackets. The
-  rest of the file must equal the base's, comments and whitespace aside; a refusal names the part that differs.
-  `conf.delay` is read by a strict literal parser (numbers, strings, objects, arrays, comments), so the branch's code is
-  never run. A part that cannot be extracted is a refusal, never a skip.
-- **No way out for a secret.** Any JavaScript on the branch can read `__ENV.LOADTEST_ACCOUNT_PASSWORD`, and the branch
-  reaches CI before review. So in the lines a branch adds, in every zone, these are refused: a URL or host other than
-  the host of `model.json` `environment.storefrontUrl`; a new read of `__ENV`; a new `http.*(` call whose address is
-  not built from `conf.env` (`ctx.env`); a new import of a network module (`k6/ws`, `k6/net/grpc`, an experimental
-  websocket or stream module).
-- **The oracle.** Every `check(...)` and every `assertions(...) { … }` body of the base's `requests/*.js` must still be
-  on the branch, unchanged (a multiset over all files). New checks are welcome.
-- **Versions.** `modelVersion` (the groups) and `profileVersion` (each profile) are computed before and after with the
-  harness's own `lib/model.js` (`sha256(canonical(…))[0:8]`). A changed `modelVersion` is `critical: comparability`,
-  and the report and the PR say «new history line: no comparison with the previous baseline until a new baseline is
-  pinned». The bridge tool checks the same rules but runs no code of the repository, so it does not compute versions.
+- **The code rules of the sprint zone** (`operations/`, `domain/`, `pages/`, `journeys/`), on the lines a branch adds:
+  imports are relative and only into `operations/`, `domain/`, `pages/`, `journeys/` and `core/` — no `k6` or `k6/*`
+  module, no URL, no package, no `require`, no dynamic `import()`; no new `http.`, `sleep(`, `__ENV`, `__VU`,
+  `__ITER` (the core sends, measures, sleeps and tags); `open()` only of `'../graphql/<Name>.graphql'`;
+  `think.pause()` takes the name of a `methodology.think` entry of the branch's model as a string literal;
+  `rng.chance()` takes a `methodology.chance` value; in `journeys/` no number but `0` and `1` (every count, chance and
+  limit comes from `methodology`).
+- **No way out for a secret.** In the lines a branch adds, in every zone, a URL or host other than the host of
+  `model.json` `environment.storefrontUrl` is refused. The code rules above close the rest: only the core reads the
+  job's environment, where `LOADTEST_ACCOUNT_PASSWORD` is, and only the core sends.
+- **The oracle.** Every entry of every `checks()` of the base's `operations/*.ts` (`<Class>: '<name>': <predicate>`)
+  must still be on the branch, unchanged (a multiset over all files, so a class may move between files). New checks
+  are welcome. The core's own checks (`200`, `noGraphQlErrors`) are in `core/`, which a branch never changes.
+- **Versions.** `modelVersion` and `profileVersion` (each profile) are computed before and after with the harness's
+  own `lib/model.js` (`sha256(canonical(modelVersionInput(model)))[0:8]`: the groups, the methodology and the data).
+  A changed `modelVersion` is `critical: comparability`, and the report and the PR say «new history line: no
+  comparison with the previous baseline until a new baseline is pinned». The bridge tool checks the same rules but
+  runs no code of the repository, so it does not compute versions.
+- **The step map in the dry-run** (D-070, D-076). `requestMap` is the declaration; the dry-run records the step each
+  request is actually sent in. An operation sent in a step that does not declare it, a request outside every
+  `step()`, and a step entered that sent none of its declared operations fail the dry-run; a step never reached and a
+  declared operation never sent are listed as not covered.
 
 ## Rules learned in sprint 26-25
 
 - **Pauses.** A pause goes only between user actions. The requests of one page go out in one burst: in the HAR they
   are 0–1 s apart. The gaps between steps in the agent's walks show the agent's speed, not people's, and are no data
-  about pauses. A new pause is an estimate: in `conf.delay` it carries the comment «estimate, not measured» and the user
-  action it stands for. Pause constants in scenarios are forbidden: only `Utils.think('<name>')` when the harness has
-  that helper, else `conf.delay.<name>`.
-- **The state of an iteration.** Every iteration starts clean: the `authorization` header, the user, the cart and the
-  navigation (slug, category, keyword, outline) are reset. `Logout` deletes `authorization`.
-- **`check()` and `assertions()`** are never removed or loosened (the oracle above).
+  about pauses. A new pause is an estimate, added to `methodology.think` and named in `think.pause('<name>')`; the PR
+  says which user action it stands for. A pause constant in code is refused.
+- **The state of an iteration.** Every iteration has its own `Session` (D-066): the `authorization` header, the user,
+  the cart and the navigation never leak into the next one. Nothing is reset by hand.
+- **`checks()`** are never removed or loosened (the oracle above).
 - **Storefront errors.** The script is never adapted to a storefront error. A `GetPage` with `id: "?"` is a finding,
   not a follow.
 

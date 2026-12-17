@@ -1,5 +1,5 @@
-// scripts/reference/script.mjs — /loadtest-script, offline: the script side read from the harness's FILES, the
-// comparison with a browser walk, the smoke judge and the before/after page.
+// scripts/reference/script.mjs — /loadtest-script, offline: the script side read from harness v2's FILES, the
+// comparison with a browser walk, the dry-run of TypeScript, the smoke judge and the before/after page.
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +7,7 @@ import { compareScriptToWalk } from "../script-check/diff.mjs";
 import { readHarFile } from "../script-check/har.mjs";
 import { renderReport } from "../script-check/report-html.mjs";
 import { scriptCalls } from "../script-check/script-files.mjs";
-import { judgeSmoke, runSmoke, tokensRefused } from "../script-check/smoke.mjs";
+import { judgeSmoke, journeyOutcomes, runSmoke, tokensRefused } from "../script-check/smoke.mjs";
 import { runDryRun } from "../script-check/dry-run.mjs";
 import { prBody } from "../script-check/pr.mjs";
 import { detectWalk, findingLimits } from "../script-check/triage.mjs";
@@ -33,8 +33,8 @@ export async function cases() {
   const out = [];
   const model = JSON.parse(readFileSync(join(LT, "model.json"), "utf8"));
   const script = scriptCalls(model, LT);
-  out.push(row("s1", "the script side comes from model.json requestMap + graphql/ + requests/ (Token, plain HTTP, left out)", ["GetMe", "GetMe", "GetProduct"], script.groups.Group1.map((c) => c.op)));
-  out.push(row("s2", "variables come from getVars() as a shape", { id: "null", storeId: "null" }, script.groups.Group1[2].variables));
+  out.push(row("s1", "the script side comes from model.json requestMap + graphql/ + operations/ (Token, Logout — the core's REST calls — left out)", { ops: ["GetMe", "GetMe", "GetProduct"], notes: [] }, { ops: script.groups.Group1.map((c) => c.op), notes: script.notes }));
+  out.push(row("s2", "variables come from the object an operation's variables() returns, as a shape", { id: "null", storeId: "null" }, script.groups.Group1[2].variables));
   const walk = readHarFile(join(FX, "walk", "Group1.har.json"));
   const cmp = compareScriptToWalk({ walk: { Group1: walk.requests }, script: script.groups, scriptDocs: script.docs, outside: walk.outside });
   const kind = (op) => cmp.differences.filter((d) => d.op === op).map((d) => [d.kind, d.fixability]);
@@ -109,12 +109,18 @@ export async function cases() {
   const har = JSON.parse(readFileSync(join(DR, "walk.har.json"), "utf8"));
   const dr = runDryRun({ loadTests: join(DR, "harness", "K6_Platform", "load-tests"), hars: [har] });
   const g = (n) => dr.groups.find((x) => x.group === n);
-  out.push(row("s22", "dry-run: a clean group passes, every check green, no password needed", { ok: true, failed: 0 }, { ok: g("Group1").ok, failed: g("Group1").checks.failed }));
-  out.push(row("s23", "dry-run: a read of a pause conf.delay lacks fails the group", true, !g("Group2").ok && g("Group2").problems.some((p) => /conf\.delay\.cartReview/.test(p))));
-  out.push(row("s24", "dry-run: more than 500 requests in one iteration fails it (a loop)", true, !g("Group3").ok && g("Group3").problems.some((p) => /more than 500 requests/.test(p))));
+  out.push(row("s22", "dry-run: TypeScript transpiled, a clean group passes — every check green, journey completed, cart target one line, no password needed", { ok: true, failed: 0, journeys: { completed: 1, skipped: 0, failed: 0 } }, { ok: g("Group1").ok, failed: g("Group1").checks.failed, journeys: (({ completed, skipped, failed }) => ({ completed, skipped, failed }))(g("Group1").journeys) }));
+  out.push(row("s23", "dry-run: a think name methodology lacks fails the journey (journey_outcome failed + console.error)", { ok: false, failed: 1, named: true }, { ok: g("Group2").ok, failed: g("Group2").journeys.failed, named: g("Group2").problems.some((p) => /console\.error: .*think time "cartReview"/.test(p)) }));
+  out.push(row("s24", "dry-run: more than 500 requests in one iteration fails it (a loop), recorded before the throw", true, !g("Group3").ok && g("Group3").problems.some((p) => /more than 500 requests/.test(p))));
+  out.push(row("s27", "dry-run: the actual step map — an operation outside every step and in an undeclared step, a step that sent none of its own; an unreached step is only listed", { outside: true, undeclared: true, none: true, notEntered: ["cart"] }, { outside: g("Group4").problems.includes("sent outside every step(): GetMe"), undeclared: g("Group4").problems.some((p) => /step "home" sent GetMe, which model\.json requestMap does not declare there/.test(p)), none: g("Group4").problems.some((p) => /step "home" was entered and sent none/.test(p)), notEntered: g("Group4").steps.notEntered }));
+  out.push(row("s28", "the smoke's journey outcomes are read (summary sub-metrics, console lines) and shown, never part of the verdict", { pass: true, byGroup: { Group1: { failed: 1 } }, failures: [{ group: "Group1", message: "boom" }] }, (() => {
+    const sum = { ...summary, metrics: { ...summary.metrics, "journey_outcome{scenario:Group1,result:failed}": { values: { count: 1 } } } };
+    const v = judgeSmoke({ run, summary: sum, log: `${read("smoke-pass.log")}\ntime="t" level=error msg="Group1: journey failed: boom" source=console`, model, changedOps: ["GetProduct"] });
+    return { pass: v.pass, byGroup: v.journeys.byGroup, failures: journeyOutcomes({ summary: sum, log: 'msg="Group1: journey failed: boom"' }).failures };
+  })()));
   // The colour page and the PR description: the critical changes first, nothing from outside.
-  const classes = { changes: [{ zone: "model", path: "model.json#modelVersion", kind: "changed", class: "critical", critical: "comparability", detail: "modelVersion 447ef39c → bde47e47: new history line" }, { zone: "thresholds", path: "model.json#thresholds.sprint-closed.operations.InitializeApplication", kind: "changed", class: "critical", critical: "thresholds", detail: "GetStore → InitializeApplication" }, { zone: "pauses", path: "k6.config.js#conf.delay.cartReview", kind: "added", class: "critical", critical: "load", detail: "cartReview" }, { zone: "script", path: "requests/GetMe.js", kind: "changed", class: "script", critical: null, detail: "changed" }], versions: { before: { modelVersion: "447ef39c", profiles: {} }, after: { modelVersion: "bde47e47", profiles: {} }, newHistoryLine: true }, thresholds: [{ profile: "sprint-closed", op: "InitializeApplication", from: "GetStore", before: { p95Ms: 289 }, after: { p95Ms: 289 }, action: "renamed — carried over, re-derive" }], delays: [{ name: "cartReview", min: 3, max: 6, status: "new", note: "the cart page is open", estimate: true }], newOps: ["GetPageContext"], steps: {} };
-  const page = renderReport({ decisions: { sprint: "26-25", branch: "loadtest/sprint-26-25", outcome: "following", entries: [], smokes: { attempts: [] } }, classes, diff: "diff --git a/K6_Platform/load-tests/k6.config.js b/K6_Platform/load-tests/k6.config.js\n+        cartReview: { min: 3, max: 6 }\n" });
+  const classes = { changes: [{ zone: "model", path: "model.json#modelVersion", kind: "changed", class: "critical", critical: "comparability", detail: "modelVersion 447ef39c → bde47e47: new history line" }, { zone: "thresholds", path: "model.json#thresholds.sprint-closed.operations.InitializeApplication", kind: "changed", class: "critical", critical: "thresholds", detail: "GetStore → InitializeApplication" }, { zone: "pauses", path: "model.json#methodology.think.cartReview", kind: "added", class: "critical", critical: "load", detail: "cartReview" }, { zone: "script", path: "operations/store.ts", kind: "changed", class: "script", critical: null, detail: "changed" }], versions: { before: { modelVersion: "447ef39c", profiles: {} }, after: { modelVersion: "bde47e47", profiles: {} }, newHistoryLine: true }, thresholds: [{ profile: "sprint-closed", op: "InitializeApplication", from: "GetStore", before: { p95Ms: 289 }, after: { p95Ms: 289 }, action: "renamed — carried over, re-derive" }], delays: [{ name: "cartReview", min: 3, max: 6, status: "new", note: "", estimate: true }], newOps: ["GetPageContext"], steps: {} };
+  const page = renderReport({ decisions: { sprint: "26-25", branch: "loadtest/sprint-26-25", outcome: "following", entries: [], smokes: { attempts: [] } }, classes, diff: "diff --git a/K6_Platform/load-tests/model.json b/K6_Platform/load-tests/model.json\n+      \"cartReview\": [3, 6],\n" });
   const at = (x) => page.indexOf(x);
   out.push(row("s25", "the page: CRITICAL labels, the critical block right after the verdict, the diff file marked, nothing external", { labels: true, firstAfterVerdict: true, fileMarked: true, external: false, newLine: true }, { labels: page.includes("CRITICAL: thresholds") && page.includes("CRITICAL: load"), firstAfterVerdict: at('class="verdict"') < at('class="crit"') && at('class="crit"') < at('class="cards"'), fileMarked: /<details class="critfile">/.test(page), external: /<script|<link|src=|url\(/i.test(page), newLine: page.includes("447ef39c") && page.includes("new history line: no comparison with the previous baseline until a new baseline is pinned") }));
   const body = prBody({ decisions: { entries: [], smokes: { passedSha: HEAD } }, classes, sprint: "26-25", repoUrl: "https://github.com/o/r" });

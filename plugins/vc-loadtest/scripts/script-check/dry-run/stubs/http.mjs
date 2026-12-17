@@ -1,6 +1,7 @@
 // k6/http stub: answers each request from the sprint's HAR (GraphQL by operationName and the document's root fields —
-// one operation name may carry two documents —, in the order the walks saw the answers, the last one repeated), a sign-in with a stub token (no password is needed or sent), a sign-out with 200.
-// A request with no answer in the HAR is recorded and answered with an error; more than the limit stops the iteration.
+// one operation name may carry two documents —, in the order the walks saw the answers, the last one repeated), a
+// sign-in with a stub token (no password is needed or sent), a sign-out with 200. A request with no answer in the HAR
+// is recorded and answered with an error; more than the limit is recorded, then stops the iteration.
 import { DryRunStop, S } from "./state.mjs";
 
 /** The root fields (or aliases) of a GraphQL document's first operation, sorted: "category" vs "childCategories". */
@@ -32,7 +33,12 @@ const res = (status, body) => ({ status, body, error: status ? "" : "dry-run: no
 function answer(method, url, body) {
   const s = S();
   s.requests++;
-  if (s.requests > s.max) throw new DryRunStop(`more than ${s.max} requests in one iteration — the scenario loops`);
+  if (s.requests > s.max) {
+    // Recorded here, before the throw: the journey catches it as a failure and sign-out sends again (D-076).
+    const msg = `more than ${s.max} requests in one iteration — the journey loops`;
+    if (!s.overflow) { s.overflow = msg; s.errors.push(msg); }
+    throw new DryRunStop(msg);
+  }
   const u = String(url);
   const path = u.replace(/^[a-z]+:\/\/[^/]+/i, "").split("?")[0];
   if (/\/connect\/token$/.test(path)) { s.lastOp = "Token"; return res(200, JSON.stringify({ access_token: "dry-run-token", token_type: "Bearer", expires_in: 3600 })); }

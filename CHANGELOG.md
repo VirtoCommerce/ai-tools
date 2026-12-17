@@ -8,47 +8,71 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## One pull request per sprint, checked by meaning — `vc-loadtest` `0.5.0` — 2026-12-16
+## Harness v2 and one pull request per sprint, checked by meaning — `vc-loadtest` `0.5.0` — 2026-12-17
+
+**Requires:** harness v2 in VirtoCommerce/vc-loadtests (branch `feat/harness-v2`, VCST-7363 — the TypeScript script in
+layers, every load lever in `model.json` `methodology`); on the old script `fix` stops with «harness is not v2».
 
 ### Changed
 
-- **D-063 replaces D-051: the script and the configuration it needs change in ONE pull request per sprint.**
-  `knowledge/harness-rules.md` is the one normative list of the harness's zones — what a sprint branch may change,
-  how each change is classified, what follows. A branch may now follow the storefront in the step map
-  (`model.json` `groups.*.requestMap`, `steps`), add a pause (`conf.delay`, an estimate), align
-  `conf.logValidationErrors` / `conf.headers`, add helpers in `lib/utils.js`, and carry a renamed threshold over
-  (`thresholds.<profile>._carriedOver`); a threshold number is never written. Probabilities, search, methodology,
-  `lib/` other than `utils.js` and infrastructure stay refused.
+- **D-063 replaces D-051: the script and the configuration it needs change in ONE pull request per sprint**, and
+  **D-071 maps the zones onto harness v2.** `knowledge/harness-rules.md` is the one normative list — what a sprint
+  branch may change, how each change is classified, what follows. Free (`script`): `graphql/`, `operations/` (but
+  `GraphQLOperation.ts`), `domain/`. `critical: comparability`: `pages/`, `journeys/` (only when the storefront
+  changed the user's path), the step map (`model.json` `groups.*.requestMap`, `steps`). `critical: load`: a NEW
+  `methodology.think` entry (an existing one never changes; it moves `modelVersion`). `critical: thresholds`: a renamed
+  threshold carried over (`thresholds.<profile>._carriedOver`) or one of a dropped operation removed; a number is never
+  written. Refused: the rest of `methodology`, the rest of the model, `core/`, `lib/`, `main.ts`, the tooling, the old
+  script's files and infrastructure.
 - **`scripts/lib/branch-rules.mjs` checks meaning, not paths.** `classifyBranchDiff(baseFiles, branchFiles)` returns
-  every change with its zone and class — `script`, or `critical: comparability | load | thresholds | security` — and
-  the refusals: `model.json` compared as JSON (a key path outside the four free keys is refused); thresholds only
-  renamed (same number, `_carriedOver`) or removed; `k6.config.js` `conf.delay` read by a strict literal parser (a new
-  pause allowed, an existing one never changed), the rest of the file equal to the base's; `getCredentials` and the
-  password lines `critical: security`, `Utils.sleep` `critical: load`; in every zone no new host but the storefront's,
-  no new `__ENV` read, no `http.*` call to an address not built from `conf.env`; `modelVersion` / `profileVersion`
-  before and after with the harness's own `lib/model.js` ("new history line"). `fix` runs it before every push over
-  every zone and journals the classes; the bridge tool `loadtest-dispatch` runs the same rules over the contents API
-  before every dispatch (no repository code runs there).
+  every change with its zone and class and the refusals: `model.json` compared as JSON (a key path outside the free
+  keys is refused, `methodology.think` may only gain entries); the code rules of the sprint zone on the added lines
+  (`sprintCodeRefusals`: relative imports only, into the zones and `core/`; no `k6` module, URL, package, `require` or
+  dynamic import; no new `http.`, `sleep(`, `__ENV`, `__VU`, `__ITER`; `open()` only of `../graphql/<Name>.graphql`;
+  `think.pause()` names a `methodology.think` entry, `rng.chance()` takes a `methodology.chance` value; no number but
+  0 and 1 in `journeys/`); in every zone no new host but the storefront's; a base model without `methodology` is «harness
+  is not v2»; `modelVersion` / `profileVersion` before and after with the harness's own `lib/model.js`
+  (`modelVersionInput`: groups, methodology and data — "new history line"). The oracle is every entry of every
+  `checks()` in `operations/*.ts` (`checkOracle`). `fix` runs it before every push and journals the classes; the bridge
+  tool `loadtest-dispatch` runs the same rules over the contents API before every dispatch (no repository code runs
+  there). The `conf.delay` literal parser and the `k6.config.js` / `lib/utils.js` rules are gone with the old script.
+- **The script side is read from harness v2's files**: the variables' shape from the object each operation class's
+  `variables()` returns (`operations/*.ts`, the class found by its `super('<Name>'[, '<sub>'])`), the core's REST calls
+  (Token, Logout) from `core/AuthClient.ts`. `fix` renames `super('Old')` in the operation class and removes a variable
+  from its `variables()` object; a removed call sits in `pages/` and is wired by hand.
+- **`modelVersion` is the harness's `modelVersionInput`** (`scripts/lib/core.mjs`), so a methodology change starts a
+  new history line in the plugin exactly as in the harness.
 - **The before/after page is in colour**: a legend (added green, changed blue, removed grey struck through, a red frame
-  and `CRITICAL: <type>`); the critical changes first after the verdict (versions, thresholds before → after, new
-  pauses with their user action, what the owner decides); the step map before and after per group; every operation
-  with its HAR evidence; findings; dry-run and smoke (attempts, sha, whether every changed operation was called, the
-  index); the full diff with critical files marked. Classes come from `classifyBranchDiff`.
+  and `CRITICAL: <type>`); the critical changes first after the verdict (versions, pages and journeys, thresholds
+  before → after, new pauses, what the owner decides); the step map before and after per group; every operation with
+  its HAR evidence; findings; dry-run (with each group's journey outcomes and the steps it did not reach) and smoke
+  (attempts, sha, whether every changed operation was called, the journeys' outcomes, the index); the full diff with
+  critical files marked. Classes come from `classifyBranchDiff`.
 
 ### Added
 
 - **`script-check.mjs pr`** — the sprint's one pull request from `loadtest/sprint-<NN-NN>` into the default branch,
   through the bridge's `gh` (`pr create`, or `pr edit` when it is open). Its description: smoke verdict and
   `passedSha`, the page, "Critical — owner approval needed", then the rest. The plugin never merges it.
-- **`script-check.mjs dry-run`** — every group once in Node on this sprint's HAR with stub k6 modules (no stand, no
-  password, nothing in Elasticsearch): exceptions, unknown `conf.delay` pauses, requests without an answer, loops
-  (over 500 requests in one iteration) and failing checks. `smoke` refuses until it passed at the branch head.
+- **`script-check.mjs dry-run`** (D-076) — every group once in Node on this sprint's HAR: harness v2's TypeScript
+  transpiled on load by a `load` hook with `typescript`'s `transpileModule` (no Node flag), stub k6 modules, no stand,
+  no password, nothing in Elasticsearch. It fails on exceptions, a journey whose `journey_outcome` is `failed` (or
+  `skipped` at sign-in), `console.error`, think names `methodology` lacks, requests without an answer, loops (over 500
+  requests in one iteration, recorded before the throw), failing checks, and the ACTUAL step map against
+  `requestMap` (`StepTracker` wrapped): an operation in an undeclared step, a request outside every `step()`, a step
+  that sent none of its operations; an unreached step is listed as not covered. `smoke` refuses until it passed at
+  the branch head.
+- **The smoke's journey outcomes** (`journeyOutcomes`): `journey_outcome` per group and result from `summary.json`
+  (when the harness breaks it down) and the «journey failed» lines of the log, reported with every attempt and on the
+  page as information — the smoke verdict's rules are unchanged.
+- **`typescript` `5.9.3`** — a pinned runtime dependency (the harness's own version), installed by `/loadtest-init`
+  through vc-init's install-deps; the dry-run refuses another version.
 - **Debug mode** (`harness-rules.md` §Debug mode): every run but the official one goes to the `debug__` index with no
   statistics — `run.mjs start --debug`, sent on its own for a smoke, a diagnostic run or a branch without a passed
   smoke; `loadtest-dispatch --debug` → `-f debugMode=true`, a run without it only from a sprint branch for a profile
   without `debug: true`. `labelRun`: `official = !debug && profile !== "smoke" && factor === 1`; a debug run whose
-  `esIndex` lacks `debug__` is refused. A full profile needs the harness workflow's `debugMode` input
-  (VirtoCommerce/vc-loadtests, `feat/loadtest-debug-mode`); until it is merged a smoke runs as before.
+  `esIndex` lacks `debug__` is refused. A full profile needs the harness workflow's `debugMode` input; until a
+  harness has it a smoke runs as before.
 - vc-init `0.15.0`, now the minimum (the bridge passes `--debug`).
 - Catalog `0.19.0`: the vc-loadtest description.
 

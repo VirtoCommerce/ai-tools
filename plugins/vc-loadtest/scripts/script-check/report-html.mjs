@@ -5,7 +5,9 @@
 // of the zones a sprint branch may change, which hold none). Light and dark theme. Pure: inputs in, HTML text out.
 //
 // Colours, the same on the whole page: green = added, blue = changed, grey struck through = removed, a red frame and a
-// `CRITICAL: <type>` label = changes comparability, load, thresholds or security (knowledge/harness-rules.md).
+// `CRITICAL: <type>` label = changes comparability, load or thresholds (knowledge/harness-rules.md). The dry-run and
+// the smoke attempts show the journeys' outcomes (journey_outcome: completed / skipped / failed and why) as
+// information next to their verdict.
 import { LOAD_TESTS } from "../lib/branch-rules.mjs";
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -42,6 +44,15 @@ const outcomeView = (o) => ({
   following: ["warn", "Updated — waiting for its smoke"],
   walked: ["info", "Walked"],
 }[o] || ["info", o || "—"]);
+
+/** A run's journey outcomes (smoke.mjs journeyOutcomes) as one cell: per group and result when the summary breaks them down, the failure lines. */
+function journeysCell(j) {
+  if (!j) return "—";
+  const groups = Object.entries(j.byGroup || {}).map(([g, r]) => `${g}: ${Object.entries(r).map(([k, n]) => `${k} ${n}`).join(", ")}`);
+  const parts = [...(groups.length ? groups : j.total != null ? [`${j.total} journey(s)`] : []), ...(j.failures || []).map((f) => `${f.group} failed: ${f.message}`)];
+  const failed = (j.failures || []).length || Object.values(j.byGroup || {}).some((r) => (r.failed || 0) > 0);
+  return parts.length ? `${failed ? '<span class="pill warn">failed journeys</span><br>' : ""}${esc(parts.join("; "))}` : "—";
+}
 
 const tag = (type) => `<span class="tag">CRITICAL: ${esc(type)}</span>`;
 const limit = (v) => (v && typeof v === "object" ? Object.entries(v).map(([k, x]) => `${k} ${x}`).join(", ") : "—");
@@ -123,11 +134,13 @@ export function renderReport({ decisions: d, diff = "", classes = null, base = "
     const cls = t.action.startsWith("renamed") ? "chg" : t.action === "removed" ? "rem" : "add";
     return `<tr class="${cls}"><td>${esc(t.profile)}</td><td><code>${esc(t.from ? `${t.from} → ${t.op}` : t.op)}</code></td><td>${esc(limit(t.before))}</td><td>${esc(t.after ? limit(t.after) : "—")}</td><td>${esc(t.action)} ${t.action === "new — unjudged" ? "" : tag("thresholds")}</td></tr>`;
   }).join("");
-  const pauseRows = [...(c.delays || []).filter((p) => p.status === "new"), ...(c.delays || []).filter((p) => p.status !== "new")].map((p) => `<tr${p.status === "new" ? ' class="add"' : ""}><td><code>${esc(p.name)}</code></td><td>${esc(p.note || "—")}</td><td>${esc(`${p.min ?? "?"}–${p.max ?? "?"} s`)}</td><td>${p.status === "new" ? `estimate ${tag("load")}` : "existing"}</td></tr>`).join("");
+  const pauseRows = (c.delays || []).some((p) => p.status === "new") ? [...(c.delays || []).filter((p) => p.status === "new"), ...(c.delays || []).filter((p) => p.status !== "new")].map((p) => `<tr${p.status === "new" ? ' class="add"' : ""}><td><code>${esc(p.name)}</code></td><td>${esc(`${p.min ?? "?"}–${p.max ?? "?"} s`)}</td><td>${p.status === "new" ? `estimate ${tag("load")}` : "existing"}</td></tr>`).join("") : "";
+  const flowCrit = crit("comparability").filter((x) => x.zone === "pages" || x.zone === "journeys");
   const codeCrit = [...crit("security"), ...crit("load").filter((x) => x.zone !== "pauses")].map((x) => `<li>${tag(x.critical)} <code>${esc(x.path)}</code> — ${esc(x.detail)}</li>`).join("");
   const decide = [
     (c.thresholds || []).some((t) => t.action.startsWith("renamed")) && "Keep the carried-over thresholds until the first clean run re-derives them?",
     (c.delays || []).some((p) => p.status === "new") && "Do the new pauses keep the run above <code>verdict.minOrdersPct</code> (completed orders)?",
+    flowCrit.length && "Do the changed pages and journeys follow the storefront (the walks' HAR shows the new path)?",
     v && v.newHistoryLine && "Pin a new baseline after the first official run of this history line?",
     crit("security").length && "Is the change to how the run takes its accounts and password needed?",
     (c.newOps || []).length && "The new operations have no threshold: derive one from a clean run.",
@@ -136,11 +149,12 @@ export function renderReport({ decisions: d, diff = "", classes = null, base = "
 <h2>Critical changes — owner approval needed</h2>
 ${v ? `<p>${v.newHistoryLine ? `<b>${esc(NEW_HISTORY_LINE)}.</b>` : "The versions are unchanged: the history line continues."}</p><table><tr><th>Version</th><th>Before</th><th>After</th><th></th></tr>${versionRows}</table>` : stepCrit.length ? `<p><b>The step map changes: ${esc(NEW_HISTORY_LINE)}.</b> (The versions were not computed${c.versionsError ? `: ${esc(c.versionsError)}` : " here"}.)</p>` : ""}
 ${stepCrit.length ? `<h3>Step map ${tag("comparability")}</h3><ul>${stepCrit.map((x) => `<li>${esc(x.detail)}</li>`).join("")}</ul>` : ""}
+${flowCrit.length ? `<h3>Pages and journeys ${tag("comparability")}</h3><ul>${flowCrit.map((x) => `<li><code>${esc(x.path)}</code> — ${esc(x.detail.replace(`${x.path} `, ""))}</li>`).join("")}</ul>` : ""}
 ${thRows ? `<h3>Thresholds</h3><table><tr><th>Profile</th><th>Operation</th><th>Before</th><th>After</th><th>Action</th></tr>${thRows}</table>` : ""}
-${pauseRows ? `<h3>Pauses</h3><p class="sub">A new pause is an estimate, not a measurement: it changes the load, and no hash sees it.</p><table><tr><th>Pause</th><th>User action</th><th>min–max</th><th></th></tr>${pauseRows}</table>` : ""}
+${pauseRows ? `<h3>Pauses</h3><p class="sub">A new pause (<code>model.json</code> <code>methodology.think</code>) is an estimate, not a measurement: it changes the load, and it is in the <code>modelVersion</code> hash — a new history line.</p><table><tr><th>Pause</th><th>min–max</th><th></th></tr>${pauseRows}</table>` : ""}
 ${codeCrit ? `<h3>Code the run's credentials or load depend on</h3><ul>${codeCrit}</ul>` : ""}
 ${decide.length ? `<h3>To decide</h3><ul class="decide">${decide.map((q) => `<li>${q}</li>`).join("")}</ul>` : ""}
-</section>` : '<p class="sub" style="margin-top:18px">No critical change: the update keeps the step map, the pauses, the thresholds and the credential code.</p>';
+</section>` : '<p class="sub" style="margin-top:18px">No critical change: the update keeps the step map, the pages, the journeys, the pauses and the thresholds.</p>';
 
   // ── step map, operations, findings, dry-run and smoke, the diff ──
   const renamed = new Map([...(c.thresholds || []).filter((t) => t.from).map((t) => [t.op, t.from]), ...follow.filter((e) => e.kind === "renamed" && e.from).map((e) => [e.op, e.from])]);
@@ -159,8 +173,14 @@ ${decide.length ? `<h3>To decide</h3><ul class="decide">${decide.map((q) => `<li
   const notCalled = (a) => (a.reasons || []).filter((r) => /was changed but not called/.test(r));
   const result = (a) => (a.discarded ? '<span class="pill warn">discarded</span>' : a.blockedSecret ? '<span class="pill warn">CI secret wrong — not counted</span>' : a.pass === true ? '<span class="pill ok">passed</span>' : a.pass === false ? '<span class="pill bad">failed</span>' : '<span class="pill info">running</span>');
   const called = (a) => (a.pass === undefined || a.discarded || a.blockedSecret ? "—" : notCalled(a).length ? `<span class="pill bad">no</span> ${esc(notCalled(a).join("; "))}` : '<span class="pill ok">yes</span>');
-  const rowsSmoke = allAttempts.map((a) => `<tr><td>${esc(a.n)}</td><td><code>${esc(a.runId)}</code></td><td><code>${esc(String(a.sha || "").slice(0, 10))}</code></td><td>${result(a)}</td><td>${called(a)}</td><td>${a.esIndex ? `<code>${esc(a.esIndex)}</code>` : "debug"}</td><td>${esc((a.reasons || []).join("; ")) || "—"}${a.errors && Object.keys(a.errors).length ? `<br><span class="sub">errors: ${esc(Object.entries(a.errors).map(([k, n]) => `${k} ${n}`).join(", "))}</span>` : ""}</td></tr>`).join("");
+  const rowsSmoke = allAttempts.map((a) => `<tr><td>${esc(a.n)}</td><td><code>${esc(a.runId)}</code></td><td><code>${esc(String(a.sha || "").slice(0, 10))}</code></td><td>${result(a)}</td><td>${called(a)}</td><td>${journeysCell(a.journeys)}</td><td>${a.esIndex ? `<code>${esc(a.esIndex)}</code>` : "debug"}</td><td>${esc((a.reasons || []).join("; ")) || "—"}${a.errors && Object.keys(a.errors).length ? `<br><span class="sub">errors: ${esc(Object.entries(a.errors).map(([k, n]) => `${k} ${n}`).join(", "))}</span>` : ""}</td></tr>`).join("");
   const dr = d.dryRun;
+  const drGroup = (g) => {
+    const j = g.journeys;
+    const jr = j ? ` · journeys ${["completed", "skipped", "failed"].map((k) => `${k} ${j[k] || 0}`).join(", ")}${Object.keys(j.reasons || {}).filter((k) => k !== "completed").length ? ` (${Object.entries(j.reasons).filter(([k]) => k !== "completed").map(([k, n]) => `${k} ×${n}`).join("; ")})` : ""}` : "";
+    const nc = g.steps && (g.steps.notEntered || []).length ? ` · not covered: ${g.steps.notEntered.join(", ")}` : "";
+    return `${esc(g.group)} ${g.ok ? "✓" : `✗ ${esc((g.problems || []).join("; "))}`} (${esc(g.requests)} requests${esc(jr)}${esc(nc)})`;
+  };
   const cf = criticalFiles(c);
   const blocks = diffBlocks(diff).map((f) => {
     const types = cf.get(shortPath(f.path));
@@ -175,7 +195,7 @@ ${decide.length ? `<h3>To decide</h3><ul class="decide">${decide.map((q) => `<li
 <h1>Load-test script update — sprint ${esc(d.sprint)}</h1>
 <p class="sub">Branch <code>${esc(d.branch)}</code> against <code>${esc(base)}</code> · check <code>${esc(d.checkId || "—")}</code> · generated ${esc(generatedAt)}</p>
 <p class="verdict"><span class="pill ${ocls}">${esc(otext)}</span>${d.smokes?.passedSha ? ` — the official run goes at <code>${esc(String(d.smokes.passedSha).slice(0, 12))}</code>` : ""}${critCount ? ` · <span class="tag">${critCount} CRITICAL</span>` : ""}</p>
-<div class="legend"><span class="op add">added</span><span class="op chg">changed</span><span class="op rem">removed</span><span class="tag">CRITICAL: type</span><span>= changes comparability, load, thresholds or security — owner approval needed</span></div>
+<div class="legend"><span class="op add">added</span><span class="op chg">changed</span><span class="op rem">removed</span><span class="tag">CRITICAL: type</span><span>= changes comparability, load or thresholds — owner approval needed</span></div>
 ${critical}
 <div class="cards" style="margin-top:18px">
 <div class="card"><b>${follow.length}</b><span>differences followed</span></div>
@@ -195,9 +215,9 @@ ${follow.length ? `<table><tr><th>#</th><th>Where</th><th>Operation</th><th>Befo
 <p class="sub">Errors and suspicious behaviour of the storefront seen in the walks. The script keeps its form there; a finding that stops the run blocks the official run until the product is fixed.</p>
 ${findings.length ? `<table><tr><th>#</th><th>Detector</th><th>Where</th><th>Operation</th><th>What was seen</th></tr>${rowsFind}</table>` : '<p class="empty">No findings.</p>'}
 <h2>Dry-run and smoke</h2>
-<p class="sub">The dry-run runs every group once in Node on the walks' answers, before any smoke. The smoke is a short debug run in CI (its results go to a <code>debug__</code> index, never to the statistics): every check() and every product or script LOADTEST_ERROR counts; stock and network errors do not.</p>
-${dr ? `<p>Dry-run at <code>${esc(String(dr.sha || "").slice(0, 10))}</code>: ${dr.pass ? '<span class="pill ok">passed</span>' : '<span class="pill bad">failed</span>'}${dr.dirty ? ' <span class="pill warn">uncommitted changes</span>' : ""} — ${(dr.groups || []).map((g) => `${esc(g.group)} ${g.ok ? "✓" : `✗ ${esc((g.problems || []).join("; "))}`} (${esc(g.requests)} requests)`).join(" · ")}</p>` : '<p class="empty">No dry-run yet.</p>'}
-${allAttempts.length ? `<table><tr><th>Attempt</th><th>Run</th><th>Sha</th><th>Result</th><th>Changed operations called</th><th>Index</th><th>Why</th></tr>${rowsSmoke}</table>` : '<p class="empty">No smoke yet.</p>'}
+<p class="sub">The dry-run runs every group once in Node on the walks' answers, before any smoke. The smoke is a short debug run in CI (its results go to a <code>debug__</code> index, never to the statistics): every check and every product or script LOADTEST_ERROR counts; stock and network errors do not.</p>
+${dr ? `<p>Dry-run at <code>${esc(String(dr.sha || "").slice(0, 10))}</code>: ${dr.pass ? '<span class="pill ok">passed</span>' : '<span class="pill bad">failed</span>'}${dr.dirty ? ' <span class="pill warn">uncommitted changes</span>' : ""} — ${(dr.groups || []).map(drGroup).join(" · ")}</p>` : '<p class="empty">No dry-run yet.</p>'}
+${allAttempts.length ? `<p class="sub">The journeys column shows each attempt's journey outcomes (harness v2 <code>journey_outcome</code>); it is information next to the verdict, not part of it.</p><table><tr><th>Attempt</th><th>Run</th><th>Sha</th><th>Result</th><th>Changed operations called</th><th>Journeys</th><th>Index</th><th>Why</th></tr>${rowsSmoke}</table>` : '<p class="empty">No smoke yet.</p>'}
 <h2>The change, file by file</h2>
 <p class="sub">The branch against <code>${esc(base)}</code>, every zone a sprint branch may change. A file with a red frame carries a critical change.</p>
 ${blocks || '<p class="empty">The branch changes no file.</p>'}

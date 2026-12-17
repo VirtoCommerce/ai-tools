@@ -1,4 +1,5 @@
-// k6 stub: check() runs every condition and counts it; sleep() is recorded, never waited.
+// k6 stub: check() runs every condition and counts it; sleep() is recorded, never waited; randomSeed() reseeds the
+// child's seeded Math.random, as k6's does.
 import { S } from "./state.mjs";
 
 export function check(value, sets) {
@@ -20,4 +21,5 @@ export function check(value, sets) {
 export function sleep(seconds) { S().sleeps.push(Number(seconds)); }
 export function group(_name, fn) { return fn(); }
 export function fail(message) { throw new Error(`fail(): ${message}`); }
-export default { check, sleep, group, fail };
+export function randomSeed(seed) { S().reseed(seed); }
+export default { check, sleep, group, fail, randomSeed };

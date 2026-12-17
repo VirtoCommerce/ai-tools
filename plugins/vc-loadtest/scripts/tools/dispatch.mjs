@@ -9,17 +9,18 @@
 //   - the ref is the pinned base (the harness's default branch) or a sprint branch loadtest/sprint-NN-NN (the bridge
 //     checked that already; checked again here, the tool being the boundary);
 //   - the ref's head IS the sha the caller checked (the bridge cannot see the repository, F-42);
-//   - a sprint branch's diff since its merge-base with the base passes knowledge/harness-rules.md: classifyBranchDiff
-//     over the changed files read through the contents API (model.json, k6.config.js, lib/utils.js and the script's
-//     files, at the merge-base and at the sha), and checkOracle over requests/*.js (lib/branch-rules.mjs, D-063). No
-//     code of the repository runs here, so the versions are not computed (fix computes them before the push);
+//   - a sprint branch's diff since its merge-base with the base passes knowledge/harness-rules.md (harness v2, D-071):
+//     classifyBranchDiff over the changed files read through the contents API (model.json and the files of the
+//     script, pages and journeys zones, at the merge-base and at the sha; a base whose model.json has no methodology is
+//     "harness is not v2"), and checkOracle over operations/*.ts (lib/branch-rules.mjs, D-063). No code of the
+//     repository runs here, so the versions are not computed (fix computes them before the push);
 //   - the profile exists in model.json AT THAT SHA ("sprint" = model.sprint);
 //   - debug (harness-rules.md §Debug mode): `--debug` → `-f debugMode=true`. A run without it only from a sprint
 //     branch and only for a profile without `debug: true`. A workflow that does not declare the input `debugMode` at
 //     that sha: a debug profile (smoke) goes as before, a debug run of a full profile is refused.
 // The GitHub token arrives as GH_TOKEN from the bridge; this script runs `gh` with it and prints one JSON line.
 import { spawnSync } from "node:child_process";
-import { checkOracle, classifyBranchDiff, MODEL_JSON, requestSources, sprintOfBranch, zoneOf } from "../lib/branch-rules.mjs";
+import { checkOracle, classifyBranchDiff, MODEL_JSON, oracleSources, sprintOfBranch, zoneOf } from "../lib/branch-rules.mjs";
 import { dispatchDebug } from "../lib/debug-mode.mjs";
 import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
 
@@ -51,15 +52,15 @@ function contentAt(path, sha) {
 }
 
 /** The zones whose texts are judged; a refused zone or a report file is judged by its name alone. */
-const TEXT_ZONES = new Set(["script", "helpers", "config", "model"]);
+const TEXT_ZONES = new Set(["script", "pages", "journeys", "model"]);
 
-/** Every .js under requests/ at a commit, path → text (the recursive tree, as fix.mjs reads it with ls-tree -r; one call per file). */
-function requestsAt(sha) {
+/** Every .ts under operations/ at a commit, path → text (the recursive tree, as fix.mjs reads it with ls-tree -r; one call per file). */
+function operationsAt(sha) {
   const tree = ghJson(`repos/${repo}/git/trees/${sha}?recursive=1`);
   // A truncated tree would hide files whose checks must be compared: refused, never half-checked.
   if (tree.truncated) fail(`the tree at ${sha} is too large to list in one call — the script's oracle cannot be checked`, EX.REFUSED);
   const files = {};
-  for (const f of requestSources((tree.tree || []).filter((x) => x.type === "blob").map((x) => x.path))) {
+  for (const f of oracleSources((tree.tree || []).filter((x) => x.type === "blob").map((x) => x.path))) {
     const file = ghJson(`repos/${repo}/contents/${f}?ref=${sha}`);
     files[f] = Buffer.from(file.content || "", "base64").toString("utf8");
   }
@@ -96,8 +97,8 @@ if (sprint) {
   const classes = classifyBranchDiff(baseFiles, branchFiles, { sprint });
   if (classes.refusals.length) fail(classes.refusals.join(" | "), EX.REFUSED);
   const touched = (cmp.files || []).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
-  if (requestSources(touched).length) {
-    const loosened = checkOracle(requestsAt(mb), requestsAt(sha));
+  if (oracleSources(touched).length) {
+    const loosened = checkOracle(operationsAt(mb), operationsAt(sha));
     if (loosened) fail(loosened, EX.REFUSED);
   }
 }

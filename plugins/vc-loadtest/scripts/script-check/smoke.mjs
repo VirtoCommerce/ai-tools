@@ -2,7 +2,7 @@
 //
 // After `fix` pushed the sprint branch, a `smoke` run is dispatched in CI on the branch AT the pushed sha (run.mjs
 // launch: the bridge's loadtest-dispatch refuses a sha that is not the branch head and a branch whose diff leaves
-// graphql/, requests/, scenarios/, reports/<NN-NN>/). At most three attempts; the state lives in
+// the zones of knowledge/harness-rules.md). At most three attempts; the state lives in
 // .vc-loadtest/state.json `script` and in reports/<NN-NN>/decisions.json `smokes.attempts`, so a dropped session picks
 // up the attempt that is running instead of dispatching another one.
 //
@@ -28,6 +28,9 @@
 // profile completed, k6 logged no exception and no interrupted iteration, no LOADTEST_ERROR line of class "product"
 // or "script", and every operation the update changed was called. Environment-data and network errors do not fail
 // it: the stand is prepared by hand before the official run (stage 3 automates that).
+// The journeys' outcomes (harness v2's journey_outcome samples: completed / skipped / failed with a reason, and the
+// "<Group>: journey failed: …" console lines) are read and shown with the verdict as information: they do not change
+// it (no decision makes a failed or skipped journey fail the smoke — the dry-run already refuses a failed one).
 import { join } from "node:path";
 import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { branchHead, harness, outputRoot, readJson, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
@@ -109,9 +112,35 @@ function called(summary, op) {
 }
 
 /**
+ * The journeys' outcomes of a run, as information. Pure.
+ * From summary.json: the total of `journey_outcome` and, when the harness breaks it down (sub-metrics such as
+ * `journey_outcome{scenario:Group1,result:failed}`), the counts per group and result; from the log: the
+ * "<Group>: journey failed: <message>" lines the journey writes with console.error.
+ * @returns {{ total: number|null, byGroup: Record<string, Record<string, number>>, failures: Array<{group, message}> }}
+ */
+export function journeyOutcomes({ summary, log }) {
+  const metrics = (summary && summary.metrics) || {};
+  const total = metrics.journey_outcome && metrics.journey_outcome.values ? metrics.journey_outcome.values.count ?? null : null;
+  const byGroup = {};
+  for (const [k, m] of Object.entries(metrics)) {
+    const t = /^journey_outcome\{(.+)\}$/.exec(k);
+    if (!t) continue;
+    const tags = Object.fromEntries(t[1].split(",").map((x) => x.split(":")).filter((x) => x.length === 2).map(([a, b]) => [a.trim(), b.trim()]));
+    if (!tags.scenario || !tags.result || Object.keys(tags).some((x) => !["scenario", "result"].includes(x))) continue;
+    (byGroup[tags.scenario] ||= {})[tags.result] = (m.values && m.values.count) || 0;
+  }
+  const failures = [];
+  for (const line of String(log || "").split(/\r?\n/)) {
+    const f = /\b(Group[\w-]*): journey failed: ([^"\n]*)/.exec(line);
+    if (f && !failures.some((x) => x.group === f[1] && x.message === f[2].trim())) failures.push({ group: f[1], message: f[2].trim() });
+  }
+  return { total, byGroup, failures: failures.slice(0, 10) };
+}
+
+/**
  * Did the smoke pass? Pure.
  * @param {{ run: object|null, summary: object|null, log: string, model: object, changedOps?: string[], findingOps?: string[] }} input
- * @returns {{ pass: boolean, reasons: string[], errors: Record<string, number>, blockedProduct: boolean, signatures: string[] }}
+ * @returns {{ pass: boolean, reasons: string[], errors: Record<string, number>, blockedProduct: boolean, signatures: string[], journeys: object }}
  */
 export function judgeSmoke({ run, summary, log, model, changedOps = [], findingOps = [] }) {
   const reasons = [];
@@ -138,7 +167,7 @@ export function judgeSmoke({ run, summary, log, model, changedOps = [], findingO
   for (const op of changedOps) if (summary && !called(summary, op)) reasons.push(`${op} was changed but not called in the smoke`);
   const findings = new Set(findingOps.map(baseOp));
   const blockedProduct = blocking.some((e) => e.class === "product" && findings.has(baseOp(e.op)));
-  return { pass: reasons.length === 0, reasons, errors: byClass, blockedProduct, signatures };
+  return { pass: reasons.length === 0, reasons, errors: byClass, blockedProduct, signatures, journeys: journeyOutcomes({ summary, log }) };
 }
 
 /**
@@ -265,14 +294,14 @@ export async function runSmoke({
   const phase = verdict.pass ? "passed" : verdict.blockedProduct ? "blocked-product" : failedBefore + 1 >= MAX_ATTEMPTS ? "blocked-smoke" : "smoking";
   updateState((s) => {
     const a = s.script.attempts.find((x) => x.runId === current.runId);
-    Object.assign(a, { status: verdict.pass ? "passed" : "failed", reasons: verdict.reasons, errors: verdict.errors, endedAt: new Date().toISOString() });
+    Object.assign(a, { status: verdict.pass ? "passed" : "failed", reasons: verdict.reasons, errors: verdict.errors, journeys: verdict.journeys, endedAt: new Date().toISOString() });
     s.script.phase = phase;
     if (verdict.pass) Object.assign(s.script, { passedSha: current.sha, passedAt: new Date().toISOString() });
     if (phase.startsWith("blocked")) s.script.blocked = verdict.reasons;
   }, root);
   journal(root, sc.sprint, (dj) => {
     const a = dj.smokes.attempts.find((x) => x.runId === current.runId);
-    if (a) Object.assign(a, { pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, signatures: verdict.signatures, esIndex: (run && run.esIndex) || null });
+    if (a) Object.assign(a, { pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, signatures: verdict.signatures, journeys: verdict.journeys, esIndex: (run && run.esIndex) || null });
     dj.outcome = verdict.pass ? "ready-for-run" : phase.startsWith("blocked") ? phase : dj.outcome;
     if (verdict.pass) {
       dj.smokes.passedSha = current.sha;
@@ -280,5 +309,5 @@ export async function runSmoke({
       for (const e of dj.entries || []) if (e.bin === "follow" && e.applied === null) { e.applied = false; e.change = { reason: "not wired before the run" }; }
     }
   });
-  return { status: phase, attempt: current.n, runId: current.runId, sha: current.sha, pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, runFolder: reg.dir };
+  return { status: phase, attempt: current.n, runId: current.runId, sha: current.sha, pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, journeys: verdict.journeys, runFolder: reg.dir };
 }

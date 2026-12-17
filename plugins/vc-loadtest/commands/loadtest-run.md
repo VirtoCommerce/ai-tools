@@ -50,8 +50,9 @@ on «no».
 
 It dispatches through the pinned `loadtest-dispatch` bridge tool with a run id it generates, and records the launch
 in the state. The tool itself refuses a sha that is not the head of the ref, and a sprint branch whose diff against the
-default branch breaks `harness-rules.md` (a refused zone, a threshold number, an existing pause, a new host or `__ENV`
-read) or changes a `check()` / `assertions()`, and a run without `--debug` that is not from a sprint branch.
+default branch breaks `harness-rules.md` (a refused zone, a threshold number, a changed methodology value, a broken
+code rule of the sprint zone, a new host, a base that is not harness v2) or changes a `checks()` entry, and a run
+without `--debug` that is not from a sprint branch.
 
 ## Wait
 

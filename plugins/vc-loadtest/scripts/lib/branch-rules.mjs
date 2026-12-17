@@ -1,37 +1,40 @@
-// scripts/lib/branch-rules.mjs — what a sprint branch may change, judged by MEANING (D-063, knowledge/harness-rules.md).
+// scripts/lib/branch-rules.mjs — what a sprint branch may change in harness v2, judged by MEANING (D-063, D-071,
+// knowledge/harness-rules.md).
 //
 // The script update and the smokes run on `loadtest/sprint-<NN-NN>` before anything is merged, and the CI job gets the
 // repository's secrets. knowledge/harness-rules.md is the one normative list of the harness's zones; this module is
 // its code and restates none of its reasons. classifyBranchDiff() takes the texts of the changed files at the base
 // (the merge-base with the default branch) and on the branch, and returns every change with its zone and class, and
-// the refusals. checkOracle() keeps every check()/assertions() of the base's requests/*.js. Pure: texts in, data out;
-// nothing here reads a file, runs the branch's code or holds a secret.
+// the refusals. checkOracle() keeps every entry of every checks() of the base's operations/*.ts. Pure: texts in, data
+// out; nothing here reads a file, runs the branch's code or holds a secret.
 
 export const SPRINT_BRANCH_RE = /^loadtest\/sprint-([0-9]{2}-[0-9]{2})$/;
 export const SPRINT_RE = /^[0-9]{2}-[0-9]{2}$/;
 export const LOAD_TESTS = "K6_Platform/load-tests/";
-export const REQUESTS_DIR = `${LOAD_TESTS}requests/`;
 export const MODEL_JSON = `${LOAD_TESTS}model.json`;
-export const K6_CONFIG = `${LOAD_TESTS}k6.config.js`;
-export const UTILS_JS = `${LOAD_TESTS}lib/utils.js`;
+export const MAIN_TS = `${LOAD_TESTS}main.ts`;
+export const OPERATIONS_DIR = `${LOAD_TESTS}operations/`;
+/** The base class of every operation: the core's contract, not a sprint's. */
+export const OPERATION_BASE = `${OPERATIONS_DIR}GraphQLOperation.ts`;
 /** The script zone: free on the branch, by the HAR. */
-export const SCRIPT_PREFIXES = Object.freeze(["graphql/", "requests/", "scenarios/", "workflows/"].map((p) => `${LOAD_TESTS}${p}`));
+export const SCRIPT_PREFIXES = Object.freeze(["graphql/", "operations/", "domain/"].map((p) => `${LOAD_TESTS}${p}`));
+export const PAGES_DIR = `${LOAD_TESTS}pages/`;
+export const JOURNEYS_DIR = `${LOAD_TESTS}journeys/`;
+/** Where a sprint branch's code may import from (relative imports only). */
+export const IMPORTABLE = Object.freeze(["operations/", "domain/", "pages/", "journeys/", "core/"].map((p) => `${LOAD_TESTS}${p}`));
 /** Never on a sprint branch: the branch reaches CI with the secrets before any review. */
 export const INFRA = Object.freeze([/^\.github\//, /(^|\/)pipeline\//, /(^|\/)Dockerfile[^/]*$/, /(^|\/)docker-compose[^/]*$/]);
-/** The methodology's code: a person's PR only. */
-export const METHOD_FILES = Object.freeze(["lib/model.js", "lib/metrics.js", "lib/steps.js", "lib/step-map.js", "main.js"].map((p) => `${LOAD_TESTS}${p}`));
-/** model.json keys a branch may change (`*` = any group / profile). */
+/** The harness's own code: a person's PR only. */
+const CORE = Object.freeze([OPERATION_BASE, MAIN_TS]);
+const CORE_DIRS = Object.freeze(["core/", "lib/"].map((p) => `${LOAD_TESTS}${p}`));
+/** The tooling of the harness folder. */
+const TOOLING = /^K6_Platform\/load-tests\/(package(-lock)?\.json|tsconfig[^/]*\.json)$/;
+/** The old script (v1): gone in v2, never brought back by a sprint branch. */
+export const V1_PATHS = Object.freeze(["requests/", "scenarios/", "workflows/", "k6.config.js", "lib/utils.js", "lib/steps.js", "main.js"].map((p) => `${LOAD_TESTS}${p}`));
+/** model.json keys a branch may change (`*` = any group / profile); methodology.think gains keys separately. */
 const MODEL_FREE = [["groups", "*", "requestMap"], ["groups", "*", "steps"], ["thresholds", "*", "operations"], ["thresholds", "*", "_carriedOver"]];
-/** The k6.config.js conf keys a branch may change; everything else in the file must stay as the base has it. */
-const CONFIG_FREE = Object.freeze(["delay", "logValidationErrors", "headers"]);
-const NETWORK_MODULES = /from\s+['"](k6\/ws|k6\/net\/grpc|k6\/experimental\/[a-z-]*websocket[a-z-]*|k6\/experimental\/streams)['"]/;
-const HTTP_CALL = /\bhttp\s*\.\s*(get|post|put|patch|del|head|options|request|batch|asyncRequest)\s*\(/g;
-/** An address that STARTS with the storefront from conf.env and a "/": `${conf.env.X}/…` or conf.env.X + "/…". */
-const ENV_BASED = /^(?:`\$\{\s*(?:ctx\.conf|ctx|conf)\.env\.[A-Za-z_$][\w$]*\s*\}\/|(?:ctx\.conf|ctx|conf)\.env\.[A-Za-z_$][\w$]*\s*\+\s*['"`]\/)/;
-/** The one way the harness imports k6/http; any other binding (an alias, a named import) would hide calls from the check. */
-const HTTP_IMPORT = /\bfrom\s+['"]k6\/http['"]|\bimport\s*\(\s*['"]k6\/http['"]/;
-const HTTP_IMPORT_OK = /^import\s+http\s+from\s+['"]k6\/http['"];?$/;
 export const THRESHOLDS_DERIVED = "thresholds are derived, never written by the script update";
+export const NOT_V2 = "harness is not v2";
 
 export const sprintBranch = (sprint) => `loadtest/sprint-${sprint}`;
 export const sprintOfBranch = (branch) => (SPRINT_BRANCH_RE.exec(String(branch || "")) || [])[1] || null;
@@ -39,20 +42,38 @@ export const reportsPrefix = (sprint) => `${LOAD_TESTS}reports/${sprint}/`;
 
 /** The paths `fix` stages: every zone a sprint branch may change (the report folder of this sprint only). */
 export function zonePaths(sprint) {
-  return [...SCRIPT_PREFIXES, MODEL_JSON, K6_CONFIG, UTILS_JS, ...(sprint ? [reportsPrefix(sprint)] : [])];
+  return [...SCRIPT_PREFIXES, PAGES_DIR, JOURNEYS_DIR, MODEL_JSON, ...(sprint ? [reportsPrefix(sprint)] : [])];
 }
 /** The paths whose diff the before/after page shows: every zone but the report folder itself. */
 export const changePaths = () => zonePaths(null);
 
+/**
+ * Why a base is not a v2 harness, or null when it is (D-071: `fix` stops on such a base). Pure.
+ * @param {{ hasMainTs: boolean, hasOperationBase: boolean, modelText: string|null }} base
+ */
+export function notV2Reason({ hasMainTs, hasOperationBase, modelText }) {
+  const missing = [];
+  if (!hasMainTs) missing.push("main.ts");
+  if (!hasOperationBase) missing.push("operations/GraphQLOperation.ts");
+  let model = null;
+  try { model = JSON.parse(modelText || "null"); } catch { model = null; }
+  if (!model || !model.methodology) missing.push("model.json methodology");
+  return missing.length ? `${NOT_V2}: the base has no ${missing.join(", ")} — vc-loadtest 0.5.0 updates only the TypeScript harness (harness v2)` : null;
+}
+
 // ── source helpers ──
 
-/** The source without `// …` and `/* … *\/` comments; string literals ('…', "…", `…`) kept as they are. */
+/**
+ * The source with its `// …` and `/* … *\/` comments blanked: every comment character becomes a space (line breaks
+ * kept), so offsets into the result are offsets into the source. String literals ('…', "…", `…`) are kept as they are.
+ */
 export function stripComments(src) {
   let out = "";
+  const blank = (t) => t.replace(/[^\n]/g, " ");
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
-    if (c === "/" && src[i + 1] === "/") { const e = src.indexOf("\n", i); if (e === -1) break; i = e - 1; continue; }
-    if (c === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); if (e === -1) break; i = e + 1; out += " "; continue; }
+    if (c === "/" && src[i + 1] === "/") { const e = src.indexOf("\n", i); const to = e === -1 ? src.length : e; out += blank(src.slice(i, to)); i = to - 1; continue; }
+    if (c === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); const to = e === -1 ? src.length : e + 2; out += blank(src.slice(i, to)); i = to - 1; continue; }
     if (c === '"' || c === "'" || c === "`") {
       const start = i;
       for (i++; i < src.length && src[i] !== c; i++) if (src[i] === "\\") i++;
@@ -63,6 +84,9 @@ export function stripComments(src) {
   }
   return out;
 }
+
+/** The source with every string literal emptied (its quotes kept): a number or a name inside a string is not code. */
+export const stripStrings = (src) => String(src || "").replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, "$1$1");
 
 /** Index of the bracket closing the one at `open` ("(", "{" or "["), strings and comments skipped; -1 if never closed. */
 export function closeOf(src, open) {
@@ -88,129 +112,89 @@ export function closeOf(src, open) {
 
 const balanced = (src, open) => { const e = closeOf(src, open); return e === -1 ? null : src.slice(open, e + 1); };
 const squash = (s) => s.replace(/\s+/g, " ").trim();
-const tight = (s) => stripComments(String(s ?? "")).replace(/\s+/g, "");
 
-/**
- * The top-level properties of the object literal whose "{" is at `open`: [{ key, keyAt, valueFrom, valueTo }] —
- * valueTo exclusive, before the separating comma. null when the object is not a plain, balanced literal. Pure.
- */
-export function objectProps(src, open) {
-  const end = closeOf(src, open);
-  if (end === -1) return null;
-  const props = [];
-  let i = open + 1;
-  const skip = () => {
-    for (;;) {
-      while (i < end && /[\s,]/.test(src[i])) i++;
-      if (src[i] === "/" && src[i + 1] === "/") { const e = src.indexOf("\n", i); i = e === -1 ? end : e; continue; }
-      if (src[i] === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); i = e === -1 ? end : e + 2; continue; }
-      return;
-    }
-  };
-  for (skip(); i < end; skip()) {
-    const short = /^([A-Za-z_$][\w$]*)\s*(?=,|$)/.exec(src.slice(i, end));
-    if (short) { props.push({ key: short[1], keyAt: i, valueFrom: i, valueTo: i + short[1].length }); i += short[0].length; continue; } // `timeout,`
-    const m = /^(?:([A-Za-z_$][\w$]*)|'([^'\\]*)'|"([^"\\]*)")\s*:/.exec(src.slice(i, end));
-    if (!m) return null; // a spread, a method, a computed key: not a plain literal we can judge
-    const keyAt = i;
-    i += m[0].length;
-    const valueFrom = i;
-    for (; i < end; i++) {
-      const c = src[i];
-      if (c === "/" && src[i + 1] === "/") { const e = src.indexOf("\n", i); i = (e === -1 ? end : e) - 1; continue; }
-      if (c === "/" && src[i + 1] === "*") { const e = src.indexOf("*/", i + 2); i = (e === -1 ? end : e + 2) - 1; continue; }
-      if (c === '"' || c === "'" || c === "`") { for (i++; i < end && src[i] !== c; i++) if (src[i] === "\\") i++; continue; }
-      if ("({[".includes(c)) { const e = closeOf(src, i); if (e === -1) return null; i = e; continue; }
-      if (c === ",") break;
-    }
-    props.push({ key: m[1] ?? m[2] ?? m[3], keyAt, valueFrom, valueTo: i });
+/** The index of the "{" that opens a body after `from` — a type annotation's own "{…}", "(…)" and "<…>" skipped; -1 if none. */
+export function bodyOpen(src, from) {
+  let angle = 0;
+  for (let i = from; i < src.length; i++) {
+    const c = src[i];
+    if (c === "<") angle++;
+    else if (c === ">" && src[i - 1] !== "=") angle = Math.max(0, angle - 1);
+    else if (c === "{" && angle === 0) return i;
+    else if (c === "{" || c === "(" || c === "[") {
+      const e = closeOf(src, i);
+      if (e === -1) return -1;
+      i = e;
+    } else if (c === ";" && angle === 0) return -1;
   }
-  return props;
+  return -1;
 }
 
 /**
- * A strict literal parser for conf.delay: numbers, strings, objects, arrays, comments — nothing else (no identifier,
- * no call, no template): the branch's code is never run. Returns { value, comments } where comments[key] is the text of
- * the comments of that top-level key (inside its span, and a line comment right after it); throws on anything else.
+ * The classes of a TypeScript source: [{ name, extends, body, start, end, operation }] — `operation` is the full name an
+ * operation class sends (`super('SearchProducts', 'Variation', …)` → SearchProducts_Variation), null otherwise. The
+ * offsets are into the source (comments are blanked, not removed). Pure.
  */
-export function parseLiteral(text) {
-  let i = 0;
-  const comments = [];
-  let topSpans = null;
-  const ws = () => {
-    for (;;) {
-      while (i < text.length && /\s/.test(text[i])) i++;
-      if (text.startsWith("//", i)) { const e = text.indexOf("\n", i); comments.push({ at: i, text: text.slice(i + 2, e === -1 ? text.length : e).trim() }); i = e === -1 ? text.length : e; continue; }
-      if (text.startsWith("/*", i)) { const e = text.indexOf("*/", i + 2); if (e === -1) throw new Error("an unclosed comment"); comments.push({ at: i, text: text.slice(i + 2, e).trim() }); i = e + 2; continue; }
-      return;
-    }
-  };
-  const str = () => {
-    const q = text[i++];
-    let s = "";
-    for (; i < text.length && text[i] !== q; i++) {
-      if (text[i] === "\n") throw new Error("a line break in a string");
-      if (text[i] === "\\") { i++; s += text[i] === "n" ? "\n" : text[i]; } else s += text[i];
-    }
-    if (text[i] !== q) throw new Error("an unclosed string");
-    i++;
-    return s;
-  };
-  const value = (depth) => {
-    ws();
-    const c = text[i];
-    if (c === "{") {
-      i++;
-      const o = {};
-      const spans = {};
-      for (ws(); text[i] !== "}"; ws()) {
-        if (i >= text.length) throw new Error("an unclosed object");
-        const from = i;
-        let key;
-        if (text[i] === '"' || text[i] === "'") key = str();
-        else { const m = /^[A-Za-z_$][\w$]*/.exec(text.slice(i)); if (!m) throw new Error(`a key expected at ${JSON.stringify(text.slice(i, i + 20))}`); key = m[0]; i += m[0].length; }
-        ws();
-        if (text[i++] !== ":") throw new Error(`":" expected after ${key}`);
-        if (Object.prototype.hasOwnProperty.call(o, key)) throw new Error(`the key ${key} twice`);
-        o[key] = value(depth + 1);
-        const valueEnd = i;
-        ws();
-        if (text[i] === ",") i++;
-        else if (text[i] !== "}") throw new Error(`"," or "}" expected after ${key}`);
-        spans[key] = [from, i, valueEnd];
-      }
-      i++;
-      if (depth === 0) topSpans = spans;
-      return o;
-    }
-    if (c === "[") {
-      i++;
-      const a = [];
-      for (ws(); text[i] !== "]"; ws()) {
-        if (i >= text.length) throw new Error("an unclosed array");
-        a.push(value(depth + 1));
-        ws();
-        if (text[i] === ",") i++;
-        else if (text[i] !== "]") throw new Error('"," or "]" expected');
-      }
-      i++;
-      return a;
-    }
-    if (c === '"' || c === "'") return str();
-    const m = /^-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(text.slice(i));
-    if (m) { i += m[0].length; return Number(m[0]); }
-    throw new Error(`not a literal at ${JSON.stringify(text.slice(i, i + 24))}`);
-  };
-  const v = value(0);
-  ws();
-  if (i < text.length) throw new Error(`text after the literal: ${JSON.stringify(text.slice(i, i + 24))}`);
-  const byKey = {};
-  for (const [k, [a, b, valueEnd]] of Object.entries(topSpans || {})) {
-    const tail = /^[ \t]*,?[ \t]*\/\/([^\n]*)/.exec(text.slice(valueEnd));
-    const own = comments.filter((c) => c.at >= a && c.at < b).map((c) => c.text);
-    byKey[k] = [...new Set([...own, ...(tail ? [tail[1].trim()] : [])])].join(" ").trim();
+export function tsClasses(source) {
+  const src = stripComments(String(source || ""));
+  const out = [];
+  for (const m of src.matchAll(/\bclass\s+([A-Za-z_$][\w$]*)(?:\s+extends\s+([A-Za-z_$][\w$.]*))?/g)) {
+    const open = bodyOpen(src, m.index + m[0].length);
+    if (open === -1) continue;
+    const end = closeOf(src, open);
+    if (end === -1) continue;
+    const body = src.slice(open, end + 1);
+    const s = /\bsuper\s*\(\s*(['"])([A-Za-z_$][\w$]*)\1(?:\s*,\s*(['"])([^'"]*)\3)?/.exec(body);
+    out.push({ name: m[1], extends: m[2] || null, body, start: m.index, bodyFrom: open, end: end + 1, operation: s ? (s[4] ? `${s[2]}_${s[4]}` : s[2]) : null });
   }
-  return { value: v, comments: byKey };
+  return out;
+}
+
+/** The body of a method declared in a class body (`name(…)…{ … }`, a return type skipped), with its offsets; null if absent. */
+export function methodOf(body, name) {
+  const re = new RegExp(`(^|[\\s;{}])${name}\\s*\\(`, "g");
+  for (const m of body.matchAll(re)) {
+    const paren = m.index + m[0].length - 1;
+    const close = closeOf(body, paren);
+    if (close === -1) return null;
+    const between = body.slice(close + 1);
+    if (!/^\s*(?::|\{)/.test(between)) continue; // a call, not a declaration
+    const open = bodyOpen(body, close + 1);
+    if (open === -1 || /=>/.test(body.slice(close + 1, open))) continue;
+    const end = closeOf(body, open);
+    if (end === -1) return null;
+    return { text: body.slice(open, end + 1), from: open, to: end + 1 };
+  }
+  return null;
+}
+
+/** The object literal a method body returns (`return { … }`), with its offsets inside the body; null if it returns none. */
+export function returnedObject(methodBody) {
+  const r = /\breturn\s*(?=\{)/.exec(methodBody);
+  if (!r) return null;
+  const from = r.index + r[0].length;
+  const end = closeOf(methodBody, from);
+  return end === -1 ? null : { text: methodBody.slice(from, end + 1), from, to: end + 1 };
+}
+
+/** Split the inside of an object or array literal at its top-level commas, with each part's offsets. Pure. */
+export function topLevelParts(inner) {
+  const parts = [];
+  let depth = 0;
+  let start = 0;
+  const push = (to) => { const raw = inner.slice(start, to); const lead = raw.length - raw.trimStart().length; if (raw.trim()) parts.push({ text: raw.trim(), from: start + lead, to: start + lead + raw.trim().length }); };
+  for (let i = 0; i < inner.length; i++) {
+    const c = inner[i];
+    if (c === '"' || c === "'" || c === "`") {
+      for (i++; i < inner.length && inner[i] !== c; i++) if (inner[i] === "\\") i++;
+      continue;
+    }
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (c === "," && depth === 0) { push(i); start = i + 1; }
+  }
+  push(inner.length);
+  return parts;
 }
 
 /** Deep equality of JSON values, key order ignored. */
@@ -229,18 +213,19 @@ export function sameJson(a, b) {
 /** The zone of a path (knowledge/harness-rules.md §Zones). */
 export function zoneOf(path, sprint) {
   if (INFRA.some((re) => re.test(path))) return "infrastructure";
-  if (METHOD_FILES.includes(path)) return "methodology";
+  if (V1_PATHS.some((p) => (p.endsWith("/") ? path.startsWith(p) : path === p))) return "v1";
   if (path === MODEL_JSON) return "model";
-  if (path === K6_CONFIG) return "config";
-  if (path === UTILS_JS) return "helpers";
-  if (path.startsWith(`${LOAD_TESTS}lib/`)) return "methodology";
+  if (CORE.includes(path) || CORE_DIRS.some((p) => path.startsWith(p))) return "core";
+  if (TOOLING.test(path)) return "tooling";
   if (SCRIPT_PREFIXES.some((p) => path.startsWith(p))) return "script";
+  if (path.startsWith(PAGES_DIR)) return "pages";
+  if (path.startsWith(JOURNEYS_DIR)) return "journeys";
   if (path.startsWith(`${LOAD_TESTS}reports/`)) return sprint && path.startsWith(reportsPrefix(sprint)) ? "report" : "other-report";
   return "outside";
 }
 
 const kindOf = (b, h) => (b == null ? "added" : h == null ? "removed" : "changed");
-const isCode = (p) => /\.(m?js|cjs|ts)$/.test(p);
+const isCode = (p) => /\.(m?js|cjs|ts|mts|cts)$/.test(p);
 
 /** Lines of `after` not in `before` (a multiset of whitespace-squashed lines; comments stripped from code). */
 export function addedLines(before, after, code = true) {
@@ -256,59 +241,86 @@ export function addedLines(before, after, code = true) {
   return out;
 }
 
-/** The address argument of each http.* call in a source, resolved one step through `const x = …`. Pure. */
-export function httpTargets(source) {
-  const src = stripComments(String(source || ""));
-  const out = [];
-  for (const m of src.matchAll(HTTP_CALL)) {
-    const call = balanced(src, m.index + m[0].length - 1);
-    if (!call) { out.push({ call: `http.${m[1]}(<unbalanced>`, target: "<unbalanced>" }); continue; }
-    const wrapped = `{a:${call.slice(1, -1)}}`;
-    const props = objectProps(wrapped, 0); // the first argument, up to its top-level comma
-    let target = props && props[0] ? wrapped.slice(props[0].valueFrom, props[0].valueTo).trim() : call.slice(1, -1).trim();
-    if (/^[A-Za-z_$][\w$]*$/.test(target)) {
-      const defs = [...src.slice(0, m.index).matchAll(new RegExp(`\\b(?:const|let|var)\\s+${target.replace(/\$/g, "\\$")}\\s*=\\s*([^;\\n]+)`, "g"))];
-      if (defs.length) target = defs[defs.length - 1][1].trim();
-    }
-    out.push({ call: squash(`http.${m[1]}(${target}`), target });
-  }
-  return out;
-}
-
 /** Occurrences of each token a regex captures (group 1), comments stripped from code. */
 function tokenCounts(text, re, code) {
   const m = new Map();
   for (const x of (code ? stripComments(text || "") : text || "").matchAll(re)) { const k = x[1].toLowerCase(); m.set(k, (m.get(k) || 0) + 1); }
   return m;
 }
-/** The tokens `after` has more of than `before` (a moved or reworded line that keeps its read is not new). */
+/** The tokens `after` has more of than `before` (a moved or reworded line that keeps its use is not new). */
 const grown = (before, after, re, code) => { const b = tokenCounts(before, re, code); return [...tokenCounts(after, re, code)].filter(([k, n]) => n > (b.get(k) || 0)).map(([k]) => k); };
 const URL_HOST = /\b(?:https?|wss?):\/\/([A-Za-z0-9.-]+)/gi;
-const ENV_READ = /\b__ENV\s*(?:\.\s*([A-Za-z_$][\w$]*)|\[\s*['"`]?([^\]'"`]*)['"`]?\s*\])/g;
+
+/** An address on another host than the storefront's, gained by any file of the branch (counted per host). */
+export function secretRefusals(path, before, after, storefrontHost) {
+  const own = String(storefrontHost || "").toLowerCase();
+  return grown(before, after, URL_HOST, isCode(path))
+    .filter((h) => !own || h !== own)
+    .map((h) => `${path}: a new address on ${h} — the branch may call only the storefront (${storefrontHost || "model.json environment.storefrontUrl unreadable"})`);
+}
+
+/** posix dirname / normalize, for the import check. */
+const dirOf = (p) => p.slice(0, p.lastIndexOf("/") + 1);
+function joinPath(dir, rel) {
+  const out = [];
+  for (const x of `${dir}${rel}`.split("/")) { if (x === "..") out.pop(); else if (x !== "." && x !== "") out.push(x); }
+  return out.join("/");
+}
+const IMPORT_SPEC = /(?:\b(?:import|export)\b[^'"`;]*?\bfrom\s*|^\s*import\s*)(['"])([^'"]+)\1/g;
+const NEW_TOKENS = [
+  [/\b(http)\s*\./g, "a use of k6/http (only the core's ApiClient and AuthClient send)"],
+  [/\b(sleep)\s*\(/g, "a sleep() (a pause is think.pause('<methodology.think name>'))"],
+  [/\b(__ENV)\b/g, "a read of __ENV (the job's environment, where the secrets are; settings come from LoadConfig)"],
+  [/\b(__VU)\b/g, "a read of __VU (the core tags every request)"],
+  [/\b(__ITER)\b/g, "a read of __ITER (the core tags every request)"],
+];
+const NUMBER = /(?<![\w$.])(\d+(?:\.\d+)?|\.\d+)(?![\w$])/g;
 
 /**
- * What a branch's code may not gain: an address on another host, a read of the job's environment, an http call to an
- * address of its own, a network module. Counted per token (a line moved or reworded that keeps its read is not new).
+ * The code rules of the sprint zone (D-071) on what a branch ADDS to operations/, domain/, pages/, journeys/: relative
+ * imports only and only into those zones and core/ (no k6 module, no URL, no package, no require, no dynamic import);
+ * no new http., sleep(, __ENV, __VU, __ITER; open() only of '../graphql/<Name>.graphql'; think.pause() takes the name
+ * of a methodology.think entry as a string literal, rng.chance() a methodology chance; in journeys/ no number but 0
+ * and 1. Line by line over the added lines (a call split over lines is judged by the part on the line). Pure.
+ * @param {string} path  the full path (K6_Platform/load-tests/…)
+ * @param {{ think?: string[]|null }} [opts]  think: the branch's methodology.think names (null = unreadable)
  */
-export function secretRefusals(path, before, after, storefrontHost) {
+export function sprintCodeRefusals(path, before, after, { think = null } = {}) {
+  if (!isCode(path)) return [];
+  const short = path.startsWith(LOAD_TESTS) ? path.slice(LOAD_TESTS.length) : path;
   const refusals = [];
-  const code = isCode(path);
-  const own = String(storefrontHost || "").toLowerCase();
-  for (const h of grown(before, after, URL_HOST, code)) if (!own || h !== own) refusals.push(`${path}: a new address on ${h} — the branch may call only the storefront (${storefrontHost || "model.json environment.storefrontUrl unreadable"})`);
-  if (code) {
-    const envs = (t) => { const m = new Map(); for (const x of stripComments(t || "").matchAll(ENV_READ)) { const k = x[1] || x[2] || "?"; m.set(k, (m.get(k) || 0) + 1); } return m; };
-    const be = envs(before);
-    for (const [k, n] of envs(after)) if (n > (be.get(k) || 0)) refusals.push(`${path}: a new read of __ENV.${k} — the branch's code may not read the job's environment, where the secrets are`);
-    for (const line of addedLines(before, after, true)) {
-      if (NETWORK_MODULES.test(line)) refusals.push(`${path}: a new network module (\`${line.slice(0, 80)}\`)`);
-      if (HTTP_IMPORT.test(line) && !HTTP_IMPORT_OK.test(line)) refusals.push(`${path}: k6/http imported otherwise than \`import http from 'k6/http'\` (\`${line.slice(0, 80)}\`) — an alias hides its calls from the address check`);
+  for (const [re, what] of NEW_TOKENS) if (grown(before, after, re, true).length) refusals.push(`${short}: ${what} — refused in the sprint zone`);
+  const journeys = path.startsWith(JOURNEYS_DIR);
+  const argOf = (line, at) => balanced(line, at) || `${line.slice(at)}`;
+  for (const line of addedLines(before, after, true)) {
+    const cite = line.length > 90 ? `${line.slice(0, 90)}…` : line;
+    for (const m of line.matchAll(IMPORT_SPEC)) {
+      const spec = m[2];
+      if (spec === "k6" || spec.startsWith("k6/")) refusals.push(`${short}: imports ${spec} — the sprint zone never imports a k6 module (the core sends, measures and sleeps)`);
+      else if (/^[a-z][a-z0-9+.-]*:/i.test(spec)) refusals.push(`${short}: imports ${spec} — no URL or built-in module in the sprint zone`);
+      else if (!spec.startsWith(".")) refusals.push(`${short}: imports the package ${spec} — the sprint zone imports only relative paths`);
+      else if (!IMPORTABLE.some((p) => joinPath(dirOf(path), spec).startsWith(p))) refusals.push(`${short}: imports ${spec} — the sprint zone imports only from operations/, domain/, pages/, journeys/ and core/`);
     }
-    const have = new Map();
-    for (const t of httpTargets(before)) have.set(t.call, (have.get(t.call) || 0) + 1);
-    for (const t of httpTargets(after)) {
-      const n = have.get(t.call) || 0;
-      if (n) { have.set(t.call, n - 1); continue; }
-      if (!ENV_BASED.test(t.target)) refusals.push(`${path}: a new ${t.call.split("(")[0]}() whose address (${t.target.slice(0, 80)}) does not start with the storefront from conf.env and a "/"`);
+    if (/\brequire\s*\(/.test(line)) refusals.push(`${short}: require() — refused in the sprint zone (\`${cite}\`)`);
+    if (/\bimport\s*\(/.test(line)) refusals.push(`${short}: a dynamic import() — refused in the sprint zone (\`${cite}\`)`);
+    for (const m of line.matchAll(/(?<![\w$.])open\s*\(/g)) {
+      const arg = argOf(line, m.index + m[0].length - 1);
+      if (/^\s*[:{]/.test(line.slice(m.index + m[0].length - 1 + arg.length))) continue; // a method declared open(…), not k6's open()
+      if (!/^\(\s*(['"])\.\.\/graphql\/[A-Za-z0-9_]+\.graphql\1\s*\)$/.test(arg)) refusals.push(`${short}: open${arg} — open() reads only '../graphql/<Name>.graphql' in the sprint zone`);
+    }
+    for (const m of line.matchAll(/\.\s*pause\s*\(/g)) {
+      const arg = argOf(line, m.index + m[0].length - 1);
+      const name = /^\(\s*(['"])([A-Za-z_$][\w$]*)\1\s*\)$/.exec(arg);
+      if (!name) refusals.push(`${short}: pause${arg} — think.pause() takes the name of a methodology.think entry as a string literal`);
+      else if (think && !think.includes(name[2])) refusals.push(`${short}: think.pause('${name[2]}') — model.json methodology.think has no ${name[2]} (a new pause is added there, critical: load)`);
+    }
+    for (const m of line.matchAll(/\.\s*chance\s*\(/g)) {
+      const arg = argOf(line, m.index + m[0].length - 1);
+      if (!/^\(\s*[A-Za-z_$][\w$.]*\bchance\.[A-Za-z_$][\w$]*\s*\)$/.test(arg)) refusals.push(`${short}: chance${arg} — rng.chance() takes a methodology.chance value, never a number`);
+    }
+    if (journeys) {
+      const nums = [...stripStrings(line).matchAll(NUMBER)].map((x) => x[1]).filter((n) => n !== "0" && n !== "1");
+      if (nums.length) refusals.push(`${short}: the number ${nums[0]} in a journey — every count, chance and limit comes from model.json methodology (\`${cite}\`)`);
     }
   }
   return [...new Set(refusals)];
@@ -319,12 +331,15 @@ export function secretRefusals(path, before, after, storefrontHost) {
 const keyPath = (parts) => parts.join(".");
 const matches = (pattern, parts) => pattern.length === parts.length && pattern.every((p, k) => p === "*" || p === parts[k]);
 const isFree = (parts) => MODEL_FREE.some((p) => matches(p, parts));
+const isThink = (parts) => parts.length === 2 && parts[0] === "methodology" && parts[1] === "think";
 
 /** Every key path where two model.json values differ, outside the free keys (deep; key order ignored). */
 function modelDiffs(a, b, parts = [], out = []) {
   if (isFree(parts)) return out;
   if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b)) {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      // methodology.think may GAIN a name (a new pause, critical: load); a removed or changed one is refused.
+      if (isThink(parts) && !(k in a) && !k.startsWith("_")) continue;
       if (!(k in a) || !(k in b)) { if (!isFree([...parts, k])) out.push(keyPath([...parts, k])); }
       else modelDiffs(a[k], b[k], [...parts, k], out);
     }
@@ -336,18 +351,35 @@ function modelDiffs(a, b, parts = [], out = []) {
 
 const fmtLimit = (v) => (v && typeof v === "object" ? Object.entries(v).map(([k, x]) => `${k} ${x}`).join(", ") : String(v));
 const opsOf = (model) => new Set(Object.values((model && model.groups) || {}).flatMap((g) => Object.values(g.requestMap || {}).flat()));
+const thinkOf = (model) => (model && model.methodology && model.methodology.think && typeof model.methodology.think === "object" ? model.methodology.think : {});
+const isRange = (r) => Array.isArray(r) && r.length === 2 && r.every((n) => Number.isInteger(n) && n >= 0) && r[0] <= r[1];
 
 /** model.json base vs branch → changes, refusals and the tables the report and the PR show. Pure. */
 export function classifyModel(baseText, branchText) {
   const changes = [];
   const refusals = [];
-  const out = { changes, refusals, steps: {}, thresholds: [], newOps: [], base: null, branch: null };
+  const out = { changes, refusals, steps: {}, thresholds: [], newOps: [], delays: [], base: null, branch: null };
   let base;
   let head;
   try { base = JSON.parse(baseText); head = JSON.parse(branchText); } catch (e) { refusals.push(`model.json does not parse as JSON (${e.message})`); return out; }
   out.base = base;
   out.branch = head;
-  for (const k of modelDiffs(base, head)) refusals.push(`model.json ${k} changed — a sprint branch may change only groups.*.requestMap, groups.*.steps, thresholds.*.operations and thresholds.*._carriedOver (knowledge/harness-rules.md)`);
+  for (const k of modelDiffs(base, head)) {
+    refusals.push(k.startsWith("methodology")
+      ? `model.json ${k} changed — in methodology a sprint branch may only ADD a methodology.think entry (a new pause); every other load lever is a person's PR (knowledge/harness-rules.md)`
+      : `model.json ${k} changed — a sprint branch may change only groups.*.requestMap, groups.*.steps, thresholds.*.operations, thresholds.*._carriedOver and add a methodology.think entry (knowledge/harness-rules.md)`);
+  }
+  // methodology.think: every pause listed; a new one is an estimate (critical: load; the modelVersion hash moves).
+  const bt = thinkOf(base);
+  const ht = thinkOf(head);
+  const range = (r) => (Array.isArray(r) ? { min: r[0] ?? null, max: r[1] ?? null } : { min: null, max: null });
+  for (const k of Object.keys(ht).filter((x) => !x.startsWith("_"))) {
+    if (k in bt) { out.delays.push({ name: k, ...range(ht[k]), status: "existing", note: "" }); continue; }
+    if (!isRange(ht[k])) { refusals.push(`model.json methodology.think.${k} must be [min, max] whole seconds, min <= max`); continue; }
+    const r = range(ht[k]);
+    out.delays.push({ name: k, ...r, status: "new", note: "", estimate: true });
+    changes.push({ zone: "pauses", path: `model.json#methodology.think.${k}`, kind: "added", class: "critical", critical: "load", detail: `${k}: ${r.min}–${r.max} s, an estimate — in the modelVersion hash: a new history line` });
+  }
   for (const g of Object.keys(head.groups || {})) {
     const bg = (base.groups || {})[g];
     const hg = head.groups[g];
@@ -371,13 +403,13 @@ export function classifyModel(baseText, branchText) {
   const baseOps = opsOf(base);
   const headOps = opsOf(head);
   for (const p of Object.keys(head.thresholds || {})) {
-    const bt = (base.thresholds || {})[p];
-    const ht = head.thresholds[p];
-    if (!bt || !ht || typeof ht !== "object" || typeof bt !== "object" || (!ht.operations && !bt.operations)) continue;
-    const bo = bt.operations || {};
-    const ho = ht.operations || {};
-    const co = ht._carriedOver || {};
-    const bco = bt._carriedOver || {};
+    const btp = (base.thresholds || {})[p];
+    const htp = head.thresholds[p];
+    if (!btp || !htp || typeof htp !== "object" || typeof btp !== "object" || (!htp.operations && !btp.operations)) continue;
+    const bo = btp.operations || {};
+    const ho = htp.operations || {};
+    const co = htp._carriedOver || {};
+    const bco = btp._carriedOver || {};
     if (typeof co !== "object" || Array.isArray(co)) { refusals.push(`model.json thresholds.${p}._carriedOver must be an object { "<new name>": "<old name>" }`); continue; }
     const removed = Object.keys(bo).filter((o) => !(o in ho));
     const added = Object.keys(ho).filter((o) => !(o in bo));
@@ -416,103 +448,23 @@ export function classifyModel(baseText, branchText) {
   return out;
 }
 
-// ── k6.config.js ──
-
-/** The conf object's properties in a k6.config.js source; null when `export const conf = {` cannot be read. */
-function confProps(src) {
-  const m = /export\s+const\s+conf\s*=\s*\{/.exec(src);
-  if (!m) return null;
-  const open = m.index + m[0].length - 1;
-  const props = objectProps(src, open);
-  return props ? { open, props } : null;
-}
-
-/** The top-level function bodies of a source (name() → text), for naming where a change outside conf is. */
-function topFunctions(src) {
-  const out = {};
-  for (const m of src.matchAll(/(^|\n)\s*(?:export\s+)?function\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{/g)) out[`${m[2]}()`] = balanced(src, m.index + m[0].length - 1);
-  return out;
-}
-
-/** k6.config.js base vs branch → changes, refusals and the pause table. Pure. */
-export function classifyConfig(baseText, branchText) {
-  const changes = [];
-  const refusals = [];
-  const out = { changes, refusals, delays: [] };
-  const bc = confProps(baseText);
-  const hc = confProps(branchText);
-  if (!bc || !hc) { refusals.push("k6.config.js: `export const conf = { … }` could not be read as a plain object literal — refused, not skipped"); return out; }
-  const prop = (c, src, k) => { const p = c.props.find((x) => x.key === k); return p ? src.slice(p.valueFrom, p.valueTo) : null; };
-  for (const k of CONFIG_FREE) if (prop(bc, baseText, k) === null || prop(hc, branchText, k) === null) refusals.push(`k6.config.js: conf.${k} could not be extracted — refused, not skipped`);
-  if (refusals.length) return out;
-  // The rest of the file, the three free values cut out, must be the base's (comments and whitespace aside).
-  const rest = (c, src) => {
-    let s = src;
-    for (const p of c.props.filter((x) => CONFIG_FREE.includes(x.key)).sort((a, b) => b.valueFrom - a.valueFrom)) s = `${s.slice(0, p.valueFrom)}«${p.key}»${s.slice(p.valueTo)}`;
-    return s;
-  };
-  if (tight(rest(bc, baseText)) !== tight(rest(hc, branchText))) {
-    const where = [];
-    const keys = new Set([...bc.props, ...hc.props].map((p) => p.key).filter((k) => !CONFIG_FREE.includes(k)));
-    for (const k of keys) if (tight(prop(bc, baseText, k)) !== tight(prop(hc, branchText, k))) where.push(`conf.${k}`);
-    const bf = topFunctions(baseText);
-    const hf = topFunctions(branchText);
-    for (const f of new Set([...Object.keys(bf), ...Object.keys(hf)])) if (tight(bf[f]) !== tight(hf[f])) where.push(f);
-    if (!where.length) where.push("code outside conf and its functions");
-    refusals.push(`k6.config.js: ${where.join(", ")} changed — a sprint branch may change only conf.delay (new pauses), conf.logValidationErrors and conf.headers (knowledge/harness-rules.md)`);
-  }
-  // conf.delay: strict literals; a new pause is allowed, an existing one is never changed or removed.
-  let bd;
-  let hd;
-  try { bd = parseLiteral(prop(bc, baseText, "delay").trim()); hd = parseLiteral(prop(hc, branchText, "delay").trim()); } catch (e) { refusals.push(`k6.config.js: conf.delay is not plain literals (${e.message}) — refused, not skipped`); return out; }
-  if (!bd.value || typeof bd.value !== "object" || Array.isArray(bd.value) || !hd.value || typeof hd.value !== "object" || Array.isArray(hd.value)) { refusals.push("k6.config.js: conf.delay is not an object — refused"); return out; }
-  for (const k of Object.keys(bd.value)) {
-    if (!(k in hd.value)) refusals.push(`k6.config.js: conf.delay.${k} removed — an existing pause is never changed or removed by the script update`);
-    else if (!sameJson(bd.value[k], hd.value[k])) refusals.push(`k6.config.js: conf.delay.${k} ${JSON.stringify(bd.value[k])} → ${JSON.stringify(hd.value[k])} — an existing pause is never changed by the script update`);
-    else out.delays.push({ name: k, min: hd.value[k]?.min ?? null, max: hd.value[k]?.max ?? null, status: "existing", note: bd.comments[k] || "" });
-  }
-  for (const k of Object.keys(hd.value).filter((x) => !(x in bd.value))) {
-    const v = hd.value[k];
-    const note = hd.comments[k] || "";
-    out.delays.push({ name: k, min: v?.min ?? null, max: v?.max ?? null, status: "new", note, estimate: true });
-    changes.push({ zone: "pauses", path: `k6.config.js#conf.delay.${k}`, kind: "added", class: "critical", critical: "load", detail: `${k}: ${v?.min ?? "?"}–${v?.max ?? "?"} s, estimate${note ? ` — ${note}` : ""}` });
-  }
-  for (const k of ["logValidationErrors", "headers"]) {
-    if (tight(prop(bc, baseText, k)) !== tight(prop(hc, branchText, k))) changes.push({ zone: "config", path: `k6.config.js#conf.${k}`, kind: "changed", class: "script", critical: null, detail: `conf.${k} follows the storefront's operations and headers` });
-  }
-  return out;
-}
-
-// ── lib/utils.js ──
-
-function methodBody(src, name) {
-  const m = new RegExp(`\\bstatic\\s+${name}\\s*\\([^)]*\\)\\s*\\{`).exec(src);
-  return m ? balanced(src, m.index + m[0].length - 1) : null;
-}
-
-/** lib/utils.js base vs branch: a helper is script; getCredentials / the password check is security, sleep is load. */
-export function classifyUtils(baseText, branchText) {
-  const b = stripComments(baseText || "");
-  const h = stripComments(branchText || "");
-  const changes = [];
-  if (tight(methodBody(b, "getCredentials")) !== tight(methodBody(h, "getCredentials"))) changes.push({ zone: "helpers", path: "lib/utils.js#getCredentials", kind: "changed", class: "critical", critical: "security", detail: "Utils.getCredentials changed — how the run's accounts and password are taken" });
-  const pw = (t) => t.split("\n").filter((l) => l.includes("LOADTEST_ACCOUNT_PASSWORD")).map(squash).sort().join("\n");
-  if (pw(b) !== pw(h)) changes.push({ zone: "helpers", path: "lib/utils.js#LOADTEST_ACCOUNT_PASSWORD", kind: "changed", class: "critical", critical: "security", detail: "a line that reads or checks LOADTEST_ACCOUNT_PASSWORD changed" });
-  if (tight(methodBody(b, "sleep")) !== tight(methodBody(h, "sleep"))) changes.push({ zone: "helpers", path: "lib/utils.js#sleep", kind: "changed", class: "critical", critical: "load", detail: "Utils.sleep changed — every pause of the run goes through it" });
-  if (!changes.length) changes.push({ zone: "helpers", path: "lib/utils.js", kind: "changed", class: "script", critical: null, detail: "helpers added or changed" });
-  return changes;
-}
-
 // ── the whole branch ──
+
+const ZONE_DETAIL = Object.freeze({
+  pages: "a page decides which requests one user action sends, and in which step",
+  journeys: "a journey decides the user's path — changed only when the storefront changed it (the walks' HAR is the evidence)",
+});
 
 /**
  * The sprint branch's diff, judged by meaning.
  * @param {Record<string, string|null>} baseFiles    path → text at the merge-base (null or missing = not there)
  * @param {Record<string, string|null>} branchFiles  path → text on the branch
  *   Every changed path must be in one of the two; model.json should be in both (unchanged is fine): its storefront
- *   host is the only one the branch may call. A report file's text may be "" (only its name is judged).
+ *   host is the only one the branch may call, its methodology.think the pauses the code may name, and a base model
+ *   without `methodology` is not harness v2. A report file's text may be "" (only its name is judged).
  * @param {{ sprint?: string|null, versionsOf?: (model: object) => { modelVersion: string, profiles: Record<string,string> } }} [opts]
- *   versionsOf: the harness's own hash (lib/model.js canonical); left out where the harness's code must not run.
+ *   versionsOf: the harness's own hash (lib/model.js modelVersionInput + canonical); left out where the harness's code
+ *   must not run.
  * @returns {{ changes: Array<{zone, path, kind, class, critical, detail}>, refusals: string[], versions: object|null, steps: object, thresholds: object[], newOps: string[], delays: object[] }}
  */
 export function classifyBranchDiff(baseFiles = {}, branchFiles = {}, { sprint = null, versionsOf = null } = {}) {
@@ -520,8 +472,13 @@ export function classifyBranchDiff(baseFiles = {}, branchFiles = {}, { sprint = 
   const refusals = [];
   const result = { changes, refusals, versions: null, steps: {}, thresholds: [], newOps: [], delays: [] };
   const get = (m, p) => (Object.prototype.hasOwnProperty.call(m || {}, p) ? m[p] : null);
+  const parse = (t) => { try { return JSON.parse(t); } catch { return null; } };
+  const baseModel = parse(get(baseFiles, MODEL_JSON));
+  const headModel = parse(get(branchFiles, MODEL_JSON)) || baseModel;
+  if (baseModel && !baseModel.methodology) refusals.push(`${NOT_V2}: model.json at the base has no methodology — vc-loadtest 0.5.0 checks only the TypeScript harness`);
   let host = null;
-  try { host = new URL(JSON.parse(get(baseFiles, MODEL_JSON) ?? get(branchFiles, MODEL_JSON)).environment.storefrontUrl).hostname; } catch { host = null; }
+  try { host = new URL((baseModel || headModel).environment.storefrontUrl).hostname; } catch { host = null; }
+  const think = headModel ? Object.keys(thinkOf(headModel)).filter((k) => !k.startsWith("_")) : null;
   const paths = [...new Set([...Object.keys(baseFiles || {}), ...Object.keys(branchFiles || {})])].sort();
   for (const path of paths) {
     const b = get(baseFiles, path);
@@ -531,7 +488,9 @@ export function classifyBranchDiff(baseFiles = {}, branchFiles = {}, { sprint = 
     const zone = zoneOf(path, sprint);
     const short = path.startsWith(LOAD_TESTS) ? path.slice(LOAD_TESTS.length) : path;
     if (zone === "infrastructure") { refusals.push(`${path}: the workflow, the pipeline and the image never change on a sprint branch — it reaches CI with the secrets before any review`); continue; }
-    if (zone === "methodology") { refusals.push(`${path}: the methodology's code changes only through a person's PR${path.startsWith(`${LOAD_TESTS}lib/`) ? " — in lib/ a sprint branch may change only utils.js" : ""}`); continue; }
+    if (zone === "core") { refusals.push(`${path}: the harness's core (core/, lib/, main.ts, operations/GraphQLOperation.ts) changes only through a person's PR`); continue; }
+    if (zone === "tooling") { refusals.push(`${path}: the harness's tooling (package.json, tsconfig) changes only through a person's PR`); continue; }
+    if (zone === "v1") { refusals.push(`${path}: a file of the old script (v1) — harness v2 has no ${short}, and a sprint branch never brings it back`); continue; }
     if (zone === "other-report") { refusals.push(`${path}: a sprint branch writes only its own reports/${sprint || "<NN-NN>"}/`); continue; }
     if (zone === "outside") { refusals.push(`${path}: outside every zone a sprint branch may change (knowledge/harness-rules.md)`); continue; }
     if (zone === "report") {
@@ -539,22 +498,19 @@ export function classifyBranchDiff(baseFiles = {}, branchFiles = {}, { sprint = 
       else changes.push({ zone, path: short, kind, class: null, critical: null, detail: "the sprint's report" });
       continue;
     }
-    if (zone !== "script" && kind !== "changed") { refusals.push(`${path}: ${kind} — ${short} is changed in place, never ${kind}`); continue; }
+    if (zone === "model" && kind !== "changed") { refusals.push(`${path}: ${kind} — model.json is changed in place, never ${kind}`); continue; }
     refusals.push(...secretRefusals(short, b, h, host));
-    if (zone === "script") { changes.push({ zone, path: short, kind, class: "script", critical: null, detail: kind }); continue; }
-    if (zone === "helpers") { changes.push(...classifyUtils(b, h)); continue; }
-    if (zone === "config") {
-      const c = classifyConfig(b, h);
-      changes.push(...c.changes);
-      refusals.push(...c.refusals);
-      result.delays = c.delays;
+    if (zone === "script" || zone === "pages" || zone === "journeys") {
+      refusals.push(...sprintCodeRefusals(path, b, h, { think }));
+      if (zone === "script") changes.push({ zone, path: short, kind, class: "script", critical: null, detail: kind });
+      else changes.push({ zone, path: short, kind, class: "critical", critical: "comparability", detail: `${short} ${kind} — ${ZONE_DETAIL[zone]}` });
       continue;
     }
     // zone === "model"
     const m = classifyModel(b, h);
     changes.push(...m.changes);
     refusals.push(...m.refusals);
-    Object.assign(result, { steps: m.steps, thresholds: m.thresholds, newOps: m.newOps });
+    Object.assign(result, { steps: m.steps, thresholds: m.thresholds, newOps: m.newOps, delays: m.delays });
     if (versionsOf && m.base && m.branch) {
       try {
         const before = versionsOf(m.base);
@@ -580,30 +536,29 @@ export function criticalOf(result) {
 /** The paths whose texts classifyBranchDiff needs, among changed names: every one but the report folder's. */
 export const textNeeded = (names, sprint) => (names || []).filter((n) => zoneOf(n, sprint) !== "report");
 
-// ── the script's oracle: a check() is never removed or loosened ──
+// ── the script's oracle: a check is never removed or loosened ──
 
 /**
- * The script's oracle in one requests/*.js source: every `check(...)` call (balanced parens) and every
- * `assertions(...) { ... }` method body (balanced braces), comments stripped first, whitespace collapsed to single
- * spaces — so a comment-only edit is not a change of the oracle.
+ * The script's oracle in one operations/*.ts source: every entry of every class's `checks()` returned object, as
+ * `<Class>: <entry>` (comments stripped, whitespace collapsed) — so a comment-only edit is not a change of the oracle,
+ * a new entry is welcome, and a removed or changed one is seen. A checks() that returns no object literal is one
+ * fragment, its whole body. The core's own checks (200, noGraphQlErrors) live in core/, which a sprint never changes.
  */
 export function extractChecks(source) {
-  const src = stripComments(String(source || ""));
   const out = [];
-  for (const m of src.matchAll(/\bcheck\s*\(/g)) {
-    const t = balanced(src, m.index + m[0].length - 1);
-    out.push(squash(`check${t ?? "(<unbalanced>"}`));
-  }
-  for (const m of src.matchAll(/(^|[\s;}])assertions\s*\(([^)]*)\)\s*\{/g)) {
-    const t = balanced(src, m.index + m[0].length - 1);
-    out.push(squash(`assertions(${m[2]}) ${t ?? "{<unbalanced>"}`));
+  for (const c of tsClasses(source)) {
+    const m = methodOf(c.body, "checks");
+    if (!m) continue;
+    const r = returnedObject(m.text);
+    if (!r) { out.push(squash(`${c.name}: checks() ${m.text}`)); continue; }
+    for (const p of topLevelParts(r.text.slice(1, -1))) out.push(squash(`${c.name}: ${p.text}`));
   }
   return out;
 }
 
 /**
- * Every oracle fragment on the base branch must appear in the branch (a multiset over ALL requests/*.js files).
- * @param {Record<string,string>} baseSources  the base branch's requests/*.js, path → text
+ * Every oracle fragment on the base branch must appear in the branch (a multiset over ALL operations/*.ts files).
+ * @param {Record<string,string>} baseSources  the base branch's operations/*.ts, path → text
  * @param {Record<string,string>} headSources  the branch's, path → text
  * @returns {null | string}  null when none is removed or changed, else the refusal
  */
@@ -620,8 +575,8 @@ export function checkOracle(baseSources, headSources) {
     const have = (head.get(frag) || []).length;
     if (have < paths.length) lost.push(`${paths[0].split("/").pop()}: ${frag.length > 90 ? `${frag.slice(0, 90)}…` : frag}`);
   }
-  return lost.length ? `the branch removes or changes ${lost.length} check(s) of the base branch's script — ${lost.slice(0, 5).join(" | ")}${lost.length > 5 ? ` and ${lost.length - 5} more` : ""}: the checks are the script's oracle, and a change the new behaviour would need there is a finding (D-052)` : null;
+  return lost.length ? `the branch removes or changes ${lost.length} check(s) of the base branch's operations — ${lost.slice(0, 5).join(" | ")}${lost.length > 5 ? ` and ${lost.length - 5} more` : ""}: the checks() are the script's oracle, and a change the new behaviour would need there is a finding (D-052)` : null;
 }
 
-/** requests/*.js paths among a list of changed names (the files whose oracle must be compared). */
-export const requestSources = (names) => (names || []).filter((n) => n.startsWith(REQUESTS_DIR) && n.endsWith(".js"));
+/** operations/*.ts paths among a list of changed names (the files whose oracle must be compared). */
+export const oracleSources = (names) => (names || []).filter((n) => n.startsWith(OPERATIONS_DIR) && n.endsWith(".ts"));
