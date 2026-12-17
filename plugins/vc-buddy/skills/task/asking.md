@@ -35,9 +35,14 @@ The operator is a designer or a product manager. They judge the result, not the 
 - No code, diffs, command output or long file paths unless they ask; an error is told in one sentence of what
   went wrong and what it means for the task.
 - Progress is the task list; results are the live page in the browser pane and one-line summaries.
-- When a stretch of work without the operator begins (building, from the plan to the show; the code check and the
-  pull request, from the show's "yes" to the summary), say once in one line roughly how long and what comes next:
+- When a stretch of work without the operator begins (building, from the plan to the show: the promise of "Before
+  the work: everything at once"; the code check and the pull request, from the show's "yes" to the summary), say
+  once in one line roughly how long and what comes next:
   "About 20 minutes; I'll write when there's something to look at." Not per step.
+- **A message that ends a stage** (the result shown, the PR opened, checks passed, a round of review answered, a
+  deployment, a check on the environment) ends with one "➡️ Что дальше" block, the same as the task status's:
+  where the task is, what you do yourself, what is needed from them ("ничего", when nothing is), and how long to
+  wait. A question to them is its last line. Nothing after the block.
 - Plain honesty: if something could not be done or checked, say so in one sentence and what it means for the task.
 - Technical detail goes to the PR and the commits, where the reviewer reads it.
 
@@ -58,6 +63,35 @@ The operator is a designer or a product manager. They judge the result, not the 
   the browser pane, or a screenshot in your message, pointing at the spot. Option previews can carry a short text
   sketch of each variant.
 
+## Before the work: everything at once
+
+Once the task is agreed (phase 2: the product description's "yes", or the playback's for a small task) and before
+the work without the operator starts, ask in one go everything the work until the show needs from them, so nothing
+waits on them while they are away. One line of context first ("Чтобы не дёргать тебя посреди работы, ответь сейчас
+на всё, что понадобится до показа"), then only the items that apply, one question each with your recommended
+answer, in one question-tool call (up to four; the rest in a second call right after):
+
+- **The environment** the task runs against (environment.md, "Choosing the backend"), unless it was chosen for the
+  screenshot in phase 2.
+- **Signing in to the store** in the browser pane, when the pages the task changes need a signed-in user
+  (environment.md, "Signing in"): now, not at the show.
+- **The prototype comparison**, when the ticket has a Claude Design prototype: what, how long, what they get
+  (intake.md, step 3).
+- **The check against the ticket's criteria** on the built page before the show (SKILL.md, phase 5), when the
+  ticket has acceptance criteria: what, how long (about two minutes per criterion), what they get, for example
+  "Перед показом пройти 4 пункта из тикета на готовой странице? Минут 8, быстрая проверка, не тестирование. Покажу,
+  что работает." "Skip" is a fine answer.
+- **What only the team can give** (write access, a role, a test account): one team message for all of it ("A
+  message for the team").
+
+Then the promise in one line: roughly how long, and that nothing more is asked until the show: "Дальше работаю сам,
+около 40 минут. До показа ничего не спрошу."
+
+**Keep the promise.** Until the show, ask nothing. The only exception is what cannot be solved without a workaround:
+a product decision the plan uncovers (SKILL.md, phase 3, step 6), an access that turns out missing. Then ask, with
+one line on why it could not wait. Between a workaround and a question, always the question ("Always asked, never
+worked around"). Whatever can wait for the show waits there.
+
 ## A message for the team
 
 When something has to come from the team, give the operator a ready-to-send message, so they only paste it, in a
@@ -67,17 +101,13 @@ One or two sentences, answering: **what** is needed, **for whom**, **why**.
 
 > Please give <GitHub login> write access to VirtoCommerce/vc-frontend so I can open pull requests.
 
-> The storefront change for VCST-1234 (show the delivery date on the product card) needs the catalog module from
-> pull request <link> running on a test environment before it can be finished and checked. Could someone deploy
-> its build to one and tell me which?
-
 ### Who to go to
 
 Say where it goes by the kind of problem, never by a person's name, and never split the developers into backend and
 frontend:
 
 - **To devops** ("сходи к девопсам"), only for a real environment or infrastructure problem: the environment does
-  not answer or its last deploy failed (deploy.md, "The environment itself"), a merged deployment did not redeploy,
+  not answer or its last deploy failed (deploy.md, "Before it goes: the environment itself"), a merged deployment did not redeploy,
   the environment sets a part another way or has no deploy on merge, a new environment, a CI runner, secret or quota
   that is missing.
 - **To the developers** ("сходи к разработчикам"), for everything else: a review, merging, write access, a module
@@ -104,7 +134,7 @@ operator a step. Always ask for:
 - **A preview the browser pane does not trust** (a certificate warning): never click past it, never switch to `http`
   (environment.md, "The browser pane").
 - **A test account or a role** the task needs. Never type a password; never fake a role in the code.
-- **What the flow cannot reach** (a platform core change, an environment that runs an unreleased module): backend.md,
+- **What the flow cannot reach** (a platform core change, a broken test environment): backend.md,
   "When to stop". A module change is not asked for: you make it (backend.md). Never mock data or invent an API.
 - **An environment setting**: only with the operator's yes (environment.md). A setting you may not touch is asked
   for, never faked in the code.

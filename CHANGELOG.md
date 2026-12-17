@@ -8,6 +8,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Smoother path for the operator — `vc-buddy` `0.1.56` — 2026-12-17
+
+- **Everything at once before the work:** the environment, a sign-in, the optional checks and team messages are asked in one go after the task is agreed; then nothing more until the show, except what cannot be solved without a workaround.
+- **Which spot:** when the words could mean several places on the page, the agent asks with a screenshot.
+- **The ticket's criteria before the show:** an optional quick pass on the local page, not testing; the PR says what passed.
+- **A paired task goes straight:** the agent puts the module's unreleased build on a test environment itself, after the operator's yes; no stop and no team message for it.
+- **Draft until CI is green:** every PR opens as a Draft and the agent calls the reviewers once CI passes.
+- **Stages past the PR:** the task list carries on to checks, review, the environment check and the merge, and every stage message ends with one "What next" block.
+- **Parts in their own file:** offering and running a task in parts moved to `skills/task/parts.md`.
+
 ## Decisions in the PR description — `vc-buddy` `0.1.55` — 2026-12-17
 
 - **The PR description names the decisions** a reviewer would ask about: the precedent the change follows, why the kit was or was not changed, a choice between two real options, what was deliberately left as it is.

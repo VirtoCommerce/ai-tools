@@ -42,16 +42,21 @@ The agent plays the development team and the operator plays the product owner.
 2. **Takes the task** (`/vc-buddy:task`): reads the ticket or the words, reads the feature's domain map
    (`ai-tools` `.claude/knowledge/domain/`) and how the pages and calls it touches were seen to behave (the public
    `VirtoCommerce/vc-knowledge`), both read only, section by section,
-   asks only product questions, one at a time, with a recommended answer first.
+   asks only product questions, one at a time, with a recommended answer first. When the words could mean several
+   spots on the page, it shows a screenshot and asks which. Before the work it asks in one go everything it will
+   need until the show (the environment, a sign-in, the optional checks, a team message), then asks nothing more
+   until the show, unless something cannot be solved without a workaround.
 3. **Plans, builds and shows**: works in its own copy of the repository, follows the precedent the repository (or
    another VirtoCommerce repository) already sets, runs the project's checks, starts the local preview, and shows
    screenshots. A backend module change (`vc-module-*`, .NET) is built and tested the same way, alone or paired with
-   a storefront change. A task that splits cleanly (the look first, then the behaviour) can, if the operator agrees,
+   a storefront change, whose unreleased build it puts on a test environment the operator picks. Before showing,
+   it can walk the ticket's acceptance criteria on the local page (a quick pass, not testing). A task that splits cleanly (the look first, then the behaviour) can, if the operator agrees,
    go out as two or three smaller pull requests under one ticket, each built on the one before.
 4. **Reviews its own code** with several independent reviewers, then tries to refute their findings; a backend
    change is reviewed by the `review-pr-virto` skill on a Draft pull request. A simplification pass follows.
-5. **Opens the pull request** following the repository's template, and keeps it alive afterwards (answers review
-   comments, fixes a failed check).
+5. **Opens the pull request** as a Draft, following the repository's template, and calls the reviewers once CI is
+   green; keeps it alive afterwards (answers review comments, fixes a failed check). Every stage message ends with
+   one "What next" block, and the task list carries on past the pull request to the merge.
 
 The operator is answered in their own language.
 
@@ -98,8 +103,9 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 ## Limits
 
 - It works on `vc-frontend` and `vc-module-*` backend modules, not on other repositories.
-- It stops only for what it cannot get through the flow: a change in the platform core, an environment that must
-  run an unreleased module, or access the team must grant. It says what is missing, gives a message for a
+- It stops only for what it cannot get through the flow: a change in the platform core, a broken test
+  environment, or access the team must grant. A module's unreleased build it puts on a test environment itself,
+  after the operator's yes. It says what is missing, gives a message for a
   developer, and does the parts that do not depend on it.
 - A backend change is seen running only on a local platform (offered, not required) or once the module is
   deployed to a test environment; until then its tests prove it.
@@ -121,6 +127,7 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/setup/` | `/vc-buddy:setup`, `doctor.mjs` (the machine check) and `review-skill.mjs` (sets up review-pr-virto for backend tasks) |
 | `skills/task/` | `/vc-buddy:task`: intake, environment, review, pull request, agent brief, asking rules |
 | `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |
+| `skills/task/parts.md` | Offering a split into two or three pull requests under one ticket, and running the parts in order |
 | `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
 | `skills/task/lenses.md` | The review lenses, an adapted copy (see below) |
 | `agents/` | `reviewer`, `refuter`, `visual-check` (also side by side with a Claude Design prototype), `env-check` (the acceptance criteria walked on a test environment after a deployment) |

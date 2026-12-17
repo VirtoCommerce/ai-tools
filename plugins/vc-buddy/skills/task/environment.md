@@ -1,6 +1,7 @@
 # The environment — backend, dev server, sign-in, settings
 
-Used from phase 3 (choosing the backend) and phase 5 (showing the result). No environment address ships in the
+Used before the work (choosing the backend: asking.md, "Before the work: everything at once"; earlier for a
+screenshot in phase 2) and in phase 5 (showing the result). No environment address ships in the
 plugin, and none ever goes into a commit, a branch name, a PR or a Jira ticket: vc-frontend and ai-tools are public.
 
 ## Choosing the backend (once per task, before the first run)

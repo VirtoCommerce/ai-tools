@@ -46,14 +46,16 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   environment.md, "Certificates", owns why.
 - **Task notes.** Keep `<worktree>/.claude/tmp/task-notes.md` (ignored by git): ticket key, repository, branch,
   whether the branch is on origin yet, backend address, dev server port, environment settings you changed, the operator's product answers, technical choices and why, the `KB:` line
-  ([knowledge.md](knowledge.md)) and the stage you are on; for a task in parts, the parts too ("A task in parts"). Update it as they change; read it first
+  ([knowledge.md](knowledge.md)) and the stage you are on; for a task in parts, the parts too ([parts.md](parts.md)). Update it as they change; read it first
   when a task resumes.
 
 ## The phases
 
 Put the phases into the task list at the start, one plain line each in the operator's language (for example:
 "Getting ready", "Reading the task", "Agreeing what to build", "Planning", "Building", "Showing you the result",
-"Checking the code", "Opening the pull request", "Looking after the pull request"). Mark each done as you go.
+"Checking the code", "Opening the pull request", then past the pull request: "Checks", "Developers' review",
+"Checking on a test environment", "Merging"; a task with a module also "Module release"). Mark each done as it
+happens, including those after the pull request, as the task status shows them.
 
 ### 0 · Get ready
 
@@ -87,17 +89,12 @@ resumes there instead (intake.md, "Resuming").
   it is) and get a "yes".
 - "Decide yourself" is a valid answer: decide by precedent in the product and say in one line what you chose.
 - Without a ticket, file it now (intake.md, "Filing a ticket"), so the branch, commits and PR carry its key.
-- **Offer parts only for a clean seam.** Once the task is clear, offer a split into two or three parts only when
-  both hold: one pull request would be hard to review in one sitting (it spans several areas or makes a long change),
-  and there is a seam where each part can be reviewed on its own, gives the operator something to see, and, merged
-  alone, leaves the product working (the old behaviour stays until the next part lands). Typical seams: the look,
-  then the behaviour; the server side, then the storefront using it; tidying the existing code, then the feature on
-  top. Never split for its own sake: a small task stays whole, and when unsure, keep it whole. When there is such a
-  split, offer it with your recommendation: what each part contains, what the operator will see after
-  each, and why (smaller pull requests, faster review), for example "This splits cleanly in two: first the new look
-  of the configurator, which works as today; then the rule that a choice in one section changes the options in the
-  others. Each part goes to review on its own, so reviews are smaller and faster." On "no" the task runs as one; on
-  "yes", "A task in parts" below.
+- **Not sure which spot** (several buttons, blocks or pages fit the words): show it instead of asking in words.
+  Choose the environment now (environment.md), make the workspace (phase 3, steps 1–2), take the phase 4 "before"
+  look early and ask with that screenshot: "Вот эта кнопка, «Оформить заказ» под итогом, верно?".
+- **Offer parts only for a clean seam:** [parts.md](parts.md), "Offering parts".
+- **Last, everything at once:** what the work until the show needs from the operator, asked in one go, then the
+  promise to ask nothing more until the show, kept ([asking.md](asking.md), "Before the work: everything at once").
 
 ### 3 · Plan (internal; the operator sees only the task-list line)
 
@@ -113,7 +110,7 @@ resumes there instead (intake.md, "Resuming").
    five lowercase English words from the summary, joined by `-`, with no customer or environment name. All paths
    absolute, with `/`. A later part of a task in parts gets its workspace from pull-request.md, "Parts stacked on
    each other".
-2. **Environment.** Certificates, backend and `.env.local` per [environment.md](environment.md).
+2. **Environment.** Certificates, the backend chosen before the work and `.env.local` per [environment.md](environment.md).
 3. **Read the repository's own rules** in the worktree, once per task and never from memory: `CLAUDE.md` (or
    `AGENTS.md` when there is no `CLAUDE.md`), the `<worktree>/.claude/rules/` files that match what you will touch,
    and `<worktree>/.claude/skills/implement/SKILL.md`, which you follow from its first step. For a style change
@@ -181,9 +178,14 @@ resumes there instead (intake.md, "Resuming").
 Follow [environment.md](environment.md) for the dev server, the browser pane and sign-in.
 
 - For a visible change, start `vc-buddy:visual-check` first, with the route (or story), the task in plain words,
-  any Figma frame, the prototype states (`Design:`, asked first: intake.md), the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
+  any Figma frame, the prototype states (`Design:`, when the operator said yes before the work), the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
   what the page showed at `origin/dev`) and the observed behaviour of the page from the `KB:` line that must stay as it is. It sweeps another preset, dark mode and every design only when a style line
   changed (review.md, "Choose the lenses"); a text-only change is checked on desktop and at 375px. Fix what it finds; a prototype difference the ticket does not settle is a product question.
+- **The ticket's criteria**, when the operator said yes before the work: start `vc-buddy:env-check` on the dev server
+  address with the acceptance criteria in the ticket's order, the changed pages, the task and the notes' test data.
+  A quick pass, not testing: each criterion once, on its main path; what needs a role or data comes back "could not
+  check" and waits for the environment. Fix what fails, then show the list with the page (deploy.md, step 6, its
+  form); the PR's Description says what passed.
 - Then open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is
   open) once, say in one line what to look at and what to try by hand (hover the card, narrow the window to mobile,
   open the menu), and ask: does it look right? For a small visual change, show the before and after screenshots side
@@ -198,7 +200,7 @@ fixes: review.md, "Visual check".
 
 ### 7 · Open the pull request
 
-Follow [pull-request.md](pull-request.md): commits, push, PR body from the repository's template, Ready or Draft,
+Follow [pull-request.md](pull-request.md): commits, push, PR body from the repository's template, a Draft until CI is green,
 screenshots, the In Review question.
 
 ### 8 · Keep it alive
@@ -217,20 +219,7 @@ requests").
 
 ## A task in parts
 
-When the operator agreed to a split (phase 2), it stays one task under one ticket: no sub-tasks, no new tickets, and
-every part's commits and pull request carry the same key.
-
-- **Record the split** in part 1's task notes (`<repo>/.claude/worktrees/<KEY>/.claude/tmp/task-notes.md`): the parts
-  in order, what each contains, each part's branch, worktree and pull request once they exist, and which part is
-  current. A later part's own notes name the part and point there. A resumed task reads part 1's notes first and
-  continues at the current part.
-- **Phases 3 to 8 run per part, in order.** Each part is planned, built, shown, reviewed and opened on its own and
-  passes its own checks. Everything about a later part (start, what it carries over, sync, base, Draft, the previous
-  part's merge): pull-request.md, "Parts stacked on each other".
-- **The operator** hears that the next part starts in the last line of the part's PR summary (pull-request.md, "After
-  it opens").
-- A task that changes a module and the storefront is already two pull requests in two repositories and keeps
-  "Backend modules" above; a split inside one repository stacks as described here.
+An agreed split stays one task under one ticket, its parts run phases 3 to 8 in order: [parts.md](parts.md).
 
 ## Finishing
 

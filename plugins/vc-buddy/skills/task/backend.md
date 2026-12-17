@@ -13,7 +13,7 @@ same as for vc-frontend: a developer reading the PR cannot tell an agent wrote i
   task then needs **both** repositories. Run this flow on the module and the SKILL.md flow on vc-frontend, each in
   its own worktree, and pair the pull requests ("Paired pull requests" below).
 - Only what "When to stop" lists ends the server-side part. A hard change is not one of them.
-- A module task may be split into parts like a storefront one (SKILL.md, "A task in parts").
+- A module task may be split into parts like a storefront one ([parts.md](parts.md)).
 
 ## 2 · Understand
 
@@ -113,11 +113,17 @@ title's shape, `VCST-1234: <Sentence-case summary>`, unless the module's `CLAUDE
 
 When the storefront and a module change together:
 
+- At the start, tell the operator the order in two plain sentences, for example: "First the server part: there is
+  nothing to look at yet, about an hour. Then I put it on a test environment you pick and build the storefront
+  part, which I'll show you."
 - Build the module first: its new API is what the storefront consumes.
 - The storefront's GraphQL types come only from a backend that runs the new module (`yarn generate:graphql-types`;
-  never edit `types.ts` by hand). Until a test environment runs the module's build, that part of the storefront
-  waits: it is the "unreleased module on an environment" stop below. Carry on with the storefront parts that do not
-  depend on it.
+  never edit `types.ts` by hand). Once the module PR's build is ready, you put it on a test environment yourself
+  (deploy.md, `frontendTypes`), never the team. Ask first, short and plain: which environment, what goes there and
+  that the team sees it there too, for example "Put the server part on vcst-qa so I can build the storefront
+  against it? The team sees it there until someone changes it." The operator can stop it ("not yet": the module is
+  not ready, the environment is busy): then carry on with the storefront parts that do not depend on it and ask
+  again when only that is left.
 - The storefront PR's **Backend requirements** names the module PR (its link) and the module version it needs; the
   module PR's description names the storefront PR.
 - Both open as **Draft** and stay Draft until both are green (checks, review, the look at the result). Then mark
@@ -129,7 +135,7 @@ A backend change is part of the work, not a reason to stop. The only stops are w
 the flow:
 
 - a change in the **platform core** (`VirtoCommerce/vc-platform`);
-- an **environment that must run an unreleased module** (to regenerate the storefront's types or to see the result);
+- a **test environment that is broken** (deploy.md, "Before it goes: the environment itself");
 - **access the team must grant** (write access to the module repository, a role, an environment).
 
 Then:

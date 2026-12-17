@@ -48,7 +48,7 @@ record whether the branch is on origin yet (write it down after the first push).
 
 ## Parts stacked on each other
 
-A task the operator agreed to split (SKILL.md, "A task in parts") ships as two or three pull requests under one
+A task the operator agreed to split ([parts.md](parts.md)) ships as two or three pull requests under one
 ticket, each part built on the one before it, so the reviewer of a later part sees only that part. "Staying in sync"
 holds for every part, with these differences. This section owns everything about a later part.
 
@@ -122,7 +122,8 @@ Build it fresh each time from the repository, never from memory:
 3. What goes where:
    - **Description:** what changed for the shopper or the store operator, the defect it fixes. For a visible change,
      where it shows (design `classic`, `soft` or both; one preset or all; light and dark) and what was checked, in
-     words: the pages and states you looked at when showing the result and what `vc-buddy:visual-check` covered.
+     words: the pages and states you looked at when showing the result, what `vc-buddy:visual-check` covered and the ticket's
+     criteria that passed on the local page.
      A companion backend PR or issue, if any. A part of a split task starts with `Part N of M`, what each other
      part does in one line and the links of those already open; when a later part's PR opens, add its link to every
      earlier part's body ("Changing the body later"). The guide's "no new surface" line where it is true (no
@@ -198,14 +199,24 @@ cd <worktree> && gh pr create --base dev --head <branch> --title "<title>" --bod
 A repository without the label refuses it: then open the pull request without `--label`, and tell the operator in
 one line that the label is missing there (the developers add it once).
 
-(A module: `--base <its default branch>`, and always `--draft` at first: its review runs on the Draft, review.md,
-"A `vc-module-*` change".) Add `--draft` when anything in phases 4–6 is not green: a check you could
-not make pass, a review finding still open after three rounds, a look at the result that could not be done. An open
-PR notifies reviewers, so a PR that is not ready is a Draft; what is still open reaches the operator in the summary
-("After it opens"). Ready otherwise. CODEOWNERS picks reviewers; you do not. Turn a Draft ready
-later with `gh pr ready <number>` once the gap is closed. A later part of a split task opens with
-`--base <previous part's branch>` and `--draft` ("Parts stacked on each other"); otherwise Ready or Draft follows
-that part's own phases 4–6.
+Always with `--draft`: an open PR notifies the reviewers, so they are called only once CI is green too. (A module:
+`--base <its default branch>`; its review runs on the Draft, review.md, "A `vc-module-*` change".) CODEOWNERS picks
+reviewers; you do not.
+
+Right after opening, wait for CI in the background: `cd <worktree> && gh pr checks <number> --watch` as a background
+command, which costs nothing while it waits and wakes you when it ends (no checks reported yet: start it again a
+minute later). Then:
+
+- all green, and nothing in phases 4–6 left open: `gh pr ready <number>` and one line to the operator, "Проверки
+  прошли, позвал ревьюеров". A module PR stays a Draft until its own review and its storefront pair are done
+  (backend.md, "Paired pull requests").
+- a check failed: phase 8, "CI failure", then wait again the same way.
+- something in phases 4–6 is open (a check you could not make pass, a review finding still open after three rounds,
+  a look at the result that could not be done): it stays a Draft, and the summary says what is open.
+
+If the session ended before CI did, the task status turns it ready later (task-status.md, `ready`). A later part of
+a split task opens with `--base <previous part's branch>` and stays a Draft until its previous part is merged
+("Parts stacked on each other").
 
 ## Changing the body later
 
@@ -232,10 +243,21 @@ Your browser-pane screenshots come back to you as images, not files, so you cann
 ## After it opens
 
 Tell the operator in a short summary, a few lines: what was done, what was checked (pages, mobile, presets, dark
-mode, the code review), what is left for the reviewer or still open (offer to keep working on what is open), and the
-pull request's link. In a split task, its last line says which part starts next. In a task with more than one pull
-request, follow it with the task status ([task-status.md](task-status.md)).
-Then, one question at a time:
+mode, the ticket's criteria, the code review), what is still open (offer to keep working on it), and the pull
+request's link. In a split task, one line says which part starts next. In a task with more than one pull request,
+the task status follows ([task-status.md](task-status.md)). It ends with the "➡️ Что дальше" block ([asking.md](asking.md),
+"How to talk"), whose last line is the first question below, for example:
+
+```
+Открыл PR «дата доставки в карточке»: <ссылка>
+Проверил: карточка на десктопе и мобильном, светлая и тёмная тема, 4 пункта из тикета, ревью кода.
+
+➡️ Что дальше
+Сейчас: идут проверки, около 30 минут. Делаю сам: пройдут — позову ревьюеров, упадут — починю.
+От тебя: следить за PR и отвечать ревьюерам за тебя?
+```
+
+The questions, one at a time:
 
 1. **Watching the PR.** When the PR's repository is not the session's working folder (a module's pull request, or a
    session started elsewhere), skip the question, `get_status` and `bind_pr`, and say one line: "Say 'check the pull
