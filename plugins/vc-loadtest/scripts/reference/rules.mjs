@@ -1,0 +1,102 @@
+// scripts/reference/rules.mjs — what a sprint branch may change in harness v2 (knowledge/harness-rules.md, D-063,
+// D-071), offline: classifyBranchDiff over fixtures/reference/rules/ (a base and one folder per variant holding only
+// the files that differ), sprintCodeRefusals, checkOracle and the "harness is not v2" stop.
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { checkOracle, classifyBranchDiff, LOAD_TESTS, notV2Reason } from "../lib/branch-rules.mjs";
+import { canonical, modelVersionInput } from "../../fixtures/reference/rules/base/lib/model.js";
+
+const FX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference", "rules");
+const FILES = ["model.json", "operations/catalog.ts", "pages/ProductPage.ts", "journeys/SearchJourney.ts"];
+const row = (id, title, expected, actual) => ({ id, title, expected, actual, pass: JSON.stringify(expected) === JSON.stringify(actual) });
+const short = (v) => createHash("sha256").update(canonical(v), "utf8").digest("hex").slice(0, 8);
+const versionsOf = (m) => ({ modelVersion: short(modelVersionInput(m)), profiles: Object.fromEntries(Object.keys(m.profiles).map((p) => [p, short(m.profiles[p])])) });
+const baseText = (f) => readFileSync(join(FX, "base", f), "utf8");
+
+/** The base's files and a variant's (its folder overrides the base file by file); `extra` adds raw entries. */
+function classify(variant, { extra = {}, sprint = "26-25", versions = false } = {}) {
+  const base = {};
+  const branch = {};
+  for (const f of FILES) {
+    base[`${LOAD_TESTS}${f}`] = baseText(f);
+    const over = variant ? join(FX, variant, f) : null;
+    branch[`${LOAD_TESTS}${f}`] = over && existsSync(over) ? readFileSync(over, "utf8") : base[`${LOAD_TESTS}${f}`];
+  }
+  for (const [p, [b, h]] of Object.entries(extra)) { base[p] = b; branch[p] = h; }
+  return classifyBranchDiff(base, branch, { sprint, versionsOf: versions ? versionsOf : null });
+}
+const types = (r) => [...new Set(r.changes.filter((c) => c.class === "critical").map((c) => c.critical))].sort();
+const refusedFor = (r, re) => r.refusals.some((x) => re.test(x));
+const mj = () => JSON.parse(baseText("model.json"));
+const withModel = (m) => classify(null, { extra: { [`${LOAD_TESTS}model.json`]: [baseText("model.json"), JSON.stringify(m)] } });
+/** A file of the sprint zone changed from the base's text to `after` (the base's own file, or a new one). */
+const codeOf = (file, after) => classify(null, { extra: { [`${LOAD_TESTS}${file}`]: [existsSync(join(FX, "base", file)) ? baseText(file) : null, after] } });
+const page = (body) => codeOf("pages/ProductPage.ts", baseText("pages/ProductPage.ts").replace("think.pause('productPage');", body));
+
+export function cases() {
+  const out = [];
+  const same = classify(null);
+  out.push(row("z1", "the base against itself: no change, no refusal", { changes: 0, refusals: 0 }, { changes: same.changes.length, refusals: same.refusals.length }));
+  const ren = classify("rename-carried", { versions: true });
+  out.push(row("z2", "rename + _carriedOver: no refusal; critical thresholds and comparability (modelVersion changes)", { refusals: [], types: ["comparability", "thresholds"], newHistoryLine: true }, { refusals: ren.refusals, types: types(ren), newHistoryLine: ren.versions?.newHistoryLine }));
+  out.push(row("z3", "the carried thresholds are listed renamed — carried over, re-derive; the new operation without one", { renamed: ["GetStore→InitializeApplication", "Categories→GetCategory_Tree"], unjudged: ["GetPageContext"] }, { renamed: ren.thresholds.filter((t) => t.from).map((t) => `${t.from}→${t.op}`), unjudged: ren.newOps }));
+  out.push(row("z4", "a rename without _carriedOver is refused", true, refusedFor(classify("rename-no-carry"), /renamed without _carriedOver/)));
+  out.push(row("z5", "a new threshold number is refused: thresholds are derived", true, refusedFor(classify("new-number"), /thresholds are derived, never written by the script update/)));
+  out.push(row("z6", "a methodology chance changed is refused, naming it", true, refusedFor(classify("probability"), /methodology\.chance\.openProductPage changed — in methodology a sprint branch may only ADD/)));
+  const pause = classify("new-pause", { versions: true });
+  out.push(row("z7", "a new methodology.think entry: critical load, an estimate, a new history line, no refusal", { refusals: [], types: ["comparability", "load"], pause: { name: "cartReview", min: 3, max: 6, estimate: true }, newHistoryLine: true }, { refusals: pause.refusals, types: types(pause), pause: (({ name, min, max, estimate }) => ({ name, min, max, estimate }))(pause.delays.find((d) => d.status === "new") || {}), newHistoryLine: pause.versions?.newHistoryLine }));
+  out.push(row("z8", "an existing pause changed is refused", true, refusedFor(classify("old-pause"), /methodology\.think\.productPage changed/)));
+  out.push(row("z9", "a change under .github/ is refused", true, refusedFor(classify(null, { extra: { ".github/workflows/main.yml": ["on: push", "on: workflow_dispatch"] } }), /never change on a sprint branch/)));
+  out.push(row("z10", "a new host in operations/ is refused", true, refusedFor(classify("new-host"), /a new address on collector\.invalid/)));
+  out.push(row("z11", "a new read of __ENV in operations/ is refused", true, refusedFor(classify("new-env"), /a read of __ENV/)));
+  const pg = classify("page");
+  out.push(row("z12", "a changed page: critical comparability, not refused", { refusals: [], types: ["comparability"], zones: ["pages"] }, { refusals: pg.refusals, types: types(pg), zones: pg.changes.map((c) => c.zone) }));
+  out.push(row("z13", "a changed operation class: script, not critical", { refusals: [], types: [], classes: ["script"] }, (() => { const r = codeOf("operations/catalog.ts", baseText("operations/catalog.ts").replace("id: i.id }", "id: i.id, previousOutline: '' }")); return { refusals: r.refusals, types: types(r), classes: r.changes.map((c) => c.class) }; })()));
+  const jn = classify("journey-number");
+  out.push(row("z14", "a journey with a number and a numeric chance: both refused", { number: true, chance: true }, { number: refusedFor(jn, /the number 50 in a journey/), chance: refusedFor(jn, /chance\(50\) — rng\.chance\(\) takes a methodology\.chance value/) }));
+  for (const [id, p] of [["z15", "lib/model.js"], ["z16", "main.ts"], ["z17", "core/ApiClient.ts"], ["z17b", "operations/GraphQLOperation.ts"]]) out.push(row(id, `${p} changed is refused (the harness's core)`, true, refusedFor(classify(null, { extra: { [`${LOAD_TESTS}${p}`]: ["a", "b"] } }), /the harness's core/)));
+  out.push(row("z18", "another sprint's report folder is refused; its own is a report change", { other: true, own: ["report"] }, { other: refusedFor(classify(null, { extra: { [`${LOAD_TESTS}reports/26-24/decisions.json`]: [null, "{}"] } }), /only its own reports/), own: classify(null, { extra: { [`${LOAD_TESTS}reports/26-25/decisions.json`]: [null, "{}"] } }).changes.map((c) => c.zone) }));
+  out.push(row("z19", "code in the report folder is refused", true, refusedFor(classify(null, { extra: { [`${LOAD_TESTS}reports/26-25/x.js`]: [null, "export {}"] } }), /holds no code/)));
+  out.push(row("z20", "a model.json key outside the free ones (verdict) changed is refused with its key path", true, (() => { const m = mj(); m.verdict.minOrdersPct = 50; return refusedFor(withModel(m), /model\.json verdict\.minOrdersPct changed/); })()));
+  out.push(row("z21", "a file of the old script (requests/, k6.config.js) is refused", { requests: true, config: true }, { requests: refusedFor(classify(null, { extra: { [`${LOAD_TESTS}requests/GetMe.js`]: [null, "export class GetMe {}"] } }), /old script \(v1\)/), config: refusedFor(classify(null, { extra: { [`${LOAD_TESTS}k6.config.js`]: [null, "export const conf = {};"] } }), /old script \(v1\)/) }));
+  out.push(row("z22", "a new journey file: critical comparability", { refusals: [], zones: ["journeys"] }, (() => { const r = codeOf("journeys/CatalogJourney.ts", "import { Journey } from '../core/Journey.ts';\nexport class CatalogJourney extends Journey<any> { protected body(): void {} }\n"); return { refusals: r.refusals, zones: r.changes.map((c) => c.zone) }; })()));
+  out.push(row("z25", "a k6 module imported in a page (and its http call) is refused", { k6: true, http: true }, (() => { const r = classify("k6-import"); return { k6: refusedFor(r, /imports k6\/http — the sprint zone never imports a k6 module/), http: refusedFor(r, /a use of k6\/http/) }; })()));
+  out.push(row("z26", "imports: outside the zones (lib/), a package, a URL, a dynamic import — each refused; into core/ — not", { lib: true, pkg: true, url: true, dyn: true, core: [] }, (() => {
+    const op = (line) => codeOf("operations/catalog.ts", `${line}\n${baseText("operations/catalog.ts")}`);
+    return {
+      lib: refusedFor(op("import { canonical } from '../lib/model.js';"), /imports only from operations\//),
+      pkg: refusedFor(op("import x from 'lodash';"), /imports the package lodash/),
+      url: refusedFor(op("import { textSummary } from 'https://jslib.k6.io/k6-summary/0.0.2/index.js';"), /no URL or built-in module/),
+      dyn: refusedFor(op("const m = await import('./x.ts');"), /a dynamic import\(\)/),
+      core: op("import type { Range } from '../core/types.ts';").refusals,
+    };
+  })()));
+  out.push(row("z27", "the threshold of an operation the step map still sends is never removed", true, (() => { const m = mj(); delete m.thresholds["sprint-closed"].operations.GetMe; return refusedFor(withModel(m), /removed while the step map still sends GetMe/); })()));
+  out.push(row("z28", "deleting a profile's whole operations object is judged like each removal (refused here)", true, (() => { const m = mj(); delete m.thresholds["sprint-closed"].operations; return refusedFor(withModel(m), /removed while the step map still sends/); })()));
+  out.push(row("z29", "think.pause() of a name methodology lacks, or not a literal, is refused; a declared one is not", { unknown: true, variable: true, declared: [] }, { unknown: refusedFor(page("think.pause('cartReview');"), /methodology\.think has no cartReview/), variable: refusedFor(page("think.pause(name);"), /takes the name of a methodology\.think entry as a string literal/), declared: page("think.pause('login');").refusals }));
+  out.push(row("z30", "sleep(), __VU and an open() of another file in a page are refused", { sleep: true, vu: true, open: true }, { sleep: refusedFor(page("sleep(2);"), /a sleep\(\)/), vu: refusedFor(page("const vu = __VU;"), /a read of __VU/), open: refusedFor(page("const t = open('../model.json');"), /open\(\) reads only '\.\.\/graphql\/<Name>\.graphql'/) }));
+  out.push(row("z31", "a base model.json without methodology: harness is not v2", true, (() => { const m = mj(); delete m.methodology; return refusedFor(classify(null, { extra: { [`${LOAD_TESTS}model.json`]: [JSON.stringify(m), JSON.stringify(m)] } }), /harness is not v2/); })()));
+  out.push(row("z32", "notV2Reason: a base without main.ts and methodology names both; a v2 base passes", { v1: true, v2: null }, { v1: /harness is not v2: the base has no main\.ts, model\.json methodology/.test(notV2Reason({ hasMainTs: false, hasOperationBase: true, modelText: '{"groups":{}}' }) || ""), v2: notV2Reason({ hasMainTs: true, hasOperationBase: true, modelText: baseText("model.json") }) }));
+  out.push(row("z33", "the harness's tooling (package.json, tsconfig.json) is refused", true, refusedFor(classify(null, { extra: { [`${LOAD_TESTS}package.json`]: ["{}", '{"x":1}'], [`${LOAD_TESTS}tsconfig.json`]: ["{}", '{"x":1}'] } }), /the harness's tooling/)));
+  // The oracle (D-052): an entry of a checks() is never removed or loosened; a new one is welcome.
+  const OPS = `${LOAD_TESTS}operations/catalog.ts`;
+  const base = { [OPS]: baseText("operations/catalog.ts") };
+  out.push(row("z23", "a loosened checks() entry is refused", true, typeof checkOracle(base, { [OPS]: baseText("operations/catalog.ts").replace("!!d?.product", "true") }) === "string"));
+  out.push(row("z24", "a comment-only change, a new check and a class moved to another file are not", [null, null, null], [
+    checkOracle(base, { [OPS]: baseText("operations/catalog.ts").replace("'has product':", "/* ok */ 'has product':") }),
+    checkOracle(base, { [OPS]: baseText("operations/catalog.ts").replace("'has product': (d: any) => !!d?.product", "'has product': (d: any) => !!d?.product, 'has id': (d: any) => !!d?.product?.id") }),
+    checkOracle(base, { [OPS]: baseText("operations/catalog.ts").split("export class GetProduct")[0], [`${LOAD_TESTS}operations/product.ts`]: `export class GetProduct${baseText("operations/catalog.ts").split("export class GetProduct")[1]}` }),
+  ]));
+  // Rule 5 (D-078/D-079): a variant added, removed or with another form is the owner's, not free script.
+  const VARIANTS = "export class SearchKeyword extends GraphQLOperation<{ query: string }> {\n  readonly form: InputForm = { filled: ['query'] };\n  constructor() { super('SearchProducts', 'Keyword', open('../graphql/SearchProducts.graphql')); }\n  variables(i: { query: string }) { return { query: i.query }; }\n}\n";
+  const varOf = (after) => classify(null, { extra: { [`${LOAD_TESTS}operations/search.ts`]: [VARIANTS, after] } }).changes.filter((c) => c.zone === "variants").map((c) => [c.critical, /form \{filled:\['query'\]\} → \{filled:\['first'\]\}|added|removed/.exec(c.detail)?.[0] || c.detail]);
+  out.push(row("z34", "a variant's form changed, a variant added or removed: critical comparability; a body change elsewhere is script", [[["comparability", "form {filled:['query']} → {filled:['first']}"]], [["comparability", "added"]], [["comparability", "removed"]], []], [
+    varOf(VARIANTS.replace("filled: ['query']", "filled: ['first']")),
+    varOf(`${VARIANTS}export class SearchBlock extends GraphQLOperation<void> {\n  readonly form: InputForm = { empty: ['query'] };\n  constructor() { super('SearchProducts', 'Block', open('../graphql/SearchProducts.graphql')); }\n  variables() { return {}; }\n}\n`),
+    varOf(VARIANTS.replace("'Keyword'", "")),
+    varOf(VARIANTS.replace("return { query: i.query };", "return { query: i.query, first: 16 };")),
+  ]));
+  return out;
+}

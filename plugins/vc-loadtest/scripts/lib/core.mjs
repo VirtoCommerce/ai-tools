@@ -65,12 +65,18 @@ export function readSettings(root = outputRoot()) {
   return lt;
 }
 
-/** The harness's own model helpers (canonical form, profile resolution) — one implementation, k6's. */
+/** The harness's own model helpers (canonical form, modelVersionInput, profile resolution) — one implementation, k6's. */
 export async function harnessModelLib(root = outputRoot()) {
   const lib = harness.modelLib(root);
   if (!existsSync(lib)) throw new Stop(`${lib} is missing — this folder is not a harness clone with the vc-loadtest contract (model.json + lib/model.js); run /loadtest-init`, 2);
   return import(pathToFileURL(lib).href);
 }
+
+/**
+ * What modelVersion hashes, by the harness's own lib/model.js: `modelVersionInput(model)` (harness v2, D-069: groups,
+ * methodology and data together); a lib/model.js without it is the old harness, which hashed the groups alone.
+ */
+export const versionInput = (lib, model) => (typeof lib.modelVersionInput === "function" ? lib.modelVersionInput(model) : model.groups);
 
 /** model.json, validated by the harness's own rules, plus its two version hashes. */
 export async function loadModel(root = outputRoot(), file = harness.model(root)) {
@@ -83,10 +89,20 @@ export async function loadModel(root = outputRoot(), file = harness.model(root))
   return {
     model,
     lib,
-    modelVersion: short(model.groups),
+    modelVersion: short(versionInput(lib, model)),
     profileVersion: (name) => short(model.profiles[lib.resolveProfileName(model, name)]),
     resolveProfile: (name) => lib.resolveProfileName(model, name),
   };
+}
+
+/**
+ * The two version hashes of ANY model object, by the harness's own canonical form — what classifyBranchDiff needs to
+ * say whether a branch opens a new history line: model → { modelVersion, profiles: { name: profileVersion } }.
+ */
+export async function harnessVersions(root = outputRoot()) {
+  const lib = await harnessModelLib(root);
+  const short = (v) => createHash("sha256").update(lib.canonical(v), "utf8").digest("hex").slice(0, 8);
+  return (model) => ({ modelVersion: short(versionInput(lib, model)), profiles: Object.fromEntries(Object.entries(model.profiles || {}).map(([k, v]) => [k, short(v)])) });
 }
 
 // ── chain state (.vc-loadtest/state.json: a repeated /loadtest continues from the first unfinished step) ──

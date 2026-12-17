@@ -1,5 +1,5 @@
-// scripts/reference/script.mjs — /loadtest-script, offline: the script side read from the harness's FILES, the
-// comparison with a browser walk, the smoke judge and the before/after page.
+// scripts/reference/script.mjs — /loadtest-script, offline: the script side read from harness v2's FILES, the
+// comparison with a browser walk, the dry-run of TypeScript, the smoke judge and the before/after page.
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,10 +7,14 @@ import { compareScriptToWalk } from "../script-check/diff.mjs";
 import { readHarFile } from "../script-check/har.mjs";
 import { renderReport } from "../script-check/report-html.mjs";
 import { scriptCalls } from "../script-check/script-files.mjs";
-import { judgeSmoke } from "../script-check/smoke.mjs";
-import { detectWalk, findingLimits } from "../script-check/triage.mjs";
+import { judgeSmoke, journeyOutcomes, runSmoke, tokensRefused } from "../script-check/smoke.mjs";
+import { judgeGroup, runDryRun } from "../script-check/dry-run.mjs";
+import { checkRequests, filledPaths, filterTerms, formOverlaps, matchVariants, proposeVariant, readForms } from "../script-check/forms.mjs";
+import { diffGroup, shapeDiff } from "../script-check/diff.mjs";
+import { prBody } from "../script-check/pr.mjs";
+import { detectWalk, findingLimits, triage } from "../script-check/triage.mjs";
 import { performedSteps } from "../script-check/cycle.mjs";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const FX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference", "script-check");
@@ -18,12 +22,21 @@ const LT = join(FX, "harness", "K6_Platform", "load-tests");
 const row = (id, title, expected, actual) => ({ id, title, expected, actual, pass: JSON.stringify(expected) === JSON.stringify(actual) });
 const read = (f) => readFileSync(join(FX, f), "utf8");
 
-export function cases() {
+/** A throw-away harness folder with a state file (and a profile): runSmoke reads and writes only there. */
+function smokeRoot(script) {
+  const root = mkdtempSync(join(tmpdir(), "vc-loadtest-ref-smoke-"));
+  mkdirSync(join(root, ".vc-loadtest"), { recursive: true });
+  writeFileSync(join(root, ".vc-loadtest", "state.json"), JSON.stringify({ schemaVersion: 1, runs: {}, script }));
+  writeFileSync(join(root, "project-profile.json"), JSON.stringify({ loadtest: { repo: { name: "VirtoCommerce/vc-loadtests", host: "github" } } }));
+  return root;
+}
+
+export async function cases() {
   const out = [];
   const model = JSON.parse(readFileSync(join(LT, "model.json"), "utf8"));
   const script = scriptCalls(model, LT);
-  out.push(row("s1", "the script side comes from model.json requestMap + graphql/ + requests/ (Token, plain HTTP, left out)", ["GetMe", "GetMe", "GetProduct"], script.groups.Group1.map((c) => c.op)));
-  out.push(row("s2", "variables come from getVars() as a shape", { id: "null", storeId: "null" }, script.groups.Group1[2].variables));
+  out.push(row("s1", "the script side comes from model.json requestMap + graphql/ + operations/ (Token, Logout — the core's REST calls — left out)", { ops: ["GetMe", "GetMe", "GetProduct"], notes: [] }, { ops: script.groups.Group1.map((c) => c.op), notes: script.notes }));
+  out.push(row("s2", "variables come from the object an operation's variables() returns, as a shape", { id: "null", storeId: "null" }, script.groups.Group1[2].variables));
   const walk = readHarFile(join(FX, "walk", "Group1.har.json"));
   const cmp = compareScriptToWalk({ walk: { Group1: walk.requests }, script: script.groups, scriptDocs: script.docs, outside: walk.outside });
   const kind = (op) => cmp.differences.filter((d) => d.op === op).map((d) => [d.kind, d.fixability]);
@@ -66,5 +79,106 @@ export function cases() {
   const s8 = (calls) => detectWalk({ group: "G", walk: 1, steps: [{ step: "keyword search" }, { step: "search results page" }], calls, noise: {}, console: [] }, { model: m2, limits: findingLimits(m2), firstPartyHosts: ["s.invalid"] }).filter((f) => f.detector === "S8").length;
   out.push(row("s16", "S8: the results were loaded by the previous step's action ⇒ no stop", 0, s8([call(0, "GetSearchResults"), call(0, "SearchProducts")])));
   out.push(row("s17", "S8 control: a step whose calls never came at all ⇒ S8", 1, s8([call(0, "GetSearchResults")])));
+  // 0.4.4: the smoke reused a run of another sha; a wrong CI secret burned attempts; no check before CI.
+  const HEAD = "c".repeat(40);
+  const OLD = "0".repeat(40);
+  const base = { sprint: "26-25", branch: "loadtest/sprint-26-25", sha: HEAD, phase: "smoking", dryRun: { sha: HEAD, pass: true, dirty: false } };
+  let root = smokeRoot({ ...base, attempts: [{ n: 1, runId: "lt-old", sha: OLD, status: "running" }] });
+  const launched = [];
+  const stale = await runSmoke({ root, once: true, model, headOf: () => HEAD, launchSmoke: async () => { launched.push(HEAD); return { status: "dispatched", runId: "lt-new", sha: HEAD }; }, poll: () => ({ status: "running" }) });
+  const after = JSON.parse(readFileSync(join(root, ".vc-loadtest", "state.json"), "utf8")).script.attempts;
+  rmSync(root, { recursive: true, force: true });
+  out.push(row("s18", "a running attempt at another sha is discarded, never reused; the new one runs at the head", { old: "discarded", launched: 1, running: HEAD, n: 1 }, { old: after.find((x) => x.runId === "lt-old").status, launched: launched.length, running: stale.status === "running" ? after.find((x) => x.runId === "lt-new").sha : stale.status, n: after.find((x) => x.runId === "lt-new").n }));
+  root = smokeRoot({ ...base, dryRun: { sha: OLD, pass: true, dirty: false }, attempts: [] });
+  const gate = await runSmoke({ root, once: true, model, headOf: () => HEAD, launchSmoke: async () => { throw new Error("must not dispatch"); } });
+  rmSync(root, { recursive: true, force: true });
+  out.push(row("s19", "smoke refuses until dry-run passed at the head", { status: "refused", dryRun: true }, { status: gate.status, dryRun: /dry-run has not passed/.test((gate.reasons || [])[0] || "") }));
+  const tokenLog = ['LOADTEST_ERROR {"kind":"http","op":"Token","group":"Group1","status":400,"body":"{\\"error\\":\\"invalid_grant\\"}"}', 'LOADTEST_ERROR {"kind":"http","op":"Token","group":"Group3","status":400,"body":"{\\"error\\":\\"invalid_grant\\"}"}'].join("\n");
+  out.push(row("s20", "every Token failed with invalid_grant ⇒ the CI's password is refused (one Token 500 ⇒ not)", [true, false], [tokensRefused({ summary, log: tokenLog }), tokensRefused({ summary, log: `${tokenLog}\nLOADTEST_ERROR {"kind":"http","op":"Token","status":500,"body":"boom"}` })]));
+  root = smokeRoot({ ...base, attempts: [{ n: 1, runId: "lt-sec", sha: HEAD, status: "running" }] });
+  const runDir = join(root, "test-results", "lt-sec");
+  mkdirSync(runDir, { recursive: true });
+  writeFileSync(join(runDir, "run.json"), JSON.stringify({ ...run, k6: { exitCode: 99 } }));
+  writeFileSync(join(runDir, "summary.json"), JSON.stringify(summary));
+  writeFileSync(join(runDir, "log.txt"), tokenLog);
+  const whoami = '{"check":{"n":2,"id":"pool","ok":true}}\n{"status":"ok","host":"stand.invalid","checks":[{"n":1,"id":"admin","ok":true},{"n":2,"id":"pool","ok":true,"detail":"pool signed in"}]}';
+  const sec = await runSmoke({ root, once: true, model, headOf: () => HEAD, poll: () => ({ status: "completed" }), register: async () => ({ dir: runDir }), whoami: () => ({ code: 0, stdout: whoami }) });
+  const st = JSON.parse(readFileSync(join(root, ".vc-loadtest", "state.json"), "utf8")).script;
+  rmSync(root, { recursive: true, force: true });
+  out.push(row("s21", "all Token invalid_grant + the pool signs in locally ⇒ blocked-secret, the attempt not counted, the command for the operator", { status: "blocked-secret", counted: false, failed: 0, operator: "gh secret set LOADTEST_ACCOUNT_PASSWORD -R VirtoCommerce/vc-loadtests" }, { status: sec.status, counted: sec.counted, failed: st.attempts.filter((x) => x.status === "failed").length, operator: sec.operator }));
+  // dry-run on the fixture harness (fixtures/reference/dry-run/).
+  const DR = resolve(FX, "..", "dry-run");
+  const har = JSON.parse(readFileSync(join(DR, "walk.har.json"), "utf8"));
+  const dr = runDryRun({ loadTests: join(DR, "harness", "K6_Platform", "load-tests"), hars: [har] });
+  const g = (n) => dr.groups.find((x) => x.group === n);
+  out.push(row("s22", "dry-run: TypeScript transpiled, a clean group passes — every check green, journey completed, cart target one line, no password needed", { ok: true, failed: 0, journeys: { completed: 1, skipped: 0, failed: 0 } }, { ok: g("Group1").ok, failed: g("Group1").checks.failed, journeys: (({ completed, skipped, failed }) => ({ completed, skipped, failed }))(g("Group1").journeys) }));
+  out.push(row("s23", "dry-run: a think name methodology lacks fails the journey (journey_outcome failed + console.error)", { ok: false, failed: 1, named: true }, { ok: g("Group2").ok, failed: g("Group2").journeys.failed, named: g("Group2").problems.some((p) => /console\.error: .*think time "cartReview"/.test(p)) }));
+  out.push(row("s24", "dry-run: more than 500 requests in one iteration fails it (a loop), recorded before the throw", true, !g("Group3").ok && g("Group3").problems.some((p) => /more than 500 requests/.test(p))));
+  out.push(row("s27", "dry-run: the actual step map — an operation outside every step and in an undeclared step, a step that sent none of its own; an unreached step is only listed", { outside: true, undeclared: true, none: true, notEntered: ["cart"] }, { outside: g("Group4").problems.includes("sent outside every step(): GetMe"), undeclared: g("Group4").problems.some((p) => /step "home" sent GetMe, which model\.json requestMap does not declare there/.test(p)), none: g("Group4").problems.some((p) => /step "home" was entered and sent none/.test(p)), notEntered: g("Group4").steps.notEntered }));
+  out.push(row("s28", "the smoke's journey outcomes are read (summary sub-metrics, console lines); a failed journey fails the smoke (harness v2 catches script exceptions)", { pass: false, byGroup: { Group1: { failed: 1 } }, failures: [{ group: "Group1", message: "boom" }] }, (() => {
+    const sum = { ...summary, metrics: { ...summary.metrics, "journey_outcome{scenario:Group1,result:failed}": { values: { count: 1 } } } };
+    const v = judgeSmoke({ run, summary: sum, log: `${read("smoke-pass.log")}\ntime="t" level=error msg="Group1: journey failed: boom" source=console`, model, changedOps: ["GetProduct"] });
+    return { pass: v.pass, byGroup: v.journeys.byGroup, failures: journeyOutcomes({ summary: sum, log: 'msg="Group1: journey failed: boom"' }).failures };
+  })()));
+  // The variant forms (harness Rule 5, D-078): declared in the operation classes, matched on both sides.
+  const forms = readForms(join(FX, "forms", "load-tests"));
+  out.push(row("s29", "forms: only operations with a variant are read; an input form from its literal, a document variant from its file; two forms one request can satisfy are a declaration error", { ops: ["Cat", "Search"], family: { filled: ["sort", "filter.ids[]"], empty: ["query"] }, tree: null, docs: true, errors: ["the forms of Search_Block and Search_Family overlap: one request can satisfy both — add a path one needs filled and the other needs empty (Rule 5)"] }, { ops: Object.keys(forms.byOp).sort(), family: forms.byOp.Search.find((v) => v.name === "Search_Family").form, tree: forms.byOp.Cat.find((v) => v.name === "Cat_Tree").form, docs: Object.values(forms.byOp).flat().every((v) => typeof v.document === "string"), errors: forms.errors }));
+  const searchDoc = read("forms/load-tests/graphql/Search.graphql");
+  const req = (variables, extra = {}) => ({ group: "G", walk: 1, step: "home", operationName: "Search", query: searchDoc, filled: filledPaths(variables), id: "G.walk1#1", ...extra });
+  const harForms = checkRequests(forms.byOp, [
+    req({ query: "printer", first: 16, sort: "" }),
+    req({ query: null, first: null, after: "0" }),
+    req({ query: "", first: 16 }),
+    req({ query: "", first: null, sort: "name:asc", filter: { ids: ["p1"] } }),
+    { group: "G", walk: 1, step: "category", operationName: "Cat", query: 'query Cat { category(id: "c-1") { id name } }', filled: [], id: "G.walk1#9" },
+  ]);
+  out.push(row("s30", "forms, HAR side: a form per variant; an inlined value is not a new document; a form nobody declares and one two variants share are reported, a variant no call took is listed", { matched: { Search_Phrase: 1, Search_Block: 1, Cat_Info: 1 }, unmatched: [["Search", "first"]], ambiguous: [["Search", ["Search_Block", "Search_Family"]]], unseen: ["Search_Family", "Cat_Tree"] }, { matched: harForms.matched, unmatched: harForms.unmatched.map((u) => [u.operationName, u.filled]), ambiguous: harForms.ambiguous.map((u) => [u.operationName, u.variants]), unseen: harForms.unseen }));
+  const tri = triage({ model: { groups: { G: { steps: ["home"] } } }, walks: {}, diffs: {}, forms: { ...harForms, errors: ["X (x.ts): the form is not an object literal"] }, firstPartyHosts: [] });
+  out.push(row("s31", "forms in the triage: F1 (no declared form) and F2 (two variants, an unreadable form) are findings that stop nothing", { F1: 1, F2: 2, stops: false }, { F1: tri.entries.filter((e) => e.detector === "F1").length, F2: tri.entries.filter((e) => e.detector === "F2").length, stops: tri.stops }));
+  const judged = judgeGroup({ group: "G", requests: 2, outcomes: [{ result: "completed" }], forms: [
+    { name: "Search_Phrase", operationName: "Search", query: searchDoc, filled: ["first", "query"] },
+    { name: "Search_Block", operationName: "Search", query: searchDoc, filled: ["first"] },
+    { name: "Search_Family", operationName: "Search", query: searchDoc, filled: ["filter", "filter.ids", "filter.ids[]", "sort"] },
+  ] }, {}, forms.byOp);
+  out.push(row("s32", "forms in the dry-run: a variant whose variables() does not send its own form fails; one that also matches another variant fails", { ok: false, block: true, overlap: true, phrase: false }, { ok: judged.ok, block: judged.problems.some((p) => /^Search_Block is sent with first, which no variant declares/.test(p)), overlap: judged.problems.some((p) => /^Search_Family's request .* matches Search_Block too/.test(p)), phrase: judged.problems.some((p) => p.startsWith("Search_Phrase")) }));
+  // The comparison by variant (Rule 5): each walk call meets the script's calls of its own variant, whatever the order.
+  const walkCall = (seq, variables, extra = {}) => { const r = { seq, operationName: "Search", query: searchDoc, variables: {}, filled: filledPaths(variables), headers: {}, ...extra }; const h = matchVariants(forms.byOp[r.operationName], r); return { ...r, variant: h.length === 1 ? h[0] : null }; };
+  const scriptCall = (op, variables, operationName = "Search") => ({ op, operationName, step: "home", variables, headers: {} });
+  const byVariant = diffGroup("G", [walkCall(1, { query: null, first: null }, { variables: { query: "null", first: "null" } }), walkCall(2, { query: "printer", first: 16 }, { variables: { query: "string", first: "number" } })],
+    [scriptCall("Search_Phrase", { query: "null", first: "null" }), scriptCall("Search_Block", { query: "null", first: "null" }), scriptCall("Search_Family", { sort: "null", filter: "null", first: "null" })], {}, forms.byOp);
+  out.push(row("s33", "comparison by variant: the walk's Block-then-Phrase meets the script's Phrase-then-Block with no variable difference; a variant the walk did not reach is a note, not a removed call", { kinds: [["variant-not-sent", "Search_Family", "note"], ["order", null, "note"]] }, { kinds: byVariant.map((d) => [d.kind, d.op || null, d.fixability]) }));
+  const catDoc = read("forms/load-tests/graphql/Cat.graphql");
+  const inlinedSame = diffGroup("G", [{ seq: 1, operationName: "Cat", query: 'query Cat { category(id: "c-1") { id name } }', variables: {}, filled: [], headers: {}, variant: "Cat_Info" }], [scriptCall("Cat_Info", { id: "null" }, "Cat")], {}, forms.byOp);
+  const inlinedMore = diffGroup("G", [{ seq: 1, operationName: "Cat", query: 'query Cat { category(id: "c-1") { id name slug } }', variables: {}, filled: [], headers: {}, variant: "Cat_Info" }], [scriptCall("Cat_Info", { id: "null" }, "Cat")], {}, forms.byOp);
+  out.push(row("s34", "a value the page inlines where the script sends a variable is no difference; a changed selection that also inlines one is wiring (the id is never hard-coded into graphql/)", { same: [], more: [["selection-set-changed", "wiring"]], doc: true }, { same: inlinedSame.map((d) => d.kind), more: inlinedMore.map((d) => [d.kind, d.fixability]), doc: catDoc.includes("$id") }));
+  out.push(row("s35", "a spread in variables() hides its keys: the walk's keys it may hold are not 'added', the spread is not 'removed'", { added: [], removed: [] }, (({ added, removed }) => ({ added, removed }))(shapeDiff({ command: { shipment: {}, "...": "null" } }, { command: { shipment: {}, storeId: "string", userId: "string" } }))));
+  out.push(row("s36", "F1's proposal: the form that sets the call apart from every declared variant, the suffix rule by the operation's type", { form: { filled: ["first"], empty: ["query", "sort"] }, kind: "input", type: "query", excludesAll: true }, (() => {
+    const call = { query: searchDoc, filled: filledPaths({ query: "", first: 16 }) };
+    const pr = proposeVariant("Search", forms.byOp.Search, call);
+    return { form: pr.form, kind: pr.kind, type: pr.type, excludesAll: matchVariants([...forms.byOp.Search, { name: "Search_New", document: forms.byOp.Search[0].document, form: pr.form }], call).join() === "Search_New" };
+  })()));
+  out.push(row("s37", "a filter expression's term names are its shape (filter:<term>), a phrase or an address line has none", { filter: ["category.subtree", "price.USD", "productfamilyid"], phrase: [], address: [], paths: ["filter", "filter:category.subtree", "filter:productfamilyid"] }, { filter: filterTerms("category.subtree:c1/c2 price.USD:(0 TO) productfamilyid:p7"), phrase: filterTerms("laser printer"), address: filterTerms("Suite: 4"), paths: filledPaths({ filter: "category.subtree:c1 productfamilyid:p7" }) }));
+  out.push(row("s38", "an operation with no variants: a new field with a literal argument is a mechanical document change, not an inlined value", { kinds: [["selection-set-changed", "mechanical"]] }, { kinds: diffGroup("G", [{ seq: 1, operationName: "GetMe", query: "query GetMe($id: String!) { me(id: $id) { id images(first: 5) { url } } }", variables: { id: "string" }, filled: ["id"], headers: {} }], [{ op: "GetMe", operationName: "GetMe", step: "home", variables: { id: "string" }, headers: {} }], { GetMe: "query GetMe($id: String!) { me(id: $id) { id } }" }, forms.byOp).map((d) => [d.kind, d.fixability]) }));
+  out.push(row("s39", "document variants: a field the page added to one variant's document keeps the call on that variant (a document change against its file); a document with other root fields is a variant of its own", { info: ["Cat_Info"], kinds: [["selection-set-changed", "mechanical", "Cat.graphql"]], other: [], proposal: "document" }, (() => {
+    const q = "query Cat($id: String!) { category(id: $id) { id name slug } }";
+    const info = matchVariants(forms.byOp.Cat, { query: q, filled: ["id"] });
+    const d = diffGroup("G", [{ seq: 1, operationName: "Cat", query: q, variables: { id: "string" }, filled: ["id"], headers: {}, variant: info[0] }], [scriptCall("Cat_Info", { id: "string" }, "Cat")], {}, forms.byOp);
+    const otherQ = "query Cat { breadcrumbs { id } }";
+    return { info, kinds: d.map((x) => [x.kind, x.fixability, x.fix && x.fix.file]), other: matchVariants(forms.byOp.Cat, { query: otherQ, filled: [] }), proposal: proposeVariant("Cat", forms.byOp.Cat, { query: otherQ, filled: [] }).kind };
+  })()));
+  out.push(row("s40", "a quote inside a filter value (O'Neil) is part of the value, not the start of a quoted token", { terms: ["brand", "category.subtree"], quoted: ["brand", "category.subtree"] }, { terms: filterTerms("brand:O'Neil category.subtree:c1"), quoted: filterTerms('brand:"Acme Inc" category.subtree:c1') }));
+  out.push(row("s41", "forms checked from the declarations: a variant with no form beside a sibling on its document is an error; a filled path inside a path the sibling needs empty excludes it", { bare: true, nested: [] }, (() => {
+    const doc = "query S($q: String) { s(q: $q) { id } }";
+    const bare = formOverlaps([{ name: "S", document: doc, form: null }, { name: "S_X", document: doc, form: { filled: ["q"], empty: [] } }]);
+    const nested = formOverlaps([{ name: "P_Init", document: doc, form: { filled: [], empty: ["command.payment"] } }, { name: "P_Update", document: doc, form: { filled: ["command.payment.code"], empty: [] } }]);
+    return { bare: bare.length === 1 && /^S shares its document with S_X and declares no form/.test(bare[0]), nested };
+  })()));
+  // The colour page and the PR description: the critical changes first, nothing from outside.
+  const classes = { changes: [{ zone: "model", path: "model.json#modelVersion", kind: "changed", class: "critical", critical: "comparability", detail: "modelVersion 447ef39c → bde47e47: new history line" }, { zone: "thresholds", path: "model.json#thresholds.sprint-closed.operations.InitializeApplication", kind: "changed", class: "critical", critical: "thresholds", detail: "GetStore → InitializeApplication" }, { zone: "pauses", path: "model.json#methodology.think.cartReview", kind: "added", class: "critical", critical: "load", detail: "cartReview" }, { zone: "script", path: "operations/store.ts", kind: "changed", class: "script", critical: null, detail: "changed" }], versions: { before: { modelVersion: "447ef39c", profiles: {} }, after: { modelVersion: "bde47e47", profiles: {} }, newHistoryLine: true }, thresholds: [{ profile: "sprint-closed", op: "InitializeApplication", from: "GetStore", before: { p95Ms: 289 }, after: { p95Ms: 289 }, action: "renamed — carried over, re-derive" }], delays: [{ name: "cartReview", min: 3, max: 6, status: "new", note: "", estimate: true }], newOps: ["GetPageContext"], steps: {} };
+  const page = renderReport({ decisions: { sprint: "26-25", branch: "loadtest/sprint-26-25", outcome: "following", entries: [], smokes: { attempts: [] } }, classes, diff: "diff --git a/K6_Platform/load-tests/model.json b/K6_Platform/load-tests/model.json\n+      \"cartReview\": [3, 6],\n" });
+  const at = (x) => page.indexOf(x);
+  out.push(row("s25", "the page: CRITICAL labels, the critical block right after the verdict, the diff file marked, nothing external", { labels: true, firstAfterVerdict: true, fileMarked: true, external: false, newLine: true }, { labels: page.includes("CRITICAL: thresholds") && page.includes("CRITICAL: load"), firstAfterVerdict: at('class="verdict"') < at('class="crit"') && at('class="crit"') < at('class="cards"'), fileMarked: /<details class="critfile">/.test(page), external: /<script|<link|src=|url\(/i.test(page), newLine: page.includes("447ef39c") && page.includes("new history line: no comparison with the previous baseline until a new baseline is pinned") }));
+  const body = prBody({ decisions: { entries: [], smokes: { passedSha: HEAD } }, classes, sprint: "26-25", repoUrl: "https://github.com/o/r" });
+  out.push(row("s26", "the PR description: smoke and passedSha, the page link, Critical before the rest", { smoke: true, link: true, order: true }, { smoke: body.includes(`\`${HEAD.slice(0, 12)}\``), link: body.includes("reports/26-25/script-update.html"), order: body.indexOf("## Critical — owner approval needed") > 0 && body.indexOf("## Critical") < body.indexOf("## Other changes") }));
   return out;
 }

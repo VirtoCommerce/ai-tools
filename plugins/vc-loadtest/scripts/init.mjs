@@ -574,7 +574,7 @@ async function main() {
   const decl = join(w.vcInit, "skills", "project-init", "write-secrets-decl.mjs");
   if (!existsSync(join(w.vcInit, "skills", "project-init", "profile-minimal.mjs")) || !existsSync(decl) || !readFileSync(decl, "utf8").includes("--loadtest") || !readFileSync(decl, "utf8").includes("LOADTEST_LANE")) throw new Stop(TOO_OLD, 2);
 
-  // 0. The plugins' npm dependencies (vc-loadtest needs graphql for the script update): vc-init's install-deps
+  // 0. The plugins' npm dependencies (vc-loadtest needs graphql and typescript for the script update): vc-init's install-deps
   // installs the missing ones for every installed plugin of the marketplace; Claude Code installs none itself.
   const deps = spawnSync(process.execPath, [join(w.vcInit, "skills", "project-init", "install-deps.mjs")], { cwd: root, encoding: "utf8", timeout: 600_000 });
   if (deps.status !== 0) throw new Stop(`installing the plugins' npm dependencies failed: ${(deps.stderr || deps.stdout || "").trim().split("\n").pop()} — check the network and npm, then /loadtest-init again`, 2);

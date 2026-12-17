@@ -1,0 +1,1 @@
+query Search($query: String, $first: Int, $sort: String, $filter: String) { products(query: $query, first: $first, sort: $sort, filter: $filter) { items { id } } }

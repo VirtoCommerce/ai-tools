@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // scripts/script-check.mjs — the /loadtest-script CLI: bring the k6 script in step with the live storefront
-// (D-046, D-051…D-053). Run from the harness clone. Every verb prints one JSON report; a Stop becomes
+// (D-046, D-052, D-053, D-063 — what the branch may change: knowledge/harness-rules.md). Run from the harness clone. Every verb prints one JSON report; a Stop becomes
 // { status: "stopped" } and its exit code.
 //
 //   begin --sprint NN-NN                         make or continue loadtest/sprint-<NN-NN> (on origin) and open a check
@@ -11,17 +11,21 @@
 //   triage                                       the walks vs the script's files → triage.json, compare.json,
 //                                                reports/<NN-NN>/decisions.json
 //   schema                                       the script's documents vs the stand's introspection (diagnostic)
-//   fix [--commit-only] [--message <m>]          followed changes → the sprint branch, journaled, diff-checked, pushed
+//   fix [--commit-only] [--message <m>]          followed changes → the sprint branch, journaled, classified, pushed
+//   dry-run                                      every group once in Node on this sprint's HAR — before every smoke
 //   smoke [--once]                               the short CI smoke of the branch (≤ 3): passed | smoking | blocked-*
-//   report                                       the before/after HTML page → reports/<NN-NN>/script-update.html
-import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
+//   report                                       the colour before/after page → reports/<NN-NN>/script-update.html
+//   pr                                           the sprint's ONE pull request into the default branch (open or update)
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { baseBranch, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readSettings, readState, Stop, updateState, vcRun } from "./lib/core.mjs";
-import { sprintDir, readDecisions } from "./lib/decisions.mjs";
-import { allowedPaths } from "./lib/branch-rules.mjs";
+import { sprintDir, readDecisions, writeDecisions } from "./lib/decisions.mjs";
+import { changePaths } from "./lib/branch-rules.mjs";
+import { runDryRun } from "./script-check/dry-run.mjs";
+import { openOrUpdatePr, prBody } from "./script-check/pr.mjs";
 import { markStep, runTriage } from "./script-check/cycle.mjs";
-import { beginSprint, defaultFixDeps, runFix } from "./script-check/fix.mjs";
+import { beginSprint, classifyAt, defaultFixDeps, runFix } from "./script-check/fix.mjs";
 import { renderReport } from "./script-check/report-html.mjs";
 import { fetchIntrospection, validateDocuments } from "./script-check/schema.mjs";
 import { readScriptDocuments } from "./script-check/script-files.mjs";
@@ -124,6 +128,8 @@ async function triageVerb(root) {
     stopping: d.entries.filter((e) => e.bin === "finding" && e.stopsJourney).map((e) => `${e.id} ${e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}: ${e.message}`),
     follow: d.entries.filter((e) => e.bin === "follow").map((e) => `${e.id} ${e.kind || e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}`),
     findings: d.entries.filter((e) => e.bin === "finding" && !e.stopsJourney).map((e) => `${e.id} ${e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}`),
+    // F1 seen in two walks: a new variant to name (Rule 5) and wire on the branch — commands/loadtest-script.md §3a.
+    newVariants: d.entries.filter((e) => e.detector === "F1" && e.proposal).map((e) => ({ id: e.id, group: e.group, step: e.step, operationName: e.op, walks: e.evidence.walks, wire: e.evidence.walks.length >= 2, ...e.proposal })),
     next: r.triage.stops ? "no run: a finding stops a user action the run needs — write the report (report) and stop" : "fix, then smoke",
   };
 }
@@ -138,7 +144,7 @@ async function schemaVerb(root) {
   return { status: result.skipped ? "skipped" : result.valid ? "valid" : "invalid", out, note: result.note || null, invalid: (result.documents || []).filter((d) => !d.valid) };
 }
 
-function fixVerb(root, flags) {
+async function fixVerb(root, flags) {
   const s = check(root);
   const compare = flags.commitOnly ? null : readJson(join(harness.runs(root), s.checkId, "compare.json"));
   if (!flags.commitOnly && !compare) throw new Stop("no compare.json — run triage first", 2);
@@ -151,18 +157,58 @@ async function reportVerb(root) {
   const d = readDecisions(loadTests, s.sprint);
   if (!d) throw new Stop(`no reports/${s.sprint}/decisions.json — run triage first`, 2);
   const settings = readSettings(root);
-  const base = baseBranch(settings.repo.name, root);
+  const deps = defaultFixDeps(root);
+  const base = deps.base();
   const f = vcRun(["git-gh", "fetch", "origin", base], { cwd: root });
   let diff = "";
+  let classes = null;
   if (f.code === 0) {
     const mb = spawnSync("git", ["merge-base", "FETCH_HEAD", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
-    const script = allowedPaths(null); // the script's three folders; the report folder itself is not "the change"
-    diff = spawnSync("git", ["diff", mb, "HEAD", "--", ...script], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).stdout || "";
+    // Every zone but the report folder itself, which is not "the change" (knowledge/harness-rules.md).
+    diff = spawnSync("git", ["diff", mb, "HEAD", "--", ...changePaths()], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).stdout || "";
+    classes = (await classifyAt(deps, mb, "HEAD", s.sprint)).result;
   }
-  const html = renderReport({ decisions: d, diff, base, repoUrl: settings.repo.url ? settings.repo.url.replace(/\.git$/, "") : null });
+  const html = renderReport({ decisions: d, diff, classes: classes || d.branchDiff || null, base, repoUrl: settings.repo.url ? settings.repo.url.replace(/\.git$/, "") : null });
   const out = join(sprintDir(loadTests, s.sprint), "script-update.html");
   writeFileSync(out, html);
-  return { status: "ok", out, outcome: d.outcome, note: f.code === 0 ? null : "the base branch could not be fetched — the page has no before/after diff", next: "commit it with fix --commit-only --message \"report\" so the branch's PR carries it" };
+  return { status: "ok", out, outcome: d.outcome, note: f.code === 0 ? null : "the base branch could not be fetched — the page has no before/after diff and takes the classes from the journal", next: "commit it with fix --commit-only --message \"report\", then pr" };
+}
+
+async function dryRunVerb(root) {
+  const s = check(root);
+  const dir = harDir(root, s);
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.har$/i.test(f)) : [];
+  if (!files.length) throw new Stop(`no HAR in ${dir} — the dry-run answers from this check's walks: walk first`, 2);
+  const git = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  const sha = git(["rev-parse", "HEAD"]).stdout.trim();
+  // Uncommitted changes in the zones: the dry-run would not judge the sha smoke runs at (the report folder aside).
+  const dirty = Boolean(git(["status", "--porcelain", "--", ...changePaths()]).stdout.trim());
+  const r = runDryRun({ loadTests: harness.loadTests(root), hars: files.map((f) => JSON.parse(readFileSync(join(dir, f), "utf8"))) });
+  const record = { sha, dirty, pass: r.pass, at: new Date().toISOString(), groups: r.groups.map((g) => ({ group: g.group, ok: g.ok, requests: g.requests, problems: g.problems, journeys: g.journeys, steps: g.steps })) };
+  updateState((st) => { st.script.dryRun = record; }, root);
+  const d = readDecisions(harness.loadTests(root), s.sprint);
+  if (d) { d.dryRun = record; writeDecisions(harness.loadTests(root), s.sprint, d); }
+  return { status: r.pass && !dirty ? "passed" : "failed", sha, dirty, hars: files.length, groups: r.groups, next: r.pass && !dirty ? "smoke" : dirty ? "commit the change (fix --commit-only), then dry-run again" : "fix what the groups report in graphql/, operations/, pages/ (or the step map, a new pause in methodology.think — harness-rules.md), fix --commit-only, then dry-run again" };
+}
+
+async function prVerb(root) {
+  const s = check(root);
+  const loadTests = harness.loadTests(root);
+  const d = readDecisions(loadTests, s.sprint);
+  if (!d) throw new Stop(`no reports/${s.sprint}/decisions.json — run triage first`, 2);
+  const settings = readSettings(root);
+  const deps = defaultFixDeps(root);
+  const base = deps.base();
+  let classes = d.branchDiff || null;
+  const f = vcRun(["git-gh", "fetch", "origin", base], { cwd: root });
+  if (f.code === 0) {
+    const mb = spawnSync("git", ["merge-base", "FETCH_HEAD", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+    classes = (await classifyAt(deps, mb, "HEAD", s.sprint)).result;
+  }
+  const body = prBody({ decisions: d, classes, sprint: s.sprint, repoUrl: settings.repo.url ? settings.repo.url.replace(/\.git$/, "") : null, phase: s.phase });
+  const r = openOrUpdatePr({ root, repo: settings.repo.name, base, sprint: s.sprint, body, run: (args) => vcRun(args, { cwd: root }) });
+  updateState((st) => { st.script.pr = { number: r.number, url: r.url, at: new Date().toISOString() }; }, root);
+  return { ...r, critical: (classes?.changes || []).filter((c) => c.class === "critical").length, next: "the harness's owner reviews and merges it; the plugin never merges" };
 }
 
 cli(async () => {
@@ -182,14 +228,19 @@ cli(async () => {
       return emit(r, r.status === "blocked-product" ? 1 : 0);
     }
     case "schema": return emit(await schemaVerb(root));
-    case "fix": return emit(fixVerb(root, flags));
+    case "fix": return emit(await fixVerb(root, flags));
     case "smoke": {
       const { model } = await loadModel(root);
       const r = await runSmoke({ root, once: !!flags.once, model });
-      return emit(r, ["blocked-smoke", "blocked-product"].includes(r.status) ? 1 : r.status === "refused" ? 3 : 0);
+      return emit(r, ["blocked-smoke", "blocked-product", "blocked-secret"].includes(r.status) ? 1 : r.status === "refused" ? 3 : 0);
     }
     case "report": return emit(await reportVerb(root));
+    case "dry-run": {
+      const r = await dryRunVerb(root);
+      return emit(r, r.status === "passed" ? 0 : 1);
+    }
+    case "pr": return emit(await prVerb(root));
     default:
-      throw new Stop(`unknown verb ${JSON.stringify(verb)} — begin | walk-plan | mark | save-har | triage | schema | fix | smoke | report`, 3);
+      throw new Stop(`unknown verb ${JSON.stringify(verb)} — begin | walk-plan | mark | save-har | triage | schema | fix | dry-run | smoke | report | pr`, 3);
   }
 });

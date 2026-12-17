@@ -1,5 +1,5 @@
 ---
-description: "Bring the k6 load-test script in step with the live storefront on the sprint branch loadtest/sprint-<NN-NN> — two browser walks per VU group with a HAR, the comparison with the script's files (GraphQL documents, requests/, the steps in model.json), the fixes, a short CI smoke, and one before/after HTML page for the person who reviews the branch. Nobody is asked."
+description: "Bring the k6 load-test script in step with the live storefront on the sprint branch loadtest/sprint-<NN-NN> — two browser walks per VU group with a HAR, the comparison with harness v2's files (GraphQL documents, operations/, the steps in model.json), the fixes (operations, pages, step map, new pauses), a dry-run of the TypeScript in Node, a short CI smoke, one colour before/after HTML page and ONE pull request for the owner. Nobody is asked."
 argument-hint: "<sprint NN-NN>"
 disable-model-invocation: true
 ---
@@ -19,8 +19,11 @@ node "$pluginRoot/scripts/script-check.mjs" <verb> …
 lands in one bin, by rule: **follow** (changed on the branch, or journaled as not applied, with the reason),
 **finding** (the script keeps its form; reported), **noise** (counted). No question goes to a person. The script is
 never adapted to a storefront error: a 500, a GraphQL error, a missing effect is a finding, never a reason to loosen a
-`check()` or skip a call. Thresholds, `check()`, `assertions()`, `model.json`, `.github/`, `pipeline/` and
-`Dockerfile*` are never touched — the push is refused when the branch changes them.
+`checks()` entry or skip a call. **What the branch may change is [`knowledge/harness-rules.md`](../knowledge/harness-rules.md)**
+(D-063, D-071) — read it before you wire anything: `graphql/`, `operations/` and `domain/` freely; pages, journeys,
+the step map and new pauses (`methodology.think`) as the storefront requires, each classified `critical` where it is;
+the core, the rest of `methodology` and a threshold number never. Only harness v2 is updated: on the old script `fix`
+stops with «harness is not v2». `fix` refuses a push that breaks the rules, and the bridge refuses the dispatch.
 
 ## 0. Before anything
 
@@ -63,18 +66,22 @@ The order-creating group completes a real checkout (it places an order on the st
 node "$pluginRoot/scripts/script-check.mjs" triage
 ```
 
-Masks the HARs, reads both walks per group against the script's files (`model.json` requestMap, `graphql/`,
-`getVars()` in `requests/`), runs the detectors and writes `triage.json`, `compare.json` and the sprint's one journal
+Masks the HARs, reads both walks per group against the script's files (`model.json` requestMap, `graphql/`, the
+object `variables()` returns in the operation classes of `operations/`), runs the detectors and writes `triage.json`, `compare.json` and the sprint's one journal
 `K6_Platform/load-tests/reports/<NN-NN>/decisions.json`. Fix kinds of a followed difference:
 
 | kind | what | who |
 |---|---|---|
 | `mechanical` | a changed selection set or variable definitions, a variable the page no longer sends, a renamed operation | `fix` applies it |
-| `wiring` | a new operation, a variable the page sends that the script lacks, two documents under one name, a call the page no longer makes (in `scenarios/`) | you wire it in `requests/` / `scenarios/` (§3), else it stays journaled as not applied, with the reason |
+| `wiring` | a new operation, a variable the page sends that the script lacks, two documents under one name, a call the page no longer makes (in `pages/`) | you wire it in `operations/` / `pages/` (§3), else it stays journaled as not applied, with the reason |
 | `note` | order, call count | reported, never changed |
 
+Variants (harness Rule 5, `harness-rules.md` §Variants): every call of an operation with variants is compared with
+its own variant. `F1` — a form no variant declares: `newVariants` in the output carries the form that sets it apart
+(§3, A new variant); `F2` — two declared forms take one call: report it in the PR, never change a form to hide it.
+
 Exit 1 with `blocked-product`: a finding stops a user action the run needs — the storefront, not the script, is
-broken. No fix, no smoke, no run: go to §5 (the page) and stop.
+broken. No fix, no smoke, no run: go to §5 (the page) and §6 (the PR carries it), then stop.
 
 `schema` (optional) validates the script's documents against the stand's introspection — a diagnostic.
 
@@ -84,13 +91,52 @@ broken. No fix, no smoke, no run: go to §5 (the page) and stop.
 node "$pluginRoot/scripts/script-check.mjs" fix
 ```
 
-Applies every `mechanical` follow on the sprint branch (a dirty clone is refused), journals each entry, checks the
-whole branch diff against the default branch (only `graphql/`, `requests/`, `scenarios/`, `reports/<NN-NN>/`) and
-that no `check()` / `assertions()` is removed or changed, commits and pushes through the bridge. No PR.
+Applies every `mechanical` follow on the sprint branch (a dirty clone is refused), journals each entry, classifies
+the whole branch diff against the default branch by the zones of `harness-rules.md` (`fix` prints the `critical`
+ones and the versions; a refusal stops the push), checks that no `checks()` entry of `operations/` is removed or
+changed, commits and pushes through the bridge.
 
-A `wiring` follow: wire it yourself in `requests/` or `scenarios/` (a new request class from the page's document, a
-variable added to `getVars()`, a call removed), never touching a `check()` or `assertions()`; then
+A `wiring` follow: wire it yourself, never touching a `checks()` entry — a new operation class in `operations/` from
+the page's document (`variables()`, `parse()`, registered in `operations/index.ts`), a variable in its `variables()`,
+a call added to or removed from a page inside its `step()`; and, when the storefront's path changed, what
+`harness-rules.md` allows for it: the step map (`model.json` `groups.<G>.requestMap`, `steps` with the HAR as
+evidence), a journey, a renamed threshold carried over with its `_carriedOver` entry (never a new number), a new pause
+added to `methodology.think` (an estimate — say in the commit which user action it stands for) and named in
+`think.pause('<name>')`. Never a k6 import, `http.`, `sleep(`, `__ENV` or a number in a journey. Then
 `fix --commit-only --message "<what you wired>"`.
+
+### A new variant (`newVariants`, F1)
+
+Wire it only when `wire` is true (both walks sent it); else it stays a finding. For each entry:
+
+1. **Name the suffix** by Rule 5 (`harness-rules.md` §Variants): `type` mutation — a verb and what the call sets
+   (`Init`, `Update<What>`, `Update<A>And<B>`); query — a noun for what it returns. In the storefront's terms, not
+   the paths' (`nameFrom` is a hint: `PaymentGatewayCode` → `Method`), PascalCase, one or two words, unique within the
+   operation; never a technical detail, a number or a page name. If the form is the same work as an existing variant
+   with a value the declaration was too strict for, do not wire it: say so in the PR — merging series is the owner's.
+2. **The class** in the file of its siblings: `super('<operationName>', '<Suffix>'[, open('../graphql/<file>')])` —
+   `kind: document` gets its own `graphql/<operationName>_<Suffix>.graphql` from the walk's document (the variables the
+   page inlines stay variables); `kind: input` gets `readonly form: InputForm = <form>` exactly as proposed, and a
+   `variables()` that sends that form with values from the journey; `parse()` / `checks()` like its siblings'.
+3. **Send it** from the page and `step()` the walk sent it in; add it to that step's `requestMap`. No threshold: a new
+   name is judged by the overall one until a profile derives its own.
+4. `fix --commit-only --message "<Op>_<Suffix>: <what the call does>"`. The branch rules mark it
+   `critical: comparability` (zone `variants`) and the PR lists it for the owner; the dry-run checks that the class
+   sends its form and no sibling's.
+
+## 3a. Dry-run (before every smoke)
+
+```bash
+node "$pluginRoot/scripts/script-check.mjs" dry-run
+```
+
+Every group once in Node on this check's HAR, the TypeScript transpiled on load — no stand, no password, nothing in
+Elasticsearch. It fails on an exception, a journey that ends `failed` (or `skipped` at sign-in), a `console.error`, a
+think name `methodology` lacks, a request the HAR has no answer for, more than 500 requests in one iteration (a loop),
+a failing check, and a step map the requests do not keep: an operation sent in a step whose `requestMap` does not
+list it, a request outside every `step()`, a step that sent none of its operations. A step never reached is listed as
+not covered (`steps.notEntered`), not a failure. `smoke` refuses until dry-run passed at the branch head with
+no uncommitted change; fix what it names, `fix --commit-only`, dry-run again.
 
 ## 4. Smoke (at most three attempts)
 
@@ -98,25 +144,45 @@ variable added to `getVars()`, a call removed), never touching a `check()` or `a
 node "$pluginRoot/scripts/script-check.mjs" smoke        # run_in_background: true — or --once per poll
 ```
 
-A `smoke` run in CI on the branch at its pushed sha. **PASS** = complete, k6 exit 0, every iteration done, no k6
+A `smoke` run in CI on the branch at its pushed sha — always a debug run (its results go to a `debug__` index, never to
+the statistics). An attempt still running at an older sha is discarded, never reused. **PASS** = complete, k6 exit 0, every iteration done, no k6
 exception, no `LOADTEST_ERROR` of class product or script, every changed operation called; stock and network errors do
-not fail it. Outcomes:
+not fail it. `journeys` (the `journey_outcome` per group and result, the «journey failed» lines) is reported with
+every attempt — information next to the verdict, not part of it: relay a failed journey. Outcomes:
 
 - `passed` — `passedSha` recorded; the official run must run at exactly that sha (a later commit needs a new smoke).
-- `smoking` — read `reasons` and `test-results/<runId>/log.txt`, fix the mechanics in `graphql/`, `requests/` or
-  `scenarios/` only, `fix --commit-only --message "…"`, then `smoke` again. Never loosen a check.
-- `blocked-product` — the failing operation carries a finding: the storefront is broken there. Go to §5 and stop.
-- `blocked-smoke` — the third attempt failed. Go to §5 and stop.
+- `smoking` — read `reasons` and `test-results/<runId>/log.txt`, fix the mechanics within `harness-rules.md`,
+  `fix --commit-only --message "…"`, `dry-run`, then `smoke` again. Never loosen a check.
+- `blocked-secret` — every sign-in failed in CI with `invalid_grant` while the pool account signs in with the stored
+  password: the repository secret is wrong, not the script. The attempt does not count. Give the operator the
+  `operator` command (`gh secret set LOADTEST_ACCOUNT_PASSWORD -R <repo>`, run in their terminal — never type or ask
+  for the value), wait for "done", then `smoke` again.
+- `blocked-product` — the failing operation carries a finding: the storefront is broken there. Go to §5 and §6, then stop.
+- `blocked-smoke` — the third attempt failed. Go to §5 and §6, then stop.
 
-## 5. The before/after page
+## 5. The colour before/after page
 
 ```bash
 node "$pluginRoot/scripts/script-check.mjs" report
 node "$pluginRoot/scripts/script-check.mjs" fix --commit-only --message "loadtest <NN-NN>: script update report"
 ```
 
-Writes `K6_Platform/load-tests/reports/<NN-NN>/script-update.html` — what the live site does, what the script did,
-what changed (the diff), what was left as a finding, the smoke — and commits it on the branch. Give the operator the
-path and one short block: ✓/✗ per step (walks, triage, fix, smoke), the bins (followed applied / not applied, findings,
-noise) and the outcome — ready for the run at `<passedSha>`, or blocked and why. A person reviews the branch through a
-normal PR into the default branch.
+Writes `K6_Platform/load-tests/reports/<NN-NN>/script-update.html` and commits it (a commit that touches only
+`reports/<NN-NN>/` keeps the sha the smoke passed at). The page: a colour legend; right after the verdict the
+**critical changes** (the versions and «new history line», thresholds, pauses, credential or load code, what the owner
+decides); the step map before and after; every followed operation with its HAR evidence; the findings; dry-run and
+smoke; the full diff, critical files marked. Its classes come from `classifyBranchDiff`, never by hand.
+
+## 6. One pull request
+
+```bash
+node "$pluginRoot/scripts/script-check.mjs" pr
+```
+
+Opens the sprint's ONE pull request from `loadtest/sprint-<NN-NN>` into the default branch — everything together:
+operations, pages, journeys, step map, pauses, carried thresholds, report — or updates its description when it is already open.
+The description: the smoke verdict and `passedSha`, the link to the page, **"Critical — owner approval needed"**, then
+the rest. The plugin never merges it.
+
+Give the operator the PR link and one short block: ✓/✗ per step (walks, triage, fix, dry-run, smoke, page, PR), the
+critical changes in one line each, and the outcome — ready for the run at `<passedSha>`, or blocked and why.

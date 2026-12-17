@@ -179,6 +179,7 @@ Roster detail (model, colour, team framework): [`knowledge/agents/README.md`](kn
 - `vc-test:ui-ux-expert` — Storybook, WCAG 2.2 AA, design system, the `vs. DESIGN` axis (a Playwright lane)
 - `regression-orchestrator` — Parallel regression, retries, consolidated reports
 - `test-runner-agent` — Parameterized suite runner (spawned by regression-orchestrator)
+- `owner-proxy` — Read-only stand-in for a spec's owner during an autonomous build: answers one design question against the spec and the repo rules with one structured decision, and returns `HUMAN_GATE` for anything only a person may do
 - `vc-test:ticket-context-analyst` (the vc-test plugin's) — Read-only, no-browser ticket reader for `/vc-test:ticket-context` (TICKET / MATERIALS / CHANGE modes); never writes to a tracker, a PR or the `kb`
 - `vc-test:fetch` (the vc-test plugin's) — Host-governed reads for `/vc-test:ticket-context`: answers one `needs-fetch` pass through the host's MCP servers (read tools only), writes only answer files in the raw folder and returns a count line, never content.
 - `vc-test:strategy-verifier` (the vc-test plugin's) — Read-only, independent gate check `/vc-test:qa-test-strategy` dispatches on a Critical risk before approval: re-derives §Gate from the bundle and the strategy, `APPROVE`/`REJECT`, never edits.

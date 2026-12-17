@@ -1,6 +1,6 @@
 ---
 description: "Launch the load harness in CI for a profile (smoke or the sprint profile), wait for it and download its run folder (run.json, summary.json, report.html, the log) — or continue a run after a dropped session (--resume)."
-argument-hint: "[sprint|smoke|<profile>] [--on base|sprint] [--resume] [--run-id <id>]"
+argument-hint: "[sprint|smoke|<profile>] [--on base|sprint] [--debug] [--resume] [--run-id <id>]"
 disable-model-invocation: true
 ---
 
@@ -23,8 +23,16 @@ register. A run already going in CI is never restarted.
 ## Launch
 
 ```bash
-node "$pluginRoot/scripts/run.mjs" start --profile <profile> [--on base|sprint]
+node "$pluginRoot/scripts/run.mjs" start --profile <profile> [--on base|sprint] [--debug]
 ```
+
+**Debug** ([`knowledge/harness-rules.md`](../knowledge/harness-rules.md) §Debug mode): every run but the official one
+goes to the debug index (`debug__…`, no statistics) — a smoke, a diagnostic run, a run of a branch whose smoke has not
+passed, a run with `--debug`. `start` passes `--debug` on its own for all of them; only the official run (a judged
+profile, from the sprint branch at the sha its smoke passed, no factor) goes without it. `--debug` lets the operator
+run any profile for diagnosis without a passed smoke; such a run is never official and never a baseline. Until the
+harness's workflow declares the input `debugMode`, a debug run of a full profile is refused by the bridge tool (a smoke
+still runs: its profile is a debug profile).
 
 Where it starts: the harness's **default branch**, or the **sprint branch** `loadtest/sprint-<NN-NN>` the script
 update made. A smoke starts from the sprint branch when there is one (`--on base` forces the default branch). An
@@ -33,7 +41,8 @@ passed. `start` refuses (exit 3, with the reasons) when:
 
 - a harness run is queued or running — one run on the stand at a time;
 - for an official run: no sprint branch, its smoke has not passed, the branch moved since (a new commit needs a new
-  smoke — `/loadtest-script`), or the profile's thresholds in `model.json` are not set.
+  smoke — `/loadtest-script`), or the profile's thresholds in `model.json` are not set (also for a `--debug` run of a
+  judged profile: k6 refuses to start without them).
 
 Relay a refusal in one line per reason and stop — never dispatch around it. The stand is prepared **by hand** until
 the stand-preparation stage ships: before an official run, ask the operator once whether the stand is ready, and stop
@@ -41,7 +50,9 @@ on «no».
 
 It dispatches through the pinned `loadtest-dispatch` bridge tool with a run id it generates, and records the launch
 in the state. The tool itself refuses a sha that is not the head of the ref, and a sprint branch whose diff against the
-default branch leaves `graphql/`, `requests/`, `scenarios/`, `reports/<NN-NN>/` or changes a `check()` / `assertions()`.
+default branch breaks `harness-rules.md` (a refused zone, a threshold number, a changed methodology value, a broken
+code rule of the sprint zone, a new host, a base that is not harness v2) or changes a `checks()` entry, and a run
+without `--debug` that is not from a sprint branch.
 
 ## Wait
 
@@ -60,9 +71,11 @@ here — a person cancels it in GitHub.
 node "$pluginRoot/scripts/run.mjs" register
 ```
 
-Downloads the `loadtest-<runId>` artifact (`run.json`, `summary.json`, `report.html`) and the job log into
-`test-results/<runId>/`, adds `resetId: "unknown"` (the stand is prepared by hand) and `official`, checks `run.json`
-(schemaVersion; missing engine fields become caveats) and counts the `LOADTEST_ERROR` lines.
+Downloads the `loadtest-<runId>` artifact (a transient failure — a TLS handshake timeout — is retried four times,
+15/30/60/60 s apart, before it stops with "register again") (`run.json`, `summary.json`, `report.html`) and the job log into
+`test-results/<runId>/`, adds `resetId: "unknown"` (the stand is prepared by hand), `debug` and `official`, checks `run.json`
+(schemaVersion; a debug run whose `esIndex` does not start with `debug__` is refused; missing engine fields become
+caveats) and counts the `LOADTEST_ERROR` lines.
 
 - An **aborted** run (no `summary.json`, or k6 exit neither 0 nor 99) is recorded as aborted. A retry needs the stand
   prepared again — never `gh run rerun`.

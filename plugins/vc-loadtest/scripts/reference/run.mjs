@@ -3,8 +3,8 @@
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkRunJson, errorLines, labelRun, preflight } from "../run.mjs";
-import { checkBranchDiff, checkOracle } from "../lib/branch-rules.mjs";
+import { checkRunJson, DOWNLOAD_RETRY_S, downloadArtifact, errorLines, labelRun, preflight } from "../run.mjs";
+import { declaresDebugInput, dispatchDebug } from "../lib/debug-mode.mjs";
 
 const FX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference");
 const MODEL = { thresholds: { "sprint-closed": { overall: { p95Ms: 1000, errorRate: 0.01 } } } };
@@ -12,7 +12,7 @@ const SCRIPT = { sprint: "26-25", branch: "loadtest/sprint-26-25", phase: "passe
 const row = (id, title, expected, actual) => ({ id, title, expected, actual, pass: JSON.stringify(expected) === JSON.stringify(actual) });
 const pf = (o) => preflight({ profile: "sprint-closed", on: null, script: SCRIPT, base: "main", sprintHead: "a".repeat(40), busyRuns: [], model: MODEL, ...o });
 
-export function cases() {
+export async function cases() {
   const out = [];
   out.push(row("r1", "an official run at the sha its smoke passed goes, from the sprint branch", { go: true, ref: "loadtest/sprint-26-25" }, (({ go, ref }) => ({ go, ref }))(pf({}))));
   out.push(row("r2", "the sprint branch moved since its smoke ⇒ refused", false, pf({ sprintHead: "b".repeat(40) }).go));
@@ -30,13 +30,29 @@ export function cases() {
   out.push(row("r11", "run.json of another schema is refused", true, Boolean(checkRunJson({ ...run, schemaVersion: 2 }).refused)));
   const log = readFileSync(join(FX, "script-check", "smoke-fail.log"), "utf8");
   out.push(row("r12", "a k6-quoted, colour-coded LOADTEST_ERROR line is read", [["GetProduct", ["GRAPHQL_VALIDATION_FAILED"]]], errorLines(log).map((e) => [e.op, e.codes])));
-  // D-051: what a sprint branch may change.
-  out.push(row("r13", "a sprint branch may change graphql/, requests/, scenarios/ and its reports", null, checkBranchDiff(["K6_Platform/load-tests/graphql/A.graphql", "K6_Platform/load-tests/requests/A.js", "K6_Platform/load-tests/scenarios/cart/checkout.js", "K6_Platform/load-tests/reports/26-25/decisions.json"], "26-25")));
-  for (const [id, f] of [["r14", "K6_Platform/load-tests/model.json"], ["r15", ".github/workflows/main.yml"], ["r16", "K6_Platform/Dockerfile.k6"], ["r17", "K6_Platform/pipeline/write-run-json.mjs"], ["r18", "K6_Platform/load-tests/reports/26-24/decisions.json"], ["r19", "K6_Platform/load-tests/k6.config.js"]]) {
-    out.push(row(id, `a sprint branch changing ${f} is refused`, true, typeof checkBranchDiff([f], "26-25") === "string"));
-  }
-  const base = { "K6_Platform/load-tests/requests/A.js": "class A { assertions(ctx) { this.checkStatusCode200(ctx); } }" };
-  out.push(row("r20", "a loosened assertions() is refused", true, typeof checkOracle(base, { "K6_Platform/load-tests/requests/A.js": "class A { assertions(ctx) { } }" }) === "string"));
-  out.push(row("r21", "a comment-only change of assertions() is not", null, checkOracle(base, { "K6_Platform/load-tests/requests/A.js": "class A { assertions(ctx) { /* ok */ this.checkStatusCode200(ctx); } }" })));
+  // Debug mode (knowledge/harness-rules.md §Debug mode).
+  out.push(row("r13", "a debug run is never official, even a judged profile at factor 1", { debug: true, official: false }, (({ debug, official }) => ({ debug, official }))(labelRun({ ...run, profile: "sprint-closed", debug: true, k6: { thresholdFactor: 1 } }, { sprint: "26-25" }))));
+  out.push(row("r14", "an official run: not debug, a judged profile, factor 1", true, labelRun({ ...run, profile: "sprint-closed", debug: false, k6: { thresholdFactor: 1 } }, {}).official));
+  out.push(row("r15", "before the harness writes run.json debug, the index name tells it", true, labelRun({ ...run, profile: "sprint-closed", debug: undefined, esIndex: "debug__platform__3.1__2026", k6: { thresholdFactor: 1 } }, {}).debug));
+  out.push(row("r16", "a debug run whose esIndex lacks debug__ is refused", true, Boolean(checkRunJson({ ...run, debug: true, esIndex: "platform__3.1__2026" }).refused)));
+  out.push(row("r17", "a debug run of a full profile needs no passed smoke", true, pf({ debug: true, script: { ...SCRIPT, phase: "smoking", passedSha: null } }).go));
+  const WF_NEW = "on:\n  workflow_dispatch:\n    inputs:\n      profile:\n        type: string\n      debugMode:\n        type: boolean\njobs:\n  x: {}\n";
+  const WF_OLD = "on:\n  workflow_dispatch:\n    inputs:\n      profile:\n        type: string\njobs:\n  x:\n    env:\n      debugMode: 1\n";
+  out.push(row("r18", "the workflow declares debugMode (an env key under jobs does not count)", [true, false], [declaresDebugInput(WF_NEW), declaresDebugInput(WF_OLD)]));
+  const dd = (o) => dispatchDebug({ debug: true, sprint: "26-25", profile: "sprint-closed", profileDebug: false, workflowText: WF_NEW, ...o });
+  out.push(row("r19", "--debug with the input declared ⇒ -f debugMode=true", { input: true, debug: true }, dd({})));
+  out.push(row("r20", "the input not declared yet: a smoke goes on its profile flag, a full profile is refused", { smoke: { input: false, debug: true }, full: true }, { smoke: dd({ workflowText: WF_OLD, profile: "smoke", profileDebug: true }), full: Boolean(dd({ workflowText: WF_OLD }).refused) }));
+  out.push(row("r21", "no --debug: only from a sprint branch and only for a profile without debug: true", { base: true, smoke: true, official: { input: false, debug: false } }, { base: Boolean(dd({ debug: false, sprint: null }).refused), smoke: Boolean(dd({ debug: false, profile: "smoke", profileDebug: true }).refused), official: dd({ debug: false }) }));
+  // 0.4.4: a TLS handshake timeout while downloading the artifact ate the smoke attempt.
+  const slept = [];
+  let calls = 0;
+  const flaky = (args) => (args[1] === "run" ? (++calls < 3 ? { code: 1, stderr: "net/http: TLS handshake timeout" } : { code: 0, stderr: "" }) : { code: 0, stdout: JSON.stringify({ artifacts: [{ name: "loadtest-r1", expired: false }] }) });
+  const dl = await downloadArtifact({ runId: "r1", githubRunId: 1, repo: "o/r", dir: ".", run: flaky, sleep: async (s) => { slept.push(s); } });
+  out.push(row("r22", "a transient download failure is retried with 15/30 s pauses, inside the same register", { ok: true, tries: 3, slept: [15, 30] }, { ok: dl.ok, tries: dl.tries, slept }));
+  const gone = await downloadArtifact({ runId: "r2", githubRunId: 1, repo: "o/r", dir: ".", run: (args) => (args[1] === "run" ? { code: 1, stderr: "no artifact" } : { code: 0, stdout: JSON.stringify({ artifacts: [] }) }), sleep: async () => {} });
+  out.push(row("r23", "a run that really has no artifact is not retried (aborted)", { ok: false, missing: true }, { ok: gone.ok, missing: gone.missing }));
+  let stopped = null;
+  try { await downloadArtifact({ runId: "r1", githubRunId: 1, repo: "o/r", dir: ".", run: (args) => (args[1] === "run" ? { code: 1, stderr: "timeout" } : { code: 1, stderr: "timeout" }), sleep: async () => {} }); } catch (e) { stopped = e.message; }
+  out.push(row("r24", `after ${DOWNLOAD_RETRY_S.length} retries the Stop says to register again`, true, /failed 5 times .* register again/.test(String(stopped))));
   return out;
 }
