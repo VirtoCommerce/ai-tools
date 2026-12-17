@@ -30,7 +30,7 @@ browser automation with AI agents, **not** traditional `.spec.js` files. The rep
 | [CLAUDE.md](CLAUDE.md) | Project instructions for Claude Code (overrides defaults) |
 | [.claude/ROUTING.md](.claude/ROUTING.md) | "When to use what" — task → command / skill / agent |
 | [.claude/](.claude/) | The project-scoped `vc-qa` surface: agents, skills, commands, rules, knowledge, hooks |
-| [plugins/](plugins/) | The marketplace plugins: [`vc-init`](plugins/vc-init/README.md) · [`vc-fix`](plugins/vc-fix/README.md) · `vc-perf` · [`vc-test`](plugins/vc-test/README.md) (preview) · [`vc-secrets`](plugins/vc-secrets/README.md) · [`vc-frontend`](plugins/vc-frontend/README.md) · [`vc-dev-buddy`](plugins/vc-dev-buddy/README.md) (preview) |
+| [plugins/](plugins/) | The marketplace plugins: [`vc-init`](plugins/vc-init/README.md) · [`vc-fix`](plugins/vc-fix/README.md) · `vc-perf` · [`vc-test`](plugins/vc-test/README.md) (preview) · [`vc-secrets`](plugins/vc-secrets/README.md) · [`vc-frontend`](plugins/vc-frontend/README.md) · [`vc-buddy`](plugins/vc-buddy/README.md) (preview) |
 | [config/](config/) | MCP browser configs + `test-suites.json` manifest |
 | [regression/suites/](regression/suites/) | Module-aligned CSV suites (Frontend/ + Backend/) — `npm run suites:lint` prints the totals |
 | [test-data/](test-data/) | `@td()` alias registry + CSV fixtures |
@@ -69,7 +69,7 @@ ai-tools/
 │   ├── vc-fix/                     # bug lifecycle + Developers team (self-contained; depends on vc-init)
 │   ├── vc-perf/                    # three-layer performance loop (depends on vc-init + vc-fix)
 │   ├── vc-test/                    # testing flow per ticket, preview (depends on vc-init + vc-fix)
-│   ├── vc-dev-buddy/               # task to PR for designers and PMs, preview (independent)
+│   ├── vc-buddy/                   # task to PR for designers and PMs, preview (independent)
 │   ├── vc-secrets/                 # secrets launcher for MCP configs
 │   └── vc-frontend/                # theme-fork upstream merges, storefront plugins
 │
