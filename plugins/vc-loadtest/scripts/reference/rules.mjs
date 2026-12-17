@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkOracle, classifyBranchDiff, LOAD_TESTS, notV2Reason } from "../lib/branch-rules.mjs";
 import { canonical, modelVersionInput } from "../../fixtures/reference/rules/base/lib/model.js";
-import { removeVarKey } from "../script-check/fix.mjs";
+import { removeVarKey, renameSuper } from "../script-check/fix.mjs";
 
 const FX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference", "rules");
 const FILES = ["model.json", "operations/catalog.ts", "pages/ProductPage.ts", "journeys/SearchJourney.ts"];
@@ -102,6 +102,12 @@ export function cases() {
   // A typed checks() (the base class's own signature has an arrow in its return type) still is the oracle.
   const TYPED = "export class GetP extends GraphQLOperation<void> {\n  constructor() { super('GetP'); }\n  checks(): Record<string, (d: PD) => boolean> { return { 'has product': (d: PD) => !!d?.product }; }\n}\n";
   out.push(row("z35", "checks() with an arrow in its return type: a removed entry is refused", true, typeof checkOracle({ [OPS]: TYPED }, { [OPS]: TYPED.replace("'has product': (d: PD) => !!d?.product", "") }) === "string"));
+  // fix's mechanical rename turns super('Old') into super('New') and keeps the class: its checks stay the oracle.
+  out.push(row("z37", "a rename of the super() name alone or of the class alone keeps the checks; renaming both away loses them", [null, null, true], [
+    checkOracle({ [OPS]: TYPED }, { [OPS]: renameSuper(TYPED, "GetP", "GetProductP") }),
+    checkOracle({ [OPS]: TYPED }, { [OPS]: TYPED.replace("class GetP ", "class GetProductP ") }),
+    typeof checkOracle({ [OPS]: TYPED }, { [OPS]: renameSuper(TYPED, "GetP", "GetProductP").replace("class GetP ", "class Other ") }) === "string",
+  ]));
   // fix removes a variable the page no longer sends without leaving `{ , }` (a sole key with a trailing comma).
   const ONE = "export class GetMe extends GraphQLOperation<void> {\n  constructor() { super('GetMe'); }\n  variables() {\n    return {\n      storeId: 'x',\n    };\n  }\n}\n";
   out.push(row("z36", "removeVarKey: a sole key with a trailing comma leaves an empty object; the last of two keeps the other", [true, true], [

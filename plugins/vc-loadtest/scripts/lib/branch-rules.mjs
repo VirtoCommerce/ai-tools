@@ -628,15 +628,19 @@ export const textNeeded = (names, sprint) => (names || []).filter((n) => zoneOf(
  * fragment, its whole body. The core's own checks (200, noGraphQlErrors) live in core/, which a sprint never changes.
  */
 export function extractChecks(source) {
+  return checkEntries(source).map((e) => `${e.operation || e.className}: ${e.entry}`);
+}
+
+/** The oracle entries of one source with both of their owners: [{ className, operation, entry }]. Pure. */
+function checkEntries(source) {
   const out = [];
   for (const c of tsClasses(source)) {
     const m = methodOf(c.body, "checks");
     if (!m) continue;
-    // Keyed by the operation the class sends (its super() name), so renaming the class alone keeps its checks.
-    const key = c.operation || c.name;
     const r = returnedObject(m.text);
-    if (!r) { out.push(squash(`${key}: checks() ${m.text}`)); continue; }
-    for (const p of topLevelParts(r.text.slice(1, -1))) out.push(squash(`${key}: ${p.text}`));
+    const add = (entry) => out.push({ className: c.name, operation: c.operation, entry: squash(entry) });
+    if (!r) { add(`checks() ${m.text}`); continue; }
+    for (const p of topLevelParts(r.text.slice(1, -1))) add(p.text);
   }
   return out;
 }
@@ -648,17 +652,18 @@ export function extractChecks(source) {
  * @returns {null | string}  null when none is removed or changed, else the refusal
  */
 export function checkOracle(baseSources, headSources) {
-  const count = (sources) => {
-    const m = new Map();
-    for (const [path, text] of Object.entries(sources || {})) for (const c of extractChecks(text)) m.set(c, [...(m.get(c) || []), path]);
-    return m;
-  };
-  const base = count(baseSources);
-  const head = count(headSources);
+  const all = (sources) => Object.entries(sources || {}).flatMap(([path, text]) => checkEntries(text).map((e) => ({ ...e, path })));
+  // An entry is kept when the branch has the same entry under the same class OR the same operation: renaming one of
+  // them (fix's mechanical rename turns super('Old') into super('New') and keeps the class) keeps the oracle;
+  // renaming both at once is not told apart from a removal.
+  const head = all(headSources);
+  const used = new Set();
   const lost = [];
-  for (const [frag, paths] of base) {
-    const have = (head.get(frag) || []).length;
-    if (have < paths.length) lost.push(`${paths[0].split("/").pop()}: ${frag.length > 90 ? `${frag.slice(0, 90)}…` : frag}`);
+  for (const b of all(baseSources)) {
+    const k = head.findIndex((h, i) => !used.has(i) && h.entry === b.entry && (h.className === b.className || (b.operation && h.operation === b.operation)));
+    if (k !== -1) { used.add(k); continue; }
+    const frag = `${b.operation || b.className}: ${b.entry}`;
+    lost.push(`${b.path.split("/").pop()}: ${frag.length > 90 ? `${frag.slice(0, 90)}…` : frag}`);
   }
   return lost.length ? `the branch removes or changes ${lost.length} check(s) of the base branch's operations — ${lost.slice(0, 5).join(" | ")}${lost.length > 5 ? ` and ${lost.length - 5} more` : ""}: the checks() are the script's oracle, and a change the new behaviour would need there is a finding (D-052)` : null;
 }
