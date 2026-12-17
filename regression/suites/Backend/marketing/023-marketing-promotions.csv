@@ -128,22 +128,26 @@ Promotion with coupon exists [MKT-061]",,"1. Navigate to ${BACK_URL}/marketing/p
 8. Verify the per-user limit is enforced
 9. Use the coupon code with User2 to consume the global limit
 10. Attempt a third usage and verify it is blocked",,,,,"",
-"MKT-063","Promotion — Date Range","Marketing > Promotions","High",,,"Admin logged in to Backend
-An AGENT-TEST- promotion with criteria and a reward exists (created in step 2 if absent); the reward is a distinctive amount not used by other active promotions on the stand (e.g. $7.77 off), so the storefront check attributes the discount to it
-Start/End comparison is by date AND time",,"1. [NAV] Navigate to {{BACK_URL}}/marketing/promotions
-2. [ACT] Open an AGENT-TEST- promotion with criteria and reward (create one if absent)
+"MKT-063","Promotion — Date Range","Marketing > Promotions","High",,,"Admin logged in to Backend; storefront user {{USER2_EMAIL}} can sign in on {{FRONT_URL}} and holds a single cart for the store (npm run carts:check reports OK for it)
+An AGENT-TEST- promotion for the store under test exists (created in step 2 if absent): one condition any cart meets (e.g. cart subtotal >= 1), applied only with its own coupon code AGENT-TEST-<random>, and a reward larger than any automatic cart-subtotal promotion on the stand (e.g. 90% off the cart subtotal), so the cart's discount identifies it and no other cart on the stand receives it
+Start/End comparison is by date AND time",front_url={{FRONT_URL}}; user={{USER2_EMAIL}}; coupon=random-data: AGENT-TEST-<random>; product=live-discover: any in-stock product with an enabled Add to cart (not asserted by name),"1. [NAV] Navigate to {{BACK_URL}}/marketing/promotions
+2. [ACT] Open the AGENT-TEST- promotion (create one as in Preconditions if absent)
 3. [ACT] Set Start date to yesterday 08:00 and End date to next week
 4. [ACT] Set Is Active = TRUE and save
-5. [ASSERT] Verify promotion is active on storefront
-6. [ACT] Update End date to yesterday (time not earlier than 08:00) and save
-7. [ASSERT] Verify promotion is no longer active on storefront
-8. [ACT] Set Start date to tomorrow and End date to next week (set End first, or set both before Save - Save is disabled while End < Start)
-9. [ASSERT] Verify promotion is not yet active on storefront
-10. [ACT] Set End date to the day before Start date
-11. [ASSERT] Verify message ""Expiration date cannot be earlier than the start date"" is shown, the field is red and Save is disabled (see MKT-093)
-12. [ACT] Set End date equal to Start date (same date and time)
-13. [ASSERT] Verify Save is enabled","[STATE] steps 5, 7, 9: storefront applicability matches the date range {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
-[FORM] steps 11 and 13: the validation message, red field and disabled Save are as described, and Save is enabled for equal date and time {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2332}",[CONSOLE] no JS errors,Promotion applied outside its date range on the storefront; Save enabled with End < Start; no validation message for End < Start,Restore the promotion's original Start and Expiration dates and Is Active flag; delete the AGENT-TEST- promotion if it was created in step 2,VCST-7344 | Synced: VirtoCommerce/vc-module-marketing#300 (2026-12-16),
+5. [ACT] On {{FRONT_URL}} sign in as {{USER2_EMAIL}}, add the product to the cart (qty 1), open the cart and apply the promotion's coupon code
+6. [ASSERT] Verify the cart shows a discount equal to the reward (90% of the cart subtotal)
+7. [ACT] In Admin update End date to yesterday (time not earlier than 08:00) and save
+8. [ACT] On the storefront reload the cart
+9. [ASSERT] Verify the cart shows no discount equal to the reward
+10. [ACT] In Admin set Start date to tomorrow and End date to next week (set End first, or set both before Save - Save is disabled while End < Start) and save
+11. [ACT] On the storefront reload the cart
+12. [ASSERT] Verify the cart shows no discount equal to the reward
+13. [ACT] In Admin set End date to the day before Start date
+14. [ASSERT] Verify message ""Expiration date cannot be earlier than the start date"" is shown, the field is red and Save is disabled (see MKT-093)
+15. [ACT] Set End date equal to Start date (same date and time)
+16. [ASSERT] Verify Save is enabled","[STATE] step 6: the cart has a discount equal to 90% of the cart subtotal while the date range covers now {OBSERVED: vcptcore 2026-12-17, REG-2026-12-17-1910}
+[NEG] steps 9 and 12: the cart has no discount equal to the reward after the End date and before the Start date {OBSERVED: vcptcore 2026-12-17, REG-2026-12-17-1910}
+[FORM] steps 14 and 16: the validation message, red field and disabled Save are as described, and Save is enabled for equal date and time {OBSERVED: vcptcore 2026-12-17, REG-2026-12-17-1910}",[CONSOLE] no JS errors,"The reward's discount in the cart outside the date range, or missing inside it; Save enabled with End < Start; no validation message for End < Start",Remove the coupon and the product from the storefront cart; restore the promotion's original Start and Expiration dates and Is Active flag; delete the AGENT-TEST- promotion if it was created in step 2,VCST-7344 | Synced: VirtoCommerce/vc-module-marketing#300 (2026-12-16),
 "MKT-064","Promotion — Stacking Rules","Marketing > Promotion Policies","High",,,"Admin logged in to Backend
 Two active promotions exist with different effects
 CombineStackable policy is set in Settings",,"1. Navigate to ${BACK_URL}/marketing/promotions
@@ -194,30 +198,30 @@ Platform with VirtoCommerce.Marketing >= 3.1014.0 (PR 300)",,"1. [NAV] Marketing
 5. [ACT] Clear both dates","[NEG] the message 'Expiration date cannot be earlier than the start date' is NOT shown after steps 3, 4 and 5 {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
 [FORM] after steps 3, 4 and 5: no validation message, field not red, Create enabled {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2332}",[CONSOLE] no JS errors,A validation message under Expiration date when Start date is empty; Create disabled when only one date is set; the message persists after both dates are cleared,Close the blade without saving,VCST-7344; Archetype:BOUNDARY; Technique:EP; Catches: validator treats an empty date as 0/invalid | Promoted: REG-2026-12-16-2222 (2026-12-16),Automated
 MKT-093,"Promotion date range - existing promotion: Save disabled for end<start, Reset restores (Admin blade)",Marketing > Promotions,High,,,"Admin logged in to Backend
-An existing promotion with criteria and reward and Start=today, Expiration=next week (AGENT-TEST-)",,"1. [NAV] Marketing > Promotions > open the promotion
-2. [ACT] Set Expiration date = yesterday
+An existing AGENT-TEST- promotion with criteria and reward, Start date set and Expiration date later than Start (create one if absent: Start=today, Expiration=next week)",,"1. [NAV] Marketing > Promotions > open the promotion
+2. [ACT] Set Expiration date = the day before the Start date
 3. [ACT] Click Reset
-4. [ACT] Set Expiration date = yesterday again
+4. [ACT] Set Expiration date = the day before the Start date again
 5. [ACT] Close the blade; on the dialog ""Validation failed for this object. Will you continue editing and save later?"" answer No (closes without saving); then re-open the promotion","[FORM] after step 2 the message is shown, the field is red and Save is disabled {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
 [FORM] after step 3 the dates return to the saved values, the message is gone {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
 [REL] after step 3 the Start and Expiration dates equal the values shown on first open in step 1 {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
 [NEG] no PUT/save request was sent while Save was disabled {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
-[STATE] after step 5 the persisted Expiration date is still next week (nothing was saved) {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}","[CONSOLE] no JS errors
-[NETWORK] no PUT for the promotion",Save enabled with end<start; Reset leaves the invalid date or the message; the inverted range persists,Close the blade without saving,VCST-7344; Archetype:SILENT; Technique:ST; Catches: VCST-7344 customer report (end before start saves on an existing promotion) | Promoted: REG-2026-12-16-2222 (2026-12-16),Automated
+[STATE] after step 5 the persisted Expiration date equals the value shown on first open in step 1 (nothing was saved) {OBSERVED: vcptcore 2026-12-17, REG-2026-12-17-1438}","[CONSOLE] no JS errors
+[NETWORK] no PUT for the promotion",Save enabled with end<start; Reset leaves the invalid date or the message; the inverted range persists,Close the blade without saving; delete the AGENT-TEST- promotion if it was created for this case,VCST-7344; Archetype:SILENT; Technique:ST; Catches: VCST-7344 customer report (end before start saves on an existing promotion) | Promoted: REG-2026-12-16-2222 (2026-12-16),Automated
 MKT-094,"Promotion date range - Expiration calendar greys days before start, no getFullYear errors (Admin blade)",Marketing > Promotions,Medium,,,"Admin logged in to Backend
-An existing promotion with Start date set (AGENT-TEST-)",,"1. [NAV] Marketing > Promotions > open the promotion
+An existing AGENT-TEST- promotion with Start date set (create one if absent)",,"1. [NAV] Marketing > Promotions > open the promotion
 2. [ACT] Start counting console messages from step 3 onward
 3. [ACT] Open the Expiration date calendar popup
 4. [ACT] Hover a day before the start date (it is disabled)
 5. [ACT] Pick a day on or after the start date
 6. [ACT] Close the blade; answer No to 'Save changes?'","[DOM] Expiration date calendar popup: day buttons before the start date are disabled and greyed {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
 [DOM] Expiration date calendar popup: day buttons on or after the start date are enabled and the picked day button is selected {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
-[COUNT] console errors matching 'getFullYear' == 0 after step 3 {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}",[CONSOLE] zero errors,Days before start selectable; 'minDate.getFullYear is not a function' in the console,Close the blade without saving,VCST-7344; Archetype:BOUNDARY; Technique:EG; Catches: min-date bound to a non-Date value (6x getFullYear errors) | Promoted: REG-2026-12-16-2222 (2026-12-16),Automated
+[COUNT] console errors matching 'getFullYear' == 0 after step 3 {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}",[CONSOLE] no 'getFullYear' errors from step 3 onward,Days before start selectable; 'minDate.getFullYear is not a function' in the console,Close the blade without saving; delete the AGENT-TEST- promotion if it was created for this case,VCST-7344; Archetype:BOUNDARY; Technique:EG; Catches: min-date bound to a non-Date value (6x getFullYear errors) | Promoted: REG-2026-12-16-2222 (2026-12-16),Automated
 MKT-095,Promotion date range - Admin Shell: end<start shows an error and disables Save,Marketing > Promotions,High,,,"Admin logged in to {{BACK_URL}}/apps/admin-shell/
-An existing promotion with criteria (AGENT-TEST-), Start date set at 00:00 (pick it in Admin Shell's date-only picker), Expiration=next week",,"1. [NAV] {{BACK_URL}}/apps/admin-shell/ > Marketing > Promotions > open the promotion
-2. [ACT] Set Expiration date = yesterday
+An existing AGENT-TEST- promotion with criteria (create one if absent), Start date set at 00:00 (pick it in Admin Shell's date-only picker), Expiration date later than Start",,"1. [NAV] {{BACK_URL}}/apps/admin-shell/ > Marketing > Promotions > open the promotion
+2. [ACT] Set Expiration date = the day before the Start date
 3. [ACT] Set Expiration date = Start date
-4. [ACT] Set Expiration date to a valid date after the start, different from the saved one (e.g. next week + 1 day)
-5. [ACT] Leave without saving; confirm the 'You have unsaved changes. Close anyway?' dialog","[DOM] after step 2 an error 'Expiration date cannot be earlier than the start date' is shown under Expiration and Save is disabled {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
-[STATE] after step 3 no error and Save enabled (equal is valid) {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}
-[STATE] after step 4 no error and Save enabled {OBSERVED: vcptcore 2026-12-16, REG-2026-12-16-2222}",[CONSOLE] no JS errors,Save enabled with end<start in Admin Shell; equal dates blocked; error text shows the raw key,Leave without saving,VCST-7344; Archetype:PARITY; Technique:ST; Catches: VCST-7344 (Admin Shell save with end<start) | Promoted: REG-2026-12-16-2222 (2026-12-16),Automated
+4. [ACT] Set Expiration date to a valid date after the start, different from the saved one (e.g. the saved Expiration date + 1 day)
+5. [ACT] Leave without saving; confirm the 'You have unsaved changes. Close anyway?' dialog","[DOM] after step 2 an error 'Expiration date cannot be earlier than the start date' is shown under Expiration and Save is disabled {OBSERVED: vcptcore 2026-12-17, REG-2026-12-17-1910}
+[STATE] after step 3 no error and Save enabled (equal is valid) {OBSERVED: vcptcore 2026-12-17, REG-2026-12-17-1910}
+[STATE] after step 4 no error and Save enabled {OBSERVED: vcptcore 2026-12-17, REG-2026-12-17-1910}",[CONSOLE] no JS errors,Save enabled with end<start in Admin Shell; equal dates blocked; error text shows the raw key,Leave without saving; delete the AGENT-TEST- promotion if it was created for this case,VCST-7344; Archetype:PARITY; Technique:ST; Catches: VCST-7344 (Admin Shell save with end<start) | Promoted: REG-2026-12-16-2222 (2026-12-16),Automated
