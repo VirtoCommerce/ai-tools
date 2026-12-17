@@ -90,7 +90,8 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
 
 1. **Plan** as above, then with the chosen `--env`. `notBuilt`: wait for that PR's CI (phase 8 watches it) and plan again. `blockers`: failed
    checks, running checks or a conflict; fix or wait first, and say in one line why the deployment waits.
-2. **Confirm** in two or three lines, in plain words (asking.md, "How to talk"): what goes where (each PR as its
+2. **Confirm** (when the questions before the work already gave the yes, only what goes where, in one line, and no
+   question) in two or three lines, in plain words (asking.md, "How to talk"): what goes where (each PR as its
    part, "the FE part", "the BE part (x-cart)"), what `--align` raises and why ("the environment's cart module is
    older than the storefront needs"), and that the environment is shared: the build replaces what the team sees there
    until someone changes it; on `vcst-dev` the next merge into vc-frontend's dev replaces the storefront again. Ask
@@ -108,11 +109,14 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
      whitespace").
 4. **Open it** (`canPush` true): in the clone, `git add` the files the JSON lists, commit `<KEY>: deploy to <env>`,
    push the branch to origin, and open the pull request into `<env>` with title `<branch>` and a short body: one line
-   per change (from → to, with the PR link), the ticket link, and "Revert when <KEY> is verified." Then ask how it
-   gets merged, with the operator's rights in mind: "Merge it yourself on GitHub" (give the link; the agent never
-   merges) or "Send it to the team" (the message below). `canPush` false: no fork; give the team message with the
+   per change (from → to, with the PR link), the ticket link, and "Revert when <KEY> is verified." Then how it gets
+   merged (the agent never merges): when the plan's `operatorMerges` is true, they merged a deployment to this
+   environment before, so no question and no team message, only "Влей её: <link>". Otherwise ask: "Merge it yourself
+   on GitHub" (give the link) or "Send it to the team" (the message below). `canPush` false: no fork; give the team message with the
    `compare` link.
-5. **Check it.** After the merge, run `node "<plugin folder>/bin/deploy.mjs" status --env <branch> --pr …` until
+5. **Check it.** After the merge, remember who merged it:
+   `node "<plugin folder>/bin/state.mjs" deploy-merged <env> <deployment PR url>` (it records the environment when the
+   operator's GitHub account merged it). Then run `node "<plugin folder>/bin/deploy.mjs" status --env <branch> --pr …` until
    the deploy runs end (a few minutes; check every couple of minutes, never more than 20 minutes in all). `pinned`
    says the branch carries each build, `runs` how the deploy workflows ended, `storefrontServesBuild` whether the
    storefront serves this build. Then open the storefront (`storefront`) in the browser pane, go to the changed page
@@ -123,7 +127,8 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
 6. **Check it against the ticket, on a yes.** Once the storefront serves the build, ask first, in two or three short
    plain lines: what you will do, how long it takes, what they get. "Проверить задачу на vcst-qa по критериям из
    тикета? Пройду каждый пункт как покупатель, займёт минут 10. Пришлю список: что работает, что нет, со ссылками."
-   Count about two minutes per criterion. A storefront that asks to sign in (most B2B stores do): say in the same
+   Count about two minutes per criterion. Criteria that already passed on the local page (SKILL.md, phase 5) are
+   not walked again: the check covers the rest, and the list marks those "passed locally". A storefront that asks to sign in (most B2B stores do): say in the same
    question that they sign in there first in the browser pane with the store's test account (environment.md,
    "Signing in"); otherwise most points come back "could not check". On a yes, start `vc-buddy:env-check` with
    the storefront address, the ticket's acceptance criteria numbered in the ticket's order, the changed pages, the

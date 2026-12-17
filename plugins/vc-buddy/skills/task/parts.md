@@ -25,7 +25,8 @@ every part's commits and pull request carry the same key.
   current. A later part's own notes name the part and point there. A resumed task reads part 1's notes first and
   continues at the current part.
 - **Phases 3 to 8 run per part, in order.** Each part is planned, built, shown, reviewed and opened on its own and
-  passes its own checks. Everything about a later part (start, what it carries over, sync, base, Draft, the previous
+  passes its own checks. A later part asks before its work only what is new for it (asking.md, "Before the work"),
+  and its pass over the ticket's criteria covers the criteria that part delivers. Everything about a later part (start, what it carries over, sync, base, Draft, the previous
   part's merge): pull-request.md, "Parts stacked on each other".
 - **The operator** hears that the next part starts in the last line of the part's PR summary (pull-request.md, "After
   it opens").

@@ -37,8 +37,8 @@ continues as above.
    colours, texts, states. A prototype is the designer's intent made with AI, not a spec: the ticket's text wins
    where they differ, and what looks like a slip (a colour outside the theme, a hand-built control instead of a kit
    one) is a product question for the operator, not something to copy. Comparing the built page with the prototype
-   side by side is asked before the work ([asking.md](asking.md), "Before the work: everything at once") and done at
-   phase 5, before visual-check runs. Asked in two or three short plain lines: what, how long, what they get. "Сравнить страницу с прототипом из Claude Design? Открою их рядом и
+   side by side is asked before the work ([asking.md](asking.md), "Before the work") and done by visual-check at
+   phase 5. Asked in two or three short plain lines: what, how long, what they get. "Сравнить страницу с прототипом из Claude Design? Открою их рядом и
    сверю отступы, цвета и состояния, займёт минут 5–10. Покажу, где отличается, и поправлю." Without a yes,
    visual-check runs without the prototype.
 4. Continue with "Taking the ticket".

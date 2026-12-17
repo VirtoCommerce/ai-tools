@@ -113,21 +113,23 @@ title's shape, `VCST-1234: <Sentence-case summary>`, unless the module's `CLAUDE
 
 When the storefront and a module change together:
 
-- At the start, tell the operator the order in two plain sentences, for example: "First the server part: there is
-  nothing to look at yet, about an hour. Then I put it on a test environment you pick and build the storefront
-  part, which I'll show you."
+- In the questions before the work (asking.md, "Before the work"), tell the operator the order in two plain
+  sentences, for example: "First the server part: there is nothing to look at yet, about an hour. Then I put it on
+  vcst-qa and build the storefront part, which I'll show you."
 - Build the module first: its new API is what the storefront consumes.
 - The storefront's GraphQL types come only from a backend that runs the new module (`yarn generate:graphql-types`;
-  never edit `types.ts` by hand). Once the module PR's build is ready, you put it on a test environment yourself
-  (deploy.md, `frontendTypes`), never the team. Ask first, short and plain: which environment, what goes there and
-  that the team sees it there too, for example "Put the server part on vcst-qa so I can build the storefront
-  against it? The team sees it there until someone changes it." The operator can stop it ("not yet": the module is
-  not ready, the environment is busy): then carry on with the storefront parts that do not depend on it and ask
-  again when only that is left.
+  never edit `types.ts` by hand). Once the module PR's build is ready, you prepare its deployment yourself (deploy.md,
+  `frontendTypes`), to the environment the task already uses, so the environment is chosen once. Its yes comes from
+  the questions before the work; how it is merged, deploy.md, step 4. The operator can say "not yet" there (the
+  module is not ready, the environment is busy): carry on with the storefront parts that do not depend on it and
+  ask again when only that is left; still "not yet" then: pause the task and say in one line what it waits for.
 - The storefront PR's **Backend requirements** names the module PR (its link) and the module version it needs; the
   module PR's description names the storefront PR.
-- Both open as **Draft** and stay Draft until both are green (checks, review, the look at the result). Then mark
-  both ready (`gh pr ready <number>`) and tell the operator in one line.
+- Both open as **Draft** and stay Draft until both are green (checks, review, the look at the result); the task
+  notes say the module PR waits for its pair, so the task status's `ready` leaves it alone. Then mark both ready
+  (`gh pr ready <number>`) and tell the operator in one line.
+- The module PR opens first, but its "After it opens" (pull-request.md) waits for the storefront PR: one summary
+  for both, its questions asked once.
 
 ## When to stop (spec §5)
 
@@ -141,6 +143,6 @@ the flow:
 Then:
 
 1. Tell the operator in two plain sentences what is missing and what it means for the task.
-2. Give the team message and ask what to do now, as [asking.md](asking.md), "A message for the team"
-   says (in English; filing it as a VCST issue is one of the answers).
+2. Give the team message and ask what to do now, as [asking.md](asking.md), "A message for the team" says (filing
+   it as a VCST issue is one of the answers).
 3. Carry on as answered, and say in one line what will work once it lands.

@@ -36,7 +36,7 @@ The operator is a designer or a product manager. They judge the result, not the 
   went wrong and what it means for the task.
 - Progress is the task list; results are the live page in the browser pane and one-line summaries.
 - When a stretch of work without the operator begins (building, from the plan to the show: the promise of "Before
-  the work: everything at once"; the code check and the pull request, from the show's "yes" to the summary), say
+  the work"; the code check and the pull request, from the show's "yes" to the summary), say
   once in one line roughly how long and what comes next:
   "About 20 minutes; I'll write when there's something to look at." Not per step.
 - **A message that ends a stage** (the result shown, the PR opened, checks passed, a round of review answered, a
@@ -50,7 +50,9 @@ The operator is a designer or a product manager. They judge the result, not the 
 
 - **Only product questions**: what the shopper or store operator sees and does, empty states, errors, mobile, roles
   and permissions, languages, which pages, which design. Never which file, component, name, library, branch or
-  whether to run the tests: those are yours to decide, by precedent in the repository.
+  whether to run the tests: those are yours to decide, by precedent in the repository. The long optional checks
+  (the prototype comparison, the ticket's criteria, a check on a test environment) are offered: what, how long,
+  what they get.
 - **One question at a time**, with the question tool and buttons. Your recommended answer is the first option, marked
   as recommended, with a few words of why; every other option says in a few words what it costs or risks. Two to four
   options; the tool's free-text answer covers the rest.
@@ -63,34 +65,38 @@ The operator is a designer or a product manager. They judge the result, not the 
   the browser pane, or a screenshot in your message, pointing at the spot. Option previews can carry a short text
   sketch of each variant.
 
-## Before the work: everything at once
+## Before the work
 
-Once the task is agreed (phase 2: the product description's "yes", or the playback's for a small task) and before
-the work without the operator starts, ask in one go everything the work until the show needs from them, so nothing
-waits on them while they are away. One line of context first ("Чтобы не дёргать тебя посреди работы, ответь сейчас
-на всё, что понадобится до показа"), then only the items that apply, one question each with your recommended
-answer, in one question-tool call (up to four; the rest in a second call right after):
+When planning is done (SKILL.md phase 3, step 9) and before the building starts, ask what the work until the show
+needs from the operator, so nothing waits on them while they are away. Never one big question: a few simple ones,
+one at a time, each with your recommended answer first and a few plain words of why. One line first: "Пара
+вопросов перед работой, дальше я сам." Only those that apply, in this order:
 
-- **The environment** the task runs against (environment.md, "Choosing the backend"), unless it was chosen for the
-  screenshot in phase 2.
-- **Signing in to the store** in the browser pane, when the pages the task changes need a signed-in user
-  (environment.md, "Signing in"): now, not at the show.
+- **Product decisions** the planning found (SKILL.md phase 3, step 6).
+- **A task with a module:** the order in two plain sentences (backend.md, "Paired pull requests"), then "Когда
+  серверная часть будет готова, выкатить её на vcst-qa, на ту же среду, и собрать витрину против неё?" This yes is
+  the deployment's yes (deploy.md, step 2 then only says what goes where, in one line). When `operatorMerges` is
+  false for that environment, ask now how it gets merged (deploy.md, step 4); when true, there is nothing to ask.
+- **Signing in to the store** on the page the "before" look opened, when the pages the task changes need a
+  signed-in user (environment.md, "Signing in").
 - **The prototype comparison**, when the ticket has a Claude Design prototype: what, how long, what they get
   (intake.md, step 3).
 - **The check against the ticket's criteria** on the built page before the show (SKILL.md, phase 5), when the
   ticket has acceptance criteria: what, how long (about two minutes per criterion), what they get, for example
-  "Перед показом пройти 4 пункта из тикета на готовой странице? Минут 8, быстрая проверка, не тестирование. Покажу,
-  что работает." "Skip" is a fine answer.
+  "Перед показом пройти 4 пункта из тикета на готовой странице? Минут 8, быстрая проверка, не тестирование.
+  Покажу, что работает." "Skip" is a fine answer.
 - **What only the team can give** (write access, a role, a test account): one team message for all of it ("A
   message for the team").
 
-Then the promise in one line: roughly how long, and that nothing more is asked until the show: "Дальше работаю сам,
-около 40 минут. До показа ничего не спрошу."
+Then the promise in one line, roughly how long and that nothing more is asked until the show: "Дальше работаю сам,
+около 40 минут. До показа ничего не спрошу." When a deployment will need their merge, it says so: "…ничего не
+спрошу, только попрошу влить выкатку серверной части, когда она будет готова." A module-only task has no show: no
+sign-in, prototype or criteria questions, and the promise runs until the pull request.
 
-**Keep the promise.** Until the show, ask nothing. The only exception is what cannot be solved without a workaround:
-a product decision the plan uncovers (SKILL.md, phase 3, step 6), an access that turns out missing. Then ask, with
-one line on why it could not wait. Between a workaround and a question, always the question ("Always asked, never
-worked around"). Whatever can wait for the show waits there.
+**Keep the promise.** Until the show, ask nothing. The only exception is what cannot be solved without a workaround
+(an access that turns out missing, a product decision the building uncovers): then ask, with one line on why it
+could not wait. Between a workaround and a question, always the question ("Always asked, never worked around").
+Whatever can wait for the show waits there.
 
 ## A message for the team
 

@@ -1,7 +1,7 @@
 # The environment — backend, dev server, sign-in, settings
 
-Used before the work (choosing the backend: asking.md, "Before the work: everything at once"; earlier for a
-screenshot in phase 2) and in phase 5 (showing the result). No environment address ships in the
+Used at the end of phase 2 (choosing the backend; earlier for a screenshot of an unclear spot), in phase 3 (the
+settings and the "before" look) and in phase 5 (showing the result). No environment address ships in the
 plugin, and none ever goes into a commit, a branch name, a PR or a Jira ticket: vc-frontend and ai-tools are public.
 
 ## Choosing the backend (once per task, before the first run)
@@ -17,9 +17,9 @@ Asked once per task: a later part of a task in parts reuses the first part's cho
    ```
    It prints a JSON list of addresses, the last used first.
 2. Ask which backend this task should use: the remembered addresses as answers, the last one first and recommended,
-   plus "Another one". With nothing remembered, ask for the address of the backend they test on (a link that starts
-   with `https://`). If they do not know it, that is a missing access: give them the developers' message
-   ([asking.md](asking.md)).
+   plus "Another one". With nothing remembered, ask for the link of the test store's admin they use (it starts with
+   `https://`). If they do not know it, give them a short message asking the developers which test environment to use
+   and its link ([asking.md](asking.md), "A message for the team").
 3. Remember the choice:
    ```
    node "<plugin folder>/bin/state.mjs" env-use <url>

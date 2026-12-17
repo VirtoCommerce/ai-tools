@@ -45,7 +45,7 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
   never ends). Every `yarn` command in a task worktree carries the `TRUST_STORES=none` prefix from the first call;
   environment.md, "Certificates", owns why.
 - **Task notes.** Keep `<worktree>/.claude/tmp/task-notes.md` (ignored by git): ticket key, repository, branch,
-  whether the branch is on origin yet, backend address, dev server port, environment settings you changed, the operator's product answers, technical choices and why, the `KB:` line
+  whether the branch is on origin yet, backend address, dev server port, environment settings you changed, the operator's product answers and their answers before the work, technical choices and why, the `KB:` line
   ([knowledge.md](knowledge.md)) and the stage you are on; for a task in parts, the parts too ([parts.md](parts.md)). Update it as they change; read it first
   when a task resumes.
 
@@ -83,20 +83,21 @@ resumes there instead (intake.md, "Resuming").
 - Play the task back in two or three plain sentences: what changes for the shopper or the store operator, and in one
   line what stays as it is (pages, devices or roles the task does not touch), so the show holds no surprises. For a
   feature, the product description below is the playback: one message, not two.
+- **Not sure which spot** (several buttons, blocks or pages fit the words): show it instead of asking in words. File
+  the ticket first if there is none (intake.md, "Filing a ticket"), ask the environment (environment.md), make the
+  workspace (phase 3, steps 1–2) and take the phase 4 "before" look now, saying "Минуту, открою страницу"; then ask
+  with that screenshot: "Вот эта кнопка, «Оформить заказ» под итогом, верно?".
 - Ask only the product questions the task leaves open and that change the result: empty states, errors, mobile,
   B2B roles and permissions, languages, which pages. One at a time, each with your recommended answer.
 - For a feature, write a short product description (what the user will see and do, step by step, and what stays as
   it is) and get a "yes".
 - "Decide yourself" is a valid answer: decide by precedent in the product and say in one line what you chose.
 - Without a ticket, file it now (intake.md, "Filing a ticket"), so the branch, commits and PR carry its key.
-- **Not sure which spot** (several buttons, blocks or pages fit the words): show it instead of asking in words.
-  Choose the environment now (environment.md), make the workspace (phase 3, steps 1–2), take the phase 4 "before"
-  look early and ask with that screenshot: "Вот эта кнопка, «Оформить заказ» под итогом, верно?".
 - **Offer parts only for a clean seam:** [parts.md](parts.md), "Offering parts".
-- **Last, everything at once:** what the work until the show needs from the operator, asked in one go, then the
-  promise to ask nothing more until the show, kept ([asking.md](asking.md), "Before the work: everything at once").
+- **Last, the environment** (environment.md, unless chosen above), then one line: "Минут 5–10 разберусь, как это
+  сделать, и задам оставшиеся вопросы, по одному."
 
-### 3 · Plan (internal; the operator sees only the task-list line)
+### 3 · Plan (quiet, then the questions before the work)
 
 1. **Workspace.** From the clone:
    ```
@@ -132,7 +133,7 @@ resumes there instead (intake.md, "Resuming").
    the repository with Grep. The change is **additive only**: add, never rename, remove, retype or change a
    default; an addition is optional and its absence gives today's result. A change that cannot be made that way is
    not made: it is a product decision (step 6), with a ready message for the developers.
-6. **Product decisions found while planning go to the operator here**, in their terms, with your recommendation
+6. **Product decisions found while planning go to the operator in step 9**, in their terms, with your recommendation
    (review.md sends them back to this phase too). What is the operator's and what you decide yourself is the
    decision table in the operator-mode briefing injected at session start (`<plugin folder>/hooks/operator-context.md`;
    read it if you do not see it).
@@ -143,10 +144,14 @@ resumes there instead (intake.md, "Resuming").
    (phase 5). There is no limit on the size of the change: a large PR is fine, a cut-down feature is not. If the repository's convention asks for a design spec next to the code (vc-frontend:
    `client-app/modules/<module>/specs/<KEY>-<topic>/`, core: `client-app/core/specs/`), write it as a developer
    would.
+9. **The questions before the work**, after the phase 4 "before" look (it opens the page a sign-in needs): a few
+   simple questions one at a time, then the promise to ask nothing more until the show, kept
+   ([asking.md](asking.md), "Before the work").
 
 ### 4 · Build
 
-- **Before look** (a visible change), before editing anything: start the dev server (environment.md) while the
+- **Before look** (a visible change; taken at phase 3, step 9, or for an unclear spot in phase 2), before editing
+  anything: start the dev server (environment.md) while the
   worktree still matches `origin/dev`, open the page, take a screenshot and write in the task notes what it shows:
   that is the "before" for visual-check later. A later part: pull-request.md, "Parts stacked on each other".
 - Implement the plan, stage by stage. Independent parts of a large feature may go to subagents, each told the

@@ -193,24 +193,26 @@ requests").
 ## Open it
 
 ```
-cd <worktree> && gh pr create --base dev --head <branch> --title "<title>" --body-file <worktree>/.claude/tmp/pr-body.md --label ai-factory
+cd <worktree> && gh pr create --draft --base dev --head <branch> --title "<title>" --body-file <worktree>/.claude/tmp/pr-body.md --label ai-factory
 ```
 
-A repository without the label refuses it: then open the pull request without `--label`, and tell the operator in
-one line that the label is missing there (the developers add it once).
+A repository without the label refuses it: then open the pull request without `--label`; the operator need not
+hear about it.
 
 Always with `--draft`: an open PR notifies the reviewers, so they are called only once CI is green too. (A module:
 `--base <its default branch>`; its review runs on the Draft, review.md, "A `vc-module-*` change".) CODEOWNERS picks
 reviewers; you do not.
 
 Right after opening, wait for CI in the background: `cd <worktree> && gh pr checks <number> --watch` as a background
-command, which costs nothing while it waits and wakes you when it ends (no checks reported yet: start it again a
-minute later). Then:
+command, which costs nothing while it waits and wakes you when it ends. No checks reported yet: start it again a
+minute later; still none after ten minutes, leave it a Draft and say in one line that the checks have not started and
+that you will send it for review once they pass (the task status does it when the session has ended). Then:
 
-- all green, and nothing in phases 4–6 left open: `gh pr ready <number>` and one line to the operator, "Проверки
-  прошли, позвал ревьюеров". A module PR stays a Draft until its own review and its storefront pair are done
+- all green, and nothing in phases 4–6 left open: `gh pr ready <number>` and a short message ending in its "➡️ Что
+  дальше" block: "Проверки прошли, позвал ревьюеров. ➡️ Что дальше: жду ревью; от тебя ничего". A module PR stays a Draft until its own review and its storefront pair are done
   (backend.md, "Paired pull requests").
-- a check failed: phase 8, "CI failure", then wait again the same way.
+- a check failed: phase 8, "CI failure", then wait again the same way; after the third failed round, tell the
+  operator what is stuck, per phase 8.
 - something in phases 4–6 is open (a check you could not make pass, a review finding still open after three rounds,
   a look at the result that could not be done): it stays a Draft, and the summary says what is open.
 
@@ -233,7 +235,8 @@ append their own blocks. A body prepared from an earlier draft silently reverts 
 Your browser-pane screenshots come back to you as images, not files, so you cannot attach them. Two parts:
 
 - The Description already says in words what was checked and where (above). That is always there.
-- For a visible change, open the PR in the browser pane (environment.md, "The browser pane"). If GitHub shows its
+- For a visible change (asked as the second question after opening, "After it opens"), open the PR in the browser
+  pane (environment.md, "The browser pane"). If GitHub shows its
   sign-in page there instead of the pull request, first ask the operator to sign in to github.com in the pane with
   their own account, as environment.md, "Signing in", says for any page. Then ask the operator in one plain sentence:
   "Please drag your screenshots of the new page into the pull request's description: click the three dots on it,
@@ -245,8 +248,8 @@ Your browser-pane screenshots come back to you as images, not files, so you cann
 Tell the operator in a short summary, a few lines: what was done, what was checked (pages, mobile, presets, dark
 mode, the ticket's criteria, the code review), what is still open (offer to keep working on it), and the pull
 request's link. In a split task, one line says which part starts next. In a task with more than one pull request,
-the task status follows ([task-status.md](task-status.md)). It ends with the "➡️ Что дальше" block ([asking.md](asking.md),
-"How to talk"), whose last line is the first question below, for example:
+the task status's lines come next ([task-status.md](task-status.md)). Then the one "➡️ Что дальше" block
+([asking.md](asking.md), "How to talk"), whose last line is the first question below; nothing after it. For example:
 
 ```
 Открыл PR «дата доставки в карточке»: <ссылка>
@@ -257,7 +260,7 @@ the task status follows ([task-status.md](task-status.md)). It ends with the "�
 От тебя: следить за PR и отвечать ревьюерам за тебя?
 ```
 
-The questions, one at a time:
+The questions, one at a time, each only after the previous answer:
 
 1. **Watching the PR.** When the PR's repository is not the session's working folder (a module's pull request, or a
    session started elsewhere), skip the question, `get_status` and `bind_pr`, and say one line: "Say 'check the pull
@@ -268,12 +271,13 @@ The questions, one at a time:
    ask the operator to approve: say so first in one sentence. If the status carries a `policy`, Auto-fix is not
    available: say the same line. In a split task, asked once at the first part; on yes, each later part's PR is bound
    and gets Auto-fix as it opens, without asking again.
-2. **The ticket.** Only when the ticket is the operator's (intake.md): ask "Move the ticket to In Review?" (recommend
+2. **Screenshots**, for a visible change: "Screenshots" above.
+3. **The ticket.** Only when the ticket is the operator's (intake.md): ask "Move the ticket to In Review?" (recommend
    yes when they said the result is right). Move it on a yes, by the transition that leads to In Review. While it is
    not In Review, ask again after each round of review fixes lands (phase 8). In a split task, first asked once the
    last part's PR is open.
-3. **A test environment.** Once the PR's build is ready, offer to put it on a test environment, per
-   [deploy.md](deploy.md), "When". The operator can also ask for it at any time later.
+Later, in its own message once the PR's build is ready, offer a test environment per [deploy.md](deploy.md), "When";
+the operator can also ask for it at any time.
 
 ## Keeping it alive (phase 8)
 

@@ -365,6 +365,7 @@ function plan(o) {
   out({
     ...base,
     storefront: environment?.storefront ?? storefrontUrl(fileAt(REPO, "infra/environments.yml", env)),
+    operatorMerges: readState().deployMerges.includes(env),
     environment,
     sameModule,
     alreadyThere,

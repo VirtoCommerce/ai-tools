@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileS
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-const emptyState = () => ({ environments: [], branches: [], worktrees: [], deployEnvironments: [] });
+const emptyState = () => ({ environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [] });
 
 export function statePath(env = process.env) {
   return join(env.CLAUDE_PLUGIN_DATA || join(homedir(), ".claude", "plugins", "data", "vc-buddy"), "state.json");
@@ -22,6 +22,7 @@ export function readState(file = statePath()) {
       branches: strings(raw.branches),
       worktrees: strings(raw.worktrees),
       deployEnvironments: strings(raw.deployEnvironments),
+      deployMerges: strings(raw.deployMerges),
     };
   } catch {
     return emptyState();
@@ -61,6 +62,16 @@ export function useDeployEnvironment(name, file = statePath()) {
   if (!/^[\w.-]+$/.test(String(name ?? ""))) throw new Error(`not an environment branch name: ${name}`);
   const state = readState(file);
   state.deployEnvironments = [name, ...state.deployEnvironments.filter((e) => e !== name)];
+  writeState(state, file);
+  return state;
+}
+
+// The environments where the operator once merged a deployment themselves: they have the rights there, so the next
+// deployment asks them to merge it and offers no team message.
+export function useDeployMerge(name, file = statePath()) {
+  if (!/^[\w.-]+$/.test(String(name ?? ""))) throw new Error(`not an environment branch name: ${name}`);
+  const state = readState(file);
+  if (!state.deployMerges.includes(name)) state.deployMerges.push(name);
   writeState(state, file);
   return state;
 }

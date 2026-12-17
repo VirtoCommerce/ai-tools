@@ -8,6 +8,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Questions after planning, one at a time — `vc-buddy` `0.1.57` — 2026-12-17
+
+- **The questions before the work come after planning,** when the agent knows whether a module changes: the environment at the end of agreeing what to build, then a quiet plan, then a few simple questions one at a time (never one big question), then nothing until the show.
+- **Deployment merge rights are remembered:** once the operator merged a deployment to an environment themselves, the next one there only asks them to merge it, with no team message.
+- **A paired task asks once:** the module's deployment yes comes with the questions before the work, to the environment the task already uses; its PR summary waits for the storefront PR.
+- **PR fixes:** the open command carries `--draft`; the wait for CI has an end; the message after opening has one "What next" block and the questions after it one by one.
+- **Smaller fixes:** the ambiguous-spot screenshot comes during the playback; the environment check skips criteria that passed locally; a later part asks only what is new; the operator style allows offering the long optional checks.
+
 ## Smoother path for the operator — `vc-buddy` `0.1.56` — 2026-12-17
 
 - **Everything at once before the work:** the environment, a sign-in, the optional checks and team messages are asked in one go after the task is agreed; then nothing more until the show, except what cannot be solved without a workaround.

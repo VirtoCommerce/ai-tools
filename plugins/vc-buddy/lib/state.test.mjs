@@ -8,10 +8,10 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addBranch, addWorktree, isFlowBranch, isInWorktree, readState, statePath, useDeployEnvironment, useEnvironment } from "./state.mjs";
+import { addBranch, addWorktree, isFlowBranch, isInWorktree, readState, statePath, useDeployEnvironment, useDeployMerge, useEnvironment } from "./state.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "state.mjs");
-const EMPTY = { environments: [], branches: [], worktrees: [], deployEnvironments: [] };
+const EMPTY = { environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [] };
 
 const dirs = [];
 process.on("exit", () => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -61,6 +61,16 @@ test("useDeployEnvironment remembers the chosen environments, newest first, and 
   assert.deepEqual(state.deployEnvironments, ["vcst-qa", "vcptcore-qa1"]);
   assert.deepEqual(readState(file).environments, ["https://a.example"]);
   assert.throws(() => useDeployEnvironment("a b", file));
+});
+
+test("useDeployMerge remembers each environment once and keeps the rest of the state", () => {
+  const { file } = fresh();
+  useDeployEnvironment("vcst-qa", file);
+  useDeployMerge("vcst-qa", file);
+  const state = useDeployMerge("vcst-qa", file);
+  assert.deepEqual(state.deployMerges, ["vcst-qa"]);
+  assert.deepEqual(readState(file).deployEnvironments, ["vcst-qa"]);
+  assert.throws(() => useDeployMerge("a b", file));
 });
 
 test("useEnvironment rejects ftp://x", () => {
