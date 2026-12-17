@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ревью k6-харнеса</title>
+<meta name="claude:search" content="Архитектурное ревью харнеса нагрузочного тестирования на k6 и плагина, который им управляет: инвентаризация, список дефектов с ссылками на код, сравнение «было → будет», целевая архитектура со схемой, план миграции и правила добавления флоу. Отчёт-аудит с таблицами и одной схемой слоёв.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: аудит, сухо и точно, вывод первым.
+   IDEA: отчёт инженерного аудита — заключение, ведомость дефектов, чертёж.
+   PICTURE: схема слоёв «было → будет» вверху, рядом ключевая цифра.
+   COLOUR and TYPE: белый, чернила #101418, одна жёлтая плашка у ключевой цифры, сланцевый; Manrope.
+   LAYOUT: цифра и вывод наверху, оглавление строкой, дальше разделы с таблицами. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#e9edf1);--muted:light-dark(#4a5560,#a3adb8);--line:light-dark(#dfe3e8,#2a323b);--slab:#ffd84a;--slab-ink:#101418;--soft:light-dark(#f4f6f8,#171d23);--red:light-dark(#b3261e,#ff8a80);--amber:light-dark(#8a5a00,#ffcc66);--green:light-dark(#1d6b3a,#7fd39b);--blue:light-dark(#1f4e8c,#8fb8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,44px);line-height:1.08;margin:0 0 14px;text-wrap:balance;font-weight:700}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.15;margin:0 0 14px;text-wrap:balance}
+h3{font-size:18px;margin:22px 0 8px}
+p{max-width:75ch}
+.lead{font-size:17px;color:var(--muted);max-width:80ch}
+.meta{font-size:13px;color:var(--muted)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-block:1px solid var(--line);background:var(--bg);overflow-x:auto;white-space:nowrap}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+nav a{color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:6px;font-size:14px;flex:none}
+nav a:hover,nav a:focus-visible{background:var(--soft);outline:2px solid transparent}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.slab{background:var(--slab);color:var(--slab-ink);padding:18px 20px;border-radius:4px;margin:18px 0}
+.slab b{font-size:clamp(30px,4vw,44px);line-height:1;display:block}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+ol.top{padding-left:22px;margin:6px 0}ol.top li{margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;margin:10px 0 20px}
+th,td{border-bottom:1px solid var(--line);padding:8px 8px;text-align:left;vertical-align:top}
+th{font-weight:600;background:var(--soft)}
+code{font-size:13px;background:var(--soft);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+pre{background:var(--soft);padding:14px;border-radius:6px;font-size:13px;line-height:1.45;overflow-x:auto}
+.sev{font-weight:700;white-space:nowrap}.s-c{color:var(--red)}.s-h{color:var(--red)}.s-m{color:var(--amber)}.s-l{color:var(--muted)}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;border:1px solid var(--line);white-space:nowrap}
+.p0{border-color:var(--red);color:var(--red)}.p1{border-color:var(--amber);color:var(--amber)}.p2{border-color:var(--muted);color:var(--muted)}
+.ok{color:var(--green)}.no{color:var(--red)}.hyp{color:var(--blue);font-weight:600}
+figure{margin:0}figcaption{font-size:13px;color:var(--muted);margin-top:8px}
+svg.arch{width:100%;height:auto;color:var(--ink)}
+.alt{background:var(--soft)}
+details{border:1px solid var(--line);border-radius:6px;padding:10px 14px;margin:10px 0}
+summary{cursor:pointer;font-weight:600}
+ul.check{list-style:none;padding-left:0}ul.check li{padding-left:26px;position:relative;margin:6px 0}ul.check li::before{content:"□";position:absolute;left:2px;color:var(--muted)}
+.scroll{overflow-x:auto}
+html{scroll-padding-top:72px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap hero">
+<div>
+<p class="meta">Архитектурное ревью · 9 декабря 2026 · харнес <code>vc-loadtests</code> @ <code>feat/vcst-6059-harness</code> (75335b1) · плагин <code>vc-loadtest</code> @ <code>feat/vc-loadtest-mvp</code> (6faa208c) · код не менялся, нагрузка не запускалась</p>
+<h1>Конвейер вокруг k6 сделан хорошо, а сам сценарий меряет не совсем то, что заявляет</h1>
+<p class="lead">Модель, профили, пороги, <code>run.json</code>, гейт и вердикт плагина — зрелая основа. Слабое место ниже: состояние виртуального пользователя перетекает между итерациями, шаги пользователя угадываются эвристикой, часть «пропущенных» действий не видна ни одной метрике, а оракул гейта не защищает код, который пишет метрики. Это чинится малыми шагами без смены движка и без нарушения D-xxx — кроме двух мест, где предлагаю пересмотр с обоснованием.</p>
+<div class="slab"><b>2 из 4</b>«домашних» шагов и обе половины «входа» на каждой итерации атрибутируются не тому шагу — проверено прогоном <code>lib/step-map.js</code> на реальном порядке вызовов из <code>scenarios/</code> (известно как F-18, здесь — с цифрами и причиной).</div>
+</div>
+<figure>
+<svg class="arch" viewBox="0 0 520 430" role="img" aria-label="Слои харнеса: сейчас шаги угадываются из requestMap, в целевой схеме шаг помечен явно, а генерик-код запросов вынесен из зоны правок спринт-ветки">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<text x="130" y="18" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Сейчас</text>
+<text x="390" y="18" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">Цель</text>
+<g fill="none" stroke="currentColor" stroke-width="1.2" font-size="12">
+<rect x="20" y="32" width="220" height="40" rx="4"/><text x="130" y="56" text-anchor="middle" fill="currentColor" stroke="none">main.js: Group1…4 (код)</text>
+<rect x="20" y="92" width="220" height="40" rx="4"/><text x="130" y="116" text-anchor="middle" fill="currentColor" stroke="none">scenarios/ + workflows/</text>
+<rect x="20" y="152" width="220" height="56" rx="4" stroke-dasharray="4 3"/><text x="130" y="176" text-anchor="middle" fill="currentColor" stroke="none">шаг = догадка по requestMap</text><text x="130" y="194" text-anchor="middle" fill="currentColor" stroke="none">(step-map.js, циклический поиск)</text>
+<rect x="20" y="228" width="220" height="56" rx="4"/><text x="130" y="252" text-anchor="middle" fill="currentColor" stroke="none">requests/_ParentRequest.js</text><text x="130" y="270" text-anchor="middle" fill="currentColor" stroke="none">check + запись метрик + теги</text>
+<rect x="20" y="304" width="220" height="40" rx="4"/><text x="130" y="328" text-anchor="middle" fill="currentColor" stroke="none">requests/*.js + graphql/</text>
+<rect x="20" y="364" width="220" height="40" rx="4"/><text x="130" y="388" text-anchor="middle" fill="currentColor" stroke="none">k6.config.js ← model.json</text>
+<line x1="130" y1="72" x2="130" y2="90" marker-end="url(#ar)"/><line x1="130" y1="132" x2="130" y2="150" marker-end="url(#ar)"/><line x1="130" y1="208" x2="130" y2="226" marker-end="url(#ar)"/><line x1="130" y1="284" x2="130" y2="302" marker-end="url(#ar)"/>
+<rect x="280" y="32" width="220" height="40" rx="4"/><text x="390" y="56" text-anchor="middle" fill="currentColor" stroke="none">journeys/: порядок шагов ← model</text>
+<rect x="280" y="92" width="220" height="56" rx="4" stroke-width="2.2"/><text x="390" y="116" text-anchor="middle" fill="currentColor" stroke="none">steps/: step("product page", …)</text><text x="390" y="134" text-anchor="middle" fill="currentColor" stroke="none">явная метка шага</text>
+<rect x="280" y="168" width="220" height="40" rx="4"/><text x="390" y="192" text-anchor="middle" fill="currentColor" stroke="none">requests/*.js + graphql/</text>
+<rect x="280" y="228" width="220" height="56" rx="4" stroke-width="2.2"/><text x="390" y="252" text-anchor="middle" fill="currentColor" stroke="none">lib/gql-client.js</text><text x="390" y="270" text-anchor="middle" fill="currentColor" stroke="none">теги, op_errors, лог — только main</text>
+<rect x="280" y="304" width="220" height="40" rx="4"/><text x="390" y="328" text-anchor="middle" fill="currentColor" stroke="none">lib/session.js: новое состояние/итер.</text>
+<rect x="280" y="364" width="220" height="40" rx="4"/><text x="390" y="388" text-anchor="middle" fill="currentColor" stroke="none">k6.config.js ← model.json (+ темп, вероятн.)</text>
+<line x1="390" y1="72" x2="390" y2="90" marker-end="url(#ar)"/><line x1="390" y1="148" x2="390" y2="166" marker-end="url(#ar)"/><line x1="390" y1="208" x2="390" y2="226" marker-end="url(#ar)"/>
+</g>
+<line x1="262" y1="30" x2="262" y2="410" stroke="currentColor" stroke-width=".6" stroke-dasharray="2 4"/>
+<text x="20" y="424" font-size="11" fill="currentColor">пунктир — эвристика</text><text x="280" y="424" font-size="11" fill="currentColor">жирное — что меняется</text>
+</svg>
+<figcaption>Главная разница: шаг пользователя становится фактом кода, а не выводом из таблицы; генерик-код запросов уходит из зоны, которую правит спринт-ветка.</figcaption>
+</figure>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Разделы">
+<a href="#summary">Резюме</a><a href="#owner">Поправки владельца</a><a href="#inventory">Инвентаризация</a><a href="#good-bad">Хорошо и плохо</a><a href="#defects">Косяки</a><a href="#compare">Было → будет</a><a href="#target">Целевая архитектура</a><a href="#migration">План миграции</a><a href="#rules">Правила флоу</a><a href="#practices">Бест практики</a><a href="#review">Ревью</a><a href="#sources">Источники</a>
+</nav>
+
+<section class="band" id="summary"><div class="wrap">
+<h2>Резюме на один экран</h2>
+<div class="cols">
+<div>
+<h3>Топ-5 проблем</h3>
+<ol class="top">
+<li><b>Состояние течёт между итерациями.</b> <code>ctx.headers</code> — это тот же объект, что <code>conf.headers</code> (<code>main.js:21</code>); вход дописывает туда <code>authorization</code> (<code>Token.js:66</code>), а выход не убирает его и ничего не отзывает (<code>Logout.js:13-24</code>: пустое тело, без заголовков сессии). «Анонимная» главная следующей итерации уходит с токеном прошлого пользователя. Так же живут <code>selectedCategory</code>, <code>page</code>, <code>previousOutline</code>: поиск по слову в Group3 после категории фильтруется по старой категории (<code>SearchProducts.js:21</code>). Smoke делает 1 итерацию и этого не видит.</li>
+<li><b>Шаги атрибутируются эвристикой.</b> <code>step_duration</code> строится циклическим поиском по <code>requestMap</code> (<code>lib/step-map.js:19-29</code>). На реальном порядке вызовов «вход» рвётся на две части с лишней «главной» между ними во всех группах; в Group2/3 <code>GetSlugInfo</code> страницы товара уходит в «категорию», <code>GetPage</code> — в «главную», первый <code>GetFullCart</code> оформления — в «добавление в корзину».</li>
+<li><b>Тест может сделать меньше и остаться зелёным.</b> Ответ 200 без <code>access_token</code> пропускает весь путь без ошибки (<code>Token.js:57-60</code>, <code>main.js:57</code>); пустой поиск — без страницы товара (<code>categories.js:31</code>); нет заказов — без заказа (<code>reorder.js:8</code>); исключение в <code>extractVariables</code> обрывает итерацию. Порога на <code>checks</code> нет.</li>
+<li><b>Оракул гейта не покрывает запись метрик.</b> Гейт сравнивает только фрагменты <code>check()</code>/<code>assertions()</code> (<code>loadtest-gate.mjs:128-157</code>), а <code>record()</code>, <code>requestTags()</code> и <code>opErrors.add</code> лежат в <code>requests/_ParentRequest.js</code> — в разрешённой зоне спринт-ветки. Порог на подметрику, где нет сэмплов, k6 считает пройденным, поэтому смена тега <code>name</code> тоже «тихо зелёная».</li>
+<li><b>Аккаунты выбираются случайно с повторами, репозиторий захламлён.</b> <code>Math.random()</code> по диапазону группы (<code>utils.js:20</code>): при 13 VU на 250 аккаунтов шанс совпадения в любой момент около 27 % — два VU делят одну корзину. 96 % отслеживаемых байтов — мёртвые JMeter-проекты; в <code>tools/update/HAR/har.har</code> лежит тело входа с паролем пула.</li>
+</ol>
+</div>
+<div>
+<h3>Топ-5 изменений</h3>
+<ol class="top">
+<li><span class="tag p0">P0</span> <b>Новая сессия на итерацию</b> (<code>lib/session.js</code>): свежая копия заголовков, сброс полей пользователя/каталога/корзины, а <code>selectedCategory</code> сбрасывается ещё и между проходами внутри одной итерации. Главное здесь — снять <code>authorization</code> при выходе; что именно должен слать <code>Logout</code>, в репозитории не подтверждено (<span class="hyp">гипотеза</span>). Smoke — 2 итерации на VU.</li>
+<li><span class="tag p0">P0</span> <b>Генерик-код запросов — в <code>lib/</code></b> (только main) <b>и запрет в гейте</b> на импорт <code>k6/http</code> и переопределение <code>request</code>/<code>record</code>/<code>requestTags</code>/<code>check*</code> в <code>requests/</code>. Сам по себе перенос дыру не закрывает: подкласс может затенить метод, а фрагмент оракула останется тем же.</li>
+<li><span class="tag p0">P0</span> <b>Видимые «пропуски»</b>: счётчик <code>journey_skipped{reason}</code>, проверки результата шага, лимит цикла корзины, явное завершение пути при <code>data: null</code> (с учётом в счётчике), темп после неудачного входа. Порог на эти метрики ставится только выводом и одобрением (§7.4a), а не выбранным числом.</li>
+<li><span class="tag p1">P1</span> <b>Явная метка шага</b> <code>step("product page", fn)</code>; <code>requestMap</code> остаётся декларацией в модели, а <code>harness-check</code> сверяет её с метками. Это пересмотр §6.1a и таблицы D-019 (обоснование и стоимость — в разделе ревью).</li>
+<li><span class="tag p1">P1</span> <b>Всё, что меняет нагрузку, — в хэш</b>: паузы, вероятности, число поисков, размер корзины, ключевые слова и дайджест кода путей (<code>scenarios/</code>, <code>workflows/</code>, <code>lib/</code>, <code>main.js</code>). Ещё сюда же: аккаунт по номеру VU в группе, sha256 образа, <code>harness-check</code>, легаси — в архив.</li>
+</ol>
+</div>
+</div>
+</div></section>
+
+
+<section class="band alt" id="owner"><div class="wrap">
+<h2>Поправки владельца после чтения ревью (9 декабря)</h2>
+<p class="lead"><b>Решение:</b> всё, что касается обновления и создания скриптов, замораживаем и сосредотачиваемся на плагине. Флоу плагина отлаживаем на заглушке «скрипт актуален», а к правильному обновлению скриптов возвращаемся потом. Ниже каждая поправка сверена с кодом и D-xxx, со статусом.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Поправка</th><th>Как сейчас (код)</th><th>Предложение</th><th>D-xxx</th><th>Статус</th></tr></thead>
+<tbody>
+<tr><td>1. Скрипты целиком делают агенты; в k6-проекте — только скрипты и их конфиг</td>
+<td>Обвязка обновления в k6-репозитории — <code>K6_Platform/tools/update/</code> (<code>Update.js</code>, <code>CheckHeaders.js</code>, <code>analyzeUsage.js</code>, <code>HAR/har.har</code> с паролем). Она уже не работает, а замену ей делает <code>script-check.mjs</code> плагина (обход, триаж, правки, debug-смоук). Агенту по D-019 разрешено править только <code>requests/</code>; <code>scenarios/</code>, <code>main.js</code> и <code>model.json</code> правит человек.</td>
+<td>Удалить <code>tools/update/</code> — функциональность ничего не теряет. <code>pipeline/</code> оставить: это не обвязка обновления, а CI прогона (systeminfo, <code>run.json</code>, экспорт в ES) и гейт. Гейт обязан жить там, где идёт CI, и браться из main (D-023). «Целиком агентами» означает пересмотр D-019: агент меняет и пути (<code>scenarios/</code>, <code>main.js</code>). Тогда оракул должен охранять и код путей, иначе ветка тихо выбросит вызов (ревьюер, B3). <code>model.json</code> (доли, профили, пороги) остаётся за человеком — <span class="hyp">подтвердите</span>.</td>
+<td>D-019 (пересмотр), D-017, D-023</td>
+<td>удаление <code>tools/update/</code> — сейчас; пересмотр D-019 — <b>заморожено</b></td></tr>
+<tr><td>2. Чёткие правила архитектуры, наименования и связей для автономных скилов</td>
+<td>Правила разбросаны по заголовку <code>triage.mjs</code>, <code>loadtest-script.md</code>, D-019, D-029 и <code>branch-rules.mjs</code>. Единого нормативного файла нет.</td>
+<td>Один нормативный файл в плагине (<code>knowledge/script-architecture.md</code>): слои, имена файлов и классов, регистрация, теги, проверки, состояние, данные. К нему машинная проверка <code>script-lint</code>, которую вызывают <code>fix</code> и гейт: для автономного агента правило без проверки — только совет. Черновик — раздел 7 этого отчёта.</td>
+<td>D-019, D-029</td>
+<td><b>заморожено</b></td></tr>
+<tr><td>3. URL сред брать из настроек плагина, а не из скрипта — обсудить</td>
+<td>В коде скрипта URL нет: k6 читает <code>model.json → environment.storefrontUrl</code> (<code>k6.config.js:21</code>), а там же <code>storeId</code>, <code>catalogId</code>, валюта. В <code>main.yml:61</code> захардкожен <code>API_URL</code>. Плагин знает стенд из <code>.env.&lt;env&gt;</code> (vc-init) и закреплённого хоста в доверенной декларации (D-001). Мост запрещает вызывающему передавать URL (D-001).</td>
+<td><b>Пересмотрено (D-031): URL не в конфиге плагина, а в репозитории проекта.</b> Данные стенда (URL витрины и API, store, catalog, culture, currency, ключевые слова, <code>stand.*</code>, <code>cleanup</code>, пороги) выносятся из <code>model.json</code> в <code>stands/&lt;name&gt;.json</code>. При запуске плагин передаёт только имя стенда, профиль, runId, ref/sha, thresholdFactor (только смоук) и dumpRequests. Пин D-001 становится пином на имя стенда, а хост читается из <code>stands/&lt;name&gt;.json</code> на sha прогона. Секреты — в секретах окружения CI. Хардкод в <code>main.yml:61</code> уходит. История и база ведутся по паре (стенд, профиль).</td>
+<td>D-001 (пин на имя стенда), D-031</td>
+<td><b>решено</b> (D-031); в MVP — не блокировать</td></tr>
+<tr><td>4. Проверка актуальности сама обновляет скрипт и гоняет смоук, без человека; смоук — только если были правки</td>
+<td>Без человека уже сейчас (D-014, D-017). Но смоук идёт всегда: сначала <code>smoke-script</code> — его dump сравнивается с обходами, затем до 3 debug-смоуков после правок. Итого до 4 смоуков.</td>
+<td>Первый смоук заменить статическим сравнением: документы обхода против <code>graphql/</code> и <code>getVars</code> скрипта. Смоук — только после правок, как debug-гейт. Что теряется: порядок и число вызовов и переменные времени выполнения видны только в dump. Их сравнивать с dump последнего прошедшего смоука — <span class="hyp">гипотеза</span>.</td>
+<td>D-014, D-017</td>
+<td><b>заморожено</b></td></tr>
+<tr><td>5. После отладки и смоука — сразу следующий шаг? Нужно ли «остудить» среду?</td>
+<td>Порядок такой: script (смоук, обходы с заказами) → stand (удаление заказов, очистка корзин, восстановление остатков, <code>reindex</code> с ожиданием конца, повторная проверка) → run. Шага «дать среде успокоиться» нет. <code>STAND_BUSY</code> видит только прогоны харнеса, но не другую нагрузку.</td>
+<td>Между смоуком и stand пауза не нужна: stand всё равно переписывает состояние. Нужна после stand, перед run: там только что закончились тяжёлые записи. Предлагаю шаг <code>settle</code> в конце stand: (а) дождаться, пока фоновые задачи платформы опустеют (есть ли для этого API — <span class="hyp">гипотеза</span>, проверить); (б) пауза N минут, N — в модели; (в) тихая проба: 1 VU, несколько вызовов, p95 против «холостой» базы стенда. Выше базы — ждать ещё, не больше K раз, затем INCONCLUSIVE «стенд не успокоился». Прогревать кэши отдельно не нужно: прогрев и есть рамп, а судится только плато.</td>
+<td>§5.1, §7.4a (новая причина INCONCLUSIVE)</td>
+<td>плагин — <b>в фокусе</b></td></tr>
+<tr><td>6. Заморозить обновление скриптов, отлаживать плагин на заглушке «скрипт актуален»</td>
+<td><code>run.mjs:111-112</code> не пускает официальный прогон без <code>script.phase = passed</code> и <code>passedSha</code> = голова ветки.</td>
+<td>Режим <code>chain.mjs begin --assume-script-current</code>. Шаг script пишет <code>phase: passed</code>, <code>passedSha</code> = голова ветки, <code>mode: assumed</code> — без смоука, обходов и заказов. <code>run.mjs</code> не меняется. В отчёте и вердикте — строка «скрипт не проверялся». Прогон неофициальный (не мержится), как в тестовом режиме D-009 — <span class="hyp">или официальный, если нужно отладить и мерж гейта</span>. Оговорка: такие прогоны меряют с известными дефектами D1, D4, D8. Для отладки флоу этого достаточно, но как база они не годятся.</td>
+<td>D-009, D-030</td>
+<td><b>в фокусе</b>, первый шаг</td></tr>
+<tr><td>7. Клиенту отдаём только плагин; проект нагрузки клиента — закрытый репозиторий, созданный плагином; запуск — плагином или вручную в CI</td>
+<td>Сейчас есть один проект — наш <code>vc-loadtests</code>. Плагин рассчитан на него: модель, стенд и URL лежат в нём, пайплайн только GitHub Actions.</td>
+<td>Плагин = шаблоны, правила (архитектура, наименования, связи) и генераторы. Проект клиента генерируется из них, самодостаточен и является источником правды: скрипты, <code>model.json</code>, <code>stands/*.json</code>, пороги, история, пайплайны. Любая правка, модель в том числе, идёт через PR. Модель формируют скилы плагина, но во время прогона её не передают: она читается на sha. Ручной запуск в CI даёт только вывод k6; вердикт, отчёт, Jira и подготовку стенда делает плагин, его можно вызвать потом на runId. Контракт с CI одинаков для GitHub и Azure: входы, артефакт (<code>summary.json</code>, <code>run.json</code>, лог), адаптер провайдера по оси code-host vc-init. Репозиторий хранит версию шаблона (<code>.vc-loadtest/template.json</code>); обновление шаблона приходит PR. Доступы: создать репозиторий (или пустой от клиента), запускать пайплайны, читать артефакты; токены — через vc-secrets. Создание репозитория и секреты CI — шаги человека. Наш <code>vc-loadtests</code> — один из проектов; привести его к шаблонам, когда они появятся.</td>
+<td>D-031 (уточняет D-001, D-016)</td>
+<td><b>решено</b>; генерация проекта — вне MVP</td></tr>
+<tr><td>8. Пользователи и пароли хранятся неправильно; при написании сценариев с нуля плагин должен уметь генерировать пользователей</td>
+<td>Пул <code>JmeterAccount1…5000@yopmail.com</code>: ящики yopmail может прочитать любой. Один пароль на весь пул и на все стенды, у него три копии: секрет репозитория <code>LOADTEST_ACCOUNT_PASSWORD</code>, vc-secrets оператора и <code>test-accounts.local.json</code> (аккаунт обхода). Пароль есть в истории git (<code>tools/update/HAR/har.har</code>, 644d00e). Диапазоны пула лежат в <code>model.json</code>. Для очистки стенда используется полный админ.</td>
+<td><b>Пользователи:</b> логины пула хранятся в <code>stands/&lt;стенд&gt;.json</code> в открытом виде; домен не публичный; аккаунт обхода — один из пула. У каждого стенда две служебные учётки с узкими правами. <b>Пароли:</b> у каждого стенда свой. Хранятся ровно в двух местах: секреты окружения стенда в CI (GitHub Environment / Azure variable group) и vc-secrets оператора. Больше нигде, и агент их не видит. <b>Смена пароля:</b> глагол плагина меняет пароль на стенде, человек вписывает новое значение в оба места. <b>Генерация:</b> при сценариях с нуля плагин сам создаёт пул по группам и ролям (B2B — организации и роли). Число аккаунтов берётся из модели; повторный запуск создаёт только недостающее; есть парная очистка. Какие API и права для этого нужны, будет проверено при реализации.</td>
+<td>D-032 (спека §8.1, §4.2)</td>
+<td><b>решено</b>; генерация — вне MVP (VCST-6066). Сейчас: сменить пароль пула, удалить <code>tools/update/</code></td></tr>
+<tr><td>9. Порядок шагов: сначала скрипт или сначала стенд на новых модулях?</td>
+<td>Цепочка script → stand → run → report. Шаг stand только сбрасывает данные. Сборку спринта на стенд ставят вне плагина, и версии с ожидаемыми не сравниваются (спека §5.1). Обновление скрипта опирается на то, что стоит на стенде в момент проверки.</td>
+<td>Цепочка <b>сборка → скрипт → стенд → прогон → отчёт</b>. Новый шаг 0 «сборка» проверяет и записывает версии; если они не совпадают — NO-GO. Деплой плагином — вне MVP и не внутри шага скрипта. Стенд готовится после скрипта: обходы оставляют заказы и корзины. Перед прогоном версии сверяются повторно. Правило: весь цикл проходит на одной сборке. Ожидаемые версии в MVP — то, что стоит на стенде на старте цикла.</td>
+<td>D-033</td>
+<td><b>решено</b>; шаг 0 — в фокусе</td></tr>
+</tbody></table></div>
+<h3>Что из плана миграции (раздел 6) заморожено, а что в фокусе</h3>
+<ul>
+<li><b>Заморожено</b> (это правки скрипта и процесса его обновления):
+<ul>
+<li>шаги 2–5 — сессия, генерик-клиент, аккаунты, видимые пропуски;</li>
+<li>7 — метка шага;</li>
+<li>10 — <code>steps/</code>;</li>
+<li>11–12 — теги и заголовки.</li>
+</ul>
+Дефекты D1–D8 и D10–D13 остаются в ведомости и вернутся вместе с правилами из поправки 2.</li>
+<li><b>В фокусе</b> (плагин и инфраструктура прогона):
+<ul>
+<li>заглушка «скрипт актуален»;</li>
+<li><code>settle</code> перед прогоном;</li>
+<li>стенд из конфига плагина;</li>
+<li>шаг 1 (ротация пароля, архив легаси вместе с <code>tools/update/</code>);</li>
+<li>8 (sha256 образа, <code>harness-check</code>);</li>
+<li>9 (один оракул);</li>
+<li>13 (источник окружения);</li>
+<li>6 (методология в хэше) — по желанию.</li>
+</ul></li>
+</ul>
+</div></section>
+
+<section class="band alt" id="inventory"><div class="wrap">
+<h2>1. Инвентаризация: как устроено сейчас</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Область</th><th>Как сейчас</th><th>Где</th></tr></thead>
+<tbody>
+<tr><td>Структура</td><td>Живой путь — только <code>K6_Platform/</code>: <code>load-tests/</code> (main.js, k6.config.js, model.json, lib/, requests/ 41 класс, graphql/ 32 документа, scenarios/, workflows/), <code>pipeline/</code> (гейт, run.json, ES), Dockerfile/compose. Остальное (<code>Prof_Serv</code>, <code>Platform_Tasks</code>, <code>Utilities</code>, <code>Virto_Templates</code>, <code>jmeter.log</code>) ни одним workflow не вызывается.</td><td><code>.github/workflows/main.yml:119,173,185</code></td></tr>
+<tr><td>Сценарии и флоу</td><td>4 группы = 4 экспортируемые функции; общий скелет: главная → вход → очистка корзины → действие → очистка → выход. Group1 поиск ×10, Group2 категории ×10, Group3 набирает корзину до <code>cartLineItems</code> (40, smoke 3) и оформляет заказ, Group4 открывает старый заказ.</td><td><code>main.js:51-119</code>, <code>workflows/browse-and-buy.js:15</code></td></tr>
+<tr><td>Модель нагрузки</td><td><code>model.json</code> — один источник групп, долей, аккаунтов, шагов, профилей (<code>smoke</code> per-vu-iterations, <code>sprint-closed</code> ramping-vus 50 VU 30/120/1 мин), порогов, параметров вердикта, стенда, разрешения на очистку. Версии — sha256 канонического JSON групп и профиля.</td><td><code>model.json</code>, <code>k6.config.js:7-16</code>, <code>lib/model.js</code></td></tr>
+<tr><td>Конфиг и окружения</td><td>Один стенд в <code>model.environment</code>; паузы, вероятности, число поисков, заголовки браузера и таймаут 200 с — константы в <code>k6.config.js</code>; хост API, blob образа и ES — литералы в workflow.</td><td><code>k6.config.js:117-200</code>, <code>main.yml:61-64</code></td></tr>
+<tr><td>Данные и аккаунты</td><td>Пул <code>JmeterAccount{n}@yopmail.com</code>, диапазоны на группу (1–250, 251–500, 1001–5000, 951–1000), выбор случайный на каждой итерации. Ключевые слова — в модели. Товары и категории добываются из ответов (корреляция через <code>ctx</code>).</td><td><code>model.json:25-79</code>, <code>utils.js:13-23</code></td></tr>
+<tr><td>Секреты</td><td>Пароль пула — секрет репозитория, только через <code>-e</code>, <code>--include-system-env-vars=false</code>; пароль ES видит только расширение вывода; в лог не попадают пароль и <code>authorization</code>. Но в git лежат <code>har.har</code> с телом входа и JMeter-файлы с паролями и JWT.</td><td><code>main.yml:146-157</code>, <code>_ParentRequest.js:82-113</code></td></tr>
+<tr><td>Пороги и SLO</td><td>Пустые пороги <code>max&gt;=0</code> на каждую операцию, группу и шаг — чтобы summary содержал разбивку. Судящие пороги <code>sprint-closed</code> = <code>null</code> (не выведены, запуск откажет — fail loud). У smoke один санитарный порог p95 &lt; 200 с.</td><td><code>k6.config.js:67-100</code>, <code>main.js:29-43</code></td></tr>
+<tr><td>Гейт</td><td><code>loadtest-gate.yml</code> на push в <code>loadtest/sprint-*</code>: судья — копия скрипта из main; 6 правил (ветка, разрешённые пути, run.json от спринт-профиля на предке головы, официальный вердикт, журнал, неизменный оракул <code>check()</code>/<code>assertions()</code>), три job с минимальными правами.</td><td><code>loadtest-gate.mjs:212-294</code></td></tr>
+<tr><td>Отчёты</td><td>CI: <code>summary.json</code> (handleSummary), <code>run.json</code> (always), <code>report.html</code> (web dashboard), артефакт 90 дней; ES-индекс + статистика для Grafana. Плагин: вердикт, база, сигнатуры ошибок из строк <code>LOADTEST_ERROR</code>, <code>reports/&lt;NN-NN&gt;/</code> рядом со скриптом.</td><td><code>main.js:124-142</code>, <code>write-run-json.mjs</code></td></tr>
+<tr><td>Запуск</td><td>CI: <code>workflow_dispatch</code> (вход <code>profile</code>, <code>runId</code>, <code>thresholdFactor</code>, <code>dumpRequests</code>), concurrency на стенд, образ из tar в blob. Локально: документированного пути нет — только <code>docker-compose.yml</code> с обязательным ES-выводом.</td><td><code>main.yml:6-214</code>, <code>docker-compose.yml</code></td></tr>
+<tr><td>Связь с плагином</td><td>Плагин читает <code>model.json</code> (через <code>lib/model.js</code> харнеса), ключи summary (<code>op_errors</code>, <code>step_duration</code>, <code>orders_completed</code>), строки <code>LOADTEST_ERROR</code>/<code>LOADTEST_DUMP</code>/<code>LOADTEST_RESP</code>, <code>requestMap</code> (триаж, debug-гейт); запускает workflow через закреплённый инструмент моста; правила ветки дублирует в <code>branch-rules.mjs</code>.</td><td><code>plugins/vc-loadtest/scripts/lib/summary.mjs:64-77</code>, <code>signatures.mjs:74-89</code></td></tr>
+</tbody></table></div>
+<h3>Следы JMeter: что живо, что мёртво</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>След</th><th>Статус</th><th>Доказательство</th></tr></thead>
+<tbody>
+<tr><td>Префикс пула <code>JmeterAccount</code></td><td class="ok">живое имя</td><td><code>model.json:25,43,60,79</code> → <code>utils.js:18-20</code></td></tr>
+<tr><td>Адрес «Jmeter» / <code>jmeter@test.com</code> в оформлении</td><td class="ok">живое значение в запросах</td><td><code>requests/AddOrUpdateCart{Payment,Shipment}_UpdateAddress.js</code></td></tr>
+<tr><td>Ошибочные Trend <code>httpErrors</code>/<code>graphqlErrors</code> (ES-формат легаси)</td><td class="ok">живые для Grafana и миграции истории</td><td><code>_ParentRequest.js:203,346</code>; спека §7.1</td></tr>
+<tr><td><code>COLOR_MODE = 'azdo'</code>, префиксы <code>##[error]</code></td><td>наследие Azure DevOps; плагин терпит оба вида</td><td><code>k6.config.js:19</code>, <code>signatures.mjs:75</code></td></tr>
+<tr><td>Ветка Azure DevOps в <code>get-installed-version.ps1</code></td><td class="no">мёртвая</td><td><code>get-installed-version.ps1:107-113</code></td></tr>
+<tr><td>Все <code>.jmx</code>, <code>.jtl</code>, <code>RUN.txt</code>, <code>ResultsComparer_Jmeter</code>, <code>jmeter.log</code> (2 МБ, в git)</td><td class="no">мёртвые / артефакты</td><td>не вызываются; ≈1,3 ГБ отслеживаемых байтов, <code>.git</code> 1,4 ГБ</td></tr>
+<tr><td><code>tools/update/CheckHeaders.js</code>, <code>analyzeUsage.js</code></td><td class="no">сломаны (неверные пути)</td><td><code>CheckHeaders.js:5</code>, <code>analyzeUsage.js:4-6</code>; спека §1</td></tr>
+<tr><td><code>Prof_Serv/OPUS</code></td><td class="no">мёртвый, не форк текущего харнеса</td><td>свой ранний k6-прототип (<code>schemes.js</code> 4676 строк) и JMeter</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="good-bad"><div class="wrap">
+<h2>2. Что хорошо и что плохо</h2>
+<div class="cols">
+<div>
+<h3 class="ok">Хорошо</h3>
+<ul>
+<li>Одна модель для k6 и плагина, хэш-версии меняются со смыслом, а не с форматированием (<code>lib/model.js:15-27</code>, <code>k6.config.js:16</code>).</li>
+<li>Fail loud: невалидная модель, невыведенные пороги, нет пароля — запуск не стартует (<code>k6.config.js:8-9,94</code>, <code>main.js:47-49</code>).</li>
+<li>Фаза <code>ramp/plateau/rampdown</code> как тег — судится только плато (<code>lib/metrics.js:14-18</code>).</li>
+<li>Свой <code>step_duration</code> — сумма <code>http_req_duration</code>, без пауз; это правильнее <code>group_duration</code>, который включает sleep (k6 #921).</li>
+<li><code>op_errors</code> пишется в <code>finally</code> — отказ check не теряет сэмпл (<code>_ParentRequest.js:36-40</code>).</li>
+<li>Тег <code>name</code> = имя операции: один URL <code>/graphql</code> не сливает операции (рекомендация k6 по URL grouping).</li>
+<li>Exit 99 — результат, а не падение job; <code>run.json</code> пишется всегда и фиксирует движок (<code>main.yml:146-164</code>, <code>write-run-json.mjs:53-95</code>).</li>
+<li>Гейт: судья из main, append-only эпохи, три job с минимальными правами, причины всех правил сразу (<code>loadtest-gate.yml:30-110</code>).</li>
+<li>Закреплённый Dockerfile (k6 v1.8.3, xk6 v1.5.1, коммит расширения), политика апгрейда движка (спека §6.2).</li>
+<li>Лог ошибок без пароля и <code>authorization</code> (<code>_ParentRequest.js:100-113</code>, <code>Token.js:53-55</code>).</li>
+</ul>
+</div>
+<div>
+<h3 class="no">Плохо</h3>
+<ul>
+<li>Модульное состояние <code>ctx</code> живёт всю жизнь VU, итерации не изолированы (<code>main.js:18-25</code>).</li>
+<li>Генерик-код и проверки лежат в зоне, которую правит агент (<code>requests/_ParentRequest.js</code>).</li>
+<li>Шаги выводятся, а не помечаются (<code>lib/step-map.js:19-29</code>); <code>requestMap</code> дублирует порядок вызовов из <code>scenarios/</code>.</li>
+<li>Проверки — только «200 и нет errors»; результат действия не проверяется; на <code>checks</code> нет порога.</li>
+<li>Методология частично в коде и вне хэша (<code>k6.config.js:117-173</code>).</li>
+<li><code>__VU</code>/<code>__ITER</code> как теги каждого запроса, а у ошибочных Trend ещё <code>payload</code>, <code>error_message</code> и JSON контекста (<code>_ParentRequest.js:62,203-210,333-346</code>).</li>
+<li>Удалённые импорты jslib на каждом запуске, неиспользуемый <code>jsonpath</code> в 7 файлах.</li>
+<li>Нет локального запуска одной командой и нет проверок харнеса на PR в main (гейт пропускает не-спринт ветки как «not gated»).</li>
+<li>Два независимых парсера оракула: <code>loadtest-gate.mjs:45-157</code> и <code>branch-rules.mjs:61-136</code>.</li>
+<li>1,3 ГБ мёртвого легаси с паролями и JWT в истории.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="defects"><div class="wrap">
+<h2>3. Косяки: ведомость</h2>
+<p class="meta">Severity: <span class="sev s-c">Critical</span> — результат прогона неверен или есть утечка; <span class="sev s-h">High</span> — тест может пройти, не проверив; <span class="sev s-m">Medium</span> — точность, хрупкость; <span class="sev s-l">Low</span> — гигиена. <span class="hyp">Гипотеза</span> — не подтверждено кодом или наблюдением.</p>
+<div class="scroll"><table class="stack" id="defect-table">
+<thead><tr><th>#</th><th>Severity</th><th>Вид</th><th>Что не так</th><th>Где</th></tr></thead>
+<tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="compare"><div class="wrap">
+<h2>4. Было → будет</h2>
+<div class="scroll"><table class="stack" id="compare-table">
+<thead><tr><th>Область</th><th>Было</th><th>+ / − было</th><th>Будет</th><th>+ / − будет</th></tr></thead>
+<tbody></tbody></table></div>
+</div></section>
+
+<section class="band alt" id="target"><div class="wrap">
+<h2>5. Целевая архитектура</h2>
+<p>Движок, образ, ES, модель, гейт и вердикт плагина остаются. Меняется внутреннее устройство <code>load-tests/</code>: пять слоёв с явной границей между «механикой» (её правит спринт-ветка) и «методологией» (её правит человек в main).</p>
+<pre>K6_Platform/load-tests/
+  model.json                 методология: группы, шаги, доли, профили, пороги, вердикт, стенд
+                             + methodology: паузы, вероятности, число поисков, cartLineItems, keywords (в хэше)
+  k6.config.js               сценарии/пороги из model.json (как сейчас) — main
+  main.js                    экспорт Group1…4 = journeys/*, handleSummary — main
+  lib/                       ── только main ──
+    gql-client.js            один POST, теги {name, phase}, op_errors, лог LOADTEST_*, таймаут, базовые проверки
+    session.js               newSession(): копия заголовков, сброс полей, аккаунт по номеру VU в группе
+    step.js                  step(name, fn): проверка имени по model, step_duration, step_outcome
+    metrics.js, model.js, step-map.js (только валидация requestMap по dump), vendor/ (k6-summary, k6-utils)
+  journeys/                  ── main ── порядок шагов, циклы и вероятности из model.methodology
+    search.js catalog.js order.js reorder.js
+  steps/                     ── main; спринт-ветка — гипотеза, только с отпечатком вызовов ── какие операции делает шаг
+    home.js sign-in.js product-page.js add-to-cart.js checkout.js place-order.js …
+  requests/                  ── спринт-ветка ── класс на операцию: getVars, extractVariables, свои check()
+  graphql/                   ── спринт-ветка ── документы
+  reports/&lt;NN-NN&gt;/, reports/epochs.json   ── спринт-ветка (как сейчас)
+K6_Platform/run.sh           локальный запуск: тот же образ, те же -e, без ES, results/ локально
+K6_Platform/pipeline/        гейт, run.json, ES, harness-check.mjs (новый)</pre>
+<h3>Слои и контракт между ними</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Слой</th><th>Отвечает за</th><th>Не делает</th><th>Кто меняет</th></tr></thead>
+<tbody>
+<tr><td>Клиент API <code>lib/gql-client.js</code></td><td>отправка, теги, <code>op_errors</code>, лог ошибок без секретов, «200 и нет errors»</td><td>не знает шагов и групп</td><td>человек, main</td></tr>
+<tr><td>Операция <code>requests/*.js</code></td><td>переменные, корреляция в сессию, проверки этой операции (оракул)</td><td>не пишет метрики, не спит</td><td>агент на спринт-ветке</td></tr>
+<tr><td>Шаг <code>steps/*.js</code></td><td>последовательность операций одного действия пользователя и проверка его результата</td><td>не решает, сколько раз и с какой вероятностью</td><td>агент (после пересмотра D-019), иначе человек</td></tr>
+<tr><td>Путь <code>journeys/*.js</code></td><td>порядок шагов, паузы, циклы, вероятности — из модели</td><td>не вызывает операции напрямую</td><td>человек, main</td></tr>
+<tr><td>Сценарий/профиль <code>k6.config.js</code></td><td>executor, VU/rate, длительности, пороги — из модели</td><td>—</td><td>человек через <code>model.json</code></td></tr>
+</tbody></table></div>
+<h3>Запуск одной командой, отчёт и гейт</h3>
+<ul>
+<li><code>K6_Platform/run.sh smoke</code> (или <code>npm run lt:smoke</code>) — локально: тот же tar-образ, <code>--include-system-env-vars=false</code>, <code>-e PROFILE</code>, пароль через vc-secrets; против стенда — только после <code>/loadtest-stand</code> GO (иначе Group3 создаст заказы после <code>ordersBaselineAt</code>), без ES-вывода, <code>results/summary.json</code> и <code>report.html</code> рядом. Это путь человека; агент по-прежнему гоняет smoke через закреплённый dispatch (D-001).</li>
+<li>CI — без изменений по контракту, плюс проверка sha256 образа против закреплённого значения и <code>harness-check</code> на PR в main.</li>
+<li>Отчёт и вердикт остаются у плагина (спека §7.4a); харнес добавляет в summary <code>step_outcome</code>, <code>journey_skipped</code>, <code>checks</code>. Судящий порог на них — только выведенный и одобренный, как остальные.</li>
+<li>Гейт: запрещает в <code>requests/</code> импорт <code>k6/http</code> и переопределение <code>request</code>/<code>record</code>/<code>requestTags</code>/<code>check*</code>; реализация оракула одна, плагин её импортирует. <span class="hyp">Гипотеза:</span> <code>steps/</code> в зоне спринт-ветки — только вместе с отпечатком вызовов шага.</li>
+</ul>
+</div></section>
+
+<section class="band" id="migration"><div class="wrap">
+<h2>6. План миграции малыми шагами</h2>
+<p>Каждый шаг — отдельный PR человека в main (зона методологии), smoke на 2 итерации перед мержем. Шаги, меняющие цифры, начинают новую линию истории явно: запись в <code>epochs.json</code> или смена хэша методологии.</p>
+<div class="scroll"><table class="stack" id="plan-table">
+<thead><tr><th>#</th><th>Шаг</th><th>Приоритет</th><th>Усилие</th><th>Ломает текущие запуски?</th></tr></thead>
+<tbody></tbody></table></div>
+</div></section>
+
+<section class="band alt" id="rules"><div class="wrap">
+<h2>7. Правила для флоу</h2>
+<div class="cols">
+<div>
+<h3>Как добавить новый флоу (шаг или путь)</h3>
+<ul class="check">
+<li><b>Методология — человек в main.</b> Новый шаг: имя в <code>model.json groups.&lt;G&gt;.steps</code> (строчные слова через пробел, без <code>, : { } "</code>), доля/паузы/вероятности — в <code>methodology</code>. Это новая линия: хэш сменится сам.</li>
+<li><b>Файлы.</b> Операция: <code>graphql/&lt;OperationName&gt;.graphql</code> + <code>requests/&lt;OperationName&gt;[_&lt;Sub&gt;].js</code>, регистрация в <code>requests/_Init.js</code>. Шаг: <code>steps/&lt;step-name&gt;.js</code> с <code>step("&lt;имя из модели&gt;", …)</code>. Путь: <code>journeys/&lt;group&gt;.js</code>.</li>
+<li><b>Нейминг.</b> Класс = <code>operationName</code> фронтенда; вариант одного документа — суффикс <code>_Init</code>, <code>_UpdateAddress</code>; разные документы под одним именем — <code>_&lt;n&gt;</code> (спека §4.1).</li>
+<li><b>Теги.</b> Только <code>name</code> (полное имя операции) и <code>phase</code> — их ставит клиент; шаг ставит <code>step</code> и <code>scenario</code>. Никаких id, VU, итераций, текстов ошибок в тегах — это metadata или лог.</li>
+<li><b>Checks.</b> В операции: что ответ содержит нужное (<code>data.cart.id</code>, непустой <code>items</code> там, где пусто — ошибка). В шаге: бизнес-результат (строка добавилась, заказ создан). Имя check — <code>&lt;Op&gt;: &lt;что проверено&gt;</code>.</li>
+<li><b>Thresholds.</b> Порог «на глаз» на <code>checks</code> или пропуски не ставится. Пустой разбор (<code>max&gt;=0</code>) появится сам из <code>InitRequests()</code> и <code>steps</code>. Судящий порог — только через вывод (<code>derive-thresholds.mjs</code>) и PR владельца; до этого <code>null</code>.</li>
+<li><b>Данные.</b> Никаких литералов id, slug, URL: стенд — из модели, товар/категория/корзина — из ответов через сессию, аккаунт — из диапазона группы, пароль — только <code>__ENV</code>. Ключевые слова — <code>model.data</code>, и <code>/loadtest-stand</code> проверяет, что каждое находит товар.</li>
+<li><b>Оракул и база.</b> Новый <code>check()</code> — расширение оракула (гейт его потом охраняет). Новый шаг или изменение больше половины вызовов шага — запись в <code>reports/epochs.json</code> (§6.1a); базу шага не переносить со старой эпохи.</li>
+<li><b>Smoke перед PR.</b> <code>run.sh smoke</code> локально или smoke-dispatch: все группы прошли, 2 итерации, ноль ошибок классов product/script, <code>journey_skipped</code> = 0, в dump у каждого запроса есть шаг.</li>
+</ul>
+</div>
+<div>
+<h3>Как обновить существующий</h3>
+<ul class="check">
+<li><b>Механика (агент, спринт-ветка):</b> документ, переменные, заголовки, порядок вызовов внутри шага, корреляция — только <code>graphql/</code>, <code>requests/</code> (и <code>steps/</code> после решения), журнал в <code>decisions.json</code>.</li>
+<li><b>Никогда:</b> ослабить или удалить <code>check()</code>, добавить retry/skip вокруг падающего вызова, подогнать под ошибку витрины (§3a, §4.1a, D-017).</li>
+<li><b>Переименование операции:</b> класс переименовать, тег <code>name</code> сменится — значит старый порог на операцию перестанет получать сэмплы и молча пройдёт. Перенести порог на новое имя в том же PR человека или отметить «not exercised» в отчёте.</li>
+<li><b>Общий класс:</b> менять, только если все группы, которые его вызывают, увидели одно и то же изменение (D-029).</li>
+<li><b>Сверка шага:</b> после правки smoke-dump показывает каждую операцию в ожидаемом шаге; <code>requestMap</code> пересобирается из dump, а не правится руками.</li>
+<li><b>Smoke:</b> до 3 попыток на спринт-ветке (§3a), каждая — с тем же sha, что потом пойдёт в полный прогон.</li>
+</ul>
+<h3>Что проверяет ревьюер</h3>
+<ul class="check">
+<li>Нет литералов стенда, id, паролей; все данные из модели, ответа или <code>__ENV</code>.</li>
+<li>Теги низкой кардинальности; имя check говорит, что проверено.</li>
+<li>Каждый вызов шага внутри <code>step()</code>; имя шага есть в модели.</li>
+<li>Состояние пишется в сессию, а не в модульные переменные.</li>
+<li><code>extractVariables</code> не бросает на <code>data: null</code>, а отмечает пропуск.</li>
+<li>Изменение, меняющее нагрузку (паузы, вероятности, число повторов, размер страницы, код пути), отражено в модели или дайджесте и меняет хэш.</li>
+<li>Нет прямого <code>http</code> и переопределений базовых методов в <code>requests/</code>.</li>
+<li>Smoke приложен (run id), 2 итерации, ноль пропусков.</li>
+</ul>
+</div>
+</div>
+</div></section>
+
+<section class="band" id="practices"><div class="wrap">
+<h2>8. Бест практики k6 и применимость к нам</h2>
+<div class="scroll"><table class="stack" id="practice-table">
+<thead><tr><th>Практика</th><th>Источник</th><th>К нам</th><th>Почему</th></tr></thead>
+<tbody></tbody></table></div>
+</div></section>
+
+<section class="band alt" id="review"><div class="wrap">
+<h2>9. Независимое ревью и что изменилось после него</h2>
+<div id="review-body">
+<p>Предложения ушли субагенту без выводов этого отчёта: у него были только код, спека, журнал решений и список изменений. Он сам перечитал 9 исходных предпосылок, и все подтвердились: утечка заголовка, пустой <code>Logout</code>, протекающая категория, коллизии аккаунтов, тихие пропуски, правки <code>record()</code> на ветке, ошибочная атрибуция шагов (проверил прогоном), параметры вне хэша, пароль в <code>har.har</code>. Слабыми он счёл сами предложения: 7 CONFIRMED, 9 WEAK, 2 CONFLICT, ни одного WRONG. Всё ниже уже внесено в разделы выше.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Предложение</th><th>Вердикт</th><th>Почему</th><th>Что изменилось в отчёте</th></tr></thead><tbody><tr><td>A1 сессия на итерацию</td><td>WEAK</td><td>утечка подтверждена; сброса на итерацию мало — <code>selectedCategory</code> течёт и внутри итерации Group3; тело <code>Logout</code> ничем не подтверждено</td><td>+ сброс между проходами; отзыв токена → гипотеза, главное — снять заголовок</td></tr><tr><td>A2 аккаунт по idInTest</td><td>WEAK</td><td><code>idInTest</code> глобален на 4 сценария; фиксированный аккаунт сужает разброс (25 из 4000 в G3) и меняет нагрузку</td><td>номер VU в группе + шаг по итерации; «ломает: да», эпоха</td></tr><tr><td>A3 пропуски и checks</td><td>WEAK</td><td>порог выбранным числом противоречит §7.4a; продолжать после <code>data: null</code> — значит слать запросы со старым состоянием</td><td>порог — только выведенный; путь завершается явно; класс сигнатуры для D-005(5)</td></tr><tr><td>A4 лимит цикла корзины</td><td>CONFIRMED</td><td>цикл без выхода, усиливается пустыми поисками</td><td>P0, при лимите — без оформления, с учётом</td></tr><tr><td>A5 явная метка шага</td><td>CONFLICT §6.1a, D-019</td><td><code>requestMap</code> читают derive-thresholds, triage, script-check, debug-gate; Token/Logout не попадают в dump; выведенная карта в хэшируемой модели рвала бы линию</td><td>карта остаётся декларацией, сверка в harness-check; усилие L; пересмотр — решение владельца</td></tr><tr><td>B1 генерик в lib/</td><td>WEAK</td><td>перенос не закрывает дыру: подкласс затеняет метод, <code>Token</code>/<code>Logout</code> уже зовут <code>http.post</code> сами</td><td>+ запрет в гейте; новый дефект D21</td></tr><tr><td>B2 один оракул</td><td>CONFIRMED</td><td>копии уже расходятся (<code>obj.check(</code>, regex)</td><td>в тестовом режиме D-009 — импорт из baseRef</td></tr><tr><td>B3 steps/ на спринт-ветке</td><td>CONFLICT §3a, D-019</td><td>ветка могла бы тихо выбросить вызов из шага, оракул этого не видит</td><td>→ гипотеза, P2, только с отпечатком вызовов</td></tr><tr><td>C1 методология в хэш</td><td>CONFIRMED</td><td>совпадает с §3a/§6.1a</td><td>+ дайджест кода путей (D22)</td></tr><tr><td>C2 теги</td><td>WEAK (приоритет занижен)</td><td><code>__VU</code>/<code>__ITER</code> — неограниченные серии в памяти генератора за 150 мин</td><td>P2 → P1</td></tr><tr><td>C3 vendor jslib</td><td>CONFIRMED</td><td>9 импортов по сети, jsonpath не используется</td><td>—</td></tr><tr><td>C4 окружение входом</td><td>WEAK</td><td>вход должен сверяться с пином хоста D-001</td><td>добавлено</td></tr><tr><td>C5 sha256 образа</td><td>CONFIRMED</td><td><code>k6ImageName</code> — вход, нужен справочник имя → sha</td><td>добавлено</td></tr><tr><td>C6 заголовки</td><td>CONFIRMED</td><td>Chrome 116 у Logout, <code>query</code> на мутациях</td><td>—</td></tr><tr><td>D1 легаси и har.har</td><td>CONFIRMED</td><td>удаление не чистит историю, исправление — ротация; <code>Update.js</code> читает HAR/; удаление базовых классов из <code>_Init</code> меняет ключи summary</td><td>формулировка исправлена</td></tr><tr><td>D2 harness-check</td><td>WEAK</td><td>PR от <code>GITHUB_TOKEN</code> не запускает <code>pull_request</code> — обязательная проверка заблокирует мерж гейта</td><td>не обязательная для PR гейта</td></tr><tr><td>D3 локальный запуск</td><td>WEAK</td><td>обходит GO стенда и создаёт заказы после <code>ordersBaselineAt</code></td><td>vc-secrets + GO или без Group3</td></tr><tr><td>E слои</td><td>CONFIRMED (направление; усилие L)</td><td>перенос проверок меняет то, что покрывает оракул</td><td>гейт и branch-rules меняются в том же шаге</td></tr></tbody></table></div>
+<h3>Чего я не увидел, а ревьюер нашёл (каждый пункт перепроверен по коду)</h3>
+<ul>
+<li>Обход оракула затенением метода — D21.</li>
+<li>Код путей вне хэша — D22, добавлен в шаг 6 плана.</li>
+<li>Неудачный вход даёт быстрый цикл дешёвых вызовов — D23.</li>
+<li>«Главная» меняет смысл по ходу прогона: на первой итерации она анонимная, дальше — со входом. Это следствие D1.</li>
+<li>Неполный экземпляр шага при обрыве итерации — D24.</li>
+<li>Размер страниц в <code>getVars</code> на спринт-ветке — D25.</li>
+</ul>
+<p><span class="hyp">Остаются гипотезами:</span></p>
+<ul>
+<li>что именно должен отправлять <code>Logout</code>;</li>
+<li><code>steps/</code> в зоне спринт-ветки;</li>
+<li>точная версия k6 в CI-образе (tar не распакован).</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+<h2>10. Источники</h2>
+<ol id="source-list" style="font-size:14px"></ol>
+<p class="meta">Код: <code>/home/danil/_VIRTO/vc-loadtests</code> @ 75335b1, <code>/home/danil/_VIRTO/ai-tools-vc-loadtest-mvp</code> @ 6faa208c. Спека <code>docs/superpowers/specs/2026-12-02-vc-loadtest-design.md</code>; <code>decisions.md</code> D-001…D-030, <code>followups.md</code>, <code>progress.md</code>. База знаний: KB-7564A9BF (отзыв токена). Документация k6 на момент чтения описывает v2.x; харнес работает на v1.x — различия отмечены.</p>
+</div></section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const code=s=>esc(s).replace(/`([^`]+)`/g,'<code>$1</code>');
+const sevCls={Critical:'s-c',High:'s-h',Medium:'s-m',Low:'s-l'};
+const defects=[
+["D1","Critical","баг, флак","`ctx.headers` — тот же объект, что `conf.headers`; вход записывает в него `authorization`, выход его не снимает. Запросы «главной» до входа на итерациях ≥2 идут с токеном прошлого пользователя (по базе знаний access-токен живёт ~30 мин и по умолчанию отзывом не гасится). Smoke (1 итерация) этого не видит.","`main.js:21`, `Token.js:66`, `Logout.js:13-24`"],
+["D2","High","баг","`Logout` шлёт пустое тело без заголовков сессии на `/revoke/token`: отзывать нечего — эндпойнт отзывает переданный в теле токен (KB-7564A9BF). Check «200» проходит, ничего не проверив.","`Logout.js:13-24`"],
+["D3","High","баг, данные","Поля прошлой итерации/шага живут в `ctx`: `selectedCategory` попадает в фильтр поиска по слову (Group3 после категории ищет внутри старой категории), а на итерации ≥2 — в поиск главной вместе с `page` и `previousOutline`.","`SearchProducts.js:21-25`, `categories.js:7`, `main.js:18`"],
+["D4","High","метрики","Шаг выводится циклическим поиском по `requestMap`: «вход» рвётся на 2 экземпляра с «главной» между ними во всех группах; в Group2/3 `GetSlugInfo` товара → «категория», `GetPage` категории → «главная», первый `GetFullCart` оформления → «добавление в корзину». Проверено прогоном `step-map.js` на порядке вызовов `scenarios/` (F-18).","`lib/step-map.js:19-29`, `model.json:28-88`, `scenarios/auth/login.js:11`"],
+["D5","High","проходит, не проверив","Ответ `/connect/token` 200 без `access_token` → `isLogin=false` → весь путь пропущен, `op_errors` = 0.","`Token.js:57-73`, `main.js:57`"],
+["D6","High","проходит, не проверив","Пустой поиск/категория → без страницы товара; нет заказов → без открытия заказа; товар недоступен → без добавления. Ни одна метрика не считает пропуск; порога на `checks` нет; checks не проверяют результат действия.","`categories.js:31-38`, `reorder.js:8`, `add-items.js:10-17`, `k6.config.js:67-100`"],
+["D7","High","оракул","Спринт-ветке разрешено править `requests/_ParentRequest.js`, а гейт охраняет только тексты `check()`/`assertions()`: `record()`, `opErrors.add`, `requestTags()` можно изменить и пройти гейт. Порог на подметрику без сэмплов k6 считает пройденным, поэтому переименование тега тоже даёт «тихий зелёный».","`_ParentRequest.js:61-78`, `loadtest-gate.mjs:128-157,229`; k6 `metrics/thresholds.go`"],
+["D8","High","флак","Аккаунт выбирается `Math.random()` по диапазону на каждой итерации: при 13 VU/250 аккаунтов вероятность, что в данный момент двое делят аккаунт (и корзину), ≈27 %; Group2 ≈16 %, Group3 ≈7 %, Group4 ≈6 %. `ClearCart` одного VU стирает корзину другого.","`utils.js:13-23`"],
+["D9","High","секрет","В git лежит `tools/update/HAR/har.har` с телом входа аккаунта пула (пароль открытым текстом), плюс JMeter-файлы с паролями и JWT. Ротация уже в F-03, но файл в текущей ветке.","`K6_Platform/tools/update/HAR/har.har` (~стр. 9525)"],
+["D10","Medium","хрупкость","`extractVariables` разыменовывает `data.*` без проверки: ответ с `data: null` бросает исключение, итерация обрывается без выхода и очистки корзины, пропуск нигде не учтён.","`AddItem.js:35`, `GetFullCart.js:23-24`, `SearchProducts.js:33`, `AddOrUpdateCartShipment_Init.js:25`, `GetOrders.js:24`"],
+["D11","Medium","хрупкость","Цикл набора корзины Group3 без ограничения попыток: если товары не добавляются, VU крутится до конца сценария.","`workflows/browse-and-buy.js:15-19`"],
+["D12","Medium","сравнимость","Паузы, вероятности, число поисков, `cartLineItems`, ключевые слова и заголовки не входят в хэши `modelVersion`/`profileVersion`: их правка меняет нагрузку, но не начинает новую линию (спека §2.3 называет think time частью модели).","`k6.config.js:16,117-173`, `model.json:15-19`"],
+["D13","Medium","метрики","`__VU` и `__ITER` — теги каждого запроса; у `httpErrors`/`graphqlErrors` ещё `payload`, `error_message` и JSON контекста (с категориями и товарами). Высокая кардинальность серий; значение Trend — `timings.connecting`, бессмысленное как мера.","`_ParentRequest.js:62,203-210,333-346`"],
+["D14","Medium","воспроизводимость","Удалённые модули jslib.k6.io грузятся на каждом запуске; `jsonpath` импортирован и не используется в 7 файлах.","`main.js:2`, `utils.js:2`, `GetFullCart.js:1` и др."],
+["D15","Medium","хардкод","Хост API, контейнер образа, ES-хост — литералы workflow; стенд дублируется в `model.environment`; образ запускается по тегу `:latest`, sha256 tar записывается, но не сверяется.","`main.yml:61-64,127-131`, `es-export.yml:41`, `docker-compose.yml:6`"],
+["D16","Medium","хардкод","Заголовки браузера захардкожены (Chrome 141, у `Logout` — Chrome 116); `x-graphql-operation-type: query` и для мутаций (спека §4.1 это уже отмечает).","`k6.config.js:183-200`, `Logout.js:18`"],
+["D17","Medium","дублирование","Два парсера оракула и правил ветки — в гейте и в плагине; синхронность держит только reference-сьют.","`loadtest-gate.mjs:45-157`, `plugins/vc-loadtest/scripts/lib/branch-rules.mjs:61-136`"],
+["D18","Low","мёртвый код","`GetSuppliers.js` (класс `SearchSuppliers`, нет .graphql, не зарегистрирован), `getThreadsFromPerc`, `generateSuppliersFilter`, базовые `AddOrUpdateCartShipment`/`Payment` в `InitRequests` (дают пустые пороги на неиспользуемые имена), флаги `check*State`.","`requests/GetSuppliers.js`, `utils.js:53-67`, `_Init.js:65,69`, `_ParentRequest.js:211,347`"],
+["D19","Low","наследие","`COLOR_MODE='azdo'` в GitHub Actions; ветка ADO в `get-installed-version.ps1`; сломанные `CheckHeaders.js`/`analyzeUsage.js`; 1,3 ГБ JMeter-проектов и `jmeter.log` в git.","`k6.config.js:19`, `get-installed-version.ps1:107-113`"],
+["D20","Low","нет защиты","PR человека в main не проверяется ничем, кроме ревью: гейт отвечает «not gated», проверок модели и согласованности шагов нет.","`loadtest-gate.yml:78-84`"],
+["D21","High","оракул","Оракул обходится затенением: подкласс в `requests/` может определить `checkStatusCode200(){}` или свой `request()` с прямым `http.post` (так уже сделаны `Token`/`Logout`). Фрагмент `assertions(){this.checkStatusCode200(ctx);}` остаётся прежним, и гейт проходит. Найдено ревьюером.","`Token.js:15`, `Logout.js:24`, `loadtest-gate.mjs:128-157`"],
+["D22","Medium","сравнимость","Правки `scenarios/`, `workflows/`, `lib/`, `main.js`, `k6.config.js` не входят в хэш, поэтому изменение кода пути меняет цифры без новой линии. Это расходится с §6.1a: «смена методологии ⇒ новая линия». Найдено ревьюером.","`k6.config.js:16`"],
+["D23","Medium","метрики","Неудачный вход превращает VU в быстрый цикл: итерация — это «главная» + `Token` + 1–3 с паузы, без единой строки `LOADTEST_ERROR` (только `errorLog`). Закрытая модель крутит дешёвые вызовы примерно в 10 раз чаще, и пропускная способность выглядит лучше. Найдено ревьюером.","`main.js:53-60`, `scenarios/auth/login.js:19`"],
+["D24","Medium","метрики","Итерация, оборванная исключением, всё равно сбрасывает в `finally` неполный экземпляр шага. Перцентили шага смещаются вниз. Найдено ревьюером.","`lib/steps.js:35-36`, `main.js:63-64`"],
+["D25","Low","граница","Параметры размера страниц (`maxLevel: 4`, `productsFirst: 6`) лежат в `getVars` в `requests/`, то есть в зоне спринт-ветки, хотя это рычаги нагрузки. Найдено ревьюером.","`requests/Categories.js:19`, `requests/GetSearchResults.js:22`"]
+];
+document.querySelector('#defect-table tbody').innerHTML=defects.map(d=>`<tr><td>${d[0]}</td><td class="sev ${sevCls[d[1]]}">${d[1]}</td><td>${esc(d[2])}</td><td>${code(d[3])}</td><td>${code(d[4])}</td></tr>`).join('');
+
+const cmp=[
+["Изоляция итераций","`ctx` модуля на всю жизнь VU","+ просто; − утечки токена и фильтров (D1–D3)","`newSession()` в начале каждой функции группы","+ итерации независимы; − «главная» станет честно анонимной, цифры шага сдвинутся (новая эпоха)"],
+["Шаг пользователя","вывод из `requestMap` (§6.1a)","+ шаги — данные модели, их читают derive-thresholds, triage, script-check, debug-gate; − ошибки атрибуции (D4, F-18)","`step(name, fn)` в коде; `requestMap` остаётся декларацией в модели, `harness-check` сверяет её с метками (Token/Logout в dump не попадают — их сверять по коду)","+ атрибуция по факту, потребители плагина не меняются; − пересмотр §6.1a и D-019, усилие L, эпоха для неверно атрибутированных шагов"],
+["Граница механики","спринт-ветка: `graphql/`, `requests/` целиком","+ узкая зона; − в зоне лежит запись метрик и её можно затенить (D7, D21), новые вызовы в шаге не применимы (F-19)","генерик в `lib/` (main) + запрет в гейте на `k6/http` и переопределение `request/record/requestTags/check*`; `steps/` — только с защитой отпечатком вызовов (гипотеза, решение владельца)","+ оракул полный; − `steps/` без отпечатка дал бы ветке тихо выбросить вызов и «ускорить» шаг"],
+["Проверки","200 + нет `errors`; порогов на checks нет","+ дёшево; − пропуски невидимы (D5, D6, D23)","проверки результата шага + `journey_skipped` + явное завершение пути при сбое; порог — только выведенный и одобренный (§7.4a)","+ пропуск виден в summary и в вердикте; − первые прогоны покажут скрытые пропуски, класс сигнатуры для «200 без токена» в D-005(5) нужно добавить"],
+["Аккаунты","случайный из диапазона","+ размазывает нагрузку; − коллизии корзин (D8)","номер VU в группе (`idInTest` минус смещение группы из k6.config.js) + шаг `vus_группы` на итерацию по модулю диапазона; ёмкость проверять в k6.config.js","+ без коллизий и с тем же разбросом аккаунтов; − `idInTest` глобален на 4 сценария, смещение считать самим; меняет профиль данных → эпоха"],
+["Методология и хэш","часть в `k6.config.js`, вне хэша","+ легко крутить; − тихо ломает сравнимость (D12)","`model.methodology` в хэше","+ линия меняется сама; − один разрыв истории при переносе"],
+["Теги и метрики","`__VU`, `__ITER`, тексты ошибок в тегах","+ ES видит всё; − неограниченное число серий в памяти генератора за 150 мин (D13)","теги `name/phase/step/scenario`; id — metadata и лог","+ меньше серий и памяти; − дашборды Grafana, читающие эти теги, надо проверить"],
+["Окружения","`model.environment` + литералы workflow","+ один стенд — просто; − два источника хоста (D15)","один источник; вход workflow сверяется с доверенным пином хоста (D-001); sha256 образа — по карте имя → sha","+ готово к стенду клиента (Post-MVP); − маленькая правка workflow"],
+["Локальный запуск","нет","−: smoke только через CI","`run.sh smoke` с паролем из vc-secrets; против стенда — только после `/loadtest-stand` GO, иначе без Group3 (заказы после `ordersBaselineAt`)","+ разработчик видит ошибку за минуты; − риск испортить базу заказов, если обойти GO"],
+["Проверки PR в main","только ревью","−: модель/шаги не валидируются (D20)","`harness-check` без секретов, не обязательный для PR гейта","+ ловит рассинхрон до мержа; − PR, открытый `GITHUB_TOKEN`, не запускает `pull_request`, поэтому обязательная проверка заблокировала бы мерж гейта"],
+["Оракул в двух местах","гейт + плагин","+ независимы; − уже расходятся: `obj.check(` и regex-литералы (D17)","плагин импортирует гейт харнеса (в тестовом режиме D-009 — из baseRef)","+ одна реализация; − плагин зависит от файла харнеса (как уже с `lib/model.js`)"],
+["Легаси","1,3 ГБ JMeter в репозитории","−: шум, секреты, клон 1,4 ГБ (D9, D19)","сменить пароль (F-03) — это и есть исправление; `har.har` и читающий его `tools/update/Update.js` — в архив","+ чистый харнес; − удаление файла не чистит историю; переписывание истории — решение человека"]
+];
+document.querySelector('#compare-table tbody').innerHTML=cmp.map(r=>`<tr>${r.map(c=>`<td>${code(c)}</td>`).join('')}</tr>`).join('');
+
+const plan=[
+["1","Сменить пароль пула (F-03); `har.har` и `Update.js` — в архив, легаси — в архив","P0","S","нет"],
+["2","`lib/session.js`: новая сессия на итерацию, сброс `selectedCategory` между проходами, выход снимает `authorization`; smoke 2 итерации","P0","S","цифры «главная»/«вход» и поиска Group3 сдвинутся → запись эпохи"],
+["3","Генерик `_ParentRequest` → `lib/gql-client.js`; гейт запрещает `k6/http` и переопределения в `requests/` (`Token`/`Logout` переводятся на клиент)","P0","M","нет (переименований операций нет)"],
+["4","Аккаунт по номеру VU в группе с шагом по итерации; проверка ёмкости в k6.config.js","P0","S","да: меняется профиль данных → эпоха"],
+["5","`journey_skipped`, проверки результата, явное завершение пути при `data: null`, лимит цикла корзины (при лимите — без оформления, с учётом), темп после неудачного входа, без сброса неполного шага","P0","M","может впервые показать FAIL/INCONCLUSIVE — это цель"],
+["6","`model.methodology` (паузы, вероятности, поиски, корзина, слова) + дайджест кода путей в хэш","P1","S","новая линия (один раз, осознанно)"],
+["7","Решение владельца по §6.1a/D-019, затем `step(name, fn)`; `requestMap` остаётся в модели, `harness-check` сверяет","P1","L","эпоха для шагов, где атрибуция была неверной"],
+["8","`harness-check` на PR (не обязательный для PR гейта); `run.sh smoke` (vc-secrets, GO стенда); sha256 образа по карте; jslib в `vendor/`","P1","S","нет"],
+["9","Одна реализация оракула (плагин импортирует гейт)","P1","S","нет"],
+["10","ГИПОТЕЗА: `steps/` в зоне спринт-ветки — только с отпечатком вызовов шага в гейте; решение владельца по §3a/D-019","P2","M","нет; открывает F-19"],
+["11","Убрать `__VU/__ITER`/тексты из тегов; судьба `httpErrors/graphqlErrors` после проверки дашбордов","P1","S","дашборды Grafana — проверить"],
+["12","Заголовки в одном месте, тип операции по документу; без `azdo`-префиксов","P2","S","нет"],
+["13","Один источник окружения, вход сверяется с пином хоста D-001 (Post-MVP)","P2","S","нет"]
+];
+document.querySelector('#plan-table tbody').innerHTML=plan.map(r=>`<tr><td>${r[0]}</td><td>${code(r[1])}</td><td><span class="tag ${r[2].toLowerCase()}">${r[2]}</span></td><td>${r[3]}</td><td>${code(r[4])}</td></tr>`).join('');
+
+const pr=[
+["Сценарии и executors: отдельная функция на сценарий (`exec`), open vs closed","[1][2]","да, уже","`exec` на группу есть; open-модель — спека §4.3/§6.1 уже планирует `sprint-open`, не дублирую"],
+["Тест-типы: smoke, average-load, stress, soak, spike, breakpoint; ramp 5–15 %, плато ≥5× ramp","[3][4]","частично","ramp 30/151 ≈ 20 % — спека §4.3 знает; профили Post-MVP — данные модели, не новый скрипт"],
+["Пороги как гейт (exit 99), `abortOnFail` для breakpoint","[5][6]","да","exit 99 уже результат; `abortOnFail` — только для stress/breakpoint Post-MVP"],
+["Порог на подметрику без сэмплов проходит","[7][8]","да, критично","объясняет D7 и правило «переименовал операцию — перенеси порог»"],
+["Checks не валят тест — нужен порог на `checks`","[9]","да","сейчас порога нет (D6)"],
+["Теги низкой кардинальности; id — в metadata (`exec.vu.metrics.metadata`)","[10][11]","да","D13"],
+["Тег `name` для динамических URL / одного эндпойнта","[12]","да, уже","имя операции в `name` — правильно"],
+["`group()` по действию пользователя, не по запросу; `group_duration` включает sleep","[13][14]","частично","свой `step_duration` без пауз лучше; явная метка шага — тот же принцип «по действию»"],
+["`SharedArray` для данных, `open()` только в init","[15][16]","да, при росте данных","сейчас данных мало (модель); для списков аккаунтов/товаров клиента — `SharedArray`"],
+["Уникальные данные на VU через `exec.vu.idInTest`","[17]","да","D8"],
+["Модули: локальные с полным именем; удалённые грузятся в рантайме; `k6 archive`","[18][19]","да","vendor jslib (D14)"],
+["Переменные: `-e/__ENV`, `--include-system-env-vars`, приоритет опций","[20][21]","да, уже","харнес делает правильно"],
+["Структура: config (workloads/env) · scenarios · tests; API-клиент возвращает ответ и ничего больше; общие пороги в одном модуле","[22]","да, адаптировано","наши «workloads» = профили модели; клиент API = `lib/gql-client.js`, но с записью `op_errors` — у нас это часть контракта с плагином"],
+["CI: `setup-k6-action`/`run-k6-action`","[23]","нет","нам нужен свой образ с ES-расширением и закреплённый tar (§6.2); экшены подходят после ухода от расширения (k6 v2)"],
+["Сравнение с базой: Grafana Cloud (звёздный прогон, одинаковый скрипт)","[24]","нет","то же делает плагин (база, медиана 3 чистых, эпохи) без облака; вывод облака «только тот же скрипт» совпадает с нашими эпохами"],
+["Вывод: OTel / Prometheus RW вместо ES-расширения","[25][26]","позже","спека §6.2 п.5: вместе с переходом на k6 v2"],
+["Web dashboard export","[27]","да, уже","`report.html`"],
+["`--new-machine-readable-summary` (с v1.5)","[28]","осторожно","меняет форму summary, которую читает `summary.mjs`; `run.json` уже фиксирует флаг"],
+["GraphQL в k6: POST JSON, имя операции","[29]","да, уже","у нас лучше: `operationName` в теле и в теге"]
+];
+document.querySelector('#practice-table tbody').innerHTML=pr.map(r=>`<tr>${r.map((c,i)=>`<td${i==2?' style="white-space:nowrap"':''}>${code(c)}</td>`).join('')}</tr>`).join('');
+
+const src=[
+["https://grafana.com/docs/k6/latest/using-k6/scenarios/","k6 docs — Scenarios"],
+["https://grafana.com/docs/k6/latest/using-k6/scenarios/concepts/open-vs-closed/","k6 docs — Open and closed models"],
+["https://grafana.com/docs/k6/latest/testing-guides/test-types/","k6 docs — Test types"],
+["https://grafana.com/docs/k6/latest/testing-guides/test-types/load-testing/","k6 docs — Average-load testing"],
+["https://grafana.com/docs/k6/latest/using-k6/thresholds/","k6 docs — Thresholds"],
+["https://grafana.com/docs/learning-paths/automate-k6-cicd/handle-exit-code/","Grafana learning path — exit codes"],
+["https://github.com/grafana/k6/issues/2540","k6 #2540 — thresholds without samples"],
+["https://github.com/grafana/k6/blob/master/metrics/thresholds.go","k6 source — thresholds.go"],
+["https://grafana.com/docs/k6/latest/using-k6/checks/","k6 docs — Checks"],
+["https://grafana.com/docs/k6/latest/javascript-api/k6-execution/","k6 docs — k6/execution (metadata, idInTest)"],
+["https://grafana.com/docs/grafana-cloud/platform/cost-management-and-billing/analyze-costs/reduce-costs/performance-testing-costs/","Grafana Cloud — high-cardinality tags"],
+["https://grafana.com/docs/k6/latest/using-k6/http-requests/","k6 docs — HTTP requests, URL grouping"],
+["https://grafana.com/docs/k6/latest/using-k6/tags-and-groups/","k6 docs — Tags and groups"],
+["https://github.com/grafana/k6/issues/921","k6 #921 — group_duration includes sleep"],
+["https://grafana.com/docs/k6/latest/javascript-api/k6-data/sharedarray/","k6 docs — SharedArray"],
+["https://grafana.com/docs/k6/latest/javascript-api/init-context/open/","k6 docs — open()"],
+["https://grafana.com/docs/k6/latest/javascript-api/k6-execution/","k6 docs — exec.vu.idInTest"],
+["https://grafana.com/docs/k6/latest/using-k6/modules/","k6 docs — Modules"],
+["https://grafana.com/docs/k6/latest/misc/archive/","k6 docs — k6 archive"],
+["https://grafana.com/docs/k6/latest/using-k6/environment-variables/","k6 docs — Environment variables"],
+["https://grafana.com/docs/k6/latest/using-k6/k6-options/how-to/","k6 docs — Options precedence"],
+["https://grafana.com/blog/organizing-your-grafana-k6-performance-testing-suite-best-practices-to-get-started/","Grafana blog — Organizing your k6 suite"],
+["https://grafana.com/blog/performance-testing-with-grafana-k6-and-github-actions/","Grafana blog — k6 and GitHub Actions"],
+["https://grafana.com/docs/grafana-cloud/testing/k6/analyze-results/test-comparison/","Grafana Cloud k6 — test comparison"],
+["https://grafana.com/docs/k6/latest/results-output/real-time/","k6 docs — real-time outputs"],
+["https://grafana.com/docs/k6/latest/release-notes/v2.0.0/","k6 v2.0.0 release notes"],
+["https://grafana.com/docs/k6/latest/results-output/web-dashboard/","k6 docs — Web dashboard"],
+["https://grafana.com/docs/k6/latest/release-notes/v1.5.0/","k6 v1.5.0 release notes"],
+["https://grafana.com/blog/2019/09/19/how-to-load-test-graphql/","Grafana blog — load testing GraphQL"],
+["https://grafana.com/docs/k6/latest/extensions/run/","k6 docs — running extensions (auto resolution)"],
+["https://github.com/grafana/quickpizza","grafana/quickpizza — reference k6 folder"]
+];
+document.getElementById('source-list').innerHTML=src.map(s=>`<li><a href="${esc(s[0])}">${esc(s[1])}</a> — <code>${esc(s[0])}</code></li>`).join('');
+}
+</script>
+</body>
+</html>
