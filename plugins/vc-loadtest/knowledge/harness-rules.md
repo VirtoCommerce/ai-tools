@@ -68,6 +68,16 @@ How each check is made:
   request is actually sent in. An operation sent in a step that does not declare it, a request outside every
   `step()`, and a step entered that sent none of its declared operations fail the dry-run; a step never reached and a
   declared operation never sent are listed as not covered.
+- **The variant forms** (harness Rule 5, D-078, D-079). A variant of a shared document declares its input form in its
+  operation class — `readonly form: InputForm = { filled: [...], empty: [...] }`, a plain literal of variable paths; a
+  document variant declares none, its graphql file is its form. `triage` matches every walk call of an operation with
+  variants to exactly one variant (documents by structure: an inlined value is not a new document): a call no form
+  takes is `F1`, a call two forms take is `F2` — findings that stop nothing; a new form is a decision for the harness's
+  owner (a new variant with its own name, or a looser form), never merged into an existing series by the agent. The
+  dry-run fails a variant whose `variables()` does not send its own form, or also sends another variant's.
+  On a sprint branch a variant added or removed, or a changed `form` literal, is `critical: comparability`
+  (zone `variants`, `branch-rules.mjs` `variantChanges`): it decides which series a request lands in — the owner's
+  call, never a way to make an `F1` go away.
 
 ## Rules learned in sprint 26-25
 

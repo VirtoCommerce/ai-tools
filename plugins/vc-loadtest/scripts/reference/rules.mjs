@@ -89,5 +89,14 @@ export function cases() {
     checkOracle(base, { [OPS]: baseText("operations/catalog.ts").replace("'has product': (d: any) => !!d?.product", "'has product': (d: any) => !!d?.product, 'has id': (d: any) => !!d?.product?.id") }),
     checkOracle(base, { [OPS]: baseText("operations/catalog.ts").split("export class GetProduct")[0], [`${LOAD_TESTS}operations/product.ts`]: `export class GetProduct${baseText("operations/catalog.ts").split("export class GetProduct")[1]}` }),
   ]));
+  // Rule 5 (D-078/D-079): a variant added, removed or with another form is the owner's, not free script.
+  const VARIANTS = "export class SearchKeyword extends GraphQLOperation<{ query: string }> {\n  readonly form: InputForm = { filled: ['query'] };\n  constructor() { super('SearchProducts', 'Keyword', open('../graphql/SearchProducts.graphql')); }\n  variables(i: { query: string }) { return { query: i.query }; }\n}\n";
+  const varOf = (after) => classify(null, { extra: { [`${LOAD_TESTS}operations/search.ts`]: [VARIANTS, after] } }).changes.filter((c) => c.zone === "variants").map((c) => [c.critical, /form \{filled:\['query'\]\} → \{filled:\['first'\]\}|added|removed/.exec(c.detail)?.[0] || c.detail]);
+  out.push(row("z34", "a variant's form changed, a variant added or removed: critical comparability; a body change elsewhere is script", [[["comparability", "form {filled:['query']} → {filled:['first']}"]], [["comparability", "added"]], [["comparability", "removed"]], []], [
+    varOf(VARIANTS.replace("filled: ['query']", "filled: ['first']")),
+    varOf(`${VARIANTS}export class SearchBlock extends GraphQLOperation<void> {\n  readonly form: InputForm = { empty: ['query'] };\n  constructor() { super('SearchProducts', 'Block', open('../graphql/SearchProducts.graphql')); }\n  variables() { return {}; }\n}\n`),
+    varOf(VARIANTS.replace("'Keyword'", "")),
+    varOf(VARIANTS.replace("return { query: i.query };", "return { query: i.query, first: 16 };")),
+  ]));
   return out;
 }

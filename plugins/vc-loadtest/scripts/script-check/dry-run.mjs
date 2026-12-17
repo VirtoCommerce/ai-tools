@@ -11,13 +11,16 @@
 // for, more than MAX_REQUESTS requests in one iteration (a loop), a failing check — and the ACTUAL step map against
 // model.json requestMap (D-070, D-071): an operation sent in a step that does not declare it, a request outside every
 // step(), a step entered that sent none of its declared operations. A step never entered and a declared operation
-// never sent are listed as not covered, not refused. The result goes into the state with the sha it ran at: `smoke`
-// refuses unless dry-run passed at the branch head on a clean tree.
+// never sent are listed as not covered, not refused. And every request of an operation with variants against the forms
+// the harness declares (Rule 5, D-078; forms.mjs): sent under its own name, it must match its own variant and no other
+// one. The result goes into the state with the sha it ran at: `smoke` refuses unless dry-run passed at the branch head
+// on a clean tree.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { leaves, matchVariants, readForms } from "./forms.mjs";
 
 export const MAX_REQUESTS = 500;
 export const GROUP_TIMEOUT_MS = 90_000;
@@ -68,7 +71,7 @@ const count = (list, key) => list.reduce((m, x) => ({ ...m, [x[key]]: (m[x[key]]
  * journeys: { completed, skipped, failed, reasons: { "<result>: <reason>": n } } from the journey_outcome samples.
  * steps: { notEntered: [step], unsent: { step: [op] } } — what the iteration did not cover; listed, never a problem.
  */
-export function judgeGroup(raw, def = {}) {
+export function judgeGroup(raw, def = {}, byOp = {}) {
   const declared = (def && def.requestMap) || {};
   const stepMap = raw.stepMap || {};
   const entered = raw.entered || [];
@@ -94,6 +97,15 @@ export function judgeGroup(raw, def = {}) {
   for (const step of raw.overflow ? [] : new Set(entered)) {
     if (!(declared[step] || []).length) continue; // a step without declared operations is reported above if it sent any
     if (!(stepMap[step] || []).some((op) => declared[step].includes(op))) problems.push(`step "${step}" was entered and sent none of its declared operations`);
+  }
+  // Each variant sends its own form (Rule 5): matches its own declaration, and no other variant's.
+  for (const f of raw.forms || []) {
+    const variants = byOp[f.operationName];
+    if (!variants) continue;
+    const hits = matchVariants(variants, f);
+    const form = leaves(f.filled).join(",") || "no filled variable";
+    if (!hits.includes(f.name)) problems.push(`${f.name} is sent with ${form}, which ${hits.length ? `is the form of ${hits.join(", ")}` : "no variant declares"} — its variables() and its form disagree`);
+    else if (hits.length > 1) problems.push(`${f.name}'s request (${form}) matches ${hits.filter((h) => h !== f.name).join(", ")} too — the forms overlap`);
   }
   const reached = new Set(entered);
   const notEntered = [...new Set((def && def.steps) || [])].filter((st) => !reached.has(st));
@@ -122,6 +134,7 @@ export function runDryRun({ loadTests, hars, groups = null, profile = "smoke", m
   const model = JSON.parse(readFileSync(join(loadTests, "model.json"), "utf8"));
   const names = groups || Object.entries(model.groups || {}).filter(([, g]) => g.share > 0).map(([n]) => n);
   const responses = harResponses(hars);
+  const forms = readForms(loadTests);
   const dir = mkdtempSync(join(tmpdir(), "vc-loadtest-dry-run-"));
   const results = [];
   try {
@@ -130,7 +143,11 @@ export function runDryRun({ loadTests, hars, groups = null, profile = "smoke", m
       const outFile = join(dir, `${group}.out.json`);
       writeFileSync(inFile, JSON.stringify({ loadTests, group, profile, max, seed, responses }));
       const r = spawnSync(process.execPath, ["--import", join(HERE, "dry-run", "register.mjs"), join(HERE, "dry-run", "child.mjs"), inFile, outFile], { cwd: dir, env: { NODE_NO_WARNINGS: "1" }, encoding: "utf8", timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 });
-      if (existsSync(outFile)) results.push(judgeGroup(JSON.parse(readFileSync(outFile, "utf8")), (model.groups || {})[group]));
+      if (existsSync(outFile)) {
+        const judged = judgeGroup(JSON.parse(readFileSync(outFile, "utf8")), (model.groups || {})[group], forms.byOp);
+        if (forms.errors.length) { judged.problems.push(...forms.errors.map((e) => `a variant's form cannot be read: ${e}`)); judged.ok = false; }
+        results.push(judged);
+      }
       else results.push({ group, ok: false, requests: null, problems: [r.error && r.error.code === "ETIMEDOUT" ? `no end after ${Math.round(timeoutMs / 1000)} s — a loop that sends no request?` : `the run stopped: ${(r.stderr || "").trim().split("\n").slice(-2).join(" ") || `exit ${r.status}`}`] });
     }
   } finally {

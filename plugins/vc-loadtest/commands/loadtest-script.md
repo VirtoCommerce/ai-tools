@@ -76,6 +76,10 @@ object `variables()` returns in the operation classes of `operations/`), runs th
 | `wiring` | a new operation, a variable the page sends that the script lacks, two documents under one name, a call the page no longer makes (in `pages/`) | you wire it in `operations/` / `pages/` (§3), else it stays journaled as not applied, with the reason |
 | `note` | order, call count | reported, never changed |
 
+The variant forms (`harness-rules.md`): `F1` — a call no declared form takes, `F2` — a call two forms take. Neither
+stops anything and neither is yours to fix: name it in the PR for the harness's owner; `decisions.json` `forms` lists
+how many calls each variant took and the variants no walk sent.
+
 Exit 1 with `blocked-product`: a finding stops a user action the run needs — the storefront, not the script, is
 broken. No fix, no smoke, no run: go to §5 (the page) and §6 (the PR carries it), then stop.
 

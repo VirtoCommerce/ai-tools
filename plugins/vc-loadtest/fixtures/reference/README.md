@@ -11,6 +11,7 @@ stand's data, and no file holds a credential.
 | `dry-run/harness/` | a one-file harness v2 for `dry-run`: TypeScript (`main.ts`, `core/Step.ts`), the k6 modules, a jslib URL, `open()`, `journey_outcome`, step() marks; Group1 clean, Group2 names a pause methodology lacks, Group3 loops, Group4 sends outside its declared steps |
 | `dry-run/walk.har.json` | the walk the dry-run answers from |
 | `script-check/harness/` | a one-group harness v2: `model.json` (steps, requestMap), `graphql/`, `operations/store.ts`, `core/AuthClient.ts` (the REST calls) — the script side read from files |
+| `script-check/forms/` | operation classes with variants (harness Rule 5): one document with three input forms (`Search`), two documents (`Cat`), a single form left out (`GetMe`) — the forms read from files and matched on the HAR, triage and dry-run sides |
 | `script-check/walk/` | one browser walk's HAR of that group (a changed selection set, a new operation, a WebSocket) |
 | `script-check/smoke-*.log`, `summary.json`, `run.json` | the smoke judge: a pass with a stock error, a script-class failure, a k6 exception |
 | `run/run.json` | a registered run's metadata |

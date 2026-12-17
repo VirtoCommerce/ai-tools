@@ -17,6 +17,7 @@ import { validateDocuments } from "./schema.mjs";
 import { scriptCalls } from "./script-files.mjs";
 import { triage } from "./triage.mjs";
 import { readWalk } from "./walk.mjs";
+import { checkRequests, readForms } from "./forms.mjs";
 
 const WALK_RE = /^(.+)\.walk([0-9]+)\.har(\.json)?$/i;
 
@@ -96,7 +97,11 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
     });
   }
   const schema = validateDocuments(introspection || { skipped: true, note: "no introspection" }, walkDocs);
-  const t = triage({ model, walks, diffs, scriptCounts, schemaWalk: schema.skipped ? [] : schema.documents, firstPartyHosts });
+  // Every walk call of an operation with variants against the forms the harness declares (Rule 5, D-078).
+  const declared = readForms(loadTests);
+  const walkCalls = Object.values(walks).flat().flatMap((w) => w.calls.filter((c) => c.graphql).map((c) => ({ ...c, step: (w.steps[Math.max(0, c.stepIndex)] || {}).step || null })));
+  const forms = { ...checkRequests(declared.byOp, walkCalls), errors: declared.errors };
+  const t = triage({ model, walks, diffs, scriptCounts, schemaWalk: schema.skipped ? [] : schema.documents, forms, firstPartyHosts });
   const fingerprints = {};
   const steps = {};
   for (const [g, ws] of Object.entries(walks)) {
@@ -115,6 +120,8 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   const decisions = buildDecisions({ sprint, branch: sprintBranch(sprint), checkId, triage: t, earlier, walks, fingerprints, steps, now });
   if (!schema.skipped) decisions.schema = { valid: schema.valid, documents: schema.documents.length };
   if (script.notes.length) decisions.scriptNotes = script.notes;
+  // The forms: how many calls each variant took, and the variants no walk sent (not a finding: a walk may not reach one).
+  decisions.forms = { matched: forms.matched, unseen: forms.unseen };
   const out = {};
   out.decisions = writeDecisions(loadTests, sprint, decisions);
   // fix.mjs applies what is followed, and only that.

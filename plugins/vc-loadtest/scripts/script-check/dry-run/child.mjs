@@ -22,7 +22,7 @@ const { loadTests, group, profile, max, seed } = input;
 const NO_STEP = "(no step)";
 const state = {
   requests: 0, max, responses: input.responses, cursor: {}, ops: [], missing: new Set(), sleeps: [], checks: { passed: 0, failed: 0, names: [] },
-  errors: [], logged: [], consoleErrors: [], lastOp: null, overflow: null, outcomes: [], stepMap: {}, entered: [], currentStep: null,
+  errors: [], logged: [], consoleErrors: [], lastOp: null, overflow: null, outcomes: [], stepMap: {}, entered: [], currentStep: null, forms: {},
 };
 globalThis.__dryRun = state;
 globalThis.__ENV = { PROFILE: profile, ONLY_GROUPS: group, LOADTEST_ACCOUNT_PASSWORD: "dry-run-placeholder", RESULTS_DIR: dirname(outFile) };
@@ -69,7 +69,7 @@ function done() {
     pauses: state.sleeps.length, errors: state.errors, missing: [...state.missing], overflow: state.overflow,
     outcomes: state.outcomes, consoleErrors: [...new Set(state.consoleErrors)].slice(0, 12),
     stepMap: Object.fromEntries(Object.entries(state.stepMap).map(([k, v]) => [k, [...v]])), entered: [...new Set(state.entered)],
-    errorLines: state.logged.length, firstErrorLines: state.logged.slice(0, 3),
+    errorLines: state.logged.length, firstErrorLines: state.logged.slice(0, 3), forms: Object.values(state.forms),
   }));
 }
 

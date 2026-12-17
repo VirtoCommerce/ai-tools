@@ -136,11 +136,13 @@ export function renderReport({ decisions: d, diff = "", classes = null, base = "
   }).join("");
   const pauseRows = (c.delays || []).some((p) => p.status === "new") ? [...(c.delays || []).filter((p) => p.status === "new"), ...(c.delays || []).filter((p) => p.status !== "new")].map((p) => `<tr${p.status === "new" ? ' class="add"' : ""}><td><code>${esc(p.name)}</code></td><td>${esc(`${p.min ?? "?"}–${p.max ?? "?"} s`)}</td><td>${p.status === "new" ? `estimate ${tag("load")}` : "existing"}</td></tr>`).join("") : "";
   const flowCrit = crit("comparability").filter((x) => x.zone === "pages" || x.zone === "journeys");
-  const codeCrit = [...crit("security"), ...crit("load").filter((x) => x.zone !== "pauses")].map((x) => `<li>${tag(x.critical)} <code>${esc(x.path)}</code> — ${esc(x.detail)}</li>`).join("");
+  const varCrit = crit("comparability").filter((x) => x.zone === "variants");
+  const codeCrit = [...varCrit, ...crit("security"), ...crit("load").filter((x) => x.zone !== "pauses")].map((x) => `<li>${tag(x.critical)} <code>${esc(x.path)}</code> — ${esc(x.detail)}</li>`).join("");
   const decide = [
     (c.thresholds || []).some((t) => t.action.startsWith("renamed")) && "Keep the carried-over thresholds until the first clean run re-derives them?",
     (c.delays || []).some((p) => p.status === "new") && "Do the new pauses keep the run above <code>verdict.minOrdersPct</code> (completed orders)?",
     flowCrit.length && "Do the changed pages and journeys follow the storefront (the walks' HAR shows the new path)?",
+    varCrit.length && "Do the changed operation variants (harness Rule 5) follow forms the walks' HAR shows — and is a new series wanted?",
     v && v.newHistoryLine && "Pin a new baseline after the first official run of this history line?",
     crit("security").length && "Is the change to how the run takes its accounts and password needed?",
     (c.newOps || []).length && "The new operations have no threshold: derive one from a clean run.",
@@ -152,7 +154,7 @@ ${stepCrit.length ? `<h3>Step map ${tag("comparability")}</h3><ul>${stepCrit.map
 ${flowCrit.length ? `<h3>Pages and journeys ${tag("comparability")}</h3><ul>${flowCrit.map((x) => `<li><code>${esc(x.path)}</code> — ${esc(x.detail.replace(`${x.path} `, ""))}</li>`).join("")}</ul>` : ""}
 ${thRows ? `<h3>Thresholds</h3><table><tr><th>Profile</th><th>Operation</th><th>Before</th><th>After</th><th>Action</th></tr>${thRows}</table>` : ""}
 ${pauseRows ? `<h3>Pauses</h3><p class="sub">A new pause (<code>model.json</code> <code>methodology.think</code>) is an estimate, not a measurement: it changes the load, and it is in the <code>modelVersion</code> hash — a new history line.</p><table><tr><th>Pause</th><th>min–max</th><th></th></tr>${pauseRows}</table>` : ""}
-${codeCrit ? `<h3>Code the run's credentials or load depend on</h3><ul>${codeCrit}</ul>` : ""}
+${codeCrit ? `<h3>Code the run's series, credentials or load depend on</h3><ul>${codeCrit}</ul>` : ""}
 ${decide.length ? `<h3>To decide</h3><ul class="decide">${decide.map((q) => `<li>${q}</li>`).join("")}</ul>` : ""}
 </section>` : '<p class="sub" style="margin-top:18px">No critical change: the update keeps the step map, the pages, the journeys, the pauses and the thresholds.</p>';
 

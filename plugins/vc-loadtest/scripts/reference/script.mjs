@@ -8,9 +8,10 @@ import { readHarFile } from "../script-check/har.mjs";
 import { renderReport } from "../script-check/report-html.mjs";
 import { scriptCalls } from "../script-check/script-files.mjs";
 import { judgeSmoke, journeyOutcomes, runSmoke, tokensRefused } from "../script-check/smoke.mjs";
-import { runDryRun } from "../script-check/dry-run.mjs";
+import { judgeGroup, runDryRun } from "../script-check/dry-run.mjs";
+import { checkRequests, filledPaths, readForms } from "../script-check/forms.mjs";
 import { prBody } from "../script-check/pr.mjs";
-import { detectWalk, findingLimits } from "../script-check/triage.mjs";
+import { detectWalk, findingLimits, triage } from "../script-check/triage.mjs";
 import { performedSteps } from "../script-check/cycle.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -118,6 +119,27 @@ export async function cases() {
     const v = judgeSmoke({ run, summary: sum, log: `${read("smoke-pass.log")}\ntime="t" level=error msg="Group1: journey failed: boom" source=console`, model, changedOps: ["GetProduct"] });
     return { pass: v.pass, byGroup: v.journeys.byGroup, failures: journeyOutcomes({ summary: sum, log: 'msg="Group1: journey failed: boom"' }).failures };
   })()));
+  // The variant forms (harness Rule 5, D-078): declared in the operation classes, matched on both sides.
+  const forms = readForms(join(FX, "forms", "load-tests"));
+  out.push(row("s29", "forms: only operations with a variant are read; an input form from its literal, a document variant from its file", { ops: ["Cat", "Search"], family: { filled: ["sort", "filter.ids[]"], empty: ["query"] }, tree: null, docs: true, errors: [] }, { ops: Object.keys(forms.byOp).sort(), family: forms.byOp.Search.find((v) => v.name === "Search_Family").form, tree: forms.byOp.Cat.find((v) => v.name === "Cat_Tree").form, docs: Object.values(forms.byOp).flat().every((v) => typeof v.document === "string"), errors: forms.errors }));
+  const searchDoc = read("forms/load-tests/graphql/Search.graphql");
+  const req = (variables, extra = {}) => ({ group: "G", walk: 1, step: "home", operationName: "Search", query: searchDoc, filled: filledPaths(variables), id: "G.walk1#1", ...extra });
+  const harForms = checkRequests(forms.byOp, [
+    req({ query: "printer", first: 16, sort: "" }),
+    req({ query: null, first: null, after: "0" }),
+    req({ query: "", first: 16 }),
+    req({ query: "", first: null, sort: "name:asc", filter: { ids: ["p1"] } }),
+    { group: "G", walk: 1, step: "category", operationName: "Cat", query: 'query Cat { category(id: "c-1") { id name } }', filled: [], id: "G.walk1#9" },
+  ]);
+  out.push(row("s30", "forms, HAR side: a form per variant; an inlined value is not a new document; a form nobody declares and one two variants share are reported, a variant no call took is listed", { matched: { Search_Phrase: 1, Search_Block: 1, Cat_Info: 1 }, unmatched: [["Search", "first"]], ambiguous: [["Search", ["Search_Block", "Search_Family"]]], unseen: ["Search_Family", "Cat_Tree"] }, { matched: harForms.matched, unmatched: harForms.unmatched.map((u) => [u.operationName, u.filled]), ambiguous: harForms.ambiguous.map((u) => [u.operationName, u.variants]), unseen: harForms.unseen }));
+  const tri = triage({ model: { groups: { G: { steps: ["home"] } } }, walks: {}, diffs: {}, forms: { ...harForms, errors: ["X (x.ts): the form is not an object literal"] }, firstPartyHosts: [] });
+  out.push(row("s31", "forms in the triage: F1 (no declared form) and F2 (two variants, an unreadable form) are findings that stop nothing", { F1: 1, F2: 2, stops: false }, { F1: tri.entries.filter((e) => e.detector === "F1").length, F2: tri.entries.filter((e) => e.detector === "F2").length, stops: tri.stops }));
+  const judged = judgeGroup({ group: "G", requests: 2, outcomes: [{ result: "completed" }], forms: [
+    { name: "Search_Phrase", operationName: "Search", query: searchDoc, filled: ["first", "query"] },
+    { name: "Search_Block", operationName: "Search", query: searchDoc, filled: ["first"] },
+    { name: "Search_Family", operationName: "Search", query: searchDoc, filled: ["filter", "filter.ids", "filter.ids[]", "sort"] },
+  ] }, {}, forms.byOp);
+  out.push(row("s32", "forms in the dry-run: a variant whose variables() does not send its own form fails; one that also matches another variant fails", { ok: false, block: true, overlap: true, phrase: false }, { ok: judged.ok, block: judged.problems.some((p) => /^Search_Block is sent with first, which no variant declares/.test(p)), overlap: judged.problems.some((p) => /^Search_Family's request .* matches Search_Block too/.test(p)), phrase: judged.problems.some((p) => p.startsWith("Search_Phrase")) }));
   // The colour page and the PR description: the critical changes first, nothing from outside.
   const classes = { changes: [{ zone: "model", path: "model.json#modelVersion", kind: "changed", class: "critical", critical: "comparability", detail: "modelVersion 447ef39c → bde47e47: new history line" }, { zone: "thresholds", path: "model.json#thresholds.sprint-closed.operations.InitializeApplication", kind: "changed", class: "critical", critical: "thresholds", detail: "GetStore → InitializeApplication" }, { zone: "pauses", path: "model.json#methodology.think.cartReview", kind: "added", class: "critical", critical: "load", detail: "cartReview" }, { zone: "script", path: "operations/store.ts", kind: "changed", class: "script", critical: null, detail: "changed" }], versions: { before: { modelVersion: "447ef39c", profiles: {} }, after: { modelVersion: "bde47e47", profiles: {} }, newHistoryLine: true }, thresholds: [{ profile: "sprint-closed", op: "InitializeApplication", from: "GetStore", before: { p95Ms: 289 }, after: { p95Ms: 289 }, action: "renamed — carried over, re-derive" }], delays: [{ name: "cartReview", min: 3, max: 6, status: "new", note: "", estimate: true }], newOps: ["GetPageContext"], steps: {} };
   const page = renderReport({ decisions: { sprint: "26-25", branch: "loadtest/sprint-26-25", outcome: "following", entries: [], smokes: { attempts: [] } }, classes, diff: "diff --git a/K6_Platform/load-tests/model.json b/K6_Platform/load-tests/model.json\n+      \"cartReview\": [3, 6],\n" });

@@ -37,11 +37,13 @@ export function prBody({ decisions: d = {}, classes, sprint, repoUrl = null, pha
   const anyCrit = (c.changes || []).some((x) => x.class === "critical") || (c.newOps || []).length;
   if (!anyCrit) lines.push("Nothing: the update changes no step map, page, journey, pause or threshold.", "");
   if (v && v.newHistoryLine) lines.push(`- **modelVersion** \`${v.before.modelVersion}\` → \`${v.after.modelVersion}\` — ${NEW_HISTORY_LINE}.`);
-  else if (crit("comparability").length) lines.push(`- **The step map changes** (\`modelVersion\` not computed${c.versionsError ? `: ${c.versionsError}` : " here"}) — ${NEW_HISTORY_LINE}.`);
+  else if (crit("comparability").some((x) => x.zone !== "variants")) lines.push(`- **The step map changes** (\`modelVersion\` not computed${c.versionsError ? `: ${c.versionsError}` : " here"}) — ${NEW_HISTORY_LINE}.`);
   for (const x of crit("comparability").filter((y) => y.zone === "model" && y.path.includes("profileVersion"))) lines.push(`- ${x.detail}`);
   const steps = crit("comparability").filter((x) => x.zone === "step-map" || x.zone === "group-steps");
   if (steps.length) lines.push(`- Step map: ${steps.length} change(s) — ${steps.map((x) => x.detail.split(" — ")[0]).join(", ")} (the page shows each step before and after).`);
   const flow = crit("comparability").filter((x) => x.zone === "pages" || x.zone === "journeys");
+  const vars = crit("comparability").filter((x) => x.zone === "variants");
+  if (vars.length) lines.push(`- Operation variants (harness Rule 5): ${vars.map((x) => `\`${x.path}\` — ${x.detail.split(" — ")[0]}`).join("; ")} — which series a request lands in.`);
   if (flow.length) lines.push(`- Pages and journeys: ${flow.map((x) => `\`${x.path}\` (${x.kind})`).join(", ")} — the user's path and the requests of each action; the walks' HAR is the evidence.`);
   if (lines[lines.length - 1] !== "") lines.push("");
   const th = (c.thresholds || []).filter((t) => t.action !== "new — unjudged");

@@ -479,6 +479,41 @@ export function classifyModel(baseText, branchText) {
 
 // ── the whole branch ──
 
+/**
+ * The variants an operations/*.ts text declares (harness Rule 5, D-078/D-079): full name → its form literal with the
+ * whitespace removed ("" for a document variant). A variant added, removed or with another form decides which series a
+ * request lands in — never the agent's choice. Pure.
+ */
+export function variantForms(text) {
+  const out = {};
+  for (const c of tsClasses(text)) {
+    if (!c.operation || !c.operation.includes("_")) continue;
+    const m = /\breadonly\s+form\b[^=;]*=\s*/.exec(c.body);
+    let form = "";
+    if (m) {
+      const at = m.index + m[0].length;
+      const end = c.body[at] === "{" ? closeOf(c.body, at) : -1;
+      form = end === -1 ? c.body.slice(at, c.body.indexOf(";", at)) : c.body.slice(at, end + 1);
+      form = form.replace(/\s+/g, "");
+    }
+    out[c.operation] = form;
+  }
+  return out;
+}
+
+/** The variant changes between two texts of one operations/*.ts file: [detail], empty when none. Pure. */
+export function variantChanges(before, after) {
+  const b = variantForms(before || "");
+  const a = variantForms(after || "");
+  const out = [];
+  for (const n of [...new Set([...Object.keys(b), ...Object.keys(a)])].sort()) {
+    if (!(n in a)) out.push(`variant ${n} removed`);
+    else if (!(n in b)) out.push(`variant ${n} added${a[n] ? ` with form ${a[n]}` : ""}`);
+    else if (a[n] !== b[n]) out.push(`variant ${n}'s form ${b[n] || "(document)"} → ${a[n] || "(document)"}`);
+  }
+  return out;
+}
+
 const ZONE_DETAIL = Object.freeze({
   pages: "a page decides which requests one user action sends, and in which step",
   journeys: "a journey decides the user's path — changed only when the storefront changed it (the walks' HAR is the evidence)",
@@ -531,7 +566,12 @@ export function classifyBranchDiff(baseFiles = {}, branchFiles = {}, { sprint = 
     refusals.push(...secretRefusals(short, b, h, host));
     if (zone === "script" || zone === "pages" || zone === "journeys") {
       refusals.push(...sprintCodeRefusals(path, b, h, { think }));
-      if (zone === "script") changes.push({ zone, path: short, kind, class: "script", critical: null, detail: kind });
+      if (zone === "script") {
+        changes.push({ zone, path: short, kind, class: "script", critical: null, detail: kind });
+        // A variant or its form (Rule 5) decides which series a request lands in: the owner's decision, not free script.
+        const v = isCode(path) ? variantChanges(b, h) : [];
+        if (v.length) changes.push({ zone: "variants", path: short, kind, class: "critical", critical: "comparability", detail: `${v.join("; ")} — which series a request lands in (harness Rule 5): the owner decides` });
+      }
       else changes.push({ zone, path: short, kind, class: "critical", critical: "comparability", detail: `${short} ${kind} — ${ZONE_DETAIL[zone]}` });
       continue;
     }

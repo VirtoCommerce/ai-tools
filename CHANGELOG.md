@@ -62,6 +62,12 @@ layers, every load lever in `model.json` `methodology`); on the old script `fix`
   `requestMap` (`StepTracker` wrapped): an operation in an undeclared step, a request outside every `step()`, a step
   that sent none of its operations; an unreached step is listed as not covered. `smoke` refuses until it passed at
   the branch head.
+- **Operation variant forms** (harness Rule 5, D-078, D-079; `scripts/script-check/forms.mjs`). A variant declares its
+  input form in its operation class (`readonly form: InputForm = { filled, empty }`), a document variant its graphql
+  file. `triage` matches every walk call of an operation with variants to exactly one variant — documents by structure,
+  variables by the names of the filled paths, never a value: `F1` (no form) and `F2` (two forms) are findings that stop
+  nothing, `decisions.json` `forms` counts the calls per variant. The dry-run fails a variant whose `variables()` sends
+  another form. On a sprint branch a variant added, removed or re-formed is `critical: comparability` (zone `variants`).
 - **The smoke's journey outcomes** (`journeyOutcomes`): `journey_outcome` per group and result from `summary.json`
   (when the harness breaks it down) and the «journey failed» lines of the log, reported with every attempt and on the
   page. A FAILED journey fails the smoke: harness v2 catches a script exception inside the journey, so the old gate

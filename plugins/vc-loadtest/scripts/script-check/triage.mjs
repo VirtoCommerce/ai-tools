@@ -22,6 +22,10 @@
 //   S6 the frontend's document fails the stand's schema or uses a @deprecated field
 //   S7 the user's token goes to another host, or a mutation goes without authorization after sign-in
 //   S8 a performed journey step sends no call            S9 a difference seen in one walk and not the other
+//   F1 a call of an operation with variants matches no declared form (harness Rule 5, D-078; forms.mjs) — a new
+//      variant or a value the declaration is too strict for: a decision, never merged into an existing series
+//   F2 a call matches two declared variants (one variant too many, or a form too loose); a declaration the plugin
+//      cannot read is F2 too
 // Observations (D-027, D-028) — reported with their context, never stop anything, never bar "follow":
 //   O1 a requested root null with no `errors` (GraphQL's "no such object": an unconfigured menu, no cart yet)
 //   O2 a cart-level validation error in `emptyCartCodes` on a cart the same answer shows with no lines (the
@@ -259,7 +263,7 @@ function stepsOfOp(walks, op) {
  *           baselineP95?: Record<string, number>, scriptSelections?: Record<string, number>, walkSelections?: Record<string, number> }} input
  * @returns {{ entries: object[], stops: boolean, noise: Record<string, number>, independence: Record<string,string> }}
  */
-export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = [], firstPartyHosts, orderFound = {}, baselineP95 = {}, scriptSelections = {}, walkSelections = {} }) {
+export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = [], forms = null, firstPartyHosts, orderFound = {}, baselineP95 = {}, scriptSelections = {}, walkSelections = {} }) {
   const limits = findingLimits(model);
   const entries = [];
   const noise = {};
@@ -281,6 +285,17 @@ export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = []
     if (!d.valid) findings.set(`S6|*|*|${d.op}`, { detector: "S6", group: d.group || null, step: null, op: d.op, message: `the frontend's ${d.op} does not validate against the stand's schema: ${(d.errors || []).join("; ")}`, evidence: [], walks: [] });
     else if ((d.deprecated || []).length) findings.set(`S6|*|*|${d.op}`, { detector: "S6", group: d.group || null, step: null, op: d.op, message: `the frontend's ${d.op} uses deprecated ${d.deprecated.join(", ")}`, evidence: [], walks: [] });
   }
+  // The variant forms (F1, F2): one finding per group, operation and form, with the walks that saw it.
+  for (const [detector, list] of [["F1", (forms && forms.unmatched) || []], ["F2", (forms && forms.ambiguous) || []]]) {
+    for (const u of list) {
+      const what = `${u.operationName} sent with ${u.filled || "no filled variable"}`;
+      const message = detector === "F1"
+        ? `${what} matches no variant the harness declares (Rule 5) — a new variant, or a form too strict: a decision, the series stays as it is`
+        : `${what} matches ${u.variants.join(" and ")} — two variants the walk cannot tell apart: narrow a form or merge the variants`;
+      findings.set(`${detector}|${u.group}|${u.step}|${u.operationName}|${u.filled}`, { detector, group: u.group, step: u.step, op: u.operationName, message, evidence: u.evidence, walks: u.walks });
+    }
+  }
+  for (const err of (forms && forms.errors) || []) findings.set(`F2|*|*|${err}`, { detector: "F2", group: null, step: null, op: null, message: `a variant's form cannot be read: ${err}`, evidence: [], walks: [] });
   // 2. the differences: seen in both walks? the bar of §4.1a?
   const byKey = new Map();
   for (const [group, perWalk] of Object.entries(diffs)) {
