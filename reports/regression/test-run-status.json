@@ -1,33 +1,17 @@
 {
-  "runId": "REG-2026-12-17-1223",
+  "runId": "REG-2026-12-17-1706",
   "status": "completed",
-  "startedAt": "2026-12-17T09:24:34.947Z",
-  "selection": "027b,027,050d --ids (VCST-7307 lifecycle run 4: fix-round-3 cases)",
+  "startedAt": "2026-12-17T14:06:59.553Z",
+  "selection": "027 --ids CUST-176 (VCST-7307 run 6: CUST-176 data fix)",
   "env": "vcptcore",
   "suites": {
-    "027b": {
-      "status": "done",
-      "lane": "browser",
-      "browser": "playwright-edge",
-      "pass": 0,
-      "fail": 1,
-      "blocked": 0
-    },
     "027": {
       "status": "done",
-      "lane": "browser",
-      "browser": "playwright-edge",
+      "lane": "fastpath",
       "pass": 1,
-      "fail": 0,
-      "blocked": 0
-    },
-    "050d": {
-      "status": "done",
-      "lane": "machine",
-      "pass": 3,
       "fail": 0,
       "blocked": 0
     }
   },
-  "finishedAt": "2026-12-17T09:46:35.981Z"
+  "finishedAt": "2026-12-17T14:11:32.133Z"
 }

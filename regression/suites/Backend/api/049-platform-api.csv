@@ -825,7 +825,7 @@ GET {{BACK_URL}}/api/task-management/contact/icon/{{MEMBER_ID}}
 [REL] for each of the two endpoints the anonymous status differs from the admin status: the divergent pair, so the refusal is the gate and not a missing route {SPEC} (VCST-7039 AC)","[HEADER] each anonymous 401 is a direct status: no Location header and no login-page HTML in the body {BL} (BL-AUTH-014)
 [NETWORK] the only 4xx in the case are the two anonymous 401s (and a 404 from admin_icon for a member without an icon, which is not a failure); no 5xx on any request
 [API] the anonymous icon call must not cause the server to fetch the member's IconUrl (outbound request not observable from REST: noted for the exploratory charter EXP-01, not asserted)",200 on an anonymous request; a body with task types on the anonymous types call; 302 with a Location to the login page instead of a 401; the admin control returns 401 or 403 (the gate also blocks the signed-in app: regression); 5xx on any request,none - read-only,"VCST-7039 · Archetype:EXPOSE · Technique:SEC · Catches:VCST-7039 (report 1, the two sibling actions with no permission check) · PR VirtoCommerce/vc-module-task-management#38 · Draft: route /api/task-management/contact/icon/{id} taken from the ticket text, unobserved on the stand - live --verify required before Reviewed · Probe:SEC-AUTHZ",Draft
-"API-087","Platform export - two exports started back to back get different file names of the form export_<timestamp>_<32 hex characters>, and the owner can download both","Platform API > Export > File Names","High","","ECL-8.1","Runner-native. Export module 3.1010.0-pr-125 (vc-module-export#125): the random part of an export file name is now 32 hex characters, so a name cannot be guessed from its timestamp (breaking change for anything that built the name from the timestamp alone). ADMIN_DEFAULT only. Exported object = one existing price list assignment, discovered live (GET /api/pricing/assignments, first result; never a hard-coded id); the export type name and the JSON provider name are read from GET /api/export/knowntypes (the entry whose exportDataQueryType is PricelistAssignmentExportDataQuery) and GET /api/export/providers (the non-tabular provider), never typed. Do NOT put skip/take in dataQuery: it pins paging and the job never finishes (observed).","back_url={{BACK_URL}}; exported type and JSON provider live-discovered from the export module; assignment id live-discovered; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
+"API-087","Platform export - two exports started back to back get different file names of the form export_<timestamp>_<32 hex characters>, and the owner can download both","Platform API > Export > File Names","High","","ECL-8.1","Runner-native. Export module 3.1010.0-pr-125 (vc-module-export#125): the random part of an export file name is now 32 hex characters, so a name cannot be guessed from its timestamp (breaking change for anything that built the name from the timestamp alone). ADMIN_DEFAULT only. Exported object = one existing price list assignment, discovered live (GET /api/pricing/assignments, first result; never a hard-coded id); the export type name and the JSON provider name are read from GET /api/export/knowntypes (the entry whose exportDataQueryType is PricelistAssignmentExportDataQuery) and GET /api/export/providers (the non-tabular provider), never typed. dataQuery carries exportTypeName = the discovered exportDataQueryType (without it the platform reads the query as a product export and the run fails with ""Unsupported export query type: ProductExportDataQuery""). The two exports are located as the two newest PlatformExportPushNotification entries after a fixed 10 s wait (the runner polls only GraphQL operations). Do NOT put skip/take in dataQuery: it pins paging and the job never finishes (observed).","back_url={{BACK_URL}}; exported type and JSON provider live-discovered from the export module; assignment id live-discovered; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP find_assignment]
 GET {{BACK_URL}}/api/pricing/assignments
 [REST-EXEC find_assignment]
@@ -834,6 +834,7 @@ GET {{BACK_URL}}/api/pricing/assignments
 GET {{BACK_URL}}/api/export/knowntypes
 [REST-EXEC known_types]
 [REST-CAPTURE known_types.[?exportDataQueryType=PricelistAssignmentExportDataQuery].typeName -> EXPORT_TYPE_NAME]
+[REST-CAPTURE known_types.[?exportDataQueryType=PricelistAssignmentExportDataQuery].exportDataQueryType -> EXPORT_QUERY_TYPE]
 [REST-OP known_providers]
 GET {{BACK_URL}}/api/export/providers
 [REST-EXEC known_providers]
@@ -841,27 +842,46 @@ GET {{BACK_URL}}/api/export/providers
 [REST-OP run_export_1]
 POST {{BACK_URL}}/api/export/run
 Content-Type: application/json
-Body: {""exportTypeName"": ""{{EXPORT_TYPE_NAME}}"", ""dataQuery"": {""objectIds"": [""{{ASSIGNMENT_ID}}""]}, ""providerName"": ""{{EXPORT_PROVIDER}}""}
+Body: {""exportTypeName"": ""{{EXPORT_TYPE_NAME}}"", ""dataQuery"": {""exportTypeName"": ""{{EXPORT_QUERY_TYPE}}"", ""objectIds"": [""{{ASSIGNMENT_ID}}""]}, ""providerName"": ""{{EXPORT_PROVIDER}}""}
 [REST-EXEC run_export_1]
 [REST-OP run_export_2]
 POST {{BACK_URL}}/api/export/run
 Content-Type: application/json
-Body: {""exportTypeName"": ""{{EXPORT_TYPE_NAME}}"", ""dataQuery"": {""objectIds"": [""{{ASSIGNMENT_ID}}""]}, ""providerName"": ""{{EXPORT_PROVIDER}}""}
+Body: {""exportTypeName"": ""{{EXPORT_TYPE_NAME}}"", ""dataQuery"": {""exportTypeName"": ""{{EXPORT_QUERY_TYPE}}"", ""objectIds"": [""{{ASSIGNMENT_ID}}""]}, ""providerName"": ""{{EXPORT_PROVIDER}}""}
 [REST-EXEC run_export_2]
-[WAIT] poll POST {{BACK_URL}}/api/platform/pushnotifications {""take"": 20} until both export notifications have a finished date; capture the first downloadUrl -> URL_1 and the second -> URL_2
+[WAIT seconds=10]
+[REST-OP poll_notifications]
+POST {{BACK_URL}}/api/platform/pushnotifications
+Content-Type: application/json
+Body: {""take"": 20}
+[REST-EXEC poll_notifications]
+[REST-CAPTURE poll_notifications.body.notifyEvents[1].downloadUrl -> URL_1]
+[REST-CAPTURE poll_notifications.body.notifyEvents[0].downloadUrl -> URL_2]
 [REST-OP download_1]
 GET {{BACK_URL}}{{URL_1}}
 [REST-EXEC download_1]
 [REST-OP download_2]
 GET {{BACK_URL}}{{URL_2}}
-[REST-EXEC download_2]","[FORMAT] each downloadUrl file name matches ^export_\d{14}_[0-9a-f]{32}\.json$ {DOC} (#125 README) {OBSERVED} vcptcore 2026-12-16
-[STATE] URL_1 differs from URL_2 although both runs finished in the same second {OBSERVED}
-[STATUS label=download_1] 200 and a non-empty JSON array {OBSERVED}
-[STATUS label=download_2] 200 and a non-empty JSON array {OBSERVED}
-[BODY] each notification reports errorCount 0 and processedCount 1 {OBSERVED}","[API] the two files hold the same record but are separate stored files (both retrievable)","a name with a short or purely numeric tail; identical names; one file overwritten; download refused for the owner","none - exported files expire under Export.FileRetention (not changed here)",VCST-7307; checklist A25; vc-module-export#125 README; Archetype:SESSION Technique:FLOW Catches:guessable-export-file-name | Promoted: REG-2026-12-16-2359 (2026-12-17),Automated
-API-088,Platform export download - a user without the export permission and an anonymous caller are refused (403 and 401); the file is not reachable through the public asset paths,Platform API > Export > Download Access,High,,ECL-10.2,"Runner-native. Reuses the export sequence of API-087 once to obtain a real file name FILE. A back-office user DENY_USER with customer:access, customer:read, customer:update and without export or platform:export permissions is created in Steps and removed in Cleanup (AGENT-TEST- prefix). Observed 2026-12-16 on vcptcore.",back_url={{BACK_URL}}; FILE from one export run; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
+[REST-EXEC download_2]","[ERRORS label=run_export_1] HTTP 200 {OBSERVED}
+[ERRORS label=run_export_2] HTTP 200 {OBSERVED}
+[ERRORS label=poll_notifications] HTTP 200 {OBSERVED}
+[DATA label=poll_notifications] body.notifyEvents[0].notifyType = PlatformExportPushNotification {OBSERVED}
+[DATA label=poll_notifications] body.notifyEvents[1].notifyType = PlatformExportPushNotification {OBSERVED}
+[DATA label=poll_notifications] body.notifyEvents[0].downloadUrl matches /^\/api\/export\/download\/export_\d{14}_[0-9a-f]{32}\.json$/ {OBSERVED}
+[DATA label=poll_notifications] body.notifyEvents[1].downloadUrl matches /^\/api\/export\/download\/export_\d{14}_[0-9a-f]{32}\.json$/ {OBSERVED}
+[COUNT label=poll_notifications] body.notifyEvents[*?downloadUrl={{URL_1}}].length = 1 {OBSERVED}
+[COUNT label=poll_notifications] body.notifyEvents[*?downloadUrl={{URL_2}}].length = 1 {OBSERVED}
+[DATA label=poll_notifications] body.notifyEvents[0].errorCount = 0 {OBSERVED}
+[DATA label=poll_notifications] body.notifyEvents[1].errorCount = 0 {OBSERVED}
+[DATA label=poll_notifications] body.notifyEvents[0].processedCount = 1 {OBSERVED}
+[DATA label=poll_notifications] body.notifyEvents[1].processedCount = 1 {OBSERVED}
+[ERRORS label=download_1] HTTP 200 {OBSERVED}
+[ERRORS label=download_2] HTTP 200 {OBSERVED}
+[COUNT label=download_1] body.length > 0 {OBSERVED}
+[COUNT label=download_2] body.length > 0 {OBSERVED}","[API] the two files hold the same record but are separate stored files (both retrievable)","a name with a short or purely numeric tail; identical names; one file overwritten; download refused for the owner","none - exported files expire under Export.FileRetention (not changed here)","VCST-7307; checklist A25; vc-module-export#125 README; Archetype:SESSION Technique:FLOW Catches:guessable-export-file-name | Promoted: REG-2026-12-16-2359 (2026-12-17)","Automated"
+"API-088","Platform export download - a user without the export permission and an anonymous caller are refused (403 and 401); the file is not reachable through the public asset paths","Platform API > Export > Download Access","High","","ECL-10.2","Runner-native. Reuses the export sequence of API-087 once to obtain a real file name FILE. A back-office user DENY_USER with customer:access, customer:read, customer:update and without export or platform:export permissions is created in Steps and removed in Cleanup (AGENT-TEST- prefix). Observed 2026-12-16 on vcptcore.","back_url={{BACK_URL}}; FILE from one export run; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [SETUP] run one export as in API-087; capture the download path -> FILE_PATH and its last path segment -> FILE_NAME
-[SETUP] create DENY_ROLE and DENY_USER over REST as in ORGROLE-021 (POST /api/platform/security/roles, POST /api/platform/security/users/create) and sign in DENY_USER via /connect/token -> DENY_TOKEN
+[SETUP] create DENY_ROLE and DENY_USER over REST as in ORGROLE-021 (POST /api/platform/security/roles, POST /api/platform/security/users/create) and resolve the role id (GET /api/platform/security/roles/AGENT-TEST-7307-deny-{{TIMESTAMP}}, capture .id -> DENY_ROLE_ID) and sign in DENY_USER via /connect/token -> DENY_TOKEN
 [REST-OP download_deny]
 GET {{BACK_URL}}{{FILE_PATH}}
 Authorization: Bearer {{DENY_TOKEN}}
@@ -878,6 +898,6 @@ GET {{BACK_URL}}/cms-content/assets/export/{{FILE_NAME}}
 [REST-EXEC public_cms]","[STATUS label=download_deny] 403 and an empty body {OBSERVED}
 [STATUS label=download_anon] 401 {OBSERVED}
 [STATUS label=public_assets] 404 and the response is not the export file {OBSERVED}
-[STATUS label=public_cms] 404 and the response is not the export file {OBSERVED}",[API] the owner's download of the same FILE_PATH still returns 200 after the refused attempts,"a 200 with the export content for the user without permission, for the anonymous caller or on a public path","[AUTH role=ADMIN_DEFAULT]
+[STATUS label=public_cms] 404 and the response is not the export file {OBSERVED}","[API] the owner's download of the same FILE_PATH still returns 200 after the refused attempts","a 200 with the export content for the user without permission, for the anonymous caller or on a public path","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/platform/security/roles?ids=AGENT-TEST-7307-deny-{{TIMESTAMP}}]",VCST-7307; checklist A26; vc-module-export#125 README; Archetype:SCOPE Technique:DT Catches:export-file-readable-without-permission,Draft
+[REST DELETE /api/platform/security/roles?ids={{DENY_ROLE_ID}}]","VCST-7307; checklist A26; vc-module-export#125 README; Archetype:SCOPE Technique:DT Catches:export-file-readable-without-permission","Draft"

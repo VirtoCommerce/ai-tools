@@ -803,8 +803,8 @@
       "customerApplicability": "reference",
       "clickDriven": true,
       "lanes": {
-        "machine": 1,
-        "browser": 76,
+        "machine": 2,
+        "browser": 75,
         "manual": 0
       }
     },
@@ -1418,8 +1418,8 @@
       "envRiskGate": "staging",
       "customerApplicability": "universal",
       "lanes": {
-        "machine": 3,
-        "browser": 74,
+        "machine": 4,
+        "browser": 73,
         "manual": 0
       }
     },
@@ -4898,7 +4898,7 @@
       ],
       "envRiskGate": "staging",
       "customerApplicability": "reference",
-      "notes": "VCST-7307. Webhook secret handling: masked reads for every caller, a save of a masked record keeps the stored secret, and delivered payloads carry no credential fields. Needs the WebHooks module and an HTTP echo receiver ({{WEBHOOK_ECHO_URL}}).",
+      "notes": "VCST-7307. Webhook secret handling: masked reads for every caller, a save of a masked record keeps the stored secret, and delivered payloads carry no credential fields. Needs the WebHooks module; deliveries go to a path on the stand itself and are read back from the webhook feed.",
       "lanes": {
         "machine": 3,
         "browser": 0,

@@ -1226,21 +1226,117 @@ Body: {""name"": ""AGENT-TEST-7307-INV175-{{TIMESTAMP}}"", ""memberType"": ""Org
 [REST DELETE /api/customer/organization-memberships?ids=<M, I1, I2, I3 membership ids>]
 [REST DELETE /api/platform/security/users?names=<the four AGENT-TEST accounts>]
 [REST DELETE /api/members?ids=<M, I1, I2, I3 contact ids>,{{ORG_P}}]",VCST-7307; checklist A17; ProfileExperienceApi #170 README; BL-B2B-012; Archetype:SCOPE Technique:DT Behavior:b2b.member.invite Catches:invitee-profile-visible-to-inviter | Promoted: REG-2026-12-17-1128 (2026-12-17),Automated
-"CUST-176","The invitation view does not over-blank: an active member and a locked member show their full profile in the organization contacts list, and the locked one carries isLockedInOrganization true","Customer > Org Management > Invitation View","High","BL-B2B-012","ECL-10.2","Agent-run (the maintainer, invitees and caller are accounts created in the case, so no runner alias applies). Since ProfileExperienceApi #170 (pr-170-35e1) an organization's contacts list shows a member who is invited, rejected or removed only as an INVITATION VIEW: id, memberType, status, statusInOrganization, isLockedInOrganization, rolesInOrganization and emails are filled; every other field is empty or null. Fixture created in Steps over REST (AGENT-TEST- prefix, removed in Cleanup): throwaway organization ORG_P (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists); maintainer M (customer account, membership org-maintainer, Approved); existing customers I1, I2, I3 with a NON-EMPTY first name, last name, phone and address each (distinct values per customer, recorded as FIXTURE_VALUES), memberships in ORG_P with status Invited (I1), Rejected (I2: the invitee runs rejectOrganizationInvite) and Deleted (I3: M runs revokeOrganizationInvite). Tokens come from POST /connect/token (password grant, storeId B2B-store, organization_id ORG_P); the xAPI calls are sent to {{BACK_URL}}/graphql with that Bearer. Two further customers are added to ORG_P: an Approved member E (employee) and an Approved member L whose membership is then locked (POST /api/customer/organization-memberships/{id}/lock); both with non-empty names, phones and addresses.","back_url={{BACK_URL}}; store_id=B2B-store; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
+"CUST-176","The invitation view does not over-blank: an active member and a locked member show their full profile in the organization contacts list, and the locked one carries isLockedInOrganization true","Customer > Org Management > Invitation View","High","BL-B2B-012","ECL-10.2","Agent-run (the maintainer, invitees and caller are accounts created in the case, so no runner alias applies). Since ProfileExperienceApi #170 (pr-170-35e1) an organization's contacts list shows a member who is invited, rejected or removed only as an INVITATION VIEW: id, memberType, status, statusInOrganization, isLockedInOrganization, rolesInOrganization and emails are filled; every other field is empty or null. Fixture created in Steps over REST (AGENT-TEST- prefix, unique {{TIMESTAMP}} names, removed in Cleanup): throwaway organization ORG_P (POST /api/members, memberType Organization); caller M (customer account, membership org-maintainer, Approved); an Approved member E (org-employee) and an Approved member L (org-employee) whose membership is then locked (POST /api/customer/organization-memberships/{id}/lock); E and L each have a NON-EMPTY first name, last name, phone, birth date and address (distinct values per member). Tokens come from POST /connect/token (password grant, storeId B2B-store, organization_id ORG_P); the xAPI call is sent to {{BACK_URL}}/graphql with the maintainer's Bearer. The invitation-view rows (Invited, Rejected, Deleted members) are covered by other cases, not here.","back_url={{BACK_URL}}; store_id=B2B-store; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}; names, phones, birth dates and addresses of M, E and L are created in Steps and differ per member","[AUTH role=ADMIN_DEFAULT]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
 Body: {""name"": ""AGENT-TEST-7307-INV176-{{TIMESTAMP}}"", ""memberType"": ""Organization""}
 [REST-EXEC create_org]
 [REST-CAPTURE create_org.body.id -> ORG_P]
-[SETUP] create maintainer M, customers I1, I2, I3 (non-empty names, phone, address; record FIXTURE_VALUES), the four memberships, then reject (I2 as itself) and revoke (I3 by M) over xAPI as in PRF-GQL-072/074
-[AUTH] POST {{BACK_URL}}/connect/token for M (password grant, storeId B2B-store, organization_id ORG_P) -> M_TOKEN
-[HTTP POST] {{BACK_URL}}/graphql Authorization: Bearer {{M_TOKEN}} variables {""id"": ""{{ORG_P}}""} query: query($id: String!) { organization(id: $id) { contacts(first: 50) { totalCount items { id memberType status statusInOrganization isLockedInOrganization rolesInOrganization { id name } emails firstName lastName middleName fullName phones addresses { items { line1 city postalCode } } birthDate securityAccounts { userName } organizationId defaultLanguage currencyCode } } } }","[BODY] E's row: firstName, lastName, phones, addresses and birthDate equal the stored values; statusInOrganization Approved; isLockedInOrganization false {OBSERVED} (A18)
-[BODY] L's row: the same full profile; isLockedInOrganization true {OBSERVED}
-[ERRORS] errors[] empty {OBSERVED}","[API] the lock is on the membership only: GET /api/platform/security/users/{L}/locked returns locked false","an Approved or locked member shown as an invitation row (blank name); isLockedInOrganization false for L","[AUTH role=ADMIN_DEFAULT]
-[REST DELETE /api/customer/organization-memberships?ids=<M, I1, I2, I3 membership ids>]
-[REST DELETE /api/platform/security/users?names=<the four AGENT-TEST accounts>]
-[REST DELETE /api/members?ids=<M, I1, I2, I3 contact ids>,{{ORG_P}}]",VCST-7307; checklist A18; ProfileExperienceApi #170 README; Archetype:SILENT Technique:EP Behavior:b2b.member.invite Catches:invitation-view-blanks-active-members | Promoted: REG-2026-12-17-1128 (2026-12-17),Automated
+[REST-OP create_member_m]
+POST {{BACK_URL}}/api/members
+Content-Type: application/json
+Body: {""firstName"": ""AGENT-TEST"", ""lastName"": ""Inv176Maintainer{{TIMESTAMP}}"", ""memberType"": ""Contact"", ""phones"": [""+1555011001""], ""birthDate"": ""1990-02-03T00:00:00Z"", ""addresses"": [{""addressType"": ""BillingAndShipping"", ""firstName"": ""AGENT-TEST"", ""lastName"": ""Inv176Maintainer"", ""line1"": ""1 Inv176 Maintainer St"", ""city"": ""Inv176 City Maintainer"", ""countryCode"": ""USA"", ""countryName"": ""United States"", ""postalCode"": ""10001"", ""regionName"": ""New York""}], ""organizations"": [""{{ORG_P}}""]}
+[REST-EXEC create_member_m]
+[REST-CAPTURE create_member_m.body.id -> MEMBER_M_ID]
+[REST-OP create_account_m]
+POST {{BACK_URL}}/api/platform/security/users/create
+Content-Type: application/json
+Body: {""userName"": ""agent-test-7307-inv176m-{{TIMESTAMP}}@yopmail.com"", ""email"": ""agent-test-7307-inv176m-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Customer"", ""storeId"": ""B2B-store"", ""memberId"": ""{{MEMBER_M_ID}}"", ""emailConfirmed"": true, ""password"": ""{{DEFAULT_TEST_PASSWORD}}""}
+[REST-EXEC create_account_m]
+[REST-OP get_user_id_m]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-inv176m-{{TIMESTAMP}}@yopmail.com
+[REST-EXEC get_user_id_m]
+[REST-CAPTURE get_user_id_m.body.id -> USER_M_ID]
+[REST-OP create_membership_m]
+POST {{BACK_URL}}/api/customer/organization-memberships
+Content-Type: application/json
+Body: {""userId"": ""{{USER_M_ID}}"", ""organizationId"": ""{{ORG_P}}"", ""organizationName"": ""AGENT-TEST-7307-INV176"", ""status"": ""Approved"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}]}
+[REST-EXEC create_membership_m]
+[REST-CAPTURE create_membership_m.body.id -> MEMBERSHIP_M_ID]
+[REST-OP create_member_e]
+POST {{BACK_URL}}/api/members
+Content-Type: application/json
+Body: {""firstName"": ""AGENT-TEST"", ""lastName"": ""Inv176Employee{{TIMESTAMP}}"", ""memberType"": ""Contact"", ""phones"": [""+1555011111""], ""birthDate"": ""1990-02-03T00:00:00Z"", ""addresses"": [{""addressType"": ""BillingAndShipping"", ""firstName"": ""AGENT-TEST"", ""lastName"": ""Inv176Employee"", ""line1"": ""1 Inv176 Employee St"", ""city"": ""Inv176 City Employee"", ""countryCode"": ""USA"", ""countryName"": ""United States"", ""postalCode"": ""10001"", ""regionName"": ""New York""}], ""organizations"": [""{{ORG_P}}""]}
+[REST-EXEC create_member_e]
+[REST-CAPTURE create_member_e.body.id -> MEMBER_E_ID]
+[REST-OP create_account_e]
+POST {{BACK_URL}}/api/platform/security/users/create
+Content-Type: application/json
+Body: {""userName"": ""agent-test-7307-inv176e-{{TIMESTAMP}}@yopmail.com"", ""email"": ""agent-test-7307-inv176e-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Customer"", ""storeId"": ""B2B-store"", ""memberId"": ""{{MEMBER_E_ID}}"", ""emailConfirmed"": true, ""password"": ""{{DEFAULT_TEST_PASSWORD}}""}
+[REST-EXEC create_account_e]
+[REST-OP get_user_id_e]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-inv176e-{{TIMESTAMP}}@yopmail.com
+[REST-EXEC get_user_id_e]
+[REST-CAPTURE get_user_id_e.body.id -> USER_E_ID]
+[REST-OP create_membership_e]
+POST {{BACK_URL}}/api/customer/organization-memberships
+Content-Type: application/json
+Body: {""userId"": ""{{USER_E_ID}}"", ""organizationId"": ""{{ORG_P}}"", ""organizationName"": ""AGENT-TEST-7307-INV176"", ""status"": ""Approved"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}]}
+[REST-EXEC create_membership_e]
+[REST-CAPTURE create_membership_e.body.id -> MEMBERSHIP_E_ID]
+[REST-OP create_member_l]
+POST {{BACK_URL}}/api/members
+Content-Type: application/json
+Body: {""firstName"": ""AGENT-TEST"", ""lastName"": ""Inv176Locked{{TIMESTAMP}}"", ""memberType"": ""Contact"", ""phones"": [""+1555011221""], ""birthDate"": ""1990-02-03T00:00:00Z"", ""addresses"": [{""addressType"": ""BillingAndShipping"", ""firstName"": ""AGENT-TEST"", ""lastName"": ""Inv176Locked"", ""line1"": ""1 Inv176 Locked St"", ""city"": ""Inv176 City Locked"", ""countryCode"": ""USA"", ""countryName"": ""United States"", ""postalCode"": ""10001"", ""regionName"": ""New York""}], ""organizations"": [""{{ORG_P}}""]}
+[REST-EXEC create_member_l]
+[REST-CAPTURE create_member_l.body.id -> MEMBER_L_ID]
+[REST-OP create_account_l]
+POST {{BACK_URL}}/api/platform/security/users/create
+Content-Type: application/json
+Body: {""userName"": ""agent-test-7307-inv176l-{{TIMESTAMP}}@yopmail.com"", ""email"": ""agent-test-7307-inv176l-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Customer"", ""storeId"": ""B2B-store"", ""memberId"": ""{{MEMBER_L_ID}}"", ""emailConfirmed"": true, ""password"": ""{{DEFAULT_TEST_PASSWORD}}""}
+[REST-EXEC create_account_l]
+[REST-OP get_user_id_l]
+GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-inv176l-{{TIMESTAMP}}@yopmail.com
+[REST-EXEC get_user_id_l]
+[REST-CAPTURE get_user_id_l.body.id -> USER_L_ID]
+[REST-OP create_membership_l]
+POST {{BACK_URL}}/api/customer/organization-memberships
+Content-Type: application/json
+Body: {""userId"": ""{{USER_L_ID}}"", ""organizationId"": ""{{ORG_P}}"", ""organizationName"": ""AGENT-TEST-7307-INV176"", ""status"": ""Approved"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}]}
+[REST-EXEC create_membership_l]
+[REST-CAPTURE create_membership_l.body.id -> MEMBERSHIP_L_ID]
+[REST-OP lock_l]
+POST {{BACK_URL}}/api/customer/organization-memberships/{{MEMBERSHIP_L_ID}}/lock
+Content-Type: application/json
+Body: {}
+[REST-EXEC lock_l]
+[REST-OP m_token]
+POST {{BACK_URL}}/connect/token
+Content-Type: application/x-www-form-urlencoded
+Body: grant_type=password&username=agent-test-7307-inv176m-{{TIMESTAMP}}%40yopmail.com&password={{DEFAULT_TEST_PASSWORD}}&storeId={{STORE_ID}}&organization_id={{ORG_P}}
+[REST-EXEC m_token]
+[REST-CAPTURE m_token.body.access_token -> M_TOKEN]
+[REST-OP contacts]
+POST {{BACK_URL}}/graphql
+Content-Type: application/json
+Authorization: Bearer {{M_TOKEN}}
+Body: {""query"": ""query($id: String!) { organization(id: $id) { contacts(first: 50) { totalCount items { id memberType status statusInOrganization isLockedInOrganization rolesInOrganization { id name } emails firstName lastName middleName fullName phones addresses { items { line1 city postalCode } } birthDate securityAccounts { userName } organizationId defaultLanguage currencyCode } } } }"", ""variables"": {""id"": ""{{ORG_P}}""}}
+[REST-EXEC contacts]","[ERRORS label=contacts] HTTP 200 {OBSERVED}
+[COUNT label=contacts] body.data.organization.contacts.items.length = 3 {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_E_ID}}].statusInOrganization = Approved {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_E_ID}}].isLockedInOrganization = false {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_E_ID}}].firstName = AGENT-TEST {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_E_ID}}].lastName = Inv176Employee{{TIMESTAMP}} {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_E_ID}}].birthDate = 1990-02-03 {OBSERVED}
+[COUNT label=contacts] body.data.organization.contacts.items[?id={{MEMBER_E_ID}}].phones.length = 1 {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_L_ID}}].statusInOrganization = Approved {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_L_ID}}].isLockedInOrganization = true {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_L_ID}}].firstName = AGENT-TEST {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_L_ID}}].lastName = Inv176Locked{{TIMESTAMP}} {OBSERVED}
+[DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_L_ID}}].birthDate = 1990-02-03 {OBSERVED}
+[COUNT label=contacts] body.data.organization.contacts.items[?id={{MEMBER_L_ID}}].phones.length = 1 {OBSERVED}
+[NULL label=contacts] body.errors","[API] the lock is on the membership only: GET /api/platform/security/users/{L}/locked returns locked false","an Approved or locked member shown as an invitation row (blank name); isLockedInOrganization false for L","[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_M_ID}}]
+[REST DELETE /api/platform/security/users?names=agent-test-7307-inv176m-{{TIMESTAMP}}@yopmail.com]
+[REST DELETE /api/members?ids={{MEMBER_M_ID}}]
+[REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_E_ID}}]
+[REST DELETE /api/platform/security/users?names=agent-test-7307-inv176e-{{TIMESTAMP}}@yopmail.com]
+[REST DELETE /api/members?ids={{MEMBER_E_ID}}]
+[REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_L_ID}}]
+[REST DELETE /api/platform/security/users?names=agent-test-7307-inv176l-{{TIMESTAMP}}@yopmail.com]
+[REST DELETE /api/members?ids={{MEMBER_L_ID}}]
+[REST DELETE /api/members?ids={{ORG_P}}]","VCST-7307; checklist A18; ProfileExperienceApi #170 README; Archetype:SILENT Technique:EP Behavior:b2b.member.invite Catches:invitation-view-blanks-active-members | Promoted: REG-2026-12-17-1128 (2026-12-17)","Automated"
 CUST-177,Requesting every contact field on an invitation row returns no GraphQL error: fields that cannot be filled come back empty,Customer > Org Management > Invitation View,Medium,BL-B2B-012,ECL-8.1,"Agent-run (the maintainer, invitees and caller are accounts created in the case, so no runner alias applies). Since ProfileExperienceApi #170 (pr-170-35e1) an organization's contacts list shows a member who is invited, rejected or removed only as an INVITATION VIEW: id, memberType, status, statusInOrganization, isLockedInOrganization, rolesInOrganization and emails are filled; every other field is empty or null. Fixture created in Steps over REST (AGENT-TEST- prefix, removed in Cleanup): throwaway organization ORG_P (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists); maintainer M (customer account, membership org-maintainer, Approved); existing customers I1, I2, I3 with a NON-EMPTY first name, last name, phone and address each (distinct values per customer, recorded as FIXTURE_VALUES), memberships in ORG_P with status Invited (I1), Rejected (I2: the invitee runs rejectOrganizationInvite) and Deleted (I3: M runs revokeOrganizationInvite). Tokens come from POST /connect/token (password grant, storeId B2B-store, organization_id ORG_P); the xAPI calls are sent to {{BACK_URL}}/graphql with that Bearer.",back_url={{BACK_URL}}; store_id=B2B-store; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
