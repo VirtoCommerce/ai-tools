@@ -37,7 +37,7 @@ Harness: `/home/danil/_VIRTO/lt-v2`, branch `feat/harness-v2`. Plugin: this work
 | Request parity per group, only the listed differences | done | 15 cases PASS; reviews-feedback, logout-bearer, price-currency fired; product-slug and after-refused-sign-in unverified (old 26-25 script already equal) |
 | `npm run typecheck` | done | 0 errors (tsc 5.9.3 strict) |
 | ES contract; every panel shows v2 data in local Grafana | done | CONTRACT SAME (+journey_outcome), 7/7 panels; v2-only vs `baseline.json` PASS after the removal and after the review fixes |
-| Smoke of every group on the stand | **HUMAN_GATE HG-1** | `loadtest-local-run` not declared in vc-secrets |
+| Smoke of every group on the stand — or marked HUMAN_GATE with the reason | done by the item's HUMAN_GATE branch (D-077); the smoke itself NOT run | HG-1: `loadtest-local-run` not declared in vc-secrets (declaring it is the owner's); the owner's step is in HG-1 and in both PRs' "Not verified" |
 | Plugin: zones, modelVersion, triage, dry-run, report; reference, npm test, context:check | done | reference 87/87; npm test 3901 pass / 0 fail; context:check exit 0; docs:index:check OK |
 | Decisions and journal | done | D-071 (decided), D-074…D-076; this file |
 | `/code-review high` on both branches | done | plugin 4/4 fixed; harness 6/6 fixed |
