@@ -47,3 +47,4 @@ Harness: `/home/danil/_VIRTO/lt-v2`, branch `feat/harness-v2`. Plugin: this work
 - No CI run of the changed workflow or of the plugin against a real dispatch (`dispatch.mjs` syntax-checked only; `fix`/`commitAndPush` exercised through `planFix` on a scratch copy).
 - Variations, configurable products and an unavailable product's skip: no HAR answers, not compared.
 - The plugin's report page was not looked at in a browser.
+- 2026-12-17 — parity re-run on the FINAL harness code (`1968b74`, after the review fixes; the parity tooling and the old script restored from `4c4f43f` into a throw-away worktree, removed afterwards): **PARITY PASS — 15 cases**, the same allowed differences (reviews-feedback 28, logout-bearer 10, price-currency 8). §5.3's "parity green after each group" holds: Group1 after its port (`85bed8c` + mock), Group2–4 right after theirs (`4033591`), every group again after the typecheck and on the final code.
