@@ -68,16 +68,30 @@ How each check is made:
   request is actually sent in. An operation sent in a step that does not declare it, a request outside every
   `step()`, and a step entered that sent none of its declared operations fail the dry-run; a step never reached and a
   declared operation never sent are listed as not covered.
-- **The variant forms** (harness Rule 5, D-078, D-079). A variant of a shared document declares its input form in its
-  operation class — `readonly form: InputForm = { filled: [...], empty: [...] }`, a plain literal of variable paths; a
-  document variant declares none, its graphql file is its form. `triage` matches every walk call of an operation with
-  variants to exactly one variant (documents by structure: an inlined value is not a new document): a call no form
-  takes is `F1`, a call two forms take is `F2` — findings that stop nothing; a new form is a decision for the harness's
-  owner (a new variant with its own name, or a looser form), never merged into an existing series by the agent. The
-  dry-run fails a variant whose `variables()` does not send its own form, or also sends another variant's.
-  On a sprint branch a variant added or removed, or a changed `form` literal, is `critical: comparability`
-  (zone `variants`, `branch-rules.mjs` `variantChanges`): it decides which series a request lands in — the owner's
-  call, never a way to make an `F1` go away.
+- **Variants** (harness Rule 5, D-078, D-079). One `operationName` the storefront sends in several forms is one
+  series per kind of server work, each a variant `<operationName>_<Suffix>`. A variant of a shared document declares
+  its input form in its class — `readonly form: InputForm = { filled: [...], empty: [...] }`, a plain literal of
+  variable paths (`command.payment.paymentGatewayCode`, `productIds[]`, `filter:productfamilyid` for a term of a
+  search-filter expression); a document variant declares none, its graphql file is its form. The forms of one
+  operation exclude each other. A value never makes a variant, nor does what the user picks on any list (a sort, a
+  page, a phrase). Mechanics (`scripts/script-check/forms.mjs`):
+  - the comparison pairs each walk call with the script's calls of ITS variant (by form, never by order), compares a
+    variant's document with its own graphql file, and sets aside values the page inlines where the script sends a
+    variable (a document fix never hard-codes them; a document that differs AND inlines is wiring);
+  - a variant the script sends and the walk did not, while the walk sent other forms of its operation, is a note
+    (`variant-not-sent`: the walk may not have reached it), never a removed call;
+  - `F1` — a call no form takes — carries `proposal`: the form that sets it apart from every declared variant (a
+    path a rival needs filled and the call leaves empty, or one a rival needs empty and the call fills) or `kind:
+    document`; the agent names the suffix and wires it (`commands/loadtest-script.md` §A new variant). `F2` — a call
+    two forms take — is reported, never fixed by changing a form;
+  - **suffix**: a mutation's is a verb and what the call sets (`Init`, `Update<What>`, `Update<A>And<B>`; three or more
+    — the user's step); a query's is a noun for what it returns (`Info`, `Tree`, `Children`, `Keyword`, `Category`,
+    `Variation`); in the storefront's terms, PascalCase, one or two words, unique within its operation; never a
+    technical detail (`MaxLevel1`, `WithFacets`), a number (`_2`) or a page name when the page is not the difference;
+  - on a sprint branch a variant added or removed, or a changed `form` literal, is `critical: comparability` (zone
+    `variants`, `branch-rules.mjs` `variantChanges`): it decides which series a request lands in — the owner approves
+    it in the PR. Renaming or merging existing variants is never the agent's: a name is permanent (Rule 5);
+  - the dry-run fails a variant whose `variables()` does not send its own form, or also matches a sibling's.
 
 ## Rules learned in sprint 26-25
 

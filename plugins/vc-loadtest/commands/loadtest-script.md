@@ -76,9 +76,9 @@ object `variables()` returns in the operation classes of `operations/`), runs th
 | `wiring` | a new operation, a variable the page sends that the script lacks, two documents under one name, a call the page no longer makes (in `pages/`) | you wire it in `operations/` / `pages/` (§3), else it stays journaled as not applied, with the reason |
 | `note` | order, call count | reported, never changed |
 
-The variant forms (`harness-rules.md`): `F1` — a call no declared form takes, `F2` — a call two forms take. Neither
-stops anything and neither is yours to fix: name it in the PR for the harness's owner; `decisions.json` `forms` lists
-how many calls each variant took and the variants no walk sent.
+Variants (harness Rule 5, `harness-rules.md` §Variants): every call of an operation with variants is compared with
+its own variant. `F1` — a form no variant declares: `newVariants` in the output carries the form that sets it apart
+(§3, A new variant); `F2` — two declared forms take one call: report it in the PR, never change a form to hide it.
 
 Exit 1 with `blocked-product`: a finding stops a user action the run needs — the storefront, not the script, is
 broken. No fix, no smoke, no run: go to §5 (the page) and §6 (the PR carries it), then stop.
@@ -104,6 +104,25 @@ evidence), a journey, a renamed threshold carried over with its `_carriedOver` e
 added to `methodology.think` (an estimate — say in the commit which user action it stands for) and named in
 `think.pause('<name>')`. Never a k6 import, `http.`, `sleep(`, `__ENV` or a number in a journey. Then
 `fix --commit-only --message "<what you wired>"`.
+
+### A new variant (`newVariants`, F1)
+
+Wire it only when `wire` is true (both walks sent it); else it stays a finding. For each entry:
+
+1. **Name the suffix** by Rule 5 (`harness-rules.md` §Variants): `type` mutation — a verb and what the call sets
+   (`Init`, `Update<What>`, `Update<A>And<B>`); query — a noun for what it returns. In the storefront's terms, not
+   the paths' (`nameFrom` is a hint: `PaymentGatewayCode` → `Method`), PascalCase, one or two words, unique within the
+   operation; never a technical detail, a number or a page name. If the form is the same work as an existing variant
+   with a value the declaration was too strict for, do not wire it: say so in the PR — merging series is the owner's.
+2. **The class** in the file of its siblings: `super('<operationName>', '<Suffix>'[, open('../graphql/<file>')])` —
+   `kind: document` gets its own `graphql/<operationName>_<Suffix>.graphql` from the walk's document (the variables the
+   page inlines stay variables); `kind: input` gets `readonly form: InputForm = <form>` exactly as proposed, and a
+   `variables()` that sends that form with values from the journey; `parse()` / `checks()` like its siblings'.
+3. **Send it** from the page and `step()` the walk sent it in; add it to that step's `requestMap`. No threshold: a new
+   name is judged by the overall one until a profile derives its own.
+4. `fix --commit-only --message "<Op>_<Suffix>: <what the call does>"`. The branch rules mark it
+   `critical: comparability` (zone `variants`) and the PR lists it for the owner; the dry-run checks that the class
+   sends its form and no sibling's.
 
 ## 3a. Dry-run (before every smoke)
 

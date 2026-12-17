@@ -68,6 +68,8 @@ export function buildDecisions({ sprint, branch, checkId, triage, earlier = [], 
     change: null,
     comparability: e.bin === "follow" && e.kind ? "request-changed" : "unchanged",
     seenSince: seenSince(e, earlier),
+    // F1 (harness Rule 5): the new variant's form derived from the walks; the agent names it, the owner approves.
+    ...(e.proposal ? { proposal: e.proposal } : {}),
   }));
   return {
     schemaVersion: 1,

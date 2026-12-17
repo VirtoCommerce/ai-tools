@@ -23,7 +23,8 @@
 //   S7 the user's token goes to another host, or a mutation goes without authorization after sign-in
 //   S8 a performed journey step sends no call            S9 a difference seen in one walk and not the other
 //   F1 a call of an operation with variants matches no declared form (harness Rule 5, D-078; forms.mjs) — a new
-//      variant or a value the declaration is too strict for: a decision, never merged into an existing series
+//      variant or a value the declaration is too strict for: never merged into an existing series; it carries the
+//      proposal (forms.mjs proposeVariant: the form that sets it apart) the agent names and wires as a critical change
 //   F2 a call matches two declared variants (one variant too many, or a form too loose); a declaration the plugin
 //      cannot read is F2 too
 // Observations (D-027, D-028) — reported with their context, never stop anything, never bar "follow":
@@ -292,7 +293,7 @@ export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = []
       const message = detector === "F1"
         ? `${what} matches no variant the harness declares (Rule 5) — a new variant, or a form too strict: a decision, the series stays as it is`
         : `${what} matches ${u.variants.join(" and ")} — two variants the walk cannot tell apart: narrow a form or merge the variants`;
-      findings.set(`${detector}|${u.group}|${u.step}|${u.operationName}|${u.filled}`, { detector, group: u.group, step: u.step, op: u.operationName, message, evidence: u.evidence, walks: u.walks });
+      findings.set(`${detector}|${u.group}|${u.step}|${u.operationName}|${u.filled}`, { detector, group: u.group, step: u.step, op: u.operationName, message, evidence: u.evidence, walks: u.walks, ...(u.proposal ? { proposal: u.proposal } : {}) });
     }
   }
   for (const err of (forms && forms.errors) || []) findings.set(`F2|*|*|${err}`, { detector: "F2", group: null, step: null, op: null, message: `a variant's form cannot be read: ${err}`, evidence: [], walks: [] });
@@ -327,7 +328,7 @@ export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = []
   for (const f of findingList) {
     const acc = acceptedBy(model, f);
     if (acc) entries.push({ bin: "follow", detector: f.detector, accepted: true, group: f.group, step: f.step, op: f.op, message: `accepted in model.json (${acc.reason || "by a person"}): ${f.message}`, evidence: f.evidence, walksSeen: f.walks, stopsJourney: false });
-    else entries.push({ bin: "finding", detector: f.detector, group: f.group, step: f.step, op: f.op, message: f.message, evidence: f.evidence, walksSeen: f.walks, stopsJourney: stopsJourney(f, limits) });
+    else entries.push({ bin: "finding", detector: f.detector, group: f.group, step: f.step, op: f.op, message: f.message, evidence: f.evidence, walksSeen: f.walks, stopsJourney: stopsJourney(f, limits), ...(f.proposal ? { proposal: f.proposal } : {}) });
   }
   // 4. highlights (§4.1a: not findings): heavier followed operations, slow calls.
   const highlights = [];

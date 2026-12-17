@@ -17,7 +17,7 @@ import { validateDocuments } from "./schema.mjs";
 import { scriptCalls } from "./script-files.mjs";
 import { triage } from "./triage.mjs";
 import { readWalk } from "./walk.mjs";
-import { checkRequests, readForms } from "./forms.mjs";
+import { checkRequests, matchVariants, readForms } from "./forms.mjs";
 
 const WALK_RE = /^(.+)\.walk([0-9]+)\.har(\.json)?$/i;
 
@@ -76,6 +76,14 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   }
   const firstPartyHosts = [hostOf((model.environment || {}).storefrontUrl), hostOf((model.environment || {}).backendUrl), ...((model.environment || {}).firstPartyHosts || [])].filter(Boolean);
   const script = scriptCalls(model, loadTests);
+  // The variants the harness declares (Rule 5, D-078/D-079): each walk call is compared with its own variant.
+  const declared = readForms(loadTests);
+  const variantOf = (r) => {
+    const variants = declared.byOp[r.operationName];
+    if (!variants) return null;
+    const hits = matchVariants(variants, r);
+    return hits.length === 1 ? hits[0] : null;
+  };
   const walks = {};
   const diffs = {};
   const scriptCounts = {};
@@ -87,18 +95,17 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
     for (const c of calls) scriptCounts[g][c.operationName] = (scriptCounts[g][c.operationName] || 0) + 1;
     diffs[g] = ns.map((n) => {
       const har = JSON.parse(readFileSync(harPath(harDir, g, n), "utf8"));
-      const reqs = harRequests(har, { group: g }).requests;
+      const reqs = harRequests(har, { group: g }).requests.map((r) => ({ ...r, variant: variantOf(r) }));
       for (const r of reqs) if (!walkDocs[r.operationName]) walkDocs[r.operationName] = r.query;
       // Only the steps this walk performed are compared: a step marked missing (no control, no password) sent nothing,
       // and the script's calls there are not "removed" by the site.
       const done = performedSteps(harDir, g, n);
       const own = done ? calls.filter((c) => done.has(c.step)) : calls;
-      return own.length ? diffGroup(g, reqs, own, script.docs) : [];
+      return own.length ? diffGroup(g, reqs, own, script.docs, declared.byOp) : [];
     });
   }
   const schema = validateDocuments(introspection || { skipped: true, note: "no introspection" }, walkDocs);
   // Every walk call of an operation with variants against the forms the harness declares (Rule 5, D-078).
-  const declared = readForms(loadTests);
   const walkCalls = Object.values(walks).flat().flatMap((w) => w.calls.filter((c) => c.graphql).map((c) => ({ ...c, step: (w.steps[Math.max(0, c.stepIndex)] || {}).step || null })));
   const forms = { ...checkRequests(declared.byOp, walkCalls), errors: declared.errors };
   const t = triage({ model, walks, diffs, scriptCounts, schemaWalk: schema.skipped ? [] : schema.documents, forms, firstPartyHosts });

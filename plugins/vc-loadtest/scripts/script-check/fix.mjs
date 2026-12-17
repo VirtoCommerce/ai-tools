@@ -32,7 +32,8 @@ import { join, relative, sep } from "node:path";
 import { checkOracle, classifyBranchDiff, MAIN_TS, MODEL_JSON, notV2Reason, OPERATION_BASE, OPERATIONS_DIR, oracleSources, reportsPrefix, returnedObject, sprintBranch, SPRINT_RE, topLevelParts, tsClasses, methodOf, zonePaths } from "../lib/branch-rules.mjs";
 import { baseBranch, harness, harnessVersions, outputRoot, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
-import { operationClass } from "./script-files.mjs";
+import { readForms } from "./forms.mjs";
+import { baseOperation, operationClass } from "./script-files.mjs";
 
 export const branchFor = sprintBranch;
 /** The phases that end a cycle without a run (a stopping finding, three failed smokes). */
@@ -132,6 +133,10 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
   const everyOf = (groups, pred) => !groups || !groups.length || groups.every((g) => followedBy(pred).has(g));
   const everyCaller = (op, pred) => everyOf(callers && callers[op], pred);
   const classOf = (op) => operationClass(loadTests, op);
+  // The graphql file each operation reads (Rule 5: a variant may have its own, GetCategory_Tree.graphql, or share its
+  // operation's, SearchProducts.graphql); a document change and a variable's removal go through that file.
+  const variantFiles = new Map(Object.values(readForms(loadTests).byOp).flat().map((v) => [v.name, String(v.documentFile).split(/[\\/]/).pop()]));
+  const docFileOf = (op, fix = null) => (fix && fix.file) || variantFiles.get(op) || `${baseOperation(op)}.graphql`;
   const refuse = (d, op, reason) => notApplied.push({ op, kind: d.kind, group: d.group, reason });
   for (const d of mech) {
     const opName = d.fix.operationName || d.op;
@@ -146,11 +151,13 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
       continue;
     }
     if (d.fix.type === "document") {
-      const prev = docTexts.get(opName);
+      const file = docFileOf(opName, d.fix);
+      const prev = docTexts.get(file);
       if (prev !== undefined && prev !== null && prev.text !== d.fix.text) {
-        notApplied.push({ op: opName, kind: d.kind, group: d.group, reason: "the walks of two groups give two different documents for this operation — one operation class per document is wiring" });
-        docTexts.set(opName, null);
-      } else if (prev === undefined) docTexts.set(opName, { text: d.fix.text, kind: d.kind, group: d.group });
+        notApplied.push({ op: opName, kind: d.kind, group: d.group, reason: `the walks give two different documents for graphql/${file} (${[...new Set([prev.op, opName])].join(", ")}) — one document per file: wiring (a variant of its own, harness Rule 5)` });
+        docTexts.set(file, null);
+      } else if (prev === undefined) docTexts.set(file, { text: d.fix.text, kind: d.kind, group: d.group, op: opName, ops: new Set([opName]) });
+      else if (prev) prev.ops.add(opName);
     } else if (d.fix.type === "rename") {
       const done = applied.find((a) => a.kind === "renamed" && a.op === d.fix.operationName && a.from === d.fix.from);
       if (done) { done.groups.push(d.group); continue; } // the same rename, seen by another group: applied once
@@ -178,7 +185,8 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
       const cur = fileOf(path);
       let text = cur.after;
       let done = 0;
-      const finalDoc = docTexts.get(d.fix.op)?.text ?? (deps.exists(join(loadTests, "graphql", `${d.fix.op}.graphql`)) ? deps.readFile(join(loadTests, "graphql", `${d.fix.op}.graphql`)) : "");
+      const docFile = join(loadTests, "graphql", docFileOf(d.fix.op));
+      const finalDoc = docTexts.get(docFileOf(d.fix.op))?.text ?? (deps.exists(docFile) ? deps.readFile(docFile) : "");
       for (const key of d.fix.keys) {
         if (new RegExp(`\\$${key.replace(/[^A-Za-z0-9_]/g, "")}\\b`).test(finalDoc || "")) { refuse(d, d.fix.op, `the document of ${d.fix.op} still declares $${key} — the variable stays`); continue; }
         const users = callers ? callers[d.fix.op] || [] : null;
@@ -198,17 +206,17 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
       notApplied.push({ op: d.op, kind: d.kind, group: d.group, reason: `the call to ${d.fix.ops.join(", ")} sits in pages/ — removed by hand in the smoke loop (fix --commit-only, critical: comparability), or left` });
     }
   }
-  for (const [op, v] of docTexts) {
+  for (const [file, v] of docTexts) {
     if (v === null) continue;
-    const path = join(loadTests, "graphql", `${op}.graphql`);
+    const path = join(loadTests, "graphql", file);
     const after = `${v.text}\n`;
     if (deps.exists(path) && deps.readFile(path) === after) continue;
     const cur = fileOf(path);
     cur.after = after;
-    cur.ops.add(op);
+    for (const op of v.ops) cur.ops.add(op);
     cur.kinds.add("document");
     files.set(path, cur);
-    applied.push({ op, kind: v.kind, group: v.group, files: [path] });
+    applied.push({ op: v.op, ...(v.ops.size > 1 ? { ops: [...v.ops].sort() } : {}), kind: v.kind, group: v.group, files: [path] });
   }
   const edits = [...files.values()].filter((f) => f.after !== f.before).map((f) => ({ path: f.path, rel: toRel(root, f.path), ops: [...f.ops], kinds: [...f.kinds], before: f.before, after: f.after }));
   return { edits, notApplied, applied, changedOps: [...new Set(edits.flatMap((e) => e.ops))].sort() };

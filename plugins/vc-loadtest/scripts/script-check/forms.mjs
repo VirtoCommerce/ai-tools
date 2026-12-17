@@ -5,8 +5,8 @@
 //   document  the text of its graphql file (default graphql/<operationName>.graphql) — variants with different files
 //             are told apart by it
 //   input     `readonly form: InputForm = { filled: [...], empty: [...] }` — variable paths (dots, `[]` for the first
-//             element of an array) that must be filled (anything but null, undefined, '', [] or {}) and that must be
-//             empty or absent
+//             element of an array, `:<term>` for a term of a filter expression: `filter:productfamilyid`) that must
+//             be filled (anything but null, undefined, '', [] or {}) and that must be empty or absent
 // Only an operationName with at least one suffixed class is checked: a single form is the diff's business (diff.mjs).
 //
 // A request matches the variants whose document has its document's STRUCTURE (when the variants have different
@@ -17,12 +17,17 @@
 //   none      a form no variant declares — a new variant, or a value-only difference the declaration is too strict
 //             for: shown for a decision, never merged into an existing series (F1)
 //   several   two declared variants the request cannot tell apart — one variant too many, or a form too loose (F2)
+//
+// For a call no form takes, proposeVariant() derives the new variant's form from the HAR: the paths that set it apart
+// from every declared variant (a path a rival needs filled and the call leaves empty → `empty`; a path a rival needs
+// empty and the call fills → `filled`), so the new form excludes them all by construction; or a document variant of
+// its own when its document is none of theirs. The name is not derived: the agent gives the suffix by Rule 5
+// (knowledge/harness-rules.md §New variant) and the owner approves it in the PR.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tsClasses } from "../lib/branch-rules.mjs";
 import { balancedFrom } from "./script-files.mjs";
-import { Kind, parse, print, visit } from "graphql";
-import { normalizeDocument } from "./diff.mjs";
+import { structureOf } from "./diff.mjs";
 
 /**
  * The value of a plain literal — an object, an array, a string, a number, true/false/null — written in TypeScript.
@@ -124,14 +129,47 @@ export function readForms(loadTestsDir) {
 const isEmpty = (v) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0) || (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
 
 /**
+ * The term NAMES of a search-filter expression — a string whose every top-level token is `name:value` (parentheses,
+ * brackets and quotes kept inside a token): "category.subtree:c1 price.USD:(0 TO) productfamilyid:p7" →
+ * [category.subtree, price.USD, productfamilyid]; any other string (an address line, a phrase) → []. Which terms a filter
+ * has is its shape; their values are not. Pure.
+ */
+export function filterTerms(text) {
+  const t = String(text).trim();
+  if (!t) return [];
+  const tokens = [];
+  let depth = 0;
+  let quote = null;
+  let cur = "";
+  for (const c of t) {
+    if (quote) { cur += c; if (c === quote) quote = null; continue; }
+    if (c === '"' || c === "'") { quote = c; cur += c; continue; }
+    if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth = Math.max(0, depth - 1);
+    if (/\s/.test(c) && depth === 0) { if (cur) tokens.push(cur); cur = ""; continue; }
+    cur += c;
+  }
+  if (cur) tokens.push(cur);
+  const names = [];
+  for (const tok of tokens) {
+    const m = /^([A-Za-z_][\w]*(?:\.[\w]+)*):\S/.exec(tok);
+    if (!m) return [];
+    names.push(m[1]);
+  }
+  return names;
+}
+
+/**
  * Every filled path of a variables value — objects and arrays included (`command.payment`, `productIds[]`), the first
- * element standing for an array — sorted. The names of what is filled, never a value. Pure.
+ * element standing for an array — and every term of a filter expression as `<path>:<term>` (`filter:productfamilyid`),
+ * sorted. The names of what is filled, never a value. Pure.
  */
 export function filledPaths(variables) {
   const out = [];
   const walk = (v, p) => {
     if (isEmpty(v)) return;
     if (p) out.push(p);
+    if (typeof v === "string" && p) for (const term of filterTerms(v)) out.push(`${p}:${term}`);
     if (Array.isArray(v)) return walk(v[0], `${p}[]`);
     if (typeof v === "object") for (const k of Object.keys(v)) walk(v[k], p ? `${p}.${k}` : k);
   };
@@ -140,26 +178,13 @@ export function filledPaths(variables) {
 }
 
 /** The filled leaves only (no path that another one extends) — how a form is shown. Pure. */
-export const leaves = (filled) => filled.filter((p) => !filled.some((q) => q !== p && (q.startsWith(`${p}.`) || q.startsWith(`${p}[]`))));
+export const leaves = (filled) => filled.filter((p) => !filled.some((q) => q !== p && (q.startsWith(`${p}.`) || q.startsWith(`${p}[]`) || q.startsWith(`${p}:`))));
 
 /** Does a request's filled paths satisfy an input form? Pure. */
 export function satisfies(form, filled) {
   if (!form) return true;
   const has = new Set(filled);
   return form.filled.every((p) => has.has(p)) && form.empty.every((p) => !has.has(p));
-}
-
-/** A document's structure: printed, the variable definitions dropped and every argument's value replaced. Pure. */
-export function structureOf(text) {
-  if (text == null) return null;
-  let ast;
-  try { ast = parse(String(text)); } catch { return String(text).replace(/\s+/g, " ").trim(); }
-  const bare = visit(ast, {
-    OperationDefinition: (n) => ({ ...n, variableDefinitions: [] }),
-    Argument: (n) => ({ ...n, value: { kind: Kind.VARIABLE, name: { kind: Kind.NAME, value: "_" } } }),
-  });
-  const n = normalizeDocument(print(bare));
-  return n.ok ? n.text : print(bare);
 }
 
 const normCache = new Map();
@@ -182,6 +207,44 @@ export function matchVariants(variants, { query, filled }) {
   return byDoc.filter((v) => satisfies(v.form, filled || [])).map((v) => v.name);
 }
 
+/** The type of a document's first operation: "query", "mutation", "subscription" (or null). Pure. */
+export const documentType = (text) => (/^\s*(?:#[^\n]*\n\s*)*(query|mutation|subscription)\b/.exec(String(text || "")) || [])[1] || (/^\s*\{/.test(String(text || "")) ? "query" : null);
+
+/** The PascalCase of a path's last name: command.payment.paymentGatewayCode → PaymentGatewayCode. Pure. */
+const pascalOf = (p) => { const n = String(p).replace(/\[\]/g, "").split(/[.:]/).pop() || ""; return n.charAt(0).toUpperCase() + n.slice(1); };
+
+/**
+ * The variant a call no declared form takes would be: { operationName, kind, form | documentFile, separates, type,
+ * suffixRule, nameFrom }. `variants` = readForms().byOp[operationName]; the call = { query, filled }. Pure.
+ */
+export function proposeVariant(operationName, variants, { query, filled }) {
+  const has = new Set(filled || []);
+  const q = norm(query);
+  const docs = new Set(variants.map((v) => norm(v.document)));
+  const type = documentType(query);
+  const suffixRule = type === "mutation"
+    ? "a verb and what the call sets, in the storefront's terms: Init, Update<What>, Update<A>And<B> (three or more: the user's step)"
+    : "a noun for what the call returns, in the storefront's terms: Info, Tree, Children, Keyword, Category";
+  const sameDoc = variants.filter((v) => norm(v.document) === q);
+  if (docs.size > 1 && !sameDoc.length) {
+    return { operationName, kind: "document", type, documentFile: `graphql/${operationName}_<Suffix>.graphql`, form: null, separates: variants.map((v) => ({ from: v.name, by: "its document" })), suffixRule, nameFrom: [] };
+  }
+  const rivals = docs.size > 1 ? sameDoc : variants;
+  const form = { filled: [], empty: [] };
+  const separates = [];
+  for (const v of rivals) {
+    const f = v.form || { filled: [], empty: [] };
+    const gone = f.filled.find((p) => !has.has(p));
+    const extra = gone ? null : f.empty.find((p) => has.has(p));
+    if (gone) { if (!form.empty.includes(gone)) form.empty.push(gone); separates.push({ from: v.name, by: `${gone} empty` }); }
+    else if (extra) { if (!form.filled.includes(extra)) form.filled.push(extra); separates.push({ from: v.name, by: `${extra} filled` }); }
+    else separates.push({ from: v.name, by: null }); // cannot happen for a call no form takes; kept visible if it does
+  }
+  form.filled = leaves(form.filled).sort(); // a filled path implies its parents: name the deepest only
+  form.empty.sort();
+  return { operationName, kind: "input", type, documentFile: null, form, separates, suffixRule, nameFrom: [...new Set(form.filled.map(pascalOf))] };
+}
+
 /**
  * The HAR side: every request of a declared operation against the forms. requests = [{ group, walk, step, operationName,
  * query, filled, id }]. Returns { matched: { name: n }, unmatched: [...], ambiguous: [...], unseen: [names] }, the
@@ -199,7 +262,7 @@ export function checkRequests(byOp, requests) {
     const sig = leaves(r.filled || []).join(",");
     const into = names.length ? ambiguous : unmatched;
     const k = `${r.group}|${r.operationName}|${names.join(",")}|${sig}`;
-    if (!into.has(k)) into.set(k, { group: r.group, step: r.step ?? null, operationName: r.operationName, variants: names, filled: sig, n: 0, walks: new Set(), evidence: [] });
+    if (!into.has(k)) into.set(k, { group: r.group, step: r.step ?? null, operationName: r.operationName, variants: names, filled: sig, n: 0, walks: new Set(), evidence: [], ...(names.length ? {} : { proposal: proposeVariant(r.operationName, variants, r) }) });
     const e = into.get(k);
     e.n++;
     if (r.walk) e.walks.add(r.walk);

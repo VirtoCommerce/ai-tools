@@ -4,9 +4,12 @@
 // Inputs: the walk's calls per group (har.mjs), the script's calls per group read from its files (script-files.mjs:
 // model.json requestMap + the shapes operations' variables() return) and the script's documents per operation (graphql/<operationName>.graphql).
 //
-// Matching. The key is operationName. Calls of one operation are paired by their order within the journey, so
-// the script's variants of one document (AddOrUpdateCartShipment_Init / _UpdateAddress / _UpdateMethod) meet the
-// walk's 1st / 2nd / 3rd AddOrUpdateCartShipment. Documents are compared once per operation and group, after
+// Matching. The key is operationName. For an operation with variants (harness Rule 5: AddOrUpdateCartPayment_Init /
+// _UpdateMethod / _UpdateAddress, GetCategory_Info / _Children / _Tree) the key is the VARIANT: each walk call carries
+// the variant its form matched (forms.mjs, set by the caller as `variant`; null when no form or two forms took it —
+// F1 / F2 in the triage, never paired here), each variant's calls meet the script's calls of that variant only, and
+// its document is compared with the variant's own graphql file (`variants` = readForms().byOp). Calls of one key are
+// paired by their order within the journey. Documents are compared once per operation and group, after
 // graphql's print(parse()) with the definitions sorted (operations, then fragments by name), so whitespace,
 // commas and fragment order never count. Variables are compared by NAME and SHAPE, never by value (ids differ
 // on every run); null is compatible with any shape (an optional value the page had not got yet).
@@ -35,7 +38,7 @@
 // A note is reported in the summary and never blocks: the headers live in the harness's core (core/browser.ts, shared
 // by every request; a person's PR, knowledge/harness-rules.md), and a browser fires a page's queries concurrently, so
 // its order is not exact.
-import { parse, print } from "graphql";
+import { Kind, parse, print, visit } from "graphql";
 
 export const FIX = Object.freeze({ MECHANICAL: "mechanical", WIRING: "wiring", NOTE: "note" });
 
@@ -67,6 +70,27 @@ export function normalizeDocument(text) {
   };
 }
 
+/**
+ * A document's STRUCTURE: printed in the canonical form with the variable definitions dropped and every argument's
+ * value replaced — what is left when values are set aside (Rule 5: a value never makes a difference). Pure.
+ */
+export function structureOf(text) {
+  if (text == null) return null;
+  try {
+    const ast = visit(parse(String(text)), {
+      OperationDefinition: (n) => ({ ...n, variableDefinitions: [] }),
+      Argument: (n) => ({ ...n, value: { kind: Kind.VARIABLE, name: { kind: Kind.NAME, value: "_" } } }),
+    });
+    const n = normalizeDocument(print(ast));
+    return n.ok ? n.text : print(ast);
+  } catch {
+    return String(text).replace(/\s+/g, " ").trim();
+  }
+}
+
+/** Two documents equal but for their arguments' values and variable definitions. Pure. */
+export const structureEqual = (a, b) => structureOf(a) === structureOf(b);
+
 /** Shapes compared: { added: walk-only paths, removed: script-only paths, changed: [{path, script, walk}] }. */
 export function shapeDiff(script, walk, path = "") {
   const res = { added: [], removed: [], changed: [] };
@@ -79,10 +103,14 @@ export function shapeDiff(script, walk, path = "") {
   const so = script && typeof script === "object";
   const wo = walk && typeof walk === "object";
   if (so && wo) {
+    // A spread in the script's literal (`{ shipment, ...command(s) }`, recorded as "...") cannot be read: a key the
+    // walk sends and the literal does not name may come from it — not "added", and the spread itself not "removed".
+    const spread = "..." in script;
     for (const k of new Set([...Object.keys(script), ...Object.keys(walk)])) {
+      if (k === "...") continue;
       const p = path ? `${path}.${k}` : k;
       if (!(k in walk)) res.removed.push(p);
-      else if (!(k in script)) res.added.push(p);
+      else if (!(k in script)) { if (!spread) res.added.push(p); }
       else merge(res, shapeDiff(script[k], walk[k], p));
     }
     return res;
@@ -118,17 +146,90 @@ function lcs(a, b) {
   return out;
 }
 
+/**
+ * The arguments of a document that hold a LITERAL value (a string or a number, not a variable): "field.field(arg)"
+ * paths, aliases by their response key. The storefront inlines some values the script sends as variables (GetCategory's
+ * category id): a document taken from the walk as it is would hard-code that value into graphql/. Pure.
+ */
+export function literalArguments(text) {
+  let ast;
+  try { ast = parse(String(text)); } catch { return []; }
+  const out = [];
+  const walkSel = (sel, path) => {
+    for (const f of (sel && sel.selections) || []) {
+      if (f.kind !== "Field") { if (f.selectionSet) walkSel(f.selectionSet, path); continue; }
+      const p = `${path}${path ? "." : ""}${(f.alias || f.name).value}`;
+      for (const a of f.arguments || []) if (["StringValue", "IntValue", "FloatValue"].includes(a.value.kind)) out.push(`${p}(${a.name.value})`);
+      walkSel(f.selectionSet, p);
+    }
+  };
+  for (const d of ast.definitions) if (d.selectionSet) walkSel(d.selectionSet, d.kind === "FragmentDefinition" ? `...${d.name.value}` : "");
+  return out.sort();
+}
+
+/** The script's variables bound to arguments that the walk's document fills with a literal instead. Pure. */
+export function inlinedVariables(scriptText, walkText) {
+  const lit = new Set(literalArguments(walkText));
+  let ast;
+  try { ast = parse(String(scriptText)); } catch { return []; }
+  const out = new Set();
+  const walkSel = (sel, path) => {
+    for (const f of (sel && sel.selections) || []) {
+      if (f.kind !== "Field") { if (f.selectionSet) walkSel(f.selectionSet, path); continue; }
+      const p = `${path}${path ? "." : ""}${(f.alias || f.name).value}`;
+      for (const a of f.arguments || []) if (a.value.kind === "Variable" && lit.has(`${p}(${a.name.value})`)) out.add(a.value.name.value);
+      walkSel(f.selectionSet, p);
+    }
+  };
+  for (const d of ast.definitions) if (d.selectionSet) walkSel(d.selectionSet, d.kind === "FragmentDefinition" ? `...${d.name.value}` : "");
+  return [...out].sort();
+}
+
+/** The walk calls and the script calls keyed by operationName, or by variant for an operation that has variants. */
+function keyed(walkCalls, scriptCalls, variants) {
+  const walk = new Map();
+  const script = new Map();
+  const unkeyed = new Map(); // operationName → walk calls no single variant took (F1 / F2 in the triage)
+  const add = (m, k, c) => { if (!m.has(k)) m.set(k, []); m.get(k).push(c); };
+  for (const c of walkCalls) {
+    if (!variants[c.operationName]) add(walk, c.operationName, c);
+    else if (c.variant) add(walk, c.variant, { ...c, operationName: c.variant, baseOperation: c.operationName });
+    else add(unkeyed, c.operationName, c);
+  }
+  for (const c of scriptCalls) {
+    if (variants[c.operationName]) add(script, c.op, { ...c, operationName: c.op, baseOperation: c.operationName });
+    else add(script, c.operationName, c);
+  }
+  return { walk, script, unkeyed };
+}
+
 /** One group: the differences between the script's calls and the walk's. */
-export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
+export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}, variants = {}) {
   const diffs = [];
   const push = (d) => diffs.push({ group, ...d });
-  const walk = byName(walkCalls);
-  const script = byName(scriptCalls);
+  const { walk, script, unkeyed } = keyed(walkCalls, scriptCalls, variants);
+  const variantOf = new Map(Object.values(variants).flat().map((v) => [v.name, v]));
+  const baseOf = (k) => (variantOf.get(k) ? k.slice(0, k.indexOf("_")) : k);
+  /** The document a key is compared with: a variant's own graphql file, else graphql/<operationName>.graphql. */
+  const docOf = (k) => (variantOf.get(k) ? variantOf.get(k).document : scriptDocs[k]);
+  const docFile = (k) => (variantOf.get(k) ? String(variantOf.get(k).documentFile).split(/[\\/]/).pop() : `${k}.graphql`);
   let added = [...walk.keys()].filter((n) => !script.has(n));
   let removed = [...script.keys()].filter((n) => !walk.has(n));
+  // A variant the script sends and the walk did not, while the walk sent other forms of its operation (or forms no
+  // variant declares): the walk may simply not have reached it (a product family, a configurable product) — a note,
+  // never a removed call.
+  for (const r of [...removed]) {
+    if (!variantOf.has(r)) continue;
+    const base = baseOf(r);
+    if ([...walk.keys()].some((k) => baseOf(k) === base) || unkeyed.has(base)) {
+      push({ kind: "variant-not-sent", op: r, operationName: base, fixability: FIX.NOTE, message: `${r}: the script sends it, the walk sent other forms of ${base} only — not reached, or no longer sent` });
+      removed = removed.filter((x) => x !== r);
+    }
+  }
 
   // Renamed: an added and a removed operation of one type selecting the same root fields.
   for (const a of [...added]) {
+    if (variantOf.has(a)) continue; // a declared variant the script does not send here: wiring below, never a rename
     const wa = normalizeDocument(walk.get(a)[0].query);
     if (!wa.ok || !wa.rootFields.length) continue;
     const match = removed.find((r) => {
@@ -141,11 +242,15 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
     removed = removed.filter((x) => x !== match);
   }
   for (const a of added) {
+    if (variantOf.has(a)) {
+      push({ kind: "added", op: a, operationName: baseOf(a), fixability: FIX.WIRING, documentExists: true, calls: walk.get(a).length, message: `the page sends ${a} (its declared form) ${walk.get(a).length}× in this journey; this group's script does not — wired in pages/ or journaled as not applied` });
+      continue;
+    }
     push({ kind: "added", op: a, fixability: FIX.WIRING, documentExists: a in scriptDocs, calls: walk.get(a).length, message: `the page calls ${a} in this journey (${walk.get(a).length}×); the script does not — the call is wired in operations/ and pages/ or journaled as not applied` });
   }
   for (const r of removed) {
     const ops = [...new Set(script.get(r).map((c) => c.op))];
-    push({ kind: "removed", op: r, scriptOps: ops, fixability: FIX.MECHANICAL, message: `the script calls ${ops.join(", ")}; the page no longer does in this journey`, fix: { type: "remove-call", ops } });
+    push({ kind: "removed", op: r, ...(variantOf.has(r) ? { operationName: baseOf(r) } : {}), scriptOps: ops, fixability: FIX.MECHANICAL, message: `the script calls ${ops.join(", ")}; the page no longer does in this journey`, fix: { type: "remove-call", ops } });
   }
 
   for (const [name, wcalls] of walk) {
@@ -157,27 +262,39 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
       const n = normalizeDocument(c.query);
       walkDocs.set(n.ok ? n.text : `!${c.query}`, n);
     }
-    const scriptDoc = normalizeDocument(scriptDocs[name] ?? "");
+    const isVariant = variantOf.has(name);
+    const file = docFile(name);
+    const v = isVariant ? { operationName: baseOf(name) } : {};
+    const scriptDoc = normalizeDocument(docOf(name) ?? "");
     if (walkDocs.size > 1) {
-      push({ kind: "different-documents", op: name, fixability: FIX.WIRING, count: walkDocs.size, message: `the page sends ${walkDocs.size} different documents under the name ${name} — one operation class per document, wired in operations/` });
+      push({ kind: "different-documents", op: name, ...v, fixability: FIX.WIRING, count: walkDocs.size, message: `the page sends ${walkDocs.size} different documents under the name ${name} — one operation class per document, wired in operations/` });
     } else {
       const w = [...walkDocs.values()][0];
-      if (!w.ok) push({ kind: "selection-set-changed", op: name, fixability: FIX.WIRING, message: `the page's ${name} document does not parse (${w.error})` });
-      else if (!scriptDoc.ok) push({ kind: "selection-set-changed", op: name, fixability: FIX.MECHANICAL, message: `the script's graphql/${name}.graphql ${scriptDocs[name] === undefined ? "is missing" : `does not parse (${scriptDoc.error})`}; the page's document replaces it`, fix: { type: "document", operationName: name, text: w.text } });
-      else if (w.text !== scriptDoc.text) {
-        const fix = { type: "document", operationName: name, text: w.text };
-        if (w.selection !== scriptDoc.selection || w.type !== scriptDoc.type) push({ kind: "selection-set-changed", op: name, fixability: FIX.MECHANICAL, message: `${name}: the page selects different fields than graphql/${name}.graphql — the request's cost changed`, fix });
-        if (w.varDefs !== scriptDoc.varDefs) push({ kind: "variables-changed", op: name, source: "document", fixability: FIX.MECHANICAL, message: `${name}: variable definitions (${scriptDoc.varDefs || "none"}) → (${w.varDefs || "none"})`, fix });
-        if (w.selection === scriptDoc.selection && w.type === scriptDoc.type && w.varDefs === scriptDoc.varDefs) push({ kind: "selection-set-changed", op: name, fixability: FIX.MECHANICAL, message: `${name}: the document differs (operation name or directives)`, fix });
+      // Values the page inlines where the script passes a variable: the page's text would hard-code them (wiring).
+      const inlined = w.ok && scriptDoc.ok ? literalArguments(w.text).filter((a) => !literalArguments(scriptDoc.text).includes(a)) : [];
+      if (!w.ok) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.WIRING, message: `the page's ${name} document does not parse (${w.error})` });
+      else if (!scriptDoc.ok) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.MECHANICAL, message: `the script's graphql/${file} ${docOf(name) == null ? "is missing" : `does not parse (${scriptDoc.error})`}; the page's document replaces it`, fix: { type: "document", operationName: name, file, text: w.text } });
+      else if (w.text !== scriptDoc.text && inlined.length && structureEqual(w.text, scriptDoc.text)) {
+        // Only the inlined values differ: the same document (Rule 5 — values never make a difference).
+      } else if (w.text !== scriptDoc.text && inlined.length) {
+        push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.WIRING, inlined, message: `${name}: the page's document differs from graphql/${file} and inlines ${inlined.join(", ")}, which the script sends as variables — apply the change by hand, keeping the variables` });
+      } else if (w.text !== scriptDoc.text) {
+        const fix = { type: "document", operationName: name, file, text: w.text };
+        if (w.selection !== scriptDoc.selection || w.type !== scriptDoc.type) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.MECHANICAL, message: `${name}: the page selects different fields than graphql/${file} — the request's cost changed`, fix });
+        if (w.varDefs !== scriptDoc.varDefs) push({ kind: "variables-changed", op: name, ...v, source: "document", fixability: FIX.MECHANICAL, message: `${name}: variable definitions (${scriptDoc.varDefs || "none"}) → (${w.varDefs || "none"})`, fix });
+        if (w.selection === scriptDoc.selection && w.type === scriptDoc.type && w.varDefs === scriptDoc.varDefs) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.MECHANICAL, message: `${name}: the document differs (operation name or directives)`, fix });
       }
     }
-    // Variables and headers: per call, paired by order in the journey.
+    // Variables and headers: per call, paired by order in the journey. A variable of the script's document that the
+    // page inlines as a literal (GetCategory's categoryId) is the same value sent another way: not "removed".
+    const inlinedVars = new Set(inlinedVariables(docOf(name) ?? "", wcalls[0].query));
     const pairs = Math.min(wcalls.length, scalls.length);
     const seenVar = new Set();
     for (let i = 0; i < pairs; i++) {
       const s = scalls[i];
       const w = wcalls[i];
       const d = shapeDiff(s.variables, w.variables);
+      d.removed = d.removed.filter((p) => !inlinedVars.has(p));
       const topRemoved = d.removed.filter((p) => !/[.[]/.test(p));
       const nested = d.removed.filter((p) => /[.[]/.test(p));
       const key = JSON.stringify([s.op, d]);
@@ -186,7 +303,7 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
         const person = d.added.length || d.changed.length || nested.length;
         const parts = [d.removed.length && `the script also sends ${d.removed.join(", ")}`, d.added.length && `the page also sends ${d.added.join(", ")}`, d.changed.length && `shape changed: ${d.changed.map((c) => `${c.path} ${c.script}→${c.walk}`).join(", ")}`].filter(Boolean);
         push({
-          kind: "variables-changed", op: name, scriptOp: s.op, call: i + 1, source: "request", fixability: person ? FIX.WIRING : FIX.MECHANICAL,
+          kind: "variables-changed", op: name, ...v, scriptOp: s.op, call: i + 1, source: "request", fixability: person ? FIX.WIRING : FIX.MECHANICAL,
           added: d.added, removed: d.removed, changed: d.changed,
           message: `${s.op} (call ${i + 1}): ${parts.join("; ")}${person ? " — a new or retyped value has to come from the journey" : ""}`,
           ...(person ? {} : { fix: { type: "remove-variables", op: s.op, keys: topRemoved } }),
@@ -194,7 +311,7 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
       }
     }
     if (wcalls.length !== scalls.length) {
-      push({ kind: "call-count", op: name, fixability: FIX.NOTE, message: `${name}: ${wcalls.length}× in the walk, ${scalls.length}× in the script (${[...new Set(scalls.map((c) => c.op))].join(", ")})` });
+      push({ kind: "call-count", op: name, ...v, fixability: FIX.NOTE, message: `${name}: ${wcalls.length}× in the walk, ${scalls.length}× in the script (${[...new Set(scalls.map((c) => c.op))].join(", ")})` });
     }
     const hw = wcalls[0].headers || {};
     const hs = scalls[0].headers || {};
@@ -204,14 +321,15 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
       // Names and same/different only — a header value never reaches compare.json, a summary or a PR body.
       if ((hw[h] ?? null) === (hs[h] ?? null)) continue;
       const state = !(h in hs) ? "sent by the page only" : !(h in hw) ? "sent by the script only" : "different values";
-      push({ kind: "header", op: name, header: h, state, fixability: FIX.NOTE, message: `${name}: header ${h} — ${state}` });
+      push({ kind: "header", op: name, ...v, header: h, state, fixability: FIX.NOTE, message: `${name}: header ${h} — ${state}` });
     }
   }
 
   // Order: first occurrences of the operations both sides call; what falls outside their LCS is out of order.
   const common = new Set([...walk.keys()].filter((n) => script.has(n)));
-  const wo = firstOccurrence(walkCalls).filter((n) => common.has(n));
-  const so = firstOccurrence(scriptCalls).filter((n) => common.has(n));
+  const inOrder = (m) => [...m.values()].flat().sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
+  const wo = firstOccurrence(inOrder(walk)).filter((n) => common.has(n));
+  const so = firstOccurrence(scriptCalls.map((c) => ({ ...c, operationName: variants[c.operationName] ? c.op : c.operationName }))).filter((n) => common.has(n));
   const keep = new Set(lcs(wo, so));
   const moved = wo.filter((n) => !keep.has(n));
   if (moved.length) push({ kind: "order", ops: moved, fixability: FIX.NOTE, message: `order differs for ${moved.join(", ")} (page: ${wo.join(" → ")}; script: ${so.join(" → ")})` });
@@ -222,14 +340,14 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}) {
  * The whole comparison.
  * @param {{ walk: Record<string, object[]>, script: Record<string, object[]>, scriptDocs: Record<string,string>, outside?: string[] }} input
  */
-export function compareScriptToWalk({ walk = {}, script = {}, scriptDocs = {}, outside = [] }) {
+export function compareScriptToWalk({ walk = {}, script = {}, scriptDocs = {}, outside = [], variants = {} }) {
   const groups = {};
   const differences = [];
   const notes = [];
   for (const g of [...new Set([...Object.keys(walk), ...Object.keys(script)])].sort()) {
     if (!walk[g]) { notes.push(`${g}: in model.json but not walked — not compared`); continue; }
     if (!script[g]) { notes.push(`${g}: walked but model.json has no such group with a share — not compared`); continue; }
-    const d = diffGroup(g, walk[g], script[g], scriptDocs);
+    const d = diffGroup(g, walk[g], script[g], scriptDocs, variants);
     groups[g] = { walkCalls: walk[g].length, scriptCalls: script[g].length, differences: d.length };
     differences.push(...d);
   }
