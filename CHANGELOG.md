@@ -8,6 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Waits that are watched, a promise that holds — `vc-buddy` `0.1.58` — 2026-12-17
+
+- **The deployment merge is watched:** after "merge it" the agent waits for the merge in the background (`deploy.mjs wait-merge`, free while waiting) and shows the environment when it is updated; the operator's own merge is remembered there and in the task status, which now offers "merge it yourself" instead of a team message.
+- **A Draft with no checks yet is not sent for review,** and the status promises nothing it cannot keep after the session ends.
+- **The promise before the work holds in a paired task:** the module's deployment has no show or check of its own, a setting to switch on is asked with the other questions, the team merge is announced, and the merge method is not asked twice.
+- **Order:** the sign-in comes before the "before" screenshot; a module-only task gets the questions before the work; notes and `.env.local` wait for the worktree.
+- **After the PR:** watching and the ticket are asked at the show, screenshots are an offer, the ticket once; a review fix that changes the look is shown first; paired Drafts go ready together, with checks that wait for the module release allowed.
+- **Smaller fixes:** the regenerated-types commit follows the repository's commit format; the status suggestions are asked one at a time; a storefront link is accepted for the backend; the pane switches to mobile size itself.
+
 ## Questions after planning, one at a time — `vc-buddy` `0.1.57` — 2026-12-17
 
 - **The questions before the work come after planning,** when the agent knows whether a module changes: the environment at the end of agreeing what to build, then a quiet plan, then a few simple questions one at a time (never one big question), then nothing until the show.

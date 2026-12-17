@@ -41,12 +41,17 @@ in the chat. One task: the one they name, else the current one; with none in thi
      a check that needs a person, a conflict or a reviewer's comment that is a product question goes to the operator
      as a question, and the rest of the move goes on.
    - `ready`: `gh pr ready <number>` in that part's worktree, after phase 6 is clean for it (pull-request.md, "Open
-     it"). Skip it, and say why in its `→` line, when the task notes keep that draft for a reason.
+     it"). Skip it, and say why in its `→` line, when the task notes keep that draft for a reason (a paired pull
+     request waiting for its pair, backend.md).
    - `deployStale`: deploy.md, step 7, on the environment it already has (`extra`). First `plan --env` with `--own`
      and its environment check (deploy.md, "Before it goes"): when the environment is down or another task's
      deployment sets the same parts, it is not safe; it becomes a question. Otherwise prepare with `--key <key>` and
      every pull request in `parts` as `--pr` (the old deployment's parts with their newest builds), open the new
-     deployment, close the stale one, and ask how the new one gets merged (deploy.md, step 4).
+     deployment, close the stale one; it gets merged as deploy.md, step 4, says.
+   - Waits the text promises: a pull request whose checks are running gets the background CI wait (pull-request.md,
+     "Open it"), so "напишу, когда закончатся" holds; a deployment waiting for its merge gets `wait-merge`
+     (deploy.md, step 4).
+   - Every pull request of the task merged or closed: SKILL.md, "Finishing".
    A move that turns out not to be safe once you look (the fix needs a product decision, a conflict is in someone
    else's change) becomes a question like the suggestions below.
 5. When it ends with suggestions, ask about them one at a time ([asking.md](asking.md)), the first one first, and do
@@ -58,7 +63,8 @@ in the chat. One task: the one they name, else the current one; with none in thi
    - **Put it on a test environment, bring the FE part up to a module's changes, what follows a tested task:**
      [deploy.md](deploy.md).
    - Merging is never yours: the team merges, and only once the whole task is tested. An approved part is not a
-     reason to suggest merging.
+     reason to suggest merging. Asked to merge it: say in one line that the team merges once the whole task is tested,
+     and what comes next (the test environment, or the message for the team when it is tested).
 
 The text finds every pull request with the key across VirtoCommerce. A part is named by what it changes: the FE
 part (vc-frontend), the BE part with its module (x-cart, x-api, platform), tests, numbered when one repository

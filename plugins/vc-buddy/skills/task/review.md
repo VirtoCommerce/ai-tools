@@ -195,4 +195,5 @@ updates at the start of a module task. It reviews a GitHub pull request, not a l
    local `dotnet build` and `dotnet test` repeat.
 9. **Ready.** Check the PR description once against all the fix commits (pull-request.md, "Keeping it alive", "After
    every push"). When everything above is clean and CI is green, mark the PR ready (`gh pr ready <number>`; a paired
-   PR waits for its partner, backend.md) and continue with pull-request.md, "After it opens".
+   PR waits for its partner, and its "After it opens" waits for the storefront PR: backend.md) and continue with
+   pull-request.md, "After it opens".

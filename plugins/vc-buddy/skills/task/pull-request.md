@@ -106,7 +106,8 @@ cd <worktree> && git push -u origin <branch>
 
 Only the task's own branch. A rejection for missing rights means no write access: stop, tell the operator with the
 metaphor and the developers' message from [asking.md](asking.md) (the `vc-buddy:setup` skill has the exact
-message), and wait. Never a fork or another repository. Never a force push. A push rejected because the branch moved:
+message, naming the repository the push went to), and wait; when the team message before the work already asked for
+it, say only that the access has not come yet and wait. Never a fork or another repository. Never a force push. A push rejected because the branch moved:
 "Staying in sync".
 
 ## The PR body
@@ -206,19 +207,21 @@ reviewers; you do not.
 Right after opening, wait for CI in the background: `cd <worktree> && gh pr checks <number> --watch` as a background
 command, which costs nothing while it waits and wakes you when it ends. No checks reported yet: start it again a
 minute later; still none after ten minutes, leave it a Draft and say in one line that the checks have not started and
-that you will send it for review once they pass (the task status does it when the session has ended). Then:
+that you will send it for review once they pass (the task status does it when the session has ended). When CI
+ends, first what keeps it a Draft whatever CI says: a paired pull request waits for its pair (backend.md, "Paired
+pull requests"), a module PR for its own review, a later part of a split task for its previous part ("Parts
+stacked on each other"). Otherwise:
 
 - all green, and nothing in phases 4–6 left open: `gh pr ready <number>` and a short message ending in its "➡️ Что
-  дальше" block: "Проверки прошли, позвал ревьюеров. ➡️ Что дальше: жду ревью; от тебя ничего". A module PR stays a Draft until its own review and its storefront pair are done
-  (backend.md, "Paired pull requests").
+  дальше" block: "Проверки прошли, позвал ревьюеров. ➡️ Что дальше: жду ревью; от тебя ничего".
 - a check failed: phase 8, "CI failure", then wait again the same way; after the third failed round, tell the
   operator what is stuck, per phase 8.
 - something in phases 4–6 is open (a check you could not make pass, a review finding still open after three rounds,
   a look at the result that could not be done): it stays a Draft, and the summary says what is open.
 
-If the session ended before CI did, the task status turns it ready later (task-status.md, `ready`). A later part of
-a split task opens with `--base <previous part's branch>` and stays a Draft until its previous part is merged
-("Parts stacked on each other").
+If the session ended before CI did, the task status turns it ready later (task-status.md, `ready`); the message
+after opening says so in one line: "Если закроешь приложение раньше, спроси «что по задаче» — отдам на ревью тогда".
+A later part of a split task opens with `--base <previous part's branch>`.
 
 ## Changing the body later
 
@@ -256,26 +259,28 @@ the task status's lines come next ([task-status.md](task-status.md)). Then the o
 Проверил: карточка на десктопе и мобильном, светлая и тёмная тема, 4 пункта из тикета, ревью кода.
 
 ➡️ Что дальше
-Сейчас: идут проверки, около 30 минут. Делаю сам: пройдут — позову ревьюеров, упадут — починю.
-От тебя: следить за PR и отвечать ревьюерам за тебя?
+Сейчас: идут проверки, около 30 минут. Делаю сам: пройдут — позову ревьюеров, упадут — починю. Если закроешь
+приложение раньше, спроси «что по задаче» — отдам на ревью тогда.
+От тебя: добавить свои скриншоты в описание PR? Ревьюеру так проще, пара минут; можно пропустить.
 ```
 
-The questions, one at a time, each only after the previous answer:
+The two questions about after the PR are asked at the show's last "yes" (SKILL.md, phase 5), one at a time, and
+acted on here without asking again: watching it (1) and the ticket (3). After opening, only the screenshots (2),
+for a visible change; for any other change the block ends "От тебя: ничего".
 
 1. **Watching the PR.** When the PR's repository is not the session's working folder (a module's pull request, or a
    session started elsewhere), skip the question, `get_status` and `bind_pr`, and say one line: "Say 'check the pull
    request' for an update", then handle it when they do. Otherwise ask: "Shall I keep watching the pull request and
-   handle the checks and the reviewers' comments for you?" (recommended: yes). On yes: read the session's PR status
+   handle the checks and the reviewers' comments for you?" (recommended: yes). On yes, once it is open: read the session's PR status
    (`get_status` of the app's PR tools); if the PR is not bound to this session, bind it by its URL (`bind_pr`); then
    turn on Auto-fix for it (`set_monitor` with `auto_fix` and `address_comments` on, and the PR's URL). The app may
    ask the operator to approve: say so first in one sentence. If the status carries a `policy`, Auto-fix is not
    available: say the same line. In a split task, asked once at the first part; on yes, each later part's PR is bound
    and gets Auto-fix as it opens, without asking again.
-2. **Screenshots**, for a visible change: "Screenshots" above.
-3. **The ticket.** Only when the ticket is the operator's (intake.md): ask "Move the ticket to In Review?" (recommend
-   yes when they said the result is right). Move it on a yes, by the transition that leads to In Review. While it is
-   not In Review, ask again after each round of review fixes lands (phase 8). In a split task, first asked once the
-   last part's PR is open.
+2. **Screenshots**, for a visible change, offered, never ordered: "Screenshots" above, with "Пропустить" as an answer.
+3. **The ticket.** Only when the ticket is the operator's (intake.md): ask "Когда PR уйдёт на ревью, перевести тикет
+   в In Review?" (recommend yes when they said the result is right). On a yes, move it when the PR leaves Draft, by
+   the transition that leads to In Review. Asked once; in a split task, once for the last part.
 Later, in its own message once the PR's build is ready, offer a test environment per [deploy.md](deploy.md), "When";
 the operator can also ask for it at any time.
 
@@ -299,6 +304,10 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
     pull request rewrites; CI takes the tests from the main branch): nothing to fix. Say "the autotests wait for the
     new tests: they go in with the task". The task status marks it when every failed check is an autotest and the
     tests part is open; read the log to be sure the failing specs are the ones that part changes, else sort it above.
+  - **Waits for the module's release** (a paired storefront PR whose failing checks need the module PR's API, which
+    CI gets only from a module release; the log shows the new field or operation missing): nothing to fix here. It
+    goes to review anyway once its pair is ready, with one line in the PR naming the checks and the module release
+    they wait for; say to the operator "часть проверок ждёт релиза модуля, это нормально".
   - **Broken for everyone** (the same check fails on the base branch): not fixed in this PR. Say so in a PR comment
     and to the operator in one sentence, with a message for the developers if nobody is on it.
   - **Needs a person** (a missing secret, a permission, a quota): say what it is and where to go with it, devops or
@@ -324,7 +333,8 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
   (`git diff origin/dev...HEAD`) only when the round touched names, settings or public surface the body mentions;
   then also look for an "all", "none" or "every" nobody enumerated and a claim about a group checked only on its
   first item. Fix per "Changing the body later".
-- After each round, tell the operator in one or two plain sentences what the reviewer asked and what changed; the In
-  Review question follows as "After it opens" says.
+- After each round, tell the operator in one or two plain sentences what the reviewer asked and what changed. When
+  a fix changes what the page looks like, show it first: the page in the browser pane and "Ревьюер попросил <что>,
+  теперь так. Нормально?"; push after the yes (a "change this" goes back to the fix). Nothing else is asked.
 - When the PR is merged or closed: SKILL.md, "Finishing". When a part of a split task is
   merged, the next part follows "Parts stacked on each other", "When the previous part is merged".

@@ -18,14 +18,15 @@ Asked once per task: a later part of a task in parts reuses the first part's cho
    It prints a JSON list of addresses, the last used first.
 2. Ask which backend this task should use: the remembered addresses as answers, the last one first and recommended,
    plus "Another one". With nothing remembered, ask for the link of the test store's admin they use (it starts with
-   `https://`). If they do not know it, give them a short message asking the developers which test environment to use
+   `https://`); a storefront link is fine too, step 5 checks whether it answers as a backend and, when it does not,
+   ask for the admin link. If they do not know it, give them a short message asking the developers which test environment to use
    and its link ([asking.md](asking.md), "A message for the team").
 3. Remember the choice:
    ```
    node "<plugin folder>/bin/state.mjs" env-use <url>
    ```
    If it refuses the address (not an http or https link), ask again in plain words.
-4. Write `<worktree>/.env.local` with the Write tool, one line:
+4. Once the worktree exists (phase 3, step 2), write `<worktree>/.env.local` with the Write tool, one line:
    ```
    APP_BACKEND_URL=<url>
    ```
@@ -47,7 +48,7 @@ answers "Indexation is already in progress" and the platform's log (`search_erro
 'IndexationJob' lock is held by another run": the environments share one Redis, and a platform whose
 `infra/environments.yml` `config` has no `DistributedLock__KeyPrefix` takes the same lock as every other one without
 it. A restart does not help. The fix is `DistributedLock__KeyPrefix: <environment's branch name>` in that `config`,
-by pull request ([new-environment.md](new-environment.md), "Configuration changes"); after the redeploy a person
+by pull request ([new-environment.md](new-environment.md), "1. Configuration (pull request)"); after the redeploy a person
 builds the index again.
 
 ## Certificates (before the worktree's first `yarn dev` or unit-test run)

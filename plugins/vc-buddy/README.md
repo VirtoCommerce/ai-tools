@@ -68,7 +68,8 @@ The operator is answered in their own language.
   Auto mode is recommended, and the operator picks it themselves: the plugin cannot and never tries to change it.
 - **A certificate prompt, once.** The local preview needs a certificate their computer trusts. The computer asks
   to confirm, and may ask for the computer password, which only the operator types.
-- **Which test environment to use**, once per task, at the end of agreeing what to build.
+- **Which backend to work against**, once per task, at the end of agreeing what to build; which test environment to
+  check on is asked separately, when it is time.
 - **A few simple questions before the work**, one at a time (a sign-in, the optional checks, a module's deployment), then nothing until the show.
 - **Signing in on the preview page.** The operator types credentials into the page themselves.
 - **Product questions** during the task: what the shopper sees, empty states, errors, mobile, roles, languages.

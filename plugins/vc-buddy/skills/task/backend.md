@@ -73,6 +73,8 @@ office. Never ask the operator about types, endpoints, migrations or names.
    module's permission constants, not a bare `[Authorize]`); no secrets in code, settings defaults or logs; input
    validated the way the module validates the same kind of input; no query per item in a loop where a batch load
    exists; paging on every list; caching where the platform caches the same kind of data, with its invalidation.
+7. **The questions before the work** ([asking.md](asking.md), "Before the work"), then the promise. A module-only
+   task asks no sign-in, prototype or criteria questions, and the promise runs until the pull request.
 
 ## 4 · Build
 
@@ -120,13 +122,16 @@ When the storefront and a module change together:
 - The storefront's GraphQL types come only from a backend that runs the new module (`yarn generate:graphql-types`;
   never edit `types.ts` by hand). Once the module PR's build is ready, you prepare its deployment yourself (deploy.md,
   `frontendTypes`), to the environment the task already uses, so the environment is chosen once. Its yes comes from
-  the questions before the work; how it is merged, deploy.md, step 4. The operator can say "not yet" there (the
-  module is not ready, the environment is busy): carry on with the storefront parts that do not depend on it and
+  the questions before the work; how it is merged, deploy.md, step 4. This deployment runs deploy.md steps 1 to 4
+  and step 5's wait for the runs, then regenerates the types; no showing and no step 6, there is nothing to look at
+  yet (the show comes from the local page). The operator can say "not yet" or "no" (the module is not ready, the
+  environment is busy): carry on with the storefront parts that do not depend on it and
   ask again when only that is left; still "not yet" then: pause the task and say in one line what it waits for.
 - The storefront PR's **Backend requirements** names the module PR (its link) and the module version it needs; the
   module PR's description names the storefront PR.
 - Both open as **Draft** and stay Draft until both are green (checks, review, the look at the result); the task
-  notes say the module PR waits for its pair, so the task status's `ready` leaves it alone. Then mark both ready
+  notes of both worktrees say each waits for its pair, so neither "Open it" nor the task status's `ready` turns one
+  ready alone. Then mark both ready
   (`gh pr ready <number>`) and tell the operator in one line.
 - The module PR opens first, but its "After it opens" (pull-request.md) waits for the storefront PR: one summary
   for both, its questions asked once.

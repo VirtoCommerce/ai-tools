@@ -28,7 +28,7 @@ On request ("задеплой", "выкати на qa", "put it on the environme
   each module PR of the task goes with it; merged PRs reach the environment with their release; a `[DO NOT MERGE]`
   build, a closed PR and a repository with no build (the autotests) stay out. `skipped` says why for each.
 - **Which environment: always the operator's choice.** The environment is shared by the team, so putting a build
-  there is a conscious decision. Help, never decide: ask every time, the `suggested` one first with where it comes
+  there is a conscious decision. Help, never decide: ask for every task, the `suggested` one first with where it comes
   from (`suggestedFrom`: this task's last deployment, the last one they chose, the backend they work against), then
   the other `recent` ones, and any other branch of vc-deploy-dev in their own words. "Which environment? Last time
   it was vcst-qa." An environment named in the request ("на qa") is their choice; still say it back in the
@@ -69,7 +69,8 @@ The storefront build was made for the modules in its `backend-packages.json`. Wh
 - `frontendTypes`: a module PR of the task changes the GraphQL schema and the FE part does not know it: `notYet`
   (the FE part never took it), `stale` (the schema changed after the FE part last did). Put the module PR's build on
   a test environment (this deployment), point the FE worktree's `.env.local` `APP_BACKEND_URL` at it, run
-  `yarn generate:graphql-types`, commit `<KEY>: types from <module> <module PR link>` and push. The storefront's
+  `yarn generate:graphql-types`, commit `chore(<KEY>): regenerate GraphQL types from <module> PR <number>` (the
+  repository's commit format) and push. The storefront's
   `backend-packages.json` keeps listing releases: a PR build never goes there. Nothing listed means the FE part is
   in step with the module; say nothing about it.
 - `taskModuleBehind`, or a change with `drop: true`: the task's module build is older than the storefront needs or
@@ -111,12 +112,17 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    push the branch to origin, and open the pull request into `<env>` with title `<branch>` and a short body: one line
    per change (from → to, with the PR link), the ticket link, and "Revert when <KEY> is verified." Then how it gets
    merged (the agent never merges): when the plan's `operatorMerges` is true, they merged a deployment to this
-   environment before, so no question and no team message, only "Влей её: <link>". Otherwise ask: "Merge it yourself
-   on GitHub" (give the link) or "Send it to the team" (the message below). `canPush` false: no fork; give the team message with the
-   `compare` link.
-5. **Check it.** After the merge, remember who merged it:
-   `node "<plugin folder>/bin/state.mjs" deploy-merged <env> <deployment PR url>` (it records the environment when the
-   operator's GitHub account merged it). Then run `node "<plugin folder>/bin/deploy.mjs" status --env <branch> --pr …` until
+   environment before, so no question and no team message, only "Влей её: <link>". When the questions before the work
+   already answered it, follow that answer without asking again. Otherwise ask: "Merge it yourself on GitHub" (give
+   the link) or "Send it to the team" (the message below). `canPush` false: no fork; give the team message with the
+   `compare` link. Then wait for the merge in the background:
+   `node "<plugin folder>/bin/deploy.mjs" wait-merge --pr <deployment PR url> --env <env>` as a background command
+   (it costs nothing while it waits, wakes you when the PR is merged or closed, and remembers when the operator's
+   own account merged it), and say: "Замечу сам, когда вольют; потом среда обновится за несколько минут, и покажу."
+   Merged: step 5. Closed: one line, and ask what to do. `timedOut`: say nothing; the task status picks it up.
+5. **Check it.** After the merge (when it was seen without `wait-merge`, first
+   `node "<plugin folder>/bin/state.mjs" deploy-merged <env> <deployment PR url>`, which remembers it the same way),
+   run `node "<plugin folder>/bin/deploy.mjs" status --env <branch> --pr …` until
    the deploy runs end (a few minutes; check every couple of minutes, never more than 20 minutes in all). `pinned`
    says the branch carries each build, `runs` how the deploy workflows ended, `storefrontServesBuild` whether the
    storefront serves this build. Then open the storefront (`storefront`) in the browser pane, go to the changed page
@@ -150,7 +156,7 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    deploy it in the same way. A deployment PR still open when a part gets a newer build is stale (the task status
    says so): never ask the team to merge it. Plan again with the same `--env` and `--own`, and only when "Before it
    goes" finds nothing in the way, prepare, open the new one, close the stale one with a comment linking it, and
-   ask how the new one gets merged (step 4). This replacement needs no new yes: the operator chose this environment
+   it gets merged as step 4 says. This replacement needs no new yes: the operator chose this environment
    for the task already.
 
 The team message (asking.md, "A message for the team"; an environment problem goes to devops, "Who to go to"), in

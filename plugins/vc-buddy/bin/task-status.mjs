@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { storefrontUrl } from "../lib/deploy.mjs";
+import { readState, useDeployMerge } from "../lib/state.mjs";
 import { normalizePr, pinsOf, statusText } from "../lib/task-status.mjs";
 
 const OWNER = "VirtoCommerce";
@@ -21,7 +22,7 @@ const out = (obj, code = 0) => {
 };
 
 const QUERY = `query($owner:String!,$name:String!,$number:Int!){repository(owner:$owner,name:$name){pullRequest(number:$number){
-number title url state isDraft createdAt baseRefName headRefName reviewDecision mergeStateStatus
+number title url state isDraft mergedBy{login} createdAt baseRefName headRefName reviewDecision mergeStateStatus
 repository{nameWithOwner}
 reviewThreads(first:100){nodes{isResolved}}
 timelineItems(itemTypes:[READY_FOR_REVIEW_EVENT],last:1){nodes{... on ReadyForReviewEvent{createdAt}}}
@@ -86,6 +87,19 @@ function markDeployed(prs, notes) {
     } catch {
       // An environment that cannot be read is left out.
     }
+  }
+}
+
+// A deployment the operator merged themselves shows they have the rights on that environment: the next one there
+// asks them to merge it, without a team message.
+function recordMerges(prs) {
+  const merged = prs.filter((p) => p.repo === "VirtoCommerce/vc-deploy-dev" && p.state === "MERGED" && p.mergedBy && p.base);
+  if (!merged.length) return;
+  try {
+    const me = gh("api", "user", "--jq", ".login").trim().toLowerCase();
+    for (const p of merged) if (p.mergedBy.toLowerCase() === me) useDeployMerge(p.base);
+  } catch {
+    // Who is signed in cannot be read: nothing is remembered.
   }
 }
 
@@ -159,7 +173,8 @@ export function taskStatus({ key, jira = null, notesFile = null, lang = "en" }) 
   markDeployed(prs, notes);
   markPins(prs);
   markOnBase(prs);
-  const result = statusText({ key, jira, prs, lang, ...view });
+  recordMerges(prs);
+  const result = statusText({ key, jira, prs, lang, merges: readState().deployMerges, ...view });
   const failedChecks = prs.flatMap((p) => p.failedChecks.map((c) => ({ pr: p.url, ...c })));
   return { ...result, prs: prs.map((p) => `${p.repo}#${p.number}`), failedChecks };
 }

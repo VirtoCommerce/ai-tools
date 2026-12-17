@@ -36,6 +36,7 @@ export function normalizePr(node) {
     title: node.title ?? "",
     url: node.url,
     state: node.state,
+    mergedBy: node.mergedBy?.login ?? null,
     draft: Boolean(node.isDraft),
     base: node.baseRefName,
     head: node.headRefName,
@@ -156,6 +157,8 @@ function assess(p, { t, now, under, name, tested = false }) {
     if (p.threads.open) return { hint: t.hint.draftThreads, act: ["answer", n] };
     // A part stacked on an open one stays a draft until that one is merged and it targets the base branch.
     if (below?.state === "OPEN") return { hint: t.hint.draftStacked(name(below)) };
+    // No check has started yet: nothing says it is green.
+    if (!p.checks.total) return { hint: t.hint.draftNoChecks };
     return { hint: t.hint.draftReady, act: ["ready", n] };
   }
   if (p.threads.open || p.review === "CHANGES_REQUESTED") return { hint: t.hint.answer, act: ["answer", n] };
@@ -174,7 +177,7 @@ function assess(p, { t, now, under, name, tested = false }) {
 
 // `deploy` is deploy.mjs plan's answer for the task, when there is one. A story passes its subtasks as `tasks`
 // ([{ key, title, status }], each PR carrying its subtask in `task`) and one plan per subtask in `deploys`.
-export function statusText({ key, jira = null, prs = [], lang = "en", now = Date.now(), deploy = null, tasks = null, deploys = null }) {
+export function statusText({ key, jira = null, prs = [], lang = "en", now = Date.now(), deploy = null, tasks = null, deploys = null, merges = [] }) {
   const t = TEXT[lang] ?? TEXT.en;
   // Jira's "[xAPI] " and "[vc-frontend] " tags say what the part names already say.
   // So is an "Orders: " every subtask starts with.
@@ -449,6 +452,7 @@ export function statusText({ key, jira = null, prs = [], lang = "en", now = Date
   for (const { e, stale, parts, waits } of byDeployment.values()) {
     if (waits) staleWait.push(e.env);
     else if (stale.length) doing.push({ what: "deployStale", prs: stale, parts: [...new Set(parts)], key: e.key, extra: e.env, deployment: e.url, text: t.doing.deployStale(e.env, stale.map(label).join(", ")) });
+    else if (merges.includes(e.env)) offers.push(t.offer.deployMergeSelf(e.env, link(t.deployLink, e.url)));
     else {
       offers.push(`${t.offer.deployMerge(e.env)}${copyable(t.deployMessage(e.env, e.url))}`);
       toSend++;
@@ -534,10 +538,10 @@ export const TEXT = {
     storyHead: "The story itself",
     next: {
       title: "What next:",
-      agent: "say yes and I'll do these in order, or name one:",
+      agent: "decisions, I'll ask one at a time:",
       send: "send the team this message (I can't send messages):",
-      waitReview: (d) => `nothing to do: we wait for the review. If nobody looks within ${s(d, "day")}, I'll write a message for the team.`,
-      waitChecks: "nothing to do: the checks are still running; ask me again in a while.",
+      waitReview: (d) => `nothing to do: we wait for the review. If nobody looks within ${s(d, "day")}, the task status will offer a message for the team.`,
+      waitChecks: "nothing to do: the checks are still running; I'll write when they end.",
       test: "the whole task gets tested: say so and I'll put it on a test environment.",
       waitBase: "nothing to do here: the failing check is being fixed in the main branch.",
       staleBuild: (env) => `nothing to do yet: the new build is still being made; then I'll update the deployment to ${env}.`,
@@ -585,7 +589,7 @@ export const TEXT = {
       deployStale: (env) => `the deployment to ${env} carries an older build: I'll replace it with the new one`,
     },
     nothing: "Nothing to do now: the open pull requests are builds for checking, not for merging.",
-    author: (x) => `The author's move: ${x}.`,
+    author: (x) => `On me now: ${x}.`,
     reviewer: (p, d) => `The reviewer's move: the ${p} waits for a review${d ? `, ${s(d, "day")} now` : ""}.`,
     team: (p) => `The ${p} is approved; it is merged once the whole task is tested.`,
     fixChecks: (n, p) => `fix ${s(n, "failed check")} in the ${p}`,
@@ -609,6 +613,7 @@ export const TEXT = {
       waitTests: "the autotests wait for the task's new tests: they go in with the task, then the checks pass",
       draftFailed: "a draft, and its checks failed: fix them first",
       draftRunning: "a draft, its checks are still running",
+      draftNoChecks: "a draft, its checks have not started yet",
       draftThreads: "a draft with open comments",
       draftReady: "a draft, but it looks ready: checks passed, no open comments, it can go to review",
       draftStacked: (p) => `a draft until the ${p} is merged; then it goes to review`,
@@ -626,12 +631,13 @@ export const TEXT = {
       nudge: (p, d) => `Ask the developers to review the ${p} (${s(d, "day")} waiting). A message for their chat:`,
       start: (n, title, fe, be, broken) =>
         `Start subtask ${n} «${title}»${fe || be ? ":" : "."}${fe ? ` I'll build it on top of ${fe}` : ""}${be ? `${fe ? " and" : ""} put ${be} on a test environment${broken ? " once its build is fixed" : ""}, so the new storefront works with its data` : ""}${fe || be ? "." : ""}`,
-      afterTest: (ps) => `The task is tested: the team merges and releases ${ps}; once the release is out I'll put it on the environment and update the storefront to it (its module list and types).`,
+      afterTest: (ps) => `The task is tested: the team merges and releases ${ps}. When the release is out, tell me: I'll put it on the environment and update the storefront to it (its module list and types).`,
       types: {
         notYet: (fe, be) => `Bring the ${fe} up to the ${be}'s changes: the storefront doesn't know them yet. I'll put the ${be} on a test environment and update the storefront from it.`,
         stale: (fe, be) => `The ${be} changed after the ${fe} was updated for it: I'll update the storefront again.`,
       },
       deployMerge: (env) => `The deployment to ${env} waits for a merge: ask the team to merge it. A message you can send:`,
+      deployMergeSelf: (env, l) => `The deployment to ${env} waits for a merge: merge it yourself — ${l}.`,
       deployApart: "It builds a module another subtask builds too, and an environment runs one of them: a separate deployment.",
       deploy: (parts, last) => `Put it on a test environment: ${parts}. The builds are ready and their checks passed.${last ? ` Last time it was ${last}; you choose.` : " You choose which one."}`,
     },
@@ -644,6 +650,7 @@ export const TEXT = {
       deployStale: (env, ps) => `updating the deployment to ${env}: it carries an older build of ${ps}; once the new one is open, I'll ask you how it gets merged;`,
     },
     message: (title, url, d) => `Hi! Could someone review "${title}"? It has been waiting ${s(d, "day")}.\n${url}\nThanks!`,
+    deployLink: "the deployment",
     deployMessage: (env, url) => `Hi! Could you merge the deployment to ${env}? I want to check the task there.\n${url}\nThanks!`,
     mergedList: "Already merged:",
     envs: "See it on:",
@@ -666,10 +673,10 @@ export const TEXT = {
     storyHead: "Сама история",
     next: {
       title: "Что дальше:",
-      agent: "скажи «да» — сделаю по порядку, или назови номер:",
+      agent: "решения, спрошу по одному:",
       send: "отправь команде сообщение (сам я писать не могу):",
-      waitReview: (d) => `делать ничего не нужно, ждём ревью. Если за ${ruDays(d)} никто не посмотрит, подготовлю сообщение команде.`,
-      waitChecks: "делать ничего не нужно: проверки ещё идут, спроси меня чуть позже.",
+      waitReview: (d) => `делать ничего не нужно, ждём ревью. Если за ${ruDays(d)} никто не посмотрит, статус задачи предложит сообщение команде.`,
+      waitChecks: "делать ничего не нужно: проверки ещё идут, напишу, когда закончатся.",
       test: "проверить задачу целиком: скажи, и я выкачу её на тестовую среду.",
       waitBase: "здесь делать нечего: падающую проверку чинят в основной ветке.",
       staleBuild: (env) => `пока ничего не нужно: новая сборка ещё собирается, потом обновлю выкатку на ${env}.`,
@@ -717,7 +724,7 @@ export const TEXT = {
       deployStale: (env) => `в выкатке на ${env} старая сборка: заменю её на новую`,
     },
     nothing: "Сейчас делать нечего: открытые PR — сборки для проверки, их не вливают.",
-    author: (x) => `Ход автора: ${x}.`,
+    author: (x) => `Сейчас за мной: ${x}.`,
     reviewer: (p, d) => `Ход ревьюера: ${p} ждёт ревью${d ? ` уже ${ruDays(d)}` : ""}.`,
     team: (p) => `${capital(p)}: одобрено, вольют после проверки всей задачи.`,
     fixChecks: (n, p) => `${p} — починить ${n} ${plural(n, "упавшую проверку", "упавшие проверки", "упавших проверок")}`,
@@ -741,6 +748,7 @@ export const TEXT = {
       waitTests: "автотесты ждут новых тестов задачи: их вольют вместе с задачей, тогда проверки пройдут",
       draftFailed: "черновик, и проверки упали: сначала починить их",
       draftRunning: "черновик, проверки ещё идут",
+      draftNoChecks: "черновик, проверки ещё не запускались",
       draftThreads: "черновик с открытыми замечаниями",
       draftReady: "черновик, но выглядит готовым: проверки прошли, открытых замечаний нет — можно отдавать на ревью",
       draftStacked: (p) => `черновик, пока не вольют: ${p}; потом уйдёт на ревью`,
@@ -758,12 +766,13 @@ export const TEXT = {
       nudge: (p, d) => `Попросить разработчиков посмотреть: ${p} (ждёт ${ruDays(d)}). Сообщение для их чата:`,
       start: (n, title, fe, be, broken) =>
         `Начать подзадачу ${n} «${title}»${fe || be ? ":" : "."}${fe ? ` построю её поверх: ${fe}` : ""}${be ? `${fe ? "; " : " "}${be} выкачу на тестовую среду${broken ? ", как только починю её сборку" : ""}, чтобы новый фронт сразу работал с её данными` : ""}${fe || be ? "." : ""}`,
-      afterTest: (ps) => `Задача проверена: команда вливает и выпускает ${ps}. Как только выйдет релиз, поставлю его на среду и обновлю под него фронт (список модулей и типы).`,
+      afterTest: (ps) => `Задача проверена: команда вливает и выпускает ${ps}. Когда выйдет релиз, скажи мне — поставлю его на среду и обновлю под него фронт (список модулей и типы).`,
       types: {
         notYet: (fe, be) => `Подтянуть ${fe} к изменениям ${be.replace(/^BE часть/, "BE части")}: фронт о них ещё не знает. Выкачу ${be} на тестовую среду и обновлю по ней фронт.`,
         stale: (fe, be) => `${capital(be)} поменялась после того, как под неё обновили фронт: обновлю ${fe} ещё раз.`,
       },
       deployMerge: (env) => `Выкатка на ${env} ждёт мержа: попросить команду влить её. Сообщение, которое можно отправить:`,
+      deployMergeSelf: (env, l) => `Выкатка на ${env} ждёт мержа: влей её сам — ${l}.`,
       deployApart: "Тот же модуль меняет и другая подзадача, а на среде может работать только одна его сборка, поэтому это отдельная выкатка.",
       deploy: (parts, last) => `Выкатить на тестовую среду: ${parts}. Сборки готовы, проверки прошли.${last ? ` В прошлый раз была ${last}, среду выбираешь ты.` : " Среду выбираешь ты."}`,
     },
@@ -776,6 +785,7 @@ export const TEXT = {
       deployStale: (env, ps) => `обновляю выкатку на ${env}: в ней старая сборка — ${ps}; когда откроется новая, спрошу, как её влить;`,
     },
     message: (title, url, d) => `Привет! Посмотрите, пожалуйста, «${title}» — ждёт ревью уже ${ruDays(d)}.\n${url}\nСпасибо!`,
+    deployLink: "выкатка",
     deployMessage: (env, url) => `Привет! Влейте, пожалуйста, выкатку на ${env} — хочу проверить задачу на среде.\n${url}\nСпасибо!`,
     mergedList: "Уже влиты:",
     envs: "Посмотреть можно на:",

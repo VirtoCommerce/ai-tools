@@ -47,7 +47,7 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
 - **Task notes.** Keep `<worktree>/.claude/tmp/task-notes.md` (ignored by git): ticket key, repository, branch,
   whether the branch is on origin yet, backend address, dev server port, environment settings you changed, the operator's product answers and their answers before the work, technical choices and why, the `KB:` line
   ([knowledge.md](knowledge.md)) and the stage you are on; for a task in parts, the parts too ([parts.md](parts.md)). Update it as they change; read it first
-  when a task resumes.
+  when a task resumes. Before the worktree exists, keep it and write it in then.
 
 ## The phases
 
@@ -85,8 +85,9 @@ resumes there instead (intake.md, "Resuming").
   feature, the product description below is the playback: one message, not two.
 - **Not sure which spot** (several buttons, blocks or pages fit the words): show it instead of asking in words. File
   the ticket first if there is none (intake.md, "Filing a ticket"), ask the environment (environment.md), make the
-  workspace (phase 3, steps 1–2) and take the phase 4 "before" look now, saying "Минуту, открою страницу"; then ask
-  with that screenshot: "Вот эта кнопка, «Оформить заказ» под итогом, верно?".
+  workspace (phase 3, steps 1–2) and take the phase 4 "before" look now, saying "Пара минут: готовлю копию проекта
+  и открываю страницу" (a page that asks to sign in: that sign-in first, environment.md); then ask with that
+  screenshot: "Вот эта кнопка, «Оформить заказ» под итогом, верно?"; a different spot: fix the new ticket's text.
 - Ask only the product questions the task leaves open and that change the result: empty states, errors, mobile,
   B2B roles and permissions, languages, which pages. One at a time, each with your recommended answer.
 - For a feature, write a short product description (what the user will see and do, step by step, and what stays as
@@ -144,9 +145,9 @@ resumes there instead (intake.md, "Resuming").
    (phase 5). There is no limit on the size of the change: a large PR is fine, a cut-down feature is not. If the repository's convention asks for a design spec next to the code (vc-frontend:
    `client-app/modules/<module>/specs/<KEY>-<topic>/`, core: `client-app/core/specs/`), write it as a developer
    would.
-9. **The questions before the work**, after the phase 4 "before" look (it opens the page a sign-in needs): a few
-   simple questions one at a time, then the promise to ask nothing more until the show, kept
-   ([asking.md](asking.md), "Before the work").
+9. **The questions before the work**: open the changed page for the phase 4 "before" look (a sign-in it asks for is
+   the first question, the screenshot after it), then simple questions one at a time, then the promise to ask
+   nothing more until the show, kept ([asking.md](asking.md), "Before the work").
 
 ### 4 · Build
 
@@ -192,10 +193,10 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
   check" and waits for the environment. Fix what fails, then show the list with the page (deploy.md, step 6, its
   form); the PR's Description says what passed.
 - Then open the changed page in the browser pane (`preview_start` with the `url`, or `navigate` when the pane is
-  open) once, say in one line what to look at and what to try by hand (hover the card, narrow the window to mobile,
-  open the menu), and ask: does it look right? For a small visual change, show the before and after screenshots side
-  by side first. "Yes" moves on; "change this" goes back
-  to phase 4. A staged feature does this after every stage.
+  open) once, say in one line what to look at and what to try by hand (hover the card, open the menu; for the mobile
+  look, switch the pane to the mobile size yourself with `resize_window`), and ask: does it look right? For a small visual change, show the before and after screenshots side
+  by side first. "Change this" goes back to phase 4. A staged feature does this after every stage. The last "yes"
+  brings pull-request.md's questions 1 and 3 ("After it opens"), one at a time.
 - Remember what was checked (designs, presets, light / dark, pages) in the task notes: the PR description says it.
 
 ### 6 · Review
@@ -228,7 +229,8 @@ An agreed split stays one task under one ticket, its parts run phases 3 to 8 in 
 
 ## Finishing
 
-When the operator is done with the task (the PR is merged or closed, or they say so; in parts, every part's PR): ask
+When the operator is done with the task (the PR is merged or closed, as the task status also shows, or they say so;
+in parts, every part's PR): ask
 whether to switch back any environment setting you changed (environment.md) and to put back a test environment
 the task deployed to (deploy.md, "Putting it back"), stop the dev server you started, and
 tell them in one or two sentences how it ended (merged, closed, what reached the product) and anything left open. Leave the worktree in place while the PR is open: review fixes happen there.

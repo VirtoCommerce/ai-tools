@@ -69,8 +69,8 @@ test("parts are named by what they change: FE, BE with the module, tests", () =>
 test("the first line after the title names the most urgent move", () => {
   const broken = pr({ number: 2, head: "b", checks: { total: 5, failed: 2, running: 0 }, createdAt: "2026-12-16T10:00:00Z" });
   const asked = pr({ number: 1, threads: { total: 3, open: 1 } });
-  assert.equal(status([asked, broken]).turn, "The author's move: fix 2 failed checks in the FE part 2.");
-  assert.equal(status([asked]).turn, "The author's move: answer 1 open comment in the FE part.");
+  assert.equal(status([asked, broken]).turn, "On me now: fix 2 failed checks in the FE part 2.");
+  assert.equal(status([asked]).turn, "On me now: answer 1 open comment in the FE part.");
   assert.equal(status([pr({ createdAt: "2026-12-13T09:00:00Z" })]).turn, "The reviewer's move: the FE part waits for a review, 3 days now.");
   assert.equal(status([pr({ state: "MERGED" })]).turn, "Everything is merged.");
   assert.equal(status([pr({ draft: true, title: "[DO NOT MERGE] GA build" })]).turn, "Nothing to do now: the open pull requests are builds for checking, not for merging.");
@@ -102,10 +102,10 @@ test("a review waiting for days becomes a suggestion with a message for the team
 
 test("Russian plurals agree with the number", () => {
   const turn = (n) => status([pr({ checks: { total: 30, failed: n, running: 0 } })], "ru").turn;
-  assert.equal(turn(1), "Ход автора: FE часть — починить 1 упавшую проверку.");
-  assert.equal(turn(3), "Ход автора: FE часть — починить 3 упавшие проверки.");
-  assert.equal(turn(11), "Ход автора: FE часть — починить 11 упавших проверок.");
-  assert.equal(turn(21), "Ход автора: FE часть — починить 21 упавшую проверку.");
+  assert.equal(turn(1), "Сейчас за мной: FE часть — починить 1 упавшую проверку.");
+  assert.equal(turn(3), "Сейчас за мной: FE часть — починить 3 упавшие проверки.");
+  assert.equal(turn(11), "Сейчас за мной: FE часть — починить 11 упавших проверок.");
+  assert.equal(turn(21), "Сейчас за мной: FE часть — починить 21 упавшую проверку.");
 });
 
 test("the lamp is red for broken, yellow for waiting on someone, green when fine", () => {
@@ -172,7 +172,7 @@ test("a ready deploy plan is a suggestion, so is FE types behind a module's sche
   const quiet = status([fe, be], "ru", { deploy: { ...deploy, ready: false, frontendTypes: [] } }).text;
   assert.doesNotMatch(quiet, /Выкатить|Подтянуть/);
   const tested = status([fe, be], "ru", { jira: { status: "Tested" }, deploy: { ...deploy, ready: false, frontendTypes: [] } }).text;
-  assert.match(tested, /Задача проверена: команда вливает и выпускает BE часть \(x-cart\)\. Как только выйдет релиз, поставлю его на среду и обновлю под него фронт/);
+  assert.match(tested, /Задача проверена: команда вливает и выпускает BE часть \(x-cart\)\. Когда выйдет релиз, скажи мне — поставлю его на среду и обновлю под него фронт/);
   assert.match(tested, /задача проверена — можно вливать/);
 });
 
@@ -212,6 +212,20 @@ test("the summary up front says in a line what is going on", () => {
   const draft = pr({ number: 3, url: "u3", draft: true });
   const { text } = status([failing, draft], "ru");
   assert.match(text, /\*\*Коротко:\*\*\n- Падают проверки — BE часть \(x-cart\): выясняю, в чём дело, и чиню\n- Готово к ревью — FE часть: отправляю/);
+});
+
+test("a deployment to an environment where the operator merged before asks them to merge it, with no team message", () => {
+  const deployPr = pr({ repo: "VirtoCommerce/vc-deploy-dev", number: 7281, url: "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7281", head: "VCST-1-qa-deployment", state: "OPEN" });
+  const plan = { ready: true, builds: [{ pr: "u1", kind: "theme" }], suggested: "qa" };
+  const { text } = status([pr({ url: "u1", review: null }), deployPr], "ru", { deploy: plan, merges: ["qa"] });
+  assert.match(text, /Выкатка на qa ждёт мержа: влей её сам — \[выкатка\]\(https:\/\/github\.com\/VirtoCommerce\/vc-deploy-dev\/pull\/7281\)/);
+  assert.doesNotMatch(text, /попросить команду|Привет! Влейте/);
+});
+
+test("a draft whose checks have not started is not sent for review", () => {
+  const { text, doing } = status([pr({ draft: true, checks: { total: 0, failed: 0, running: 0 } })], "ru");
+  assert.match(text, /черновик, проверки ещё не запускались/);
+  assert.equal(doing.some((d) => d.what === "ready"), false);
 });
 
 test("a deployment already waiting for its merge is pushed, not offered again", () => {
@@ -273,7 +287,7 @@ test("each part is told in one plain line when the agent wrote one", () => {
 
 test("the status says who moves next and what the operator does", () => {
   const today = pr({ createdAt: "2026-12-16T09:00:00Z" });
-  assert.match(status([today], "ru").text, /➡️ \*\*Что дальше:\*\* делать ничего не нужно, ждём ревью\. Если за 2 дня никто не посмотрит, подготовлю сообщение команде\./);
+  assert.match(status([today], "ru").text, /➡️ \*\*Что дальше:\*\* делать ничего не нужно, ждём ревью\. Если за 2 дня никто не посмотрит, статус задачи предложит сообщение команде\./);
   assert.match(status([pr({ createdAt: "2026-12-13T09:00:00Z" })], "ru").text, /Что дальше:\*\* отправь команде сообщение \(сам я писать не могу\):/);
   assert.match(status([pr({ draft: true })], "ru").text, /Что дальше:\*\*\n\nДелаю сам, от тебя ничего не нужно:\n- перевожу из черновика в ревью/);
   assert.match(status([pr({ review: "APPROVED" })], "ru").text, /Что дальше:\*\* проверить задачу целиком: скажи, и я выкачу её на тестовую среду\./);
@@ -363,10 +377,10 @@ test("safe moves on the task's own pull requests are done without asking; only t
   const { text, doing, offers } = status([failing, behind], "ru", { deploy: plan });
   assert.deepEqual(doing.map((d) => [d.what, d.prs]), [["fix", ["u2"]], ["update", ["u4"]]]);
   assert.equal(offers, 1);
-  assert.match(text, /➡️ \*\*Что дальше:\*\*\n\nДелаю сам:\n- чиню упавшие проверки: BE часть \(x-cart\);\n- подтягиваю dev: FE часть\.\n\nОт тебя: скажи «да» — сделаю по порядку, или назови номер:\n\n1\. Выкатить на тестовую среду/);
+  assert.match(text, /➡️ \*\*Что дальше:\*\*\n\nДелаю сам:\n- чиню упавшие проверки: BE часть \(x-cart\);\n- подтягиваю dev: FE часть\.\n\nОт тебя: решения, спрошу по одному:\n\n1\. Выкатить на тестовую среду/);
   assert.doesNotMatch(text, /Починить|Подтянуть dev/);
   const en = status([failing, behind], "en", { deploy: plan }).text;
-  assert.match(en, /I'm doing these myself:\n- fixing the failed checks in the BE part \(x-cart\);\n- updating the FE part from dev\.\n\nFrom you: say yes/);
+  assert.match(en, /I'm doing these myself:\n- fixing the failed checks in the BE part \(x-cart\);\n- updating the FE part from dev\.\n\nFrom you: decisions, I'll ask one at a time:/);
 });
 
 test("a draft stacked on an open part is not sent for review on its own", () => {

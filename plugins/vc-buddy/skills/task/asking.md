@@ -69,32 +69,37 @@ The operator is a designer or a product manager. They judge the result, not the 
 
 When planning is done (SKILL.md phase 3, step 9) and before the building starts, ask what the work until the show
 needs from the operator, so nothing waits on them while they are away. Never one big question: a few simple ones,
-one at a time, each with your recommended answer first and a few plain words of why. One line first: "Пара
-вопросов перед работой, дальше я сам." Only those that apply, in this order:
+one at a time, each with your recommended answer first and a few plain words of why. One line first, with their number: "Три
+вопроса перед работой, дальше я сам." Only those that apply, in this order:
 
 - **Product decisions** the planning found (SKILL.md phase 3, step 6).
-- **A task with a module:** the order in two plain sentences (backend.md, "Paired pull requests"), then "Когда
-  серверная часть будет готова, выкатить её на vcst-qa, на ту же среду, и собрать витрину против неё?" This yes is
-  the deployment's yes (deploy.md, step 2 then only says what goes where, in one line). When `operatorMerges` is
-  false for that environment, ask now how it gets merged (deploy.md, step 4); when true, there is nothing to ask.
-- **Signing in to the store** on the page the "before" look opened, when the pages the task changes need a
-  signed-in user (environment.md, "Signing in").
+- **Signing in to the store**, first when the page the "before" look opened asks for it (environment.md,
+  "Signing in"); the "before" screenshot is taken after it.
+- **A task with a module and a storefront part:** the order in two plain sentences (backend.md, "Paired pull
+  requests"), then "Когда серверная часть будет готова, выкатить её на vcst-qa? Это та же среда, она общая: команда
+  тоже увидит её там. Рекомендую да: тогда витрину сразу можно проверить." This yes is the deployment's yes (deploy.md,
+  step 2 then only says what goes where, in one line). Then the merge: when
+  `node "<plugin folder>/bin/state.mjs" deploy-merges` lists that environment, they merged there before and there is
+  nothing to ask; otherwise ask now how it gets merged (deploy.md, step 4).
+- **A store or module setting** the feature needs switched on (environment.md, "Environment settings").
 - **The prototype comparison**, when the ticket has a Claude Design prototype: what, how long, what they get
-  (intake.md, step 3).
+  (intake.md, step 3); recommended yes.
 - **The check against the ticket's criteria** on the built page before the show (SKILL.md, phase 5), when the
   ticket has acceptance criteria: what, how long (about two minutes per criterion), what they get, for example
   "Перед показом пройти 4 пункта из тикета на готовой странице? Минут 8, быстрая проверка, не тестирование.
-  Покажу, что работает." "Skip" is a fine answer.
+  Покажу, что работает." Recommended yes; "Skip" is a fine answer.
 - **What only the team can give** (write access, a role, a test account): one team message for all of it ("A
   message for the team").
 
 Then the promise in one line, roughly how long and that nothing more is asked until the show: "Дальше работаю сам,
-около 40 минут. До показа ничего не спрошу." When a deployment will need their merge, it says so: "…ничего не
-спрошу, только попрошу влить выкатку серверной части, когда она будет готова." A module-only task has no show: no
+около 40 минут. До показа ничего не спрошу." When the module's deployment will need a merge, it says so: "…ничего
+не спрошу, только попрошу влить выкатку серверной части, когда она будет готова", or, when the team merges it,
+"…только дам сообщение для команды, чтобы влили выкатку серверной части". A module-only task has no show: no
 sign-in, prototype or criteria questions, and the promise runs until the pull request.
 
 **Keep the promise.** Until the show, ask nothing. The only exception is what cannot be solved without a workaround
-(an access that turns out missing, a product decision the building uncovers): then ask, with one line on why it
+(an access that turns out missing, a product decision the building uncovers, an environment found down or busy with
+another task's deployment when the module's deployment is due): then ask, with one line on why it
 could not wait. Between a workaround and a question, always the question ("Always asked, never worked around").
 Whatever can wait for the show waits there.
 
@@ -105,7 +110,7 @@ code block with one link (a bare link turns into a card in the chat). In the
 language the team uses there (English for GitHub and Jira, the team chat's language otherwise; ask only if unsure).
 One or two sentences, answering: **what** is needed, **for whom**, **why**.
 
-> Please give <GitHub login> write access to VirtoCommerce/vc-frontend so I can open pull requests.
+> Please give <GitHub login> write access to VirtoCommerce/<repository> so I can open pull requests.
 
 ### Who to go to
 

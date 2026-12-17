@@ -17,11 +17,15 @@
 //     Read-only: is each build pinned on the branch, how did the last deploy runs end, does the storefront serve it.
 //   packages --file <storefront worktree>/backend-packages.json --release <ModuleId>=<version> ...
 //     After a module's release, lists that release in the storefront's backend-packages.json (edits that file only).
+//   wait-merge --pr <deployment PR url> --env <branch> [--hours <n, default 8>]
+//     Waits, checking once a minute, until the deployment pull request is merged or closed; meant to run as a
+//     background command, which costs nothing while it waits. When the operator's own account merged it, remembers
+//     the environment (they merge the next one there themselves).
 // Prints JSON. Exit 0 done, 1 nothing to do or a stop the JSON explains, 3 could not read GitHub.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { readState, statePath, useDeployEnvironment } from "../lib/state.mjs";
+import { readState, statePath, useDeployEnvironment, useDeployMerge } from "../lib/state.mjs";
 import {
   artifactOf,
   behind,
@@ -490,13 +494,45 @@ function status(o) {
   out({ ok: true, env: o.env, storefront: site, builds, runs, storefrontServesBuild: live });
 }
 
+async function waitMerge(o) {
+  const url = o.pr[0];
+  if (!url || !o.env) return out({ ok: false, stop: "usage: wait-merge --pr <deployment PR url> --env <branch> [--hours <n>]" }, 1);
+  const until = Date.now() + Number(o.hours || 8) * 3600_000;
+  for (;;) {
+    let pr = null;
+    try {
+      pr = ghJson("pr", "view", url, "--json", "state,mergedBy");
+    } catch {
+      // A failed read is tried again a minute later.
+    }
+    if (pr && pr.state !== "OPEN") {
+      let operatorMerges = readState().deployMerges.includes(o.env);
+      if (pr.state === "MERGED" && pr.mergedBy?.login) {
+        try {
+          const me = run("gh", ["api", "user", "--jq", ".login"]).trim().toLowerCase();
+          if (pr.mergedBy.login.toLowerCase() === me) {
+            useDeployMerge(o.env);
+            operatorMerges = true;
+          }
+        } catch {
+          // Who is signed in cannot be read: nothing is remembered.
+        }
+      }
+      return out({ ok: true, env: o.env, state: pr.state, mergedBy: pr.mergedBy?.login ?? null, operatorMerges });
+    }
+    if (Date.now() >= until) return out({ ok: true, env: o.env, state: "OPEN", timedOut: true });
+    await new Promise((r) => setTimeout(r, 60_000));
+  }
+}
+
 const [cmd, ...rest] = process.argv.slice(2);
 try {
   if (cmd === "plan") plan(args(rest));
   else if (cmd === "prepare") prepare(args(rest));
   else if (cmd === "packages") packages(args(rest));
   else if (cmd === "status") status(args(rest));
-  else out({ ok: false, stop: "commands: plan, prepare, status, packages" }, 1);
+  else if (cmd === "wait-merge") await waitMerge(args(rest));
+  else out({ ok: false, stop: "commands: plan, prepare, status, packages, wait-merge" }, 1);
 } catch (err) {
   out({ ok: false, stop: String(err.stderr || err.message).trim().split("\n").slice(-3).join(" ") }, 3);
 }
