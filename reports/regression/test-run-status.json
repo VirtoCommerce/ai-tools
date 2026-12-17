@@ -1,64 +1,33 @@
 {
-  "runId": "REG-2026-12-16-1840",
+  "runId": "REG-2026-12-17-1223",
   "status": "completed",
-  "startedAt": "2026-12-16T18:40:51.819Z",
-  "selection": "027,027b,049,050d,058,125 --ids (VCST-7307 lifecycle 5a, 40 targets)",
+  "startedAt": "2026-12-17T09:24:34.947Z",
+  "selection": "027b,027,050d --ids (VCST-7307 lifecycle run 4: fix-round-3 cases)",
   "env": "vcptcore",
   "suites": {
-    "125": {
-      "status": "done",
-      "lane": "fastpath",
-      "cases": 3,
-      "browser": "playwright-firefox",
-      "pass": 3,
-      "fail": 0,
-      "blocked": 0
-    },
     "027b": {
       "status": "done",
       "lane": "browser",
-      "cases": 23,
-      "browser": "playwright-chrome",
-      "pass": 4,
-      "fail": 17,
-      "blocked": 2
-    },
-    "027": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 7,
-      "browser": "playwright-edge",
-      "pass": 5,
-      "fail": 2,
-      "blocked": 0
-    },
-    "049": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 2,
-      "browser": "playwright-edge",
-      "pass": 2,
-      "fail": 0,
-      "blocked": 0
-    },
-    "058": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 1,
       "browser": "playwright-edge",
       "pass": 0,
       "fail": 1,
       "blocked": 0
     },
-    "050d": {
+    "027": {
       "status": "done",
       "lane": "browser",
-      "cases": 4,
-      "browser": "playwright-firefox",
+      "browser": "playwright-edge",
+      "pass": 1,
+      "fail": 0,
+      "blocked": 0
+    },
+    "050d": {
+      "status": "done",
+      "lane": "machine",
       "pass": 3,
-      "fail": 1,
+      "fail": 0,
       "blocked": 0
     }
   },
-  "finishedAt": "2026-12-16T20:01:12.677Z"
+  "finishedAt": "2026-12-17T09:46:35.981Z"
 }
