@@ -32,8 +32,8 @@
 //                          by operation type, the script sends `query` for all) — reported
 //                          by NAME and same/different only, never a value                     note
 //   order / call-count     relative order or number of calls differs                          note
-// A note is reported in the summary and never blocks: the headers live in k6.config.js / _ParentRequest.js (shared
-// by every request) and the order in scenarios/ — both outside what a sprint branch may change (lib/branch-rules.mjs),
+// A note is reported in the summary and never blocks: the headers live in k6.config.js conf.headers /
+// _ParentRequest.js (shared by every request; the agent may align conf.headers by hand, knowledge/harness-rules.md),
 // and a browser fires a page's queries concurrently, so its order is not exact.
 import { parse, print } from "graphql";
 

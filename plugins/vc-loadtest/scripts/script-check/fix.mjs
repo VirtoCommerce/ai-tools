@@ -1,9 +1,8 @@
-// scripts/script-check/fix.mjs — apply the followed differences on the sprint branch and push it (D-051, D-052).
+// scripts/script-check/fix.mjs — apply the followed differences on the sprint branch and push it (D-052, D-063).
 //
-// The script update runs on `loadtest/sprint-<NN-NN>` (lib/branch-rules.mjs). No person approves a script change
-// (D-017, D-019, D-052): a FOLLOW from the triage is either applied here or journaled `applied:false` with its reason —
-// never silently dropped. What this module may change is the sprint branch's allow-list, because the smoke runs on
-// the branch with the repository's secrets:
+// The script update runs on `loadtest/sprint-<NN-NN>`. No person approves a script change (D-017, D-019, D-052): a
+// FOLLOW from the triage is either applied here or journaled `applied:false` with its reason — never silently dropped.
+// What a sprint branch may change is knowledge/harness-rules.md (the zones; checked by lib/branch-rules.mjs):
 //   - a document fix replaces graphql/<operationName>.graphql with the page's document (print(parse()) form);
 //   - a rename writes graphql/<New>.graphql and turns `super('Old')` into `super('New')` in requests/Old.js — the
 //     class keeps its file, its getVars and its checks (the oracle is a multiset over all files, so it holds);
@@ -12,21 +11,22 @@
 //   - a removal is journaled, never applied here: the call sits in scenarios/, where the agent removes it by hand in
 //     the smoke loop and commits with `fix --commit-only`;
 //   - a WIRING difference (a new operation, a new or retyped variable, two documents under one name) needs a value
-//     from the journey: the agent wires it in requests/ / scenarios/ during the smoke loop and commits with
-//     `fix --commit-only`; until then it stays applied:null, and the smoke step journals what is still null as
-//     applied:false (D-019).
+//     from the journey: the agent wires it — in requests/ / scenarios/, and in the step map, a new pause or a helper
+//     when the storefront's path needs one (harness-rules.md) — and commits with `fix --commit-only`; until then it
+//     stays applied:null, and the smoke step journals what is still null as applied:false (D-019).
 // Every applied change lands in reports/<NN-NN>/decisions.json as `applied:true` with the file and the lines.
 //
 // Git: plain local git for branch, add and commit (no token); fetch and push go through the bridge —
 // `node "$VC_RUN" git-gh push origin loadtest/sprint-<NN-NN>`. Before every commit and push the WHOLE branch diff since
-// its merge-base with the base branch (the harness's default branch; staged included) is checked with checkBranchDiff(names, sprint) and checkOracle (the
-// requests/*.js at the merge-base against the staged ones): a refusal stops before commit and push. Never
-// force-pushes. The git and bridge runners are injected (deps), so the reference cases run with fakes.
+// its merge-base with the base branch (staged included) is classified with classifyBranchDiff (every zone, the
+// harness's own lib/model.js for the versions) and checked with checkOracle: a refusal stops before commit and push;
+// the classes go into the journal (`branchDiff`). Never force-pushes. The git and bridge runners are injected (deps),
+// so the reference cases run with fakes.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { allowedPaths, checkBranchDiff, checkOracle, reportsPrefix, requestSources, sprintBranch, SPRINT_RE } from "../lib/branch-rules.mjs";
-import { baseBranch, harness, outputRoot, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
+import { checkOracle, classifyBranchDiff, MODEL_JSON, reportsPrefix, requestSources, sprintBranch, SPRINT_RE, zonePaths } from "../lib/branch-rules.mjs";
+import { baseBranch, harness, harnessVersions, outputRoot, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { baseOperation, requestClassFile } from "./script-files.mjs";
 
@@ -49,6 +49,8 @@ export function defaultFixDeps(root = outputRoot()) {
     readFile: (p) => readFileSync(p, "utf8"),
     writeFile: (p, t) => writeFileSync(p, t),
     exists: (p) => existsSync(p),
+    // The harness's own version hash (lib/model.js canonical), for "new history line".
+    versionsOf: () => harnessVersions(root),
   };
 }
 
@@ -325,30 +327,89 @@ function requestsAt(deps, treeish) {
   return out;
 }
 
-/** Stage the allow-listed paths, check the whole branch diff and the oracle, commit, push through the bridge. */
-export function commitAndPush(sprint, message, deps, { allowEmpty = false } = {}) {
-  const branch = sprintBranch(sprint);
-  const paths = allowedPaths(sprint).filter((p) => deps.exists(join(deps.root, p)));
-  if (paths.length) must(deps.git(["add", "--", ...paths]), "git add");
-  // Since the merge-base, not two-dot against the base: what the base gained after the branch is not the branch's.
+/**
+ * The zone files of a diff since `base`: every changed name, with its text at `base` and at `treeish` ("" = the
+ * index, "HEAD", a sha); model.json always (its storefront host is the only one the branch may call).
+ */
+export function zoneFiles(deps, base, treeish) {
+  const names = must(deps.git(treeish === "" ? ["diff", "--cached", "--name-only", base] : ["diff", "--name-only", base, treeish]), "git diff").split("\n").filter(Boolean);
+  const show = (rev, n) => { const r = deps.git(["show", `${rev}:${n}`]); return r.code === 0 ? r.stdout : null; };
+  const baseFiles = {};
+  const branchFiles = {};
+  for (const n of new Set([...names, MODEL_JSON])) {
+    baseFiles[n] = show(base, n);
+    branchFiles[n] = show(treeish, n);
+  }
+  return { names, baseFiles, branchFiles };
+}
+
+/** classifyBranchDiff over zoneFiles, with the harness's versions when deps can compute them. */
+export async function classifyAt(deps, base, treeish, sprint) {
+  const z = zoneFiles(deps, base, treeish);
+  let versionsOf = null;
+  let versionsError = null;
+  // Without the harness's lib/model.js the push still goes (the bridge checks without versions too), but the page,
+  // the PR and fix say why the versions are missing.
+  if (deps.versionsOf) try { versionsOf = await deps.versionsOf(); } catch (e) { versionsError = e.message; }
+  const result = classifyBranchDiff(z.baseFiles, z.branchFiles, { sprint, versionsOf });
+  if (versionsError) result.versionsError = versionsError;
+  return { names: z.names, result };
+}
+
+/** What the journal keeps of a classification: the page and the PR are built from it. */
+export function journalClasses(result, sha = null) {
+  return {
+    checkedAt: new Date().toISOString(),
+    sha,
+    versions: result.versions,
+    ...(result.versionsError ? { versionsError: result.versionsError } : {}),
+    changes: result.changes.filter((c) => c.zone !== "report"),
+    thresholds: result.thresholds,
+    delays: result.delays,
+    newOps: result.newOps,
+    steps: result.steps,
+  };
+}
+
+/** The merge-base of HEAD with the base branch, after a bridge fetch of the base. */
+export function mergeBase(deps) {
   const baseName = deps.base();
   const fb = deps.vcRun(["git-gh", "fetch", "origin", baseName]);
   if (fb.code !== 0) throw new Stop(`git-gh fetch origin ${baseName} failed: ${(fb.stderr || "").trim().split("\n").pop()}`);
-  const base = must(deps.git(["merge-base", "FETCH_HEAD", "HEAD"]), `git merge-base origin/${baseName} HEAD`);
-  const names = must(deps.git(["diff", "--cached", "--name-only", base]), "git diff").split("\n").filter(Boolean);
-  const refusal = checkBranchDiff(names, sprint);
-  if (refusal) throw new Stop(`not pushed: ${refusal}`, 3);
+  return { baseName, base: must(deps.git(["merge-base", "FETCH_HEAD", "HEAD"]), `git merge-base origin/${baseName} HEAD`) };
+}
+
+/**
+ * Stage every zone, classify the whole branch diff and check the oracle, journal the classes, commit, push through
+ * the bridge.
+ */
+export async function commitAndPush(sprint, message, deps, { allowEmpty = false } = {}) {
+  const branch = sprintBranch(sprint);
+  const paths = zonePaths(sprint).filter((p) => deps.exists(join(deps.root, p)));
+  if (paths.length) must(deps.git(["add", "--", ...paths]), "git add");
+  // Since the merge-base, not two-dot against the base: what the base gained after the branch is not the branch's.
+  const { baseName, base } = mergeBase(deps);
+  const { names, result } = await classifyAt(deps, base, "", sprint);
+  if (result.refusals.length) throw new Stop(`not pushed: ${result.refusals.join(" | ")}`, 3);
   if (requestSources(names).length) {
     const oracle = checkOracle(requestsAt(deps, base), requestsAt(deps, ""));
     if (oracle) throw new Stop(`not pushed: ${oracle}`, 3);
   }
   if (!names.length && !allowEmpty) throw new Stop(`${branch} has no change against origin/${baseName} — nothing to push`, 3);
+  // The classes go into the journal with the commit that carries them (a reports-only addition: it changes no class).
+  const loadTests = harness.loadTests(deps.root);
+  const d = readDecisions(loadTests, sprint);
+  if (d) {
+    d.branchDiff = journalClasses(result);
+    writeDecisions(loadTests, sprint, d);
+    must(deps.git(["add", "--", reportsPrefix(sprint)]), "git add");
+  }
   if (deps.git(["diff", "--cached", "--quiet"]).code !== 0) must(deps.git(["commit", "-m", message]), "git commit");
   const p = deps.vcRun(["git-gh", "push", "origin", branch]);
   if (p.code !== 0) throw new Stop(`git-gh push origin ${branch} failed: ${(p.stderr || "").trim().split("\n").pop()}`);
   const sha = must(deps.git(["rev-parse", "HEAD"]), "git rev-parse HEAD");
   const textAt = (n) => { const r = deps.git(["show", `HEAD:${n}`]); return r.code === 0 ? r.stdout : null; };
-  return { branch, sha, files: names, changedOps: opsOfFiles(names, textAt) };
+  return { branch, sha, files: names, changedOps: opsOfFiles(names, textAt), classes: result };
 }
 
 /**
@@ -356,7 +417,7 @@ export function commitAndPush(sprint, message, deps, { allowEmpty = false } = {}
  * `commitOnly`: the agent edited the branch itself (wiring in a smoke attempt) — commit, push, record the new sha.
  * Nothing to apply still journals what was not applied, and records the branch (the smoke runs on its head).
  */
-export function runFix({ sprint, compare = null, commitOnly = false, message = null, root = outputRoot(), deps = defaultFixDeps(root) }) {
+export async function runFix({ sprint, compare = null, commitOnly = false, message = null, root = outputRoot(), deps = defaultFixDeps(root) }) {
   const before = readState(root).script || {};
   const sameBranch = before.branch === sprintBranch(sprint);
   if (sameBranch && before.phase === "passed" && !commitOnly) {
@@ -378,7 +439,7 @@ export function runFix({ sprint, compare = null, commitOnly = false, message = n
   }
   const msg = message || `loadtest ${sprint}: ${plan.edits.length} change(s) followed from the browser walk\n\n${plan.edits.map((e) => `- ${e.rel}: ${e.kinds.join(", ")} (${e.ops.join(", ")})`).join("\n")}${plan.notApplied.length ? `\n\nNot applied (journaled in reports/${sprint}/decisions.json):\n${plan.notApplied.map((n) => `- ${n.op}: ${n.reason}`).join("\n")}` : ""}`;
   const headBefore = must(deps.git(["rev-parse", "HEAD"]), "git rev-parse HEAD");
-  const pushed = commitAndPush(sprint, msg, deps, { allowEmpty: true });
+  const pushed = await commitAndPush(sprint, msg, deps, { allowEmpty: true });
   // A commit that touches only reports/<NN-NN>/ (the journal, the before/after page) leaves the smoked script as it was.
   const since = headBefore === pushed.sha ? [] : must(deps.git(["diff", "--name-only", headBefore, pushed.sha]), "git diff").split("\n").filter(Boolean);
   const reportsOnly = since.every((n) => n.startsWith(reportsPrefix(sprint)));
@@ -401,5 +462,6 @@ export function runFix({ sprint, compare = null, commitOnly = false, message = n
       fixedAt: new Date().toISOString(),
     };
   }, root);
-  return { status: plan.edits.length || commitOnly ? "pushed" : "nothing-to-fix", branch, sha: pushed.sha, files: pushed.files, changedOps: pushed.changedOps, notApplied: plan.notApplied, applied: plan.applied };
+  const crit = pushed.classes.changes.filter((c) => c.class === "critical");
+  return { status: plan.edits.length || commitOnly ? "pushed" : "nothing-to-fix", branch, sha: pushed.sha, files: pushed.files, changedOps: pushed.changedOps, notApplied: plan.notApplied, applied: plan.applied, versions: pushed.classes.versions, ...(pushed.classes.versionsError ? { versionsError: pushed.classes.versionsError } : {}), critical: crit.map((c) => `${c.critical}: ${c.detail}`) };
 }

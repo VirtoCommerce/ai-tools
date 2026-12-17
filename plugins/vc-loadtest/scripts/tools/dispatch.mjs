@@ -2,24 +2,29 @@
 // scripts/tools/dispatch.mjs — the `loadtest-dispatch` bridge tool.
 //
 //   node "$VC_RUN" loadtest-dispatch run --profile <p> --run-id <id> --ref <base|loadtest/sprint-NN-NN> --sha <40 hex>
-//        [--threshold-factor <0..1>] [--json]
+//        [--threshold-factor <0..1>] [--debug] [--json]
 //
 // workflow_dispatch of the PINNED workflow in the PINNED repository only (VC_LOADTEST_PINS = { repo, workflow, base },
 // written by /loadtest-init into the trusted vc-secrets task). Before a run it checks, at one sha:
 //   - the ref is the pinned base (the harness's default branch) or a sprint branch loadtest/sprint-NN-NN (the bridge
 //     checked that already; checked again here, the tool being the boundary);
 //   - the ref's head IS the sha the caller checked (the bridge cannot see the repository, F-42);
-//   - a sprint branch changes only load-tests/graphql/, requests/, scenarios/ and reports/<its NN-NN>/, never .github/,
-//     pipeline/, Dockerfile*, docker-compose* or model.json, and keeps every check()/assertions() of requests/*.js
-//     at its merge-base with the base (lib/branch-rules.mjs, D-051);
-//   - the profile exists in model.json AT THAT SHA ("sprint" = model.sprint).
+//   - a sprint branch's diff since its merge-base with the base passes knowledge/harness-rules.md: classifyBranchDiff
+//     over the changed files read through the contents API (model.json, k6.config.js, lib/utils.js and the script's
+//     files, at the merge-base and at the sha), and checkOracle over requests/*.js (lib/branch-rules.mjs, D-063). No
+//     code of the repository runs here, so the versions are not computed (fix computes them before the push);
+//   - the profile exists in model.json AT THAT SHA ("sprint" = model.sprint);
+//   - debug (harness-rules.md §Debug mode): `--debug` → `-f debugMode=true`. A run without it only from a sprint
+//     branch and only for a profile without `debug: true`. A workflow that does not declare the input `debugMode` at
+//     that sha: a debug profile (smoke) goes as before, a debug run of a full profile is refused.
 // The GitHub token arrives as GH_TOKEN from the bridge; this script runs `gh` with it and prints one JSON line.
 import { spawnSync } from "node:child_process";
-import { checkBranchDiff, checkOracle, requestSources, sprintOfBranch } from "../lib/branch-rules.mjs";
+import { checkOracle, classifyBranchDiff, MODEL_JSON, requestSources, sprintOfBranch, zoneOf } from "../lib/branch-rules.mjs";
+import { dispatchDebug } from "../lib/debug-mode.mjs";
 import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
 
 const pins = requirePins("loadtest-dispatch");
-const { verb, flags } = parseArgs(process.argv.slice(2), ["--json"]);
+const { verb, flags } = parseArgs(process.argv.slice(2), ["--json", "--debug"]);
 const { repo, workflow, base } = pins;
 if (!repo || !workflow || !base) fail("the trusted task lacks a pin (repo, workflow, base) — this declaration is from an older vc-loadtest: run /loadtest-init again, then vc-secrets trust", EX.SETUP);
 
@@ -30,6 +35,23 @@ function gh(args) {
 }
 const ghJson = (path) => JSON.parse(gh(["api", path]));
 const refPath = (ref) => encodeURIComponent(ref).replace(/%2F/g, "/");
+const filePath = (p) => p.split("/").map(encodeURIComponent).join("/");
+
+/** A file's text at a commit; null when the commit does not have it. Any other failure stops the tool. */
+function contentAt(path, sha) {
+  const r = spawnSync("gh", ["api", `repos/${repo}/contents/${filePath(path)}?ref=${sha}`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) {
+    if (/HTTP 404|Not Found/i.test(`${r.stderr}${r.stdout}`)) return null;
+    fail(`gh api contents ${path}@${sha} failed: ${(r.stderr || "").trim().split("\n").pop()}`);
+  }
+  const f = JSON.parse(r.stdout);
+  if (Array.isArray(f) || f.type !== "file") fail(`${path} at ${sha} is not a file — refused, not skipped`, EX.REFUSED);
+  if (f.encoding !== "base64") fail(`${path} at ${sha} is too large for the contents API — it cannot be checked, so it is refused`, EX.REFUSED);
+  return Buffer.from(f.content || "", "base64").toString("utf8");
+}
+
+/** The zones whose texts are judged; a refused zone or a report file is judged by its name alone. */
+const TEXT_ZONES = new Set(["script", "helpers", "config", "model"]);
 
 /** Every .js under requests/ at a commit, path → text (the recursive tree, as fix.mjs reads it with ls-tree -r; one call per file). */
 function requestsAt(sha) {
@@ -56,13 +78,25 @@ if (head !== sha) fail(`${ref} is at ${head}, not at the checked ${sha} — chec
 if (sprint) {
   const cmp = ghJson(`repos/${repo}/compare/${refPath(base)}...${sha}`);
   // The compare API lists at most 300 files: a diff that large cannot be fully checked, so it is refused.
-  if ((cmp.files || []).length >= 300) fail("the branch changes 300 files or more — too large to check; a sprint branch touches only graphql/, requests/, scenarios/ and its reports", EX.REFUSED);
-  const refusal = checkBranchDiff(cmp.files || [], sprint);
-  if (refusal) fail(refusal, EX.REFUSED);
+  if ((cmp.files || []).length >= 300) fail("the branch changes 300 files or more — too large to check", EX.REFUSED);
+  const mb = cmp.merge_base_commit && cmp.merge_base_commit.sha;
+  if (!mb) fail("the compare API gave no merge-base — the branch cannot be checked", EX.REFUSED);
+  const baseFiles = {};
+  const branchFiles = {};
+  // A name whose text is not needed gets a marker: "" where the file is, a different marker where it changed.
+  const mark = (name, there, side) => (there ? (side === "base" ? "" : "\u0000changed") : null);
+  for (const f of cmp.files || []) {
+    const entries = f.status === "renamed" && f.previous_filename ? [[f.previous_filename, true, false], [f.filename, false, true]] : [[f.filename, f.status !== "added", f.status !== "removed"]];
+    for (const [name, inBase, inHead] of entries) {
+      if (TEXT_ZONES.has(zoneOf(name, sprint))) { baseFiles[name] = inBase ? contentAt(name, mb) : null; branchFiles[name] = inHead ? contentAt(name, sha) : null; }
+      else { baseFiles[name] = mark(name, inBase, "base"); branchFiles[name] = mark(name, inHead, "head"); }
+    }
+  }
+  if (!(MODEL_JSON in baseFiles)) baseFiles[MODEL_JSON] = branchFiles[MODEL_JSON] = contentAt(MODEL_JSON, mb);
+  const classes = classifyBranchDiff(baseFiles, branchFiles, { sprint });
+  if (classes.refusals.length) fail(classes.refusals.join(" | "), EX.REFUSED);
   const touched = (cmp.files || []).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
   if (requestSources(touched).length) {
-    const mb = cmp.merge_base_commit && cmp.merge_base_commit.sha;
-    if (!mb) fail("the compare API gave no merge-base — the script's oracle cannot be checked", EX.REFUSED);
     const loosened = checkOracle(requestsAt(mb), requestsAt(sha));
     if (loosened) fail(loosened, EX.REFUSED);
   }
@@ -79,7 +113,14 @@ if (!wanted || !Object.prototype.hasOwnProperty.call(model.profiles || {}, wante
   fail(`profile ${JSON.stringify(flags["--profile"])} is not in model.json at ${sha} (known: ${Object.keys(model.profiles || {}).join(", ")})`, EX.REFUSED);
 }
 if (flags["--threshold-factor"] && wanted !== "smoke") fail("--threshold-factor is allowed only for the smoke profile", EX.REFUSED);
+// Debug (harness-rules.md §Debug mode): only an official run goes without it, and only from a sprint branch.
+const debug = flags["--debug"] === true;
+const profileDebug = model.profiles[wanted].debug === true;
+const decision = dispatchDebug({ debug, sprint, profile: wanted, profileDebug, workflowText: debug ? contentAt(`.github/workflows/${workflow}`, sha) : null });
+if (decision.refused) fail(decision.refused, EX.REFUSED);
+const debugInput = decision.input;
 const args = ["workflow", "run", workflow, "-R", repo, "--ref", ref, "-f", `profile=${wanted}`, "-f", `runId=${flags["--run-id"]}`];
 if (flags["--threshold-factor"]) args.push("-f", `thresholdFactor=${flags["--threshold-factor"]}`);
+if (debugInput) args.push("-f", "debugMode=true");
 gh(args);
-out({ status: "dispatched", repo, workflow, ref, sha, profile: wanted, runId: flags["--run-id"], runName: `loadtest ${flags["--run-id"]}` });
+out({ status: "dispatched", repo, workflow, ref, sha, profile: wanted, runId: flags["--run-id"], debug: decision.debug, debugInput, runName: `loadtest ${flags["--run-id"]}` });
