@@ -56,7 +56,7 @@ How each check is made:
 - **No way out for a secret.** In the lines a branch adds, in every zone, a URL or host other than the host of
   `model.json` `environment.storefrontUrl` is refused. The code rules above close the rest: only the core reads the
   job's environment, where `LOADTEST_ACCOUNT_PASSWORD` is, and only the core sends.
-- **The oracle.** Every entry of every `checks()` of the base's `operations/*.ts` (`<Class>: '<name>': <predicate>`)
+- **The oracle.** Every entry of every `checks()` of the base's `operations/*.ts` (`<Operation>: '<name>': <predicate>` — keyed by the operation the class sends, so a class rename alone keeps its checks)
   must still be on the branch, unchanged (a multiset over all files, so a class may move between files). New checks
   are welcome. The core's own checks (`200`, `noGraphQlErrors`) are in `core/`, which a branch never changes.
 - **Versions.** `modelVersion` and `profileVersion` (each profile) are computed before and after with the harness's

@@ -266,7 +266,35 @@ function joinPath(dir, rel) {
   for (const x of `${dir}${rel}`.split("/")) { if (x === "..") out.pop(); else if (x !== "." && x !== "") out.push(x); }
   return out.join("/");
 }
-const IMPORT_SPEC = /(?:\b(?:import|export)\b[^'"`;]*?\bfrom\s*|^\s*import\s*)(['"])([^'"]+)\1/g;
+/** A module specifier: `… from 'x'` (an import or export, on any line of a multi-line statement) or `import 'x'`. */
+const IMPORT_SPEC = /(?:\bfrom\s*|(?:^|[;\s])import\s*)(['"])([^'"\n]+)\1/g;
+/** open / the global object reached another way than the one allowed call: `globalThis.open(`, `const o = open`. */
+const OPEN_OTHERWISE = /\b(?:globalThis|global|self|window)\s*(?:\.\s*open\b|\[)|(?:[=(,:]|\breturn)\s*open\s*(?=[;,)\n]|$)/g;
+
+/** Every occurrence of `re` in a source (comments blanked), each with the balanced call that follows it, squashed. */
+function callsIn(src, re) {
+  const text = stripComments(String(src || ""));
+  const out = [];
+  for (const m of text.matchAll(re)) {
+    const at = m.index + m[0].length - 1;
+    const arg = text[at] === "(" ? balanced(text, at) : null;
+    const after = arg ? text.slice(at + arg.length) : "";
+    out.push({ head: m[0], arg: arg === null ? null : squash(arg), declared: !!arg && /^\s*[:{]/.test(after) });
+  }
+  return out;
+}
+/** The calls `after` has that `before` has not (a multiset of the squashed call texts): only those are judged. */
+function newCalls(before, after, re) {
+  const have = new Map();
+  for (const c of callsIn(before, re)) { const k = `${c.head}${c.arg}`; have.set(k, (have.get(k) || 0) + 1); }
+  return callsIn(after, re).filter((c) => { const k = `${c.head}${c.arg}`; const n = have.get(k) || 0; if (n) { have.set(k, n - 1); return false; } return true; });
+}
+/** Import specifiers `after` has more of than `before`. */
+function newSpecs(before, after) {
+  const count = (t) => { const m = new Map(); for (const x of stripComments(String(t || "")).matchAll(IMPORT_SPEC)) m.set(x[2], (m.get(x[2]) || 0) + 1); return m; };
+  const b = count(before);
+  return [...count(after)].filter(([k, n]) => n > (b.get(k) || 0)).map(([k]) => k);
+}
 const NEW_TOKENS = [
   [/\b(http)\s*\./g, "a use of k6/http (only the core's ApiClient and AuthClient send)"],
   [/\b(sleep)\s*\(/g, "a sleep() (a pause is think.pause('<methodology.think name>'))"],
@@ -289,35 +317,36 @@ export function sprintCodeRefusals(path, before, after, { think = null } = {}) {
   if (!isCode(path)) return [];
   const short = path.startsWith(LOAD_TESTS) ? path.slice(LOAD_TESTS.length) : path;
   const refusals = [];
-  for (const [re, what] of NEW_TOKENS) if (grown(before, after, re, true).length) refusals.push(`${short}: ${what} — refused in the sprint zone`);
+  // Tokens counted outside comments AND strings: a message that mentions `http.` is not a use of it.
+  const code = (t) => stripStrings(stripComments(String(t || "")));
+  for (const [re, what] of NEW_TOKENS) if (grown(code(before), code(after), re, false).length) refusals.push(`${short}: ${what} — refused in the sprint zone`);
+  for (const spec of newSpecs(before, after)) {
+    if (spec === "k6" || spec.startsWith("k6/")) refusals.push(`${short}: imports ${spec} — the sprint zone never imports a k6 module (the core sends, measures and sleeps)`);
+    else if (/^[a-z][a-z0-9+.-]*:/i.test(spec)) refusals.push(`${short}: imports ${spec} — no URL or built-in module in the sprint zone`);
+    else if (!spec.startsWith(".")) refusals.push(`${short}: imports the package ${spec} — the sprint zone imports only relative paths`);
+    else if (!IMPORTABLE.some((p) => joinPath(dirOf(path), spec).startsWith(p))) refusals.push(`${short}: imports ${spec} — the sprint zone imports only from operations/, domain/, pages/, journeys/ and core/`);
+  }
+  if (grown(code(before), code(after), /\b(require)\s*\(/g, false).length) refusals.push(`${short}: require() — refused in the sprint zone`);
+  if (grown(code(before), code(after), /\b(import)\s*\(/g, false).length) refusals.push(`${short}: a dynamic import() — refused in the sprint zone`);
+  if (grown(code(before), code(after), new RegExp(`(${OPEN_OTHERWISE.source})`, "g"), false).length) refusals.push(`${short}: open() reached through the global object or as a value — the sprint zone calls only open('../graphql/<Name>.graphql')`);
+  // Calls are judged whole, wherever their arguments wrap: the calls the branch adds (a multiset against the base).
+  for (const c of newCalls(before, after, /(?<![\w$.])open\s*\(/g)) {
+    if (c.declared) continue; // a method declared open(…), not k6's open()
+    if (!/^\(\s*(['"])\.\.\/graphql\/[A-Za-z0-9_]+\.graphql\1\s*,?\s*\)$/.test(c.arg || "")) refusals.push(`${short}: open${c.arg ?? "(<unbalanced>"} — open() reads only '../graphql/<Name>.graphql' in the sprint zone`);
+  }
+  for (const c of newCalls(before, after, /\.\s*pause\s*\(/g)) {
+    if (c.declared) continue;
+    const name = /^\(\s*(['"])([A-Za-z_$][\w$]*)\1\s*,?\s*\)$/.exec(c.arg || "");
+    if (!name) refusals.push(`${short}: pause${c.arg ?? "(<unbalanced>"} — think.pause() takes the name of a methodology.think entry as a string literal`);
+    else if (think && !think.includes(name[2])) refusals.push(`${short}: think.pause('${name[2]}') — model.json methodology.think has no ${name[2]} (a new pause is added there, critical: load)`);
+  }
+  for (const c of newCalls(before, after, /\.\s*chance\s*\(/g)) {
+    if (c.declared) continue;
+    if (!/^\(\s*[A-Za-z_$][\w$.]*\bchance\.[A-Za-z_$][\w$]*\s*,?\s*\)$/.test(c.arg || "")) refusals.push(`${short}: chance${c.arg ?? "(<unbalanced>"} — rng.chance() takes a methodology.chance value, never a number`);
+  }
   const journeys = path.startsWith(JOURNEYS_DIR);
-  const argOf = (line, at) => balanced(line, at) || `${line.slice(at)}`;
   for (const line of addedLines(before, after, true)) {
     const cite = line.length > 90 ? `${line.slice(0, 90)}…` : line;
-    for (const m of line.matchAll(IMPORT_SPEC)) {
-      const spec = m[2];
-      if (spec === "k6" || spec.startsWith("k6/")) refusals.push(`${short}: imports ${spec} — the sprint zone never imports a k6 module (the core sends, measures and sleeps)`);
-      else if (/^[a-z][a-z0-9+.-]*:/i.test(spec)) refusals.push(`${short}: imports ${spec} — no URL or built-in module in the sprint zone`);
-      else if (!spec.startsWith(".")) refusals.push(`${short}: imports the package ${spec} — the sprint zone imports only relative paths`);
-      else if (!IMPORTABLE.some((p) => joinPath(dirOf(path), spec).startsWith(p))) refusals.push(`${short}: imports ${spec} — the sprint zone imports only from operations/, domain/, pages/, journeys/ and core/`);
-    }
-    if (/\brequire\s*\(/.test(line)) refusals.push(`${short}: require() — refused in the sprint zone (\`${cite}\`)`);
-    if (/\bimport\s*\(/.test(line)) refusals.push(`${short}: a dynamic import() — refused in the sprint zone (\`${cite}\`)`);
-    for (const m of line.matchAll(/(?<![\w$.])open\s*\(/g)) {
-      const arg = argOf(line, m.index + m[0].length - 1);
-      if (/^\s*[:{]/.test(line.slice(m.index + m[0].length - 1 + arg.length))) continue; // a method declared open(…), not k6's open()
-      if (!/^\(\s*(['"])\.\.\/graphql\/[A-Za-z0-9_]+\.graphql\1\s*\)$/.test(arg)) refusals.push(`${short}: open${arg} — open() reads only '../graphql/<Name>.graphql' in the sprint zone`);
-    }
-    for (const m of line.matchAll(/\.\s*pause\s*\(/g)) {
-      const arg = argOf(line, m.index + m[0].length - 1);
-      const name = /^\(\s*(['"])([A-Za-z_$][\w$]*)\1\s*\)$/.exec(arg);
-      if (!name) refusals.push(`${short}: pause${arg} — think.pause() takes the name of a methodology.think entry as a string literal`);
-      else if (think && !think.includes(name[2])) refusals.push(`${short}: think.pause('${name[2]}') — model.json methodology.think has no ${name[2]} (a new pause is added there, critical: load)`);
-    }
-    for (const m of line.matchAll(/\.\s*chance\s*\(/g)) {
-      const arg = argOf(line, m.index + m[0].length - 1);
-      if (!/^\(\s*[A-Za-z_$][\w$.]*\bchance\.[A-Za-z_$][\w$]*\s*\)$/.test(arg)) refusals.push(`${short}: chance${arg} — rng.chance() takes a methodology.chance value, never a number`);
-    }
     if (journeys) {
       const nums = [...stripStrings(line).matchAll(NUMBER)].map((x) => x[1]).filter((n) => n !== "0" && n !== "1");
       if (nums.length) refusals.push(`${short}: the number ${nums[0]} in a journey — every count, chance and limit comes from model.json methodology (\`${cite}\`)`);
@@ -540,7 +569,7 @@ export const textNeeded = (names, sprint) => (names || []).filter((n) => zoneOf(
 
 /**
  * The script's oracle in one operations/*.ts source: every entry of every class's `checks()` returned object, as
- * `<Class>: <entry>` (comments stripped, whitespace collapsed) — so a comment-only edit is not a change of the oracle,
+ * `<Operation>: <entry>` — the super() name, else the class name — (comments stripped, whitespace collapsed) — so a comment-only edit is not a change of the oracle,
  * a new entry is welcome, and a removed or changed one is seen. A checks() that returns no object literal is one
  * fragment, its whole body. The core's own checks (200, noGraphQlErrors) live in core/, which a sprint never changes.
  */
@@ -549,9 +578,11 @@ export function extractChecks(source) {
   for (const c of tsClasses(source)) {
     const m = methodOf(c.body, "checks");
     if (!m) continue;
+    // Keyed by the operation the class sends (its super() name), so renaming the class alone keeps its checks.
+    const key = c.operation || c.name;
     const r = returnedObject(m.text);
-    if (!r) { out.push(squash(`${c.name}: checks() ${m.text}`)); continue; }
-    for (const p of topLevelParts(r.text.slice(1, -1))) out.push(squash(`${c.name}: ${p.text}`));
+    if (!r) { out.push(squash(`${key}: checks() ${m.text}`)); continue; }
+    for (const p of topLevelParts(r.text.slice(1, -1))) out.push(squash(`${key}: ${p.text}`));
   }
   return out;
 }
