@@ -4,12 +4,19 @@
 // `api_key` header, and every call acts as that user with their saas:env:* permissions. The host is a
 // constant on purpose: no argument, environment variable or tool input can point the key at another host.
 //
-// Endpoints behind the portal UI (observed 2026-11-30, portal 3.1039.3; re-read 2026-12-15):
+// Endpoints behind the portal UI (observed 2026-11-30, portal 3.1039.3; re-read 2026-12-15 and 2026-12-17):
 //   GET  api/platform/security/currentuser                  who the key belongs to
 //   GET  api/saas/environments                              list: name (no project prefix), status, syncStatus,
-//                                                           labels.servicePlan, urls, externalUrls; helm.parameters
-//                                                           comes back EMPTY, so the list cannot say which image runs
-//   POST api/saas/environments                              create, body = newEnvironmentBody()
+//                                                           labels.servicePlan, labels.cluster, urls, externalUrls;
+//                                                           helm.parameters comes back EMPTY, so the list cannot say
+//                                                           which image runs. It holds only the environments the
+//                                                           key's user was GIVEN: a non-admin may see none of the
+//                                                           project's, though can-create says yes
+//   GET  api/saas/environments/<project>/<name>             one environment; a name that does not exist answers 500
+//   POST api/saas/environments/validate-name                {name, appProject} → {isValid, errors[]}: the portal's own
+//                                                           name rules (^[a-z0-9]*$) and "Name must be unique!"
+//   POST api/saas/environments                              create, body = newEnvironmentBody(); since 2026-12-17 it
+//                                                           also requires appProjectId and clusterName (400 without)
 //   GET  api/saas/environments/can-create/<project>?servicePlans=B1
 //   GET  api/saas/environments/tags?imageName=<project>%2Fplatform   registry tags, a bare array, newest first at the head
 //   GET  api/saas/templates/client-settings/<project>       availableServicePlans, availableRegions
@@ -70,9 +77,24 @@ export function makePortal({ key, project, fetchImpl = fetch }) {
     project,
     whoami: () => get("api/platform/security/currentuser"),
     environments: () => get("api/saas/environments"),
-    async environment(name) {
-      return (await get("api/saas/environments")).find((e) => e.name === name) || null;
+    /**
+     * One environment, wherever the key's user can see it: the list first, then the per-name read, which
+     * may show an environment the list leaves out. `via` says which; null = this user sees it nowhere, which
+     * is NOT proof that it does not exist (see the list's note above).
+     */
+    async findEnvironment(name) {
+      const listed = (await get("api/saas/environments")).find((e) => e.name === name);
+      if (listed) return { env: listed, via: "list" };
+      try {
+        const one = await call("GET", `api/saas/environments/${project}/${encodeURIComponent(name)}`);
+        if (one && one.name === name) return { env: one, via: "direct" };
+      } catch (e) {
+        if (!(e instanceof PortalError)) throw e;
+      }
+      return { env: null, via: null };
     },
+    /** The portal's own name check: its character rules and uniqueness, whoever can see the environments. */
+    validateName: (name) => call("POST", "api/saas/environments/validate-name", { name, appProject: project }),
     clientSettings: () => get(`api/saas/templates/client-settings/${project}`),
     canCreate: (plan) => get(`api/saas/environments/can-create/${project}?servicePlans=${encodeURIComponent(plan)}`),
     tags: () => get(`api/saas/environments/tags?imageName=${encodeURIComponent(`${project}/platform`)}`),
@@ -80,10 +102,13 @@ export function makePortal({ key, project, fetchImpl = fetch }) {
   };
 }
 
-/** Names become `<project>-<name>`: the ArgoCD app, two DNS hosts and the database. DNS-label safe and short. */
+/**
+ * Names become `<project>-<name>`: the ArgoCD app, two DNS hosts and the database. The portal's own rule is
+ * ^[a-z0-9]*$ (no dashes, validate-name 2026-12-17); a leading letter and 3–32 characters keep it short.
+ */
 export function assertEnvName(name) {
-  if (!/^[a-z][a-z0-9-]{1,30}[a-z0-9]$/.test(String(name || ""))) {
-    throw new PortalError(`environment name ${JSON.stringify(name)} is not usable: 3–32 characters, lower-case letters, digits and dashes, starting with a letter`);
+  if (!/^[a-z][a-z0-9]{2,31}$/.test(String(name || ""))) {
+    throw new PortalError(`environment name ${JSON.stringify(name)} is not usable: 3–32 lower-case letters and digits, starting with a letter (the portal allows no dashes)`);
   }
   return name;
 }
@@ -91,10 +116,12 @@ export function assertEnvName(name) {
 /**
  * The wizard's model, read from the portal's own blade before Create (2026-11-30). The image tag is the
  * field that matters: left empty, the portal applies its default 3.832.0-stable, a tag that is not in the
- * registry, and the platform never starts (2026-11-25). So every field is required.
+ * registry, and the platform never starts (2026-11-25). So every field is required. appProjectId (the project
+ * NAME) and clusterName became mandatory on 2026-12-17: without them the portal answers 400; with them it
+ * accepted this exact body.
  */
-export function newEnvironmentBody({ name, servicePlan, dbProvider, project, imageRepository, imageTag, frontendApp, frontendZip }) {
-  for (const [k, v] of Object.entries({ name, servicePlan, dbProvider, project, imageRepository, imageTag, frontendApp, frontendZip })) {
+export function newEnvironmentBody({ name, servicePlan, dbProvider, project, clusterName, imageRepository, imageTag, frontendApp, frontendZip }) {
+  for (const [k, v] of Object.entries({ name, servicePlan, dbProvider, project, clusterName, imageRepository, imageTag, frontendApp, frontendZip })) {
     if (!v) throw new PortalError(`the create request needs ${k}: an empty value is exactly how the portal's defaults get applied`);
   }
   return {
@@ -102,6 +129,8 @@ export function newEnvironmentBody({ name, servicePlan, dbProvider, project, ima
     servicePlan,
     dbProvider,
     appProjectName: project,
+    appProjectId: project,
+    clusterName,
     helm: {
       parameters: {
         "platform.image.repository": imageRepository,

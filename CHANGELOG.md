@@ -18,6 +18,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   `portal_create` (the only write: a single-use code from a plan of the same server process, at most
   30 minutes old; re-checks name and `can-create`, never retried) and `portal_status` (portal status, the
   platform's `/health`, the storefront host).
+- **The create request carries `appProjectId` and `clusterName`**, which the portal requires since
+  2026-12-17 (400 without them). The cluster is the project's own (`client-settings` `availableRegions`);
+  when it offers several, the plan asks for `cluster`. The name is checked by the portal's own
+  `validate-name` (letters and digits only, no dashes; unique across environments the key's user cannot
+  see).
+- **A non-admin key sees only the environments its user was given.** `portal_status` and the check after a
+  create also read the environment by name, and check its hosts even when the portal shows the user
+  nothing: `visibleInPortal: false` and `exists: null` instead of a wrong "does not exist".
 - **The boot image comes from the registry's tag list in the portal:** a tag named explicitly, else the first
   tag carrying a task code the request names (a pull request's build), else the release-shaped tag
   `x.y.z-<7 hex>` of the highest platform version (the first of its builds in list order; the list's head is
@@ -35,7 +43,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   `backend/packages.json`, the base's released modules bumped to the boot image's platform with
   prerelease-container pins kept, the Xapi hold for AIDocumentProcessing and the MFA exclusion applied,
   dependency minima and every package URL checked; created only if absent and once the environment is
-  Healthy); `deploy_change_plan` / `deploy_change_pr` (add, set or remove released modules, or the theme, on an
+  Healthy; `modulesFrom` takes the module set from any other branch of the repository, another project's too,
+  read only, while the infra file still comes from the base); `deploy_change_plan` / `deploy_change_pr` (add, set or remove released modules, or the theme, on an
   EXISTING branch, delivered as a pull request a person merges). Reads use a read-only token from vc-secrets
   (`vc-deploy-dev-read-token`); writes go through `gh` on the person's own login with `GITHUB_TOKEN`/`GH_TOKEN`
   removed, as `/qa-env-upgrade` does, after checking that login has write. Nothing merges, pushes to an

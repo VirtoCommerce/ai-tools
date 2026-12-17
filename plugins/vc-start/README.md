@@ -170,13 +170,13 @@ answers one JSON line without the token. No MCP registration and no restart are 
 | Tool | Writes | Does |
 |---|---|---|
 | `portal_whoami` | no | the key's user and its `saas:` permissions |
-| `portal_environments` | no | every environment: status, sync, plan, created, URLs (the portal does not say which image one runs) |
+| `portal_environments` | no | every environment the key's user was given: status, sync, plan, cluster, created, URLs (a non-admin may see none of the project's; the portal does not say which image one runs) |
 | `portal_boot_image` | no | the boot image the rule below picks, and the head of the tag list |
-| `portal_plan` | no | name free, plan offered, `can-create` yes, image in the registry, vc-frontend-next zip answers 200; the exact create request and a confirmation code (30 minutes, this server process, single use) |
+| `portal_plan` | no | name accepted by the portal's `validate-name` (letters and digits, unique), plan offered, the project's cluster, `can-create` yes, image in the registry, vc-frontend-next zip answers 200; the exact create request and a confirmation code (30 minutes, this server process, single use) |
 | `portal_create` | **yes** | creates the planned environment by its code; re-checks the name and `can-create` first, never retries |
-| `portal_status` | no | portal status and sync, the platform's `/health` checks, whether the storefront host answers |
+| `portal_status` | no | portal status and sync (when the key's user sees it), the platform's `/health` checks, whether the storefront host answers — the hosts even when the portal shows the user nothing |
 | `deploy_env_status` | no | an environment branch: head, platform, module counts, the theme artifact and the infra theme line (and whether they agree), the last workflow runs, open pull requests into it, `/health` |
-| `deploy_new_env_plan` | no | a new environment's branch composed from a base branch: the base's released modules bumped to the boot image's platform (container pins kept, known holds and exclusions applied, dependency minima checked), every package URL checked, the infra diff; a code |
+| `deploy_new_env_plan` | no | a new environment's branch composed from a base branch: the base's released modules (or, with `modulesFrom`, those of any branch, another project's too, read only) bumped to the boot image's platform (container pins kept, known holds and exclusions applied, dependency minima checked), every package URL checked, the infra diff; a code |
 | `deploy_new_env_create` | **yes** | creates the planned branch by its code — only if it does not exist and the environment's `/health` is Healthy, after checking the base files did not move; through `gh`, or the write token when `gh` cannot write |
 | `deploy_change_plan` | no | add, set or remove released modules and/or point the theme at a vc-frontend-next release or zip on an existing branch: platform, dependencies, minima, dependants, package URLs; the diffs and a code |
 | `deploy_change_pr` | **yes** | opens a pull request with the planned change into the environment branch, from a new `vc-start/<branch>-<time>` branch, refused if the branch moved since the plan; through `gh`, or the write token when `gh` cannot write; never merges |

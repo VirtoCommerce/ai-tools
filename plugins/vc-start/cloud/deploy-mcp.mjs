@@ -103,13 +103,14 @@ const TOOLS = {
   },
 
   deploy_new_env_plan: {
-    description: "Compose a NEW environment's GitOps branch vcptcore-<name> from a base environment's branch, without writing anything: infra/environments.yml renamed with the boot image tag and theme; theme/artifact.json; backend/packages.json with the base's modules bumped to their releases on the image's platform (prerelease-container pins kept, known holds and exclusions applied, dependency minima checked), every changed package URL checked. Take imageTag and frontendZip from portal_plan. Returns a code for deploy_new_env_create.",
+    description: "Compose a NEW environment's GitOps branch vcptcore-<name> from a base environment's branch, without writing anything: infra/environments.yml renamed with the boot image tag and theme; theme/artifact.json; backend/packages.json with the base's modules (or those of modulesFrom, any branch of the repo, another project's too) bumped to their releases on the image's platform (prerelease-container pins kept, known holds and exclusions applied, dependency minima checked), every changed package URL checked. Take imageTag and frontendZip from portal_plan. Returns a code for deploy_new_env_create.",
     inputSchema: {
       type: "object",
       required: ["name", "base", "imageTag", "frontendZip"],
       properties: {
         name: str("the new environment's name without the project prefix, as in portal_plan"),
-        base: str("the environment whose module set the new one starts from (an existing vcptcore-* branch); ask the user"),
+        base: str("the environment the new one starts from (an existing vcptcore-* branch): its infra/environments.yml, renamed, and its module set unless modulesFrom is given; ask the user"),
+        modulesFrom: str("only when the user wants another stand's module set: any branch of the deploy repo, another project's too (e.g. vcst-<env>), read only — its backend/packages.json replaces the base's before the bump"),
         imageTag: str("the platform image tag the portal booted (portal_plan's platformImage after the colon)"),
         frontendZip: str("the vc-frontend-next release zip (portal_plan's frontend.zip)"),
         keepModules: list("module ids to keep although the new-environment exclusions would drop them (e.g. VirtoCommerce.MFA)"),
@@ -117,7 +118,7 @@ const TOOLS = {
       },
       additionalProperties: false,
     },
-    async run({ name, base, imageTag, frontendZip, keepModules = [], rootAdmin }) {
+    async run({ name, base, modulesFrom, imageTag, frontendZip, keepModules = [], rootAdmin }) {
       const branch = envBranch(name);
       const baseBranch = envBranch(base);
       const platform = String(imageTag).split("-")[0];
@@ -132,10 +133,21 @@ const TOOLS = {
         if (!f) throw new ToolError(`${p} is missing on ${baseBranch} @ ${baseSha.slice(0, 7)}`);
         baseFiles[p] = f;
       }
+      // The module set may come from another branch: read only, any project's (vcst-*, …), never written to.
+      let modules = { text: baseFiles[PACKAGES].text, from: `${baseBranch} @ ${baseSha.slice(0, 9)}` };
+      if (modulesFrom) {
+        const src = String(modulesFrom).trim();
+        if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(src) || src.includes("..")) throw new ToolError(`modulesFrom ${JSON.stringify(modulesFrom)} is not a branch name`);
+        const srcSha = await gh.branchHead(src);
+        if (!srcSha) throw new ToolError(`modulesFrom: ${src} does not exist in ${DEPLOY_REPO} (give the exact branch name)`);
+        const f = await gh.fileAt(PACKAGES, srcSha);
+        if (!f) throw new ToolError(`modulesFrom: ${PACKAGES} is missing on ${src} @ ${srcSha.slice(0, 7)}`);
+        modules = { text: f.text, from: `${src} @ ${srcSha.slice(0, 9)}` };
+      }
       const registry = await loadRegistry();
       let pk;
       try {
-        pk = composePackages({ baseText: baseFiles[PACKAGES].text, registry, target: platform, keep: keepModules });
+        pk = composePackages({ baseText: modules.text, registry, target: platform, keep: keepModules });
       } catch (e) {
         throw new ToolError(e.message);
       }
@@ -161,10 +173,10 @@ const TOOLS = {
         { path: ARTIFACT, baseBlob: baseFiles[ARTIFACT].sha, text: artifact },
         { path: PACKAGES, baseBlob: baseFiles[PACKAGES].sha, text: pk.text },
       ];
-      const message = `${branch}: new env = ${baseBranch} (${baseSha.slice(0, 9)}) modules on platform ${platform} (${pk.plan.bumps.length} bumped${pk.excluded.length ? `, without ${pk.excluded.map((x) => x.id).join(", ")}` : ""}), image ${imageTag}`;
+      const message = `${branch}: new env = ${baseBranch} (${baseSha.slice(0, 9)})${modulesFrom ? ` with the modules of ${modules.from}` : ""}, modules on platform ${platform} (${pk.plan.bumps.length} bumped${pk.excluded.length ? `, without ${pk.excluded.map((x) => x.id).join(", ")}` : ""}), image ${imageTag}`;
       const { code, expiresAt } = remember({ kind: "new-env", branch, baseBranch, baseSha, files, message });
       return {
-        code, expiresAt, written: false, branch, base: `${baseBranch} @ ${baseSha.slice(0, 9)}`,
+        code, expiresAt, written: false, branch, base: `${baseBranch} @ ${baseSha.slice(0, 9)}`, modulesFrom: modules.from,
         platform: { from: pk.plan.platform?.from || null, to: platform }, imageTag, frontendZip,
         modules: pk.modules, bumped: pk.plan.bumps.map((b) => `${b.id} ${b.from} → ${b.to}`),
         held: pk.held, excluded: pk.excluded, keptAsContainerBuilds: pk.blobKept.map((b) => `${b.id} ${b.at}`), notInRegistry: pk.unchecked,
