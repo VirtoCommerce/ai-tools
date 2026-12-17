@@ -140,9 +140,9 @@ shim starts, from the newest installed vc-start) and adds to your vc-secrets use
 (the path is written absolute). It keeps every other key of the file, never overwrites a different entry of
 the same name, and leaves a file with comments alone, printing the block instead. It then prints what is left,
 for you to run in a terminal: `vc-secrets set <secret>` (hidden prompt) and `claude mcp add-json --scope user
-<server> …` with the literal paths, and checks `gh auth status`. The portal key is a portal user's API key and
-acts with that user's rights. The deploy token is a **read-only** fine-grained token on
-`VirtoCommerce/vc-deploy-dev` (Contents, Actions, Pull requests: read): every write goes through `gh` with
+<server> …` with the literal paths, and checks `gh auth status`. The portal key is a portal user's API key
+(portal → **Environments** → **API key** in the toolbar → **Generate**) and acts with that user's rights. The
+deploy token is a **read-only** fine-grained token on `VirtoCommerce/vc-deploy-dev` (Contents, Actions, Pull requests: read): every write goes through `gh` with
 `GITHUB_TOKEN`/`GH_TOKEN` removed from its environment, so it runs on your own keyring login, the way
 `/qa-env-upgrade` does. Restart Claude Code; `portal_whoami` and `deploy_env_status` confirm the secrets.
 

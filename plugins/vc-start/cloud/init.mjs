@@ -40,7 +40,7 @@ const write = process.argv.includes("--write");
 const PARTS = {
   portal: {
     server: "vc-start-cloud", secret: "virtocloud-portal-key", envVar: "VIRTOCLOUD_PORTAL_KEY", shim: "portal-mcp.mjs",
-    what: "the VirtoCloud portal API key (portal.virtocommerce.cloud → your profile → API key)", firstTool: "portal_whoami",
+    what: "the VirtoCloud portal API key (portal.virtocommerce.cloud → Environments → API key in the toolbar → Generate)", firstTool: "portal_whoami",
   },
   deploy: {
     server: "vc-start-deploy", secret: "vc-deploy-dev-read-token", envVar: "VC_DEPLOY_READ_TOKEN", shim: "deploy-mcp.mjs",

@@ -40,7 +40,7 @@ export function makePortal({ key, project, fetchImpl = fetch }) {
       throw new PortalError(`portal ${method} ${path}: no answer (${e.cause?.code || e.name || "network error"})`);
     }
     const text = await res.text();
-    if (res.status === 401) throw new PortalError(`the portal rejected the API key (401) on ${method} ${path}: generate a new one (portal → Environments → API key) and store it again with \`vc-secrets set virtocloud-portal-key\``);
+    if (res.status === 401) throw new PortalError(`the portal rejected the API key (401) on ${method} ${path}: generate a new one (portal → Environments → API key in the toolbar → Generate) and store it again with \`vc-secrets set virtocloud-portal-key\``);
     if (res.status === 403) throw new PortalError(`the key's user may not ${method} ${path} (403)`);
     if (!res.ok) throw new PortalError(`portal ${method} ${path} → ${res.status}: ${text.slice(0, 300)}`);
     try {

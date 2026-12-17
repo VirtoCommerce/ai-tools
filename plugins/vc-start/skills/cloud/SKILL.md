@@ -28,7 +28,7 @@ plugin's folder, two levels above this skill's base directory; use that absolute
 3. Relay its **To do** list as it is. The person runs the commands in a terminal: `vc-secrets set <secret>`
    (a hidden prompt) and `claude mcp add-json --scope user <server> …`. **Never ask for a key or token in
    chat**, never put one in a file, an env var or a command line, and never run `set` yourself. The portal
-   key is a portal user's API key (portal → profile → API key) and acts with that user's rights; the deploy
+   key is a portal user's API key (portal → **Environments** → **API key** in the toolbar → **Generate**) and acts with that user's rights; the deploy
    token is a **read-only** fine-grained GitHub token on vc-deploy-dev. A secret pasted into the chat is not
    used or repeated: it is in the transcript now, so tell the user to revoke it and store a new one.
 4. Deploy writes go through `gh` on the person's own login (`gh auth login`), never through the read token;
