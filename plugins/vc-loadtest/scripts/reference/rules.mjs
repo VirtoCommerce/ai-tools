@@ -122,5 +122,16 @@ export function cases() {
     sprintCodeRefusals(PG, SEND("1"), SEND("`x ${ { b: `${http.get('u')}` }.b }`")).some((r) => /k6\/http/.test(r)),
     sprintCodeRefusals(PG, SEND("1"), SEND("`http. and __ENV are words here`")).length,
   ]));
+  out.push(row("z39", "the ways round the words are refused (eval, Function, a global alias, .constructor, a computed key, a \\u escape, storefrontUrl, Object.assign); a class constructor and x[0] are not", [true, true, true, true, true, true, true, true, 0], [
+    /eval/.test(sprintCodeRefusals(PG, "", "export const e = eval('__E' + 'NV');").join()),
+    /Function constructor/.test(sprintCodeRefusals(PG, "", "export const e = new Function('return 1')();").join()),
+    /global object/.test(sprintCodeRefusals(PG, "", "const g = globalThis;").join()),
+    /\.constructor/.test(sprintCodeRefusals(PG, "", "export const f = (() => 0).constructor;").join()),
+    /computed member access/.test(sprintCodeRefusals(PG, "", "export const e = (() => 0)['constr' + 'uctor'];").join()),
+    /\\u escape/.test(sprintCodeRefusals(PG, "", "export const e = \\u005f_ENV;").join()),
+    /storefrontUrl/.test(sprintCodeRefusals(PG, "", "config.env.storefrontUrl = 'https:' + '//x.example';").join()),
+    /Object\.assign/.test(sprintCodeRefusals(PG, "", "Object.assign(config.env, JSON.parse(s));").join()),
+    sprintCodeRefusals(PG, "", "export class A extends B { constructor() { super('A'); } first(d: D): string[] { return (d?.items || [])[0]?.x?.[0] ?? []; } }").length,
+  ]));
   return out;
 }

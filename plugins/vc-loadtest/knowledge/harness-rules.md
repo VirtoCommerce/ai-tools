@@ -49,7 +49,10 @@ How each check is made:
 - **The code rules of the sprint zone** (`operations/`, `domain/`, `pages/`, `journeys/`), on the lines a branch adds:
   imports are relative and only into `operations/`, `domain/`, `pages/`, `journeys/` and `core/` — no `k6` or `k6/*`
   module, no URL, no package, no `require`, no dynamic `import()`; no new `http.`, `sleep(`, `__ENV`, `__VU`,
-  `__ITER` (the core sends, measures, sleeps and tags); `open()` only of `'../graphql/<Name>.graphql'`;
+  `__ITER` (the core sends, measures, sleeps and tags); none of the ways round those words — `eval`, `Function`, the
+  global object (`globalThis`, `global`, `self`, `window`), `Reflect`, `Proxy`, a `.constructor` reached as a value,
+  the prototype and property-descriptor helpers and `Object.assign`, a `\u` escape outside a string, a computed member
+  access `x[…]` whose key is not a number — and no `storefrontUrl` (only the core addresses the storefront); `open()` only of `'../graphql/<Name>.graphql'`;
   `think.pause()` takes the name of a `methodology.think` entry of the branch's model as a string literal;
   `rng.chance()` takes a `methodology.chance` value; in `journeys/` no number but `0` and `1` (every count, chance and
   limit comes from `methodology`).

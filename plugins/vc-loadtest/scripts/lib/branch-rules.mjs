@@ -361,7 +361,19 @@ const NEW_TOKENS = [
   [/\b(__ENV)\b/g, "a read of __ENV (the job's environment, where the secrets are; settings come from LoadConfig)"],
   [/\b(__VU)\b/g, "a read of __VU (the core tags every request)"],
   [/\b(__ITER)\b/g, "a read of __ITER (the core tags every request)"],
+  // The ways round the words above: code run from a string, the global object, a constructor reached as a value.
+  [/\b(eval)\b/g, "eval (code run from a string)"],
+  [/\b(Function)\b/g, "the Function constructor (code run from a string)"],
+  [/\b(globalThis|global|self|window)\b/g, "the global object"],
+  [/\b(Reflect|Proxy)\b/g, "Reflect or Proxy (a property reached by a computed name)"],
+  [/(?:\.|\?\.)\s*(constructor)\b/g, "a .constructor reached as a value (the Function constructor)"],
+  [/\b(__proto__|prototype|getPrototypeOf|setPrototypeOf|getOwnPropertyDescriptors?|defineProperty|defineProperties|assign)\b/g, "a prototype or property-descriptor helper, or Object.assign"],
+  [/(\\u)/g, "a \\u escape outside a string (a name spelled in escapes)"],
+  // Only the core sends, to model.json environment.storefrontUrl; the sprint zone never names it (nor writes it).
+  [/\b(storefrontUrl)\b/g, "a use of storefrontUrl (only the core addresses the storefront)"],
 ];
+/** A computed member access `x[…]` whose key is not a number or empty (a type `T[]`): its name can be built at run time. */
+const COMPUTED = /((?:(?<![\w$])(?!(?:const|let|var|return|typeof|in|of|case|else|yield|await|new|delete|void|throw|export|default|extends)\b)[\w$]+|[)\]])\s*(?:\?\.\s*)?\[)(?!\s*(?:\d+\s*)?\])/g;
 const NUMBER = /(?<![\w$.])(\d+(?:\.\d+)?|\.\d+)(?![\w$])/g;
 
 /**
@@ -386,6 +398,7 @@ export function sprintCodeRefusals(path, before, after, { think = null } = {}) {
     else if (!spec.startsWith(".")) refusals.push(`${short}: imports the package ${spec} — the sprint zone imports only relative paths`);
     else if (!IMPORTABLE.some((p) => joinPath(dirOf(path), spec).startsWith(p))) refusals.push(`${short}: imports ${spec} — the sprint zone imports only from operations/, domain/, pages/, journeys/ and core/`);
   }
+  if (grown(code(before), code(after), COMPUTED, false).length) refusals.push(`${short}: a computed member access x[…] with a key that is not a number — its name can be built at run time (refused in the sprint zone)`);
   if (grown(code(before), code(after), /\b(require)\s*\(/g, false).length) refusals.push(`${short}: require() — refused in the sprint zone`);
   if (grown(code(before), code(after), /\b(import)\s*\(/g, false).length) refusals.push(`${short}: a dynamic import() — refused in the sprint zone`);
   if (grown(code(before), code(after), new RegExp(`(${OPEN_OTHERWISE.source})`, "g"), false).length) refusals.push(`${short}: open() reached through the global object or as a value — the sprint zone calls only open('../graphql/<Name>.graphql')`);
