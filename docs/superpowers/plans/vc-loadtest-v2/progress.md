@@ -25,3 +25,25 @@ Harness: `/home/danil/_VIRTO/lt-v2`, branch `feat/harness-v2`. Plugin: this work
 - 2026-12-17 — §5.7 switch: workflow `scriptPath` default `main.ts`, accepts `.ts`; README/ARCHITECTURE describe v2; the old script and the parity tooling removed (`e37db3c`); typecheck, `k6 inspect` (4 scenarios), ES contract v2-only and the plugin's dry-run on the final tree (4/4 groups, completed) pass. `pipeline/write-run-json.mjs` needed no change (already hashes through `modelVersionInput`).
 - 2026-12-17 — §5.9 `/code-review high` on `feat/vc-loadtest`: 4 findings, all fixed — multi-line `import … from 'k6/http'` escaped the sprint-zone import ban (important); `globalThis.open(…)` / `open` as a value escaped the open() rule (important); per-line call checks refused wrapped calls and counted words in strings (nit); the oracle was keyed by class name (nit). Checked with a temporary script (deleted); reference-check 87/87 after the fix.
 - 2026-12-17 — §5.9 `/code-review high` on `feat/harness-v2`: 6 findings, all fixed — (important) a script exception caught by the journey no longer failed the CI smoke → the plugin's smoke now fails on any `failed` journey (lead decision, reverses the earlier "shown only" point: it keeps the old gate «k6 logged no exception»; skipped stays information); (important) stand failures recorded as completed/skipped → GetMe failure after a token = `failed: sign-in` (and signed out), no order id = `failed: order`, orders list not loaded = `failed: orders`; (nit) a parse failure now counts in op_errors; (nit) a throwing sign-out no longer loses the outcome sample; (nit) `__ITER` = `exec.vu.iterationInInstance` (k6's `__ITER`); (nit) es-contract counts tag keys exactly. Re-checked after the fixes: typecheck, ES contract v2 vs baseline PASS (7/7 panels), plugin dry-run 4/4 completed, reference-check 87/87.
+- 2026-12-17 — §5.9 PRs: harness https://github.com/VirtoCommerce/vc-loadtests/pull/230 (replaces #228, #229); plugin PR from `feat/vc-loadtest` (replaces #802). Neither merged; #228, #229, #802 left open for the owner to close.
+
+## Definition of done — status (2026-12-17)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Four groups on v2; old script removed | done | `e37db3c`; `k6 inspect` 4 scenarios; dry-run 4/4 completed |
+| Request parity per group, only the listed differences | done | 15 cases PASS; reviews-feedback, logout-bearer, price-currency fired; product-slug and after-refused-sign-in unverified (old 26-25 script already equal) |
+| `npm run typecheck` | done | 0 errors (tsc 5.9.3 strict) |
+| ES contract; every panel shows v2 data in local Grafana | done | CONTRACT SAME (+journey_outcome), 7/7 panels; v2-only vs `baseline.json` PASS after the removal and after the review fixes |
+| Smoke of every group on the stand | **HUMAN_GATE HG-1** | `loadtest-local-run` not declared in vc-secrets |
+| Plugin: zones, modelVersion, triage, dry-run, report; reference, npm test, context:check | done | reference 87/87; npm test 3901 pass / 0 fail; context:check exit 0; docs:index:check OK |
+| Decisions and journal | done | D-071 (decided), D-074…D-076; this file |
+| `/code-review high` on both branches | done | plugin 4/4 fixed; harness 6/6 fixed |
+| Two PRs open, not merged | done | vc-loadtests#230; ai-tools PR (link below in the PR list) |
+
+## Not verified (summary)
+
+- No load on the stand at all (HG-1): the only comparisons are against the local mock built from the 26-25 HAR.
+- No CI run of the changed workflow or of the plugin against a real dispatch (`dispatch.mjs` syntax-checked only; `fix`/`commitAndPush` exercised through `planFix` on a scratch copy).
+- Variations, configurable products and an unavailable product's skip: no HAR answers, not compared.
+- The plugin's report page was not looked at in a browser.

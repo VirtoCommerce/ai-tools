@@ -10,7 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ## Harness v2 and one pull request per sprint, checked by meaning — `vc-loadtest` `0.5.0` — 2026-12-17
 
-**Requires:** harness v2 in VirtoCommerce/vc-loadtests (branch `feat/harness-v2`, VCST-7363 — the TypeScript script in
+**Requires:** harness v2 in VirtoCommerce/vc-loadtests ([vc-loadtests#230](https://github.com/VirtoCommerce/vc-loadtests/pull/230), branch `feat/harness-v2`, VCST-7363 — the TypeScript script in
 layers, every load lever in `model.json` `methodology`); on the old script `fix` stops with «harness is not v2».
 
 ### Changed
