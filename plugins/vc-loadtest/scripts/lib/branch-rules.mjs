@@ -367,6 +367,8 @@ const NEW_TOKENS = [
   [/\b(globalThis|global|self|window)\b/g, "the global object"],
   [/\b(Reflect|Proxy)\b/g, "Reflect or Proxy (a property reached by a computed name)"],
   [/(?:\.|\?\.)\s*(constructor)\b/g, "a .constructor reached as a value (the Function constructor)"],
+  // A destructuring key `{ constructor: F } = fn` reaches it without a dot; only a declaration `constructor(` is free.
+  [/\b(constructor)\b(?!\s*\()/g, "a constructor reached as a value (the Function constructor)"],
   [/\b(__proto__|prototype|getPrototypeOf|setPrototypeOf|getOwnPropertyDescriptors?|defineProperty|defineProperties|assign)\b/g, "a prototype or property-descriptor helper, or Object.assign"],
   [/(\\u)/g, "a \\u escape outside a string (a name spelled in escapes)"],
   // Only the core sends, to model.json environment.storefrontUrl; the sprint zone never names it (nor writes it).
@@ -374,6 +376,12 @@ const NEW_TOKENS = [
 ];
 /** A computed member access `x[…]` whose key is not a number or empty (a type `T[]`): its name can be built at run time. */
 const COMPUTED = /((?:(?<![\w$])(?!(?:const|let|var|return|typeof|in|of|case|else|yield|await|new|delete|void|throw|export|default|extends)\b)[\w$]+|[)\]])\s*(?:\?\.\s*)?\[)(?!\s*(?:\d+\s*)?\])/g;
+/** A computed key in an object literal or a destructuring pattern (`{ [k]: v }`, `{ a, [k]() {} }`); a type's index
+ * signature `[key: T]` and mapped type `[K in keyof T]` are not. */
+const COMPUTED_KEY = /([{,]\s*\[)(?!\s*[A-Za-z_$][\w$]*\s*(?::|\s+in\s+(?:keyof\s+)?[\w$.<>|\s']*\]))(?=[^\]]*\]\s*[:(])/g;
+/** A regular-expression literal: a "/" where an expression starts (the comment and string strippers cannot read past
+ * one — `/"/` or `/a\/*\/` would hide the code after it). */
+const REGEX_LITERAL = /((?:^|[=(,:[!&|?;{}~]|\b(?:return|typeof|case|in|of|void|delete|throw|yield|await))\s*\/(?![/*]))/gm;
 const NUMBER = /(?<![\w$.])(\d+(?:\.\d+)?|\.\d+)(?![\w$])/g;
 
 /**
@@ -396,8 +404,13 @@ export function sprintCodeRefusals(path, before, after, { think = null } = {}) {
     if (spec === "k6" || spec.startsWith("k6/")) refusals.push(`${short}: imports ${spec} — the sprint zone never imports a k6 module (the core sends, measures and sleeps)`);
     else if (/^[a-z][a-z0-9+.-]*:/i.test(spec)) refusals.push(`${short}: imports ${spec} — no URL or built-in module in the sprint zone`);
     else if (!spec.startsWith(".")) refusals.push(`${short}: imports the package ${spec} — the sprint zone imports only relative paths`);
+    else if (!isCode(spec)) refusals.push(`${short}: imports ${spec} — the sprint zone imports only code files (.ts, .js), the ones its code rules read`);
     else if (!IMPORTABLE.some((p) => joinPath(dirOf(path), spec).startsWith(p))) refusals.push(`${short}: imports ${spec} — the sprint zone imports only from operations/, domain/, pages/, journeys/ and core/`);
   }
+  // Any regex literal on the branch, not only a new one: a changed regex can blind every check below to what follows it.
+  if (REGEX_LITERAL.test(code(after))) refusals.push(`${short}: a regular-expression literal — the sprint zone's code is read for its words, and a regex can hide code from that reading (refused in the sprint zone)`);
+  REGEX_LITERAL.lastIndex = 0;
+  if (grown(code(before), code(after), COMPUTED_KEY, false).length) refusals.push(`${short}: a computed key { [k]: … } — its name can be built at run time (refused in the sprint zone)`);
   if (grown(code(before), code(after), COMPUTED, false).length) refusals.push(`${short}: a computed member access x[…] with a key that is not a number — its name can be built at run time (refused in the sprint zone)`);
   if (grown(code(before), code(after), /\b(require)\s*\(/g, false).length) refusals.push(`${short}: require() — refused in the sprint zone`);
   if (grown(code(before), code(after), /\b(import)\s*\(/g, false).length) refusals.push(`${short}: a dynamic import() — refused in the sprint zone`);

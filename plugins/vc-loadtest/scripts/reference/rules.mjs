@@ -133,5 +133,13 @@ export function cases() {
     /Object\.assign/.test(sprintCodeRefusals(PG, "", "Object.assign(config.env, JSON.parse(s));").join()),
     sprintCodeRefusals(PG, "", "export class A extends B { constructor() { super('A'); } first(d: D): string[] { return (d?.items || [])[0]?.x?.[0] ?? []; } }").length,
   ]));
+  out.push(row("z40", "round 5: a destructured constructor, a computed key { [k]: … }, a regex literal and an import of a non-code file are refused; an index signature and a mapped type are not", [true, true, true, true, true, 0], [
+    /constructor reached as a value/.test(sprintCodeRefusals(PG, "", "const { constructor: F } = () => 0;\nexport const e = F('return 1')();").join()),
+    /computed key/.test(sprintCodeRefusals(PG, "", "const { ['constr' + 'uctor']: F } = () => 0;").join()),
+    /regular-expression literal/.test(sprintCodeRefusals(PG, "", "const r = /\"/; export const e = 1; const s = \"\";").join()),
+    /regular-expression literal/.test(sprintCodeRefusals(PG, "", "const r = /a\\/*/; export const e = 1; const t = /b*/;").join()),
+    /only code files/.test(sprintCodeRefusals(PG, "", "import './helper.txt';").join()),
+    sprintCodeRefusals(PG, "", "type M = { [key: string]: number };\ntype N<T> = { [K in keyof T]: string };\nexport const x = { a: 1, b: [2] };\nimport { A } from './Page.ts';").length,
+  ]));
   return out;
 }
