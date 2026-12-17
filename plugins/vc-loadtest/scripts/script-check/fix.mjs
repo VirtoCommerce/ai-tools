@@ -79,9 +79,12 @@ export function removeVarKey(source, op, key) {
   const hits = parts.map((p, i) => [p, i]).filter(([p]) => keyOf(p.text) === key);
   if (hits.length !== 1) return null;
   const [p, i] = hits[0];
-  // From this part to the next one (its comma included); the last part takes the comma before it.
+  // From this part to the next one (its comma included); the last part takes the comma before it; the only part takes
+  // a trailing comma after it (`{ key: x, }` → `{ }`, never `{ , }`).
+  const inner = r.text.slice(1, -1);
+  const trailing = /^\s*,/.exec(inner.slice(p.to));
   const from = at + (i + 1 < parts.length || i === 0 ? p.from : parts[i - 1].to);
-  const to = at + (i + 1 < parts.length ? parts[i + 1].from : p.to);
+  const to = at + (i + 1 < parts.length ? parts[i + 1].from : parts.length === 1 && trailing ? p.to + trailing[0].length : p.to);
   return source.slice(0, from) + source.slice(to);
 }
 

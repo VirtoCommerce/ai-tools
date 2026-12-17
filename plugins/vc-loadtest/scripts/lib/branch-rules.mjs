@@ -150,6 +150,18 @@ export function tsClasses(source) {
   return out;
 }
 
+/** Does a text hold `=>` outside every (…), […], {…} and <…>? A type annotation's own arrows are inside them. */
+function topLevelArrow(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "=" && text[i + 1] === ">") { if (depth === 0) return true; i++; continue; }
+    if ("([{<".includes(c)) depth++;
+    else if (")]}>".includes(c)) depth = Math.max(0, depth - 1);
+  }
+  return false;
+}
+
 /** The body of a method declared in a class body (`name(…)…{ … }`, a return type skipped), with its offsets; null if absent. */
 export function methodOf(body, name) {
   const re = new RegExp(`(^|[\\s;{}])${name}\\s*\\(`, "g");
@@ -160,7 +172,9 @@ export function methodOf(body, name) {
     const between = body.slice(close + 1);
     if (!/^\s*(?::|\{)/.test(between)) continue; // a call, not a declaration
     const open = bodyOpen(body, close + 1);
-    if (open === -1 || /=>/.test(body.slice(close + 1, open))) continue;
+    // An arrow after a call (`c ? f(a) : (b) => {`) is no declaration; one inside the return type
+    // (`checks(): Record<string, (d: D) => boolean> {`) is part of a declaration.
+    if (open === -1 || topLevelArrow(body.slice(close + 1, open))) continue;
     const end = closeOf(body, open);
     if (end === -1) return null;
     return { text: body.slice(open, end + 1), from: open, to: end + 1 };
