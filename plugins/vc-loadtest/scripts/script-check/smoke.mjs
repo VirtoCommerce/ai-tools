@@ -29,8 +29,9 @@
 // or "script", and every operation the update changed was called. Environment-data and network errors do not fail
 // it: the stand is prepared by hand before the official run (stage 3 automates that).
 // The journeys' outcomes (harness v2's journey_outcome samples: completed / skipped / failed with a reason, and the
-// "<Group>: journey failed: …" console lines) are read and shown with the verdict as information: they do not change
-// it (no decision makes a failed or skipped journey fail the smoke — the dry-run already refuses a failed one).
+// "<Group>: journey failed: …" console lines) are read and shown with the verdict. A FAILED journey fails the smoke:
+// harness v2 catches a script exception inside the journey, so k6 no longer logs it as an exception — the old gate
+// "k6 logged no exception" is kept through this one. A skipped journey (a reason the user would also hit) is shown only.
 import { join } from "node:path";
 import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { branchHead, harness, outputRoot, readJson, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
@@ -167,7 +168,11 @@ export function judgeSmoke({ run, summary, log, model, changedOps = [], findingO
   for (const op of changedOps) if (summary && !called(summary, op)) reasons.push(`${op} was changed but not called in the smoke`);
   const findings = new Set(findingOps.map(baseOp));
   const blockedProduct = blocking.some((e) => e.class === "product" && findings.has(baseOp(e.op)));
-  return { pass: reasons.length === 0, reasons, errors: byClass, blockedProduct, signatures, journeys: journeyOutcomes({ summary, log }) };
+  const journeys = journeyOutcomes({ summary, log });
+  const failedJourneys = Object.entries(journeys.byGroup).filter(([, r]) => (r.failed || 0) > 0).map(([g, r]) => `${g} ${r.failed}`);
+  if (failedJourneys.length) reasons.push(`journeys failed: ${failedJourneys.join(", ")}${journeys.failures.length ? ` — ${journeys.failures.slice(0, 3).map((f) => `${f.group}: ${f.message}`).join("; ")}` : ""}`);
+  else if (journeys.failures.length) reasons.push(`journeys failed: ${journeys.failures.slice(0, 3).map((f) => `${f.group}: ${f.message}`).join("; ")}`);
+  return { pass: reasons.length === 0, reasons, errors: byClass, blockedProduct, signatures, journeys };
 }
 
 /**

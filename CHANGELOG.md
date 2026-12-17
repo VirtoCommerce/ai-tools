@@ -64,7 +64,8 @@ layers, every load lever in `model.json` `methodology`); on the old script `fix`
   the branch head.
 - **The smoke's journey outcomes** (`journeyOutcomes`): `journey_outcome` per group and result from `summary.json`
   (when the harness breaks it down) and the «journey failed» lines of the log, reported with every attempt and on the
-  page as information — the smoke verdict's rules are unchanged.
+  page. A FAILED journey fails the smoke: harness v2 catches a script exception inside the journey, so the old gate
+  «k6 logged no exception» now reads the outcomes; a skipped journey is information only.
 - **`typescript` `5.9.3`** — a pinned runtime dependency (the harness's own version), installed by `/loadtest-init`
   through vc-init's install-deps; the dry-run refuses another version.
 - **Debug mode** (`harness-rules.md` §Debug mode): every run but the official one goes to the `debug__` index with no
