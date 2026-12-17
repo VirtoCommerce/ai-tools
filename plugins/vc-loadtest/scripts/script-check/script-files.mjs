@@ -15,7 +15,7 @@
 // AuthClient (`this.post('<Name>', …)` in core/AuthClient.ts: Token, Logout) are not GraphQL calls and are left out.
 // Node built-ins only.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { methodOf, returnedObject, tsClasses } from "../lib/branch-rules.mjs";
 
 /** The script's GraphQL documents: { operationName: text } from <loadTests>/graphql/*.graphql. */
@@ -109,6 +109,13 @@ export function operationClasses(loadTestsDir) {
   return out;
 }
 
+/** Does an operation class open a graphql file of its own (`open('../graphql/<file>.graphql')`, a Rule 5 variant) that exists? */
+function ownDocument(at) {
+  const c = at && tsClasses(readFileSync(at.file, "utf8")).find((x) => x.name === at.className);
+  const m = c && /\bopen\(\s*(['"])([^'"]+\.graphql)\1\s*\)/.exec(c.body);
+  return Boolean(m && existsSync(join(dirname(at.file), m[2])));
+}
+
 /** The operation class that sends a full operation name, or null. */
 export const operationClass = (loadTestsDir, op) => operationClasses(loadTestsDir).get(op) || null;
 
@@ -148,7 +155,7 @@ export function scriptCalls(model, loadTestsDir) {
         if (rest.has(op)) continue; // Token, Logout: plain HTTP of the core's AuthClient
         const operationName = baseOperation(op);
         if (!classes.has(op)) { notes.push(`${g}/${step}: requestMap names ${op}, but no class in operations/ sends it`); continue; }
-        if (!(operationName in docs)) { notes.push(`${g}/${step}: operations/ sends ${op}, but graphql/${operationName}.graphql is missing`); continue; }
+        if (!(operationName in docs) && !ownDocument(classes.get(op))) { notes.push(`${g}/${step}: operations/ sends ${op}, but graphql/${operationName}.graphql is missing`); continue; }
         if (!cache.has(op)) cache.set(op, classVariables(loadTestsDir, op, classes));
         list.push({ op, operationName, step, variables: cache.get(op), headers: {} });
       }

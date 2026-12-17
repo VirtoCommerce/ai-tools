@@ -73,7 +73,8 @@ How each check is made:
   its input form in its class — `readonly form: InputForm = { filled: [...], empty: [...] }`, a plain literal of
   variable paths (`command.payment.paymentGatewayCode`, `productIds[]`, `filter:productfamilyid` for a term of a
   search-filter expression); a document variant declares none, its graphql file is its form. The forms of one
-  operation exclude each other. A value never makes a variant, nor does what the user picks on any list (a sort, a
+  operation exclude each other — checked from the declarations alone (`formOverlaps`: an overlap, or a variant with no
+  form beside a sibling on its document, is an F2 before any HAR). A value never makes a variant, nor does what the user picks on any list (a sort, a
   page, a phrase). Mechanics (`scripts/script-check/forms.mjs`):
   - the comparison pairs each walk call with the script's calls of ITS variant (by form, never by order), compares a
     variant's document with its own graphql file, and sets aside values the page inlines where the script sends a
@@ -82,7 +83,8 @@ How each check is made:
     (`variant-not-sent`: the walk may not have reached it), never a removed call;
   - `F1` — a call no form takes — carries `proposal`: the form that sets it apart from every declared variant (a
     path a rival needs filled and the call leaves empty, or one a rival needs empty and the call fills) or `kind:
-    document`; the agent names the suffix and wires it (`commands/loadtest-script.md` §A new variant). `F2` — a call
+    document` (only when the call's root fields are no variant's: a field the page added to a variant's document keeps
+    the call on that variant, and the diff reports it against that variant's file); the agent names the suffix and wires it (`commands/loadtest-script.md` §A new variant). `F2` — a call
     two forms take — is reported, never fixed by changing a form;
   - **suffix**: a mutation's is a verb and what the call sets (`Init`, `Update<What>`, `Update<A>And<B>`; three or more
     — the user's step); a query's is a noun for what it returns (`Info`, `Tree`, `Children`, `Keyword`, `Category`,

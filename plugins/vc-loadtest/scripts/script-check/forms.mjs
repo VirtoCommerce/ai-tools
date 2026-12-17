@@ -27,7 +27,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tsClasses } from "../lib/branch-rules.mjs";
 import { balancedFrom } from "./script-files.mjs";
-import { structureOf } from "./diff.mjs";
+import { parse } from "graphql";
+import { normalizeDocument, structureOf } from "./diff.mjs";
 
 /**
  * The value of a plain literal — an object, an array, a string, a number, true/false/null — written in TypeScript.
@@ -123,7 +124,35 @@ export function readForms(loadTestsDir) {
     }
   }
   for (const op of Object.keys(byOp)) if (!byOp[op].some((v) => v.sub)) delete byOp[op];
+  for (const variants of Object.values(byOp)) errors.push(...formOverlaps(variants));
   return { byOp, errors };
+}
+
+/** Does a filled path `f` contradict an empty path `e` — the same path, or one inside it (`command.payment.x` in an empty
+ * `command.payment`)? Pure. */
+const contradicts = (f, e) => f === e || [".", "[]", ":"].some((sep) => f.startsWith(`${e}${sep}`));
+
+/** Can no request satisfy both forms? One needs a path filled that the other needs empty. Pure. */
+export const formsExclude = (a, b) => a.filled.some((f) => b.empty.some((e) => contradicts(f, e))) || b.filled.some((f) => a.empty.some((e) => contradicts(f, e)));
+
+/**
+ * The declaration errors of one operation's variants that share a document: a variant with no form there takes every
+ * request (it reads as an overlap with each sibling), and two forms one request can satisfy together are one form too
+ * loose — Rule 5 says a request is exactly one variant. Checked from the declarations alone, before any HAR. Pure.
+ */
+export function formOverlaps(variants) {
+  const out = [];
+  for (let i = 0; i < variants.length; i++) {
+    for (let j = i + 1; j < variants.length; j++) {
+      const a = variants[i];
+      const b = variants[j];
+      if (a.document == null || b.document == null || structureOf(a.document) !== structureOf(b.document)) continue;
+      const bare = [a, b].find((v) => !v.form);
+      if (bare) out.push(`${bare.name} shares its document with ${bare === a ? b.name : a.name} and declares no form — give it one (Rule 5)`);
+      else if (!formsExclude(a.form, b.form)) out.push(`the forms of ${a.name} and ${b.name} overlap: one request can satisfy both — add a path one needs filled and the other needs empty (Rule 5)`);
+    }
+  }
+  return out;
 }
 
 const isEmpty = (v) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0) || (typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
@@ -143,7 +172,7 @@ export function filterTerms(text) {
   let cur = "";
   for (const c of t) {
     if (quote) { cur += c; if (c === quote) quote = null; continue; }
-    if (c === '"' || c === "'") { quote = c; cur += c; continue; }
+    if ((c === '"' || c === "'") && (cur === "" || cur.endsWith(":"))) { quote = c; cur += c; continue; } // O'Neil is a value, not a quote
     if ("([{".includes(c)) depth++;
     else if (")]}".includes(c)) depth = Math.max(0, depth - 1);
     if (/\s/.test(c) && depth === 0) { if (cur) tokens.push(cur); cur = ""; continue; }
@@ -194,17 +223,59 @@ const norm = (text) => {
   return normCache.get(text);
 };
 
+/** The field paths a document selects (names only, aliases by response key, fragments inlined by name). Pure. */
+function fieldPaths(text) {
+  const out = new Set();
+  let ast;
+  try { ast = parse(String(text || "")); } catch { return out; }
+  const walk = (sel, path) => {
+    for (const f of (sel && sel.selections) || []) {
+      if (f.kind !== "Field") { if (f.selectionSet) walk(f.selectionSet, path); continue; }
+      const p = `${path}${path ? "." : ""}${(f.alias || f.name).value}`;
+      out.add(p);
+      walk(f.selectionSet, p);
+    }
+  };
+  for (const d of ast.definitions) if (d.selectionSet) walk(d.selectionSet, d.kind === "FragmentDefinition" ? `...${d.name.value}` : "");
+  return out;
+}
+
 /**
- * The variants a request matches: names, in declaration order. `variants` = readForms().byOp[operationName]. When the
- * variants have different documents, only those with the request document's structure count (a structure no variant
- * has matches none); when they share one, the document is not compared (a changed selection is the diff's finding).
- * `filled` = filledPaths(variables). Pure.
+ * The variants a request's document can belong to. Variants that share one document: all of them (a changed selection
+ * is the diff's finding). Variants with different documents: those with the request document's structure; when none
+ * has it, those whose document is of the same type and selects the same root fields — the storefront changed a field
+ * of that variant's document, which the diff reports against its file — and an empty list only when the root fields
+ * are none of theirs (a document variant of its own, F1). Pure.
+ */
+function documentCandidates(variants, query) {
+  const docs = new Set(variants.map((v) => norm(v.document)));
+  if (docs.size <= 1) return { list: variants, exact: true };
+  const q = norm(query);
+  const exact = variants.filter((v) => norm(v.document) === q);
+  if (exact.length) return { list: exact, exact: true };
+  const w = normalizeDocument(query || "");
+  if (!w.ok) return { list: [], exact: false };
+  const list = variants.filter((v) => {
+    const d = normalizeDocument(v.document || "");
+    return d.ok && d.type === w.type && d.rootFields.join() === w.rootFields.join();
+  });
+  return { list, exact: false };
+}
+
+/**
+ * The variants a request matches: names, in declaration order. `variants` = readForms().byOp[operationName]; the
+ * document side is documentCandidates(), the input side the declared form. When the document is no variant's exactly
+ * and several same-rooted variants take the input, the one whose fields are closest to the request's is it (fewest
+ * fields selected by one and not the other); a tie stays several (F2). `filled` = filledPaths(variables). Pure.
  */
 export function matchVariants(variants, { query, filled }) {
-  const docs = new Set(variants.map((v) => norm(v.document)));
-  const q = norm(query);
-  const byDoc = docs.size > 1 ? variants.filter((v) => norm(v.document) === q) : variants;
-  return byDoc.filter((v) => satisfies(v.form, filled || [])).map((v) => v.name);
+  const { list, exact } = documentCandidates(variants, query);
+  const hits = list.filter((v) => satisfies(v.form, filled || []));
+  if (exact || hits.length < 2) return hits.map((v) => v.name);
+  const want = fieldPaths(query);
+  const dist = (v) => { const have = fieldPaths(v.document); let n = 0; for (const p of want) if (!have.has(p)) n++; for (const p of have) if (!want.has(p)) n++; return n; };
+  const best = Math.min(...hits.map(dist));
+  return hits.filter((v) => dist(v) === best).map((v) => v.name);
 }
 
 /** The type of a document's first operation: "query", "mutation", "subscription" (or null). Pure. */
@@ -219,17 +290,16 @@ const pascalOf = (p) => { const n = String(p).replace(/\[\]/g, "").split(/[.:]/)
  */
 export function proposeVariant(operationName, variants, { query, filled }) {
   const has = new Set(filled || []);
-  const q = norm(query);
   const docs = new Set(variants.map((v) => norm(v.document)));
   const type = documentType(query);
   const suffixRule = type === "mutation"
     ? "a verb and what the call sets, in the storefront's terms: Init, Update<What>, Update<A>And<B> (three or more: the user's step)"
     : "a noun for what the call returns, in the storefront's terms: Info, Tree, Children, Keyword, Category";
-  const sameDoc = variants.filter((v) => norm(v.document) === q);
+  const { list: sameDoc } = documentCandidates(variants, query);
   if (docs.size > 1 && !sameDoc.length) {
     return { operationName, kind: "document", type, documentFile: `graphql/${operationName}_<Suffix>.graphql`, form: null, separates: variants.map((v) => ({ from: v.name, by: "its document" })), suffixRule, nameFrom: [] };
   }
-  const rivals = docs.size > 1 ? sameDoc : variants;
+  const rivals = sameDoc;
   const form = { filled: [], empty: [] };
   const separates = [];
   for (const v of rivals) {

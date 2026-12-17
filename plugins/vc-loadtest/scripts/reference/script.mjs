@@ -9,7 +9,7 @@ import { renderReport } from "../script-check/report-html.mjs";
 import { scriptCalls } from "../script-check/script-files.mjs";
 import { judgeSmoke, journeyOutcomes, runSmoke, tokensRefused } from "../script-check/smoke.mjs";
 import { judgeGroup, runDryRun } from "../script-check/dry-run.mjs";
-import { checkRequests, filledPaths, filterTerms, matchVariants, proposeVariant, readForms } from "../script-check/forms.mjs";
+import { checkRequests, filledPaths, filterTerms, formOverlaps, matchVariants, proposeVariant, readForms } from "../script-check/forms.mjs";
 import { diffGroup, shapeDiff } from "../script-check/diff.mjs";
 import { prBody } from "../script-check/pr.mjs";
 import { detectWalk, findingLimits, triage } from "../script-check/triage.mjs";
@@ -122,7 +122,7 @@ export async function cases() {
   })()));
   // The variant forms (harness Rule 5, D-078): declared in the operation classes, matched on both sides.
   const forms = readForms(join(FX, "forms", "load-tests"));
-  out.push(row("s29", "forms: only operations with a variant are read; an input form from its literal, a document variant from its file", { ops: ["Cat", "Search"], family: { filled: ["sort", "filter.ids[]"], empty: ["query"] }, tree: null, docs: true, errors: [] }, { ops: Object.keys(forms.byOp).sort(), family: forms.byOp.Search.find((v) => v.name === "Search_Family").form, tree: forms.byOp.Cat.find((v) => v.name === "Cat_Tree").form, docs: Object.values(forms.byOp).flat().every((v) => typeof v.document === "string"), errors: forms.errors }));
+  out.push(row("s29", "forms: only operations with a variant are read; an input form from its literal, a document variant from its file; two forms one request can satisfy are a declaration error", { ops: ["Cat", "Search"], family: { filled: ["sort", "filter.ids[]"], empty: ["query"] }, tree: null, docs: true, errors: ["the forms of Search_Block and Search_Family overlap: one request can satisfy both — add a path one needs filled and the other needs empty (Rule 5)"] }, { ops: Object.keys(forms.byOp).sort(), family: forms.byOp.Search.find((v) => v.name === "Search_Family").form, tree: forms.byOp.Cat.find((v) => v.name === "Cat_Tree").form, docs: Object.values(forms.byOp).flat().every((v) => typeof v.document === "string"), errors: forms.errors }));
   const searchDoc = read("forms/load-tests/graphql/Search.graphql");
   const req = (variables, extra = {}) => ({ group: "G", walk: 1, step: "home", operationName: "Search", query: searchDoc, filled: filledPaths(variables), id: "G.walk1#1", ...extra });
   const harForms = checkRequests(forms.byOp, [
@@ -158,6 +158,21 @@ export async function cases() {
     return { form: pr.form, kind: pr.kind, type: pr.type, excludesAll: matchVariants([...forms.byOp.Search, { name: "Search_New", document: forms.byOp.Search[0].document, form: pr.form }], call).join() === "Search_New" };
   })()));
   out.push(row("s37", "a filter expression's term names are its shape (filter:<term>), a phrase or an address line has none", { filter: ["category.subtree", "price.USD", "productfamilyid"], phrase: [], address: [], paths: ["filter", "filter:category.subtree", "filter:productfamilyid"] }, { filter: filterTerms("category.subtree:c1/c2 price.USD:(0 TO) productfamilyid:p7"), phrase: filterTerms("laser printer"), address: filterTerms("Suite: 4"), paths: filledPaths({ filter: "category.subtree:c1 productfamilyid:p7" }) }));
+  out.push(row("s38", "an operation with no variants: a new field with a literal argument is a mechanical document change, not an inlined value", { kinds: [["selection-set-changed", "mechanical"]] }, { kinds: diffGroup("G", [{ seq: 1, operationName: "GetMe", query: "query GetMe($id: String!) { me(id: $id) { id images(first: 5) { url } } }", variables: { id: "string" }, filled: ["id"], headers: {} }], [{ op: "GetMe", operationName: "GetMe", step: "home", variables: { id: "string" }, headers: {} }], { GetMe: "query GetMe($id: String!) { me(id: $id) { id } }" }, forms.byOp).map((d) => [d.kind, d.fixability]) }));
+  out.push(row("s39", "document variants: a field the page added to one variant's document keeps the call on that variant (a document change against its file); a document with other root fields is a variant of its own", { info: ["Cat_Info"], kinds: [["selection-set-changed", "mechanical", "Cat.graphql"]], other: [], proposal: "document" }, (() => {
+    const q = "query Cat($id: String!) { category(id: $id) { id name slug } }";
+    const info = matchVariants(forms.byOp.Cat, { query: q, filled: ["id"] });
+    const d = diffGroup("G", [{ seq: 1, operationName: "Cat", query: q, variables: { id: "string" }, filled: ["id"], headers: {}, variant: info[0] }], [scriptCall("Cat_Info", { id: "string" }, "Cat")], {}, forms.byOp);
+    const otherQ = "query Cat { breadcrumbs { id } }";
+    return { info, kinds: d.map((x) => [x.kind, x.fixability, x.fix && x.fix.file]), other: matchVariants(forms.byOp.Cat, { query: otherQ, filled: [] }), proposal: proposeVariant("Cat", forms.byOp.Cat, { query: otherQ, filled: [] }).kind };
+  })()));
+  out.push(row("s40", "a quote inside a filter value (O'Neil) is part of the value, not the start of a quoted token", { terms: ["brand", "category.subtree"], quoted: ["brand", "category.subtree"] }, { terms: filterTerms("brand:O'Neil category.subtree:c1"), quoted: filterTerms('brand:"Acme Inc" category.subtree:c1') }));
+  out.push(row("s41", "forms checked from the declarations: a variant with no form beside a sibling on its document is an error; a filled path inside a path the sibling needs empty excludes it", { bare: true, nested: [] }, (() => {
+    const doc = "query S($q: String) { s(q: $q) { id } }";
+    const bare = formOverlaps([{ name: "S", document: doc, form: null }, { name: "S_X", document: doc, form: { filled: ["q"], empty: [] } }]);
+    const nested = formOverlaps([{ name: "P_Init", document: doc, form: { filled: [], empty: ["command.payment"] } }, { name: "P_Update", document: doc, form: { filled: ["command.payment.code"], empty: [] } }]);
+    return { bare: bare.length === 1 && /^S shares its document with S_X and declares no form/.test(bare[0]), nested };
+  })()));
   // The colour page and the PR description: the critical changes first, nothing from outside.
   const classes = { changes: [{ zone: "model", path: "model.json#modelVersion", kind: "changed", class: "critical", critical: "comparability", detail: "modelVersion 447ef39c → bde47e47: new history line" }, { zone: "thresholds", path: "model.json#thresholds.sprint-closed.operations.InitializeApplication", kind: "changed", class: "critical", critical: "thresholds", detail: "GetStore → InitializeApplication" }, { zone: "pauses", path: "model.json#methodology.think.cartReview", kind: "added", class: "critical", critical: "load", detail: "cartReview" }, { zone: "script", path: "operations/store.ts", kind: "changed", class: "script", critical: null, detail: "changed" }], versions: { before: { modelVersion: "447ef39c", profiles: {} }, after: { modelVersion: "bde47e47", profiles: {} }, newHistoryLine: true }, thresholds: [{ profile: "sprint-closed", op: "InitializeApplication", from: "GetStore", before: { p95Ms: 289 }, after: { p95Ms: 289 }, action: "renamed — carried over, re-derive" }], delays: [{ name: "cartReview", min: 3, max: 6, status: "new", note: "", estimate: true }], newOps: ["GetPageContext"], steps: {} };
   const page = renderReport({ decisions: { sprint: "26-25", branch: "loadtest/sprint-26-25", outcome: "following", entries: [], smokes: { attempts: [] } }, classes, diff: "diff --git a/K6_Platform/load-tests/model.json b/K6_Platform/load-tests/model.json\n+      \"cartReview\": [3, 6],\n" });

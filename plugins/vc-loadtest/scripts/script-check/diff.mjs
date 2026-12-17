@@ -167,23 +167,29 @@ export function literalArguments(text) {
   return out.sort();
 }
 
-/** The script's variables bound to arguments that the walk's document fills with a literal instead. Pure. */
-export function inlinedVariables(scriptText, walkText) {
+/**
+ * The arguments the walk's document fills with a literal where the script's binds a variable: [{ path, variable }]
+ * ("category(id)", "categoryId"). A literal argument the script does not have at all is a new argument, not this. Pure.
+ */
+export function inlinedArguments(scriptText, walkText) {
   const lit = new Set(literalArguments(walkText));
   let ast;
   try { ast = parse(String(scriptText)); } catch { return []; }
-  const out = new Set();
+  const out = new Map();
   const walkSel = (sel, path) => {
     for (const f of (sel && sel.selections) || []) {
       if (f.kind !== "Field") { if (f.selectionSet) walkSel(f.selectionSet, path); continue; }
       const p = `${path}${path ? "." : ""}${(f.alias || f.name).value}`;
-      for (const a of f.arguments || []) if (a.value.kind === "Variable" && lit.has(`${p}(${a.name.value})`)) out.add(a.value.name.value);
+      for (const a of f.arguments || []) if (a.value.kind === "Variable" && lit.has(`${p}(${a.name.value})`)) out.set(`${p}(${a.name.value})`, a.value.name.value);
       walkSel(f.selectionSet, p);
     }
   };
   for (const d of ast.definitions) if (d.selectionSet) walkSel(d.selectionSet, d.kind === "FragmentDefinition" ? `...${d.name.value}` : "");
-  return [...out].sort();
+  return [...out].map(([path, variable]) => ({ path, variable })).sort((x, y) => x.path.localeCompare(y.path));
 }
+
+/** The script's variables bound to arguments that the walk's document fills with a literal instead. Pure. */
+export const inlinedVariables = (scriptText, walkText) => [...new Set(inlinedArguments(scriptText, walkText).map((x) => x.variable))].sort();
 
 /** The walk calls and the script calls keyed by operationName, or by variant for an operation that has variants. */
 function keyed(walkCalls, scriptCalls, variants) {
@@ -271,10 +277,18 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}, varian
     } else {
       const w = [...walkDocs.values()][0];
       // Values the page inlines where the script passes a variable: the page's text would hard-code them (wiring).
-      const inlined = w.ok && scriptDoc.ok ? literalArguments(w.text).filter((a) => !literalArguments(scriptDoc.text).includes(a)) : [];
+      const inl = w.ok && scriptDoc.ok ? inlinedArguments(scriptDoc.text, w.text) : [];
+      const inlined = inl.map((x) => x.path);
+      // The same document but for the inlined values: the structure is equal AND the variable definitions are the
+      // script's less the inlined ones (a variable renamed or retyped alongside is still a change).
+      const keptDefs = () => {
+        const names = new Set(inl.map((x) => x.variable));
+        const defs = (d) => (d.varDefs ? d.varDefs.split(", ") : []);
+        return defs(scriptDoc).filter((x) => !names.has(x.replace(/^\$(\w+).*$/, "$1"))).join(", ") === w.varDefs;
+      };
       if (!w.ok) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.WIRING, message: `the page's ${name} document does not parse (${w.error})` });
       else if (!scriptDoc.ok) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.MECHANICAL, message: `the script's graphql/${file} ${docOf(name) == null ? "is missing" : `does not parse (${scriptDoc.error})`}; the page's document replaces it`, fix: { type: "document", operationName: name, file, text: w.text } });
-      else if (w.text !== scriptDoc.text && inlined.length && structureEqual(w.text, scriptDoc.text)) {
+      else if (w.text !== scriptDoc.text && inlined.length && structureEqual(w.text, scriptDoc.text) && keptDefs()) {
         // Only the inlined values differ: the same document (Rule 5 — values never make a difference).
       } else if (w.text !== scriptDoc.text && inlined.length) {
         push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.WIRING, inlined, message: `${name}: the page's document differs from graphql/${file} and inlines ${inlined.join(", ")}, which the script sends as variables — apply the change by hand, keeping the variables` });
