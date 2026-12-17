@@ -141,6 +141,10 @@ Build it fresh each time from the repository, never from memory:
      never appear here: they are additive only (SKILL.md phase 3). Write `None` only after checking the diff against
      all three kinds.
    - **Checklist:** tick honestly; an item that does not hold stays unticked and the Description says why.
+   - **Decisions,** as `>` notes above `## References` (the guide's place for rationale), one line each, only what
+     a reviewer would otherwise ask: the precedent the change follows ("done the way <component or module> does it",
+     linked), why the kit was or was not changed, a technical choice between two real options and why this one, and
+     what was deliberately left as it is. From the task notes; none of them for a one-line change.
    - **Jira-link:** the ticket's full browse URL, in the form the template's hint shows.
    - **Artifact URL:** the line after it stays empty; CI fills it. Never write `Artifact URL:` anywhere else in the
      body: CI rewrites the line after its first occurrence.
@@ -179,7 +183,8 @@ gh api "repos/VirtoCommerce/vc-platform/contents/docs/prompts/pr-description-gui
 Read the module's own template too, if it has one (`<worktree>/.github/pull_request_template.md`, in any letter
 case, or a file under `.github/PULL_REQUEST_TEMPLATE/`). Follow both exactly: every section answered, `None` where
 it does not apply, the full Jira link, and the breaking changes for downstream projects checked and stated as the
-guide asks. The rules of step 2 above (headings kept, no planning words, nothing private) hold here too. If the guide
+guide asks. The rules of step 2 above (headings kept, no planning words, nothing private) and its **Decisions**
+(step 3, where the guide puts rationale) hold here too. If the guide
 cannot be read, stop and tell the operator plainly that the description rules could not be loaded and you will try
 again; never improvise a body. A paired storefront PR is named in the description (backend.md, "Paired pull
 requests").

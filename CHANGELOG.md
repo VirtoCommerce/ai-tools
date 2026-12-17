@@ -8,6 +8,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Decisions in the PR description — `vc-buddy` `0.1.55` — 2026-12-17
+
+- **The PR description names the decisions** a reviewer would ask about: the precedent the change follows, why the kit was or was not changed, a choice between two real options, what was deliberately left as it is.
+
 ## The plugin is now vc-buddy — `vc-buddy` `0.1.54` — 2026-12-17
 
 - **New name:** the operator plugin is `vc-buddy`, a developer buddy for designers and PMs: `/vc-buddy:task`, `/vc-buddy:setup`, `/vc-buddy:factory`, `plugin install vc-buddy@ai-tools`. Its saved state moves with the name, so environments the operator used are asked again once.
