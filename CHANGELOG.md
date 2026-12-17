@@ -8,7 +8,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## Deployments the agent works out itself — `vc-operator` `0.1.26` — 2026-12-16
+## The plugin is now vc-dev-buddy — `vc-dev-buddy` `0.1.53` — 2026-12-17
+
+- **New name:** the operator plugin is `vc-dev-buddy`, a developer buddy for designers and PMs: `/vc-dev-buddy:task`, `/vc-dev-buddy:setup`, `/vc-dev-buddy:factory`, `plugin install vc-dev-buddy@ai-tools`. Its saved state moves with the name, so environments the operator used are asked again once.
+
+## Deployments the agent works out itself — `vc-dev-buddy` `0.1.26` — 2026-12-16
 
 ### Changed
 - **`deploy.mjs plan` finds what to deploy:** the task's pull requests, the top of each stack (it carries the ones below), its module PRs; whether the builds are ready and already there. The agent offers a deployment when they are, and on a request asks nothing the plan answers but the environment.
@@ -50,119 +54,119 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **No task in the session, no guessing:** a request to deploy or for the status asks in plain words which task it is, and tasks and pull requests are named by what they are about, never as bare keys (0.1.27).
 - **The task status shows only what needs attention:** passed checks and resolved comments are left out; a ready deployment and a stale backend-packages.json become suggestions.
 
-## The task status in the chat — `vc-operator` `0.1.24` — 2026-12-16
+## The task status in the chat — `vc-dev-buddy` `0.1.24` — 2026-12-16
 
 ### Added
 - **Where a task stands, in a few chat lines:** whose move it is; each open pull request with a lamp, its status, checks and comments as numbers (open and total) and what it is stacked on; merged ones in one line; the test environments. Replaces the task page of 0.1.23, reverted.
 - **Parts named by what they change, with what each needs:** the FE part, the BE part (x-cart), tests; a plain-words line per part (a draft that looks ready, a build not meant to be merged, a review waiting for days); suggestions to act on, with a ready message asking the team for a review (0.1.25).
 
-## Buyer account step — `vc-operator` `0.1.20` — 2026-12-15
+## Buyer account step — `vc-dev-buddy` `0.1.20` — 2026-12-15
 
 ### Changed
 - **A back-office buyer is Approved:** the contact Approved; the account Approved, Validated, Is administrator only when needed (0.1.21, 0.1.22).
 - **A back-office buyer needs an account in the store:** the contact's Accounts widget → Add → the store → login, email, password; a contact alone cannot sign in.
 
-## New-environment setup as a full recipe — `vc-operator` `0.1.19` — 2026-12-15
+## New-environment setup as a full recipe — `vc-dev-buddy` `0.1.19` — 2026-12-15
 
 ### Changed
 - **`new-environment.md` is the whole setup as it was done,** with the address and the values for each step: the configuration lines, the MCP server, currencies, self-approval, the store's settings and methods, the main warehouse, the search index, price lists and their assignments, copying prices from another environment, and a buyer account.
 
-## Indexing blocked by a shared lock — `vc-operator` `0.1.18` — 2026-12-15
+## Indexing blocked by a shared lock — `vc-dev-buddy` `0.1.18` — 2026-12-15
 
 ### Changed
 - **Any environment, not only a new one:** a storefront without products whose indexing reports "already in progress" is the shared Redis lock; the fix is `DistributedLock__KeyPrefix` in the environment's configuration by pull request, not a restart.
 
-## New-environment setup in its own file — `vc-operator` `0.1.17` — 2026-12-15
+## New-environment setup in its own file — `vc-dev-buddy` `0.1.17` — 2026-12-15
 
 ### Changed
 - **The one-time setup of an empty environment moved to `new-environment.md`,** read only when the operator chooses to set one up, and each step says who does it: the agent through the admin MCP tools, a person in the back office, or a pull request into the environment's configuration.
 
-## Indexing, prices and buyers on a new environment — `vc-operator` `0.1.16` — 2026-12-15
+## Indexing, prices and buyers on a new environment — `vc-dev-buddy` `0.1.16` — 2026-12-15
 
 ### Changed
 - **The empty-environment setup covers products, prices and buyers:** a `DistributedLock__KeyPrefix` so indexing does not collide with another environment on the shared Redis, the search index and price screens by address, prices copied from another environment with `save_products`, buyers through the storefront's sign-up, and why `admin` on the storefront lands on 403.
 
-## First-time environment setup — `vc-operator` `0.1.15` — 2026-12-15
+## First-time environment setup — `vc-dev-buddy` `0.1.15` — 2026-12-15
 
 ### Changed
 - **The empty-environment setup lists what a person does and where:** currencies on the Commerce core module's card (with the values), self-approval through `MCP.Approval.AllowSelfApproval`, the store, its main warehouse and the readiness report through the admin tools, then the search index, price lists and user accounts left to a person; a `themeSnapshot` 400 is harmless.
 
-## Empty environments, as run — `vc-operator` `0.1.14` — 2026-12-15
+## Empty environments, as run — `vc-dev-buddy` `0.1.14` — 2026-12-15
 
 ### Changed
 - **Setting up an empty environment follows a real run:** restart Claude after adding the admin MCP server, before signing in; a dry run first, with an existing catalog and another environment's store as the template; currencies and the search index are back-office steps the operator is sent to; `invalid_target` is fixed by a PR into the environment's branch, never a direct commit.
 
-## Empty environments — `vc-operator` `0.1.13` — 2026-12-15
+## Empty environments — `vc-dev-buddy` `0.1.13` — 2026-12-15
 
 ### Added
-- **`vc-operator` checks that the chosen backend has a store** (`bin/store-check.mjs`, the storefront's own boot query) and, on the operator's yes, sets up an empty environment through the platform's admin MCP server: adds the server for that environment, the operator signs in, the store is created with the id and address from the environment's vc-deploy-dev branch.
+- **`vc-dev-buddy` checks that the chosen backend has a store** (`bin/store-check.mjs`, the storefront's own boot query) and, on the operator's yes, sets up an empty environment through the platform's admin MCP server: adds the server for that environment, the operator signs in, the store is created with the id and address from the environment's vc-deploy-dev branch.
 
-## Deploy: storefront and platform kept compatible — `vc-operator` `0.1.12` — 2026-12-15
+## Deploy: storefront and platform kept compatible — `vc-dev-buddy` `0.1.12` — 2026-12-15
 
 ### Changed
 - **The deployment checks the storefront build against its own `backend-packages.json`** (a PR's merged with dev, a release's at its tag), platform version included, and `--align` brings the environment's modules and platform up to that list in the same PR. The page link always goes in the message; putting the environment back is offered as optional.
 
-## Deploying to a test environment — `vc-operator` `0.1.11` — 2026-12-15
+## Deploying to a test environment — `vc-dev-buddy` `0.1.11` — 2026-12-15
 
 ### Added
-- **`vc-operator` puts a task's PR builds on a test environment** (`skills/task/deploy.md`, `bin/deploy.mjs`): any vc-deploy-dev environment branch, the storefront and modules in one `<KEY>-<env>-deployment` PR, opened after the operator's yes and merged by the operator on GitHub or by the team; it stops on a module version drop or a storefront that needs newer modules, checks the deploy runs and the storefront's served version, and offers to put the environment back at the end. The guard lets the deploy clone push only deployment branches.
+- **`vc-dev-buddy` puts a task's PR builds on a test environment** (`skills/task/deploy.md`, `bin/deploy.mjs`): any vc-deploy-dev environment branch, the storefront and modules in one `<KEY>-<env>-deployment` PR, opened after the operator's yes and merged by the operator on GitHub or by the team; it stops on a module version drop or a storefront that needs newer modules, checks the deploy runs and the storefront's served version, and offers to put the environment back at the end. The guard lets the deploy clone push only deployment branches.
 
-## review-pr-virto set up by the plugin — `vc-operator` `0.1.10` — 2026-12-15
-
-### Changed
-- **`vc-operator` sets up `review-pr-virto` itself** for backend tasks (`skills/setup/review-skill.mjs`): a sparse clone of just that folder of ai-tools in the plugin's data folder, pulled at every module task and linked into `~/.claude/skills`; no manual step on claude.ai.
-
-## Fewer repeated steps — `vc-operator` `0.1.9` — 2026-12-15
+## review-pr-virto set up by the plugin — `vc-dev-buddy` `0.1.10` — 2026-12-15
 
 ### Changed
-- **`vc-operator` install steps** name turning on the shared `review-pr-virto` skill.
-- **`vc-operator` drops repeats found in a flow audit:** the doctor runs once per entry, what is still open and the next part reach the operator once (in the PR summary), the In Review question stops once the ticket is there, Finishing alone asks to switch settings back, a blocker is one question, one time estimate per unattended stretch, no checks after a clean merge, a feature's description is its playback, later parts carry the `KB:` line, and the domain map is read only when behaviour changes.
+- **`vc-dev-buddy` sets up `review-pr-virto` itself** for backend tasks (`skills/setup/review-skill.mjs`): a sparse clone of just that folder of ai-tools in the plugin's data folder, pulled at every module task and linked into `~/.claude/skills`; no manual step on claude.ai.
 
-## Clearer talk with the operator — `vc-operator` `0.1.8` — 2026-12-15
-
-### Changed
-- **`vc-operator` tells the operator more of what they need, in the same flow:** what stays as it is in the playback, a picture with a visual question, the cost of every non-recommended option, a time estimate before long steps, what to try by hand at the show, where things stand on resume, action buttons after a blocker, and a short summary when the PR opens.
-
-## Every text translated — `vc-operator` `0.1.7` — 2026-12-15
+## Fewer repeated steps — `vc-dev-buddy` `0.1.9` — 2026-12-15
 
 ### Changed
-- **`vc-operator` translates every new or changed storefront text into every locale** in the same change, and its review flags English text left in a non-English locale; the operator's language now explicitly covers question buttons, the task list and progress lines.
+- **`vc-dev-buddy` install steps** name turning on the shared `review-pr-virto` skill.
+- **`vc-dev-buddy` drops repeats found in a flow audit:** the doctor runs once per entry, what is still open and the next part reach the operator once (in the PR summary), the In Review question stops once the ticket is there, Finishing alone asks to switch settings back, a blocker is one question, one time estimate per unattended stretch, no checks after a clean merge, a feature's description is its playback, later parts carry the `KB:` line, and the domain map is read only when behaviour changes.
 
-## Examples of the explanation bar — `vc-operator` `0.1.6` — 2026-12-15
-
-### Changed
-- **`vc-operator` `asking.md` shows what is worth explaining to the operator** (a shared component, a server-side gap, theme tokens, compatibility, an unrelated red check) and which terms are too basic to explain.
-
-## Everyday terms as is — `vc-operator` `0.1.5` — 2026-12-15
+## Clearer talk with the operator — `vc-dev-buddy` `0.1.8` — 2026-12-15
 
 ### Changed
-- **`vc-operator` no longer explains everyday terms** (pull request, branch, build); it explains briefly the concepts and details that matter for the operator's decision.
+- **`vc-dev-buddy` tells the operator more of what they need, in the same flow:** what stays as it is in the playback, a picture with a visual question, the cost of every non-recommended option, a time estimate before long steps, what to try by hand at the show, where things stand on resume, action buttons after a blocker, and a short summary when the PR opens.
 
-## Bounded map reads, basic terms for the operator — `vc-operator` `0.1.4` — 2026-12-15
+## Every text translated — `vc-dev-buddy` `0.1.7` — 2026-12-15
 
 ### Changed
-- **`vc-operator` map reads are capped by size, not lines** (a map table puts a paragraph on one line); `find <name> "<words>"` prints only the matching paragraphs and rows, `domains` lists each map with what it answers (from the knowledge roster, no API rate limit), and `ask` takes GraphQL type fields as coordinates.
-- **`vc-operator` talks to the operator with basic technical terms** (pull request, branch, build, component, preset), each explained in a few plain words the first time, instead of avoiding them; still no code, diffs or command output.
+- **`vc-dev-buddy` translates every new or changed storefront text into every locale** in the same change, and its review flags English text left in a non-English locale; the operator's language now explicitly covers question buttons, the task list and progress lines.
 
-## Domain maps in the operator flow — `vc-operator` `0.1.3` — 2026-12-15
+## Examples of the explanation bar — `vc-dev-buddy` `0.1.6` — 2026-12-15
+
+### Changed
+- **`vc-dev-buddy` `asking.md` shows what is worth explaining to the operator** (a shared component, a server-side gap, theme tokens, compatibility, an unrelated red check) and which terms are too basic to explain.
+
+## Everyday terms as is — `vc-dev-buddy` `0.1.5` — 2026-12-15
+
+### Changed
+- **`vc-dev-buddy` no longer explains everyday terms** (pull request, branch, build); it explains briefly the concepts and details that matter for the operator's decision.
+
+## Bounded map reads, basic terms for the operator — `vc-dev-buddy` `0.1.4` — 2026-12-15
+
+### Changed
+- **`vc-dev-buddy` map reads are capped by size, not lines** (a map table puts a paragraph on one line); `find <name> "<words>"` prints only the matching paragraphs and rows, `domains` lists each map with what it answers (from the knowledge roster, no API rate limit), and `ask` takes GraphQL type fields as coordinates.
+- **`vc-dev-buddy` talks to the operator with basic technical terms** (pull request, branch, build, component, preset), each explained in a few plain words the first time, instead of avoiding them; still no code, diffs or command output.
+
+## Domain maps in the operator flow — `vc-dev-buddy` `0.1.3` — 2026-12-15
 
 ### Added
-- **`vc-operator` reads the domain maps:** `bin/kb.mjs domains` / `domain <name> ["<heading>"]` read `.claude/knowledge/domain/` and `architecture/` from `ai-tools` a section at a time; the task flow reads the feature's map before the playback.
+- **`vc-dev-buddy` reads the domain maps:** `bin/kb.mjs domains` / `domain <name> ["<heading>"]` read `.claude/knowledge/domain/` and `architecture/` from `ai-tools` a section at a time; the task flow reads the feature's map before the playback.
 
-## Observed behaviour in the operator flow — `vc-operator` `0.1.2` — 2026-12-15
-
-### Added
-- **`vc-operator` reads `vc-knowledge`:** the task flow looks up how the pages and calls a task touches were seen to behave (`bin/kb.mjs`, read only, no token) before the playback and the plan, and hands what it relied on to the visual check and the reviewers; a PostToolUse hook reminds it while code changes and the task notes have no `KB:` line.
-
-## `vc-operator` in the marketplace, as a preview — catalog `0.16.0`, `vc-operator` `0.1.1` — 2026-12-14
+## Observed behaviour in the operator flow — `vc-dev-buddy` `0.1.2` — 2026-12-15
 
 ### Added
-- **`vc-operator` (preview):** `/vc-operator:task` carries a vc-frontend or backend module (`vc-module-*`) task from a Jira link or plain words to a pull request, `/vc-operator:setup` readies the operator's machine; independent of the other plugins, ships `defaultEnabled: false`.
+- **`vc-dev-buddy` reads `vc-knowledge`:** the task flow looks up how the pages and calls a task touches were seen to behave (`bin/kb.mjs`, read only, no token) before the playback and the plan, and hands what it relied on to the visual check and the reviewers; a PostToolUse hook reminds it while code changes and the task notes have no `KB:` line.
+
+## `vc-dev-buddy` in the marketplace, as a preview — catalog `0.16.0`, `vc-dev-buddy` `0.1.1` — 2026-12-14
+
+### Added
+- **`vc-dev-buddy` (preview):** `/vc-dev-buddy:task` carries a vc-frontend or backend module (`vc-module-*`) task from a Jira link or plain words to a pull request, `/vc-dev-buddy:setup` readies the operator's machine; independent of the other plugins, ships `defaultEnabled: false`.
 - **A guard hook** denies pushes to protected branches, merges, CI workflow edits, env-file reads and secrets in text, and auto-allows the flow's own commands; it and the state store carry committed suites that run on all three OS legs.
 
 ### Changed
-- **Committed-test exceptions** (`CLAUDE.md` §Essential Rules, `.claude/knowledge/execution/when-to-write-a-test.md`) now name `plugins/vc-operator/` — the guard and the state store — as a permission boundary, beside `review-pr-allow`.
-- **Catalog `0.16.0`:** the marketplace lists `vc-operator`.
+- **Committed-test exceptions** (`CLAUDE.md` §Essential Rules, `.claude/knowledge/execution/when-to-write-a-test.md`) now name `plugins/vc-dev-buddy/` — the guard and the state store — as a permission boundary, beside `review-pr-allow`.
+- **Catalog `0.16.0`:** the marketplace lists `vc-dev-buddy`.
 
 ## Screenshots keep their own width in a tracker comment — `vc-fix` `0.21.1` — 2026-12-09
 
