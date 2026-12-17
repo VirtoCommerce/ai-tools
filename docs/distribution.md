@@ -9,7 +9,7 @@ How the ai-tools tooling reaches Virto Commerce teams and customers, what ships,
 
 | What | Mechanism | Who uses it |
 |------|-----------|-------------|
-| **Marketplace plugins** — `vc-init`, `vc-secrets`, `vc-fix`, `vc-test` (preview), `vc-perf`, `vc-frontend`; the list is [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json) | Claude Code plugin manager: `/plugin marketplace add VirtoCommerce/ai-tools`, then `/plugin install <name>@ai-tools`. Each plugin is self-contained under `plugins/<name>/` and installs its own npm dependencies on session start. | Customers and the VC team, in any project folder |
+| **Marketplace plugins** — `vc-init`, `vc-secrets`, `vc-fix`, `vc-test` (preview), `vc-perf`, `vc-frontend`, `vc-start`; the list is [`.claude-plugin/marketplace.json`](../.claude-plugin/marketplace.json) | Claude Code plugin manager: `/plugin marketplace add VirtoCommerce/ai-tools`, then `/plugin install <name>@ai-tools`. Each plugin is self-contained under `plugins/<name>/` and installs its own npm dependencies on session start. | Customers and the VC team, in any project folder |
 | **The full `vc-qa` toolset** — ticket testing, regression, BA analysis, the reference suites, test-data framework | **Direct clone** of this repo. Its agents, skills, commands, hooks and knowledge are project-scoped under `.claude/` and load automatically in the checkout; `scripts/`, `ci/` and `config/` run via `npm run <script>`. Not listed in the marketplace and not packaged as a plugin. | The VC QA team |
 
 **Install order.** `vc-init` first: it holds `/project-init`, is the only writer of `project-profile.json`, and pulls

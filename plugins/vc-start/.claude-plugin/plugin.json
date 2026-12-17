@@ -1,0 +1,23 @@
+{
+  "name": "vc-start",
+  "description": "Run a Virto Commerce platform with your module inside a Claude Code cloud routine: a SessionStart hook prepares the VM (dockerd, the proxy CA for containers), and /vc-start:remote composes the routine prompt that installs start-local 2.0 with a binary module, the module from source, or the platform from source. Needs a cloud environment with .NET 10, PowerShell and vc-build that loads the plugin. Can make mistakes: open every run's transcript.",
+  "version": "0.1.0",
+  "displayName": "Virto Commerce Start",
+  "author": {
+    "name": "Virto Commerce",
+    "email": "support@virtocommerce.com"
+  },
+  "homepage": "https://github.com/VirtoCommerce/ai-tools",
+  "repository": "https://github.com/VirtoCommerce/ai-tools",
+  "license": "SEE LICENSE IN LICENSE",
+  "keywords": [
+    "cloud",
+    "routines",
+    "schedule",
+    "start-local",
+    "docker",
+    "platform",
+    "module",
+    "virtocommerce"
+  ]
+}

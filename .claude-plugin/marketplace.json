@@ -1,7 +1,7 @@
 {
   "name": "ai-tools",
   "description": "Virto Commerce internal QA tooling, published as a Claude Code marketplace for VC customers running the VC platform.",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "owner": {
     "name": "Virto Commerce",
     "email": "support@virtocommerce.com"
@@ -41,6 +41,11 @@
       "name": "vc-loadtest",
       "source": "./plugins/vc-loadtest",
       "description": "IN DEVELOPMENT — load testing for Virto Commerce, built stage by stage. Stage 1: /loadtest-init sets a project up from an empty folder (three answers; the harness cloned, the run workflow, default branch and stand read from it, the repository token and the stand's two passwords stored by the operator in vc-secrets, a browser lane bound to the pool password); /loadtest-script brings the k6 script in step with the live storefront on the sprint branch (two browser walks per group, the comparison with the script's files, the fixes, a short CI smoke, one before/after HTML page); /loadtest-run launches the run in CI and downloads run.json and summary.json; /loadtest does both once per sprint. Depends on vc-init and vc-secrets. Can make mistakes: check what it writes before relying on it."
+    },
+    {
+      "name": "vc-start",
+      "source": "./plugins/vc-start",
+      "description": "Run a Virto Commerce platform with your module inside a Claude Code cloud routine: a SessionStart hook prepares the VM (dockerd, the proxy CA for containers), and /vc-start:remote composes the routine prompt that installs start-local 2.0 with a binary module, the module from source, or the platform from source. Loaded by the cloud environment; independent of the others. Can make mistakes: open every run's transcript."
     }
   ]
 }

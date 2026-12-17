@@ -6,7 +6,7 @@
 >
 > | | **Marketplace plugins** | **Full `vc-qa` toolset** |
 > |---|---|---|
-> | What | `vc-fix` (bug lifecycle: filing, autofix, verification, monitoring, self-diagnostics), `vc-init` (onboarding, `/project-init`), `vc-secrets` (token store), `vc-test` (preview ticket-testing flow), `vc-perf`, `vc-frontend` — `.claude-plugin/marketplace.json` is the list. | The whole crew: ticket testing, regression, BA analysis, the reference suites, test-data + authoring framework. |
+> | What | `vc-fix` (bug lifecycle: filing, autofix, verification, monitoring, self-diagnostics), `vc-init` (onboarding, `/project-init`), `vc-secrets` (token store), `vc-test` (preview ticket-testing flow), `vc-perf`, `vc-frontend`, `vc-start` (a platform in a cloud routine) — `.claude-plugin/marketplace.json` is the list. | The whole crew: ticket testing, regression, BA analysis, the reference suites, test-data + authoring framework. |
 > | How you get it | `/plugin install <name>@ai-tools` from the marketplace. | **Clone this repo** — `.claude/` components auto-load in the checkout. **Not** marketplace-installable. |
 > | This guide | **Install & Verify** below. | §VC QA team quick start, then everything **after Verify**. |
 >
