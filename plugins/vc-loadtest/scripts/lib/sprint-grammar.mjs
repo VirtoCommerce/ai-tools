@@ -123,7 +123,9 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
       if (ts.isVariableStatement(s)) {
         const kind = s.declarationList.flags & ts.NodeFlags.Const ? "const" : s.declarationList.flags & ts.NodeFlags.Let ? "let" : "var";
         for (const d of s.declarationList.declarations) bindNames(d.name, kind === "const" && ts.isIdentifier(d.name) && isPlainLiteral(d.initializer) ? "literal" : kind, into);
-      } else if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s)) && s.name) bindNames(s.name, ts.isClassDeclaration(s) ? "class" : "function", into);
+      // A function without a body (an overload signature) declares nothing: esbuild removes it, so `function __ENV(): any;`
+      // would leave __ENV the global at run time. Only the implementation binds the name.
+      } else if (((ts.isFunctionDeclaration(s) && s.body) || ts.isClassDeclaration(s)) && s.name) bindNames(s.name, ts.isClassDeclaration(s) ? "class" : "function", into);
       else if (ts.isImportDeclaration(s) && s.importClause && !s.importClause.isTypeOnly) {
         const c = s.importClause;
         if (c.name) bindNames(c.name, "import", into);

@@ -221,6 +221,14 @@ export function cases() {
     GLOBAL_WRITES.filter((src) => /an assignment into the global/.test(R(src))).length,
     R("export const o = { n: 0 };\nexport function f(a: number[]) { o.n = Math.max(a[0], 1); return Object.keys(o); }"),
   ]));
+  // A function without a body is an overload signature: esbuild (k6's TypeScript) removes it, so it must declare no name —
+  // `function __ENV(): any;` would leave __ENV the job's environment at run time (measured on k6 1.3.0).
+  out.push(row("z47", "a function without a body (an overload signature, which esbuild removes) declares no name: __ENV, globalThis, Function stay globals and are refused; an overload with its implementation is not", [true, true, true, ""], [
+    /the name __ENV, which the file does not declare/.test(R("function __ENV(): any;\nexport const x = __ENV.LOADTEST_ACCOUNT_PASSWORD;")),
+    /the name globalThis, which the file does not declare/.test(R("export function globalThis(): any;\nexport const g = globalThis.Math;")),
+    /the name Function, which the file does not declare/.test(R("export function f() { function Function(): any; return Function('return 1')(); }")),
+    R("export function n(a: string): string;\nexport function n(a: number): string;\nexport function n(a: unknown): string { return String(a); }\nexport const s = n(1);"),
+  ]));
   out.push(row("z43", "a refusal names the file and the line; a removed file and a file that is not code are not judged", [true, [], []], [
     /^pages\/ProductPage\.ts:3: the name __ENV/.test(sprintCodeRefusals(PG, null, "export const a = 1;\n\nexport const e = __ENV.X;")[0] || ""),
     sprintCodeRefusals(PG, "export const e = __ENV.X;", null),

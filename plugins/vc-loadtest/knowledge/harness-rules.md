@@ -76,7 +76,8 @@ How each check is made:
     `!` `-` `+` `typeof` `void`, `++` / `--` and assignments (`=`, `+=`, `??=`, …). No regular-expression literal,
     `delete`, `await` / `yield`, `import()` / `import.meta`, comma operator or bitwise operator.
   - **Names**: every name must be declared in the file — an import (not `import type`), a class, a function, a
-    `const` / `let`, a parameter — in a scope that holds the use; spelled without `\u` escapes. The globals the zone may
+    `const` / `let`, a parameter — in a scope that holds the use; spelled without `\u` escapes. A function without a
+    body (an overload signature) declares nothing: k6's esbuild removes it, so its name would stay the global. The globals the zone may
     name: `undefined`, `NaN`, `Infinity`; `String(…)`, `Number(…)`, `Boolean(…)`; `Array.isArray`, `Object.keys`,
     `Object.values` (of a `const` object literal the file built, without `...spread` — never of a core object, whose
     values hold the account pools), `Math.min|max|floor|ceil|round|abs`; `throw new Error(…)`; `open('../graphql/<Name>.graphql')`
