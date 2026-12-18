@@ -143,6 +143,11 @@ How each check is made:
     document` (only when the call's root fields are no variant's: a field the page added to a variant's document keeps
     the call on that variant, and the diff reports it against that variant's file); the agent names the suffix and wires it (`commands/loadtest-script.md` §A new variant). `F2` — a call
     two forms take — is reported, never fixed by changing a form;
+  - **replaced variants are deleted** (D-081): when the storefront merged several calls into one and the new variant
+    does their work, a sibling no walk sent (`forms.unseen`) loses its page call, `requestMap` entries, class, index
+    entry, own graphql file and thresholds — git history keeps it; its `checks()` entries move to the new variant
+    (`checkOracle` accepts an entry of a deleted variant on another variant of the same operation, never one dropped
+    from a class that stays);
   - **suffix**: a mutation's is a verb and what the call sets (`Init`, `Update<What>`, `Update<A>And<B>`; three or more
     — the user's step); a query's is a noun for what it returns (`Info`, `Tree`, `Children`, `Keyword`, `Category`,
     `Variation`); in the storefront's terms, PascalCase, one or two words, unique within its operation; never a

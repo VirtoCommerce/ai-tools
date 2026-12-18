@@ -570,13 +570,21 @@ export function checkOracle(baseSources, headSources) {
   const all = (sources) => Object.entries(sources || {}).flatMap(([path, text]) => checkEntries(text).map((e) => ({ ...e, path })));
   // An entry is kept when the branch has the same entry under the same class OR the same operation: renaming one of
   // them (fix's mechanical rename turns super('Old') into super('New') and keeps the class) keeps the oracle;
-  // renaming both at once is not told apart from a removal.
+  // renaming both at once is not told apart from a removal — but for a deleted variant, below.
+  // A variant replaced by another (Rule 5, D-081: the storefront merged two calls into one, the old classes are
+  // deleted): its entry is kept when a variant of the same operationName carries it — only when the old class is
+  // gone entirely, so an entry dropped from a class that stays is still a removal.
   const head = all(headSources);
+  const headClasses = new Set(Object.values(headSources || {}).flatMap((t) => tsClasses(t).map((c) => c.name)));
+  const baseOf = (op) => (op && op.includes("_") ? op.slice(0, op.indexOf("_")) : null);
   const used = new Set();
   const lost = [];
   for (const b of all(baseSources)) {
+    const moved = (h) => !headClasses.has(b.className) && baseOf(b.operation) && baseOf(h.operation) === baseOf(b.operation);
     const k = head.findIndex((h, i) => !used.has(i) && h.entry === b.entry && (h.className === b.className || (b.operation && h.operation === b.operation)));
     if (k !== -1) { used.add(k); continue; }
+    // Several deleted variants may merge into one: their equal entries all land on the new variant's one entry.
+    if (head.some((h) => h.entry === b.entry && moved(h))) continue;
     const frag = `${b.operation || b.className}: ${b.entry}`;
     lost.push(`${b.path.split("/").pop()}: ${frag.length > 90 ? `${frag.slice(0, 90)}…` : frag}`);
   }

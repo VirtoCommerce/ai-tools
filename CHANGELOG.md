@@ -8,6 +8,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A new variant replaces the ones the storefront merged — `vc-loadtest` `0.5.2` — 2026-12-18
+
+### Changed
+
+- **Replaced variants are deleted** (D-081). When the storefront merges several calls of one operation into one
+  (`AddOrUpdateCartPayment_UpdateMethod` + `_UpdateAddress` → `_UpdateMethodAndAddress`), `/loadtest-script` wires the
+  new variant and deletes every sibling no walk sends any more and whose work the new one does: its page call,
+  `requestMap` entries, class, index entry, own graphql file and thresholds — the old ones live in git history, the
+  script stays current. Before, the procedure said nothing and a literal agent kept the old calls (three requests where
+  the storefront sends one). `commands/loadtest-script.md` §A new variant step 4, `knowledge/harness-rules.md`.
+- **`checkOracle` follows a deleted variant's checks to its replacement**: an entry of a variant whose class is gone
+  is kept when another variant of the same operation carries it (several may land on one entry); an entry dropped from
+  a class that stays is still refused. Reference z48.
+
+---
+
 ## The sprint-zone gate is an allowlist; a run executes exactly the checked commit — `vc-loadtest` `0.5.1` — 2026-12-18
 
 **Requires:** VirtoCommerce/vc-loadtests `main` with [vc-loadtests#232](https://github.com/VirtoCommerce/vc-loadtests/pull/232)

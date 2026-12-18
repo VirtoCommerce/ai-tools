@@ -108,6 +108,15 @@ export function cases() {
     checkOracle({ [OPS]: TYPED }, { [OPS]: TYPED.replace("class GetP ", "class GetProductP ") }),
     typeof checkOracle({ [OPS]: TYPED }, { [OPS]: renameSuper(TYPED, "GetP", "GetProductP").replace("class GetP ", "class Other ") }) === "string",
   ]));
+  // D-081: the storefront merged two calls into one — the replaced variants are deleted and the new one carries their checks.
+  const PAIR = "export class PayMethod extends GraphQLOperation<void> {\n  constructor() { super('Pay', 'UpdateMethod'); }\n  checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\nexport class PayAddress extends GraphQLOperation<void> {\n  constructor() { super('Pay', 'UpdateAddress'); }\n  checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\n";
+  const MERGED = "export class PayBoth extends GraphQLOperation<void> {\n  constructor() { super('Pay', 'UpdateMethodAndAddress'); }\n  checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\n";
+  out.push(row("z48", "replaced variants deleted, their checks on the new variant of the same operation: kept; a check dropped from a class that stays, or moved to another operation, or the new variant without it: refused", [null, true, true, true], [
+    checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED }),
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: PAIR.replace("checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\nexport class PayAddress", "variables() { return {}; }\n}\nexport class PayAddress") + MERGED }) === "string",
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED.replace("super('Pay',", "super('Other',") }) === "string",
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED.replace("'has total': (d: any) => !!d?.total", "") }) === "string",
+  ]));
   // fix removes a variable the page no longer sends without leaving `{ , }` (a sole key with a trailing comma).
   const ONE = "export class GetMe extends GraphQLOperation<void> {\n  constructor() { super('GetMe'); }\n  variables() {\n    return {\n      storeId: 'x',\n    };\n  }\n}\n";
   out.push(row("z36", "removeVarKey: a sole key with a trailing comma leaves an empty object; the last of two keeps the other", [true, true], [
