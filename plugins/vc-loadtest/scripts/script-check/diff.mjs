@@ -215,7 +215,9 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}, varian
   const push = (d) => diffs.push({ group, ...d });
   const { walk, script, unkeyed } = keyed(walkCalls, scriptCalls, variants);
   const variantOf = new Map(Object.values(variants).flat().map((v) => [v.name, v]));
-  const baseOf = (k) => (variantOf.get(k) ? k.slice(0, k.indexOf("_")) : k);
+  // A variant's operation is the key it is declared under (its super() name), never its name cut at the first _.
+  const opOfVariant = new Map(Object.entries(variants).flatMap(([op, vs]) => vs.map((v) => [v.name, op])));
+  const baseOf = (k) => opOfVariant.get(k) ?? k;
   /** The document a key is compared with: a variant's own graphql file, else graphql/<operationName>.graphql. */
   const docOf = (k) => (variantOf.get(k) ? variantOf.get(k).document : scriptDocs[k]);
   const docFile = (k) => (variantOf.get(k) ? String(variantOf.get(k).documentFile).split(/[\\/]/).pop() : `${k}.graphql`);

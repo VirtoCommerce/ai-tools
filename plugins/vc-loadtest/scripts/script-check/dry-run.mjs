@@ -127,10 +127,6 @@ export function judgeGroup(raw, def = {}, byOp = {}) {
 }
 
 /**
- * Run every group once. `hars` are parsed HAR objects; `groups` defaults to every group of model.json with a share.
- * @returns {{ pass: boolean, profile: string, groups: object[], operationsInHar: number }}
- */
-/**
  * Step-map entries no code may send (0.5.3, the drill's M5): an operation a step lists that the walks no longer send
  * there (a `removed` entry of the journal) and the script did not send there either in this dry-run (`steps.unsent`).
  * Neither side proves the page has no such call — it may depend on data the walk picked (a configurable product) —
@@ -150,7 +146,8 @@ export function stepMapOnly(groups, entries) {
 
 /**
  * The journal's `removed` entries the dry-run names (stepMapOnly) get the reason the agent acts on — never over a
- * reason someone else wrote (the agent's «kept: depends on data»): only over fix's own or an earlier dry-run's.
+ * reason someone else wrote (the agent's «kept: depends on data»): only over fix's own or an earlier dry-run's. An earlier
+ * dry-run's reason for an entry it no longer names is replaced by one that says so.
  * Mutates `entries`. Pure but for that.
  */
 export function journalStepMapOnly(entries, only) {
@@ -158,10 +155,17 @@ export function journalStepMapOnly(entries, only) {
     const hit = (only || []).filter((x) => x.group === e.group && x.op === e.op && e.kind === "removed");
     const own = !e.change || !e.change.reason || /^(the walks no longer send|listed in the step map only)/.test(e.change.reason);
     if (hit.length && e.applied !== true && own) e.change = { reason: `listed in the step map only (${hit.map((x) => x.step).join(", ")}): neither the walks nor the script send it there — remove the entry if the page has no call there, or keep it if the call depends on data the walk picked, and say so` };
+    // An earlier dry-run's reason the agent has since acted on (the entry is no longer listed without a call) is not left
+    // telling them to remove it.
+    else if (!hit.length && e.kind === "removed" && e.applied !== true && /^listed in the step map only/.test(e.change?.reason || "")) e.change = { reason: `the walks no longer send ${e.op} here, and the dry-run no longer finds it listed in the step map without a call — removed or wired by hand` };
   }
   return entries;
 }
 
+/**
+ * Run every group once. `hars` are parsed HAR objects; `groups` defaults to every group of model.json with a share.
+ * @returns {{ pass: boolean, profile: string, groups: object[], operationsInHar: number }}
+ */
 export function runDryRun({ loadTests, hars, groups = null, profile = "smoke", max = MAX_REQUESTS, timeoutMs = GROUP_TIMEOUT_MS, seed = 20261216 }) {
   const model = JSON.parse(readFileSync(join(loadTests, "model.json"), "utf8"));
   const names = groups || Object.entries(model.groups || {}).filter(([, g]) => g.share > 0).map(([n]) => n);

@@ -84,11 +84,13 @@ export function preflight({ profile, on, script, base, sprintHead, busyRuns, mod
  * run.json as later stages may judge it. An unknown schemaVersion is refused outright; missing engine fields are
  * caveats a report shows. Pure.
  */
-export function checkRunJson(run) {
+export function checkRunJson(run, entry = null) {
   if (!run || run.kind !== "vc-loadtest-run") return { ok: false, refused: "not a vc-loadtest run.json" };
   if (run.schemaVersion !== RUN_SCHEMA) return { ok: false, refused: `run.json schemaVersion ${run.schemaVersion} is not one this plugin knows (${RUN_SCHEMA}) — update vc-loadtest` };
   // A debug run must never land in the shared statistics (harness-rules.md §Debug mode).
   if (run.debug === true && run.esIndex && !String(run.esIndex).startsWith("debug__")) return { ok: false, refused: `a debug run wrote to ${run.esIndex}, not to a debug__ index — its results are in the shared statistics; tell the harness's owner` };
+  // The launch record and the index the run wrote to must agree: either way round, the run is not what it was started as.
+  if (typeof entry?.debug === "boolean" && typeof run.esIndex === "string" && run.esIndex && entry.debug !== run.esIndex.startsWith("debug__")) return { ok: false, refused: `the run was launched ${entry.debug ? "in debug mode" : "as an official run"} but wrote to ${run.esIndex} — tell the harness's owner` };
   const missing = [];
   if (!run.k6?.version) missing.push("k6.version");
   if (!run.k6?.imageSha256) missing.push("k6.imageSha256");
@@ -98,13 +100,14 @@ export function checkRunJson(run) {
 }
 
 /**
- * Whether a run went to the debug index: run.json says so (the harness's `debug`), else what the launch recorded,
- * else its index name; a smoke is a debug run. Pure.
+ * Whether a run went to the debug index: run.json says so (the harness's `debug`), else its index name, else what the
+ * launch recorded; a smoke is a debug run. Pure.
  */
 export function isDebugRun(run, entry) {
   if (typeof run?.debug === "boolean") return run.debug;
-  if (typeof entry?.debug === "boolean") return entry.debug;
+  // The index the run actually wrote to before what the launch recorded (checkRunJson refuses a disagreement).
   if (typeof run?.esIndex === "string" && run.esIndex) return run.esIndex.startsWith("debug__");
+  if (typeof entry?.debug === "boolean") return entry.debug;
   return run?.profile === "smoke";
 }
 
@@ -279,11 +282,11 @@ export async function registerRun(runId, entry, root = outputRoot(), { sleep } =
   let run = readJson(join(dir, "run.json"));
   if (!run) {
     // The job died before it could write run.json (a runner failure): an aborted run with what is known.
-    run = { schemaVersion: RUN_SCHEMA, kind: "vc-loadtest-run", runId, status: "aborted", profile: entry.profile, github: { runId: String(entry.githubRunId), sha: entry.sha }, k6: {}, note: `no artifact (${dl.error || "download failed"})` };
+    run = { schemaVersion: RUN_SCHEMA, kind: "vc-loadtest-run", runId, status: "aborted", profile: entry.profile, github: { runId: String(entry.githubRunId), sha: entry.sha }, k6: {}, note: dl.ok ? "artifact without run.json" : `no artifact (${dl.error || "download failed"})` };
   }
   const labelled = labelRun(run, entry);
   writeJson(join(dir, "run.json"), labelled);
-  const check = checkRunJson(labelled);
+  const check = checkRunJson(labelled, entry);
   const status = labelled.status === "aborted" ? "aborted" : "registered";
   updateState((s) => {
     Object.assign(s.runs[runId], { status, registeredAt: new Date().toISOString(), k6Exit: labelled.k6?.exitCode ?? null, errorLines: errors ? errors.length : null });

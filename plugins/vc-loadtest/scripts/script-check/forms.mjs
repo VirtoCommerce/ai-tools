@@ -24,7 +24,7 @@
 // its own when its document is none of theirs. The name is not derived: the agent gives the suffix by Rule 5
 // (knowledge/harness-rules.md §New variant) and the owner approves it in the PR.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { tsClasses } from "../lib/branch-rules.mjs";
 import { balancedFrom } from "./script-files.mjs";
 import { parse } from "graphql";
@@ -71,7 +71,17 @@ export function literalValue(text) {
     }
     if (c === "'" || c === '"') {
       let s = "";
-      for (i++; i < src.length && src[i] !== c; i++) s += src[i] === "\\" ? src[++i] : src[i];
+      for (i++; i < src.length && src[i] !== c; i++) {
+        if (src[i] !== "\\") { s += src[i]; continue; }
+        const e = src[++i];
+        const hex = (n) => { const h = src.slice(i + 1, i + 1 + n); if (!new RegExp(`^[0-9a-fA-F]{${n}}$`).test(h)) fail("escape"); i += n; return String.fromCodePoint(parseInt(h, 16)); };
+        if (e === "u" && src[i + 1] === "{") { const close = src.indexOf("}", i); const h = src.slice(i + 2, close); if (close === -1 || !/^[0-9a-fA-F]{1,6}$/.test(h)) fail("escape"); s += String.fromCodePoint(parseInt(h, 16)); i = close; }
+        else if (e === "u") s += hex(4);
+        else if (e === "x") s += hex(2);
+        else if (e === "\r" && src[i + 1] === "\n") i++; // a line continuation (CRLF) adds nothing
+        else if (e === "\n" || e === "\r" || e === "\u2028" || e === "\u2029") { /* a line continuation adds nothing */ }
+        else s += { n: "\n", t: "\t", r: "\r", b: "\b", f: "\f", v: "\v", 0: "\0" }[e] ?? e;
+      }
       i++;
       return s;
     }
@@ -100,28 +110,38 @@ export function classForm(body) {
 }
 
 /**
- * Every operation class of the harness with its document and form, grouped by operationName — only the names that
- * have a variant. { operationName: [{ name, sub, className, file, document, documentFile, form }] }, plus errors.
+ * Every operation class of the harness (operations/**\/*.ts, the base class aside), variant or not, with the graphql
+ * file it reads: [{ operationName, name, sub, className, file, rel, body, documentFile }]. An open() path is resolved
+ * against the class file's own folder, as k6 resolves it.
  */
-export function readForms(loadTestsDir) {
+export function readOperationClasses(loadTestsDir) {
   const dir = join(loadTestsDir, "operations");
-  const byOp = {};
-  const errors = [];
-  if (!existsSync(dir)) return { byOp, errors };
+  const out = [];
+  if (!existsSync(dir)) return out;
   for (const f of readdirSync(dir, { recursive: true }).map(String).filter((x) => x.endsWith(".ts") && x !== "GraphQLOperation.ts").sort()) {
     const file = join(dir, f);
     for (const c of tsClasses(readFileSync(file, "utf8"))) {
       const s = /\bsuper\s*\(\s*(['"])([A-Za-z_$][\w$]*)\1(?:\s*,\s*(['"])([^'"]*)\3)?(?:\s*,\s*open\(\s*(['"])([^'"]+)\5\s*\))?/.exec(c.body);
       if (!s) continue;
       const operationName = s[2];
-      const documentFile = s[6] ? join(dir, s[6]) : join(loadTestsDir, "graphql", `${operationName}.graphql`);
-      let form = null;
-      try { form = classForm(c.body); } catch (e) { errors.push(`${c.name} (${f}): ${e.message}`); }
-      (byOp[operationName] ||= []).push({
-        name: s[4] ? `${operationName}_${s[4]}` : operationName, sub: s[4] || "", className: c.name, file,
-        documentFile, document: existsSync(documentFile) ? readFileSync(documentFile, "utf8") : null, form,
-      });
+      const documentFile = s[6] ? join(dirname(file), s[6]) : join(loadTestsDir, "graphql", `${operationName}.graphql`);
+      out.push({ operationName, name: s[4] ? `${operationName}_${s[4]}` : operationName, sub: s[4] || "", className: c.name, file, rel: f, body: c.body, documentFile });
     }
+  }
+  return out;
+}
+
+/**
+ * Every operation class of the harness with its document and form, grouped by operationName — only the names that
+ * have a variant. { operationName: [{ name, sub, className, file, document, documentFile, form }] }, plus errors.
+ */
+export function readForms(loadTestsDir) {
+  const byOp = {};
+  const errors = [];
+  for (const { operationName, body, rel, ...v } of readOperationClasses(loadTestsDir)) {
+    let form = null;
+    try { form = classForm(body); } catch (e) { errors.push(`${v.className} (${rel}): ${e.message}`); }
+    (byOp[operationName] ||= []).push({ ...v, document: existsSync(v.documentFile) ? readFileSync(v.documentFile, "utf8") : null, form });
   }
   for (const op of Object.keys(byOp)) if (!byOp[op].some((v) => v.sub)) delete byOp[op];
   for (const variants of Object.values(byOp)) errors.push(...formOverlaps(variants));

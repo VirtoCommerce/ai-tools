@@ -96,7 +96,7 @@ try {
       };
       const main = await import(pathToFileURL(mainTs).href);
       if (typeof main[group] !== "function") state.errors.push(`main.ts exports no function ${group}`);
-      else main[group]();
+      else await main[group]();
     }
   }
 } catch (e) {
