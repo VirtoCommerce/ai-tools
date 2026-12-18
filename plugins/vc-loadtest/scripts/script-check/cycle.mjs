@@ -59,13 +59,16 @@ const harPath = (harDir, g, n) => {
 /**
  * A triage again keeps what was decided about an unchanged entry: a follow the new journal leaves open (applied null)
  * takes the earlier journal's applied:false and its reason when the same entry (bin, kind, group, step, operation, and
- * the message with its call counts (N×) and call position ((call N)) aside — those move with every walk, while any other
+ * the message with its call counts (N×, but which side sends more) and call position ((call N)) aside — those move with every walk, while any other
  * number names the change: another variable (address1 against address2), how many documents the page sends under one
  * name, where a document fails to parse) was there. Mutates and returns `decisions`. Pure but for that.
  */
 export function keepDecided(prevJournal, decisions) {
   if (!prevJournal) return decisions;
-  const key = (e) => [e.bin, e.kind || e.detector || "", e.group || "", e.step || "", e.op || "", String(e.message || "").replace(/(?<![\w$.])\d+(?=×)|(?<=\(call )\d+(?=\))/g, "#")].join("|");
+  // A call-count keeps which side sends more: the walk over the script (the script under-sends) and the script over the
+  // walk (it over-sends) are opposite changes, whatever the counts.
+  const side = (m) => String(m).replace(/(?<![\w$.])(\d+)× in the walk, (\d+)× in the script/g, (_, w, sc) => `${Number(w) > Number(sc) ? "more" : "fewer"} in the walk than in the script`);
+  const key = (e) => [e.bin, e.kind || e.detector || "", e.group || "", e.step || "", e.op || "", side(e.message || "").replace(/(?<![\w$.])\d+(?=×)|(?<=\(call )\d+(?=\))/g, "#")].join("|");
   const decided = new Map((prevJournal.entries || []).filter((e) => e.applied === false && e.change).map((e) => [key(e), e]));
   for (const e of decisions.entries || []) {
     const was = (e.applied === null || e.applied === undefined) && decided.get(key(e));
