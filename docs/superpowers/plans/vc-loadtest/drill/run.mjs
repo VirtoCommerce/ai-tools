@@ -74,7 +74,9 @@ const f1 = (decisions.entries || []).filter((e) => e.detector === "F1");
 // The dry-run at the branch head, on the drill's walks.
 const hars = readdirSync(harDir).filter((f) => f.endsWith(".har")).map((f) => JSON.parse(readFileSync(join(harDir, f), "utf8")));
 const dr = runDryRun({ loadTests: join(root, "K6_Platform", "load-tests"), hars });
-report.steps.dryRun = { pass: dr.pass, groups: dr.groups.map((g) => ({ group: g.group, ok: g.ok, requests: g.requests, problems: g.problems })) };
+const dryRunMod = await import(join(S, "script-check", "dry-run.mjs"));
+const onlyInMap = dryRunMod.stepMapOnly ? dryRunMod.stepMapOnly(dr.groups, decisions.entries) : [];
+report.steps.dryRun = { pass: dr.pass, groups: dr.groups.map((g) => ({ group: g.group, ok: g.ok, requests: g.requests, problems: g.problems })), stepMapOnly: onlyInMap };
 
 // The branch against PRISTINE, in the zones a sprint may change (its report folder aside).
 git("fetch", "-q", "origin", "pristine");
@@ -108,7 +110,11 @@ const touches = (m) => {
   const inValue = (p) => pm && [atPath(pm[0], p), atPath(pm[1], p)].map((v) => JSON.stringify(v ?? null).includes(`"${op}"`)).reduce((a, b) => a !== b);
   const allowed = (p) => (m.expect.allowedDiff || []).some((x) => new RegExp(`^${x.replace(/^model\.json: /, "").split(".").map((k) => (k === "*" ? "[^.]+" : k.replace(/[-]/g, "\\-"))).join("\\.")}$`).test(p));
   const paths = modelDiff.filter((p) => (p.includes(op) || inValue(p)) && !allowed(p));
-  return { files: files.filter((p) => !p.endsWith(".graphql") || docDiff.includes(p)), modelPaths: paths };
+  // A code file counts only when one of its changed lines carries this mutation's marker (several mutations may share
+  // a file: M4 and M7 both live in operations/catalog.ts).
+  const markers = m.expect.markers || [op];
+  const carries = (p) => git("diff", "-U0", "FETCH_HEAD", "HEAD", "--", p).stdout.split("\n").some((l) => /^[-+][^-+]/.test(l) && markers.some((k) => l.includes(k)));
+  return { files: files.filter((p) => (p.endsWith(".graphql") ? docDiff.includes(p) : carries(p))), modelPaths: paths };
 };
 report.mutations = expected.mutations.map((m) => {
   const d = m.expect.detect;
@@ -119,7 +125,8 @@ report.mutations = expected.mutations.map((m) => {
   const held = d.detector === "F1" ? [] : (decisions.entries || []).filter((e) => e.kind === d.kind && e.op === d.op && e.bin === "finding");
   const detected = seen.length > 0 || held.length > 0;
   const fixabilityOk = d.fixability ? seen.some((x) => x.fixability === d.fixability) : true;
-  const proposalOk = d.proposalForm ? seen.some((e) => JSON.stringify(e.proposal?.form) === JSON.stringify(d.proposalForm)) : true;
+  const proposalOk = (d.proposalForm ? seen.some((e) => JSON.stringify(e.proposal?.form) === JSON.stringify(d.proposalForm)) : true)
+    && (d.stepMapOnly ? onlyInMap.some((x) => x.op === d.op && (!d.group || x.group === d.group)) : true);
   const left = touches(m);
   const restored = left.files.length === 0 && left.modelPaths.length === 0;
   const want = m.expect.after;

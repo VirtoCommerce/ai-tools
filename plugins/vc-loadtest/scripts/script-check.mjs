@@ -13,7 +13,8 @@
 //   schema                                       the script's documents vs the stand's introspection (diagnostic)
 //   fix [--commit-only] [--message <m>]          followed changes → the sprint branch, journaled, classified, pushed
 //   dry-run                                      every group once in Node on this sprint's HAR — before every smoke
-//   smoke [--once]                               the short CI smoke of the branch (≤ 3): passed | smoking | blocked-*
+//   smoke [--once] [--again]                     the short CI smoke of the branch (≤ 3): passed | smoking | blocked-*;
+//                                                --again: a new attempt although one passed at this head
 //   report                                       the colour before/after page → reports/<NN-NN>/script-update.html
 //   pr                                           the sprint's ONE pull request into the default branch (open or update)
 //   grammar [--load-tests <dir>]                 every code file of the sprint zone on disk against the allowlist the
@@ -24,7 +25,7 @@ import { spawnSync } from "node:child_process";
 import { baseBranch, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readSettings, readState, Stop, updateState, vcRun } from "./lib/core.mjs";
 import { sprintDir, readDecisions, writeDecisions } from "./lib/decisions.mjs";
 import { changePaths, LOAD_TESTS, zoneGrammarRefusals } from "./lib/branch-rules.mjs";
-import { runDryRun } from "./script-check/dry-run.mjs";
+import { runDryRun, stepMapOnly } from "./script-check/dry-run.mjs";
 import { openOrUpdatePr, prBody } from "./script-check/pr.mjs";
 import { markStep, runTriage } from "./script-check/cycle.mjs";
 import { beginSprint, classifyAt, defaultFixDeps, runFix } from "./script-check/fix.mjs";
@@ -186,11 +187,20 @@ async function dryRunVerb(root) {
   // Uncommitted changes in the zones: the dry-run would not judge the sha smoke runs at (the report folder aside).
   const dirty = Boolean(git(["status", "--porcelain", "--", ...changePaths()]).stdout.trim());
   const r = runDryRun({ loadTests: harness.loadTests(root), hars: files.map((f) => JSON.parse(readFileSync(join(dir, f), "utf8"))) });
-  const record = { sha, dirty, pass: r.pass, at: new Date().toISOString(), groups: r.groups.map((g) => ({ group: g.group, ok: g.ok, requests: g.requests, problems: g.problems, journeys: g.journeys, steps: g.steps })) };
-  updateState((st) => { st.script.dryRun = record; }, root);
   const d = readDecisions(harness.loadTests(root), s.sprint);
-  if (d) { d.dryRun = record; writeDecisions(harness.loadTests(root), s.sprint, d); }
-  return { status: r.pass && !dirty ? "passed" : "failed", sha, dirty, hars: files.length, groups: r.groups, next: r.pass && !dirty ? "smoke" : dirty ? "commit the change (fix --commit-only), then dry-run again" : "fix what the groups report in graphql/, operations/, pages/ (or the step map, a new pause in methodology.think — harness-rules.md), fix --commit-only, then dry-run again" };
+  const only = stepMapOnly(r.groups, d && d.entries);
+  const record = { sha, dirty, pass: r.pass, at: new Date().toISOString(), groups: r.groups.map((g) => ({ group: g.group, ok: g.ok, requests: g.requests, problems: g.problems, journeys: g.journeys, steps: g.steps })), stepMapOnly: only };
+  updateState((st) => { st.script.dryRun = record; }, root);
+  if (d) {
+    d.dryRun = record;
+    // The journal says it where the PR and the page read it: a removal that is only a step-map entry.
+    for (const e of d.entries || []) {
+      const hit = only.filter((x) => x.group === e.group && x.op === e.op && e.kind === "removed");
+      if (hit.length && e.applied !== true) e.change = { reason: `listed in the step map only (${hit.map((x) => x.step).join(", ")}): neither the walks nor the script send it there — remove the entry if the page has no call there, or keep it if the call depends on data the walk picked, and say so` };
+    }
+    writeDecisions(harness.loadTests(root), s.sprint, d);
+  }
+  return { status: r.pass && !dirty ? "passed" : "failed", sha, dirty, hars: files.length, groups: r.groups, ...(only.length ? { stepMapOnly: only } : {}), next: r.pass && !dirty ? "smoke" : dirty ? "commit the change (fix --commit-only), then dry-run again" : "fix what the groups report in graphql/, operations/, pages/ (or the step map, a new pause in methodology.think — harness-rules.md), fix --commit-only, then dry-run again" };
 }
 
 async function prVerb(root) {
@@ -236,7 +246,7 @@ function grammarVerb(root, flags) {
 
 cli(async () => {
   const [verb, ...rest] = process.argv.slice(2);
-  const flags = parseFlags(rest, { bool: ["once", "commit-only", "missing"] });
+  const flags = parseFlags(rest, { bool: ["once", "commit-only", "missing", "again"] });
   const root = outputRoot();
   switch (verb) {
     case "begin": return emit(await begin(root, flags));
@@ -254,7 +264,7 @@ cli(async () => {
     case "fix": return emit(await fixVerb(root, flags));
     case "smoke": {
       const { model } = await loadModel(root);
-      const r = await runSmoke({ root, once: !!flags.once, model });
+      const r = await runSmoke({ root, once: !!flags.once, again: !!flags.again, model });
       return emit(r, ["blocked-smoke", "blocked-product", "blocked-secret"].includes(r.status) ? 1 : r.status === "refused" ? 3 : 0);
     }
     case "report": return emit(await reportVerb(root));

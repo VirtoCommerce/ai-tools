@@ -34,6 +34,8 @@
 //   O3 a call the page cancelled: no answer, no failure text or the browser's own abort text
 // S4 and S7's "mutation without authorization" judge the user's session only: from sign-in to the start of the
 // sign-out step; later calls are teardown (S7's foreign-host check still applies).
+// A difference is followed only when no finding sits on its operation or its step's calls — but S1/S2 (how often) never
+// hold a change of what the operation sends (COUNT_ONLY, CONTENT_KINDS).
 // A finding stops the user action (and the cycle, before the full run) when it is E1–E5 on a call the action needs
 // (not in `optionalOps`), or S3, S4, S5, S7, S8. A finding listed in model.json `script.accepted` (a person's) is
 // followed instead and never stops. Highlighted, not a finding: a followed operation whose selection set grew by more
@@ -57,6 +59,12 @@ export const STOPPING = Object.freeze(["S3", "S4", "S5", "S7", "S8"]);
 const baseOf = (op) => String(op || "").replace(/_.*$/, "");
 export const ERRORS = Object.freeze(["E1", "E2", "E3", "E4", "E5"]);
 export const OBSERVATIONS = Object.freeze(["O1", "O2", "O3"]);
+// How OFTEN the storefront calls an operation (S1 a repeat, S2 a storm) says nothing about WHAT it sends: those two
+// never hold a change of the operation's document, variables or name (0.5.3 — the stale-script drill's M1 and M3:
+// GetMenu's 12 calls per walk kept its changed document from being followed, GetShortCart's repeat in Group4 kept its
+// dropped variable in every group). They still hold a change of the calls themselves (added, removed).
+export const COUNT_ONLY = Object.freeze(["S1", "S2"]);
+export const CONTENT_KINDS = Object.freeze(["selection-set-changed", "variables-changed", "renamed"]);
 const CART_OP = /cart|checkout|order|shipment|payment|lineitem|item/i;
 const PLATFORM_ID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i;
 
@@ -319,7 +327,7 @@ export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = []
     if (groupWalks.length >= 2 && seen.size < 2) { entries.push({ ...base, bin: "finding", detector: "S9", message: `${d.message} — seen in walk ${[...seen].join(", ")} only, not reproduced`, stopsJourney: false }); continue; }
     if (groupWalks.length < 2) { entries.push({ ...base, bin: "finding", detector: "S9", message: `${d.message} — only one walk of ${d.group}; a change is followed only when two walks show it`, stopsJourney: false }); continue; }
     // The bar: no error in the action's calls, its effect observed, no detector on the operation.
-    const blockers = findingList.filter((f) => !OBSERVATIONS.includes(f.detector) && f.group === d.group && (steps.includes(f.step) && (ERRORS.includes(f.detector) || f.detector === "S3") || (f.op && (f.op === op || f.op === d.from))));
+    const blockers = findingList.filter((f) => !OBSERVATIONS.includes(f.detector) && !(COUNT_ONLY.includes(f.detector) && CONTENT_KINDS.includes(d.kind)) && f.group === d.group && (steps.includes(f.step) && (ERRORS.includes(f.detector) || f.detector === "S3") || (f.op && (f.op === op || f.op === d.from))));
     const unaccepted = blockers.filter((f) => !acceptedBy(model, f));
     if (unaccepted.length) { entries.push({ ...base, bin: "finding", detector: unaccepted[0].detector, message: `not followed: ${d.message} — ${unaccepted.map((f) => `${f.detector} ${f.message}`).join("; ")}`, stopsJourney: false }); continue; }
     entries.push({ ...base, bin: "follow", detector: null, stopsJourney: false });

@@ -130,6 +130,24 @@ export function judgeGroup(raw, def = {}, byOp = {}) {
  * Run every group once. `hars` are parsed HAR objects; `groups` defaults to every group of model.json with a share.
  * @returns {{ pass: boolean, profile: string, groups: object[], operationsInHar: number }}
  */
+/**
+ * Step-map entries no code may send (0.5.3, the drill's M5): an operation a step lists that the walks no longer send
+ * there (a `removed` entry of the journal) and the script did not send there either in this dry-run (`steps.unsent`).
+ * Neither side proves the page has no such call — it may depend on data the walk picked (a configurable product) —
+ * so it is not removed automatically: it is named, and the agent reads the page's code and removes the entry, or
+ * keeps it and says why (commands/loadtest-script.md §3a). [{ group, step, op }]. Pure.
+ */
+export function stepMapOnly(groups, entries) {
+  const removed = (entries || []).filter((e) => e.kind === "removed" && e.op);
+  const out = [];
+  for (const g of groups || []) {
+    for (const [step, ops] of Object.entries((g.steps && g.steps.unsent) || {})) {
+      for (const op of ops) if (removed.some((e) => e.group === g.group && e.op === op)) out.push({ group: g.group, step, op });
+    }
+  }
+  return out;
+}
+
 export function runDryRun({ loadTests, hars, groups = null, profile = "smoke", max = MAX_REQUESTS, timeoutMs = GROUP_TIMEOUT_MS, seed = 20261216 }) {
   const model = JSON.parse(readFileSync(join(loadTests, "model.json"), "utf8"));
   const names = groups || Object.entries(model.groups || {}).filter(([, g]) => g.share > 0).map(([n]) => n);

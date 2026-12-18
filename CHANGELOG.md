@@ -8,6 +8,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The script's own changes are followed; a smoke that tested nothing does not pass — `vc-loadtest` `0.5.3` — 2026-12-18
+
+Found by the stale-script drill (`docs/superpowers/plans/vc-loadtest/drill/`: 3 of 7 on 0.5.2, 7 of 7 now) and by
+the live run of sprint 26-26. D-082.
+
+### Fixed
+
+- **A storefront finding no longer holds the script's change of the same operation.** S1 (one action repeats a call)
+  and S2 (a call storm against the script) say how OFTEN the storefront calls an operation, not what it sends: they no
+  longer keep a changed document, changed variables or a rename from being followed (`triage.mjs` `COUNT_ONLY`). Before,
+  `GetMenu`'s 12 calls per walk kept its changed document out, and `GetShortCart`'s repeat in Group4 kept a dropped
+  variable in every group. They still hold a change of the calls themselves (added, removed).
+- **A rename is complete.** `fix` renames every step-map entry and `thresholds.<profile>.operations` key, records
+  `_carriedOver`, and removes the old graphql file when no other class opens it (`renameInModel`). Before, only
+  `super()` and the new document changed, and the dry-run failed in every group. `_base` / `_headroom` keep the old
+  key: a sprint branch may not change them (`harness-rules.md`).
+- **A step-map entry no code sends is named.** The dry-run's `stepMapOnly` lists the step-map entries neither the
+  walks nor the script send in their step; the journal says so on the `removed` entry, and `/loadtest-script` §3a
+  tells the agent to read the page's code and remove the entry or keep it with the reason. Not automatic: no HAR proves
+  the page has no such call (a configurable product's calls look the same).
+- **A smoke that tested nothing does not pass.** A group in which no journey `completed` fails the smoke; then the
+  wrong-secret check runs as well. Before, every sign-in refused with `invalid_grant` and every journey skipped at
+  sign-in was judged `passed` (sprints 26-25 and 26-26).
+- **The smoke reads harness v2's error lines in CI.** The workflow's `##[error]` annotation keeps a `LOADTEST_ERROR`
+  JSON escaped once with no `msg="…"` around it, and none of them was read: the error classes and the wrong-secret
+  check saw nothing (`lib/log-lines.mjs`). On 26-26's hollow smoke the new verdict reads four refused sign-ins and
+  answers `blocked-secret`.
+- **`smoke --again`** runs a new attempt at the same head although one passed, and keeps the earlier pass as
+  superseded. Before, a hollow pass could only be left behind with a new commit.
+- **A triage again keeps the journal's reasons.** A follow left open takes the earlier journal's `applied:false` and
+  reason for the same entry (`keepDecided`). Before, a re-triage wiped 17 of 33 "not wired, and why".
+
+---
+
 ## A new variant replaces the ones the storefront merged — `vc-loadtest` `0.5.2` — 2026-12-18
 
 ### Changed

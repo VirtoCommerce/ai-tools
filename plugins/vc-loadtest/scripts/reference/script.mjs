@@ -8,12 +8,14 @@ import { readHarFile } from "../script-check/har.mjs";
 import { renderReport } from "../script-check/report-html.mjs";
 import { scriptCalls } from "../script-check/script-files.mjs";
 import { judgeSmoke, journeyOutcomes, runSmoke, tokensRefused } from "../script-check/smoke.mjs";
-import { judgeGroup, runDryRun } from "../script-check/dry-run.mjs";
+import { judgeGroup, runDryRun, stepMapOnly } from "../script-check/dry-run.mjs";
 import { checkRequests, filledPaths, filterTerms, formOverlaps, matchVariants, proposeVariant, readForms } from "../script-check/forms.mjs";
 import { diffGroup, shapeDiff } from "../script-check/diff.mjs";
 import { prBody } from "../script-check/pr.mjs";
 import { detectWalk, findingLimits, triage } from "../script-check/triage.mjs";
-import { performedSteps } from "../script-check/cycle.mjs";
+import { keepDecided, performedSteps } from "../script-check/cycle.mjs";
+import { errorLines as errorLinesOf } from "../run.mjs";
+import { renameInModel } from "../script-check/fix.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
@@ -180,5 +182,47 @@ export async function cases() {
   out.push(row("s25", "the page: CRITICAL labels, the critical block right after the verdict, the diff file marked, nothing external", { labels: true, firstAfterVerdict: true, fileMarked: true, external: false, newLine: true }, { labels: page.includes("CRITICAL: thresholds") && page.includes("CRITICAL: load"), firstAfterVerdict: at('class="verdict"') < at('class="crit"') && at('class="crit"') < at('class="cards"'), fileMarked: /<details class="critfile">/.test(page), external: /<script|<link|src=|url\(/i.test(page), newLine: page.includes("447ef39c") && page.includes("new history line: no comparison with the previous baseline until a new baseline is pinned") }));
   const body = prBody({ decisions: { entries: [], smokes: { passedSha: HEAD } }, classes, sprint: "26-25", repoUrl: "https://github.com/o/r" });
   out.push(row("s26", "the PR description: smoke and passedSha, the page link, Critical before the rest", { smoke: true, link: true, order: true }, { smoke: body.includes(`\`${HEAD.slice(0, 12)}\``), link: body.includes("reports/26-25/script-update.html"), order: body.indexOf("## Critical — owner approval needed") > 0 && body.indexOf("## Critical") < body.indexOf("## Other changes") }));
+  // 0.5.3 — the defects the stale-script drill (docs/superpowers/plans/vc-loadtest/drill) and the live 26-26 run found.
+  {
+    const m3 = { groups: { G: { share: 100, steps: ["home"], requestMap: { home: ["GetMenu"] } } } };
+    const c = (id) => ({ id, stepIndex: 0, graphql: true, operationName: "GetMenu", url: "https://s.invalid/graphql", status: 200, data: { menu: {} }, errors: [], method: "POST", firstParty: true, variables: { name: "main" } });
+    const w = (n) => ({ group: "G", walk: n, steps: [{ step: "home" }], calls: [c(`${n}a`), c(`${n}b`)], noise: {}, console: [] });
+    const d = (kind, fixability) => ({ group: "G", kind, op: "GetMenu", fixability, message: `${kind} GetMenu`, ...(fixability === "mechanical" ? { fix: { type: "document", operationName: "GetMenu", text: "query GetMenu { menu { title } }" } } : {}) });
+    const binOf = (kind, fx) => triage({ model: m3, walks: { G: [w(1), w(2)] }, diffs: { G: [[d(kind, fx)], [d(kind, fx)]] }, scriptCounts: { G: { GetMenu: 1 } }, forms: {}, firstPartyHosts: ["s.invalid"] }).entries.find((e) => e.kind === kind && e.op === "GetMenu")?.bin;
+    out.push(row("s42", "S1 (a repeated call) does not hold a change of the operation's document; it still holds a change of the calls (added)", { document: "follow", added: "finding" }, { document: binOf("selection-set-changed", "mechanical"), added: binOf("added", "wiring") }));
+  }
+  {
+    const M = '{\n  "groups": { "G": { "requestMap": { "s": ["A", "Old"] } } },\n  "thresholds": {\n    "p": {\n      "_base": { "Old": 1 },\n      "operations": { "Old": { "p95Ms": 5 } }\n    }\n  }\n}\n';
+    const r = JSON.parse(renameInModel(M, "Old", "New"));
+    out.push(row("s43", "a rename moves the step map and thresholds.*.operations, carries the threshold over, leaves _base (a sprint may not change it)", { map: ["A", "New"], ops: ["New"], carried: { New: "Old" }, base: ["Old"], taken: null }, { map: r.groups.G.requestMap.s, ops: Object.keys(r.thresholds.p.operations), carried: r.thresholds.p._carriedOver, base: Object.keys(r.thresholds.p._base), taken: renameInModel(M.replace('"A"', '"New"'), "Old", "New") }));
+  }
+  out.push(row("s44", "a step-map entry neither the walks nor the script send there is named; one the script sends, or one the walks still send, is not", [{ group: "G", step: "home", op: "GetOrders" }], stepMapOnly([{ group: "G", steps: { unsent: { home: ["GetOrders", "GetProductConfigurations"] } } }], [{ kind: "removed", group: "G", op: "GetOrders" }, { kind: "added", group: "G", op: "GetProductConfigurations" }])));
+  {
+    const sum = (r) => ({ ...summary, metrics: { ...summary.metrics, [`journey_outcome{scenario:Group1,result:${r}}`]: { values: { count: 1 } } } });
+    const skipped = judgeSmoke({ run, summary: sum("skipped"), log: read("smoke-pass.log"), model, changedOps: ["GetProduct"] });
+    const completed = judgeSmoke({ run, summary: sum("completed"), log: read("smoke-pass.log"), model, changedOps: ["GetProduct"] });
+    out.push(row("s45", "a smoke in which a group completed no journey (every one skipped at sign-in) does not pass; one that completed does", { skipped: false, why: true, completed: true }, { skipped: skipped.pass, why: skipped.reasons.some((x) => /no journey completed in Group1/.test(x)), completed: completed.pass }));
+  }
+  {
+    const HEAD2 = "d".repeat(40);
+    const root2 = smokeRoot({ sprint: "26-25", branch: "loadtest/sprint-26-25", sha: HEAD2, phase: "passed", passedSha: HEAD2, passedAt: "t", dryRun: { sha: HEAD2, pass: true, dirty: false }, attempts: [{ n: 1, runId: "lt-1", sha: HEAD2, status: "passed" }] });
+    const fired = [];
+    const kept = await runSmoke({ root: root2, once: true, model, headOf: () => HEAD2, launchSmoke: async () => { fired.push(1); return { status: "dispatched", runId: "lt-2", sha: HEAD2 }; }, poll: () => ({ status: "running" }) });
+    const again = await runSmoke({ root: root2, once: true, again: true, model, headOf: () => HEAD2, launchSmoke: async () => { fired.push(2); return { status: "dispatched", runId: "lt-2", sha: HEAD2 }; }, poll: () => ({ status: "running" }) });
+    const st = JSON.parse(readFileSync(join(root2, ".vc-loadtest", "state.json"), "utf8")).script;
+    rmSync(root2, { recursive: true, force: true });
+    out.push(row("s46", "a passed smoke stays passed; `smoke --again` starts a new attempt at the same head and keeps the earlier pass as superseded", { kept: "passed", again: "running", fired: [2], passedSha: undefined, superseded: HEAD2 }, { kept: kept.status, again: again.status, fired, passedSha: st.passedSha, superseded: st.supersededPass && st.supersededPass.sha }));
+  }
+  {
+    // Harness v2 in CI: the workflow's ##[error] annotation keeps the JSON escaped once, with no msg="…" around it.
+    const line = (g) => `load-test\tRun test\t2026-12-18T09:23:28Z ##[error]     LOADTEST_ERROR {\\"kind\\":\\"http\\",\\"op\\":\\"Token\\",\\"group\\":\\"${g}\\",\\"status\\":400,\\"body\\":\\"{\\\\\\"error\\\\\\":\\\\\\"invalid_grant\\\\\\"}\\"}`;
+    const log = ["Group1", "Group2"].map(line).join("\n");
+    out.push(row("s48", "LOADTEST_ERROR lines of the workflow's ##[error] annotation (escaped once, no msg=) are read: every Token refused with invalid_grant", { tokens: 2, refused: true }, { tokens: errorLinesOf(log).filter((e) => e.op === "Token" && e.status === 400).length, refused: tokensRefused({ summary: null, log }) }));
+  }
+  {
+    const prev = { entries: [{ bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "m", applied: false, change: { reason: "the walk only cleared the cart" } }, { bin: "follow", kind: "added", group: "G", step: "s", op: "B", message: "m", applied: false, change: { reason: "x" } }] };
+    const next = keepDecided(prev, { summary: { notApplied: 0 }, entries: [{ bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "m", applied: null, change: null }, { bin: "follow", kind: "added", group: "G", step: "s", op: "B", message: "other", applied: null, change: null }] });
+    out.push(row("s47", "a triage again keeps the earlier reason of an unchanged entry; a changed entry starts open", { a: "the walk only cleared the cart", b: null, notApplied: 1 }, { a: next.entries[0].change && next.entries[0].change.reason, b: next.entries[1].change, notApplied: next.summary.notApplied }));
+  }
   return out;
 }

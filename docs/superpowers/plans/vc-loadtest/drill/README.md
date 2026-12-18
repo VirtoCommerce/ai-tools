@@ -44,7 +44,7 @@ afterwards (`pristine`, `unchanged`, `agent-wires`).
 | M2 | `GetPushMessages.graphql` declares an extra variable | `variables-changed` (document), mechanical; back to pristine |
 | M3 | `GetShortCart.variables()` sends an extra key | `variables-changed` (request), mechanical `remove-variables`; back to pristine |
 | M4 | `GetSlugInfo` under an old name everywhere | `renamed`, mechanical; class, document, step map and thresholds back (one carried-over threshold allowed) |
-| M5 | Group1's `home` lists `GetOrders`, which the page does not send there | `removed`, mechanical; the step-map entry gone |
+| M5 | Group1's `home` lists `GetOrders`, which the page does not send there | `removed`, and since 0.5.3 named by the dry-run's `stepMapOnly`; the agent removes the entry (no HAR proves it is not data-dependent) |
 | M6 | the page header does not send `GetSearchHistory` | `added`, wiring; left for the agent, who wires it back |
 | M7 | `SearchProducts_Block`'s form requires a `sort` the storefront does not send | `F1` with a proposed form; a decision, never an automatic change, and nothing half-fixed |
 
@@ -78,3 +78,12 @@ From the live run of sprint 26-26 (not reproducible offline):
    triage → fix → dry-run only to get a new sha.
 7. **A re-triage wipes the journal's reasons.** `notApplied` 33 → 16, `change: null` on the rest: the agent's
    "not wired, and why" is lost before the PR.
+
+### 2026-12-18 — vc-loadtest 0.5.3 (D-082), same harness and walks
+
+7 of 7 pass; `fix` applies four changes and pushes; the dry-run passes. 0.5.2 on the same drill: 3 of 7, dry-run
+failing. Defects 1–7 above are fixed (3 and 4 together: a step-map entry no code sends is named, not removed — see
+M5). The drill's judge learned two things on the way: a code file counts for a mutation only when a changed line
+carries its marker (`expect.markers`: M4 and M7 share `operations/catalog.ts`), and a rename may leave `_base` /
+`_headroom` under the old key.
+
