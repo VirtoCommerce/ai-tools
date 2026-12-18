@@ -151,8 +151,11 @@ async function main() {
 
   // ── dispatch ──
   // A write: `gh` on its own login (the vc-init bridge admits reads only), else the env token.
+  // Not every "Release hotfix" declares incrementPatch (vc-frontend's takes no inputs and 422s on any).
+  const wfFile = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/contents/.github/workflows/${wf.path}?ref=${encodeURIComponent(branch)}`);
+  const takesIncrement = !wfFile?.content || /\bincrementPatch\s*:/.test(Buffer.from(wfFile.content, 'base64').toString('utf8'));
   const dispatchRes = await ghWrite('POST', `repos/${OWNER}/${repo}/actions/workflows/${wf.id}/dispatches`,
-    { ref: branch, inputs: { incrementPatch: String(incrementPatch) } });
+    takesIncrement ? { ref: branch, inputs: { incrementPatch: String(incrementPatch) } } : { ref: branch });
   if (dispatchRes.status !== 204) {
     fail(`workflow_dispatch failed (HTTP ${dispatchRes.status}) for ${wf.path} on ${branch}. ${dispatchRes.text.slice(0, 300)}`);
   }
@@ -182,7 +185,12 @@ async function main() {
   // can fail AFTER the release is already published — that must not mark the hotfix as failed.
   const jobs = await runJobs(repo, runId!);
   const publishJob = jobs.find((j) => /publish-github-release|publish-github/i.test(j.name));
-  const published = publishJob?.conclusion === 'success';
+  let published = publishJob?.conclusion === 'success';
+  // vc-frontend's workflow is one `ci` job with no publish job: a green run plus a new release on the branch is the proof.
+  if (!publishJob && conclusion === 'success') {
+    const rels: any[] = (await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/releases?per_page=10`).catch(() => null)) ?? [];
+    published = rels.some((r) => r.target_commitish === branch && !r.draft && Date.parse(r.created_at) >= Date.parse(since));
+  }
   const failedJobs = jobs.filter((j) => j.conclusion && !['success', 'skipped'].includes(j.conclusion));
   // NB: guard on failedJobs.length — [].every() is true, which would fire a false "increment failed".
   const incrementOnlyFailure = published && failedJobs.length > 0 && failedJobs.every((j) => /increment-version/i.test(j.name));
