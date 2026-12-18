@@ -58,17 +58,19 @@ const harPath = (harDir, g, n) => {
 
 /**
  * A triage again keeps what was decided about an unchanged entry: a follow the new journal leaves open (applied null)
- * takes the earlier journal's applied:false and its reason when the same entry (bin, kind, group, step, operation, and
+ * takes the earlier journal's applied:false and its reason when it is the SAME entry to the last field (see the key); and
  * the message with its call counts (N×, but which side sends more) and call position ((call N)) aside — those move with every walk, while any other
  * number names the change: another variable (address1 against address2), how many documents the page sends under one
  * name, where a document fails to parse) was there. Mutates and returns `decisions`. Pure but for that.
  */
 export function keepDecided(prevJournal, decisions) {
   if (!prevJournal) return decisions;
-  // A call-count keeps which side sends more: the walk over the script (the script under-sends) and the script over the
-  // walk (it over-sends) are opposite changes, whatever the counts.
-  const side = (m) => String(m).replace(/(?<![\w$.])(\d+)× in the walk, (\d+)× in the script/g, (_, w, sc) => `${Number(w) > Number(sc) ? "more" : "fewer"} in the walk than in the script`);
-  const key = (e) => [e.bin, e.kind || e.detector || "", e.group || "", e.step || "", e.op || "", side(e.message || "").replace(/(?<![\w$.])\d+(?=×)|(?<=\(call )\d+(?=\))/g, "#")].join("|");
+  // The same decision = the same entry to the last field: its bin, kind, group, step, operation, message (counts
+  // included) and the whole difference it carries. Anything changed — a count, a direction, a document, a variable —
+  // starts open again; the cost is a reason the agent writes once more, never a reason on a change it was not given for
+  // (0.5.4 review: four rounds each found a looser key matching two different changes).
+  const stable = (v) => (Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(",")}}` : JSON.stringify(v ?? null));
+  const key = (e) => stable({ bin: e.bin, kind: e.kind ?? null, detector: e.detector ?? null, group: e.group ?? null, step: e.step ?? null, op: e.op ?? null, message: e.message ?? null, difference: e.difference ?? null });
   const decided = new Map((prevJournal.entries || []).filter((e) => e.applied === false && e.change).map((e) => [key(e), e]));
   for (const e of decisions.entries || []) {
     const was = (e.applied === null || e.applied === undefined) && decided.get(key(e));
