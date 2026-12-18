@@ -564,7 +564,7 @@ function checkEntries(source) {
  * Every oracle fragment on the base branch must appear in the branch (a multiset over ALL operations/*.ts files).
  * @param {Record<string,string>} baseSources  the base branch's operations/*.ts, path → text
  * @param {Record<string,string>} headSources  the branch's, path → text
- * @param {{ replaced?: string[] }} [opts]  variants the walks no longer send (decisions.json forms.unseen, D-081)
+ * @param {{ replaced?: string[] }} [opts]  variants the walks no longer send (decisions.json forms.replaceable, D-081)
  * @returns {null | string}  null when none is removed or changed, else the refusal
  */
 export function checkOracle(baseSources, headSources, { replaced = [] } = {}) {
@@ -577,10 +577,13 @@ export function checkOracle(baseSources, headSources, { replaced = [] } = {}) {
   // super(), never by splitting the name) whose class and operation the base did not have. Only when the old class is
   // gone entirely: an entry dropped from a class that stays is still a removal, and a sibling that already existed
   // never carries another's check. And only for a variant the walks no longer send: `replaced` = this sprint's
-  // decisions.json `forms.unseen` (no list ⇒ nothing moves) — a variant the storefront still sends keeps its check.
+  // decisions.json `forms.replaceable` (unseen although every walk performed its steps; no list ⇒ nothing moves), and
+  // only when the head no longer sends that operation from any class (a class renamed around the same super() keeps
+  // its checks) — a variant the storefront still sends keeps its check.
   const head = all(headSources);
   const classesOf = (sources) => Object.values(sources || {}).flatMap((t) => tsClasses(t));
   const headClasses = new Set(classesOf(headSources).map((c) => c.name));
+  const headOps = new Set(classesOf(headSources).map((c) => c.operation).filter(Boolean));
   const baseClasses = classesOf(baseSources);
   const baseNames = new Set(baseClasses.map((c) => c.name));
   const baseOps = new Set(baseClasses.map((c) => c.operation).filter(Boolean));
@@ -588,7 +591,7 @@ export function checkOracle(baseSources, headSources, { replaced = [] } = {}) {
   const used = new Set();
   const lost = [];
   for (const b of all(baseSources)) {
-    const moved = (h) => replacedOps.has(b.operation) && !headClasses.has(b.className) && b.sub && h.sub && h.opName === b.opName && !baseNames.has(h.className) && !baseOps.has(h.operation);
+    const moved = (h) => replacedOps.has(b.operation) && !headOps.has(b.operation) && !headClasses.has(b.className) && b.sub && h.sub && h.opName === b.opName && !baseNames.has(h.className) && !baseOps.has(h.operation);
     const k = head.findIndex((h, i) => !used.has(i) && h.entry === b.entry && (h.className === b.className || (b.operation && h.operation === b.operation)));
     if (k !== -1) { used.add(k); continue; }
     // Several deleted variants may merge into one: their equal entries all land on the new variant's one entry.

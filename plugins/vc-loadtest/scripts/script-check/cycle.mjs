@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { harness, Stop, writeJson } from "../lib/core.mjs";
 import { sprintBranch } from "../lib/branch-rules.mjs";
-import { buildDecisions, earlierJournals, fingerprint, writeDecisions } from "../lib/decisions.mjs";
+import { buildDecisions, earlierJournals, fingerprint, readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { compareScriptToWalk, diffGroup } from "./diff.mjs";
 import { harRequests, maskHarFile } from "./har.mjs";
 import { validateDocuments } from "./schema.mjs";
@@ -128,7 +128,28 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   if (!schema.skipped) decisions.schema = { valid: schema.valid, documents: schema.documents.length };
   if (script.notes.length) decisions.scriptNotes = script.notes;
   // The forms: how many calls each variant took, and the variants no walk sent (not a finding: a walk may not reach one).
-  decisions.forms = { matched: forms.matched, unseen: forms.unseen };
+  // `replaceable` (D-081): the unseen variants the walks DID reach — every walk of every group whose script calls one
+  // performed each step it is called from, and still no call took its form: the storefront no longer sends it. Only
+  // these may have their checks moved to the variant that replaces them (branch-rules.mjs checkOracle).
+  const reached = (v) => {
+    let callers = 0;
+    for (const [g, calls] of Object.entries(script.groups || {})) {
+      for (const c of calls.filter((x) => x.op === v)) {
+        callers++;
+        for (const n of files[g] || []) {
+          const done = performedSteps(harDir, g, n);
+          if (done && !done.has(c.step)) return false;
+        }
+        if (!(files[g] || []).length) return false;
+      }
+    }
+    return callers > 0;
+  };
+  // A triage again after the replaced variants were deleted keeps their earlier entry: the script no longer names
+  // them, so they cannot be reached again, and the deletion must still pass the oracle.
+  const declaredNames = new Set(Object.values(declared.byOp).flat().map((v) => v.name));
+  const kept = (readDecisions(loadTests, sprint)?.forms?.replaceable || []).filter((v) => !declaredNames.has(v));
+  decisions.forms = { matched: forms.matched, unseen: forms.unseen, replaceable: [...new Set([...forms.unseen.filter(reached), ...kept])].sort() };
   const out = {};
   out.decisions = writeDecisions(loadTests, sprint, decisions);
   // fix.mjs applies what is followed, and only that.

@@ -123,14 +123,16 @@ Wire it only when `wire` is true (both walks sent it); else it stays a finding. 
 3. **Send it** from the page and `step()` the walk sent it in; add it to that step's `requestMap`. No threshold: a new
    name is judged by the overall one until a profile derives its own.
 4. **The variants it replaces are deleted** (D-081 — the script follows the storefront; the old ones live in git
-   history). A sibling variant of the same operation is replaced when it is in `forms.unseen` (neither walk of any
-   group sent it) and the new variant does its work — the storefront merged several calls into one (e.g.
+   history). A sibling variant of the same operation is replaced when it is in `forms.replaceable` (every walk performed
+   the steps that call it and none sent it) and the new variant does its work — the storefront merged several calls into one (e.g.
    `_UpdateMethod` + `_UpdateAddress` → `_UpdateMethodAndAddress`). Delete its call from the page, its entries from
    every group's `requestMap`, its class and its `operations/index.ts` entry, its own graphql file if no other class
    opens it, and its thresholds in every profile (`thresholds.<profile>.operations`, `_base`, `_headroom`). Give the
    new class the replaced ones' `checks()` entries — the checks follow the work, and the branch rules accept them
-   there only when the old class is gone. A sibling still sent somewhere, or unseen in only one walk, is not
-   replaced: leave it and name it in the PR.
+   there only when the old class is gone. A sibling still sent somewhere, or not in `replaceable`, is not
+   replaced: leave it and name it in the PR. `replaceable` cannot tell a variant whose form depends on the data the
+   walk picked (`SearchProducts_Variation` needs a product with a family) from a replaced one: delete only what the
+   new variant visibly does instead.
 5. `fix --commit-only --message "<Op>_<Suffix>: <what the call does>"`. The branch rules mark it
    `critical: comparability` (zone `variants`; removed thresholds `critical: thresholds`) and the PR lists it for the
    owner; the dry-run checks that the class sends its form and no sibling's.

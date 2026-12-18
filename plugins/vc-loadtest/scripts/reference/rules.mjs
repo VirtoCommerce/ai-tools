@@ -133,6 +133,9 @@ export function cases() {
     typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED }, { replaced: [] }) === "string",
     typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED }, { replaced: ["Pay_UpdateMethod"] }) === "string",
   ]));
+  // Review 3 of #808: a class renamed around the same super() still sends the variant — its check stays.
+  out.push(row("z51", "the replaced variant's class renamed but still sending super('Pay','UpdateMethod') without its check, a new variant carrying it: refused", true,
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: PAIR.replace("class PayMethod", "class PayMethodV2").replace("checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\nexport class PayAddress", "variables() { return {}; }\n}\nexport class PayAddress") + MERGED }, { replaced: GONE }) === "string"));
   // fix removes a variable the page no longer sends without leaving `{ , }` (a sole key with a trailing comma).
   const ONE = "export class GetMe extends GraphQLOperation<void> {\n  constructor() { super('GetMe'); }\n  variables() {\n    return {\n      storeId: 'x',\n    };\n  }\n}\n";
   out.push(row("z36", "removeVarKey: a sole key with a trailing comma leaves an empty object; the last of two keeps the other", [true, true], [

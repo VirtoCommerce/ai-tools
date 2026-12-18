@@ -403,8 +403,8 @@ export async function commitAndPush(sprint, message, deps, { allowEmpty = false 
   if (result.refusals.length) throw new Stop(`not pushed: ${result.refusals.join(" | ")}`, 3);
   if (oracleSources(names).length) {
     // D-081: a deleted variant's checks may move to its replacement only when the walks no longer send it.
-    const unseen = readDecisions(harness.loadTests(deps.root), sprint)?.forms?.unseen || [];
-    const oracle = checkOracle(operationsAt(deps, base), operationsAt(deps, ""), { replaced: unseen });
+    const replaceable = readDecisions(harness.loadTests(deps.root), sprint)?.forms?.replaceable || [];
+    const oracle = checkOracle(operationsAt(deps, base), operationsAt(deps, ""), { replaced: replaceable });
     if (oracle) throw new Stop(`not pushed: ${oracle}`, 3);
   }
   if (!names.length && !allowEmpty) throw new Stop(`${branch} has no change against origin/${baseName} — nothing to push`, 3);

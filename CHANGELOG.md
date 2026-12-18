@@ -22,8 +22,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   is kept when the NEW variant carries it — same operation (read from `super()`), a class and name the base did not
   have; several may land on one entry. A sibling that already existed never carries another's check, an entry
   dropped from a class that stays is still refused, and the move needs the deleted variant in the sprint's
-  `forms.unseen` (`decisions.json`, read by `fix` and the dispatch tool) — a variant the walks still send keeps its
-  check. Reference z48–z50.
+  `forms.replaceable` (`decisions.json`: unseen although every walk performed the steps that call it; read by `fix`
+  and the dispatch tool) and sent by no class of the branch — a variant the walks still send, or did not reach, keeps
+  its check. Reference z48–z51.
 
 ---
 
