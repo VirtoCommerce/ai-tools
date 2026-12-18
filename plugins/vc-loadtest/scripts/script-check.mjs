@@ -25,7 +25,7 @@ import { spawnSync } from "node:child_process";
 import { baseBranch, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readSettings, readState, Stop, updateState, vcRun } from "./lib/core.mjs";
 import { sprintDir, readDecisions, writeDecisions } from "./lib/decisions.mjs";
 import { changePaths, LOAD_TESTS, zoneGrammarRefusals } from "./lib/branch-rules.mjs";
-import { runDryRun, stepMapOnly } from "./script-check/dry-run.mjs";
+import { journalStepMapOnly, runDryRun, stepMapOnly } from "./script-check/dry-run.mjs";
 import { openOrUpdatePr, prBody } from "./script-check/pr.mjs";
 import { markStep, runTriage } from "./script-check/cycle.mjs";
 import { beginSprint, classifyAt, defaultFixDeps, runFix } from "./script-check/fix.mjs";
@@ -194,10 +194,7 @@ async function dryRunVerb(root) {
   if (d) {
     d.dryRun = record;
     // The journal says it where the PR and the page read it: a removal that is only a step-map entry.
-    for (const e of d.entries || []) {
-      const hit = only.filter((x) => x.group === e.group && x.op === e.op && e.kind === "removed");
-      if (hit.length && e.applied !== true) e.change = { reason: `listed in the step map only (${hit.map((x) => x.step).join(", ")}): neither the walks nor the script send it there — remove the entry if the page has no call there, or keep it if the call depends on data the walk picked, and say so` };
-    }
+    journalStepMapOnly(d.entries, only);
     writeDecisions(harness.loadTests(root), s.sprint, d);
   }
   return { status: r.pass && !dirty ? "passed" : "failed", sha, dirty, hars: files.length, groups: r.groups, ...(only.length ? { stepMapOnly: only } : {}), next: r.pass && !dirty ? "smoke" : dirty ? "commit the change (fix --commit-only), then dry-run again" : "fix what the groups report in graphql/, operations/, pages/ (or the step map, a new pause in methodology.think — harness-rules.md), fix --commit-only, then dry-run again" };

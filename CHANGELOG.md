@@ -26,10 +26,13 @@ the live run of sprint 26-26. D-082.
   key: a sprint branch may not change them (`harness-rules.md`).
 - **A step-map entry no code sends is named.** The dry-run's `stepMapOnly` lists the step-map entries neither the
   walks nor the script send in their step; the journal says so on the `removed` entry, and `/loadtest-script` §3a
-  tells the agent to read the page's code and remove the entry or keep it with the reason. Not automatic: no HAR proves
+  tells the agent to read the page's code and remove the entry or keep it with the reason (a later dry-run never
+  overwrites that reason). Not automatic: no HAR proves
   the page has no such call (a configurable product's calls look the same).
-- **A smoke that tested nothing does not pass.** A group in which no journey `completed` fails the smoke; then the
-  wrong-secret check runs as well. Before, every sign-in refused with `invalid_grant` and every journey skipped at
+- **A smoke that tested nothing does not pass.** A group whose journeys stopped at a refused sign-in (a `Token`
+  error line of that group) with none `completed`, or a smoke in which no group completed a journey, fails; then the
+  wrong-secret check runs as well. A journey skipped for a reason a user also hits (empty search, cart not filled) and a
+  group with share 0 (its outcomes are written with count 0) do not fail it. Before, every sign-in refused with `invalid_grant` and every journey skipped at
   sign-in was judged `passed` (sprints 26-25 and 26-26).
 - **The smoke reads harness v2's error lines in CI.** The workflow's `##[error]` annotation keeps a `LOADTEST_ERROR`
   JSON escaped once with no `msg="…"` around it, and none of them was read: the error classes and the wrong-secret

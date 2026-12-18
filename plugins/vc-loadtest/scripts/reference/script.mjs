@@ -8,7 +8,7 @@ import { readHarFile } from "../script-check/har.mjs";
 import { renderReport } from "../script-check/report-html.mjs";
 import { scriptCalls } from "../script-check/script-files.mjs";
 import { judgeSmoke, journeyOutcomes, runSmoke, tokensRefused } from "../script-check/smoke.mjs";
-import { judgeGroup, runDryRun, stepMapOnly } from "../script-check/dry-run.mjs";
+import { journalStepMapOnly, judgeGroup, runDryRun, stepMapOnly } from "../script-check/dry-run.mjs";
 import { checkRequests, filledPaths, filterTerms, formOverlaps, matchVariants, proposeVariant, readForms } from "../script-check/forms.mjs";
 import { diffGroup, shapeDiff } from "../script-check/diff.mjs";
 import { prBody } from "../script-check/pr.mjs";
@@ -223,6 +223,22 @@ export async function cases() {
     const prev = { entries: [{ bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "m", applied: false, change: { reason: "the walk only cleared the cart" } }, { bin: "follow", kind: "added", group: "G", step: "s", op: "B", message: "m", applied: false, change: { reason: "x" } }] };
     const next = keepDecided(prev, { summary: { notApplied: 0 }, entries: [{ bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "m", applied: null, change: null }, { bin: "follow", kind: "added", group: "G", step: "s", op: "B", message: "other", applied: null, change: null }] });
     out.push(row("s47", "a triage again keeps the earlier reason of an unchanged entry; a changed entry starts open", { a: "the walk only cleared the cart", b: null, notApplied: 1 }, { a: next.entries[0].change && next.entries[0].change.reason, b: next.entries[1].change, notApplied: next.summary.notApplied }));
+  }
+  {
+    // Round 1 of 0.5.3's review: a smoke fails for a group stopped at a refused sign-in, not for a legit skip or a group
+    // with share 0 (k6 writes its outcomes with count 0); a smoke in which no group completed anything fails.
+    const sum = (rows) => ({ ...summary, metrics: { ...summary.metrics, ...Object.fromEntries(rows.map(([g, r, n]) => [`journey_outcome{scenario:${g},result:${r}}`, { values: { count: n } }])) } });
+    const legit = judgeSmoke({ run, summary: sum([["Group1", "completed", 0], ["Group1", "skipped", 1], ["Group2", "completed", 1], ["Group9", "completed", 0], ["Group9", "skipped", 0], ["Group9", "failed", 0]]), log: read("smoke-pass.log"), model, changedOps: ["GetProduct"] });
+    const tok = `load-test\tRun test\t2026-12-18T09:23:28Z ##[error]     LOADTEST_ERROR {\\"kind\\":\\"http\\",\\"op\\":\\"Token\\",\\"group\\":\\"Group1\\",\\"status\\":400,\\"body\\":\\"x\\"}`;
+    const refused = judgeSmoke({ run, summary: sum([["Group1", "completed", 0], ["Group1", "skipped", 1], ["Group2", "completed", 1]]), log: `${read("smoke-pass.log")}\n${tok}`, model, changedOps: ["GetProduct"] });
+    const none = judgeSmoke({ run, summary: sum([["Group1", "completed", 0], ["Group1", "skipped", 1], ["Group2", "completed", 0], ["Group2", "skipped", 1]]), log: read("smoke-pass.log"), model, changedOps: ["GetProduct"] });
+    const idleOf = (v) => v.reasons.filter((x) => /no journey completed/.test(x)).join(" ");
+    out.push(row("s49", "no journey completed: a legit skip and a share-0 group pass; a refused sign-in in one group, or no group completing, fails", { legit: "", refused: true, none: true }, { legit: idleOf(legit), refused: /Group1/.test(idleOf(refused)) && !/Group2/.test(idleOf(refused)), none: /Group1/.test(idleOf(none)) && /Group2/.test(idleOf(none)) }));
+  }
+  {
+    const entries = [{ kind: "removed", group: "G", op: "A", applied: false, change: { reason: "the walks no longer send A here — …" } }, { kind: "removed", group: "G", op: "B", applied: false, change: { reason: "kept: depends on a configurable product" } }];
+    journalStepMapOnly(entries, [{ group: "G", step: "home", op: "A" }, { group: "G", step: "home", op: "B" }]);
+    out.push(row("s50", "the dry-run names a step-map-only entry in fix's reason, never over the agent's own", { a: true, b: "kept: depends on a configurable product" }, { a: entries[0].change.reason.startsWith("listed in the step map only (home)"), b: entries[1].change.reason }));
   }
   return out;
 }

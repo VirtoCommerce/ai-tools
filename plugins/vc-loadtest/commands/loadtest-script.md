@@ -162,9 +162,9 @@ node "$pluginRoot/scripts/script-check.mjs" smoke        # run_in_background: tr
 
 A `smoke` run in CI on the branch at its pushed sha — always a debug run (its results go to a `debug__` index, never to
 the statistics). An attempt still running at an older sha is discarded, never reused. **PASS** = complete, k6 exit 0, every iteration done, no k6
-exception, no `LOADTEST_ERROR` of class product or script, every changed operation called, and in every group at
-least one journey `completed` (a group whose journeys all stopped at sign-in tested nothing); stock and network errors
-do not fail it. `journeys` (the `journey_outcome` per group and result, the «journey failed» lines) is reported with
+exception, no `LOADTEST_ERROR` of class product or script, every changed operation called, no group whose journeys all stopped at a refused sign-in (it tested nothing), and
+at least one journey `completed` in the smoke; a journey skipped for a reason a user also hits (empty search, cart not
+filled) and stock and network errors do not fail it. `journeys` (the `journey_outcome` per group and result, the «journey failed» lines) is reported with
 every attempt — information next to the verdict, not part of it: relay a failed journey. Outcomes:
 
 - `passed` — `passedSha` recorded; the official run must run at exactly that sha (a later commit needs a new smoke).

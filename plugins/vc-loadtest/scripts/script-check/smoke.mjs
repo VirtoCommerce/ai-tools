@@ -174,7 +174,13 @@ export function judgeSmoke({ run, summary, log, model, changedOps = [], findingO
   else if (journeys.failures.length) reasons.push(`journeys failed: ${journeys.failures.slice(0, 3).map((f) => `${f.group}: ${f.message}`).join("; ")}`);
   // A group in which no journey completed tested nothing past where it stopped (0.5.3: sprint 26-26's first smoke —
   // every sign-in refused, every journey skipped at sign-in, every iteration "completed" — was judged passed).
-  const idle = Object.entries(journeys.byGroup).filter(([, r]) => !(r.completed > 0)).map(([g, r]) => `${g} (${Object.entries(r).map(([k, v]) => `${k} ${v}`).join(", ") || "none"})`);
+  // Only groups that ran (k6 writes a share-0 group's outcomes with count 0), and only a group whose skips are refused
+  // sign-ins (a Token error line of that group) — a journey skipped for a reason a user also hits (empty search, cart
+  // not filled) is information — unless no group completed any journey at all.
+  const ran = Object.entries(journeys.byGroup).filter(([, r]) => Object.values(r).reduce((a, v) => a + (Number(v) || 0), 0) > 0);
+  const noneCompleted = ran.length > 0 && ran.every(([, r]) => !(r.completed > 0));
+  const refusedIn = new Set(errors.filter((e) => e.op === "Token").map((e) => e.group));
+  const idle = ran.filter(([g, r]) => !(r.completed > 0) && (noneCompleted || (r.skipped > 0 && refusedIn.has(g)))).map(([g, r]) => `${g} (${Object.entries(r).map(([k, v]) => `${k} ${v}`).join(", ") || "none"})`);
   if (idle.length) reasons.push(`no journey completed in ${idle.join("; ")} — nothing past where they stopped was tested`);
   return { pass: reasons.length === 0, reasons, errors: byClass, blockedProduct, signatures, journeys };
 }
