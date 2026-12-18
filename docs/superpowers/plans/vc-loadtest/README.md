@@ -7,5 +7,6 @@
 - Этап 1 — goal-промт для новой сессии: [stage1-goal.md](stage1-goal.md) · приёмка: [stage1-acceptance.md](stage1-acceptance.md)
 - ADR харнеса: [adr-harness.md](adr-harness.md) · этапы: [stages.md](stages.md) · инвентарь: [inventory.md](inventory.md)
 - Журналы: [decisions.md](decisions.md) (D-xxx) · [progress.md](progress.md) · [followups.md](followups.md) (F-xx)
+- Учебный прогон «устаревший скрипт» (проверка правок `/loadtest-script` без стенда): [drill/README.md](drill/README.md)
 - Спека MVP (местами устарела, ADR важнее): `docs/superpowers/specs/2026-12-02-vc-loadtest-design.md`
 - Код MVP: ветка `save/vc-loadtest-mvp-2026-12-14`; бэкап `/home/danil/_VIRTO/backups/vc-loadtest-2026-12-14/`
