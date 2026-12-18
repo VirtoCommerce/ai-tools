@@ -900,4 +900,4 @@ GET {{BACK_URL}}/cms-content/assets/export/{{FILE_NAME}}
 [STATUS label=public_assets] 404 and the response is not the export file {OBSERVED}
 [STATUS label=public_cms] 404 and the response is not the export file {OBSERVED}","[API] the owner's download of the same FILE_PATH still returns 200 after the refused attempts","a 200 with the export content for the user without permission, for the anonymous caller or on a public path","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/platform/security/roles?ids={{DENY_ROLE_ID}}]","VCST-7307; checklist A26; vc-module-export#125 README; Archetype:SCOPE Technique:DT Catches:export-file-readable-without-permission","Draft"
+[REST DELETE /api/platform/security/roles?ids={{DENY_ROLE_ID}}]",VCST-7307; checklist A26; vc-module-export#125 README; Archetype:SCOPE Technique:DT Catches:export-file-readable-without-permission | Promoted: REG-2026-12-17-1530 (2026-12-18),Automated
