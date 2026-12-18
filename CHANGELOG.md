@@ -8,6 +8,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The sprint-zone gate is an allowlist; a run executes exactly the checked commit — `vc-loadtest` `0.5.1` — 2026-12-18
+
+**Requires:** VirtoCommerce/vc-loadtests `main` with [vc-loadtests#232](https://github.com/VirtoCommerce/vc-loadtests/pull/232)
+(the workflow input `sha`; the core keeps a session's secrets out of every serialisation and freezes its config). Until
+the harness has it, `loadtest-dispatch` refuses every dispatch.
+
+Ten rounds of `/code-review high` in fresh sessions on 0.5.0 ([#806](https://github.com/VirtoCommerce/ai-tools/pull/806)); only blockers were fixed.
+
+### Security
+
+- **The sprint-zone code gate is an AST allowlist** (`scripts/lib/sprint-grammar.mjs`), replacing the word denylist
+  `sprintCodeRefusals`, which review rounds 3–5 kept getting past (template `${…}`, `eval`/`Function`/`constructor`,
+  `globalThis` aliases, `Reflect`, computed keys, `\u` escapes, regex literals, non-code imports). Every changed
+  `.ts`/`.js` file of `operations/`, `domain/`, `pages/`, `journeys/` is parsed with the pinned `typescript` and its
+  whole tree walked: only listed shapes, names resolved in lexical scope, no computed access but `x[<integer>]`, no
+  path to the Function constructor, prototypes, the core's sender, `storefrontUrl` or a session's secrets; `core/`
+  gives the zone types and `Journey` only; no writes into a global; no call/new type arguments; no `.mts`/`.cts`; a
+  function without a body binds no name. Fail closed: a parse error, an unlisted kind or no `typescript` is a refusal
+  naming `file:line`. All 22 sprint-zone files of vc-loadtests `main` pass unchanged.
+- **A dispatched run executes exactly the checked commit.** The gate checked `--sha` but the workflow ran the branch
+  head, so a push in between ran unchecked code with the CI secrets. `loadtest-dispatch` now sends `-f sha=<sha>`,
+  refuses a workflow without that input, and requires the started run to report that `head_sha`.
+
+### Fixed
+
+- `checkOracle` skipped a `checks()` typed like the base class (an `=>` in its return type), and refused `fix`'s own
+  mechanical rename as a removed check.
+- `fix` (`removeVarKey`) left `{ , }` when it removed the only key of a returned object.
+
+---
+
 ## Harness v2 and one pull request per sprint, checked by meaning — `vc-loadtest` `0.5.0` — 2026-12-17
 
 **Requires:** harness v2 in VirtoCommerce/vc-loadtests ([vc-loadtests#230](https://github.com/VirtoCommerce/vc-loadtests/pull/230), branch `feat/harness-v2`, VCST-7363 — the TypeScript script in
