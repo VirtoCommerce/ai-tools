@@ -1,28 +1,21 @@
 ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
-PRF-GQL-030,xProfile — createOrganization Rejects XSS in Org Name,GraphQL > xProfile,High,BL-GQL-001; BL-GQL-004,ECL-5.1; ECL-10.2,"Runner-native (executes via scripts/graphql-runner.ts — no browser). USER credentials resolvable from .env. {{BACK_URL}}/graphql reachable. No organization named ""AT&T Corp. #1"" exists (cleanup in this case + prior runs handle prior state).",valid_org_name=AT&T Corp. #1; invalid_org_name=@td(ORG_XSS.payload),"[AUTH role=ORG_USER]
-[GQL-OP valid_name]
-  mutation {
-    createOrganization(command: { name: ""{{valid_org_name}}"" }) {
-      id
-      name
-    }
-  }
-[GQL-EXEC valid_name]
-[GQL-CAPTURE valid_name.data.createOrganization.id → VALID_ORG_ID]
-[GQL-OP xss_name]
-  mutation {
-    createOrganization(command: { name: ""{{invalid_org_name}}"" }) {
-      id
-      name
-    }
-  }
-[GQL-EXEC xss_name]","[ERRORS label=valid_name] errors[] empty — OrganizationNameValidationPattern ^[\p{L}\p{M}\p{N}\s'\-\.&#/,()]+$ permits &, #, digits (BL-GQL-001)
-[DATA label=valid_name] data.createOrganization.name = {{valid_org_name}}
-[DATA label=valid_name] data.createOrganization.id is non-empty GUID
-[ERRORS label=xss_name] errors[] non-empty — input validation rejects <, > characters (BL-GQL-001)
-[DATA label=xss_name] data.createOrganization is null (no org created with script tags in name)","[ADMIN] GET /api/members/{{VALID_ORG_ID}} returns 200 (valid org persisted)
-[ROUNDTRIP label=valid_name] re-query organization(id: {{VALID_ORG_ID}}) returns matching name",Schema validator rejects mutation pre-send; 5xx from /graphql; errors[] empty on XSS payload (validation regression); data non-null on xss_name (script-tag name accepted),"[AUTH role=ORG_USER]
-[REST DELETE /api/members?ids={{VALID_ORG_ID}}]",VCST-4691 PR #130,Automated
+"PRF-GQL-030","xProfile — updateOrganization Rejects HTML Markup in the Organization Name and Saves Nothing","GraphQL > xProfile","High","BL-GQL-001; BL-GQL-004","ECL-5.1; ECL-10.2","Runner-native (scripts/graphql/graphql-runner.ts, no browser). The xAPI createOrganization mutation was removed (ProfileExperienceApi #169), so the organization-name validation is exercised on updateOrganization by an organization maintainer (MULTI_ORG_TF_BR, maintainer of the TechFlow fixture organization; TECHFLOW_ADMIN belongs to no organization on vcptcore). The refused call must change nothing: the case reads the name first and again after. No valid-name rename is made (shared fixture); the accepted-name half is covered by the unchanged-name call.","markup_name=@td(ORG_XSS.payload); org_id=@td(ORG_TECHFLOW.platform_id)","[AUTH role=MULTI_ORG_TF_BR]
+[GQL-OP read_before]
+  query($id: String!) { organization(id: $id) { id name } }
+[GQL-VARS read_before] {""id"": ""{{org_id}}""}
+[GQL-EXEC read_before]
+[GQL-CAPTURE read_before.data.organization.name → ORG_NAME]
+[GQL-OP markup_name]
+  mutation { updateOrganization(command: { id: ""{{org_id}}"", name: ""{{markup_name}}"" }) { id name } }
+[GQL-EXEC markup_name]
+[GQL-OP read_after]
+  query($id: String!) { organization(id: $id) { id name } }
+[GQL-VARS read_after] {""id"": ""{{org_id}}""}
+[GQL-EXEC read_after]","[ERRORS label=read_before] errors[] empty
+[ERRORS label=markup_name] errors[] non-empty — name validation refuses markup characters (BL-GQL-001)
+[DATA label=markup_name] data.updateOrganization is null
+[ERRORS label=read_after] errors[] empty
+[DATA label=read_after] data.organization.name = {{ORG_NAME}}","[ROUNDTRIP label=read_after] the stored name equals the name read before the refused call (nothing saved)","Schema validator rejects the mutation pre-send; 5xx from /graphql; errors[] empty on the markup name; data.updateOrganization non-null; the organization name changed after the refused call","none — the refused call changes nothing","VCST-4691 PR #130; Rewritten VCST-7307 (2026-12-16): createOrganization no longer exists (#169), validated on updateOrganization | Synced: VCST-7307 (2026-12-16)","Automated"
 PRF-GQL-031,xProfile — updateContact Rejects HTML and Oversized Phone Values,GraphQL > xProfile,High,BL-GQL-001; BL-GQL-004,ECL-5.1; ECL-10.2,Runner-native. ORG_USER authenticated; their contact record exists with non-empty firstName/lastName (runner fetches both before issuing mutations so InputUpdateContactType required fields are preserved).,html_payload=@td(PHONE_XSS_HTML.payload); oversized_payload=@td(PHONE_OVERSIZED.payload); valid_phone=+1-555-0123,"[AUTH role=ORG_USER]
 [GQL-OP setup_me]
   query { me { memberId } }
@@ -795,13 +788,12 @@ PRF-GQL-070,[VCST-5028] lockOrganizationContact — Non-Maintainer Unauthorized 
   }
 [GQL-EXEC lock_unauthorized]",[ERRORS label=lock_unauthorized] errors[] non-empty — unauthorized caller gets GraphQL error (not 200 success),[REST] GET {{BACK_URL}}/api/members/@td(TECHFLOW_ADMIN.platform_id) — verify platform-level isLockedOut unchanged (unauthorized lock attempt must NOT persist any state change),lock_unauthorized errors[] empty (non-maintainer successfully locks another member — AC4 RBAC regression); isLockedOut toggled by unauthorized caller (state corruption),none — no state change expected (error response),VCST-5028; xAPI; BL-B2B-005; BL-AUTH-003; AC4; Synced: VCST-5028 (2026-06-15),Draft
 PRF-GQL-071,[VCST-5281] xProfile — acceptOrganizationInvite Happy Path (Self-Service Accept),GraphQL > xProfile > OrganizationMembership > Invite,Critical,BL-B2B-009,ECL-2.1; ECL-10.2,"Runner-native. ORG_USER (a real, already-authenticatable role alias — resolveRole() only supports predefined role aliases, not ad-hoc REST-created accounts) is given a SECOND, throwaway-org membership via REST with status=Invited, then accepts it via their own [AUTH role=ORG_USER] token. ORG_USER's ORIGINAL org membership is never touched. Schema: acceptOrganizationInvite(command: InputAcceptRejectOrganizationInviteType!): ContactType; input has a single field organizationId — the operation always targets the CALLER's own membership (self-service), never an arbitrary member.",org_id=@td(ORG_TECHFLOW.platform_id); password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
-[GQL-OP create_org]
-mutation CreateOrganization($input: InputCreateOrganizationType!) {
-  createOrganization(command: $input) { id name }
-}
-[GQL-VARS create_org] {""input"": {""name"": ""AGENT-TEST-PrfGql071""}}
-[GQL-EXEC create_org]
-[GQL-CAPTURE create_org.data.createOrganization.id → ORG_ID]
+[REST-OP create_org]
+POST {{BACK_URL}}/api/members
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-PrfGql071"", ""memberType"": ""Organization""}
+[REST-EXEC create_org]
+[REST-CAPTURE create_org.body.id → ORG_ID]
 [REST-OP get_org_user]
 GET {{BACK_URL}}/api/platform/security/users/{{ORG_USER_EMAIL}}
 [REST-EXEC get_org_user]
@@ -822,20 +814,19 @@ mutation {
     statusInOrganization
   }
 }
-[GQL-EXEC accept_invite]","[ERRORS label=create_org] errors[] empty {OBSERVED}
+[GQL-EXEC accept_invite]","[STATUS label=create_org] 200 {OBSERVED}
 [ERRORS label=accept_invite] errors[] empty {SPEC} (vc-module-profile-experience-api#141 acceptOrganizationInvite(command: InputAcceptRejectOrganizationInviteType!): ContactType)
 [DATA label=accept_invite] data.acceptOrganizationInvite.id is non-null {SPEC}
 [DATA label=accept_invite] data.acceptOrganizationInvite.statusInOrganization = ""Approved"" {BL}","[REST] POST {{BACK_URL}}/api/customer/organization-memberships/search body {""userId"":""{{ORG_USER_ID}}""} confirms the throwaway org's membership row now reads status=Approved, and that ORG_USER's ORIGINAL org membership is unaffected (still present, unchanged)","errors[] non-empty (mutation rejected — regression on a new xAPI-only mutation); statusInOrganization remains ""Invited"" after a succeeded-looking response (accept had no effect); acceptOrganizationInvite succeeds for an organizationId the caller was never invited to (should error instead); ORG_USER's ORIGINAL org membership is altered by this case (setup/cleanup isolation failure)","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
-[REST DELETE /api/members?ids={{ORG_ID}}]",VCST-5281; vc-module-profile-experience-api#141; BL-B2B-009,Draft
+[REST DELETE /api/members?ids={{ORG_ID}}]",VCST-5281; vc-module-profile-experience-api#141; BL-B2B-009 | Synced: VCST-7307 (2026-12-16) | Promoted: REG-2026-12-17-1128 (2026-12-17),Automated
 PRF-GQL-072,[VCST-5281] xProfile — rejectOrganizationInvite Happy Path (Self-Service Reject),GraphQL > xProfile > OrganizationMembership > Invite,Critical,BL-B2B-012,ECL-2.1; ECL-10.2,Runner-native. Same ORG_USER + throwaway-org pattern as PRF-GQL-071 (self-service mutations can only be exercised via a predefined [AUTH role=] alias). Status oracle: Rejected is a BlockingStatus and is in ReinvitableStatuses (a fresh inviteUser can re-invite this user later — see PRF-GQL-073 for the distinct Invited-is-NOT-reinvitable case).,org_id=@td(ORG_TECHFLOW.platform_id); password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
-[GQL-OP create_org]
-mutation CreateOrganization($input: InputCreateOrganizationType!) {
-  createOrganization(command: $input) { id name }
-}
-[GQL-VARS create_org] {""input"": {""name"": ""AGENT-TEST-PrfGql072""}}
-[GQL-EXEC create_org]
-[GQL-CAPTURE create_org.data.createOrganization.id → ORG_ID]
+[REST-OP create_org]
+POST {{BACK_URL}}/api/members
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-PrfGql072"", ""memberType"": ""Organization""}
+[REST-EXEC create_org]
+[REST-CAPTURE create_org.body.id → ORG_ID]
 [REST-OP get_org_user]
 GET {{BACK_URL}}/api/platform/security/users/{{ORG_USER_EMAIL}}
 [REST-EXEC get_org_user]
@@ -861,12 +852,12 @@ mutation {
 POST {{BACK_URL}}/api/customer/organization-memberships/search
 Content-Type: application/json
 Body: {""userId"": ""{{ORG_USER_ID}}""}
-[REST-EXEC verify_rejected]","[ERRORS label=create_org] errors[] empty {OBSERVED}
+[REST-EXEC verify_rejected]","[STATUS label=create_org] 200 {OBSERVED}
 [ERRORS label=reject_invite] errors[] empty {SPEC} (vc-module-profile-experience-api#141 rejectOrganizationInvite(command: InputAcceptRejectOrganizationInviteType!): ContactType)
 [DATA label=reject_invite] data.rejectOrganizationInvite.id is non-null {SPEC} (the mutation returns the caller ContactType. statusInOrganization is deliberately NOT asserted: it is a contact-scoped String on ContactType with NO organization argument (live introspection 2026-08-26), so it cannot express a per-membership status. The membership status is the real contract and is asserted by verify_rejected below.)
 [DATA label=verify_rejected] body.results[?organizationId={{ORG_ID}}].status = ""Rejected"" {SPEC} (REST cross-layer confirmation of the xAPI mutation's effect)","[REST] verify_rejected above IS the cross-layer check — REST search confirms the GraphQL mutation's write is visible outside the GraphQL layer, and that ORG_USER's ORIGINAL org membership is unaffected","errors[] non-empty (mutation rejected); the membership row stays ""Invited"" after the mutation (reject had no effect — masks as success but does not block org access); verify_rejected shows a status other than Rejected (xAPI/REST inconsistency); ORG_USER's ORIGINAL org membership is altered by this case","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
-[REST DELETE /api/members?ids={{ORG_ID}}]",VCST-5281; vc-module-profile-experience-api#141; BL-B2B-009; checklist item 13/15,Draft
+[REST DELETE /api/members?ids={{ORG_ID}}]",VCST-5281; vc-module-profile-experience-api#141; BL-B2B-009; checklist item 13/15 | Synced: VCST-7307 (2026-12-16) | Promoted: REG-2026-12-17-1128 (2026-12-17),Automated
 PRF-GQL-073,[VCST-5281] xProfile — An Invited Membership Is NOT Reinvitable; resendOrganizationInvite Is the Only Path (State-Transition Boundary),GraphQL > xProfile > OrganizationMembership > Invite,High,BL-B2B-009,ECL-2.1,"Runner-native. A throwaway Contact + account (AGENT-TEST, static name, pre-cleaned) holds an Invited membership of ORG_TECHFLOW. resendOrganizationInvite takes the organization from the CALLER's token (InputResendOrganizationInviteType has memberId, urlSuffix and message only; no organizationId) and needs the my-organization-edit permission, so the resend runs as TECHFLOW_ADMIN (an organization maintainer, org-scoped by its alias); the org-less ADMIN_DEFAULT answers OrganizationIdRequired, which is the correct product answer. Status oracle: ReinvitableStatuses = {Rejected, Deleted}: an already-Invited membership is deliberately excluded. NOTE: InputInviteUserType has NO cultureName field (schema: storeId!, organizationId, urlSuffix, emails!, message, roleIds, customerOrderId). BLOCKED on a stand without the TECHFLOW_ADMIN alias (vcst has none): an environment finding, not a case defect.",org_id=@td(ORG_TECHFLOW.platform_id),"[AUTH role=ADMIN_DEFAULT]
 [REST-OP pre_clean]
 DELETE {{BACK_URL}}/api/platform/security/users?names=AGENT-TEST-prfgql073@yopmail.com
@@ -1016,13 +1007,12 @@ Body: {""userId"": ""{{USER_ID}}""}
 PRF-GQL-076,[VCST-5281] xProfile — A REJECTED Caller Must NOT Enumerate Other Members PII via Organization.contacts,GraphQL > xProfile > OrganizationMembership > Authorization,Critical,BL-B2B-001; BL-B2B-012,ECL-10.2; ECL-3.1,"Runner-native. Uses the SAME throwaway-org pattern as PRF-GQL-072. It must NEVER create a membership in a canonical org the actor already belongs to: POSTing organization-memberships for an existing (userId, organizationId) pair UPSERTS that row, silently overwriting BOTH its status and its roles, and Cleanup cannot put them back.
 The org is created fresh and seeded with a SECOND contact — the victim whose PII must not leak. Without another member present, ""no PII returned"" would pass trivially against an empty org.
 Status oracle: Rejected is a BlockingStatus, so the caller must lose read access to that org entirely.",victim_email=AGENT-TEST-prfgql076-victim@yopmail.com; password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
-[GQL-OP create_org]
-mutation CreateOrganization($input: InputCreateOrganizationType!) {
-  createOrganization(command: $input) { id name }
-}
-[GQL-VARS create_org] {""input"": {""name"": ""AGENT-TEST-PrfGql076""}}
-[GQL-EXEC create_org]
-[GQL-CAPTURE create_org.data.createOrganization.id → ORG_ID]
+[REST-OP create_org]
+POST {{BACK_URL}}/api/members
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-PrfGql076"", ""memberType"": ""Organization""}
+[REST-EXEC create_org]
+[REST-CAPTURE create_org.body.id → ORG_ID]
 [REST-OP create_victim]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1063,7 +1053,7 @@ query {
 POST {{BACK_URL}}/api/customer/organization-memberships/search
 Content-Type: application/json
 Body: {""userId"": ""{{ORG_USER_ID}}""}
-[REST-EXEC verify_membership_rejected]","[ERRORS label=create_org] errors[] empty {OBSERVED}
+[REST-EXEC verify_membership_rejected]","[STATUS label=create_org] 200 {OBSERVED}
 [DATA label=reject_own_invite] data.rejectOrganizationInvite.id is non-null {SPEC} (contact-scoped field, not per-membership — see verify_membership_rejected)
 [DATA label=verify_membership_rejected] body.results[?organizationId={{ORG_ID}}].status = ""Rejected"" {SPEC} (the membership row is the authoritative record of a rejected invite, per BL-B2B-012)
 [ERRORS label=enumerate_members_as_rejected] errors[] non-empty — a caller whose effective status in the queried org is a BlockingStatus MUST be refused {SPEC} (vc-module-profile-experience-api#141 PR review: neither ContactType.organizations nor OrganizationType.contacts performs any authorization, and neither reject nor revoke removes the org from contact.Organizations)
@@ -1074,7 +1064,7 @@ the membership row stays ""Invited"" after the mutation (reject had no effect)
 the actor canonical org membership status or roles change as a side effect (throwaway-org isolation regressed)","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/members?ids={{VICTIM_ID}}]
-[REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5281; vc-module-profile-experience-api#141 PR review finding B; BL-B2B-009; PROPOSED-BL-B2B-013. Rewritten 2026-07-30: the original targeted the CANONICAL TechFlow org, where the membership POST upserted the actor existing row — downgrading org-maintainer to org-employee and leaving it Rejected after Cleanup, which broke PRF-GQL-082 and would break every suite using that actor. Now mirrors the PRF-GQL-072 throwaway-org pattern.",Draft
+[REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5281; vc-module-profile-experience-api#141 PR review finding B; BL-B2B-009; PROPOSED-BL-B2B-013. Rewritten 2026-07-30: the original targeted the CANONICAL TechFlow org, where the membership POST upserted the actor existing row — downgrading org-maintainer to org-employee and leaving it Rejected after Cleanup, which broke PRF-GQL-082 and would break every suite using that actor. Now mirrors the PRF-GQL-072 throwaway-org pattern. | Synced: VCST-7307 (2026-12-16) | Promoted: REG-2026-12-17-1128 (2026-12-17)",Automated
 PRF-GQL-077,[VCST-5281] xProfile — Organization.contacts Baseline: an APPROVED Org Member Can Enumerate Their Own Org's Members (Positive Counterpart to PRF-GQL-076),GraphQL > xProfile > OrganizationMembership > Authorization,High,BL-B2B-001,,Runner-native. TECHFLOW_ADMIN is an Approved org-maintainer member of TechFlow. Establishes the normal/allowed baseline so a future authorization fix for PRF-GQL-076 can be judged against a known-good case (no over-blocking).,org_id=@td(ORG_TECHFLOW.platform_id),"[AUTH role=TECHFLOW_ADMIN]
 [GQL-OP enumerate_members_as_approved]
 query {
@@ -1130,16 +1120,15 @@ query {
 [COUNT label=filter_wrong_case] data.me.contact.organizations.totalCount = 0 {SPEC} -- CONFIRMED case-sensitive: ""approved"" does not match the stored ""Approved"" (testing-checklist.md item 9, confirmed defect list item 9)
 [ERRORS label=filter_invalid_value] errors[] empty -- a non-enum, never-legal value does not error, it silently narrows to zero results {SPEC} (testing-checklist.md item 9)
 [COUNT label=filter_invalid_value] data.me.contact.organizations.totalCount = 0 {SPEC}","none — pure read against the MULTI_ORG_TF_BR fixture, no state mutated","filter_valid.totalCount != 2 (filter itself broken, unrelated to the case-sensitivity defect); filter_wrong_case now correctly matches case-insensitively (fix landed — update this case's Assertions and title); filter_invalid_value now returns an error instead of silently empty (fix landed — likewise update)",none — read-only,VCST-5281; testing-checklist.md item 9 (confirmed defect); vc-module-profile-experience-api#141,Draft
-PRF-GQL-079,"[VCST-5281][P0 ROOT CAUSE] xProfile — contact.organizationId (Default-Org Login Context) Is NEVER Validated Against BlockingStatuses, Unlike contact.organizations",GraphQL > xProfile > OrganizationMembership > Status Fields,Critical,new,ECL-2.1; ECL-10.2,"Runner-native. Creates its OWN single-org throwaway user + org — it must NEVER flip a shared fixture into a blocking status. The previous version mutated ORG_USER canonical membership and restored it with HARDCODED status ""Approved"" and roleId ""org-employee"", overwriting her real no-override status and her org-maintainer role; because runner Cleanup is best-effort, a mid-case failure left the shared fixture Rejected and broke every later case and suite using that actor.
+"PRF-GQL-079","[VCST-5281][VCST-6132] xProfile - a single-org user whose only membership is Rejected: the implicit password grant returns 200 with a token that has no organization and no permission, and an explicit organization_id returns 400 user_is_rejected_in_organization","GraphQL > xProfile > OrganizationMembership > Status Fields","Critical","new","ECL-2.1; ECL-10.2","Runner-native. Creates its OWN single-org throwaway user + org — it must NEVER flip a shared fixture into a blocking status. The previous version mutated ORG_USER canonical membership and restored it with HARDCODED status ""Approved"" and roleId ""org-employee"", overwriting her real no-override status and her org-maintainer role; because runner Cleanup is best-effort, a mid-case failure left the shared fixture Rejected and broke every later case and suite using that actor.
 A purpose-made SINGLE-org user is also the truer repro: the reported P0 blast radius is precisely the single-org user who cannot escape the blocked context, which a multi-membership shared fixture does not model.
-Every status/role literal below describes a row THIS case creates, so nothing pre-existing is assumed or overwritten.",throwaway_user=AGENT-TEST-prfgql079@yopmail.com; throwaway_org=AGENT-TEST-PrfGql079; password={{DEFAULT_TEST_PASSWORD}}; store_id={{STORE_ID}},"[AUTH role=ADMIN_DEFAULT]
-[GQL-OP create_org]
-mutation CreateOrganization($input: InputCreateOrganizationType!) {
-  createOrganization(command: $input) { id name }
-}
-[GQL-VARS create_org] {""input"": {""name"": ""AGENT-TEST-PrfGql079""}}
-[GQL-EXEC create_org]
-[GQL-CAPTURE create_org.data.createOrganization.id → ORG_ID]
+Every status/role literal below describes a row THIS case creates, so nothing pre-existing is assumed or overwritten.","throwaway_user=AGENT-TEST-prfgql079-{{TIMESTAMP}}@yopmail.com; throwaway_org=AGENT-TEST-PrfGql079-{{TIMESTAMP}}; password={{DEFAULT_TEST_PASSWORD}}; store_id={{STORE_ID}}; timestamp={{TIMESTAMP}}","[AUTH role=ADMIN_DEFAULT]
+[REST-OP create_org]
+POST {{BACK_URL}}/api/members
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-PrfGql079-{{TIMESTAMP}}"", ""memberType"": ""Organization""}
+[REST-EXEC create_org]
+[REST-CAPTURE create_org.body.id → ORG_ID]
 [REST-OP create_member]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1149,43 +1138,67 @@ Body: {""firstName"": ""AGENT-TEST"", ""lastName"": ""PrfGql079"", ""memberType"
 [REST-OP create_account]
 POST {{BACK_URL}}/api/platform/security/users/create
 Content-Type: application/json
-Body: {""userName"": ""AGENT-TEST-prfgql079@yopmail.com"", ""email"": ""AGENT-TEST-prfgql079@yopmail.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": ""{{MEMBER_ID}}"", ""emailConfirmed"": true, ""password"": ""{{DEFAULT_TEST_PASSWORD}}""}
+Body: {""userName"": ""AGENT-TEST-prfgql079-{{TIMESTAMP}}@yopmail.com"", ""email"": ""AGENT-TEST-prfgql079-{{TIMESTAMP}}@yopmail.com"", ""userType"": ""Customer"", ""storeId"": ""{{STORE_ID}}"", ""memberId"": ""{{MEMBER_ID}}"", ""emailConfirmed"": true, ""password"": ""{{DEFAULT_TEST_PASSWORD}}""}
 [REST-EXEC create_account]
 [REST-OP get_user_id]
-GET {{BACK_URL}}/api/platform/security/users/AGENT-TEST-prfgql079@yopmail.com
+GET {{BACK_URL}}/api/platform/security/users/AGENT-TEST-prfgql079-{{TIMESTAMP}}@yopmail.com
 [REST-EXEC get_user_id]
 [REST-CAPTURE get_user_id.body.id → USER_ID]
 [REST-OP create_membership]
 POST {{BACK_URL}}/api/customer/organization-memberships
 Content-Type: application/json
-Body: {""userId"": ""{{USER_ID}}"", ""organizationId"": ""{{ORG_ID}}"", ""organizationName"": ""AGENT-TEST-PrfGql079"", ""status"": ""Approved"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}]}
+Body: {""userId"": ""{{USER_ID}}"", ""organizationId"": ""{{ORG_ID}}"", ""organizationName"": ""AGENT-TEST-PrfGql079-{{TIMESTAMP}}"", ""status"": ""Approved"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}]}
 [REST-EXEC create_membership]
 [REST-CAPTURE create_membership.body.id → MEMBERSHIP_ID]
 [REST-OP baseline_token]
 POST {{BACK_URL}}/connect/token
 Content-Type: application/x-www-form-urlencoded
-Body: grant_type=password&username=AGENT-TEST-prfgql079@yopmail.com&password={{DEFAULT_TEST_PASSWORD}}&storeId={{STORE_ID}}
+Body: grant_type=password&username=AGENT-TEST-prfgql079-{{TIMESTAMP}}@yopmail.com&password={{DEFAULT_TEST_PASSWORD}}&storeId={{STORE_ID}}
 [REST-EXEC baseline_token]
 [REST-OP flip_to_rejected]
 PUT {{BACK_URL}}/api/customer/organization-memberships/{{MEMBERSHIP_ID}}
 Content-Type: application/json
-Body: {""id"": ""{{MEMBERSHIP_ID}}"", ""userId"": ""{{USER_ID}}"", ""organizationId"": ""{{ORG_ID}}"", ""organizationName"": ""AGENT-TEST-PrfGql079"", ""status"": ""Rejected"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}]}
+Body: {""id"": ""{{MEMBERSHIP_ID}}"", ""userId"": ""{{USER_ID}}"", ""organizationId"": ""{{ORG_ID}}"", ""organizationName"": ""AGENT-TEST-PrfGql079-{{TIMESTAMP}}"", ""status"": ""Rejected"", ""roles"": [{""roleId"": ""org-employee"", ""roleName"": ""Organization employee""}]}
 [REST-EXEC flip_to_rejected]
 [REST-OP token_after_reject]
 POST {{BACK_URL}}/connect/token
 Content-Type: application/x-www-form-urlencoded
-Body: grant_type=password&username=AGENT-TEST-prfgql079@yopmail.com&password={{DEFAULT_TEST_PASSWORD}}&storeId={{STORE_ID}}
-[REST-EXEC token_after_reject]","[ERRORS label=create_org] errors[] empty {OBSERVED}
-[DATA label=baseline_token] body.access_token is non-null — baseline: an Approved single-org user signs in {OBSERVED}
-[NULL label=token_after_reject] body.access_token is null — once the user ONLY organization membership is a BlockingStatus, the implicit password grant (no organization_id) MUST NOT issue a token: the login-pinned org context has to be revalidated against BlockingStatuses exactly as contact.organizations already filters it {SPEC} (vc-module-customer#312 OrganizationIdClaimProvider / OrganizationIdRequestValidator)
-[DATA label=token_after_reject] body.errors.0.code = ""user_is_rejected_in_organization"" — the same structured refusal the EXPLICIT org-scoped grant already returns {OBSERVED} (probed 2026-07-30: a grant WITH an explicit organization_id returns HTTP 400 and this code, while the implicit grant returns HTTP 200 and a token carrying zero permissions)","[REST] the membership row {{MEMBERSHIP_ID}} reads status ""Rejected"" before token_after_reject runs
-[REST] no shared fixture is touched — every entity in this case is created and deleted by it","token_after_reject returns 200 with an access_token — EXPECTED TO FAIL TODAY: this is the open P0. The token is issued pinned to the blocked org and carries ZERO permissions, so every org-scoped call then returns Forbidden inside HTTP 200 and a single-org user is inescapably 403 on all /account/* and /company/* routes
-baseline_token fails (the arrangement itself is broken — investigate before reading the P0 assertion)
+Body: grant_type=password&username=AGENT-TEST-prfgql079-{{TIMESTAMP}}%40yopmail.com&password={{DEFAULT_TEST_PASSWORD}}&storeId={{STORE_ID}}
+[REST-EXEC token_after_reject]
+[REST-CAPTURE token_after_reject.body.access_token → IMPLICIT_TOKEN]
+[REST-OP me_implicit]
+POST {{BACK_URL}}/graphql
+Content-Type: application/json
+Authorization: Bearer {{IMPLICIT_TOKEN}}
+Body: {""query"": ""query { me { id permissions contact { organizationId organization { id } organizationsIds } } }""}
+[REST-EXEC me_implicit]
+[REST-OP token_explicit_org]
+POST {{BACK_URL}}/connect/token
+Content-Type: application/x-www-form-urlencoded
+Body: grant_type=password&username=AGENT-TEST-prfgql079-{{TIMESTAMP}}%40yopmail.com&password={{DEFAULT_TEST_PASSWORD}}&storeId={{STORE_ID}}&organization_id={{ORG_ID}}
+[REST-EXEC token_explicit_org]","[STATUS label=create_org] 200 {OBSERVED}
+[ERRORS label=create_membership] HTTP 200 {OBSERVED}
+[DATA label=baseline_token] body.access_token is non-null - baseline: an Approved single-org user signs in {OBSERVED}
+[ERRORS label=flip_to_rejected] HTTP 200 {OBSERVED}
+[ERRORS label=token_after_reject] HTTP 200 {BL} (BL-AUTH-016 / VCST-6132: a blocking membership status with no explicit organization is not refused)
+[DATA label=token_after_reject] body.access_token is non-null {BL} (BL-AUTH-016; VCST-6132 QA comment)
+[DATA label=me_implicit] body.data.me.id is non-null {OBSERVED} (the implicit token is a valid session)
+[COUNT label=me_implicit] body.data.me.permissions.length = 0 {BL} (BL-AUTH-016: the session has no organization, so the token carries no permission; read through me { permissions } because the runner cannot decode a JWT)
+[NULL label=me_implicit] body.data.me.contact.organization {BL} (BL-AUTH-016: the session has no organization; read through me { contact { organization } } with the implicit token)
+[ERRORS label=token_explicit_org] HTTP 400 {BL} (BL-AUTH-013 / VCST-6132: an explicit organization_id naming the blocked organization is refused)
+[DATA label=token_explicit_org] body.error = invalid_grant {BL}
+[DATA label=token_explicit_org] body.code = user_is_rejected_in_organization {BL} (BL-AUTH-013: Rejected maps to user_is_rejected_in_organization)
+[COUNT label=token_explicit_org] body.errors.length = 1 {BL} (BL-AUTH-016: exactly one error entry)
+[DATA label=token_explicit_org] body.errors.0.code = user_is_rejected_in_organization {BL}","[REST] the membership row {{MEMBERSHIP_ID}} reads status ""Rejected"" before token_after_reject runs
+[REST] no shared fixture is touched - every entity in this case is created and deleted by it","the implicit grant is refused (not 200) or answers with an error instead of a token (regression of the rule decided in VCST-6132)
+the implicit token carries an organization or any permission (me.permissions not empty, me.contact.organization not null)
+the explicit organization_id grant returns 200, a different code, or more than one error entry
+baseline_token fails (the arrangement itself is broken - investigate before reading the later assertions)
 any shared fixture status or roles change as a side effect of this case","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
-[REST DELETE /api/platform/security/users?names=AGENT-TEST-prfgql079@yopmail.com]
+[REST DELETE /api/platform/security/users?names=AGENT-TEST-prfgql079-{{TIMESTAMP}}@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}}]
-[REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5281; vc-module-customer#312; PROPOSED-BL-AUTH-014. Rewritten 2026-07-30: the previous version flipped the SHARED ORG_USER canonical membership to Rejected and restored it with hardcoded status ""Approved"" + roleId ""org-employee"" — overwriting her real no-override status and org-maintainer role even on the happy path, and leaving her Rejected whenever best-effort Cleanup did not complete. Now self-contained on a purpose-made single-org user.",Draft
+[REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5281; vc-module-customer#312; PROPOSED-BL-AUTH-014. Rewritten 2026-07-30: the previous version flipped the SHARED ORG_USER canonical membership to Rejected and restored it with hardcoded status ""Approved"" + roleId ""org-employee"" — overwriting her real no-override status and org-maintainer role even on the happy path, and leaving her Rejected whenever best-effort Cleanup did not complete. Now self-contained on a purpose-made single-org user. | Synced: VCST-7307 (2026-12-16) | Expectation updated 2026-12-17 to the decided rule: BL-AUTH-016 + BL-AUTH-013, VCST-6132 AC + QA comment (the earlier ""never validated"" premise predates VCST-6132; confirmed live 2026-12-17: implicit grant 200 with no organization and permission [], explicit organization_id 400 user_is_rejected_in_organization) | Promoted: REG-2026-12-17-1223 (2026-12-17)",Automated
 PRF-GQL-080,[VCST-5281] xProfile — Locked Org Sign-In Returns user_is_locked_in_organization at the Code Level (Never a Global Code); Missing storeId Masks the Real Error,GraphQL > xProfile > OrganizationMembership > Status Fields,Critical,BL-AUTH-013,ECL-2.1,"Runner-native. Closes checklist item 26 (VCST-5374 regression-adjacent): the P0-relevant claim is a specific error CODE, not just a DOM message (AUTH-065 in the frontend suite only asserts copy). Also pins the harness_notes gotcha from today's live run: /connect/token requires storeId (camelCase) alongside organization_id (snake_case) — omitting storeId returns user_cannot_login_in_store regardless of password and masks the real per-org status error.",org_id=@td(ORG_TECHFLOW.platform_id); store_id={{STORE_ID}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP setup_member]
 POST {{BACK_URL}}/api/members
@@ -1245,13 +1258,12 @@ POST {{BACK_URL}}/api/customer/organization-memberships/{{MEMBERSHIP_ID}}/unlock
 PRF-GQL-081,"[VCST-5281] xProfile — Authorization Failures on acceptOrganizationInvite and GetOrganizationAddresses Surface as HTTP 500, Not a Clean GraphQL errors[]",GraphQL > xProfile > OrganizationMembership > Error Handling,High,BL-GQL-004,ECL-10.2,"Runner-native. The org is created fresh and the actor is deliberately NEVER invited to it, which is what makes ""accept an invite that does not exist"" a valid arrangement.
 The previous version targeted the CANONICAL TechFlow org, where the actor IS already a member — so the premise (""never invited"") was false and the mutation acted on her real membership while the case claimed ""no state mutated"".
 Both of the previous assertions were [EVIDENCE] prose, which the runner does not evaluate, so the case scored 0/0 and silently mutated shared state. They are real assertions now.",throwaway_org=AGENT-TEST-PrfGql081,"[AUTH role=ADMIN_DEFAULT]
-[GQL-OP create_org]
-mutation CreateOrganization($input: InputCreateOrganizationType!) {
-  createOrganization(command: $input) { id name }
-}
-[GQL-VARS create_org] {""input"": {""name"": ""AGENT-TEST-PrfGql081""}}
-[GQL-EXEC create_org]
-[GQL-CAPTURE create_org.data.createOrganization.id → ORG_ID]
+[REST-OP create_org]
+POST {{BACK_URL}}/api/members
+Content-Type: application/json
+Body: {""name"": ""AGENT-TEST-PrfGql081"", ""memberType"": ""Organization""}
+[REST-EXEC create_org]
+[REST-CAPTURE create_org.body.id → ORG_ID]
 [AUTH role=ORG_USER]
 [GQL-OP accept_never_invited]
 mutation {
@@ -1260,7 +1272,7 @@ mutation {
     statusInOrganization
   }
 }
-[GQL-EXEC accept_never_invited]","[ERRORS label=create_org] errors[] empty {OBSERVED}
+[GQL-EXEC accept_never_invited]","[STATUS label=create_org] 200 {OBSERVED}
 [ERRORS label=accept_never_invited] errors[] non-empty — accepting an invite that was never issued must be refused {SPEC} (GraphQL error-handling convention, BL-GQL-004)
 [NULL label=accept_never_invited] data.acceptOrganizationInvite is null {SPEC}
 [DATA label=accept_never_invited] errors.0.extensions.code matches /^(NotFound|Forbidden)$/ {OBSERVED}","[REST] no membership exists for this actor in {{ORG_ID}} before or after the mutation — the case creates none
@@ -1268,7 +1280,7 @@ mutation {
 [EVIDENCE] CURRENTLY EXPECTED TO FAIL: the resolver throws an unhandled InvalidOperationException that surfaces as ""Error trying to resolve field"" / HTTP 500 instead of a structured NotFound/Forbidden code (summary.json appinsights.correlated_failures 2026-07-29; reconfirmed on revokeOrganizationInvite 2026-07-30)","the mutation returns 200 with a populated acceptOrganizationInvite (an invite that was never issued was accepted)
 the error is an unhandled server fault rather than a structured NotFound/Forbidden code (the defect this case pins)
 the actor canonical org membership status or roles change as a side effect","[AUTH role=ADMIN_DEFAULT]
-[REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5281; vc-module-profile-experience-api#141; BL-GQL-004. Rewritten 2026-07-30: previously targeted the canonical TechFlow org on a false ""never invited"" premise, carried only non-evaluated [EVIDENCE] prose (scoring 0/0 EMPTY), and declared ""no state mutated"" while mutating a shared fixture.",Draft
+[REST DELETE /api/members?ids={{ORG_ID}}]","VCST-5281; vc-module-profile-experience-api#141; BL-GQL-004. Rewritten 2026-07-30: previously targeted the canonical TechFlow org on a false ""never invited"" premise, carried only non-evaluated [EVIDENCE] prose (scoring 0/0 EMPTY), and declared ""no state mutated"" while mutating a shared fixture. | Synced: VCST-7307 (2026-12-16)",Draft
 PRF-GQL-082,"[VCST-5281] xProfile — Organization.myStatusInOrganization Always Reflects the CALLING User's Own Status, Never an Inspected Contact's",GraphQL > xProfile > OrganizationMembership > Status Fields,Low,PROPOSED-BL-CROSS-013,,"Runner-native. Schema (live-verified 2026-07-29): Organization.myStatusInOrganization: String takes NO arguments — it is resolved purely from the caller's own JWT/membership context, matching the org-context-is-JWT-only pattern already confirmed for rolesInOrganization/isLockedInOrganization (ORGROLE-016). Two different callers querying the SAME organization must each see only their OWN status, confirming there is no hidden way to inspect another member's status through this field.",org_id=@td(MULTI_ORG_TF_BR.org_techflow_id),"[AUTH role=TECHFLOW_ADMIN]
 [GQL-OP my_status_as_admin]
 query {
@@ -2137,3 +2149,144 @@ DELETE {{BACK_URL}}/api/platform/security/users?names=AGENT-TEST-prfgql113-<ts>@
 DELETE {{BACK_URL}}/api/members?ids=ACTOR_CONTACT_ID&ids=COLLEAGUE_ID (the address of the colleague goes with its contact)
 DELETE {{BACK_URL}}/api/platform/security/roles?ids=ROLE_NAME
 If the case aborted midway: search the contacts for the last name prefix Addr113, the users for the name prefix AGENT-TEST-prfgql113 and the roles for the prefix AGENT-TEST-addr-, delete every match, and confirm no AGENT-TEST-prfgql113 address is left in the organization.","VCST-7207 | Purpose:FUNC Archetype:SCOPE Technique:EP Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, same steps run live) | Promoted: REG-2026-12-09-1648 (2026-12-09)",Automated
+"PRF-GQL-114","xProfile - HTML markup in an address name, middle name, country name, region name, postal code or zip is refused with a validation error and nothing is saved","GraphQL > xProfile > Input Validation","High","BL-GQL-001","ECL-5.1; ECL-10.2","Runner-native. ORG_USER authenticated; the target is its own contact. Since ProfileExperienceApi #170 the address fields name, middleName, countryName, regionName, postalCode and zip (not only city and line1, PRF-GQL-032) are validated against HTML markup, as is the contact middleName. FIRST_NAME and LAST_NAME are read from contact(id) first, as in PRF-GQL-031. Nothing from the refused calls may be stored; the control call leaves a known-good address.","markup value = <b>x</b>; valid control name = Home office; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ORG_USER]
+[GQL-OP setup_me]
+query { me { memberId } }
+[GQL-EXEC setup_me]
+[GQL-CAPTURE setup_me.data.me.memberId -> MEMBER_ID]
+[GQL-OP fetch_contact]
+query { contact(id: ""{{MEMBER_ID}}"") { id firstName lastName } }
+[GQL-EXEC fetch_contact]
+[GQL-CAPTURE fetch_contact.data.contact.firstName -> FIRST_NAME]
+[GQL-CAPTURE fetch_contact.data.contact.lastName -> LAST_NAME]
+[GQL-OP html_name]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ name: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_name {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC html_name]
+[GQL-OP html_middleName]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ middleName: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_middleName {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC html_middleName]
+[GQL-OP html_countryName]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ countryName: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_countryName {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC html_countryName]
+[GQL-OP html_regionName]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ regionName: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_regionName {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC html_regionName]
+[GQL-OP html_postalCode]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ postalCode: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_postalCode {{TIMESTAMP}}"" }] }) { id } }
+[GQL-EXEC html_postalCode]
+[GQL-OP html_zip]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ zip: ""<b>x</b>"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-html_zip {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC html_zip]
+[GQL-OP html_contact_middle]
+mutation { updateContact(command: { id: ""{{MEMBER_ID}}"" firstName: ""{{FIRST_NAME}}"" lastName: ""{{LAST_NAME}}"" middleName: ""<b>x</b>"" }) { id } }
+[GQL-EXEC html_contact_middle]
+[GQL-OP control_plain]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ name: ""Home office"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-control_plain {{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC control_plain]
+[GQL-OP read_back]
+query { currentCustomerAddresses(first: 50) { items { id line1 name middleName countryName regionName postalCode zip } } }
+[GQL-EXEC read_back]
+[GQL-CAPTURE read_back.data.currentCustomerAddresses.items[?line1=AGENT-TEST-7307-control_plain {{TIMESTAMP}}].id -> ADDR_CONTROL_PLAIN]
+[GQL-OP delete_probe_addresses]
+mutation { deleteMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ id: ""{{ADDR_CONTROL_PLAIN}}"" line1: ""AGENT-TEST-7307-control_plain {{TIMESTAMP}}"" city: ""New York"" countryCode: ""USA"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC delete_probe_addresses]
+[GQL-OP read_after_delete]
+query { currentCustomerAddresses(first: 50) { items { line1 } } }
+[GQL-EXEC read_after_delete]","[ERRORS label=html_name] errors[] non-empty {OBSERVED} (A22: VALIDATION error naming addresses[0].name)
+[DATA label=html_name] data.updateMemberAddresses is null {SPEC} (refused: nothing saved)
+[ERRORS label=html_middleName] errors[] non-empty {OBSERVED} (A22: VALIDATION error naming addresses[0].middleName)
+[DATA label=html_middleName] data.updateMemberAddresses is null {SPEC} (refused: nothing saved)
+[ERRORS label=html_countryName] errors[] non-empty {OBSERVED} (A22: VALIDATION error naming addresses[0].countryName)
+[DATA label=html_countryName] data.updateMemberAddresses is null {SPEC} (refused: nothing saved)
+[ERRORS label=html_regionName] errors[] non-empty {OBSERVED} (A22: VALIDATION error naming addresses[0].regionName)
+[DATA label=html_regionName] data.updateMemberAddresses is null {SPEC} (refused: nothing saved)
+[ERRORS label=html_postalCode] errors[] non-empty {OBSERVED} (A22: VALIDATION error naming addresses[0].postalCode)
+[DATA label=html_postalCode] data.updateMemberAddresses is null {SPEC} (refused: nothing saved)
+[ERRORS label=html_zip] errors[] non-empty {OBSERVED} (A22: VALIDATION error naming addresses[0].zip)
+[DATA label=html_zip] data.updateMemberAddresses is null {SPEC} (refused: nothing saved)
+[ERRORS label=html_contact_middle] errors[] non-empty {OBSERVED}
+[DATA label=html_contact_middle] data.updateContact is null {SPEC}
+[ERRORS label=control_plain] errors[] empty {OBSERVED}
+[DATA label=control_plain] data.updateMemberAddresses.id is non-null {OBSERVED} (the same call without markup is saved)
+[EVIDENCE label=read_back] no stored address contains the characters < or > {OBSERVED}
+[ERRORS label=delete_probe_addresses] errors[] empty {OBSERVED}
+[COUNT label=read_after_delete] data.currentCustomerAddresses.items[*?line1=AGENT-TEST-7307-control_plain {{TIMESTAMP}}].length = 0 {OBSERVED} (the case removes the address it saved)","[API] GET /api/members/{{MEMBER_ID}} with an administrator token shows no markup in any address field","errors[] empty or data non-null on a markup probe; a stored value containing markup; the control call refused","none - the case deletes the address its control call saved (delete_probe_addresses)",VCST-7307; checklist A22; ProfileExperienceApi #170 README; extends PRF-GQL-032; Archetype:TAMPER Technique:EP Catches:address-field-markup-accepted | Promoted: REG-2026-12-17-1223 (2026-12-17),Automated
+"PRF-GQL-115","xProfile - address postal code is accepted at 32 characters and refused at 33; middle name, region name and country name at 128 and 129","GraphQL > xProfile > Input Validation","High","BL-GQL-001","ECL-5.1; ECL-8.1","Runner-native. ORG_USER authenticated; limits observed 2026-12-16 on vcptcore with ProfileExperienceApi pr-170 (postalCode 32; middleName, regionName, countryName 128). The strings are generated by the runner as N repetitions of 'a' (never typed out). Each probe uses a unique line1 (AGENT-TEST-7307-<probe> plus the run timestamp) so a saved address is identifiable and never merges into an existing one. The stored values are read back by those line1 values: the 32-character postalCode and the 128-character middleName are kept as sent; the 33- and 129-character probes are refused and store nothing.","lengths: postalCode 32/33; middleName, regionName, countryName 128/129; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ORG_USER]
+[GQL-OP setup_me]
+query { me { memberId } }
+[GQL-EXEC setup_me]
+[GQL-CAPTURE setup_me.data.me.memberId -> MEMBER_ID]
+[GQL-OP postalCode_32]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ postalCode: ""xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-postalCode_32-{{TIMESTAMP}}"" }] }) { id } }
+[GQL-EXEC postalCode_32]
+[GQL-OP postalCode_33]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ postalCode: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-postalCode_33-{{TIMESTAMP}}"" }] }) { id } }
+[GQL-EXEC postalCode_33]
+[GQL-OP middleName_128]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ middleName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-middleName_128-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC middleName_128]
+[GQL-OP middleName_129]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ middleName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-middleName_129-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC middleName_129]
+[GQL-OP regionName_128]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ regionName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-regionName_128-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC regionName_128]
+[GQL-OP regionName_129]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ regionName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-regionName_129-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC regionName_129]
+[GQL-OP countryName_128]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ countryName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-countryName_128-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC countryName_128]
+[GQL-OP countryName_129]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ countryName: ""aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"" countryCode: ""USA"" city: ""New York"" line1: ""AGENT-TEST-7307-countryName_129-{{TIMESTAMP}}"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC countryName_129]
+[GQL-OP read_back]
+query { currentCustomerAddresses(first: 50) { items { id line1 postalCode middleName regionName countryName } } }
+[GQL-EXEC read_back]
+[GQL-CAPTURE read_back.data.currentCustomerAddresses.items[?line1=AGENT-TEST-7307-postalCode_32-{{TIMESTAMP}}].id -> ADDR_POSTALCODE_32_]
+[GQL-CAPTURE read_back.data.currentCustomerAddresses.items[?line1=AGENT-TEST-7307-middleName_128-{{TIMESTAMP}}].id -> ADDR_MIDDLENAME_128_]
+[GQL-CAPTURE read_back.data.currentCustomerAddresses.items[?line1=AGENT-TEST-7307-regionName_128-{{TIMESTAMP}}].id -> ADDR_REGIONNAME_128_]
+[GQL-CAPTURE read_back.data.currentCustomerAddresses.items[?line1=AGENT-TEST-7307-countryName_128-{{TIMESTAMP}}].id -> ADDR_COUNTRYNAME_128_]
+[GQL-OP delete_probe_addresses]
+mutation { deleteMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ id: ""{{ADDR_POSTALCODE_32_}}"" line1: ""AGENT-TEST-7307-postalCode_32-{{TIMESTAMP}}"" city: ""New York"" countryCode: ""USA"" postalCode: ""10001"" }, { id: ""{{ADDR_MIDDLENAME_128_}}"" line1: ""AGENT-TEST-7307-middleName_128-{{TIMESTAMP}}"" city: ""New York"" countryCode: ""USA"" postalCode: ""10001"" }, { id: ""{{ADDR_REGIONNAME_128_}}"" line1: ""AGENT-TEST-7307-regionName_128-{{TIMESTAMP}}"" city: ""New York"" countryCode: ""USA"" postalCode: ""10001"" }, { id: ""{{ADDR_COUNTRYNAME_128_}}"" line1: ""AGENT-TEST-7307-countryName_128-{{TIMESTAMP}}"" city: ""New York"" countryCode: ""USA"" postalCode: ""10001"" }] }) { id } }
+[GQL-EXEC delete_probe_addresses]
+[GQL-OP read_after_delete]
+query { currentCustomerAddresses(first: 50) { items { line1 } } }
+[GQL-EXEC read_after_delete]","[ERRORS label=postalCode_32] errors[] empty {OBSERVED} (A23)
+[DATA label=postalCode_32] data.updateMemberAddresses.id is non-null {OBSERVED}
+[ERRORS label=postalCode_33] errors[] non-empty {OBSERVED} (MaximumLengthValidator on addresses[0].postalCode)
+[DATA label=postalCode_33] data.updateMemberAddresses is null {SPEC}
+[ERRORS label=middleName_128] errors[] empty {OBSERVED} (A23)
+[DATA label=middleName_128] data.updateMemberAddresses.id is non-null {OBSERVED}
+[ERRORS label=middleName_129] errors[] non-empty {OBSERVED} (MaximumLengthValidator on addresses[0].middleName)
+[DATA label=middleName_129] data.updateMemberAddresses is null {SPEC}
+[ERRORS label=regionName_128] errors[] empty {OBSERVED} (A23)
+[DATA label=regionName_128] data.updateMemberAddresses.id is non-null {OBSERVED}
+[ERRORS label=regionName_129] errors[] non-empty {OBSERVED} (MaximumLengthValidator on addresses[0].regionName)
+[DATA label=regionName_129] data.updateMemberAddresses is null {SPEC}
+[ERRORS label=countryName_128] errors[] empty {OBSERVED} (A23)
+[DATA label=countryName_128] data.updateMemberAddresses.id is non-null {OBSERVED}
+[ERRORS label=countryName_129] errors[] non-empty {OBSERVED} (MaximumLengthValidator on addresses[0].countryName)
+[DATA label=countryName_129] data.updateMemberAddresses is null {SPEC}
+[DATA label=read_back] data.currentCustomerAddresses.items[?line1=AGENT-TEST-7307-postalCode_32-{{TIMESTAMP}}].postalCode matches /^x{32}$/ {OBSERVED}
+[DATA label=read_back] data.currentCustomerAddresses.items[?line1=AGENT-TEST-7307-middleName_128-{{TIMESTAMP}}].middleName matches /^a{128}$/ {OBSERVED}
+[COUNT label=read_back] data.currentCustomerAddresses.items[*?line1=AGENT-TEST-7307-postalCode_33-{{TIMESTAMP}}].length = 0 {OBSERVED}
+[ERRORS label=delete_probe_addresses] errors[] empty {OBSERVED}
+[COUNT label=read_after_delete] data.currentCustomerAddresses.items[*?line1=AGENT-TEST-7307-postalCode_32-{{TIMESTAMP}}].length = 0 {OBSERVED}
+[COUNT label=read_after_delete] data.currentCustomerAddresses.items[*?line1=AGENT-TEST-7307-middleName_128-{{TIMESTAMP}}].length = 0 {OBSERVED}
+[COUNT label=read_after_delete] data.currentCustomerAddresses.items[*?line1=AGENT-TEST-7307-regionName_128-{{TIMESTAMP}}].length = 0 {OBSERVED}
+[COUNT label=read_after_delete] data.currentCustomerAddresses.items[*?line1=AGENT-TEST-7307-countryName_128-{{TIMESTAMP}}].length = 0 {OBSERVED}","[API] an administrator GET of the member shows the 128-character values stored in full (no silent truncation)","a probe at the limit refused; a probe over the limit accepted or truncated silently","none - the case deletes the four addresses it saved (delete_probe_addresses)",VCST-7307; checklist A23; ProfileExperienceApi #170 README; Archetype:BOUNDARY Technique:BVA Catches:address-length-limit-off-by-one | Promoted: REG-2026-12-17-1223 (2026-12-17),Automated
+PRF-GQL-116,"xProfile - a legitimate international address (accented letters, apostrophe, dotted hyphenated city, UK postal code) is saved unchanged",GraphQL > xProfile > Input Validation,Medium,BL-GQL-001,ECL-5.1,"Runner-native. ORG_USER authenticated. Guard against over-blocking by the new markup validation (#170): characters that look like markup but are not (apostrophe, dot, hyphen) must still pass.",first name Zoë; last name O'Neil; city St.-Petersburg; postal code SW1A 1AA; country GBR; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH] POST {{BACK_URL}}/connect/token for ORG_USER (password grant from the env test account, storeId B2B-store) -> OU_TOKEN
+[GQL-OP setup_me]
+query { me { memberId } }
+[GQL-EXEC setup_me]
+[GQL-CAPTURE setup_me.data.me.memberId -> MEMBER_ID]
+[GQL-OP intl]
+mutation { updateMemberAddresses(command: { memberId: ""{{MEMBER_ID}}"" addresses: [{ firstName: ""Zoë"" lastName: ""O'Neil"" city: ""St.-Petersburg"" countryCode: ""GBR"" line1: ""10 Downing Street"" postalCode: ""SW1A 1AA"" }] }) { id } }
+[GQL-EXEC intl]
+[GQL-OP intl_back]
+query { currentCustomerAddresses(first: 50) { items { firstName lastName city postalCode } } }
+[GQL-EXEC intl_back]","[ERRORS label=intl] errors[] empty {OBSERVED} (A24)
+[DATA label=intl] data.updateMemberAddresses.id is non-null {OBSERVED}
+[ERRORS label=intl_back] errors[] empty {OBSERVED}
+[EVIDENCE label=intl_back] the saved address returns the four values exactly as sent {OBSERVED}",[API] GET /api/members/{{MEMBER_ID}} with an administrator token shows the same four values,a legitimate address refused as markup; a value altered on save,none - restore the member with the control call of PRF-GQL-114,VCST-7307; checklist A24; ProfileExperienceApi #170 README; Archetype:FALLBACK Technique:EP Catches:markup-validation-over-blocks,Draft

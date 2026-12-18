@@ -464,6 +464,8 @@ interface ParsedRestOp {
   fileMimeType?: string;
   fileName?: string;
   jsonBody?: string;
+  /** Per-op `Authorization:` header; overrides the case's [AUTH] token. */
+  authorization?: string;
 }
 
 export interface McpOpResponse {
@@ -623,8 +625,14 @@ function parseRestOp(body: string): ParsedRestOp {
   let fileMimeType: string | undefined;
   let fileName: string | undefined;
   let jsonBody: string | undefined;
+  let authorization: string | undefined;
 
   for (const line of lines) {
+    const authMatch = line.match(/^Authorization:\s*(.+)$/i);
+    if (authMatch) {
+      authorization = authMatch[1].trim();
+      continue;
+    }
     const requestMatch = line.match(/^(GET|POST|PUT|PATCH|DELETE)\s+(.+)$/i);
     if (requestMatch) {
       method = requestMatch[1].toUpperCase();
@@ -662,6 +670,7 @@ function parseRestOp(body: string): ParsedRestOp {
     fileMimeType,
     fileName,
     jsonBody,
+    authorization,
   };
 }
 
@@ -686,12 +695,20 @@ async function executeRestOp(
   const resolvedBody = resolver.resolve(substituteIntoRestOp(block.body, variables));
   const parsed = parseRestOp(resolvedBody);
 
+  // `{{BACK_URL}}/api/…` with a BACK_URL that ends in "/" gives "host//api" (404 on vcptcore).
   const url = parsed.url.startsWith("http")
-    ? parsed.url
-    : `${backUrl.replace(/\/$/, "")}${parsed.url.startsWith("/") ? parsed.url : `/${parsed.url}`}`;
+    ? parsed.url.replace(/^(https?:\/\/[^/]+)\/{2,}/, "$1/")
+    :`${backUrl.replace(/\/$/, "")}${parsed.url.startsWith("/") ? parsed.url : `/${parsed.url}`}`;
 
   const headers: Record<string, string> = {};
-  if (token) headers["Authorization"] = `Bearer ${token}`;
+  // A per-op Authorization line acts as another user; silently falling back to the
+  // case token ran "deny-user" ops as admin, so an unresolved one fails loudly.
+  if (parsed.authorization !== undefined) {
+    if (/\{\{|^Bearer\s*$/i.test(parsed.authorization)) {
+      throw new Error(`[REST-OP ${block.label}] Authorization header did not resolve: ${parsed.authorization.slice(0, 40)}`);
+    }
+    headers["Authorization"] = parsed.authorization;
+  } else if (token) headers["Authorization"] = `Bearer ${token}`;
 
   let bodyInit: BodyInit | undefined;
   if (parsed.filePath) {

@@ -925,7 +925,7 @@ Cases MFA-033 and MFA-062 (suite 110a).
   edits the **GLOBAL** scope only; the store-scope override is API-only, and VirtoOZ's published guides (Platform
   Developer Guide's settings/v2 coverage, Platform User Guide's whitelist article) name no such override or its
   fallback — a released, in-use mechanism the docs do not cover (docs axis finding, not a defect in the mechanism
-  itself). **Server-side enforcement is implemented** (VCST-5450 AC #4, Done: "Related XAPI should accept only these roles; other roles should be rejected"): `changeOrganizationContactRole` rejects a role outside the whitelist and accepts a whitelisted one. No source states enforcement on `PUT /api/organizations`.
+  itself). **Server-side enforcement is implemented** (VCST-5450 AC #4, Done: "Related XAPI should accept only these roles; other roles should be rejected"): `changeOrganizationContactRole` rejects a role outside the whitelist and accepts a whitelisted one. **The REST routes enforce the same lists** (vc-module-customer#332, VCST-7307, Customer 3.1039.0): every route that saves organization roles (`/api/members`, `/api/organizations`, their bulk and PATCH variants) or membership roles (`/api/customer/organization-memberships`) checks each **added or removed** role — it must exist and, when the matching whitelist is **saved** in the platform settings, be on it (HTTP 400 otherwise; the module's default values alone do not limit the API), and the caller must be allowed by the platform to assign or remove that role (`platform:security:update:role`, optionally scoped to roles; HTTP 403 otherwise — administrators pass). A request that leaves the role set unchanged is handled as before, so a caller with only `customer:update` can still edit an organization or membership without touching its roles. A membership update without `roles` in the body clears the stored roles and therefore needs the right to remove them. At token time, organization roles outside a saved `Customer.OrganizationRolesWhitelist` add no permissions (matched on the role id and the role's own name).
 - **Verify:** Remove a currently-visible role from a NON-EMPTY GLOBAL whitelist → cache-reset + reload → picker no
   longer offers it. Empty GLOBAL whitelist → picker shows **ALL** platform roles (filter skipped) — this is correct,
   NOT a fallback bug. For a STORE-scoped override: write a NON-EMPTY store value via
@@ -935,7 +935,7 @@ Cases MFA-033 and MFA-062 (suite 110a).
   When asserting the legacy v1 surface, read `allowedValues`; when asserting the v2 tenant surface, read `value` —
   same content, inverted field name, not interchangeable across API versions. Add-direction persists round-trip
   after reload; clear-to-empty **persists** after reload as of Platform 3.1044.0 / vc-platform PR #3076 (VCST-5441
-  fixed 2026-07-15; previously silently reverted). Direct GraphQL `changeOrganizationContactRole` with a non-whitelisted role is rejected (`errors[]` non-empty) without blocking a whitelisted role on the same path.
+  fixed 2026-07-15; previously silently reverted). Direct GraphQL `changeOrganizationContactRole` with a non-whitelisted role is rejected (`errors[]` non-empty) without blocking a whitelisted role on the same path. REST: with a saved whitelist, `PUT /api/organizations` / organization-memberships adding a role outside it → 400 and nothing stored; the same add by a caller without `platform:security:update:role` → 403; a save that keeps the role set unchanged → 2xx for a `customer:update`-only caller.
 - **Violation signal:** With a NON-EMPTY GLOBAL whitelist, the picker offers a role outside it after a genuine
   cache-reset+reload, OR fails to narrow to the whitelist's entries; an EMPTY GLOBAL whitelist wrongly locks out /
   shows zero options (empty must show ALL roles — the filter is skipped by design); a case asserts "empty STORE
@@ -945,14 +945,16 @@ Cases MFA-033 and MFA-062 (suite 110a).
   inversion — silently asserts against the wrong field and can pass vacuously); a write is attempted against the v2
   `schema` endpoint's `allowedValues` (the pool is a hardcoded module constant, not a writable per-tenant resource);
   one whitelist's picker reflects the other whitelist's roles; clear-to-empty silently reverts (the pre-fix VCST-5441
-  signature — a re-appearance now means PR #3076 regressed); a non-whitelisted role is accepted by `changeOrganizationContactRole`, OR a whitelisted role is rejected (over-blocking).
+  signature — a re-appearance now means PR #3076 regressed); a non-whitelisted role is accepted by `changeOrganizationContactRole` or by a REST role save while the whitelist is saved, OR a whitelisted role is rejected (over-blocking); a REST role change succeeds for a caller without the role-assignment permission, OR an unchanged-role save is refused for a `customer:update` caller.
 - **Agents:** qa-frontend-expert, qa-backend-expert
 - **Docs:** platform/user-guide/docs/contacts/managing-organization-roles.md (published) — whitelists for organization and membership roles restrict assignable roles; reset cache after edits
 - **Docs:** platform/user-guide/docs/contacts/settings.md (published) — role whitelists in Customer settings control which roles are eligible for organizations and memberships
+- **Docs:** vc-module-customer README (from 3.1039.0) — settings and rules for organization and membership roles
 - **Source:** VCST-5441 (Done) — fixed dictionary setting (whitelist) not persisting when cleared to empty
+- **Source:** VCST-7307 — vc-module-customer#332 (released Customer 3.1039.0): REST routes saving organization and membership roles check every added or removed role against the saved whitelist (400) and the platform role-assignment permission (403); unchanged role sets pass as before; organization roles outside a saved Organization whitelist add no token permissions
 - **Source:** VCST-5450 (Done 2026-09-01; released customer 3.1023.0, profile-experience-api 3.1017.0, platform 3.1063.0) — AC #4: related XAPI should accept only whitelisted roles; other roles should be rejected
 - **Trust:** DECLARED
-- **Lifecycle:** SUSPECT — [case] ORGROLE-009, ORGROLE-010, ORGROLE-011, ORGROLE-012 failed in REG-2026-11-09-1635-W4
+- **Lifecycle:** SUSPECT — [bug] VCST-7347 — the Admin role pickers load only the first page of roles and filter it client-side, so whitelisted roles outside that page are not offered (ORGROLE-006, -007, -008, -018, -019 fail). The REST and token halves pass (ORGROLE-009..-030, REG-2026-12-17-1128)
 
 ### BL-B2B-012: Declining or revoking an invite changes a status — it never deletes the membership row `[P1-data]`
 - **Rule:** The membership lifecycle is **status transitions on a persistent row**, not row creation/deletion:
