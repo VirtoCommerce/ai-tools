@@ -180,7 +180,9 @@ export function judgeSmoke({ run, summary, log, model, changedOps = [], findingO
   const ran = Object.entries(journeys.byGroup).filter(([, r]) => Object.values(r).reduce((a, v) => a + (Number(v) || 0), 0) > 0);
   const noneCompleted = ran.length > 0 && ran.every(([, r]) => !(r.completed > 0));
   const refusedIn = new Set(errors.filter((e) => e.op === "Token").map((e) => e.group));
-  const idle = ran.filter(([g, r]) => !(r.completed > 0) && (noneCompleted || (r.skipped > 0 && refusedIn.has(g)))).map(([g, r]) => `${g} (${Object.entries(r).map(([k, v]) => `${k} ${v}`).join(", ") || "none"})`);
+  // A Token line that names no group could be any group's: read as refused in every group that ran.
+  const refusedAnywhere = refusedIn.has(undefined) || refusedIn.has(null) || refusedIn.has("");
+  const idle = ran.filter(([g, r]) => !(r.completed > 0) && (noneCompleted || (r.skipped > 0 && (refusedAnywhere || refusedIn.has(g))))).map(([g, r]) => `${g} (${Object.entries(r).map(([k, v]) => `${k} ${v}`).join(", ") || "none"})`);
   if (idle.length) reasons.push(`no journey completed in ${idle.join("; ")} — nothing past where they stopped was tested`);
   return { pass: reasons.length === 0, reasons, errors: byClass, blockedProduct, signatures, journeys };
 }
@@ -248,7 +250,7 @@ export async function runSmoke({
   // `--again`: a new attempt at the same head although one passed (0.5.3 — e.g. a pass that a person found hollow);
   // the earlier pass is kept in the journal, marked superseded, and the official run waits for the new verdict.
   if (sc.phase === "passed" && again) {
-    updateState((s) => { s.script.phase = "smoking"; s.script.supersededPass = { sha: s.script.passedSha, at: s.script.passedAt }; delete s.script.passedSha; delete s.script.passedAt; }, root);
+    updateState((s) => { s.script.phase = "smoking"; const was = s.script.supersededPass; s.script.supersededPass = [...(Array.isArray(was) ? was : was ? [was] : []), { sha: s.script.passedSha, at: s.script.passedAt }]; delete s.script.passedSha; delete s.script.passedAt; }, root);
     journal(root, sc.sprint, (dj) => { if (dj.smokes.passedSha) { dj.smokes.superseded = [...(dj.smokes.superseded || []), dj.smokes.passedSha]; delete dj.smokes.passedSha; } dj.outcome = "following"; });
     return runSmoke({ root, once, again: false, model, sleep, headOf, whoami, launchSmoke, poll, register });
   }
@@ -274,7 +276,7 @@ export async function runSmoke({
     const r = await launchSmoke();
     if (r.status === "refused") return { status: "refused", reasons: r.reasons };
     const now = readState(root).script.attempts || [];
-    current = { n: now.filter((a) => a.status !== "discarded").length + 1, runId: r.runId, sha: r.sha, status: "running", startedAt: new Date().toISOString(), url: r.url };
+    current = { n: now.filter((a) => a.status !== "discarded" && a.status !== "blocked-secret").length + 1, runId: r.runId, sha: r.sha, status: "running", startedAt: new Date().toISOString(), url: r.url };
     updateState((s) => { s.script.attempts = [...(s.script.attempts || []), current]; s.script.phase = "smoking"; }, root);
     journal(root, sc.sprint, (d) => { d.smokes.attempts.push({ n: current.n, runId: current.runId, sha: current.sha }); });
   }

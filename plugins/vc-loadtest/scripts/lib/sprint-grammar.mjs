@@ -79,8 +79,30 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
     return [`${short}:${sf.getLineAndCharacterOfPosition(d.start || 0).line + 1}: does not parse (${ts.flattenDiagnosticMessageText(d.messageText, " ")}) — refused in the sprint zone`];
   }
 
+  // ── HTML-like comments ──
+  // `<!--` and `-->` are comments when a file is run as a Script (not as a module, which k6 1.3.0 does): code outside a
+  // string, a template or a comment that spells one would read as another program there. Refused wherever it is code.
+  {
+    const hits = [...String(text).matchAll(/<!--|-->/g)].map((m) => m.index);
+    if (hits.length) {
+      const LITERALS = new Set([ts.SyntaxKind.StringLiteral, ts.SyntaxKind.NoSubstitutionTemplateLiteral, ts.SyntaxKind.TemplateHead, ts.SyntaxKind.TemplateMiddle, ts.SyntaxKind.TemplateTail, ts.SyntaxKind.RegularExpressionLiteral]);
+      const code = [];
+      const visit = (n) => {
+        if (n.kind >= ts.SyntaxKind.FirstJSDocNode && n.kind <= ts.SyntaxKind.LastJSDocNode) return; // a comment
+        const kids = n.getChildren(sf);
+        if (!kids.length) { if (!LITERALS.has(n.kind)) code.push([n.getStart(sf), n.end]); return; }
+        for (const k of kids) visit(k);
+      };
+      visit(sf);
+      for (const at of hits) {
+        if (code.some(([a, b]) => at >= a && at < b)) out.push(`${short}:${sf.getLineAndCharacterOfPosition(at).line + 1}: ${String(text).startsWith("<!--", at) ? "<!--" : "-->"} outside a string or a comment (an HTML-like comment when run as a script) — refused in the sprint zone (its code is read against an allowlist; anything else is a person's PR)`);
+      }
+    }
+  }
+
   // ── names ──
   const scopes = [];
+  let loopHeader = 0;
   const lookup = (name) => { for (let i = scopes.length - 1; i >= 0; i--) if (scopes[i].has(name)) return scopes[i].get(name); return null; };
   /** An identifier spelled with \u escapes reads as another name than it shows. */
   const plain = (id) => { if (id.getText(sf) !== ts.idText(id)) { refuse(id, `the name ${ts.idText(id)} spelled in \\u escapes`); return false; } return true; };
@@ -139,6 +161,16 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
   const isPlainLiteral = (init) => { const e = init && skipTypes(init); return !!e && ts.isObjectLiteralExpression(e) && e.properties.every((p) => ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)); };
   const withScope = (fill, body) => { const m = new Map(); fill(m); scopes.push(m); try { body(); } finally { scopes.pop(); } };
 
+  /** Local name → the name it is imported as (import { GraphQLOperation as Op } → Op: GraphQLOperation). A class name
+   * declared in the file is its own; the classes of the file that extend the operation base are collected as walked. */
+  const importedAs = new Map();
+  for (const st of sf.statements) {
+    if (!ts.isImportDeclaration(st) || !st.importClause || st.importClause.isTypeOnly) continue;
+    const nb = st.importClause.namedBindings;
+    if (nb && ts.isNamedImports(nb)) for (const e of nb.elements) if (!e.isTypeOnly) importedAs.set(ts.idText(e.name), (e.propertyName || e.name).text);
+  }
+  const operationClasses = new Set();
+
   // ── modifiers ──
   const OK_MODS = new Set([ts.SyntaxKind.ExportKeyword, ts.SyntaxKind.AbstractKeyword, ts.SyntaxKind.ReadonlyKeyword, ts.SyntaxKind.PublicKeyword, ts.SyntaxKind.ProtectedKeyword, ts.SyntaxKind.PrivateKeyword, ts.SyntaxKind.OverrideKeyword]);
   const mods = (n) => { for (const m of n.modifiers || []) if (!OK_MODS.has(m.kind)) refuse(m, `the modifier ${ts.isDecorator(m) ? "@decorator" : kindName[m.kind]}`); };
@@ -176,13 +208,23 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
   }
 
   // ── statements ──
+  /** A `using` or `await using` declaration list (NodeFlags.Using is set for both; fail closed if this TS has no flag). */
+  const isUsing = (l) => (typeof ts.NodeFlags.Using === "number" ? (l.flags & ts.NodeFlags.Using) !== 0 : /^\s*(await\s+)?using\b/.test(l.getText(sf)));
   function statement(s) {
     switch (s.kind) {
       case ts.SyntaxKind.ImportDeclaration: mods(s); spec(s, s.moduleSpecifier); return;
       case ts.SyntaxKind.ExportDeclaration: {
         mods(s);
         if (s.moduleSpecifier) spec(s, s.moduleSpecifier);
-        else if (s.exportClause && ts.isNamedExports(s.exportClause) && !s.isTypeOnly) for (const e of s.exportClause.elements) if (!e.isTypeOnly) ident(e.propertyName || e.name);
+        else if (s.exportClause && ts.isNamedExports(s.exportClause) && !s.isTypeOnly) {
+          for (const e of s.exportClause.elements) {
+            if (e.isTypeOnly) continue;
+            const local = e.propertyName || e.name;
+            // export { "a" as b }: a string names no binding of the file (and is not an identifier to look up).
+            if (!ts.isIdentifier(local)) refuse(local, "a string export name (export { 'a' as b })");
+            else ident(local);
+          }
+        }
         return;
       }
       case ts.SyntaxKind.InterfaceDeclaration: case ts.SyntaxKind.TypeAliasDeclaration: mods(s); return; // types do not run
@@ -191,7 +233,8 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
       case ts.SyntaxKind.VariableStatement: {
         mods(s);
         const l = s.declarationList;
-        if (!(l.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))) { refuse(s, "a var or using declaration (const and let only)"); return; }
+        // `await using` is flagged Const|Using: the Using bit refuses it (and `using`) before Const could admit it.
+        if (isUsing(l) || !(l.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))) { refuse(s, "a var or using declaration (const and let only)"); return; }
         for (const d of l.declarations) { binding(d.name); if (d.initializer) expr(d.initializer); }
         return;
       }
@@ -199,18 +242,20 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
       case ts.SyntaxKind.Block: block(s.statements); return;
       case ts.SyntaxKind.IfStatement: expr(s.expression); statement(s.thenStatement); if (s.elseStatement) statement(s.elseStatement); return;
       case ts.SyntaxKind.ForStatement: withScope((m) => { if (s.initializer && ts.isVariableDeclarationList(s.initializer)) for (const d of s.initializer.declarations) bindNames(d.name, "let", m); }, () => {
-        if (s.initializer) { if (ts.isVariableDeclarationList(s.initializer)) { if (!(s.initializer.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))) refuse(s, "a var declaration (const and let only)"); for (const d of s.initializer.declarations) { binding(d.name); if (d.initializer) expr(d.initializer); } } else expr(s.initializer); }
+        loopHeader++;
+        if (s.initializer) { if (ts.isVariableDeclarationList(s.initializer)) { if (isUsing(s.initializer) || !(s.initializer.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))) refuse(s, "a var or using declaration (const and let only)"); for (const d of s.initializer.declarations) { binding(d.name); if (d.initializer) expr(d.initializer); } } else expr(s.initializer); }
         if (s.condition) expr(s.condition);
         if (s.incrementor) expr(s.incrementor);
+        loopHeader--;
         statement(s.statement);
       }); return;
       case ts.SyntaxKind.ForOfStatement: withScope((m) => { if (ts.isVariableDeclarationList(s.initializer)) for (const d of s.initializer.declarations) bindNames(d.name, "const", m); }, () => {
         if (s.awaitModifier) refuse(s, "for await");
-        if (ts.isVariableDeclarationList(s.initializer)) { if (!(s.initializer.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))) refuse(s, "a var declaration (const and let only)"); for (const d of s.initializer.declarations) binding(d.name); } else target(s.initializer);
-        expr(s.expression);
+        if (ts.isVariableDeclarationList(s.initializer)) { if (isUsing(s.initializer) || !(s.initializer.flags & (ts.NodeFlags.Const | ts.NodeFlags.Let))) refuse(s, "a var or using declaration (const and let only)"); for (const d of s.initializer.declarations) binding(d.name); } else target(s.initializer);
+        loopHeader++; expr(s.expression); loopHeader--;
         statement(s.statement);
       }); return;
-      case ts.SyntaxKind.WhileStatement: expr(s.expression); statement(s.statement); return;
+      case ts.SyntaxKind.WhileStatement: loopHeader++; expr(s.expression); loopHeader--; statement(s.statement); return;
       case ts.SyntaxKind.ReturnStatement: if (s.expression) expr(s.expression); return;
       case ts.SyntaxKind.BreakStatement: case ts.SyntaxKind.ContinueStatement: if (s.label) refuse(s, "a labelled jump"); return;
       case ts.SyntaxKind.ThrowStatement:
@@ -251,6 +296,17 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
       else expr(f.body);
     });
   }
+  /** A class member named after the core's configuration (`config = …`) writes that name on the instance. */
+  const configMember = (n, where) => { const t = n && (ts.isIdentifier(n) ? ts.idText(n) : ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n) ? n.text : null); if (t !== null && CONFIG_NAMES.has(t)) refuse(n, `${where} named ${t} (the core's configuration)`); };
+  /** `return <expr>` in a constructor replaces the instance (a subclass's fields would land on that object). */
+  function constructorReturns(body) {
+    const visit = (n) => {
+      if (ts.isFunctionLike(n) || ts.isClassLike(n)) return; // their own returns
+      if (ts.isReturnStatement(n) && n.expression) refuse(n, "a return of a value in a constructor");
+      ts.forEachChild(n, visit);
+    };
+    ts.forEachChild(body, visit);
+  }
   function classDecl(c) {
     mods(c);
     let operation = false;
@@ -259,14 +315,21 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
       for (const t of h.types) {
         if (!ts.isIdentifier(t.expression)) { refuse(t, "extends something other than a declared or imported class name"); continue; }
         ident(t.expression);
-        if (ts.idText(t.expression) === "GraphQLOperation") operation = true;
+        const k = lookup(ts.idText(t.expression));
+        // Only a class name: a const holding a class (const Op = GraphQLOperation) would hide which class it is.
+        if (k && !["import", "class"].includes(k)) refuse(t.expression, `extends ${ts.idText(t.expression)}, a ${k} (a declared or imported class name only)`);
+        // The operation base under its imported name (import { GraphQLOperation as Op }), or a class of the file that
+        // extends it: its constructor's super() is read as an operation's too.
+        if (ts.idText(t.expression) === "GraphQLOperation" || importedAs.get(ts.idText(t.expression)) === "GraphQLOperation" || operationClasses.has(ts.idText(t.expression))) operation = true;
       }
     }
+    if (operation && c.name) operationClasses.add(ts.idText(c.name));
     for (const m of c.members) {
       switch (m.kind) {
         case ts.SyntaxKind.PropertyDeclaration:
           mods(m);
           propName(m.name, "a class member");
+          configMember(m.name, "a class member");
           if (m.initializer) {
             if (ts.isIdentifier(m.name) && ts.idText(m.name) === "form") formLiteral(m.initializer);
             else expr(m.initializer);
@@ -275,6 +338,8 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
         case ts.SyntaxKind.Constructor:
           mods(m);
           if (operation && m.body) superShape(m.body);
+          if (m.body) constructorReturns(m.body);
+          for (const p of m.parameters) if ((p.modifiers || []).length) configMember(p.name, "a parameter property");
           fn(m);
           break;
         case ts.SyntaxKind.MethodDeclaration:
@@ -325,6 +390,8 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
     if (ts.isIdentifier(e)) {
       const k = lookup(ts.idText(e));
       if (k && !["let", "param"].includes(k)) refuse(e, `an assignment to ${ts.idText(e)} (a ${k})`);
+      // undefined = 1, NaN++: a global value the file may read is never written.
+      if (!k && GLOBAL_VALUES.has(ts.idText(e))) refuse(e, `an assignment to the global ${ts.idText(e)}`);
       ident(e);
       return;
     }
@@ -360,6 +427,8 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
       case ts.SyntaxKind.StringLiteral: case ts.SyntaxKind.NoSubstitutionTemplateLiteral: case ts.SyntaxKind.TrueKeyword: case ts.SyntaxKind.FalseKeyword: case ts.SyntaxKind.NullKeyword: case ts.SyntaxKind.ThisKeyword: return;
       case ts.SyntaxKind.NumericLiteral:
         if (journeys && e.text !== "0" && e.text !== "1") refuse(e, `the number ${e.text} in a journey — every count, chance and limit comes from model.json methodology`);
+        // Outside journeys/ too, a loop's bound is never a number of the file (a page looping send() would multiply load).
+        else if (loopHeader > 0 && e.text !== "0" && e.text !== "1") refuse(e, `the number ${e.text} in a loop's header — a loop's bound comes from model.json methodology or the data`);
         return;
       case ts.SyntaxKind.TemplateExpression: for (const sp of e.templateSpans) expr(sp.expression); return; // its ${…} is code, walked like any other
       case ts.SyntaxKind.ParenthesizedExpression: case ts.SyntaxKind.AsExpression: case ts.SyntaxKind.SatisfiesExpression: case ts.SyntaxKind.NonNullExpression: case ts.SyntaxKind.TypeAssertionExpression: case ts.SyntaxKind.TypeOfExpression: case ts.SyntaxKind.VoidExpression:

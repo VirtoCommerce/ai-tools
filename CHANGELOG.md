@@ -8,6 +8,72 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## Review nits — `vc-loadtest` `0.5.4` — 2026-12-18
+
+Rows #20–#57 of the review rounds of 0.5.x (plugin and docs), each fixed minimally; #38 is left for a decision. D-083.
+
+### Fixed — the sprint-zone allowlist (`sprint-grammar.mjs`)
+
+- #37 An operation's `super()` literal check follows `import { GraphQLOperation as Op }` and a class of the file that
+  extends the base; `extends` a `const` holding a class is refused.
+- #39 `<!--` and `-->` outside a string or a comment are refused.
+- #40 No number but 0 and 1 in a loop's header in every zone, not only `journeys/` (D-083).
+- #41 `undefined = 1`, `NaN++` are refused.
+- #42 `using` and `await using` are refused (TypeScript flags `await using` Const).
+- #43 A class field or parameter property named after the core's configuration (`config = …`) is refused.
+- #44 `return <value>` in a constructor is refused.
+- #45 `export { "a" as b }` is refused with a readable reason instead of crashing the check.
+
+### Fixed — fix, triage, dry-run, smoke
+
+- #20 `zoneFiles` and the commit's own diff read `git diff --no-renames`: a file moved out of a zone shows both paths.
+- #22 A commit refused before it is made puts the fix's files and the journal back and unstages them.
+- #25 A walk call before the first step mark is given no step (it was the first step's).
+- #26 An operation's `open()` path is resolved against its class file's folder.
+- #27 A form's string escapes decode as in TypeScript (`'\n'` was `n`).
+- #28 An operation's base is its class's `super()` name, never its full name cut at the first `_` (script calls, the
+  diff, fix's default document).
+- #29 A carried-over replaceable variant is dropped on F1 by a prefix of its name, not by its name cut at `_`.
+- #30 A variant a share-0 group calls is never replaceable (that group is never walked).
+- #31 An attempt stopped as `blocked-secret` does not raise the next attempt's number.
+- #32 `supersededPass` keeps every pass `smoke --again` superseded (a list).
+- #33 A refused sign-in whose error line names no group counts in every group that ran.
+- #34 `checkOracle` matches exact class+operation entries first, so a sibling's renamed operation is not a removal.
+- #35 The dry-run's uncommitted-changes check covers the whole `load-tests/` folder (the report folder aside).
+- #36 The dry-run child awaits the group function.
+- #48 A rename keeps the old document when any class, a plain one of another operation included, still opens it.
+- #49 `runTriage`'s and `runDryRun`'s JSDoc sit on their functions again.
+- #50 A re-triage keeps a reason only for the SAME entry to the last field (bin, kind, group, step, operation, message with its counts, the whole difference): any change starts open, so an old reason never lands on another change (four review rounds each found a looser key matching two changes). The journal keeps the difference itself as `differenceKey` (before, it was never written, so the key fell back to the message), and a `different-documents` or wiring `selection-set-changed` difference names the page's documents (hashed): two pairs of documents under one name no longer share a reason (review round 5).
+- #51 A rename whose model.json part failed says so on its applied journal entry.
+- #52 A dry-run's own "listed in the step map only" reason is replaced once the entry is no longer named.
+- #53 A rename moves a threshold key whose value is a number or null.
+
+### Fixed — run, dispatch, rules
+
+- #21 The dispatch tool reads `operations/` through `contentAt` (path encoded; a file the contents API cannot return
+  whole is refused, never read as empty).
+- #23 The index a run wrote to labels it before the launch record; a disagreement is refused (D-083).
+- #24 A run whose artifact downloaded without `run.json` says so instead of "download failed".
+- #46 `declaresInput` reads the `inputs:` of `workflow_dispatch:` only, never a `workflow_call:` block's.
+- #47 The other-host check is documented as a hint (an address built from parts passes it; only the core sends).
+- #54 Reference z49 passes `{ replaced }`, so it is refused by the sibling rule it names.
+
+### Docs
+
+- #55 0.5.2's "never replaceable" note: a carried-over entry is dropped only when its operation is F1 again.
+- #56 D-081 names `forms.replaceable` where it wrote `forms.unseen`.
+- #57 The drill's marker filter skips only the `---`/`+++` headers, and M7's markers are unique to the mutation.
+
+### Not fixed
+
+- #38 Dispatch checking that the merge-base contains the hardened core needs a decision on where that minimum is
+  recorded: a harness commit written into the plugin would be a transcribed constant, and wrong for every other
+  client's harness.
+
+Reference: 136 cases (z53 the grammar nits, z54, r25, s51–s54; s46 and s47 updated).
+
+---
+
 ## The script's own changes are followed; a smoke that tested nothing does not pass — `vc-loadtest` `0.5.3` — 2026-12-18
 
 Found by the stale-script drill (`docs/superpowers/plans/vc-loadtest/drill/`: 3 of 7 on 0.5.2, 7 of 7 now) and by
@@ -61,8 +127,9 @@ the live run of sprint 26-26. D-082.
   dropped from a class that stays is still refused, and the move needs the deleted variant in the sprint's
   `forms.replaceable` (`decisions.json`: unseen although every walk performed the steps that call it; read by `fix`
   and the dispatch tool) and sent by no class of the branch — a variant the walks still send, or did not reach, keeps
-  its check. Never replaceable: a variant an ambiguous (F2) call matched, a variant of an operation whose forms
-  cannot be read or overlap, one whose group was walked without step marks. `fix` reads the journal as the commit
+  its check. Never made replaceable: a variant an ambiguous (F2) call matched, a variant of an operation whose forms
+  cannot be read or overlap, one whose group was walked without step marks. An entry carried over from an earlier
+  triage (its variant already deleted) is dropped only when its operation is F1 again. `fix` reads the journal as the commit
   carries it, as the dispatch tool does. Reference z48–z51.
 
 ---

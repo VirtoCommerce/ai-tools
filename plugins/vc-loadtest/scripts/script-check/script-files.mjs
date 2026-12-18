@@ -97,14 +97,15 @@ export function literalShape(text) {
   return "null";
 }
 
-/** Every operation class of the harness: full name → { file, className } (operations/**\/*.ts, the base class aside). */
+/** Every operation class of the harness: full name → { file, className, operationName } (operations/**\/*.ts, the base
+ * class aside); operationName is the class's super() first argument. */
 export function operationClasses(loadTestsDir) {
   const out = new Map();
   const dir = join(loadTestsDir, "operations");
   if (!existsSync(dir)) return out;
   for (const f of readdirSync(dir, { recursive: true }).map(String).filter((x) => x.endsWith(".ts") && x !== "GraphQLOperation.ts").sort()) {
     const file = join(dir, f);
-    for (const c of tsClasses(readFileSync(file, "utf8"))) if (c.operation && !out.has(c.operation)) out.set(c.operation, { file, className: c.name });
+    for (const c of tsClasses(readFileSync(file, "utf8"))) if (c.operation && !out.has(c.operation)) out.set(c.operation, { file, className: c.name, operationName: c.opName });
   }
   return out;
 }
@@ -153,8 +154,9 @@ export function scriptCalls(model, loadTestsDir) {
     for (const step of def.steps || []) {
       for (const op of (def.requestMap || {})[step] || []) {
         if (rest.has(op)) continue; // Token, Logout: plain HTTP of the core's AuthClient
-        const operationName = baseOperation(op);
         if (!classes.has(op)) { notes.push(`${g}/${step}: requestMap names ${op}, but no class in operations/ sends it`); continue; }
+        // The class's own super() operation name, never the full name cut at a _ (an operation name may contain one).
+        const operationName = classes.get(op).operationName || baseOperation(op);
         if (!(operationName in docs) && !ownDocument(classes.get(op))) { notes.push(`${g}/${step}: operations/ sends ${op}, but graphql/${operationName}.graphql is missing`); continue; }
         if (!cache.has(op)) cache.set(op, classVariables(loadTestsDir, op, classes));
         list.push({ op, operationName, step, variables: cache.get(op), headers: {} });

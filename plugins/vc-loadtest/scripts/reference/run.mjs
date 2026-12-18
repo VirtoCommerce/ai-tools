@@ -44,6 +44,16 @@ export async function cases() {
   const WF_SHA = "on:\n  workflow_dispatch:\n    inputs:\n      profile:\n        type: string\n      sha:\n        type: string\n        default: ''\njobs:\n  x: {}\n";
   const WF_DEEP = "on:\n  workflow_dispatch:\n    inputs:\n      profile:\n        type: string\n        sha: 1\njobs:\n  x:\n    env:\n      sha: 1\n";
   out.push(row("r18b", "the input sha: declared under inputs counts; a deeper key or a key under jobs does not", [true, false, false], [declaresInput(WF_SHA, "sha"), declaresInput(WF_DEEP, "sha"), declaresInput(WF_NEW, "sha")]));
+  // Review nits #23, #46 (0.5.4): the index the run wrote to decides over the launch record, and a disagreement is
+  // refused; a workflow_call: block's inputs are not workflow_dispatch's.
+  const WF_CALL = "on:\n  workflow_call:\n    inputs:\n      sha:\n        type: string\n  workflow_dispatch:\n    inputs:\n      profile:\n        type: string\njobs:\n  x: {}\n";
+  const offIdx = { ...run, profile: "sprint-closed", debug: undefined, esIndex: "debug__platform__3.1__2026", k6: { ...run.k6, thresholdFactor: 1 } };
+  out.push(row("r25", "a launch record that disagrees with the index the run wrote to: the index decides the label and the run is refused; a workflow_call input is not a dispatch input", [true, true, false, true], [
+    labelRun(offIdx, { debug: false }).debug,
+    Boolean(checkRunJson(labelRun(offIdx, { debug: false }), { debug: false }).refused),
+    declaresInput(WF_CALL, "sha"),
+    declaresInput(WF_CALL, "profile"),
+  ]));
   const SHA = "a".repeat(40);
   const runs = [{ id: 2, display_title: "loadtest other", head_sha: SHA, html_url: "u2" }, { id: 1, display_title: "loadtest run-1", head_sha: "b".repeat(40), html_url: "u1" }];
   out.push(row("r18c", "the started run, found by its run-name: at another head_sha it is not ok; not listed, it is not found", [{ found: true, id: 1, url: "u1", headSha: "b".repeat(40), ok: false }, { found: true, id: 2, url: "u2", headSha: SHA, ok: true }, { found: false }], [startedRun(runs, "run-1", SHA), startedRun([{ ...runs[0], display_title: "loadtest run-1" }], "run-1", SHA), startedRun(runs, "run-9", SHA)]));

@@ -52,18 +52,21 @@ How each check is made:
   kind — such code is a person's PR. A file that does not parse, and a plugin whose `typescript` cannot be loaded, are
   refused (fail closed). Types (interfaces, type aliases, annotations, `as`, `!`) are not walked: they do not run.
   Type arguments in a call or `new` (`f<T>(x)`) are refused: k6 reads `f < T > (x)` as two comparisons and runs `T`.
-  A `.mts`/`.cts` file is refused: k6 reads it as JavaScript, TypeScript as TypeScript.
+  A `.mts`/`.cts` file is refused: k6 reads it as JavaScript, TypeScript as TypeScript. `<!--` and `-->` outside a
+  string or a comment are refused (an HTML-like comment when a file runs as a script).
   - **Statements**: `import` / `export … from` of a relative code file (`.ts`, `.js`) inside `operations/`, `domain/`,
     `pages/`, `journeys/` or `core/` (no `k6` module, URL, package, attributes; the path of letters, digits, `_ . / -` only) — from `core/`, types and the one value
     `Journey` only (no other core class, default or `* as` import, or re-export: a branch that could build its own
-    `LoadConfig` / `AuthClient` would send the real session anywhere); `export { … }` of declared names;
+    `LoadConfig` / `AuthClient` would send the real session anywhere); `export { … }` of declared names (not a string name: `export { "a" as b }`);
     `interface` / `type`; `class`; `function`; `const` / `let`; an expression; a block; `if` / `else`; `for (…;…;…)`;
     `for … of` (no `await`); `while`; `switch`; `return`; `break` / `continue` without a label; `throw new Error(…)`.
-    Refused, among the rest: `var`, `for … in`, `try`, labels, `with`, `debugger`, `enum`, `namespace`,
+    Refused, among the rest: `var`, `using` / `await using`, `for … in`, `try`, labels, `with`, `debugger`, `enum`, `namespace`,
     `export default`, `declare`, decorators.
-  - **Classes**: `extends` a declared or imported name; fields, a constructor, methods (with `export`, `abstract`,
+  - **Classes**: `extends` a declared or imported class name (not a `const` holding one); fields, a constructor, methods (with `export`, `abstract`,
     `readonly`, `public` / `protected` / `private`, `override`); no getter, setter, `static`, `#private`, computed
-    name or optional method. An operation (`extends GraphQLOperation`) calls `super()` with string literals and
+    name or optional method; no member or parameter property named after the core's configuration (below); no
+    `return <value>` in a constructor (it would replace the instance). An operation (`extends GraphQLOperation`,
+    under its own name, an `import … as` name, or a class of the file that extends it) calls `super()` with string literals and
     `open('../graphql/<f>.graphql')` only, and its `readonly form` is a literal `{ filled?: ['…'], empty?: ['…'] }`
     (Rule 5: the plugin reads it from the text).
   - **Functions**: arrow functions and function / method declarations — not `async`, not generators; no `function`
@@ -83,7 +86,7 @@ How each check is made:
     values hold the account pools), `Math.min|max|floor|ceil|round|abs`; `throw new Error(…)`; `open('../graphql/<Name>.graphql')`
     (one string literal). Every other global — `__ENV`, `__VU`, `__ITER`, `globalThis`, `eval`, `Function`, `Reflect`,
     `Proxy`, `require`, `console`, `JSON`, `setTimeout`, `http`, `sleep`, … — is simply not declared, so it is
-    refused; a binding may not take an allowed global's name.
+    refused; a binding may not take an allowed global's name, and `undefined` / `NaN` / `Infinity` are never assigned.
   - **Property names never used** (a member, an object key, a destructuring key, a class member, a constructor's
     parameter property such as `constructor(public x)`): `constructor`,
     `prototype`, `__proto__`, `__defineGetter__` and the like, `caller`, `callee`, `arguments`, `call`, `apply`, `bind`
@@ -97,12 +100,16 @@ How each check is made:
     a computed target.
   - **Load levers**: `think.pause()` takes the name of a `methodology.think` entry of the branch's model as a string
     literal; `rng.chance()` takes a `methodology.chance` value; in `journeys/` no number but `0` and `1` (every count,
-    chance and limit comes from `methodology`).
+    chance and limit comes from `methodology`); in every zone, no number but `0` and `1` in a loop's header (a `for`'s
+    initializer, condition and step, a `while` condition, a `for … of` list) — a loop's bound comes from `methodology`
+    or the data. Not closed (an owner's decision): a `for … of` over a long literal list, nested loops and recursion in
+    `pages/`.
   - **When the harness changes**, its own sprint zone must still pass: `node scripts/script-check.mjs grammar
     [--load-tests <dir>]` reads every code file of the zone on disk against the allowlist. A shape the harness needs
     and the list lacks is added to `sprint-grammar.mjs` as that precise shape, never as a node kind wholesale.
 - **No way out for a secret.** In the lines a branch adds, in every zone, a URL or host other than the host of
-  `model.json` `environment.storefrontUrl` is refused. The allowlist above closes the rest: only the core reads the
+  `model.json` `environment.storefrontUrl` is refused. That check is a hint, not a wall: it reads written
+  addresses only, so an address built from parts (`'https:/' + '/host'`) passes it. The allowlist above closes the rest: only the core reads the
   job's environment, where `LOADTEST_ACCOUNT_PASSWORD` is, and only the core sends. The allowlist has no types, so it
   cannot tell an object of the core passed whole (the context, a session, a page holding one) from data; the core keeps
   that safe on its side — a session's secrets (the account, the token, the headers) are not enumerable, so no spread or

@@ -249,7 +249,9 @@ function tokenCounts(text, re, code) {
 const grown = (before, after, re, code) => { const b = tokenCounts(before, re, code); return [...tokenCounts(after, re, code)].filter(([k, n]) => n > (b.get(k) || 0)).map(([k]) => k); };
 const URL_HOST = /\b(?:https?|wss?):\/\/([A-Za-z0-9.-]+)/gi;
 
-/** An address on another host than the storefront's, gained by any file of the branch (counted per host). */
+/** An address on another host than the storefront's, gained by any file of the branch (counted per host). A hint, not
+ * a wall: an address built from parts ('https:/' + '/host') is not seen; what stops a send is that only the core sends
+ * (knowledge/harness-rules.md §No way out for a secret). */
 export function secretRefusals(path, before, after, storefrontHost) {
   const own = String(storefrontHost || "").toLowerCase();
   return grown(before, after, URL_HOST, isCode(path))
@@ -590,7 +592,16 @@ export function checkOracle(baseSources, headSources, { replaced = [] } = {}) {
   const replacedOps = new Set(Array.isArray(replaced) ? replaced : []);
   const used = new Set();
   const lost = [];
-  for (const b of all(baseSources)) {
+  const base = all(baseSources);
+  // Exact matches (same class AND same operation) first: a greedy class-or-operation match could take the entry another
+  // base entry needs exactly, and refuse a branch that removed nothing.
+  const exact = new Set();
+  base.forEach((b, j) => {
+    const k = head.findIndex((h, i) => !used.has(i) && h.entry === b.entry && h.className === b.className && h.operation === b.operation);
+    if (k !== -1) { used.add(k); exact.add(j); }
+  });
+  for (const [j, b] of base.entries()) {
+    if (exact.has(j)) continue;
     const moved = (h) => replacedOps.has(b.operation) && !headOps.has(b.operation) && !headClasses.has(b.className) && b.sub && h.sub && h.opName === b.opName && !baseNames.has(h.className) && !baseOps.has(h.operation);
     const k = head.findIndex((h, i) => !used.has(i) && h.entry === b.entry && (h.className === b.className || (b.operation && h.operation === b.operation)));
     if (k !== -1) { used.add(k); continue; }

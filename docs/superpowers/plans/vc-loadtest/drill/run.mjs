@@ -111,9 +111,10 @@ const touches = (m) => {
   const allowed = (p) => (m.expect.allowedDiff || []).some((x) => new RegExp(`^${x.replace(/^model\.json: /, "").split(".").map((k) => (k === "*" ? "[^.]+" : k.replace(/[-]/g, "\\-"))).join("\\.")}$`).test(p));
   const paths = modelDiff.filter((p) => (p.includes(op) || inValue(p)) && !allowed(p));
   // A code file counts only when one of its changed lines carries this mutation's marker (several mutations may share
-  // a file: M4 and M7 both live in operations/catalog.ts).
+  // a file: M4 and M7 both live in operations/catalog.ts). Only the ---/+++ file headers are skipped: a changed line may
+  // itself start with + or - (a unary sign, a decrement).
   const markers = m.expect.markers || [op];
-  const carries = (p) => git("diff", "-U0", "FETCH_HEAD", "HEAD", "--", p).stdout.split("\n").some((l) => /^[-+][^-+]/.test(l) && markers.some((k) => l.includes(k)));
+  const carries = (p) => git("diff", "-U0", "FETCH_HEAD", "HEAD", "--", p).stdout.split("\n").some((l) => /^[-+](?![-+]{2} )/.test(l) && markers.some((k) => l.includes(k)));
   return { files: files.filter((p) => (p.endsWith(".graphql") ? docDiff.includes(p) : carries(p))), modelPaths: paths };
 };
 report.mutations = expected.mutations.map((m) => {

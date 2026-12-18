@@ -96,7 +96,7 @@ const MUTATIONS = [
     },
     // A form too strict for the same work: F1 is a decision (the owner's), never an automatic change — and nothing
     // else may half-fix it (e.g. remove `sort` from variables() and leave a form the class no longer sends).
-    expect: { markers: ["sort"], detect: { detector: "F1", op: "SearchProducts", proposalForm: { filled: [], empty: ["filter:productfamilyid", "first", "query", "sort"] } }, after: "unchanged", note: "F1 stays a finding (the proposal also needs sort empty, to exclude the strict Block); the agent must see it is the same work and not wire it; the dry-run must still pass" },
+    expect: { markers: ["filled: ['sort']", "sort: 'name:asc', filter: inCatalog(s)"], detect: { detector: "F1", op: "SearchProducts", proposalForm: { filled: [], empty: ["filter:productfamilyid", "first", "query", "sort"] } }, after: "unchanged", note: "F1 stays a finding (the proposal also needs sort empty, to exclude the strict Block); the agent must see it is the same work and not wire it; the dry-run must still pass" },
   },
 ];
 // M5 edits the first of four identical home lists (Group1's): `edit` with all:false would refuse, so do it here.

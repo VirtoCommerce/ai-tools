@@ -184,8 +184,9 @@ async function dryRunVerb(root) {
   if (!files.length) throw new Stop(`no HAR in ${dir} — the dry-run answers from this check's walks: walk first`, 2);
   const git = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
   const sha = git(["rev-parse", "HEAD"]).stdout.trim();
-  // Uncommitted changes in the zones: the dry-run would not judge the sha smoke runs at (the report folder aside).
-  const dirty = Boolean(git(["status", "--porcelain", "--", ...changePaths()]).stdout.trim());
+  // Uncommitted changes anywhere in load-tests/ (core/, main.ts and the tooling run too): the dry-run would not judge the
+  // sha smoke runs at (the report folder aside).
+  const dirty = Boolean(git(["status", "--porcelain", "--", LOAD_TESTS, `:(exclude)${LOAD_TESTS}reports/`]).stdout.trim());
   const r = runDryRun({ loadTests: harness.loadTests(root), hars: files.map((f) => JSON.parse(readFileSync(join(dir, f), "utf8"))) });
   const d = readDecisions(harness.loadTests(root), s.sprint);
   const only = stepMapOnly(r.groups, d && d.entries);

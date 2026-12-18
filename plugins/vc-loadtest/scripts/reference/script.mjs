@@ -9,11 +9,12 @@ import { renderReport } from "../script-check/report-html.mjs";
 import { scriptCalls } from "../script-check/script-files.mjs";
 import { judgeSmoke, journeyOutcomes, runSmoke, tokensRefused } from "../script-check/smoke.mjs";
 import { journalStepMapOnly, judgeGroup, runDryRun, stepMapOnly } from "../script-check/dry-run.mjs";
-import { checkRequests, filledPaths, filterTerms, formOverlaps, matchVariants, proposeVariant, readForms } from "../script-check/forms.mjs";
+import { checkRequests, classForm, filledPaths, filterTerms, formOverlaps, matchVariants, proposeVariant, readForms } from "../script-check/forms.mjs";
 import { diffGroup, shapeDiff } from "../script-check/diff.mjs";
 import { prBody } from "../script-check/pr.mjs";
 import { detectWalk, findingLimits, triage } from "../script-check/triage.mjs";
 import { keepDecided, performedSteps } from "../script-check/cycle.mjs";
+import { buildDecisions } from "../lib/decisions.mjs";
 import { errorLines as errorLinesOf } from "../run.mjs";
 import { renameInModel } from "../script-check/fix.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -194,6 +195,9 @@ export async function cases() {
   {
     const M = '{\n  "groups": { "G": { "requestMap": { "s": ["A", "Old"] } } },\n  "thresholds": {\n    "p": {\n      "_base": { "Old": 1 },\n      "operations": { "Old": { "p95Ms": 5 } }\n    }\n  }\n}\n';
     const r = JSON.parse(renameInModel(M, "Old", "New"));
+    // Review nit #53 (0.5.4): a threshold whose value is a number or null is renamed too, never left under the old key.
+    const N = JSON.parse(renameInModel(M.replace('"Old": { "p95Ms": 5 }', '"Old": null'), "Old", "New") || "null");
+    out.push(row("s52", "a rename moves a threshold key whose value is null", { ops: ["New"], carried: { New: "Old" } }, { ops: N && Object.keys(N.thresholds.p.operations), carried: N && N.thresholds.p._carriedOver }));
     out.push(row("s43", "a rename moves the step map and thresholds.*.operations, carries the threshold over, leaves _base (a sprint may not change it)", { map: ["A", "New"], ops: ["New"], carried: { New: "Old" }, base: ["Old"], taken: null }, { map: r.groups.G.requestMap.s, ops: Object.keys(r.thresholds.p.operations), carried: r.thresholds.p._carriedOver, base: Object.keys(r.thresholds.p._base), taken: renameInModel(M.replace('"A"', '"New"'), "Old", "New") }));
   }
   out.push(row("s44", "a step-map entry neither the walks nor the script send there is named; one the script sends, or one the walks still send, is not", [{ group: "G", step: "home", op: "GetOrders" }], stepMapOnly([{ group: "G", steps: { unsent: { home: ["GetOrders", "GetProductConfigurations"] } } }], [{ kind: "removed", group: "G", op: "GetOrders" }, { kind: "added", group: "G", op: "GetProductConfigurations" }])));
@@ -211,7 +215,7 @@ export async function cases() {
     const again = await runSmoke({ root: root2, once: true, again: true, model, headOf: () => HEAD2, launchSmoke: async () => { fired.push(2); return { status: "dispatched", runId: "lt-2", sha: HEAD2 }; }, poll: () => ({ status: "running" }) });
     const st = JSON.parse(readFileSync(join(root2, ".vc-loadtest", "state.json"), "utf8")).script;
     rmSync(root2, { recursive: true, force: true });
-    out.push(row("s46", "a passed smoke stays passed; `smoke --again` starts a new attempt at the same head and keeps the earlier pass as superseded", { kept: "passed", again: "running", fired: [2], passedSha: undefined, superseded: HEAD2 }, { kept: kept.status, again: again.status, fired, passedSha: st.passedSha, superseded: st.supersededPass && st.supersededPass.sha }));
+    out.push(row("s46", "a passed smoke stays passed; `smoke --again` starts a new attempt at the same head and keeps the earlier pass as superseded", { kept: "passed", again: "running", fired: [2], passedSha: undefined, superseded: [HEAD2] }, { kept: kept.status, again: again.status, fired, passedSha: st.passedSha, superseded: (st.supersededPass || []).map((p) => p.sha) }));
   }
   {
     // Harness v2 in CI: the workflow's ##[error] annotation keeps the JSON escaped once, with no msg="…" around it.
@@ -220,9 +224,27 @@ export async function cases() {
     out.push(row("s48", "LOADTEST_ERROR lines of the workflow's ##[error] annotation (escaped once, no msg=) are read: every Token refused with invalid_grant", { tokens: 2, refused: true }, { tokens: errorLinesOf(log).filter((e) => e.op === "Token" && e.status === 400).length, refused: tokensRefused({ summary: null, log }) }));
   }
   {
-    const prev = { entries: [{ bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "m", applied: false, change: { reason: "the walk only cleared the cart" } }, { bin: "follow", kind: "added", group: "G", step: "s", op: "B", message: "m", applied: false, change: { reason: "x" } }] };
-    const next = keepDecided(prev, { summary: { notApplied: 0 }, entries: [{ bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "m", applied: null, change: null }, { bin: "follow", kind: "added", group: "G", step: "s", op: "B", message: "other", applied: null, change: null }] });
-    out.push(row("s47", "a triage again keeps the earlier reason of an unchanged entry; a changed entry starts open", { a: "the walk only cleared the cart", b: null, notApplied: 1 }, { a: next.entries[0].change && next.entries[0].change.reason, b: next.entries[1].change, notApplied: next.summary.notApplied }));
+    // keepDecided carries a reason only to the SAME entry to the last field (0.5.4 review: a looser key matched two
+    // different changes in four rounds running). A changed count, step, operation or difference starts open.
+    const e0 = { bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "the page calls A in this journey (2×); the script does not", difference: { kind: "added", op: "A", calls: 2 } };
+    const prev = { entries: [{ ...e0, applied: false, change: { reason: "the walk only cleared the cart" } }] };
+    const open = (patch) => ({ ...e0, ...patch, applied: null, change: null });
+    const next = keepDecided(prev, { summary: { notApplied: 0 }, entries: [
+      open({}),
+      open({ message: "the page calls A in this journey (3×); the script does not", difference: { kind: "added", op: "A", calls: 3 } }),
+      open({ step: "t" }),
+      open({ op: "A2" }),
+      open({ difference: { kind: "added", op: "A", calls: 2, documentExists: false } }),
+    ] });
+    out.push(row("s47", "a triage again keeps the earlier reason of the same entry only; another count, step, operation or difference starts open", { same: "the walk only cleared the cart", count: null, step: null, op: null, difference: null, notApplied: 1 }, { same: next.entries[0].change && next.entries[0].change.reason, count: next.entries[1].change, step: next.entries[2].change, op: next.entries[3].change, difference: next.entries[4].change, notApplied: next.summary.notApplied }));
+    // Review round 5 (0.5.4): the journal itself keeps the difference (as differenceKey) — two pairs of documents under
+    // one name read the same message; built as triage builds it, the reason stays with the first pair only.
+    const docsTri = (documents) => ({ entries: [{ bin: "follow", kind: "different-documents", group: "G", step: "s", op: "X", message: "the page sends 2 different documents under the name X", difference: { kind: "different-documents", group: "G", op: "X", count: 2, documents } }], noise: {} });
+    const was = buildDecisions({ sprint: "26-26", branch: "b", checkId: "c", triage: docsTri(["a", "b"]) });
+    Object.assign(was.entries[0], { applied: false, change: { reason: "kept: the same work" } });
+    const same = keepDecided(was, buildDecisions({ sprint: "26-26", branch: "b", checkId: "c", triage: docsTri(["a", "b"]) }));
+    const other = keepDecided(was, buildDecisions({ sprint: "26-26", branch: "b", checkId: "c", triage: docsTri(["c", "d"]) }));
+    out.push(row("s55", "a journal built from a triage keeps the difference: the same documents keep the reason, other documents under the same message start open", { same: "kept: the same work", other: null }, { same: same.entries[0].change && same.entries[0].change.reason, other: other.entries[0].change }));
   }
   {
     // Round 1 of 0.5.3's review: a smoke fails for a group stopped at a refused sign-in, not for a legit skip or a group
@@ -233,11 +255,21 @@ export async function cases() {
     const refused = judgeSmoke({ run, summary: sum([["Group1", "completed", 0], ["Group1", "skipped", 1], ["Group2", "completed", 1]]), log: `${read("smoke-pass.log")}\n${tok}`, model, changedOps: ["GetProduct"] });
     const none = judgeSmoke({ run, summary: sum([["Group1", "completed", 0], ["Group1", "skipped", 1], ["Group2", "completed", 0], ["Group2", "skipped", 1]]), log: read("smoke-pass.log"), model, changedOps: ["GetProduct"] });
     const idleOf = (v) => v.reasons.filter((x) => /no journey completed/.test(x)).join(" ");
+    // Review nit #33 (0.5.4): a Token line without a group is read as refused in every group that ran.
+    const anyTok = tok.replace('\\"group\\":\\"Group1\\",', "");
+    const anyRefused = judgeSmoke({ run, summary: sum([["Group1", "completed", 0], ["Group1", "skipped", 1], ["Group2", "completed", 1]]), log: `${read("smoke-pass.log")}\n${anyTok}`, model, changedOps: ["GetProduct"] });
+    out.push(row("s51", "a refused sign-in whose error line names no group fails a group with no completed journey", true, anyTok !== tok && /Group1/.test(idleOf(anyRefused))));
     out.push(row("s49", "no journey completed: a legit skip and a share-0 group pass; a refused sign-in in one group, or no group completing, fails", { legit: "", refused: true, none: true }, { legit: idleOf(legit), refused: /Group1/.test(idleOf(refused)) && !/Group2/.test(idleOf(refused)), none: /Group1/.test(idleOf(none)) && /Group2/.test(idleOf(none)) }));
   }
   {
     const entries = [{ kind: "removed", group: "G", op: "A", applied: false, change: { reason: "the walks no longer send A here — …" } }, { kind: "removed", group: "G", op: "B", applied: false, change: { reason: "kept: depends on a configurable product" } }];
     journalStepMapOnly(entries, [{ group: "G", step: "home", op: "A" }, { group: "G", step: "home", op: "B" }]);
+    // Review nit #27 (0.5.4): a form's string escapes decode as in TypeScript.
+    out.push(row("s54", "a form path's escapes decode (\\n, \\u0041, \\x42, \\u{43}, \\')", ["a\nb", "ABC'"], classForm("readonly form = { filled: ['a\\nb', '\\u0041\\x42\\u{43}\\''] }").filled));
+    // Review nit #52 (0.5.4): an earlier dry-run's reason for an entry it no longer names does not stay.
+    const later = [{ kind: "removed", group: "G", op: "A", applied: false, change: { reason: "listed in the step map only (home): …" } }];
+    journalStepMapOnly(later, []);
+    out.push(row("s53", "the dry-run's own reason goes when it no longer names the entry", false, /^listed in the step map only/.test(later[0].change.reason)));
     out.push(row("s50", "the dry-run names a step-map-only entry in fix's reason, never over the agent's own", { a: true, b: "kept: depends on a configurable product" }, { a: entries[0].change.reason.startsWith("listed in the step map only (home)"), b: entries[1].change.reason }));
   }
   return out;

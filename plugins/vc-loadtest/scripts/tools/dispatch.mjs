@@ -64,9 +64,11 @@ function operationsAt(sha) {
   // A truncated tree would hide files whose checks must be compared: refused, never half-checked.
   if (tree.truncated) fail(`the tree at ${sha} is too large to list in one call — the script's oracle cannot be checked`, EX.REFUSED);
   const files = {};
+  // contentAt: the path URL-encoded, and a file the contents API cannot return whole is refused, never read as empty.
   for (const f of oracleSources((tree.tree || []).filter((x) => x.type === "blob").map((x) => x.path))) {
-    const file = ghJson(`repos/${repo}/contents/${f}?ref=${sha}`);
-    files[f] = Buffer.from(file.content || "", "base64").toString("utf8");
+    const text = contentAt(f, sha);
+    if (text === null) fail(`${f} is listed in the tree at ${sha} but cannot be read — the script's oracle cannot be checked`, EX.REFUSED);
+    files[f] = text;
   }
   return files;
 }

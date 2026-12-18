@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { harness, Stop, writeJson } from "../lib/core.mjs";
 import { sprintBranch } from "../lib/branch-rules.mjs";
-import { buildDecisions, earlierJournals, fingerprint, readDecisions, writeDecisions } from "../lib/decisions.mjs";
+import { buildDecisions, differenceKey, earlierJournals, fingerprint, readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { compareScriptToWalk, diffGroup } from "./diff.mjs";
 import { harRequests, maskHarFile } from "./har.mjs";
 import { validateDocuments } from "./schema.mjs";
@@ -57,17 +57,19 @@ const harPath = (harDir, g, n) => {
 };
 
 /**
- * The triage of a check. Pure apart from the files named above; the introspection is passed in (or null: skipped).
- * @returns {{ triage, decisions, compare, files: Record<string,string> }}
- */
-/**
  * A triage again keeps what was decided about an unchanged entry: a follow the new journal leaves open (applied null)
- * takes the earlier journal's applied:false and its reason when the same entry (bin, kind, group, step, operation,
- * message) was there. Mutates and returns `decisions`. Pure but for that.
+ * takes the earlier journal's applied:false and its reason only when it is the SAME entry to the last field (see the
+ * key). Mutates and returns `decisions`. Pure but for that.
  */
 export function keepDecided(prevJournal, decisions) {
   if (!prevJournal) return decisions;
-  const key = (e) => [e.bin, e.kind || e.detector || "", e.group || "", e.step || "", e.op || "", e.message || ""].join("|");
+  // The same decision = the same entry to the last field: its bin, kind, group, step, operation, message (counts
+  // included) and the whole difference it carries (a journal keeps it as differenceKey; the message alone does not
+  // name every change — two different pairs of documents under one name read the same). Anything changed — a count, a direction, a document, a variable —
+  // starts open again; the cost is a reason the agent writes once more, never a reason on a change it was not given for
+  // (0.5.4 review: four rounds each found a looser key matching two different changes).
+  const stable = (v) => (Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(",")}}` : JSON.stringify(v ?? null));
+  const key = (e) => stable({ bin: e.bin, kind: e.kind ?? null, detector: e.detector ?? null, group: e.group ?? null, step: e.step ?? null, op: e.op ?? null, message: e.message ?? null, difference: e.differenceKey ?? differenceKey(e.difference) });
   const decided = new Map((prevJournal.entries || []).filter((e) => e.applied === false && e.change).map((e) => [key(e), e]));
   for (const e of decisions.entries || []) {
     const was = (e.applied === null || e.applied === undefined) && decided.get(key(e));
@@ -77,6 +79,10 @@ export function keepDecided(prevJournal, decisions) {
   return decisions;
 }
 
+/**
+ * The triage of a check. Pure apart from the files named above; the introspection is passed in (or null: skipped).
+ * @returns {{ triage, decisions, compare, files: Record<string,string> }}
+ */
 export function runTriage({ root, checkId, sprint, model, harDir, introspection = null, now = new Date() }) {
   const loadTests = harness.loadTests(root);
   const files = walkFiles(harDir);
@@ -123,7 +129,7 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   }
   const schema = validateDocuments(introspection || { skipped: true, note: "no introspection" }, walkDocs);
   // Every walk call of an operation with variants against the forms the harness declares (Rule 5, D-078).
-  const walkCalls = Object.values(walks).flat().flatMap((w) => w.calls.filter((c) => c.graphql).map((c) => ({ ...c, step: (w.steps[Math.max(0, c.stepIndex)] || {}).step || null })));
+  const walkCalls = Object.values(walks).flat().flatMap((w) => w.calls.filter((c) => c.graphql).map((c) => ({ ...c, step: c.stepIndex < 0 ? null : (w.steps[c.stepIndex] || {}).step || null })));
   const forms = { ...checkRequests(declared.byOp, walkCalls), errors: declared.errors };
   const t = triage({ model, walks, diffs, scriptCounts, schemaWalk: schema.skipped ? [] : schema.documents, forms, firstPartyHosts });
   const fingerprints = {};
@@ -133,7 +139,7 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
     if (!w) continue;
     steps[g] = w.steps.filter((s) => !s.missing).map((s) => s.step);
     for (const c of w.calls.filter((x) => x.graphql)) {
-      const st = w.steps[Math.max(0, c.stepIndex)];
+      const st = c.stepIndex < 0 ? null : w.steps[c.stepIndex]; // a call before the first mark belongs to no step
       if (!st) continue;
       const k = `${g}/${st.step}`;
       (fingerprints[k] = fingerprints[k] || []).push(fingerprint(c, c.query));
@@ -148,7 +154,10 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   // `replaceable` (D-081): the unseen variants the walks DID reach — every walk of every group whose script calls one
   // performed each step it is called from, and still no call took its form: the storefront no longer sends it. Only
   // these may have their checks moved to the variant that replaces them (branch-rules.mjs checkOracle).
+  // A group with no share is never walked here (scriptCalls leaves it out): a variant it calls is not reached.
+  const idleCalls = new Set(Object.values(model.groups || {}).filter((d) => !(d.share > 0)).flatMap((d) => Object.values(d.requestMap || {}).flat()));
   const reached = (v) => {
+    if (idleCalls.has(v)) return false;
     let callers = 0;
     for (const [g, calls] of Object.entries(script.groups || {})) {
       for (const c of calls.filter((x) => x.op === v)) {
@@ -168,17 +177,20 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   // Never replaceable: a variant a call matched together with another (F2 — the storefront still sends that form),
   // any variant of an operation whose form cannot be read or overlaps (forms.errors), and, carried over, a variant
   // whose operation the walks again send in a form nobody declares (F1).
-  const opOf = (name) => Object.keys(declared.byOp).find((op) => declared.byOp[op].some((v) => v.name === name)) || String(name).split("_")[0];
+  // A deleted variant is in no class any more: its operation is read as a prefix of its name (<operationName>_<sub>),
+  // so an operation whose own name has a _ is still found, and an unsure match keeps nothing (fail closed).
+  const opOf = (name) => Object.keys(declared.byOp).find((op) => declared.byOp[op].some((v) => v.name === name)) || null;
+  const f1Of = (name) => { const op = opOf(name); return op ? f1Ops.has(op) : [...f1Ops].some((o) => String(name).startsWith(`${o}_`)); };
   const ambiguousNames = new Set((forms.ambiguous || []).flatMap((a) => a.variants));
   const brokenOps = new Set(Object.keys(declared.byOp).filter((op) => (forms.errors || []).some((e) => declared.byOp[op].some((v) => e.includes(v.name) || e.includes(v.className)))));
   const f1Ops = new Set((forms.unmatched || []).map((u) => u.operationName));
   const fresh = forms.unseen.filter((v) => reached(v) && !ambiguousNames.has(v) && !brokenOps.has(opOf(v)));
   const declaredNames = new Set(Object.values(declared.byOp).flat().map((v) => v.name));
-  const kept = (readDecisions(loadTests, sprint)?.forms?.replaceable || []).filter((v) => !declaredNames.has(v) && !f1Ops.has(opOf(v)));
+  const kept = (readDecisions(loadTests, sprint)?.forms?.replaceable || []).filter((v) => !declaredNames.has(v) && !f1Of(v));
   decisions.forms = { matched: forms.matched, unseen: forms.unseen, replaceable: [...new Set([...fresh, ...kept])].sort() };
   // A triage again keeps what was decided about an unchanged entry (0.5.3 — sprint 26-26's re-triage turned 17 journaled
   // "not wired, and why" back into nothing): a follow the new triage leaves open (applied null) takes the earlier
-  // journal's applied:false and its reason when the same entry (bin, kind, group, step, operation, message) was there.
+  // journal's applied:false and its reason when the same entry (every field, the difference it follows included) was there.
   keepDecided(readDecisions(loadTests, sprint), decisions);
   const out = {};
   out.decisions = writeDecisions(loadTests, sprint, decisions);
