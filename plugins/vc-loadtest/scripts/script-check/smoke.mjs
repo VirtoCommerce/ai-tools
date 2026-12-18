@@ -165,7 +165,11 @@ export function judgeSmoke({ run, summary, log, model, changedOps = [], findingO
   const blocking = errors.filter((e) => e.class === "product" || e.class === "script");
   const signatures = [...new Set(blocking.map((e) => `${e.class}: ${e.signature}`))];
   if (blocking.length) reasons.push(`${blocking.length} product/script error(s): ${signatures.slice(0, 5).join("; ")}${signatures.length > 5 ? " …" : ""}`);
-  for (const op of changedOps) if (summary && !called(summary, op)) reasons.push(`${op} was changed but not called in the smoke`);
+  // An operation the script no longer sends (renamed or removed: its old name is still among the branch's changes) has
+  // nothing to call; requestMap declares every one it sends (the dry-run checks that), variants as <op>_<variant>.
+  const sent = new Set(Object.values((model && model.groups) || {}).flatMap((g) => Object.values(g.requestMap || {}).flat()));
+  const inScript = (op) => !sent.size || [...sent].some((n) => n === op || n.startsWith(`${op}_`));
+  for (const op of changedOps) if (summary && inScript(op) && !called(summary, op)) reasons.push(`${op} was changed but not called in the smoke`);
   const findings = new Set(findingOps.map(baseOp));
   const blockedProduct = blocking.some((e) => e.class === "product" && findings.has(baseOp(e.op)));
   const journeys = journeyOutcomes({ summary, log });

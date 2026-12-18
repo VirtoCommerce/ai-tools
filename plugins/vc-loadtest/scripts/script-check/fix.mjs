@@ -329,7 +329,7 @@ export function opsOfFiles(names, textOf = null, baseTextOf = null) {
   const classes = (t) => new Map(tsClasses(t || "").filter((c) => c.operation).map((c) => [c.operation, c.body.replace(/\s+/g, " ")]));
   for (const n of names) {
     const g = /load-tests\/graphql\/(.+)\.graphql$/.exec(n);
-    if (g) { ops.add(g[1]); continue; }
+    if (g) { if (!textOf || textOf(n) !== null) ops.add(g[1]); continue; } // a deleted document names no operation
     if (!n.startsWith(OPERATIONS_DIR) || !n.endsWith(".ts") || !textOf) continue;
     const after = classes(textOf(n));
     const before = classes(baseTextOf ? baseTextOf(n) : "");
