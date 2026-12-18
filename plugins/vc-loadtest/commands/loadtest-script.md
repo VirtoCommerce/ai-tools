@@ -148,8 +148,11 @@ Elasticsearch. It fails on an exception, a journey that ends `failed` (or `skipp
 think name `methodology` lacks, a request the HAR has no answer for, more than 500 requests in one iteration (a loop),
 a failing check, and a step map the requests do not keep: an operation sent in a step whose `requestMap` does not
 list it, a request outside every `step()`, a step that sent none of its operations. A step never reached is listed as
-not covered (`steps.notEntered`), not a failure. `smoke` refuses until dry-run passed at the branch head with
-no uncommitted change; fix what it names, `fix --commit-only`, dry-run again.
+not covered (`steps.notEntered`), not a failure. `stepMapOnly` names the step-map entries neither the walks nor the
+script send in their step (the journal's `removed` entries the dry-run did not send either): read the page's code
+for that step — no call there ⇒ remove the entry from `requestMap` (`fix --commit-only`); a call that depends on data
+the walk picked (a configurable product, the search route) ⇒ keep it and say so in the PR. `smoke` refuses until
+dry-run passed at the branch head with no uncommitted change; fix what it names, `fix --commit-only`, dry-run again.
 
 ## 4. Smoke (at most three attempts)
 
@@ -159,11 +162,14 @@ node "$pluginRoot/scripts/script-check.mjs" smoke        # run_in_background: tr
 
 A `smoke` run in CI on the branch at its pushed sha — always a debug run (its results go to a `debug__` index, never to
 the statistics). An attempt still running at an older sha is discarded, never reused. **PASS** = complete, k6 exit 0, every iteration done, no k6
-exception, no `LOADTEST_ERROR` of class product or script, every changed operation called; stock and network errors do
-not fail it. `journeys` (the `journey_outcome` per group and result, the «journey failed» lines) is reported with
+exception, no `LOADTEST_ERROR` of class product or script, every changed operation called, no group whose journeys all stopped at a refused sign-in (it tested nothing), and
+at least one journey `completed` in the smoke; a journey skipped for a reason a user also hits (empty search, cart not
+filled) and stock and network errors do not fail it. `journeys` (the `journey_outcome` per group and result, the «journey failed» lines) is reported with
 every attempt — information next to the verdict, not part of it: relay a failed journey. Outcomes:
 
 - `passed` — `passedSha` recorded; the official run must run at exactly that sha (a later commit needs a new smoke).
+  A pass you have reason to distrust (a person read the log): `smoke --again` runs a new attempt at the same head and
+  keeps the earlier pass in the journal as superseded.
 - `smoking` — read `reasons` and `test-results/<runId>/log.txt`, fix the mechanics within `harness-rules.md`,
   `fix --commit-only --message "…"`, `dry-run`, then `smoke` again. Never loosen a check.
 - `blocked-secret` — every sign-in failed in CI with `invalid_grant` while the pool account signs in with the stored

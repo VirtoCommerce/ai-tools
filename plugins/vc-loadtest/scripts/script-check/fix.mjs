@@ -6,8 +6,9 @@
 // lib/branch-rules.mjs). The base must be harness v2 (main.ts, operations/GraphQLOperation.ts, model.json
 // methodology): on any other base `fix` stops with "harness is not v2".
 //   - a document fix replaces graphql/<operationName>.graphql with the page's document (print(parse()) form);
-//   - a rename writes graphql/<New>.graphql and turns `super('Old')` into `super('New')` in the operation class that
-//     sends Old (operations/*.ts) — the class keeps its name, its variables() and its checks() (the oracle is a
+//   - a rename writes graphql/<New>.graphql, removes graphql/<Old>.graphql (when no other class opens it), turns
+//     every step-map entry and threshold key of Old into New with the threshold carried over (renameInModel), and
+//     turns `super('Old')` into `super('New')` in the operation class that sends Old (operations/*.ts) — the class keeps its name, its variables() and its checks() (the oracle is a
 //     multiset of checks() entries over all files, each kept under the same class OR operation, so it holds);
 //   - a variables fix removes a top-level key the page no longer sends from the object the class's variables()
 //     returns (only when the key is there exactly once; otherwise it is journaled, not guessed);
@@ -27,7 +28,7 @@
 // the classes go into the journal (`branchDiff`). Never force-pushes. The git and bridge runners are injected (deps),
 // so the reference cases run with fakes.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { checkOracle, classifyBranchDiff, MAIN_TS, MODEL_JSON, notV2Reason, OPERATION_BASE, OPERATIONS_DIR, oracleSources, reportsPrefix, returnedObject, sprintBranch, SPRINT_RE, topLevelParts, tsClasses, methodOf, zonePaths } from "../lib/branch-rules.mjs";
 import { baseBranch, harness, harnessVersions, outputRoot, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
@@ -53,6 +54,7 @@ export function defaultFixDeps(root = outputRoot()) {
     base: (() => { let b = null; return () => (b ||= baseBranch(readSettings(root).repo.name, root)); })(),
     readFile: (p) => readFileSync(p, "utf8"),
     writeFile: (p, t) => writeFileSync(p, t),
+    removeFile: (p) => rmSync(p, { force: true }),
     exists: (p) => existsSync(p),
     // The harness's own version hash (lib/model.js canonical), for "new history line".
     versionsOf: () => harnessVersions(root),
@@ -99,6 +101,7 @@ export function renameSuper(source, from, to) {
 /** 1-based line numbers of `after` that differ from `before` (a trimmed common prefix/suffix — enough to cite). */
 export function changedLines(before, after) {
   const a = (before ?? "").split("\n");
+  if (after === null) return []; // a removed file: no line of it is left
   const b = after.split("\n");
   let s = 0;
   while (s < a.length && s < b.length && a[s] === b[s]) s++;
@@ -107,6 +110,60 @@ export function changedLines(before, after) {
   while (ea >= s && eb >= s && a[ea] === b[eb]) { ea--; eb--; }
   if (eb < s) return s < b.length || before === null ? [] : [Math.min(s + 1, b.length)]; // a pure deletion: the line where it was
   return [s + 1, eb + 1];
+}
+
+/** The index of the brace that closes the one at `open` in JSON text (strings respected); -1 when unbalanced. Pure. */
+function jsonClose(text, open) {
+  let depth = 0;
+  for (let i = open, q = false; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === "\\") i++; else if (c === '"') q = false; continue; }
+    if (c === '"') q = true;
+    else if (c === "{" || c === "[") depth++;
+    else if ((c === "}" || c === "]") && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/**
+ * model.json after a rename `from` → `to` (0.5.3, the drill's M4), its layout kept: every step-map entry and every
+ * `thresholds.<profile>.operations` key of `from` becomes `to`, and each such profile records it as carried over
+ * (`thresholds.<profile>._carriedOver.<to> = "<from>"`, critical: thresholds — the owner sees the numbers moved, no
+ * number is written). Null when `from` is not in the model or `to` already is. Pure.
+ */
+export function renameInModel(text, from, to) {
+  const q = (n) => `"${n}"`;
+  if (!text.includes(q(from)) || text.includes(q(to))) return null;
+  let model;
+  try { model = JSON.parse(text); } catch { return null; }
+  // A sprint branch may change only the step map, thresholds.*.operations and thresholds.*._carriedOver
+  // (knowledge/harness-rules.md): `_base` and `_headroom` keep the old name — _carriedOver says where it went.
+  const profiles = Object.entries(model.thresholds || {}).filter(([k, v]) => !k.startsWith("_") && v && v.operations && from in v.operations).map(([k]) => k);
+  const esc = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  let out = text
+    .replace(new RegExp(`([\\[,]\\s*)"${esc}"(?=\\s*[,\\]])`, "g"), `$1${q(to)}`) // an item of a step-map list
+    .replace(new RegExp(`"${esc}"(\\s*:\\s*\\{)`, "g"), `${q(to)}$1`); // a key whose value is an object (thresholds.*.operations)
+  if (out === text) return null;
+  const th = out.indexOf('"thresholds"');
+  for (const p of profiles) {
+    const at = out.indexOf(`${q(p)}: {`, th);
+    if (at === -1) return null;
+    const open = out.indexOf("{", at);
+    const close = jsonClose(out, open);
+    const body = out.slice(open, close + 1);
+    const co = body.indexOf('"_carriedOver": {');
+    if (co !== -1) {
+      const cOpen = open + body.indexOf("{", co);
+      const cClose = jsonClose(out, cOpen);
+      const inner = out.slice(cOpen + 1, cClose).trim();
+      out = `${out.slice(0, cClose).replace(/\s*$/, "")}${inner ? ", " : " "}${q(to)}: ${q(from)} ${out.slice(cClose)}`;
+    } else {
+      const indent = (/\n([ \t]*)\S/.exec(out.slice(open)) || [])[1] ?? "      ";
+      out = `${out.slice(0, open + 1)}\n${indent}"_carriedOver": { ${q(to)}: ${q(from)} },${out.slice(open + 1)}`;
+    }
+  }
+  try { JSON.parse(out); } catch { return null; }
+  return out;
 }
 
 /**
@@ -181,7 +238,32 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
       doc.ops.add(d.fix.operationName);
       doc.kinds.add(d.kind);
       files.set(docPath, doc);
-      applied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, from: d.fix.from, groups: [d.group], files: [path, docPath] });
+      const touched = [path, docPath];
+      // The old document goes when no other class opens it (a variant's own file stays with its class).
+      const oldDoc = join(loadTests, "graphql", `${d.fix.from}.graphql`);
+      const opensOld = Object.values(readForms(loadTests).byOp).flat().some((v) => v.name !== d.fix.from && String(v.documentFile).endsWith(`${d.fix.from}.graphql`));
+      if (deps.exists(oldDoc) && oldDoc !== docPath && !opensOld) {
+        const od = fileOf(oldDoc);
+        od.after = null;
+        od.ops.add(d.fix.operationName);
+        od.kinds.add(d.kind);
+        files.set(oldDoc, od);
+        touched.push(oldDoc);
+      }
+      // The step map and the thresholds follow the name (a renamed threshold is carried over, never re-derived).
+      const modelPath = join(loadTests, "model.json");
+      const mf = fileOf(modelPath);
+      const renamedModel = renameInModel(mf.after, d.fix.from, d.fix.operationName);
+      if (renamedModel === null) {
+        notApplied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, reason: `model.json: ${d.fix.from} is not there, or ${d.fix.operationName} already is — the step map and the thresholds are renamed by hand` });
+      } else {
+        mf.after = renamedModel;
+        mf.ops.add(d.fix.operationName);
+        mf.kinds.add(d.kind);
+        files.set(modelPath, mf);
+        touched.push(modelPath);
+      }
+      applied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, from: d.fix.from, groups: [d.group], files: touched });
     } else if (d.fix.type === "remove-variables") {
       const path = classOf(d.fix.op)?.file;
       if (!path) { notApplied.push({ op: d.fix.op, kind: d.kind, group: d.group, reason: `no class in operations/ sends ${d.fix.op}` }); continue; }
@@ -206,7 +288,7 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
       }
       if (done) applied.push({ op: d.op, kind: d.kind, group: d.group, files: [path] });
     } else if (d.fix.type === "remove-call") {
-      notApplied.push({ op: d.op, kind: d.kind, group: d.group, reason: `the call to ${d.fix.ops.join(", ")} sits in pages/ — removed by hand in the smoke loop (fix --commit-only, critical: comparability), or left` });
+      notApplied.push({ op: d.op, kind: d.kind, group: d.group, reason: `the walks no longer send ${d.fix.ops.join(", ")} here — a call in pages/ or only a step-map entry (the dry-run names those): removed by hand (fix --commit-only, critical: comparability), or kept when it depends on data the walk picked, with the reason` });
     }
   }
   for (const [file, v] of docTexts) {
@@ -449,7 +531,7 @@ export async function runFix({ sprint, compare = null, commitOnly = false, messa
   let plan = { edits: [], notApplied: [], applied: [], changedOps: [] };
   if (!commitOnly) {
     plan = planFix(compare, { root: deps.root, deps }); // on the branch's own files
-    for (const e of plan.edits) deps.writeFile(e.path, e.after);
+    for (const e of plan.edits) { if (e.after === null) deps.removeFile(e.path); else deps.writeFile(e.path, e.after); }
     const d = readDecisions(loadTests, sprint);
     if (d) writeDecisions(loadTests, sprint, journalFix(d, plan, deps.root));
   }

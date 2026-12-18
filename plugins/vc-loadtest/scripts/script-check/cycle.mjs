@@ -60,6 +60,23 @@ const harPath = (harDir, g, n) => {
  * The triage of a check. Pure apart from the files named above; the introspection is passed in (or null: skipped).
  * @returns {{ triage, decisions, compare, files: Record<string,string> }}
  */
+/**
+ * A triage again keeps what was decided about an unchanged entry: a follow the new journal leaves open (applied null)
+ * takes the earlier journal's applied:false and its reason when the same entry (bin, kind, group, step, operation,
+ * message) was there. Mutates and returns `decisions`. Pure but for that.
+ */
+export function keepDecided(prevJournal, decisions) {
+  if (!prevJournal) return decisions;
+  const key = (e) => [e.bin, e.kind || e.detector || "", e.group || "", e.step || "", e.op || "", e.message || ""].join("|");
+  const decided = new Map((prevJournal.entries || []).filter((e) => e.applied === false && e.change).map((e) => [key(e), e]));
+  for (const e of decisions.entries || []) {
+    const was = (e.applied === null || e.applied === undefined) && decided.get(key(e));
+    if (was) { e.applied = false; e.change = was.change; }
+  }
+  if (decisions.summary) decisions.summary.notApplied = (decisions.entries || []).filter((e) => e.bin === "follow" && e.applied === false).length;
+  return decisions;
+}
+
 export function runTriage({ root, checkId, sprint, model, harDir, introspection = null, now = new Date() }) {
   const loadTests = harness.loadTests(root);
   const files = walkFiles(harDir);
@@ -159,6 +176,10 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   const declaredNames = new Set(Object.values(declared.byOp).flat().map((v) => v.name));
   const kept = (readDecisions(loadTests, sprint)?.forms?.replaceable || []).filter((v) => !declaredNames.has(v) && !f1Ops.has(opOf(v)));
   decisions.forms = { matched: forms.matched, unseen: forms.unseen, replaceable: [...new Set([...fresh, ...kept])].sort() };
+  // A triage again keeps what was decided about an unchanged entry (0.5.3 — sprint 26-26's re-triage turned 17 journaled
+  // "not wired, and why" back into nothing): a follow the new triage leaves open (applied null) takes the earlier
+  // journal's applied:false and its reason when the same entry (bin, kind, group, step, operation, message) was there.
+  keepDecided(readDecisions(loadTests, sprint), decisions);
   const out = {};
   out.decisions = writeDecisions(loadTests, sprint, decisions);
   // fix.mjs applies what is followed, and only that.

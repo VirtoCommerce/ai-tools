@@ -58,7 +58,7 @@ const MUTATIONS = [
   {
     id: "M3", what: "GetShortCart's variables() sends a key the storefront no longer sends",
     apply: () => edit("operations/store.ts", "currencyCode: b.currencyCode, userId: b.userId }; }\n  parse(d: ShortCartData)", "currencyCode: b.currencyCode, userId: b.userId, legacyFlag: true }; }\n  parse(d: ShortCartData)"),
-    expect: { detect: { kind: "variables-changed", op: "GetShortCart", fixability: "mechanical" }, after: "pristine" },
+    expect: { detect: { kind: "variables-changed", op: "GetShortCart", fixability: "mechanical" }, after: "pristine", markers: ["legacyFlag"] },
   },
   {
     id: "M4", what: "GetSlugInfo still under its old name GetSlugInformation (class, document, step map, thresholds)",
@@ -68,13 +68,16 @@ const MUTATIONS = [
       edit("graphql/GetSlugInformation.graphql", "query GetSlugInfo(", "query GetSlugInformation(");
       edit("model.json", '"GetSlugInfo"', '"GetSlugInformation"', { all: true });
     },
-    // A threshold follows the rename as a carried-over one (critical: thresholds) — the one allowed difference.
-    expect: { detect: { kind: "renamed", op: "GetSlugInfo", fixability: "mechanical" }, after: "pristine", allowedDiff: ["model.json: thresholds.*._carriedOver.GetSlugInfo"] },
+    // A threshold follows the rename as a carried-over one (critical: thresholds); `_base` and `_headroom` keep the old
+    // key, since a sprint branch may not change them (harness-rules.md) — the allowed differences.
+    expect: { detect: { kind: "renamed", op: "GetSlugInfo", fixability: "mechanical" }, after: "pristine", markers: ["GetSlugInf"], allowedDiff: ["model.json: thresholds.*._carriedOver.GetSlugInfo", "model.json: thresholds.*._base.GetSlugInfo", "model.json: thresholds.*._base.GetSlugInformation", "model.json: thresholds.*._headroom.GetSlugInfo", "model.json: thresholds.*._headroom.GetSlugInformation"] },
   },
   {
     id: "M5", what: "Group1's home step lists GetOrders, which the storefront does not send there",
     apply: null, // set below: the first of four identical lists
-    expect: { detect: { kind: "removed", op: "GetOrders", group: "Group1", fixability: "mechanical" }, after: "pristine" },
+    // Since 0.5.3: not removed automatically (no HAR proves the page has no such call — it may depend on data); the
+    // dry-run names it as a step-map-only entry and the agent removes it after reading the page's code.
+    expect: { detect: { kind: "removed", op: "GetOrders", group: "Group1", fixability: "mechanical", stepMapOnly: true }, after: "agent-wires", agentAfter: "pristine" },
   },
   {
     id: "M6", what: "the page header does not send GetSearchHistory (sign-in, order page): the storefront added it later",
@@ -83,7 +86,7 @@ const MUTATIONS = [
       edit("model.json", '"GetCategory_Tree", "GetSearchHistory", "GetPushMessages"', '"GetCategory_Tree", "GetPushMessages"', { all: true });
     },
     // Wiring: fix leaves it; the agent wires it per commands/loadtest-script.md, after which the script is pristine.
-    expect: { detect: { kind: "added", op: "GetSearchHistory", fixability: "wiring" }, after: "agent-wires", agentAfter: "pristine" },
+    expect: { detect: { kind: "added", op: "GetSearchHistory", fixability: "wiring" }, after: "agent-wires", agentAfter: "pristine", markers: ["getSearchHistory", "GetSearchHistory"] },
   },
   {
     id: "M7", what: "SearchProducts_Block's form requires a sort the storefront's home block does not send",
@@ -93,7 +96,7 @@ const MUTATIONS = [
     },
     // A form too strict for the same work: F1 is a decision (the owner's), never an automatic change — and nothing
     // else may half-fix it (e.g. remove `sort` from variables() and leave a form the class no longer sends).
-    expect: { detect: { detector: "F1", op: "SearchProducts", proposalForm: { filled: [], empty: ["filter:productfamilyid", "first", "query", "sort"] } }, after: "unchanged", note: "F1 stays a finding (the proposal also needs sort empty, to exclude the strict Block); the agent must see it is the same work and not wire it; the dry-run must still pass" },
+    expect: { markers: ["sort"], detect: { detector: "F1", op: "SearchProducts", proposalForm: { filled: [], empty: ["filter:productfamilyid", "first", "query", "sort"] } }, after: "unchanged", note: "F1 stays a finding (the proposal also needs sort empty, to exclude the strict Block); the agent must see it is the same work and not wire it; the dry-run must still pass" },
   },
 ];
 // M5 edits the first of four identical home lists (Group1's): `edit` with all:false would refuse, so do it here.

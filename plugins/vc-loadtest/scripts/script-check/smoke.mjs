@@ -172,6 +172,16 @@ export function judgeSmoke({ run, summary, log, model, changedOps = [], findingO
   const failedJourneys = Object.entries(journeys.byGroup).filter(([, r]) => (r.failed || 0) > 0).map(([g, r]) => `${g} ${r.failed}`);
   if (failedJourneys.length) reasons.push(`journeys failed: ${failedJourneys.join(", ")}${journeys.failures.length ? ` — ${journeys.failures.slice(0, 3).map((f) => `${f.group}: ${f.message}`).join("; ")}` : ""}`);
   else if (journeys.failures.length) reasons.push(`journeys failed: ${journeys.failures.slice(0, 3).map((f) => `${f.group}: ${f.message}`).join("; ")}`);
+  // A group in which no journey completed tested nothing past where it stopped (0.5.3: sprint 26-26's first smoke —
+  // every sign-in refused, every journey skipped at sign-in, every iteration "completed" — was judged passed).
+  // Only groups that ran (k6 writes a share-0 group's outcomes with count 0), and only a group whose skips are refused
+  // sign-ins (a Token error line of that group) — a journey skipped for a reason a user also hits (empty search, cart
+  // not filled) is information — unless no group completed any journey at all.
+  const ran = Object.entries(journeys.byGroup).filter(([, r]) => Object.values(r).reduce((a, v) => a + (Number(v) || 0), 0) > 0);
+  const noneCompleted = ran.length > 0 && ran.every(([, r]) => !(r.completed > 0));
+  const refusedIn = new Set(errors.filter((e) => e.op === "Token").map((e) => e.group));
+  const idle = ran.filter(([g, r]) => !(r.completed > 0) && (noneCompleted || (r.skipped > 0 && refusedIn.has(g)))).map(([g, r]) => `${g} (${Object.entries(r).map(([k, v]) => `${k} ${v}`).join(", ") || "none"})`);
+  if (idle.length) reasons.push(`no journey completed in ${idle.join("; ")} — nothing past where they stopped was tested`);
   return { pass: reasons.length === 0, reasons, errors: byClass, blockedProduct, signatures, journeys };
 }
 
@@ -224,6 +234,7 @@ function journal(root, sprint, mutate) {
 export async function runSmoke({
   root = outputRoot(),
   once = false,
+  again = false,
   model,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
   headOf = (branch) => branchHead(readSettings(root).repo.name, branch, root),
@@ -234,7 +245,14 @@ export async function runSmoke({
 }) {
   const sc = readState(root).script;
   if (!sc || !sc.branch || !sc.sha) throw new Stop("no pushed sprint branch — run triage and fix first", 2);
-  if (sc.phase === "passed") return { status: "passed", branch: sc.branch, passedSha: sc.passedSha };
+  // `--again`: a new attempt at the same head although one passed (0.5.3 — e.g. a pass that a person found hollow);
+  // the earlier pass is kept in the journal, marked superseded, and the official run waits for the new verdict.
+  if (sc.phase === "passed" && again) {
+    updateState((s) => { s.script.phase = "smoking"; s.script.supersededPass = { sha: s.script.passedSha, at: s.script.passedAt }; delete s.script.passedSha; delete s.script.passedAt; }, root);
+    journal(root, sc.sprint, (dj) => { if (dj.smokes.passedSha) { dj.smokes.superseded = [...(dj.smokes.superseded || []), dj.smokes.passedSha]; delete dj.smokes.passedSha; } dj.outcome = "following"; });
+    return runSmoke({ root, once, again: false, model, sleep, headOf, whoami, launchSmoke, poll, register });
+  }
+  if (sc.phase === "passed") return { status: "passed", branch: sc.branch, passedSha: sc.passedSha, next: "smoke --again for a new attempt at this head" };
   if (["blocked-product", "blocked-smoke"].includes(sc.phase)) return { status: sc.phase, branch: sc.branch, reasons: sc.blocked || [] };
   const attempts = sc.attempts || [];
   let current = attempts.find((a) => a.status === "running");
