@@ -2,7 +2,7 @@
 
 **This file is normative.** The README, the commands and the code point here and do not restate it. The code that
 applies it is `scripts/lib/branch-rules.mjs` (`classifyBranchDiff`, `sprintCodeRefusals`, `checkOracle`,
-`notV2Reason`); a rule that is in the code but not here, or here but not in the code, is a defect.
+`notV2Reason`) with `scripts/lib/sprint-grammar.mjs` (the allowlist of the sprint zone's code); a rule that is in the code but not here, or here but not in the code, is a defect.
 
 D-063 replaced D-051: **the script and the configuration it needs change in one PR per sprint**, and every change is
 classified by meaning, so what breaks comparability is shown first and the checks run where they cannot be skipped
@@ -46,16 +46,73 @@ How each check is made:
   or removed.
 - In `thresholds.<profile>.operations` a changed number, a new name with a new number, a rename without its
   `_carriedOver` entry and a `_carriedOver` entry that names no rename of this branch are each refused.
-- **The code rules of the sprint zone** (`operations/`, `domain/`, `pages/`, `journeys/`), on the lines a branch adds:
-  imports are relative and only into `operations/`, `domain/`, `pages/`, `journeys/` and `core/` — no `k6` or `k6/*`
-  module, no URL, no package, no `require`, no dynamic `import()`; no new `http.`, `sleep(`, `__ENV`, `__VU`,
-  `__ITER` (the core sends, measures, sleeps and tags); `open()` only of `'../graphql/<Name>.graphql'`;
-  `think.pause()` takes the name of a `methodology.think` entry of the branch's model as a string literal;
-  `rng.chance()` takes a `methodology.chance` value; in `journeys/` no number but `0` and `1` (every count, chance and
-  limit comes from `methodology`).
+- **The sprint zone's code is read against an allowlist** (`operations/`, `domain/`, `pages/`, `journeys/`;
+  `scripts/lib/sprint-grammar.mjs`). Every changed `.ts`/`.js` file of the zone is parsed with the TypeScript compiler
+  and its WHOLE syntax tree is walked; whatever is not listed here is refused, naming the file, the line and the node
+  kind — such code is a person's PR. A file that does not parse, and a plugin whose `typescript` cannot be loaded, are
+  refused (fail closed). Types (interfaces, type aliases, annotations, `as`, `!`) are not walked: they do not run.
+  Type arguments in a call or `new` (`f<T>(x)`) are refused: k6 reads `f < T > (x)` as two comparisons and runs `T`.
+  A `.mts`/`.cts` file is refused: k6 reads it as JavaScript, TypeScript as TypeScript.
+  - **Statements**: `import` / `export … from` of a relative code file (`.ts`, `.js`) inside `operations/`, `domain/`,
+    `pages/`, `journeys/` or `core/` (no `k6` module, URL, package, attributes; the path of letters, digits, `_ . / -` only) — from `core/`, types and the one value
+    `Journey` only (no other core class, default or `* as` import, or re-export: a branch that could build its own
+    `LoadConfig` / `AuthClient` would send the real session anywhere); `export { … }` of declared names;
+    `interface` / `type`; `class`; `function`; `const` / `let`; an expression; a block; `if` / `else`; `for (…;…;…)`;
+    `for … of` (no `await`); `while`; `switch`; `return`; `break` / `continue` without a label; `throw new Error(…)`.
+    Refused, among the rest: `var`, `for … in`, `try`, labels, `with`, `debugger`, `enum`, `namespace`,
+    `export default`, `declare`, decorators.
+  - **Classes**: `extends` a declared or imported name; fields, a constructor, methods (with `export`, `abstract`,
+    `readonly`, `public` / `protected` / `private`, `override`); no getter, setter, `static`, `#private`, computed
+    name or optional method. An operation (`extends GraphQLOperation`) calls `super()` with string literals and
+    `open('../graphql/<f>.graphql')` only, and its `readonly form` is a literal `{ filled?: ['…'], empty?: ['…'] }`
+    (Rule 5: the plugin reads it from the text).
+  - **Functions**: arrow functions and function / method declarations — not `async`, not generators; no `function`
+    expression.
+  - **Expressions**: string, number, `true` / `false` / `null`, template literals (each `${…}` is walked like any
+    other code; no tagged template), `this`, `super(…)` / `super.x`, object and array literals with spread (keys are
+    plain names or strings — no computed key, no method, no accessor), `x.name` and `x?.name`, `x[<integer>]`, a truth
+    test `!obj[key]` of two declared names, calls and `new` of a declared or imported class (or of a member of an
+    `import * as`) and `new Error(…)`, `? :`, the arithmetic, comparison, `&&` `||` `??` `in` `instanceof` operators,
+    `!` `-` `+` `typeof` `void`, `++` / `--` and assignments (`=`, `+=`, `??=`, …). No regular-expression literal,
+    `delete`, `await` / `yield`, `import()` / `import.meta`, comma operator or bitwise operator.
+  - **Names**: every name must be declared in the file — an import (not `import type`), a class, a function, a
+    `const` / `let`, a parameter — in a scope that holds the use; spelled without `\u` escapes. A function without a
+    body (an overload signature) declares nothing: k6's esbuild removes it, so its name would stay the global. The globals the zone may
+    name: `undefined`, `NaN`, `Infinity`; `String(…)`, `Number(…)`, `Boolean(…)`; `Array.isArray`, `Object.keys`,
+    `Object.values` (of a `const` object literal the file built, without `...spread` — never of a core object, whose
+    values hold the account pools), `Math.min|max|floor|ceil|round|abs`; `throw new Error(…)`; `open('../graphql/<Name>.graphql')`
+    (one string literal). Every other global — `__ENV`, `__VU`, `__ITER`, `globalThis`, `eval`, `Function`, `Reflect`,
+    `Proxy`, `require`, `console`, `JSON`, `setTimeout`, `http`, `sleep`, … — is simply not declared, so it is
+    refused; a binding may not take an allowed global's name.
+  - **Property names never used** (a member, an object key, a destructuring key, a class member, a constructor's
+    parameter property such as `constructor(public x)`): `constructor`,
+    `prototype`, `__proto__`, `__defineGetter__` and the like, `caller`, `callee`, `arguments`, `call`, `apply`, `bind`
+    (the way to the Function constructor, to prototypes and to a call with another `this`), `storefrontUrl` and `post`
+    (the address and the sender only the core uses), and the session's secrets: `account`, `accounts`, `password`,
+    `headers`, `authorization`, `token`, `accessToken`, `authorize`, `pools`.
+  - **Assignments**: to a `let` or a parameter, or to a member chain off a declared name (not an import, a class or a
+    function) or off `this`; never into a global (`Math.ceil = …`, `Object.keys = …`: a sprint module runs before the
+    Harness, and the core computes VUs, thresholds and GraphQL errors with them); never into the core's configuration (`config`, `env`, `model`, `methodology`, `profile`,
+    `thresholds`, `groups`, `versions`, `phases`, `keywords`, `data` anywhere on the chain), never a destructuring or
+    a computed target.
+  - **Load levers**: `think.pause()` takes the name of a `methodology.think` entry of the branch's model as a string
+    literal; `rng.chance()` takes a `methodology.chance` value; in `journeys/` no number but `0` and `1` (every count,
+    chance and limit comes from `methodology`).
+  - **When the harness changes**, its own sprint zone must still pass: `node scripts/script-check.mjs grammar
+    [--load-tests <dir>]` reads every code file of the zone on disk against the allowlist. A shape the harness needs
+    and the list lacks is added to `sprint-grammar.mjs` as that precise shape, never as a node kind wholesale.
 - **No way out for a secret.** In the lines a branch adds, in every zone, a URL or host other than the host of
-  `model.json` `environment.storefrontUrl` is refused. The code rules above close the rest: only the core reads the
-  job's environment, where `LOADTEST_ACCOUNT_PASSWORD` is, and only the core sends.
+  `model.json` `environment.storefrontUrl` is refused. The allowlist above closes the rest: only the core reads the
+  job's environment, where `LOADTEST_ACCOUNT_PASSWORD` is, and only the core sends. The allowlist has no types, so it
+  cannot tell an object of the core passed whole (the context, a session, a page holding one) from data; the core keeps
+  that safe on its side — a session's secrets (the account, the token, the headers) are not enumerable, so no spread or
+  serialisation of anything holding a session carries them, and `LoadConfig` is frozen deep (the harness's
+  `ARCHITECTURE.md` Rule 2).
+- **The run executes the checked commit.** The bridge tool checks a branch at one sha and dispatches the workflow by
+  the branch's name; the workflow must declare the input `sha`, which the tool sends, and whose first step — before the
+  checkout and every secret — stops a run whose dispatched ref is at another commit. A workflow at the sha without that
+  input is refused, never dispatched without it (fail closed). After the dispatch the tool finds the run by its
+  run-name and refuses one at another `head_sha`; `run.mjs` discards such a run too.
 - **The oracle.** Every entry of every `checks()` of the base's `operations/*.ts` (`<Operation>: '<name>': <predicate>` — keyed by the operation the class sends, so a class rename alone keeps its checks)
   must still be on the branch, unchanged (a multiset over all files, so a class may move between files). New checks
   are welcome. The core's own checks (`200`, `noGraphQlErrors`) are in `core/`, which a branch never changes.

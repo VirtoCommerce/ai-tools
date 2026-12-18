@@ -15,13 +15,17 @@
 //     "harness is not v2"), and checkOracle over operations/*.ts (lib/branch-rules.mjs, D-063). No code of the
 //     repository runs here, so the versions are not computed (fix computes them before the push);
 //   - the profile exists in model.json AT THAT SHA ("sprint" = model.sprint);
+//   - the run executes THAT sha (harness-rules.md §The run executes the checked commit): the workflow at the sha must
+//     declare the input `sha` — it stops a run whose dispatched ref is at another commit before any secret is read —
+//     and the dispatch sends `-f sha=<sha>`. A workflow without the input is refused, never dispatched without it. After
+//     the dispatch the started run (found by its run-name) must report that head_sha; another one is reported as refused;
 //   - debug (harness-rules.md §Debug mode): `--debug` → `-f debugMode=true`. A run without it only from a sprint
 //     branch and only for a profile without `debug: true`. A workflow that does not declare the input `debugMode` at
 //     that sha: a debug profile (smoke) goes as before, a debug run of a full profile is refused.
 // The GitHub token arrives as GH_TOKEN from the bridge; this script runs `gh` with it and prints one JSON line.
 import { spawnSync } from "node:child_process";
 import { checkOracle, classifyBranchDiff, MODEL_JSON, oracleSources, sprintOfBranch, zoneOf } from "../lib/branch-rules.mjs";
-import { dispatchDebug } from "../lib/debug-mode.mjs";
+import { declaresInput, dispatchDebug, startedRun } from "../lib/debug-mode.mjs";
 import { EX, fail, out, parseArgs, requirePins } from "./guard.mjs";
 
 const pins = requirePins("loadtest-dispatch");
@@ -117,11 +121,26 @@ if (flags["--threshold-factor"] && wanted !== "smoke") fail("--threshold-factor 
 // Debug (harness-rules.md §Debug mode): only an official run goes without it, and only from a sprint branch.
 const debug = flags["--debug"] === true;
 const profileDebug = model.profiles[wanted].debug === true;
-const decision = dispatchDebug({ debug, sprint, profile: wanted, profileDebug, workflowText: debug ? contentAt(`.github/workflows/${workflow}`, sha) : null });
+const workflowText = contentAt(`.github/workflows/${workflow}`, sha);
+if (workflowText === null) fail(`.github/workflows/${workflow} is not in ${repo} at ${sha}`, EX.REFUSED);
+// Fail closed: a workflow that cannot refuse another commit is never dispatched — the ref could move after this check.
+if (!declaresInput(workflowText, "sha")) fail(`the run workflow does not declare the input sha at ${sha} (the harness change that makes a run execute exactly the checked commit is not merged yet) — no run is dispatched`, EX.REFUSED);
+const decision = dispatchDebug({ debug, sprint, profile: wanted, profileDebug, workflowText });
 if (decision.refused) fail(decision.refused, EX.REFUSED);
 const debugInput = decision.input;
-const args = ["workflow", "run", workflow, "-R", repo, "--ref", ref, "-f", `profile=${wanted}`, "-f", `runId=${flags["--run-id"]}`];
+const args = ["workflow", "run", workflow, "-R", repo, "--ref", ref, "-f", `profile=${wanted}`, "-f", `runId=${flags["--run-id"]}`, "-f", `sha=${sha}`];
 if (flags["--threshold-factor"]) args.push("-f", `thresholdFactor=${flags["--threshold-factor"]}`);
 if (debugInput) args.push("-f", "debugMode=true");
 gh(args);
-out({ status: "dispatched", repo, workflow, ref, sha, profile: wanted, runId: flags["--run-id"], debug: decision.debug, debugInput, runName: `loadtest ${flags["--run-id"]}` });
+// The run that started must be at the checked sha (the workflow stops one that is not before any secret is read; this
+// says so here, at once). Found by its run-name; one that is not listed within a minute is left to `run.mjs`, whose
+// poll discards a run at another head_sha.
+let started = { found: false };
+for (let i = 0; i < 12 && !started.found; i++) {
+  if (i) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
+  const r = spawnSync("gh", ["api", `repos/${repo}/actions/workflows/${encodeURIComponent(workflow)}/runs?event=workflow_dispatch&per_page=30`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  if (r.status === 0) { try { started = startedRun(JSON.parse(r.stdout).workflow_runs, flags["--run-id"], sha); } catch { started = { found: false }; } }
+}
+const report = { repo, workflow, ref, sha, profile: wanted, runId: flags["--run-id"], debug: decision.debug, debugInput, runName: `loadtest ${flags["--run-id"]}`, githubRunId: started.found ? started.id : null, headConfirmed: started.found ? started.ok : null };
+if (started.found && !started.ok) fail(`the run that started (${started.url}) is at ${started.headSha}, not at the checked ${sha} — ${ref} moved after the check; the workflow stops it before any secret is read. Check the branch again and dispatch its new head`, EX.REFUSED, report);
+out({ status: "dispatched", ...report });

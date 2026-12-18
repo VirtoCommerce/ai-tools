@@ -1,10 +1,38 @@
 // scripts/lib/debug-mode.mjs — whether a dispatch may go, and with which debug input (knowledge/harness-rules.md §Debug
 // mode). Pure: the bridge tool (tools/dispatch.mjs) reads the workflow and the model, this decides.
 
-/** Whether a workflow file declares the input debugMode (under on.workflow_dispatch.inputs, before the jobs). */
-export function declaresDebugInput(workflowText) {
-  const head = String(workflowText || "").split(/\njobs\s*:/)[0];
-  return /\n\s+inputs\s*:[\s\S]*\n\s+debugMode\s*:/.test(head);
+/**
+ * Whether a workflow file declares an input `name`: a key one level under `inputs:` (on.workflow_dispatch.inputs),
+ * before the jobs. Indentation decides, so a key of the same name deeper (an input's own field) does not count. Pure.
+ */
+export function declaresInput(workflowText, name) {
+  const lines = String(workflowText || "").split(/\njobs\s*:/)[0].split("\n");
+  const at = lines.findIndex((l) => /^\s+inputs\s*:\s*(#.*)?$/.test(l));
+  if (at === -1) return false;
+  const indent = (l) => l.length - l.trimStart().length;
+  const own = indent(lines[at]);
+  let child = null;
+  for (const l of lines.slice(at + 1)) {
+    if (!l.trim() || /^\s*#/.test(l)) continue;
+    if (indent(l) <= own) break;
+    if (child === null) child = indent(l);
+    if (indent(l) === child && new RegExp(`^\\s+${name}\\s*:`).test(l)) return true;
+  }
+  return false;
+}
+
+/** Whether a workflow file declares the input debugMode. */
+export const declaresDebugInput = (workflowText) => declaresInput(workflowText, "debugMode");
+
+/**
+ * The launch a dispatch started, found by its run-name among the workflow's runs (GitHub API objects, newest first),
+ * and whether it runs the checked sha. Pure.
+ * @returns {{ found: false } | { found: true, id: number, url: string, headSha: string, ok: boolean }}
+ */
+export function startedRun(runs, runId, sha) {
+  const r = (runs || []).find((x) => x && x.display_title === `loadtest ${runId}`);
+  if (!r) return { found: false };
+  return { found: true, id: r.id, url: r.html_url, headSha: r.head_sha, ok: r.head_sha === sha };
 }
 
 /**

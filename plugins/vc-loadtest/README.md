@@ -138,8 +138,8 @@ On the sprint branch `loadtest/sprint-<NN-NN>` (made from the harness's default 
    classified by the zones of [`knowledge/harness-rules.md`](knowledge/harness-rules.md)
    (`scripts/lib/branch-rules.mjs` `classifyBranchDiff`: `script` or `critical: comparability | load | thresholds`,
    `modelVersion` before and after), and a refused zone, a threshold number, a changed methodology value, a broken
-   code rule of the sprint zone (a k6 import, `http.`, `sleep(`, `__ENV`, a pause or chance that is not a methodology
-   key, a number in a journey), a new host, or a removed or changed `checks()` entry stops the push. The classes go
+   code rule of the sprint zone (its code is read against an allowlist: a k6 import, `http.`, `sleep(`, `__ENV`, a pause
+   or chance that is not a methodology key, a number in a journey, anything the list lacks), a new host, or a removed or changed `checks()` entry stops the push. The classes go
    into the journal.
 4. **Dry-run** in Node: every group once on this sprint's HAR — the TypeScript transpiled on load with `typescript`'s
    `transpileModule`, stub k6 modules, no stand, no password (D-076). It catches exceptions, journeys that end
@@ -174,8 +174,8 @@ Dispatches the run workflow through the pinned bridge tool `loadtest-dispatch` (
 branch are the trusted task's pins), waits (polls every 5 minutes, resumable), and downloads the artifact and the job
 log into `test-results/<runId>/`. Where a run starts: the default branch or the sprint branch; an **official** run only
 from the sprint branch, at the sha its smoke passed (a later commit that touches only `reports/<NN-NN>/` keeps it). The
-tool itself refuses a sha that is not the head of the ref, and a sprint branch that breaks `harness-rules.md` or loosens
-a check. **Debug:** every run but the official one goes to the `debug__` index with no statistics (`--debug`, sent by
+tool itself refuses a sha that is not the head of the ref, a workflow without the input `sha` (the run executes exactly
+the checked commit), and a sprint branch that breaks `harness-rules.md` or loosens a check. **Debug:** every run but the official one goes to the `debug__` index with no statistics (`--debug`, sent by
 `start` on its own for a smoke, a diagnostic run or a branch without a passed smoke); `run.json` gets `debug` and
 `official = !debug && profile !== "smoke" && factor === 1`, and a debug run whose index lacks `debug__` is refused. A
 transient artifact download failure is retried four times before "register again". One run on the stand at a time. Aborted runs are recorded as such; exit 99 (thresholds breached) is a result.

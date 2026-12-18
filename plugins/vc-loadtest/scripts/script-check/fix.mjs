@@ -8,7 +8,7 @@
 //   - a document fix replaces graphql/<operationName>.graphql with the page's document (print(parse()) form);
 //   - a rename writes graphql/<New>.graphql and turns `super('Old')` into `super('New')` in the operation class that
 //     sends Old (operations/*.ts) — the class keeps its name, its variables() and its checks() (the oracle is a
-//     multiset of `<Class>: <check>` over all files, so it holds);
+//     multiset of checks() entries over all files, each kept under the same class OR operation, so it holds);
 //   - a variables fix removes a top-level key the page no longer sends from the object the class's variables()
 //     returns (only when the key is there exactly once; otherwise it is journaled, not guessed);
 //   - a removal is journaled, never applied here: the call sits in pages/ (critical: comparability), where the agent
@@ -79,9 +79,12 @@ export function removeVarKey(source, op, key) {
   const hits = parts.map((p, i) => [p, i]).filter(([p]) => keyOf(p.text) === key);
   if (hits.length !== 1) return null;
   const [p, i] = hits[0];
-  // From this part to the next one (its comma included); the last part takes the comma before it.
+  // From this part to the next one (its comma included); the last part takes the comma before it; the only part takes
+  // a trailing comma after it (`{ key: x, }` → `{ }`, never `{ , }`).
+  const inner = r.text.slice(1, -1);
+  const trailing = /^\s*,/.exec(inner.slice(p.to));
   const from = at + (i + 1 < parts.length || i === 0 ? p.from : parts[i - 1].to);
-  const to = at + (i + 1 < parts.length ? parts[i + 1].from : p.to);
+  const to = at + (i + 1 < parts.length ? parts[i + 1].from : parts.length === 1 && trailing ? p.to + trailing[0].length : p.to);
   return source.slice(0, from) + source.slice(to);
 }
 

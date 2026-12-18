@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkRunJson, DOWNLOAD_RETRY_S, downloadArtifact, errorLines, labelRun, preflight } from "../run.mjs";
-import { declaresDebugInput, dispatchDebug } from "../lib/debug-mode.mjs";
+import { declaresDebugInput, declaresInput, dispatchDebug, startedRun } from "../lib/debug-mode.mjs";
 
 const FX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference");
 const MODEL = { thresholds: { "sprint-closed": { overall: { p95Ms: 1000, errorRate: 0.01 } } } };
@@ -39,6 +39,14 @@ export async function cases() {
   const WF_NEW = "on:\n  workflow_dispatch:\n    inputs:\n      profile:\n        type: string\n      debugMode:\n        type: boolean\njobs:\n  x: {}\n";
   const WF_OLD = "on:\n  workflow_dispatch:\n    inputs:\n      profile:\n        type: string\njobs:\n  x:\n    env:\n      debugMode: 1\n";
   out.push(row("r18", "the workflow declares debugMode (an env key under jobs does not count)", [true, false], [declaresDebugInput(WF_NEW), declaresDebugInput(WF_OLD)]));
+  // The run executes the checked commit: the workflow must declare the input sha (one level under inputs:, before the
+  // jobs), and the run that started must be at that sha.
+  const WF_SHA = "on:\n  workflow_dispatch:\n    inputs:\n      profile:\n        type: string\n      sha:\n        type: string\n        default: ''\njobs:\n  x: {}\n";
+  const WF_DEEP = "on:\n  workflow_dispatch:\n    inputs:\n      profile:\n        type: string\n        sha: 1\njobs:\n  x:\n    env:\n      sha: 1\n";
+  out.push(row("r18b", "the input sha: declared under inputs counts; a deeper key or a key under jobs does not", [true, false, false], [declaresInput(WF_SHA, "sha"), declaresInput(WF_DEEP, "sha"), declaresInput(WF_NEW, "sha")]));
+  const SHA = "a".repeat(40);
+  const runs = [{ id: 2, display_title: "loadtest other", head_sha: SHA, html_url: "u2" }, { id: 1, display_title: "loadtest run-1", head_sha: "b".repeat(40), html_url: "u1" }];
+  out.push(row("r18c", "the started run, found by its run-name: at another head_sha it is not ok; not listed, it is not found", [{ found: true, id: 1, url: "u1", headSha: "b".repeat(40), ok: false }, { found: true, id: 2, url: "u2", headSha: SHA, ok: true }, { found: false }], [startedRun(runs, "run-1", SHA), startedRun([{ ...runs[0], display_title: "loadtest run-1" }], "run-1", SHA), startedRun(runs, "run-9", SHA)]));
   const dd = (o) => dispatchDebug({ debug: true, sprint: "26-25", profile: "sprint-closed", profileDebug: false, workflowText: WF_NEW, ...o });
   out.push(row("r19", "--debug with the input declared ⇒ -f debugMode=true", { input: true, debug: true }, dd({})));
   out.push(row("r20", "the input not declared yet: a smoke goes on its profile flag, a full profile is refused", { smoke: { input: false, debug: true }, full: true }, { smoke: dd({ workflowText: WF_OLD, profile: "smoke", profileDebug: true }), full: Boolean(dd({ workflowText: WF_OLD }).refused) }));
