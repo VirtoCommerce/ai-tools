@@ -114,16 +114,28 @@ Wire it only when `wire` is true (both walks sent it); else it stays a finding. 
    (`Init`, `Update<What>`, `Update<A>And<B>`); query — a noun for what it returns. In the storefront's terms, not
    the paths' (`nameFrom` is a hint: `PaymentGatewayCode` → `Method`), PascalCase, one or two words, unique within the
    operation; never a technical detail, a number or a page name. If the form is the same work as an existing variant
-   with a value the declaration was too strict for, do not wire it: say so in the PR — merging series is the owner's.
+   with a value the declaration was too strict for, do not wire it: say so in the PR. An agent never merges variants the storefront still sends separately; when the
+   storefront itself merged them, step 4.
 2. **The class** in the file of its siblings: `super('<operationName>', '<Suffix>'[, open('../graphql/<file>')])` —
    `kind: document` gets its own `graphql/<operationName>_<Suffix>.graphql` from the walk's document (the variables the
    page inlines stay variables); `kind: input` gets `readonly form: InputForm = <form>` exactly as proposed, and a
    `variables()` that sends that form with values from the journey; `parse()` / `checks()` like its siblings'.
 3. **Send it** from the page and `step()` the walk sent it in; add it to that step's `requestMap`. No threshold: a new
    name is judged by the overall one until a profile derives its own.
-4. `fix --commit-only --message "<Op>_<Suffix>: <what the call does>"`. The branch rules mark it
-   `critical: comparability` (zone `variants`) and the PR lists it for the owner; the dry-run checks that the class
-   sends its form and no sibling's.
+4. **The variants it replaces are deleted** (D-081 — the script follows the storefront; the old ones live in git
+   history). A sibling variant of the same operation is replaced when it is in `forms.replaceable` (every walk performed
+   the steps that call it and none sent it) and the new variant does its work — the storefront merged several calls into one (e.g.
+   `_UpdateMethod` + `_UpdateAddress` → `_UpdateMethodAndAddress`). Delete its call from the page, its entries from
+   every group's `requestMap`, its class and its `operations/index.ts` entry, its own graphql file if no other class
+   opens it, and its thresholds in every profile (`thresholds.<profile>.operations`, `_base`, `_headroom`). Give the
+   new class the replaced ones' `checks()` entries — the checks follow the work, and the branch rules accept them
+   there only when the old class is gone. A sibling still sent somewhere, or not in `replaceable`, is not
+   replaced: leave it and name it in the PR. `replaceable` cannot tell a variant whose form depends on the data the
+   walk picked (`SearchProducts_Variation` needs a product with a family) from a replaced one: delete only what the
+   new variant visibly does instead.
+5. `fix --commit-only --message "<Op>_<Suffix>: <what the call does>"`. The branch rules mark it
+   `critical: comparability` (zone `variants`; removed thresholds `critical: thresholds`) and the PR lists it for the
+   owner; the dry-run checks that the class sends its form and no sibling's.
 
 ## 3a. Dry-run (before every smoke)
 

@@ -102,7 +102,12 @@ if (sprint) {
   if (classes.refusals.length) fail(classes.refusals.join(" | "), EX.REFUSED);
   const touched = (cmp.files || []).flatMap((f) => [f.filename, f.previous_filename].filter(Boolean));
   if (oracleSources(touched).length) {
-    const loosened = checkOracle(operationsAt(mb), operationsAt(sha));
+    // D-081: the variants this sprint's walks reached and no longer send (journal forms.replaceable at the checked sha);
+    // none ⇒ nothing moves.
+    let unseen = [];
+    const journal = contentAt(`K6_Platform/load-tests/reports/${sprint}/decisions.json`, sha);
+    if (journal) { try { unseen = JSON.parse(journal)?.forms?.replaceable || []; } catch { unseen = []; } }
+    const loosened = checkOracle(operationsAt(mb), operationsAt(sha), { replaced: unseen });
     if (loosened) fail(loosened, EX.REFUSED);
   }
 }

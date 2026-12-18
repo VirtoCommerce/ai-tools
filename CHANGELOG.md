@@ -8,6 +8,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A new variant replaces the ones the storefront merged — `vc-loadtest` `0.5.2` — 2026-12-18
+
+### Changed
+
+- **Replaced variants are deleted** (D-081). When the storefront merges several calls of one operation into one
+  (`AddOrUpdateCartPayment_UpdateMethod` + `_UpdateAddress` → `_UpdateMethodAndAddress`), `/loadtest-script` wires the
+  new variant and deletes every sibling no walk sends any more and whose work the new one does: its page call,
+  `requestMap` entries, class, index entry, own graphql file and thresholds — the old ones live in git history, the
+  script stays current. Before, the procedure said nothing and a literal agent kept the old calls (three requests where
+  the storefront sends one). `commands/loadtest-script.md` §A new variant step 4, `knowledge/harness-rules.md`.
+- **`checkOracle` follows a deleted variant's checks to its replacement**: an entry of a variant whose class is gone
+  is kept when the NEW variant carries it — same operation (read from `super()`), a class and name the base did not
+  have; several may land on one entry. A sibling that already existed never carries another's check, an entry
+  dropped from a class that stays is still refused, and the move needs the deleted variant in the sprint's
+  `forms.replaceable` (`decisions.json`: unseen although every walk performed the steps that call it; read by `fix`
+  and the dispatch tool) and sent by no class of the branch — a variant the walks still send, or did not reach, keeps
+  its check. Never replaceable: a variant an ambiguous (F2) call matched, a variant of an operation whose forms
+  cannot be read or overlap, one whose group was walked without step marks. `fix` reads the journal as the commit
+  carries it, as the dispatch tool does. Reference z48–z51.
+
+---
+
 ## The sprint-zone gate is an allowlist; a run executes exactly the checked commit — `vc-loadtest` `0.5.1` — 2026-12-18
 
 **Requires:** VirtoCommerce/vc-loadtests `main` with [vc-loadtests#232](https://github.com/VirtoCommerce/vc-loadtests/pull/232)

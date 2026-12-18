@@ -143,7 +143,7 @@ export function tsClasses(source) {
     if (end === -1) continue;
     const body = src.slice(open, end + 1);
     const s = /\bsuper\s*\(\s*(['"])([A-Za-z_$][\w$]*)\1(?:\s*,\s*(['"])([^'"]*)\3)?/.exec(body);
-    out.push({ name: m[1], extends: m[2] || null, body, start: m.index, bodyFrom: open, end: end + 1, operation: s ? (s[4] ? `${s[2]}_${s[4]}` : s[2]) : null });
+    out.push({ name: m[1], extends: m[2] || null, body, start: m.index, bodyFrom: open, end: end + 1, operation: s ? (s[4] ? `${s[2]}_${s[4]}` : s[2]) : null, opName: s ? s[2] : null, sub: s && s[4] ? s[4] : null });
   }
   return out;
 }
@@ -553,7 +553,7 @@ function checkEntries(source) {
     const m = methodOf(c.body, "checks");
     if (!m) continue;
     const r = returnedObject(m.text);
-    const add = (entry) => out.push({ className: c.name, operation: c.operation, entry: squash(entry) });
+    const add = (entry) => out.push({ className: c.name, operation: c.operation, opName: c.opName, sub: c.sub, entry: squash(entry) });
     if (!r) { add(`checks() ${m.text}`); continue; }
     for (const p of topLevelParts(r.text.slice(1, -1))) add(p.text);
   }
@@ -564,19 +564,38 @@ function checkEntries(source) {
  * Every oracle fragment on the base branch must appear in the branch (a multiset over ALL operations/*.ts files).
  * @param {Record<string,string>} baseSources  the base branch's operations/*.ts, path → text
  * @param {Record<string,string>} headSources  the branch's, path → text
+ * @param {{ replaced?: string[] }} [opts]  variants the walks no longer send (decisions.json forms.replaceable, D-081)
  * @returns {null | string}  null when none is removed or changed, else the refusal
  */
-export function checkOracle(baseSources, headSources) {
+export function checkOracle(baseSources, headSources, { replaced = [] } = {}) {
   const all = (sources) => Object.entries(sources || {}).flatMap(([path, text]) => checkEntries(text).map((e) => ({ ...e, path })));
   // An entry is kept when the branch has the same entry under the same class OR the same operation: renaming one of
   // them (fix's mechanical rename turns super('Old') into super('New') and keeps the class) keeps the oracle;
-  // renaming both at once is not told apart from a removal.
+  // renaming both at once is not told apart from a removal — but for a deleted variant, below.
+  // A variant replaced by another (Rule 5, D-081: the storefront merged two calls into one, the old classes are
+  // deleted): its entry is kept when the NEW variant carries it — a variant of the same operationName (read from
+  // super(), never by splitting the name) whose class and operation the base did not have. Only when the old class is
+  // gone entirely: an entry dropped from a class that stays is still a removal, and a sibling that already existed
+  // never carries another's check. And only for a variant the walks no longer send: `replaced` = this sprint's
+  // decisions.json `forms.replaceable` (unseen although every walk performed its steps; no list ⇒ nothing moves), and
+  // only when the head no longer sends that operation from any class (a class renamed around the same super() keeps
+  // its checks) — a variant the storefront still sends keeps its check.
   const head = all(headSources);
+  const classesOf = (sources) => Object.values(sources || {}).flatMap((t) => tsClasses(t));
+  const headClasses = new Set(classesOf(headSources).map((c) => c.name));
+  const headOps = new Set(classesOf(headSources).map((c) => c.operation).filter(Boolean));
+  const baseClasses = classesOf(baseSources);
+  const baseNames = new Set(baseClasses.map((c) => c.name));
+  const baseOps = new Set(baseClasses.map((c) => c.operation).filter(Boolean));
+  const replacedOps = new Set(Array.isArray(replaced) ? replaced : []);
   const used = new Set();
   const lost = [];
   for (const b of all(baseSources)) {
+    const moved = (h) => replacedOps.has(b.operation) && !headOps.has(b.operation) && !headClasses.has(b.className) && b.sub && h.sub && h.opName === b.opName && !baseNames.has(h.className) && !baseOps.has(h.operation);
     const k = head.findIndex((h, i) => !used.has(i) && h.entry === b.entry && (h.className === b.className || (b.operation && h.operation === b.operation)));
     if (k !== -1) { used.add(k); continue; }
+    // Several deleted variants may merge into one: their equal entries all land on the new variant's one entry.
+    if (head.some((h) => h.entry === b.entry && moved(h))) continue;
     const frag = `${b.operation || b.className}: ${b.entry}`;
     lost.push(`${b.path.split("/").pop()}: ${frag.length > 90 ? `${frag.slice(0, 90)}…` : frag}`);
   }
