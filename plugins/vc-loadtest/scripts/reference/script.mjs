@@ -17,6 +17,8 @@ import { keepDecided, performedSteps } from "../script-check/cycle.mjs";
 import { buildDecisions } from "../lib/decisions.mjs";
 import { errorLines as errorLinesOf } from "../run.mjs";
 import { renameInModel } from "../script-check/fix.mjs";
+import { poolLabel, poolOf, walkAccount } from "../lib/pool.mjs";
+import { poolUser } from "../lib/sign-in.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
@@ -271,6 +273,21 @@ export async function cases() {
     journalStepMapOnly(later, []);
     out.push(row("s53", "the dry-run's own reason goes when it no longer names the entry", false, /^listed in the step map only/.test(later[0].change.reason)));
     out.push(row("s50", "the dry-run names a step-map-only entry in fix's reason, never over the agent's own", { a: true, b: "kept: depends on a configurable product" }, { a: entries[0].change.reason.startsWith("listed in the step map only (home)"), b: entries[1].change.reason }));
+  }
+  {
+    // D-084 (0.5.5): one shared account pool at the top level of model.json; an older harness keeps a range per group.
+    const groups = { Group1: { orders: "none" }, Group3: { orders: "creates" } };
+    const shared = { accounts: { prefix: "acc", domain: "example.invalid", ranges: [{ from: 1, to: 500 }, { from: 951, to: 5000 }] }, groups };
+    const old = { groups: { Group1: { orders: "none", accounts: { prefix: "acc", domain: "example.invalid", from: 1, to: 250 } }, Group3: { orders: "creates", accounts: { prefix: "acc", domain: "example.invalid", from: 1001, to: 5000 } } } };
+    out.push(row("s56", "poolOf reads the shared pool: every group gets it, its ranges kept in order", { shared: true, label: "acc1–500, 951–5000@example.invalid", same: true },
+      { shared: poolOf(shared)?.shared, label: poolLabel(poolOf(shared)), same: JSON.stringify(poolOf(shared, "Group1")) === JSON.stringify(poolOf(shared, "Group3")) }));
+    out.push(row("s57", "poolOf reads an older harness: the named group's own range, else the first group's", { g3: "acc1001–5000@example.invalid", first: "Group1", shared: false },
+      { g3: poolLabel(poolOf(old, "Group3")), first: poolOf(old)?.group, shared: poolOf(old, "Group3")?.shared }));
+    out.push(row("s58", "the walk account and the sign-in check's account: the pool's first on the shared shape; as before on the old one", { shared: ["acc1@example.invalid", "acc1@example.invalid"], old: ["acc1001@example.invalid", "acc1@example.invalid"] },
+      { shared: [walkAccount(shared)?.login, poolUser(shared)], old: [walkAccount(old)?.login, poolUser(old)] }));
+    const bad = (accounts) => poolOf({ accounts, groups });
+    out.push(row("s59", "a malformed shared pool names no account (no ranges, a range upside down, no domain); no pool at all neither", [null, null, null, null, null],
+      [bad({ prefix: "acc", domain: "example.invalid", ranges: [] }), bad({ prefix: "acc", domain: "example.invalid", ranges: [{ from: 9, to: 2 }] }), bad({ prefix: "acc", ranges: [{ from: 1, to: 2 }] }), walkAccount({ groups }), poolUser({ groups })]));
   }
   return out;
 }

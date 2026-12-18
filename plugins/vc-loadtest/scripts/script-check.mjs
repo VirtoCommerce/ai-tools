@@ -33,6 +33,7 @@ import { renderReport } from "./script-check/report-html.mjs";
 import { fetchIntrospection, validateDocuments } from "./script-check/schema.mjs";
 import { readScriptDocuments } from "./script-check/script-files.mjs";
 import { runSmoke } from "./script-check/smoke.mjs";
+import { walkAccount } from "./lib/pool.mjs";
 
 /** The lane the walk runs on (vc-loadtest D-060: vc-init's playwright-chrome.loadtest), its HAR and the password NAME. */
 export const LANE = Object.freeze({ name: "playwright-chrome", har: join("test-results", "chrome", "har", "session.har"), passwordName: "LOADTEST_ACCOUNT_PASSWORD" });
@@ -43,15 +44,6 @@ function check(root) {
   return s;
 }
 const harDir = (root, s) => join(harness.runs(root), s.checkId, "har");
-
-/** The walk account: the first account of the order-creating group's pool (D-032: one of the pool, nowhere else). Pure. */
-export function walkAccount(model) {
-  const entry = Object.entries((model && model.groups) || {}).find(([, g]) => g.orders === "creates") || Object.entries((model && model.groups) || {})[0];
-  if (!entry) return null;
-  const a = entry[1].accounts || {};
-  if (!a.prefix || !a.domain || !Number.isInteger(a.from)) return null;
-  return { group: entry[0], login: `${a.prefix}${a.from}@${a.domain}`, pool: `${a.prefix}${a.from}–${a.to}@${a.domain}` };
-}
 
 async function begin(root, flags) {
   if (!flags.sprint) throw new Stop("begin needs --sprint NN-NN (the branch is loadtest/sprint-<NN-NN>)", 3);
@@ -86,7 +78,7 @@ async function walkPlan(root, flags) {
     storefrontUrl: model.environment && model.environment.storefrontUrl,
     lane: LANE.name,
     laneHar: LANE.har.replace(/\\/g, "/"),
-    account: acc ? { login: acc.login, pool: acc.pool, passwordName: LANE.passwordName, rule: "type the login as plain text and the password NAME into the password field — the lane types the value; never the value, never {{…}} or $…; one refused sign-in ⇒ stop" } : { missing: "model.json has no group with an account range" },
+    account: acc ? { login: acc.login, pool: acc.pool, passwordName: LANE.passwordName, rule: "type the login as plain text and the password NAME into the password field — the lane types the value; never the value, never {{…}} or $…; one refused sign-in ⇒ stop" } : { missing: "model.json names no account pool (accounts, or groups.*.accounts in an older harness)" },
     afterEachWalk: "browser_close (the lane writes session.har only when the context closes), then save-har --group <G> --walk <N>",
     sideEffect: "the walk of the order-creating group places an order on the stand",
     groups,

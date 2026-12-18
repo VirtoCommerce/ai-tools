@@ -286,5 +286,16 @@ export function cases() {
     sprintCodeRefusals(PG, "export const e = __ENV.X;", null),
     sprintCodeRefusals(`${LOAD_TESTS}graphql/GetMe.graphql`, null, "query GetMe { me { id } }"),
   ]));
+  // D-084 (0.5.5): the account pool is the rest of the model at either path — the top-level shared pool and a group's
+  // own range in an older harness — so a sprint branch changing it is refused, naming the key.
+  out.push(row("z55", "a sprint branch changing the shared pool (top-level accounts) is refused, its _note too (the rest of the model)", { ranges: true, added: true, note: true }, (() => {
+    const pooled = mj(); for (const g of Object.values(pooled.groups)) delete g.accounts;
+    pooled.accounts = { prefix: "loadtest", domain: "example.invalid", ranges: [{ from: 1, to: 10 }] };
+    const on = (after, before = pooled) => classify(null, { extra: { [`${LOAD_TESTS}model.json`]: [JSON.stringify(before), JSON.stringify(after)] } });
+    const wider = structuredClone(pooled); wider.accounts.ranges.push({ from: 20, to: 30 });
+    const noted = structuredClone(pooled); noted.accounts._note = "a note";
+    return { ranges: refusedFor(on(wider), /model\.json accounts\.ranges changed/), added: refusedFor(on(pooled, mj()), /model\.json accounts changed/), note: refusedFor(on(noted), /model\.json accounts\._note changed/) };
+  })()));
+  out.push(row("z56", "a sprint branch changing a group's own range (an older harness) is refused", true, (() => { const m = mj(); m.groups.Group1.accounts.to = 11; return refusedFor(withModel(m), /model\.json groups\.Group1\.accounts\.to changed/); })()));
   return out;
 }

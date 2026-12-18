@@ -121,8 +121,8 @@ it (ADR, D-044).
 
 On the sprint branch `loadtest/sprint-<NN-NN>` (made from the harness's default branch, or continued from origin):
 
-1. **Two browser walks per VU group** on the lane above, signed in as the first account of the order-creating group's
-   pool — the login typed as text, the password by its NAME `LOADTEST_ACCOUNT_PASSWORD`; each step marked before it
+1. **Two browser walks per VU group** on the lane above, signed in as the first account of the shared pool
+   (`model.json` `accounts`, D-084; in an older harness, of the order-creating group's range) — the login typed as text, the password by its NAME `LOADTEST_ACCOUNT_PASSWORD`; each step marked before it
    starts; the HAR saved per walk.
 2. **Triage** against the script's **files** (no request dump, D-046): the calls of each group from `model.json`
    (`steps` × `requestMap`), the documents from `graphql/`, the variables' shape from the object `variables()` returns

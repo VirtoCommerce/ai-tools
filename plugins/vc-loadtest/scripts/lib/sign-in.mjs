@@ -9,16 +9,20 @@
 // user name, when.
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { firstAccount, poolOf } from "./pool.mjs";
 
 export const REFUSED = join(".vc-loadtest", "sign-in-refused.json");
 
 /** The stored password each sign-in uses. */
 export const SIGN_IN_SECRET = Object.freeze({ admin: "loadtest-admin-password", pool: "loadtest-account-password" });
 
-/** The pool account a check signs in with: the first account of model.json's first group; null when none is named. */
+/**
+ * The pool account a check signs in with: the first account of the shared pool (D-084), or, in an older harness, of
+ * model.json's first group; null when none is named.
+ */
 export function poolUser(model) {
-  const a = Object.values(model?.groups || {})[0]?.accounts;
-  return typeof a?.prefix === "string" && typeof a?.domain === "string" && Number.isInteger(a?.from) ? `${a.prefix}${a.from}@${a.domain}` : null;
+  const pool = poolOf(model, Object.keys(model?.groups || {})[0]);
+  return pool ? firstAccount(pool) : null;
 }
 
 /** The record: { list } — or { broken } when it exists but cannot be read, which counts as a refusal for everyone. */

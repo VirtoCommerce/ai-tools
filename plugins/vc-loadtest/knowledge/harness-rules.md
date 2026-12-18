@@ -31,7 +31,7 @@ Paths are under `K6_Platform/load-tests/` unless they start with `.github/` or n
 | **Other methodology** | `model.json` → `methodology` (`chance`, `search`, `order`, anything but a new `think` entry) | **no** — the owner's decision | refused | |
 | **Thresholds per operation** | `model.json` → `thresholds.<profile>.operations` | only a rename (the same number under the new name, the old name gone, written in `_carriedOver`) and the removal of an operation the storefront dropped. **A number is never written**: a new operation has no threshold and is judged by the overall one | `critical: thresholds` | owner decides whether the carried numbers stay until they are re-derived |
 | **Carried-over marker** | `model.json` → `thresholds.<profile>._carriedOver: { "<new>": "<old>" }` | one entry per rename of this branch | part of the rename | the hash and k6 do not read `_` keys |
-| **Rest of the model** | `model.json` → `share`, `accounts`, `profiles`, `environment`, `data`, `verdict`, `sprint`, `thresholds.*.overall`, every other `thresholds` key (`_base`, `_headroom`, `_note`, `_status`, any new `_` key) | **no** — a person's PR | refused | |
+| **Rest of the model** | `model.json` → `share`, `accounts` (the shared pool at the top level, D-084, and `groups.<G>.accounts` in an older harness), `profiles`, `environment`, `data`, `verdict`, `sprint`, `thresholds.*.overall`, every other `thresholds` key (`_base`, `_headroom`, `_note`, `_status`, any new `_` key) | **no** — a person's PR | refused | |
 | **Core** | `core/`, `lib/`, `main.ts`, `operations/GraphQLOperation.ts` | **no** — a person's PR (the ES output, the metrics and the tags are frozen, D-068) | refused | |
 | **Tooling** | `package.json`, `package-lock.json`, `tsconfig*.json` | **no** — a person's PR | refused | |
 | **The old script** | `main.js`, `requests/`, `scenarios/`, `workflows/`, `k6.config.js`, `lib/utils.js`, `lib/steps.js` | **never** — v2 has none of them | refused | |
@@ -92,7 +92,7 @@ How each check is made:
     `prototype`, `__proto__`, `__defineGetter__` and the like, `caller`, `callee`, `arguments`, `call`, `apply`, `bind`
     (the way to the Function constructor, to prototypes and to a call with another `this`), `storefrontUrl` and `post`
     (the address and the sender only the core uses), and the session's secrets: `account`, `accounts`, `password`,
-    `headers`, `authorization`, `token`, `accessToken`, `authorize`, `pools`.
+    `headers`, `authorization`, `token`, `accessToken`, `authorize`, `pool`, `pools`.
   - **Assignments**: to a `let` or a parameter, or to a member chain off a declared name (not an import, a class or a
     function) or off `this`; never into a global (`Math.ceil = …`, `Object.keys = …`: a sprint module runs before the
     Harness, and the core computes VUs, thresholds and GraphQL errors with them); never into the core's configuration (`config`, `env`, `model`, `methodology`, `profile`,
