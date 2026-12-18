@@ -117,6 +117,15 @@ export function cases() {
     typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED.replace("super('Pay',", "super('Other',") }) === "string",
     typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED.replace("'has total': (d: any) => !!d?.total", "") }) === "string",
   ]));
+  // Review of #808: only the NEW variant carries a deleted one's check — never a sibling the base already had; the
+  // operation is read from super(), so names with an underscore that are not variants do not group.
+  const INIT = "export class PayInit extends GraphQLOperation<void> {\n  constructor() { super('Pay', 'Init'); }\n  checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\n";
+  const BARE = (n) => `export class C${n} extends GraphQLOperation<void> {\n  constructor() { super('Get_${n}'); }\n  checks() { return { 'ok': (d: any) => !!d }; }\n}\n`;
+  out.push(row("z49", "a deleted variant's check on a sibling the base already had, a class and suffix renamed together without it, a non-variant name with an underscore: all refused", [true, true, true], [
+    typeof checkOracle({ [OPS]: INIT + PAIR }, { [OPS]: INIT + MERGED.replace("'has total': (d: any) => !!d?.total", "") }) === "string",
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: PAIR.replace("class PayMethod", "class PayX").replace("'UpdateMethod'", "'UpdateX'").replace("checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\nexport class PayAddress", "variables() { return {}; }\n}\nexport class PayAddress") }) === "string",
+    typeof checkOracle({ [OPS]: BARE("Thing") + BARE("Other") }, { [OPS]: BARE("Other") }) === "string",
+  ]));
   // fix removes a variable the page no longer sends without leaving `{ , }` (a sole key with a trailing comma).
   const ONE = "export class GetMe extends GraphQLOperation<void> {\n  constructor() { super('GetMe'); }\n  variables() {\n    return {\n      storeId: 'x',\n    };\n  }\n}\n";
   out.push(row("z36", "removeVarKey: a sole key with a trailing comma leaves an empty object; the last of two keeps the other", [true, true], [

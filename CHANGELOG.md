@@ -19,8 +19,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   script stays current. Before, the procedure said nothing and a literal agent kept the old calls (three requests where
   the storefront sends one). `commands/loadtest-script.md` §A new variant step 4, `knowledge/harness-rules.md`.
 - **`checkOracle` follows a deleted variant's checks to its replacement**: an entry of a variant whose class is gone
-  is kept when another variant of the same operation carries it (several may land on one entry); an entry dropped from
-  a class that stays is still refused. Reference z48.
+  is kept when the NEW variant carries it — same operation (read from `super()`), a class and name the base did not
+  have; several may land on one entry. A sibling that already existed never carries another's check, and an entry
+  dropped from a class that stays is still refused. Reference z48, z49.
 
 ---
 

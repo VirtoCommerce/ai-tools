@@ -143,7 +143,7 @@ export function tsClasses(source) {
     if (end === -1) continue;
     const body = src.slice(open, end + 1);
     const s = /\bsuper\s*\(\s*(['"])([A-Za-z_$][\w$]*)\1(?:\s*,\s*(['"])([^'"]*)\3)?/.exec(body);
-    out.push({ name: m[1], extends: m[2] || null, body, start: m.index, bodyFrom: open, end: end + 1, operation: s ? (s[4] ? `${s[2]}_${s[4]}` : s[2]) : null });
+    out.push({ name: m[1], extends: m[2] || null, body, start: m.index, bodyFrom: open, end: end + 1, operation: s ? (s[4] ? `${s[2]}_${s[4]}` : s[2]) : null, opName: s ? s[2] : null, sub: s && s[4] ? s[4] : null });
   }
   return out;
 }
@@ -553,7 +553,7 @@ function checkEntries(source) {
     const m = methodOf(c.body, "checks");
     if (!m) continue;
     const r = returnedObject(m.text);
-    const add = (entry) => out.push({ className: c.name, operation: c.operation, entry: squash(entry) });
+    const add = (entry) => out.push({ className: c.name, operation: c.operation, opName: c.opName, sub: c.sub, entry: squash(entry) });
     if (!r) { add(`checks() ${m.text}`); continue; }
     for (const p of topLevelParts(r.text.slice(1, -1))) add(p.text);
   }
@@ -572,15 +572,20 @@ export function checkOracle(baseSources, headSources) {
   // them (fix's mechanical rename turns super('Old') into super('New') and keeps the class) keeps the oracle;
   // renaming both at once is not told apart from a removal — but for a deleted variant, below.
   // A variant replaced by another (Rule 5, D-081: the storefront merged two calls into one, the old classes are
-  // deleted): its entry is kept when a variant of the same operationName carries it — only when the old class is
-  // gone entirely, so an entry dropped from a class that stays is still a removal.
+  // deleted): its entry is kept when the NEW variant carries it — a variant of the same operationName (read from
+  // super(), never by splitting the name) whose class and operation the base did not have. Only when the old class is
+  // gone entirely: an entry dropped from a class that stays is still a removal, and a sibling that already existed
+  // never carries another's check.
   const head = all(headSources);
-  const headClasses = new Set(Object.values(headSources || {}).flatMap((t) => tsClasses(t).map((c) => c.name)));
-  const baseOf = (op) => (op && op.includes("_") ? op.slice(0, op.indexOf("_")) : null);
+  const classesOf = (sources) => Object.values(sources || {}).flatMap((t) => tsClasses(t));
+  const headClasses = new Set(classesOf(headSources).map((c) => c.name));
+  const baseClasses = classesOf(baseSources);
+  const baseNames = new Set(baseClasses.map((c) => c.name));
+  const baseOps = new Set(baseClasses.map((c) => c.operation).filter(Boolean));
   const used = new Set();
   const lost = [];
   for (const b of all(baseSources)) {
-    const moved = (h) => !headClasses.has(b.className) && baseOf(b.operation) && baseOf(h.operation) === baseOf(b.operation);
+    const moved = (h) => !headClasses.has(b.className) && b.sub && h.sub && h.opName === b.opName && !baseNames.has(h.className) && !baseOps.has(h.operation);
     const k = head.findIndex((h, i) => !used.has(i) && h.entry === b.entry && (h.className === b.className || (b.operation && h.operation === b.operation)));
     if (k !== -1) { used.add(k); continue; }
     // Several deleted variants may merge into one: their equal entries all land on the new variant's one entry.

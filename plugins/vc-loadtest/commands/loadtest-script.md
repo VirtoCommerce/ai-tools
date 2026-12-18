@@ -114,7 +114,8 @@ Wire it only when `wire` is true (both walks sent it); else it stays a finding. 
    (`Init`, `Update<What>`, `Update<A>And<B>`); query — a noun for what it returns. In the storefront's terms, not
    the paths' (`nameFrom` is a hint: `PaymentGatewayCode` → `Method`), PascalCase, one or two words, unique within the
    operation; never a technical detail, a number or a page name. If the form is the same work as an existing variant
-   with a value the declaration was too strict for, do not wire it: say so in the PR — merging series is the owner's.
+   with a value the declaration was too strict for, do not wire it: say so in the PR. An agent never merges variants the storefront still sends separately; when the
+   storefront itself merged them, step 4.
 2. **The class** in the file of its siblings: `super('<operationName>', '<Suffix>'[, open('../graphql/<file>')])` —
    `kind: document` gets its own `graphql/<operationName>_<Suffix>.graphql` from the walk's document (the variables the
    page inlines stay variables); `kind: input` gets `readonly form: InputForm = <form>` exactly as proposed, and a

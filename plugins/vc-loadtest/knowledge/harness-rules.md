@@ -146,15 +146,16 @@ How each check is made:
   - **replaced variants are deleted** (D-081): when the storefront merged several calls into one and the new variant
     does their work, a sibling no walk sent (`forms.unseen`) loses its page call, `requestMap` entries, class, index
     entry, own graphql file and thresholds — git history keeps it; its `checks()` entries move to the new variant
-    (`checkOracle` accepts an entry of a deleted variant on another variant of the same operation, never one dropped
-    from a class that stays);
+    (`checkOracle` accepts an entry of a deleted variant only on the new variant — same operation, a class and name the
+    base did not have — never on a sibling that already existed, never one dropped from a class that stays);
   - **suffix**: a mutation's is a verb and what the call sets (`Init`, `Update<What>`, `Update<A>And<B>`; three or more
     — the user's step); a query's is a noun for what it returns (`Info`, `Tree`, `Children`, `Keyword`, `Category`,
     `Variation`); in the storefront's terms, PascalCase, one or two words, unique within its operation; never a
     technical detail (`MaxLevel1`, `WithFacets`), a number (`_2`) or a page name when the page is not the difference;
   - on a sprint branch a variant added or removed, or a changed `form` literal, is `critical: comparability` (zone
     `variants`, `branch-rules.mjs` `variantChanges`): it decides which series a request lands in — the owner approves
-    it in the PR. Renaming or merging existing variants is never the agent's: a name is permanent (Rule 5);
+    it in the PR. Renaming variants, or merging ones the storefront still sends separately, is never the agent's: a name
+    is permanent (Rule 5) — the storefront's own merge is D-081, above;
   - the dry-run fails a variant whose `variables()` does not send its own form, or also matches a sibling's.
 
 ## Rules learned in sprint 26-25
