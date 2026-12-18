@@ -10,7 +10,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { harness, Stop, writeJson } from "../lib/core.mjs";
 import { sprintBranch } from "../lib/branch-rules.mjs";
-import { buildDecisions, earlierJournals, fingerprint, readDecisions, writeDecisions } from "../lib/decisions.mjs";
+import { buildDecisions, differenceKey, earlierJournals, fingerprint, readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { compareScriptToWalk, diffGroup } from "./diff.mjs";
 import { harRequests, maskHarFile } from "./har.mjs";
 import { validateDocuments } from "./schema.mjs";
@@ -58,19 +58,18 @@ const harPath = (harDir, g, n) => {
 
 /**
  * A triage again keeps what was decided about an unchanged entry: a follow the new journal leaves open (applied null)
- * takes the earlier journal's applied:false and its reason when it is the SAME entry to the last field (see the key); and
- * the message with its call counts (N×, but which side sends more) and call position ((call N)) aside — those move with every walk, while any other
- * number names the change: another variable (address1 against address2), how many documents the page sends under one
- * name, where a document fails to parse) was there. Mutates and returns `decisions`. Pure but for that.
+ * takes the earlier journal's applied:false and its reason only when it is the SAME entry to the last field (see the
+ * key). Mutates and returns `decisions`. Pure but for that.
  */
 export function keepDecided(prevJournal, decisions) {
   if (!prevJournal) return decisions;
   // The same decision = the same entry to the last field: its bin, kind, group, step, operation, message (counts
-  // included) and the whole difference it carries. Anything changed — a count, a direction, a document, a variable —
+  // included) and the whole difference it carries (a journal keeps it as differenceKey; the message alone does not
+  // name every change — two different pairs of documents under one name read the same). Anything changed — a count, a direction, a document, a variable —
   // starts open again; the cost is a reason the agent writes once more, never a reason on a change it was not given for
   // (0.5.4 review: four rounds each found a looser key matching two different changes).
   const stable = (v) => (Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(",")}}` : JSON.stringify(v ?? null));
-  const key = (e) => stable({ bin: e.bin, kind: e.kind ?? null, detector: e.detector ?? null, group: e.group ?? null, step: e.step ?? null, op: e.op ?? null, message: e.message ?? null, difference: e.difference ?? null });
+  const key = (e) => stable({ bin: e.bin, kind: e.kind ?? null, detector: e.detector ?? null, group: e.group ?? null, step: e.step ?? null, op: e.op ?? null, message: e.message ?? null, difference: e.differenceKey ?? differenceKey(e.difference) });
   const decided = new Map((prevJournal.entries || []).filter((e) => e.applied === false && e.change).map((e) => [key(e), e]));
   for (const e of decisions.entries || []) {
     const was = (e.applied === null || e.applied === undefined) && decided.get(key(e));
@@ -191,8 +190,7 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   decisions.forms = { matched: forms.matched, unseen: forms.unseen, replaceable: [...new Set([...fresh, ...kept])].sort() };
   // A triage again keeps what was decided about an unchanged entry (0.5.3 — sprint 26-26's re-triage turned 17 journaled
   // "not wired, and why" back into nothing): a follow the new triage leaves open (applied null) takes the earlier
-  // journal's applied:false and its reason when the same entry (bin, kind, group, step, operation, message
-  // with its call counts and call position aside) was there.
+  // journal's applied:false and its reason when the same entry (every field, the difference it follows included) was there.
   keepDecided(readDecisions(loadTests, sprint), decisions);
   const out = {};
   out.decisions = writeDecisions(loadTests, sprint, decisions);

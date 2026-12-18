@@ -14,6 +14,7 @@ import { diffGroup, shapeDiff } from "../script-check/diff.mjs";
 import { prBody } from "../script-check/pr.mjs";
 import { detectWalk, findingLimits, triage } from "../script-check/triage.mjs";
 import { keepDecided, performedSteps } from "../script-check/cycle.mjs";
+import { buildDecisions } from "../lib/decisions.mjs";
 import { errorLines as errorLinesOf } from "../run.mjs";
 import { renameInModel } from "../script-check/fix.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -236,6 +237,14 @@ export async function cases() {
       open({ difference: { kind: "added", op: "A", calls: 2, documentExists: false } }),
     ] });
     out.push(row("s47", "a triage again keeps the earlier reason of the same entry only; another count, step, operation or difference starts open", { same: "the walk only cleared the cart", count: null, step: null, op: null, difference: null, notApplied: 1 }, { same: next.entries[0].change && next.entries[0].change.reason, count: next.entries[1].change, step: next.entries[2].change, op: next.entries[3].change, difference: next.entries[4].change, notApplied: next.summary.notApplied }));
+    // Review round 5 (0.5.4): the journal itself keeps the difference (as differenceKey) — two pairs of documents under
+    // one name read the same message; built as triage builds it, the reason stays with the first pair only.
+    const docsTri = (documents) => ({ entries: [{ bin: "follow", kind: "different-documents", group: "G", step: "s", op: "X", message: "the page sends 2 different documents under the name X", difference: { kind: "different-documents", group: "G", op: "X", count: 2, documents } }], noise: {} });
+    const was = buildDecisions({ sprint: "26-26", branch: "b", checkId: "c", triage: docsTri(["a", "b"]) });
+    Object.assign(was.entries[0], { applied: false, change: { reason: "kept: the same work" } });
+    const same = keepDecided(was, buildDecisions({ sprint: "26-26", branch: "b", checkId: "c", triage: docsTri(["a", "b"]) }));
+    const other = keepDecided(was, buildDecisions({ sprint: "26-26", branch: "b", checkId: "c", triage: docsTri(["c", "d"]) }));
+    out.push(row("s55", "a journal built from a triage keeps the difference: the same documents keep the reason, other documents under the same message start open", { same: "kept: the same work", other: null }, { same: same.entries[0].change && same.entries[0].change.reason, other: other.entries[0].change }));
   }
   {
     // Round 1 of 0.5.3's review: a smoke fails for a group stopped at a refused sign-in, not for a legit skip or a group

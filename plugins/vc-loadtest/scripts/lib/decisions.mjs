@@ -41,6 +41,12 @@ export function seenSince(entry, earlier) {
 
 const short = (s) => createHash("sha256").update(String(s)).digest("hex").slice(0, 12);
 
+/** A value as JSON with its object keys sorted (the same value, the same text). Pure. */
+const stableJson = (v) => (Array.isArray(v) ? `[${v.map(stableJson).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(",")}}` : JSON.stringify(v ?? null));
+
+/** The identity of a followed difference to its last field (keepDecided carries a reason only to the same one). Pure. */
+export const differenceKey = (d) => (d ? createHash("sha256").update(stableJson(d)).digest("hex") : null);
+
 /** The fingerprint of a call (§6.1a): operation name, selection-set hash, variables' shape. */
 export const fingerprint = (call, selection) => `${call.operationName}|${short(selection ?? call.query ?? "")}|${short(JSON.stringify(call.variables ?? {}))}`;
 
@@ -60,6 +66,8 @@ export function buildDecisions({ sprint, branch, checkId, triage, earlier = [], 
     step: e.step || null,
     op: e.op || null,
     message: e.message,
+    // The whole difference the entry follows, as a hash: the message alone does not name every change (0.5.4 review).
+    differenceKey: differenceKey(e.difference),
     stopsJourney: !!e.stopsJourney,
     accepted: !!e.accepted,
     evidence: { walks: e.walksSeen || [], harEntries: [...new Set(e.evidence || [])].slice(0, 20) },

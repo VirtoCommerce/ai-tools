@@ -38,6 +38,7 @@
 // A note is reported in the summary and never blocks: the headers live in the harness's core (core/browser.ts, shared
 // by every request; a person's PR, knowledge/harness-rules.md), and a browser fires a page's queries concurrently, so
 // its order is not exact.
+import { createHash } from "node:crypto";
 import { Kind, parse, print, visit } from "graphql";
 
 export const FIX = Object.freeze({ MECHANICAL: "mechanical", WIRING: "wiring", NOTE: "note" });
@@ -274,8 +275,10 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}, varian
     const file = docFile(name);
     const v = isVariant ? { operationName: baseOf(name) } : {};
     const scriptDoc = normalizeDocument(docOf(name) ?? "");
+    // Which documents the page sent (hashed): a difference whose message names no document still names its change.
+    const documents = [...walkDocs.keys()].map((t) => createHash("sha256").update(t).digest("hex").slice(0, 16)).sort();
     if (walkDocs.size > 1) {
-      push({ kind: "different-documents", op: name, ...v, fixability: FIX.WIRING, count: walkDocs.size, message: `the page sends ${walkDocs.size} different documents under the name ${name} — one operation class per document, wired in operations/` });
+      push({ kind: "different-documents", op: name, ...v, fixability: FIX.WIRING, count: walkDocs.size, documents, message: `the page sends ${walkDocs.size} different documents under the name ${name} — one operation class per document, wired in operations/` });
     } else {
       const w = [...walkDocs.values()][0];
       // Values the page inlines where the script passes a variable: the page's text would hard-code them (wiring).
@@ -288,12 +291,12 @@ export function diffGroup(group, walkCalls, scriptCalls, scriptDocs = {}, varian
         const defs = (d) => (d.varDefs ? d.varDefs.split(", ") : []);
         return defs(scriptDoc).filter((x) => !names.has(x.replace(/^\$(\w+).*$/, "$1"))).join(", ") === w.varDefs;
       };
-      if (!w.ok) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.WIRING, message: `the page's ${name} document does not parse (${w.error})` });
+      if (!w.ok) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.WIRING, documents, message: `the page's ${name} document does not parse (${w.error})` });
       else if (!scriptDoc.ok) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.MECHANICAL, message: `the script's graphql/${file} ${docOf(name) == null ? "is missing" : `does not parse (${scriptDoc.error})`}; the page's document replaces it`, fix: { type: "document", operationName: name, file, text: w.text } });
       else if (w.text !== scriptDoc.text && inlined.length && structureEqual(w.text, scriptDoc.text) && keptDefs()) {
         // Only the inlined values differ: the same document (Rule 5 — values never make a difference).
       } else if (w.text !== scriptDoc.text && inlined.length) {
-        push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.WIRING, inlined, message: `${name}: the page's document differs from graphql/${file} and inlines ${inlined.join(", ")}, which the script sends as variables — apply the change by hand, keeping the variables` });
+        push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.WIRING, inlined, documents, message: `${name}: the page's document differs from graphql/${file} and inlines ${inlined.join(", ")}, which the script sends as variables — apply the change by hand, keeping the variables` });
       } else if (w.text !== scriptDoc.text) {
         const fix = { type: "document", operationName: name, file, text: w.text };
         if (w.selection !== scriptDoc.selection || w.type !== scriptDoc.type) push({ kind: "selection-set-changed", op: name, ...v, fixability: FIX.MECHANICAL, message: `${name}: the page selects different fields than graphql/${file} — the request's cost changed`, fix });

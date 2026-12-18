@@ -43,7 +43,7 @@ Rows #20–#57 of the review rounds of 0.5.x (plugin and docs), each fixed minim
 - #36 The dry-run child awaits the group function.
 - #48 A rename keeps the old document when any class, a plain one of another operation included, still opens it.
 - #49 `runTriage`'s and `runDryRun`'s JSDoc sit on their functions again.
-- #50 A re-triage keeps a reason only for the SAME entry to the last field (bin, kind, group, step, operation, message with its counts, the whole difference): any change starts open, so an old reason never lands on another change (four review rounds each found a looser key matching two changes).
+- #50 A re-triage keeps a reason only for the SAME entry to the last field (bin, kind, group, step, operation, message with its counts, the whole difference): any change starts open, so an old reason never lands on another change (four review rounds each found a looser key matching two changes). The journal keeps the difference itself as `differenceKey` (before, it was never written, so the key fell back to the message), and a `different-documents` or wiring `selection-set-changed` difference names the page's documents (hashed): two pairs of documents under one name no longer share a reason (review round 5).
 - #51 A rename whose model.json part failed says so on its applied journal entry.
 - #52 A dry-run's own "listed in the step map only" reason is replaced once the entry is no longer named.
 - #53 A rename moves a threshold key whose value is a number or null.
