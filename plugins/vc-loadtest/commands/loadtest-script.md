@@ -102,7 +102,8 @@ a call added to or removed from a page inside its `step()`; and, when the storef
 `harness-rules.md` allows for it: the step map (`model.json` `groups.<G>.requestMap`, `steps` with the HAR as
 evidence), a journey, a renamed threshold carried over with its `_carriedOver` entry (never a new number), a new pause
 added to `methodology.think` (an estimate — say in the commit which user action it stands for) and named in
-`think.pause('<name>')`. Never a k6 import, `http.`, `sleep(`, `__ENV` or a number in a journey. Then
+`think.pause('<name>')`. Never a k6 import, `http.`, `sleep(`, `__ENV` or a number in a journey — the zone's code is read
+against an allowlist (`knowledge/harness-rules.md`), so write in the shapes the files already use. Then
 `fix --commit-only --message "<what you wired>"`.
 
 ### A new variant (`newVariants`, F1)

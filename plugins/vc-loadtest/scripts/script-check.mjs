@@ -16,12 +16,14 @@
 //   smoke [--once]                               the short CI smoke of the branch (≤ 3): passed | smoking | blocked-*
 //   report                                       the colour before/after page → reports/<NN-NN>/script-update.html
 //   pr                                           the sprint's ONE pull request into the default branch (open or update)
+//   grammar [--load-tests <dir>]                 every code file of the sprint zone on disk against the allowlist the
+//                                                bridge reads a branch with (after a harness change: the base must pass)
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { baseBranch, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readSettings, readState, Stop, updateState, vcRun } from "./lib/core.mjs";
 import { sprintDir, readDecisions, writeDecisions } from "./lib/decisions.mjs";
-import { changePaths } from "./lib/branch-rules.mjs";
+import { changePaths, LOAD_TESTS, zoneGrammarRefusals } from "./lib/branch-rules.mjs";
 import { runDryRun } from "./script-check/dry-run.mjs";
 import { openOrUpdatePr, prBody } from "./script-check/pr.mjs";
 import { markStep, runTriage } from "./script-check/cycle.mjs";
@@ -211,6 +213,27 @@ async function prVerb(root) {
   return { ...r, critical: (classes?.changes || []).filter((c) => c.class === "critical").length, next: "the harness's owner reviews and merges it; the plugin never merges" };
 }
 
+/** The sprint zone's code on disk against the allowlist (lib/sprint-grammar.mjs): { status: ok | refused }. */
+function grammarVerb(root, flags) {
+  const dir = resolve(flags.loadTests || harness.loadTests(root));
+  if (!existsSync(join(dir, "model.json"))) throw new Stop(`${dir} holds no model.json — give the harness's load-tests folder with --load-tests`, 2);
+  const files = {};
+  const walk = (rel) => {
+    const abs = join(dir, rel);
+    if (!existsSync(abs)) return;
+    for (const n of readdirSync(abs)) {
+      const r = `${rel}/${n}`;
+      if (statSync(join(dir, r)).isDirectory()) walk(r);
+      else files[`${LOAD_TESTS}${r}`] = readFileSync(join(dir, r), "utf8");
+    }
+  };
+  for (const z of ["operations", "domain", "pages", "journeys"]) walk(z);
+  let think = null;
+  try { think = Object.keys(JSON.parse(readFileSync(join(dir, "model.json"), "utf8")).methodology?.think || {}).filter((k) => !k.startsWith("_")); } catch { think = null; }
+  const r = zoneGrammarRefusals(files, { think });
+  return { status: r.refusals.length ? "refused" : "ok", loadTests: dir, checked: r.checked.length, refusals: r.refusals };
+}
+
 cli(async () => {
   const [verb, ...rest] = process.argv.slice(2);
   const flags = parseFlags(rest, { bool: ["once", "commit-only", "missing"] });
@@ -240,7 +263,11 @@ cli(async () => {
       return emit(r, r.status === "passed" ? 0 : 1);
     }
     case "pr": return emit(await prVerb(root));
+    case "grammar": {
+      const r = grammarVerb(root, flags);
+      return emit(r, r.status === "ok" ? 0 : 3);
+    }
     default:
-      throw new Stop(`unknown verb ${JSON.stringify(verb)} — begin | walk-plan | mark | save-har | triage | schema | fix | dry-run | smoke | report | pr`, 3);
+      throw new Stop(`unknown verb ${JSON.stringify(verb)} — begin | walk-plan | mark | save-har | triage | schema | fix | dry-run | smoke | report | pr | grammar`, 3);
   }
 });
