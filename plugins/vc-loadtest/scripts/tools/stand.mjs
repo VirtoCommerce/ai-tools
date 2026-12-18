@@ -6,7 +6,7 @@
 // Signs in on the PINNED stand host only (VC_LOADTEST_PINS.host, written by /loadtest-init into the trusted vc-secrets
 // task), each sign-in tried ONCE — a refused password is reported, never retried (five failures lock a shared account):
 //   - admin: the profile's admin login with LOADTEST_ADMIN_PASSWORD → /connect/token, then the current user;
-//   - pool: the first account of model.json's first group with LOADTEST_ACCOUNT_PASSWORD → /connect/token with the
+//   - pool: the first account of model.json's pool (lib/pool.mjs) with LOADTEST_ACCOUNT_PASSWORD → /connect/token with the
 //     store, then `me` over GraphQL — the sign-in the storefront and k6 make;
 //   - storefront: model.json's storefront URL answers a GET (no credential is sent there: its host is not pinned).
 // The passwords arrive from vc-secrets through the bridge; nothing here prints them, a token or a response body.
@@ -131,7 +131,7 @@ if (!onRecord("admin", adminLogin)) {
 {
   const user = poolUser(model);
   const storeId = model.environment?.storeId;
-  if (!user || typeof storeId !== "string" || !storeId) add("pool", false, "model.json names no pool account (groups.*.accounts) or no environment.storeId");
+  if (!user || typeof storeId !== "string" || !storeId) add("pool", false, "model.json names no pool account (accounts, or groups.*.accounts in an older harness) or no environment.storeId");
   else if (!onRecord("pool", user)) {
     const s = await signIn(user, process.env.LOADTEST_ACCOUNT_PASSWORD, { storeId });
     record("pool", user, s);

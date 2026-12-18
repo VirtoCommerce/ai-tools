@@ -37,7 +37,7 @@ export const BANNED_NAMES = new Set([
   "constructor", "prototype", "__proto__", "__defineGetter__", "__defineSetter__", "__lookupGetter__", "__lookupSetter__",
   "caller", "callee", "arguments", "call", "apply", "bind",
   "storefrontUrl", "post",
-  "account", "accounts", "password", "headers", "authorization", "token", "accessToken", "authorize", "pools",
+  "account", "accounts", "password", "headers", "authorization", "token", "accessToken", "authorize", "pool", "pools",
 ]);
 /** The core's configuration: never on the left of an assignment (the core freezes it too). */
 const CONFIG_NAMES = new Set(["config", "env", "model", "methodology", "profile", "thresholds", "groups", "versions", "phases", "keywords", "data"]);

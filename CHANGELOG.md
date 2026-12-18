@@ -8,6 +8,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The shared account pool — `vc-loadtest` `0.5.5` — 2026-12-18
+
+The harness (VirtoCommerce/vc-loadtests, "harness: one shared account pool, striped across all groups") moves the
+account ranges out of the groups into ONE top-level pool, `model.json` `accounts: { prefix, domain, ranges }`, that
+every group draws from: VU `v` on its `k`-th iteration takes pool index `(v − 1) + N × (k mod floor(S / N))`
+(N = the test's VUs, S = the pool size). D-084. This release reads it; merge the harness PR first.
+
+### Changed
+
+- `scripts/lib/pool.mjs` `poolOf(model, group)` (and `walkAccount`, moved here from `script-check.mjs`) — the one reader of the pool, in both shapes: the top-level shared
+  pool, or a group's own `groups.<G>.accounts` in a harness from before D-084. `walkAccount` (the walk's login),
+  `poolUser` (the sign-in check of `/loadtest-init` and `whoami`) and `whoami`'s message use it; on the new shape the
+  walk account is the pool's first account.
+- The sprint-zone allowlist bans the property name `pool` too (the harness's field is `#pool` now; `pools` stays).
+- `knowledge/harness-rules.md`: `accounts` in "Rest of the model" names both shapes — a sprint branch changing either
+  is refused (it already was: `classifyModel` refuses every key outside the free ones; reference cases now prove it).
+
+### Added
+
+- Reference cases for `poolOf` (both shapes, a gap between ranges, a malformed pool), `walkAccount`/`poolUser` on
+  both shapes, and the branch rule for the top-level `accounts` and for `groups.<G>.accounts`.
+
 ## Review nits — `vc-loadtest` `0.5.4` — 2026-12-18
 
 Rows #20–#57 of the review rounds of 0.5.x (plugin and docs), each fixed minimally; #38 is left for a decision. D-083.
