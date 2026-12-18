@@ -332,6 +332,8 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
       while (ts.isPropertyAccessExpression(r) || ts.isNonNullExpression(r) || ts.isParenthesizedExpression(r)) { if (ts.isPropertyAccessExpression(r)) names.push(r.name); r = r.expression; }
       if (r.kind === ts.SyntaxKind.ThisKeyword) { /* this.… */ } else if (ts.isIdentifier(r)) {
         const k = lookup(ts.idText(r));
+        // Math.ceil = …, Object.keys = …, Array.isArray = …: a global the core shares (options, validateModel, ApiClient).
+        if (!k) refuse(r, `an assignment into the global ${ts.idText(r)} (the sprint zone reads its listed members, never writes one)`);
         if (k && ["import", "namespace", "class", "function"].includes(k)) refuse(r, `an assignment into ${ts.idText(r)} (a ${k})`);
         if (CONFIG_NAMES.has(ts.idText(r))) refuse(r, `an assignment into ${ts.idText(r)} (the core's configuration)`);
       } else { refuse(t, "an assignment to a member of anything but a declared name or this"); }

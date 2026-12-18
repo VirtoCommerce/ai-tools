@@ -90,7 +90,8 @@ How each check is made:
     (the address and the sender only the core uses), and the session's secrets: `account`, `accounts`, `password`,
     `headers`, `authorization`, `token`, `accessToken`, `authorize`, `pools`.
   - **Assignments**: to a `let` or a parameter, or to a member chain off a declared name (not an import, a class or a
-    function) or off `this`; never into the core's configuration (`config`, `env`, `model`, `methodology`, `profile`,
+    function) or off `this`; never into a global (`Math.ceil = …`, `Object.keys = …`: a sprint module runs before the
+    Harness, and the core computes VUs, thresholds and GraphQL errors with them); never into the core's configuration (`config`, `env`, `model`, `methodology`, `profile`,
     `thresholds`, `groups`, `versions`, `phases`, `keywords`, `data` anywhere on the chain), never a destructuring or
     a computed target.
   - **Load levers**: `think.pause()` takes the name of a `methodology.think` entry of the branch's model as a string

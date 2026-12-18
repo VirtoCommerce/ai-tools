@@ -214,6 +214,13 @@ export function cases() {
     /a \.mts\/\.cts file/.test(sprintCodeRefusals(`${LOAD_TESTS}pages/X.mts`, null, "export const a = 1;").join(" ")),
     /only code files/.test(R("import { a } from './X.cts';\nexport const b = a;")),
   ]));
+  // round 8: a sprint module runs at import, before the Harness: a write into a listed global rewrote what the core
+  // computes with it (Math.ceil → VUs in options.ts, Object.keys → per-group thresholds, Array.isArray → GraphQL errors).
+  const GLOBAL_WRITES = ["Math.ceil = (x: number) => x * 3;", "Object.keys = (o: object) => [];", "Array.isArray ||= (a: unknown) => false;", "Math.round++;", "for (Math.floor of [1]) { }", "Object.keys.x = 1;"];
+  out.push(row("z46", "a write into a global the allowlist lists (Math, Object, Array) is refused; a local member write and a listed read are not", [GLOBAL_WRITES.length, ""], [
+    GLOBAL_WRITES.filter((src) => /an assignment into the global/.test(R(src))).length,
+    R("export const o = { n: 0 };\nexport function f(a: number[]) { o.n = Math.max(a[0], 1); return Object.keys(o); }"),
+  ]));
   out.push(row("z43", "a refusal names the file and the line; a removed file and a file that is not code are not judged", [true, [], []], [
     /^pages\/ProductPage\.ts:3: the name __ENV/.test(sprintCodeRefusals(PG, null, "export const a = 1;\n\nexport const e = __ENV.X;")[0] || ""),
     sprintCodeRefusals(PG, "export const e = __ENV.X;", null),
