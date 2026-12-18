@@ -45,8 +45,9 @@ const CONFIG_NAMES = new Set(["config", "env", "model", "methodology", "profile"
  * AuthClient, ApiClient, Harness, …) would let a branch build its own config and client around a real session. */
 const CORE_VALUES = new Set(["Journey"]);
 
-const isTsPath = (p) => /\.(ts|mts|cts)$/.test(p);
-const isCodeSpec = (p) => /\.(m?js|cjs|ts|mts|cts)$/.test(p);
+/** k6 reads only .ts as TypeScript (.mts and .cts as JavaScript, measured on k6 1.3.0), so only .ts is parsed as TS. */
+const isTsPath = (p) => /\.ts$/.test(p);
+const isCodeSpec = (p) => /\.(m?js|cjs|ts)$/.test(p);
 const dirOf = (p) => p.slice(0, p.lastIndexOf("/") + 1);
 function joinPath(dir, rel) {
   const out = [];
@@ -72,6 +73,7 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
   const lineOf = (n) => sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1;
   const refuse = (n, what) => out.push(`${short}:${lineOf(n)}: ${what} — refused in the sprint zone (its code is read against an allowlist; anything else is a person's PR)`);
   const notListed = (n) => refuse(n, `${kindName[n.kind] || n.kind} is not in the allowlist`);
+  if (/\.(mts|cts)$/.test(path)) return [`${short}: a .mts/.cts file — k6 reads it as JavaScript while TypeScript reads it as TypeScript, so the allowlist would judge another program than the one that runs — refused in the sprint zone (.ts or .js only)`];
   if (sf.parseDiagnostics && sf.parseDiagnostics.length) {
     const d = sf.parseDiagnostics[0];
     return [`${short}:${sf.getLineAndCharacterOfPosition(d.start || 0).line + 1}: does not parse (${ts.flattenDiagnosticMessageText(d.messageText, " ")}) — refused in the sprint zone`];
@@ -377,6 +379,7 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
       }
       case ts.SyntaxKind.CallExpression: call(e); return;
       case ts.SyntaxKind.NewExpression: {
+        if (e.typeArguments) { typeArgs(e); return; }
         const c = e.expression;
         if (ts.isIdentifier(c) && GLOBAL_NEW.has(ts.idText(c)) && !lookup(ts.idText(c))) { plain(c); }
         else if (ts.isIdentifier(c) && ["import", "class"].includes(lookup(ts.idText(c)))) { plain(c); }
@@ -419,7 +422,11 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
     }
   }
 
+  /** f<T>(x) / new C<T>(x): TypeScript reads T as a type (never walked) while k6 reads `f < T > (x)` as comparisons and
+   * evaluates T — `0 < __ENV.X > ('m')` would test a secret bit by bit. Type arguments in an expression are refused. */
+  const typeArgs = (e) => refuse(e, "type arguments in a call or new f<T>(…) (k6 reads `f < T > (…)` as comparisons and runs T)");
   function call(e) {
+    if (e.typeArguments) { typeArgs(e); return; }
     const c = e.expression;
     if (c.kind === ts.SyntaxKind.ImportKeyword) { refuse(e, "a dynamic import()"); return; }
     if (c.kind === ts.SyntaxKind.SuperKeyword) { for (const a of e.arguments) expr(a); return; }

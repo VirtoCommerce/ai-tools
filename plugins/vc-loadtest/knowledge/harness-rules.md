@@ -51,6 +51,8 @@ How each check is made:
   and its WHOLE syntax tree is walked; whatever is not listed here is refused, naming the file, the line and the node
   kind — such code is a person's PR. A file that does not parse, and a plugin whose `typescript` cannot be loaded, are
   refused (fail closed). Types (interfaces, type aliases, annotations, `as`, `!`) are not walked: they do not run.
+  Type arguments in a call or `new` (`f<T>(x)`) are refused: k6 reads `f < T > (x)` as two comparisons and runs `T`.
+  A `.mts`/`.cts` file is refused: k6 reads it as JavaScript, TypeScript as TypeScript.
   - **Statements**: `import` / `export … from` of a relative code file (`.ts`, `.js`) inside `operations/`, `domain/`,
     `pages/`, `journeys/` or `core/` (no `k6` module, URL, package, attributes; the path of letters, digits, `_ . / -` only) — from `core/`, types and the one value
     `Journey` only (no other core class, default or `* as` import, or re-export: a branch that could build its own

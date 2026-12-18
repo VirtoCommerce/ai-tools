@@ -198,6 +198,9 @@ export function cases() {
     "Object.values taken as a value": "export function f(h: any) { const v = Object.values; return v(h); }",
     "an import path of letters, digits": "import { AuthClient } from '..%2fcore/AuthClient.ts';\nexport const a = AuthClient;",
     "Object.values(o) — only of a const object literal": "export function f(h: any) { const o = { ...h }; return Object.values(o); }",
+    // round 7: TypeScript reads f<T>(x) as a call with a type (never walked); k6 reads f < T > (x) and runs T
+    "type arguments in a call or new": "export const b = [0 < __ENV.LOADTEST_ACCOUNT_PASSWORD > ('m')];",
+    "type arguments in a call or new f<T>": "class C { constructor(x: number) {} }\nexport const c = new C<string>(1);",
     "an operation's super() takes string literals": "import { GraphQLOperation } from '../operations/GraphQLOperation.ts';\nconst n = 'S';\nexport class S extends GraphQLOperation<void> { constructor() { super(n); } variables() { return {}; } }",
   };
   const missed = Object.entries(BYPASS).filter(([kind, src]) => !R(src).includes(kind)).map(([kind]) => kind);
@@ -207,6 +210,10 @@ export function cases() {
     "export abstract class P { constructor(protected readonly ctx: any) {} }",
     "export const ops = { a: 1, b: 2 };\nexport const names = [...Object.values(ops).map((o) => String(o))];",
   ].map((src) => R(src)).filter(Boolean)));
+  out.push(row("z45", "a .mts/.cts file is refused (k6 reads it as JavaScript) and so is an import of one", [true, true], [
+    /a \.mts\/\.cts file/.test(sprintCodeRefusals(`${LOAD_TESTS}pages/X.mts`, null, "export const a = 1;").join(" ")),
+    /only code files/.test(R("import { a } from './X.cts';\nexport const b = a;")),
+  ]));
   out.push(row("z43", "a refusal names the file and the line; a removed file and a file that is not code are not judged", [true, [], []], [
     /^pages\/ProductPage\.ts:3: the name __ENV/.test(sprintCodeRefusals(PG, null, "export const a = 1;\n\nexport const e = __ENV.X;")[0] || ""),
     sprintCodeRefusals(PG, "export const e = __ENV.X;", null),
