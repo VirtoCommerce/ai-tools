@@ -20,8 +20,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   the storefront sends one). `commands/loadtest-script.md` §A new variant step 4, `knowledge/harness-rules.md`.
 - **`checkOracle` follows a deleted variant's checks to its replacement**: an entry of a variant whose class is gone
   is kept when the NEW variant carries it — same operation (read from `super()`), a class and name the base did not
-  have; several may land on one entry. A sibling that already existed never carries another's check, and an entry
-  dropped from a class that stays is still refused. Reference z48, z49.
+  have; several may land on one entry. A sibling that already existed never carries another's check, an entry
+  dropped from a class that stays is still refused, and the move needs the deleted variant in the sprint's
+  `forms.unseen` (`decisions.json`, read by `fix` and the dispatch tool) — a variant the walks still send keeps its
+  check. Reference z48–z50.
 
 ---
 

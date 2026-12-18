@@ -109,13 +109,14 @@ export function cases() {
     typeof checkOracle({ [OPS]: TYPED }, { [OPS]: renameSuper(TYPED, "GetP", "GetProductP").replace("class GetP ", "class Other ") }) === "string",
   ]));
   // D-081: the storefront merged two calls into one — the replaced variants are deleted and the new one carries their checks.
+  const GONE = ["Pay_UpdateMethod", "Pay_UpdateAddress"];
   const PAIR = "export class PayMethod extends GraphQLOperation<void> {\n  constructor() { super('Pay', 'UpdateMethod'); }\n  checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\nexport class PayAddress extends GraphQLOperation<void> {\n  constructor() { super('Pay', 'UpdateAddress'); }\n  checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\n";
   const MERGED = "export class PayBoth extends GraphQLOperation<void> {\n  constructor() { super('Pay', 'UpdateMethodAndAddress'); }\n  checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\n";
   out.push(row("z48", "replaced variants deleted, their checks on the new variant of the same operation: kept; a check dropped from a class that stays, or moved to another operation, or the new variant without it: refused", [null, true, true, true], [
-    checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED }),
-    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: PAIR.replace("checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\nexport class PayAddress", "variables() { return {}; }\n}\nexport class PayAddress") + MERGED }) === "string",
-    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED.replace("super('Pay',", "super('Other',") }) === "string",
-    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED.replace("'has total': (d: any) => !!d?.total", "") }) === "string",
+    checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED }, { replaced: GONE }),
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: PAIR.replace("checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\nexport class PayAddress", "variables() { return {}; }\n}\nexport class PayAddress") + MERGED }, { replaced: GONE }) === "string",
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED.replace("super('Pay',", "super('Other',") }, { replaced: GONE }) === "string",
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED.replace("'has total': (d: any) => !!d?.total", "") }, { replaced: GONE }) === "string",
   ]));
   // Review of #808: only the NEW variant carries a deleted one's check — never a sibling the base already had; the
   // operation is read from super(), so names with an underscore that are not variants do not group.
@@ -125,6 +126,12 @@ export function cases() {
     typeof checkOracle({ [OPS]: INIT + PAIR }, { [OPS]: INIT + MERGED.replace("'has total': (d: any) => !!d?.total", "") }) === "string",
     typeof checkOracle({ [OPS]: PAIR }, { [OPS]: PAIR.replace("class PayMethod", "class PayX").replace("'UpdateMethod'", "'UpdateX'").replace("checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\nexport class PayAddress", "variables() { return {}; }\n}\nexport class PayAddress") }) === "string",
     typeof checkOracle({ [OPS]: BARE("Thing") + BARE("Other") }, { [OPS]: BARE("Other") }) === "string",
+  ]));
+  // Review 2 of #808: a variant the walks still send keeps its check — the move needs it in forms.unseen.
+  out.push(row("z50", "the same deletion with the variants not in forms.unseen (or no journal): refused; one of the two unseen: the other's check is lost", [true, true, true], [
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED }) === "string",
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED }, { replaced: [] }) === "string",
+    typeof checkOracle({ [OPS]: PAIR }, { [OPS]: MERGED }, { replaced: ["Pay_UpdateMethod"] }) === "string",
   ]));
   // fix removes a variable the page no longer sends without leaving `{ , }` (a sole key with a trailing comma).
   const ONE = "export class GetMe extends GraphQLOperation<void> {\n  constructor() { super('GetMe'); }\n  variables() {\n    return {\n      storeId: 'x',\n    };\n  }\n}\n";

@@ -147,7 +147,9 @@ How each check is made:
     does their work, a sibling no walk sent (`forms.unseen`) loses its page call, `requestMap` entries, class, index
     entry, own graphql file and thresholds — git history keeps it; its `checks()` entries move to the new variant
     (`checkOracle` accepts an entry of a deleted variant only on the new variant — same operation, a class and name the
-    base did not have — never on a sibling that already existed, never one dropped from a class that stays);
+    base did not have — and only for a variant in this sprint's `forms.unseen` (`reports/<NN-NN>/decisions.json`; `fix`
+    and the dispatch tool read it): never on a sibling that already existed, never one dropped from a class that stays,
+    never for a variant the walks still send);
   - **suffix**: a mutation's is a verb and what the call sets (`Init`, `Update<What>`, `Update<A>And<B>`; three or more
     — the user's step); a query's is a noun for what it returns (`Info`, `Tree`, `Children`, `Keyword`, `Category`,
     `Variation`); in the storefront's terms, PascalCase, one or two words, unique within its operation; never a
