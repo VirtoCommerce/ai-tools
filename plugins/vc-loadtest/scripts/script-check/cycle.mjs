@@ -59,12 +59,13 @@ const harPath = (harDir, g, n) => {
 /**
  * A triage again keeps what was decided about an unchanged entry: a follow the new journal leaves open (applied null)
  * takes the earlier journal's applied:false and its reason when the same entry (bin, kind, group, step, operation, and
- * the message with its standalone numbers aside — call counts change with every walk, while another variable or change,
- * address1 against address2 too, is another entry) was there. Mutates and returns `decisions`. Pure but for that.
+ * the message with its call counts (N×) and call position ((call N)) aside — those move with every walk, while any other
+ * number names the change: another variable (address1 against address2), how many documents the page sends under one
+ * name, where a document fails to parse) was there. Mutates and returns `decisions`. Pure but for that.
  */
 export function keepDecided(prevJournal, decisions) {
   if (!prevJournal) return decisions;
-  const key = (e) => [e.bin, e.kind || e.detector || "", e.group || "", e.step || "", e.op || "", String(e.message || "").replace(/(?<![\w$])\d+(?![\w$])/g, "#")].join("|");
+  const key = (e) => [e.bin, e.kind || e.detector || "", e.group || "", e.step || "", e.op || "", String(e.message || "").replace(/(?<![\w$.])\d+(?=×)|(?<=\(call )\d+(?=\))/g, "#")].join("|");
   const decided = new Map((prevJournal.entries || []).filter((e) => e.applied === false && e.change).map((e) => [key(e), e]));
   for (const e of decisions.entries || []) {
     const was = (e.applied === null || e.applied === undefined) && decided.get(key(e));
@@ -186,7 +187,7 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   // A triage again keeps what was decided about an unchanged entry (0.5.3 — sprint 26-26's re-triage turned 17 journaled
   // "not wired, and why" back into nothing): a follow the new triage leaves open (applied null) takes the earlier
   // journal's applied:false and its reason when the same entry (bin, kind, group, step, operation, message
-  // with its standalone numbers aside) was there.
+  // with its call counts and call position aside) was there.
   keepDecided(readDecisions(loadTests, sprint), decisions);
   const out = {};
   out.decisions = writeDecisions(loadTests, sprint, decisions);
