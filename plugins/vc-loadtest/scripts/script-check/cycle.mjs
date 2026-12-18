@@ -137,8 +137,9 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
       for (const c of calls.filter((x) => x.op === v)) {
         callers++;
         for (const n of files[g] || []) {
+          // A walk without step marks proves no step was reached (the diffs compare everything then; this gate cannot).
           const done = performedSteps(harDir, g, n);
-          if (done && !done.has(c.step)) return false;
+          if (!done || !done.has(c.step)) return false;
         }
         if (!(files[g] || []).length) return false;
       }
@@ -147,9 +148,17 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   };
   // A triage again after the replaced variants were deleted keeps their earlier entry: the script no longer names
   // them, so they cannot be reached again, and the deletion must still pass the oracle.
+  // Never replaceable: a variant a call matched together with another (F2 — the storefront still sends that form),
+  // any variant of an operation whose form cannot be read or overlaps (forms.errors), and, carried over, a variant
+  // whose operation the walks again send in a form nobody declares (F1).
+  const opOf = (name) => Object.keys(declared.byOp).find((op) => declared.byOp[op].some((v) => v.name === name)) || String(name).split("_")[0];
+  const ambiguousNames = new Set((forms.ambiguous || []).flatMap((a) => a.variants));
+  const brokenOps = new Set(Object.keys(declared.byOp).filter((op) => (forms.errors || []).some((e) => declared.byOp[op].some((v) => e.includes(v.name) || e.includes(v.className)))));
+  const f1Ops = new Set((forms.unmatched || []).map((u) => u.operationName));
+  const fresh = forms.unseen.filter((v) => reached(v) && !ambiguousNames.has(v) && !brokenOps.has(opOf(v)));
   const declaredNames = new Set(Object.values(declared.byOp).flat().map((v) => v.name));
-  const kept = (readDecisions(loadTests, sprint)?.forms?.replaceable || []).filter((v) => !declaredNames.has(v));
-  decisions.forms = { matched: forms.matched, unseen: forms.unseen, replaceable: [...new Set([...forms.unseen.filter(reached), ...kept])].sort() };
+  const kept = (readDecisions(loadTests, sprint)?.forms?.replaceable || []).filter((v) => !declaredNames.has(v) && !f1Ops.has(opOf(v)));
+  decisions.forms = { matched: forms.matched, unseen: forms.unseen, replaceable: [...new Set([...fresh, ...kept])].sort() };
   const out = {};
   out.decisions = writeDecisions(loadTests, sprint, decisions);
   // fix.mjs applies what is followed, and only that.

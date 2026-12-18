@@ -24,7 +24,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   dropped from a class that stays is still refused, and the move needs the deleted variant in the sprint's
   `forms.replaceable` (`decisions.json`: unseen although every walk performed the steps that call it; read by `fix`
   and the dispatch tool) and sent by no class of the branch — a variant the walks still send, or did not reach, keeps
-  its check. Reference z48–z51.
+  its check. Never replaceable: a variant an ambiguous (F2) call matched, a variant of an operation whose forms
+  cannot be read or overlap, one whose group was walked without step marks. `fix` reads the journal as the commit
+  carries it, as the dispatch tool does. Reference z48–z51.
 
 ---
 
