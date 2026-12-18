@@ -80,7 +80,8 @@ Harness: `/home/danil/_VIRTO/lt-v2`, branch `feat/harness-v2`. Plugin: this work
 - Clean Claude config (`CLAUDE_CONFIG_DIR`), a fresh harness clone, marketplace install, `/vc-loadtest:loadtest-init`
   (all green), then `/vc-loadtest:loadtest-script 99-02` on a throwaway branch carrying the drill's 7 mutations.
 - All 7 restored: the final branch equals the drill's pristine script except a trailing newline in three `.graphql`
-  files (F-53). M1–M5 by the fix step, M6 wired by the agent, M7 by the owner's decision in the first cycle.
+  files (F-53). M1–M4 by the fix step (M4's `_base`/`_headroom` keys restored by hand, F-57), M5 (named by the dry-run's
+  `stepMapOnly`) and M6 by the agent, M7 by the owner's decision in the first cycle.
 - Plugin bug found: a renamed or removed operation stayed among the branch's changed operations, so the smoke failed
   on the old name after every rename. Fixed in 0.5.6 (ai-tools #814, tag vc-loadtest--v0.5.6); the smoke then passed.
 - The throwaway PR vc-loadtests #236 was closed and its branch deleted. The walks placed 4 real orders on the stand
