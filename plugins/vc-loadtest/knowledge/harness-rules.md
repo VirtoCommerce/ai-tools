@@ -52,7 +52,9 @@ How each check is made:
   kind — such code is a person's PR. A file that does not parse, and a plugin whose `typescript` cannot be loaded, are
   refused (fail closed). Types (interfaces, type aliases, annotations, `as`, `!`) are not walked: they do not run.
   - **Statements**: `import` / `export … from` of a relative code file (`.ts`, `.js`) inside `operations/`, `domain/`,
-    `pages/`, `journeys/` or `core/` (no `k6` module, URL, package, attributes); `export { … }` of declared names;
+    `pages/`, `journeys/` or `core/` (no `k6` module, URL, package, attributes; the path of letters, digits, `_ . / -` only) — from `core/`, types and the one value
+    `Journey` only (no other core class, default or `* as` import, or re-export: a branch that could build its own
+    `LoadConfig` / `AuthClient` would send the real session anywhere); `export { … }` of declared names;
     `interface` / `type`; `class`; `function`; `const` / `let`; an expression; a block; `if` / `else`; `for (…;…;…)`;
     `for … of` (no `await`); `while`; `switch`; `return`; `break` / `continue` without a label; `throw new Error(…)`.
     Refused, among the rest: `var`, `for … in`, `try`, labels, `with`, `debugger`, `enum`, `namespace`,
@@ -74,11 +76,13 @@ How each check is made:
   - **Names**: every name must be declared in the file — an import (not `import type`), a class, a function, a
     `const` / `let`, a parameter — in a scope that holds the use; spelled without `\u` escapes. The globals the zone may
     name: `undefined`, `NaN`, `Infinity`; `String(…)`, `Number(…)`, `Boolean(…)`; `Array.isArray`, `Object.keys`,
-    `Object.values`, `Math.min|max|floor|ceil|round|abs`; `throw new Error(…)`; `open('../graphql/<Name>.graphql')`
+    `Object.values` (of a `const` object literal the file built, without `...spread` — never of a core object, whose
+    values hold the account pools), `Math.min|max|floor|ceil|round|abs`; `throw new Error(…)`; `open('../graphql/<Name>.graphql')`
     (one string literal). Every other global — `__ENV`, `__VU`, `__ITER`, `globalThis`, `eval`, `Function`, `Reflect`,
     `Proxy`, `require`, `console`, `JSON`, `setTimeout`, `http`, `sleep`, … — is simply not declared, so it is
     refused; a binding may not take an allowed global's name.
-  - **Property names never used** (a member, an object key, a destructuring key, a class member): `constructor`,
+  - **Property names never used** (a member, an object key, a destructuring key, a class member, a constructor's
+    parameter property such as `constructor(public x)`): `constructor`,
     `prototype`, `__proto__`, `__defineGetter__` and the like, `caller`, `callee`, `arguments`, `call`, `apply`, `bind`
     (the way to the Function constructor, to prototypes and to a call with another `this`), `storefrontUrl` and `post`
     (the address and the sender only the core uses), and the session's secrets: `account`, `accounts`, `password`,

@@ -188,10 +188,25 @@ export function cases() {
     "does not parse": "export const = ;",
     "a var or using declaration": "var x = 1;",
     "an operation's form is a literal": "export class S extends GraphQLOperation<void> { readonly form = { filled: [k] }; constructor() { super('S'); } variables() { return {}; } }\nimport { GraphQLOperation } from '../operations/GraphQLOperation.ts';\nconst k = 'q';",
+    // round 6: a core class built around the real session, a parameter property, Object.values() of a core object
+    "the value LoadConfig of core/": "import { LoadConfig } from '../core/LoadConfig.ts';\nexport const c = new LoadConfig('{}', {});",
+    "the value AuthClient of core/": "import { AuthClient as Journey } from '../core/AuthClient.ts';\nexport class X extends Journey {}",
+    "a value of core/ (only": "import * as A from '../core/AuthClient.ts';\nexport const y = (c: any) => new A.AuthClient(c, c, c, c);",
+    "the value ApiClient of core/": "export { ApiClient } from '../core/ApiClient.ts';",
+    "the property name storefrontUrl (a parameter property)": "export class E { constructor(public storefrontUrl: string) {} }",
+    "Object.values(h) — only of a const object literal": "export function f(h: any) { return Object.values(h); }",
+    "Object.values taken as a value": "export function f(h: any) { const v = Object.values; return v(h); }",
+    "an import path of letters, digits": "import { AuthClient } from '..%2fcore/AuthClient.ts';\nexport const a = AuthClient;",
+    "Object.values(o) — only of a const object literal": "export function f(h: any) { const o = { ...h }; return Object.values(o); }",
     "an operation's super() takes string literals": "import { GraphQLOperation } from '../operations/GraphQLOperation.ts';\nconst n = 'S';\nexport class S extends GraphQLOperation<void> { constructor() { super(n); } variables() { return {}; } }",
   };
   const missed = Object.entries(BYPASS).filter(([kind, src]) => !R(src).includes(kind)).map(([kind]) => kind);
   out.push(row("z42", `every way round a word list (${Object.keys(BYPASS).length} cases) is refused, naming what it is`, [], missed));
+  out.push(row("z44", "what round 6 still lets through: Journey and types from core/, a protected parameter property, Object.values() of the file's own literal", [], [
+    "import { Journey, type Skip } from '../core/Journey.ts';\nimport type { IterationContext } from '../core/Harness.ts';\nexport abstract class J extends Journey<{}> {}",
+    "export abstract class P { constructor(protected readonly ctx: any) {} }",
+    "export const ops = { a: 1, b: 2 };\nexport const names = [...Object.values(ops).map((o) => String(o))];",
+  ].map((src) => R(src)).filter(Boolean)));
   out.push(row("z43", "a refusal names the file and the line; a removed file and a file that is not code are not judged", [true, [], []], [
     /^pages\/ProductPage\.ts:3: the name __ENV/.test(sprintCodeRefusals(PG, null, "export const a = 1;\n\nexport const e = __ENV.X;")[0] || ""),
     sprintCodeRefusals(PG, "export const e = __ENV.X;", null),

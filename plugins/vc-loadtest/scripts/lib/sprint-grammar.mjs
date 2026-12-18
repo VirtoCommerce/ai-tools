@@ -41,6 +41,9 @@ export const BANNED_NAMES = new Set([
 ]);
 /** The core's configuration: never on the left of an assignment (the core freezes it too). */
 const CONFIG_NAMES = new Set(["config", "env", "model", "methodology", "profile", "thresholds", "groups", "versions", "phases", "keywords", "data"]);
+/** The values the sprint zone may import from core/: the base class a journey extends. Every other core value (LoadConfig,
+ * AuthClient, ApiClient, Harness, …) would let a branch build its own config and client around a real session. */
+const CORE_VALUES = new Set(["Journey"]);
 
 const isTsPath = (p) => /\.(ts|mts|cts)$/.test(p);
 const isCodeSpec = (p) => /\.(m?js|cjs|ts|mts|cts)$/.test(p);
@@ -117,7 +120,7 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
     for (const s of stmts) {
       if (ts.isVariableStatement(s)) {
         const kind = s.declarationList.flags & ts.NodeFlags.Const ? "const" : s.declarationList.flags & ts.NodeFlags.Let ? "let" : "var";
-        for (const d of s.declarationList.declarations) bindNames(d.name, kind, into);
+        for (const d of s.declarationList.declarations) bindNames(d.name, kind === "const" && ts.isIdentifier(d.name) && isPlainLiteral(d.initializer) ? "literal" : kind, into);
       } else if ((ts.isFunctionDeclaration(s) || ts.isClassDeclaration(s)) && s.name) bindNames(s.name, ts.isClassDeclaration(s) ? "class" : "function", into);
       else if (ts.isImportDeclaration(s) && s.importClause && !s.importClause.isTypeOnly) {
         const c = s.importClause;
@@ -128,6 +131,8 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
       }
     }
   }
+  /** An object literal of named keys only (no spread): Object.values() of it gives back only what the file put in it. */
+  const isPlainLiteral = (init) => { const e = init && skipTypes(init); return !!e && ts.isObjectLiteralExpression(e) && e.properties.every((p) => ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)); };
   const withScope = (fill, body) => { const m = new Map(); fill(m); scopes.push(m); try { body(); } finally { scopes.pop(); } };
 
   // ── modifiers ──
@@ -135,13 +140,33 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
   const mods = (n) => { for (const m of n.modifiers || []) if (!OK_MODS.has(m.kind)) refuse(m, `the modifier ${ts.isDecorator(m) ? "@decorator" : kindName[m.kind]}`); };
 
   // ── imports ──
+  /** A value import or re-export from core/: only a named CORE_VALUES class (the rest of core is reached through the context). */
+  function coreValues(n) {
+    if (!ts.isStringLiteral(n.moduleSpecifier) || !joinPath(dirOf(path), n.moduleSpecifier.text).startsWith(`${loadTests}core/`)) return;
+    const what = (x) => refuse(x, `${x === n ? "a value" : `the value ${x.text}`} of core/ (only ${[...CORE_VALUES].join(", ")} is imported from core/ as a value; every other core class is the core's own)`);
+    const named = (els) => { for (const e of els) if (!e.isTypeOnly && !CORE_VALUES.has((e.propertyName || e.name).text)) what(e.propertyName || e.name); };
+    if (ts.isImportDeclaration(n)) {
+      const c = n.importClause;
+      if (!c || c.isTypeOnly) return;
+      if (c.name) what(n);
+      if (c.namedBindings && ts.isNamespaceImport(c.namedBindings)) what(n);
+      if (c.namedBindings && ts.isNamedImports(c.namedBindings)) named(c.namedBindings.elements);
+      return;
+    }
+    if (n.isTypeOnly) return;
+    if (!n.exportClause || !ts.isNamedExports(n.exportClause)) { what(n); return; }
+    named(n.exportClause.elements);
+  }
   function spec(n, s) {
     if (!ts.isStringLiteral(s)) { notListed(s); return; }
+    coreValues(n);
     const v = s.text;
     if (n.attributes || n.assertClause) refuse(n, "an import with attributes");
     if (v === "k6" || v.startsWith("k6/")) refuse(n, `imports ${v} — the sprint zone never imports a k6 module (the core sends, measures and sleeps)`);
     else if (/^[a-z][a-z0-9+.-]*:/i.test(v)) refuse(n, `imports ${v} — no URL or built-in module in the sprint zone`);
     else if (!v.startsWith(".")) refuse(n, `imports the package ${v} — the sprint zone imports only relative paths`);
+    // The path is read here as plain segments; a %-escape or a backslash could be read otherwise by k6's URL resolver.
+    else if (!/^[A-Za-z0-9_./-]+$/.test(v)) refuse(n, `imports ${v} — an import path of letters, digits, _ . / - only (no %-escape or backslash)`);
     else if (!isCodeSpec(v)) refuse(n, `imports ${v} — the sprint zone imports only code files (.ts, .js), the ones its code rules read`);
     else if (!importable.some((p) => joinPath(dirOf(path), v).startsWith(p))) refuse(n, `imports ${v} — the sprint zone imports only from operations/, domain/, pages/, journeys/ and core/`);
   }
@@ -212,7 +237,12 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
     if ((f.modifiers || []).some((m) => m.kind === ts.SyntaxKind.AsyncKeyword)) refuse(f, "an async function");
     if (!f.body) return; // an overload or an abstract method: a type
     withScope((m) => { for (const p of f.parameters) bindNames(p.name, "param", m); }, () => {
-      for (const p of f.parameters) { for (const mod of p.modifiers || []) if (!OK_MODS.has(mod.kind)) refuse(mod, `the modifier ${kindName[mod.kind]}`); binding(p.name); if (p.initializer) expr(p.initializer); }
+      for (const p of f.parameters) {
+        for (const mod of p.modifiers || []) if (!OK_MODS.has(mod.kind)) refuse(mod, `the modifier ${kindName[mod.kind]}`);
+        // A parameter property (constructor(public x)) is a class member too: its name is a property name.
+        if ((p.modifiers || []).length) propName(p.name, "a parameter property");
+        binding(p.name); if (p.initializer) expr(p.initializer);
+      }
       if (ts.isBlock(f.body)) block(f.body.statements);
       else expr(f.body);
     });
@@ -332,7 +362,8 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
         propName(e.name, "a member");
         const o = e.expression;
         if (ts.isIdentifier(o) && GLOBAL_MEMBERS[ts.idText(o)] && !lookup(ts.idText(o)) && plain(o)) {
-          if (!GLOBAL_MEMBERS[ts.idText(o)].includes(e.name.text)) refuse(e, `${ts.idText(o)}.${e.name.text} (only ${GLOBAL_MEMBERS[ts.idText(o)].map((x) => `${ts.idText(o)}.${x}`).join(", ")})`);
+          if (ts.idText(o) === "Object" && e.name.text === "values") refuse(e, "Object.values taken as a value (it is called directly, on a const object literal of the file)");
+          else if (!GLOBAL_MEMBERS[ts.idText(o)].includes(e.name.text)) refuse(e, `${ts.idText(o)}.${e.name.text} (only ${GLOBAL_MEMBERS[ts.idText(o)].map((x) => `${ts.idText(o)}.${x}`).join(", ")})`);
           return;
         }
         if (o.kind === ts.SyntaxKind.SuperKeyword) return;
@@ -400,6 +431,13 @@ export function grammarRefusals(path, text, { loadTests, importable, think = nul
         return;
       }
       if (GLOBAL_CALLS.has(t)) { for (const a of e.arguments) expr(a); return; }
+    }
+    if (ts.isPropertyAccessExpression(c) && ts.isIdentifier(c.expression) && ts.idText(c.expression) === "Object" && !lookup("Object") && ts.isIdentifier(c.name) && ts.idText(c.name) === "values") {
+      // Object.values() reads every value of an object without naming its keys: only of a const object literal the file built.
+      const a = e.arguments;
+      if (!(a.length === 1 && ts.isIdentifier(a[0]) && lookup(ts.idText(a[0])) === "literal")) refuse(e, `Object.values(${a.map((x) => x.getText(sf)).join(", ")}) — only of a const object literal of the file (without ...spread), never of a core object`);
+      for (const x of a) expr(x);
+      return;
     }
     if (ts.isPropertyAccessExpression(c) && ts.isIdentifier(c.name)) {
       const m = ts.idText(c.name);
