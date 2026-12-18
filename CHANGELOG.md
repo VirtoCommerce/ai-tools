@@ -43,7 +43,7 @@ Rows #20–#57 of the review rounds of 0.5.x (plugin and docs), each fixed minim
 - #36 The dry-run child awaits the group function.
 - #48 A rename keeps the old document when any class, a plain one of another operation included, still opens it.
 - #49 `runTriage`'s and `runDryRun`'s JSDoc sit on their functions again.
-- #50 A re-triage keeps a reason by bin, kind, group, step and operation — not the message, which carries counts.
+- #50 A re-triage keeps a reason by bin, kind, group, step, operation and the message with its numbers aside (counts change with every walk; another variable is another entry).
 - #51 A rename whose model.json part failed says so on its applied journal entry.
 - #52 A dry-run's own "listed in the step map only" reason is replaced once the entry is no longer named.
 - #53 A rename moves a threshold key whose value is a number or null.

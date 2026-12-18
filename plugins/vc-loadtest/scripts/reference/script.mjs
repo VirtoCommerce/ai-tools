@@ -224,8 +224,8 @@ export async function cases() {
   }
   {
     const prev = { entries: [{ bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "A: sent 2 times", applied: false, change: { reason: "the walk only cleared the cart" } }, { bin: "follow", kind: "added", group: "G", step: "s", op: "B", message: "m", applied: false, change: { reason: "x" } }] };
-    const next = keepDecided(prev, { summary: { notApplied: 0 }, entries: [{ bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "A: sent 3 times", applied: null, change: null }, { bin: "follow", kind: "added", group: "G", step: "t", op: "B", message: "m", applied: null, change: null }] });
-    out.push(row("s47", "a triage again keeps the earlier reason of an unchanged entry (its message's counts aside); an entry of another step starts open", { a: "the walk only cleared the cart", b: null, notApplied: 1 }, { a: next.entries[0].change && next.entries[0].change.reason, b: next.entries[1].change, notApplied: next.summary.notApplied }));
+    const next = keepDecided(prev, { summary: { notApplied: 0 }, entries: [{ bin: "follow", kind: "added", group: "G", step: "s", op: "A", message: "A: sent 3 times", applied: null, change: null }, { bin: "follow", kind: "added", group: "G", step: "t", op: "B", message: "m", applied: null, change: null }, { bin: "follow", kind: "added", group: "G", step: "s", op: "B", message: "m2", applied: null, change: null }] });
+    out.push(row("s47", "a triage again keeps the earlier reason of an unchanged entry (its message's counts aside); an entry of another step, or another change of the same operation, starts open", { a: "the walk only cleared the cart", b: null, c: null, notApplied: 1 }, { a: next.entries[0].change && next.entries[0].change.reason, b: next.entries[1].change, c: next.entries[2].change, notApplied: next.summary.notApplied }));
   }
   {
     // Round 1 of 0.5.3's review: a smoke fails for a group stopped at a refused sign-in, not for a legit skip or a group
