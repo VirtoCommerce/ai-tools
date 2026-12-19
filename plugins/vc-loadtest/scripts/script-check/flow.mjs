@@ -296,12 +296,17 @@ class Reader {
     const block = (s) => (s ? this.list(ts.isBlock(s) ? s.statements : [s], ctx) : []);
     if (ch) {
       const p = probability(this.model, ch.key);
-      if (ch.negated && thenExits) {
-        // `if (… || !chance(k)) continue;` — with k% the user goes on with the rest of the pass, otherwise the pass ends.
-        const goesOn = this.list(rest, ctx);
-        const last = lastOf(st.thenStatement, ts);
-        const stop = last && ts.isContinueStatement(last) ? "next pass" : "stops here";
-        return { items: [...pre, choice(ch.key, [{ p, items: goesOn, yes: true }, { p: p == null ? null : 100 - p, items: [], word: stop }])], consumedRest: true };
+      if (thenExits) {
+        // A branch that only leaves (`if (… || !chance(k)) continue;`, `if (chance(k)) return;`): the other branch goes
+        // on with the rest of the list, so the rest belongs to that branch only.
+        const goesOn = [...block(st.elseStatement), ...this.list(rest, ctx)];
+        const leaves = block(st.thenStatement);
+        const word = exitWord(lastOf(st.thenStatement, ts), ts);
+        const q = 100 - (p ?? 0);
+        const branches = ch.negated
+          ? [{ p, items: goesOn, yes: true }, { p: p == null ? null : q, items: leaves, word }]
+          : [{ p, items: leaves, yes: true, word }, { p: p == null ? null : q, items: goesOn }];
+        return { items: [...pre, choice(ch.key, branches)], consumedRest: true };
       }
       const yes = ch.negated ? block(st.elseStatement) : block(st.thenStatement);
       const no = ch.negated ? block(st.thenStatement) : block(st.elseStatement);
@@ -324,12 +329,18 @@ class Reader {
     if (!cond) return "Repeats";
     const text = cond.getText().replace(/\s+/g, " ");
     const meth = (this.model && this.model.methodology) || {};
+    const ch = this.chance(cond);
+    if (ch) {
+      const p = probability(this.model, ch.key);
+      return `Repeats while the user chooses to${p == null ? "" : ` (${ch.negated ? 100 - p : p}% each time)`}`;
+    }
     let times = null;
     const visit = (n) => {
       if (times != null) return;
       if (ts.isPropertyAccessExpression(n)) {
         const chain = n.getText().replace(/\s+/g, "").split(".");
         for (let k = 1; k < chain.length; k++) {
+          if (chain[k] === "chance" || chain[k] === "think") continue;     // percentages and pauses are not counts
           const v = chain.slice(k).reduce((o, x) => (o && typeof o === "object" ? o[x] : undefined), meth);
           if (typeof v === "number") { times = v; return; }
         }
@@ -365,6 +376,7 @@ class Reader {
         }
         // p.<page>.<method>(…)
         if (ts.isPropertyAccessExpression(callee.expression) && ts.isIdentifier(callee.expression.expression) && ctx.pages.has(callee.expression.name.text)) {
+          if (n.arguments.some((a) => this.chance(a))) throw new Error(`a chance is passed into ${callee.expression.name.text}.${callee.name.text}() (line ${lineOf(n)}): the reader cannot draw that choice`);
           n.arguments.forEach(visit);
           const page = ctx.pages.get(callee.expression.name.text);
           const args = n.arguments.map((a) => this.value(a, ctx.consts));
@@ -387,6 +399,7 @@ class Reader {
         steps.push(name);
         for (const k of waiting.splice(0)) (pauses[name] ||= new Set()).add(k);
       },
+      count: () => steps.length,
       pause: (k) => { if (steps.length) (pauses[steps[steps.length - 1]] ||= new Set()).add(k); else waiting.push(k); },
     };
     this.walkMethod(className, methodName, args, sink, 0);
@@ -427,7 +440,15 @@ class Reader {
         visit(n.expression);
         if (c === true) visit(n.thenStatement);
         else if (c === false) { if (n.elseStatement) visit(n.elseStatement); }
-        else { visit(n.thenStatement); if (n.elseStatement) visit(n.elseStatement); }
+        else {
+          const before = sink.count();
+          visit(n.thenStatement);
+          const inThen = sink.count() - before;
+          if (n.elseStatement) {
+            visit(n.elseStatement);
+            if (inThen && sink.count() - before > inThen) throw new Error(`${className}.${methodName}() opens one step or another on a condition the reader cannot decide (line ${lineOf(n)})`);
+          }
+        }
         // `if (a === b) return this.step(a…)` decided statically: what follows the return is not reached.
         if (c === true && this.exits(n.thenStatement)) throw STOP;
         return;
@@ -462,6 +483,8 @@ class Reader {
 const STOP = Symbol("stop");
 const lineOf = (n) => n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1;
 const lastOf = (s, ts) => (ts.isBlock(s) ? s.statements[s.statements.length - 1] : s);
+/** What an empty branch's exit does to the visit. */
+const exitWord = (last, ts) => (last && ts.isContinueStatement(last) ? "next pass" : last && ts.isBreakStatement(last) ? "leaves the loop" : "ends the visit");
 
 function probability(model, key) {
   const v = model && model.methodology && model.methodology.chance && model.methodology.chance[key];
@@ -475,9 +498,10 @@ function choice(key, branches) {
   return {
     q: question(key),
     key,
+    ...(branches.some((b) => b.word) ? { leaves: true } : {}),
     b: branches.map((b, i) => ({
       p: b.p,
-      label: `${b.p == null ? "" : `${b.p}% · `}${distinct ? firsts[i] : b.word || (b.yes ? "yes" : "no")}`,
+      label: `${b.p == null ? "" : `${b.p}% · `}${distinct ? firsts[i] : b.items.length || !b.word ? (b.yes ? "yes" : "no") : b.word}`,
       items: b.items,
     })),
   };
@@ -491,7 +515,7 @@ function tidy(items) {
     else if (i.loop) { const inner = tidy(i.items); if (inner.length) out.push({ loop: i.loop, items: inner }); }
     else {
       const b = i.b.map((x) => ({ ...x, items: tidy(x.items) }));
-      if (b.some((x) => x.items.length)) out.push({ ...i, b });
+      if (b.some((x) => x.items.length) || i.leaves) out.push({ ...i, b });
     }
   }
   return out;

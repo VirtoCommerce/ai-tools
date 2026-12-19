@@ -332,9 +332,22 @@ export async function cases() {
     const shop = flows.groups.Shop;
     out.push(row("s69", "the path is read from the code: the loop's count, a `|| !chance` continue, a nested chance; a guard's exit is not drawn", {
       derived: true,
-      items: [{ s: "home" }, { s: "sign-in" }, { loop: "Repeats 10 times", items: [{ s: "keyword search" }, { s: "search results page" }, { q: "Opens a product?", key: "openProductPage", b: [{ p: 80, label: "80% · yes", items: [{ s: "product page" }, { q: "Adds it to the cart?", key: "addProductToCart", b: [{ p: 15, label: "15% · yes", items: [{ s: "add to cart" }] }, { p: 85, label: "85% · no", items: [] }] }] }, { p: 20, label: "20% · next pass", items: [] }] }] }, { s: "sign-out" }],
+      items: [{ s: "home" }, { s: "sign-in" }, { loop: "Repeats 10 times", items: [{ s: "keyword search" }, { s: "search results page" }, { q: "Opens a product?", key: "openProductPage", leaves: true, b: [{ p: 80, label: "80% · yes", items: [{ s: "product page" }, { q: "Adds it to the cart?", key: "addProductToCart", b: [{ p: 15, label: "15% · yes", items: [{ s: "add to cart" }] }, { p: 85, label: "85% · no", items: [] }] }] }, { p: 20, label: "20% · next pass", items: [] }] }] }, { s: "sign-out" }],
       pauses: { "sign-in": ["login"], "keyword search": ["searchSubmit"], "product page": ["productPage"] },
     }, { derived: shop.derived, items: shop.items, pauses: Object.fromEntries(["sign-in", "keyword search", "product page"].map((k) => [k, shop.pauses[k]])) }));
+    // Review of 0.6.0: a chance whose branch only leaves keeps the rest on the other branch; a chance handed to a page
+    // and a page that opens one step or another fall back; a loop on a chance is never «Repeats 70 times».
+    const probe = (body, pages = "") => {
+      const m = { methodology: { chance: { bounce: 30, more: 70 } }, groups: { G: { steps: ["home", "sign-in", "product page", "add to cart", "sign-out"] } } };
+      const f = { ...files, "journeys/index.ts": "export const j = { G: new GJ() };", "journeys/GJ.ts": `export class GJ extends Journey<any> { pages(ctx: any) { return { home: new HomePage(ctx), signIn: new SignIn(ctx), product: new ProductPage(ctx), cart: new CartPage(ctx), two: new TwoPage(ctx) }; } body(p: any, ctx: any) { ${body} } }`, "pages/Two.ts": `export class TwoPage { pick(a: boolean) { if (a) this.step('product page', () => 1); else this.step('add to cart', () => 1); } }${pages}` };
+      return deriveFlows({ files: f, model: m }).groups.G;
+    };
+    const bounce = probe("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) return; p.cart.add(1);");
+    const handed = probe("p.two.pick(ctx.rng.chance(ctx.m.chance.bounce));");
+    const loop = probe("while (ctx.rng.chance(ctx.m.chance.more)) { p.product.open(1); p.cart.add(1); }");
+    out.push(row("s74", "a leaving chance keeps the rest on its other branch; a chance into a page falls back; a chance loop is not a count",
+      { bounce: [{ p: 30, label: "30% · ends the visit", items: [] }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }], handed: false, loop: "Repeats while the user chooses to (70% each time)" },
+      { bounce: bounce.items[3] && bounce.items[3].b, handed: handed.derived, loop: loop.items[2] && loop.items[2].loop }));
     const odd = flows.groups.Odd;
     out.push(row("s70", "a path that does not match model.json is drawn in model order, with the reason", { derived: false, items: ["home", "sign-in", "product page", "add to cart", "sign-out"], names: true },
       { derived: odd.derived, items: odd.items.map((i) => i.s), names: /add to cart/.test(odd.note || "") }));
