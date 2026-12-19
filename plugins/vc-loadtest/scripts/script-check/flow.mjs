@@ -193,8 +193,8 @@ class Reader {
     const pages = this.pageMap(pagesM.m);
     const pauses = {};
     const ctx = { pages, pauses, consts: this.classes.get(cls).consts, body: null };
-    ctx.body = this.list(bodyM.m.body.statements, ctx);
-    const items = this.list(runM.m.body.statements, ctx);
+    ctx.body = this.list(bodyM.m.body.statements, ctx, "top");
+    const items = this.list(runM.m.body.statements, ctx, "top");
     if (!ctx.bodyUsed) throw new Error(`the reader did not find where ${cls}'s run() calls body()`);
     return { items: tidy(items), pauses: Object.fromEntries(Object.entries(pauses).map(([k, v]) => [k, [...v]])) };
   }
@@ -231,27 +231,32 @@ class Reader {
     return map;
   }
 
-  /** A statement list of a journey → items. */
-  list(statements, ctx) {
+  /**
+   * A statement list of a journey → items. `where` is the list's place, which an exit of a choice must match:
+   * "top" (the body or the skeleton: `return` ends the visit), "loop" (a loop's own body: `continue` / `break`), or
+   * "nested" (any other block: a chance exit there leaves more than the list, which the drawing cannot show).
+   */
+  list(statements, ctx, where = "nested") {
     const out = [];
     const sts = [...statements];
     for (let i = 0; i < sts.length; i++) {
       const st = sts[i];
-      const r = this.statement(st, ctx, sts.slice(i + 1));
+      const r = this.statement(st, ctx, sts.slice(i + 1), where);
       out.push(...r.items);
       if (r.consumedRest) break;
     }
     return out;
   }
 
-  statement(st, ctx, rest) {
+  statement(st, ctx, rest, where) {
     const ts = this.ts;
     const none = { items: [] };
-    if (ts.isBlock(st)) return { items: this.list(st.statements, ctx) };
-    if (ts.isTryStatement(st)) return { items: [...this.list(st.tryBlock.statements, ctx), ...(st.finallyBlock ? this.list(st.finallyBlock.statements, ctx) : [])] };
-    if (ts.isIfStatement(st)) return this.ifStatement(st, ctx, rest);
+    if (ts.isBlock(st)) return { items: this.list(st.statements, ctx, where) };
+    if (ts.isTryStatement(st)) return { items: [...this.list(st.tryBlock.statements, ctx, where), ...(st.finallyBlock ? this.list(st.finallyBlock.statements, ctx, where) : [])] };
+    if (ts.isIfStatement(st)) return this.ifStatement(st, ctx, rest, where);
     if (ts.isForStatement(st) || ts.isWhileStatement(st) || ts.isDoStatement(st) || ts.isForOfStatement(st) || ts.isForInStatement(st)) {
-      return { items: [{ loop: this.loopLabel(st), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx) }] };
+      if (ts.isForStatement(st) && (st.initializer || st.incrementor)) this.noChoiceIn([st.initializer, st.incrementor].filter(Boolean), ctx);
+      return { items: [{ loop: this.loopLabel(st), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx, "loop") }] };
     }
     if (ts.isContinueStatement(st) || ts.isBreakStatement(st) || ts.isEmptyStatement(st)) return none;
     if (ts.isExpressionStatement(st) || ts.isVariableStatement(st) || ts.isReturnStatement(st)) return { items: this.calls(st, ctx) };
@@ -267,52 +272,92 @@ class Reader {
     return ts.isReturnStatement(st) || ts.isContinueStatement(st) || ts.isBreakStatement(st) || ts.isThrowStatement(st);
   }
 
-  /** `rng.chance(m.chance.<key>)` in a condition: the key and whether it is negated (`!…`). */
-  chance(cond) {
+  /** Every `<x>.chance(<y>.chance.<key>)` call under a node. */
+  chanceCalls(node) {
     const ts = this.ts;
-    let found = null;
+    const out = [];
     const visit = (n) => {
-      if (found) return;
-      if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "chance" && n.arguments.length === 1) {
+      if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "chance") {
         const a = n.arguments[0];
-        if (ts.isPropertyAccessExpression(a) && ts.isPropertyAccessExpression(a.expression) && a.expression.name.text === "chance") {
-          let p = n.parent;
-          while (p && ts.isParenthesizedExpression(p)) p = p.parent;
-          found = { key: a.name.text, negated: !!(p && ts.isPrefixUnaryExpression(p) && p.operator === ts.SyntaxKind.ExclamationToken), call: n };
-          return;
-        }
+        out.push({ call: n, key: n.arguments.length === 1 && ts.isPropertyAccessExpression(a) && ts.isPropertyAccessExpression(a.expression) && a.expression.name.text === "chance" ? a.name.text : null });
       }
       ts.forEachChild(n, visit);
     };
-    visit(cond);
-    return found;
+    visit(node);
+    return out;
   }
 
-  ifStatement(st, ctx, rest) {
+  /**
+   * The chance of a condition, in the shapes the reader draws: `chance(k)`, `!chance(k)`, `A && chance(k)` and
+   * `A || !chance(k)` (A holding no chance), each optionally in parentheses. null when there is none; any other shape
+   * (two chances, `!(A && chance)`, `chance(k) === false`, a chance not read from methodology.chance) throws, so the
+   * group falls back to model order instead of a drawing with the branches swapped.
+   */
+  chance(cond) {
+    const ts = this.ts;
+    const all = this.chanceCalls(cond);
+    if (!all.length) return null;
+    const refuse = (why) => { throw new Error(`a chance in a condition the reader does not draw (${why}, line ${lineOf(cond)})`); };
+    if (all.length > 1) refuse("more than one chance");
+    if (!all[0].key) refuse("not read from methodology.chance");
+    const strip = (n) => { while (ts.isParenthesizedExpression(n)) n = n.expression; return n; };
+    const isCall = (n) => strip(n) === all[0].call;
+    const isNot = (n) => { const x = strip(n); return ts.isPrefixUnaryExpression(x) && x.operator === ts.SyntaxKind.ExclamationToken && isCall(x.operand); };
+    const c = strip(cond);
+    const op = ts.isBinaryExpression(c) ? c.operatorToken.kind : null;
+    const out = (negated, shape) => ({ key: all[0].key, negated, shape });
+    if (isCall(c)) return out(false, "plain");
+    if (isNot(c)) return out(true, "plain");
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken && isCall(c.right)) return out(false, "and");
+    if (op === ts.SyntaxKind.BarBarToken && isNot(c.right)) return out(true, "or");
+    return refuse("its shape");
+  }
+
+  /** A chance or a page choice where the reader cannot draw it (a variable, an argument, a ternary…) throws. */
+  noChoiceIn(nodes, ctx) {
+    for (const n of nodes) {
+      const c = this.chanceCalls(n);
+      if (c.length) throw new Error(`a chance outside an if or loop condition (line ${lineOf(c[0].call)}): the reader cannot draw that choice`);
+    }
+  }
+
+  ifStatement(st, ctx, rest, where) {
     const ts = this.ts;
     const ch = this.chance(st.expression);
-    const pre = this.calls(st.expression, ctx);
+    const pre = this.calls(st.expression, ctx, ch ? ch.shape : null);
     const thenExits = this.exits(st.thenStatement);
+    const elseExits = this.exits(st.elseStatement);
     const block = (s) => (s ? this.list(ts.isBlock(s) ? s.statements : [s], ctx) : []);
     if (ch) {
       const p = probability(this.model, ch.key);
-      if (thenExits) {
-        // A branch that only leaves (`if (… || !chance(k)) continue;`, `if (chance(k)) return;`): the other branch goes
-        // on with the rest of the list, so the rest belongs to that branch only.
-        const goesOn = [...block(st.elseStatement), ...this.list(rest, ctx)];
-        const leaves = block(st.thenStatement);
-        const word = exitWord(lastOf(st.thenStatement, ts), ts);
-        const q = 100 - (p ?? 0);
-        const branches = ch.negated
-          ? [{ p, items: goesOn, yes: true }, { p: p == null ? null : q, items: leaves, word }]
-          : [{ p, items: leaves, yes: true, word }, { p: p == null ? null : q, items: goesOn }];
-        return { items: [...pre, choice(ch.key, branches)], consumedRest: true };
+      const q = p == null ? null : 100 - p;
+      if (ch.shape === "or" && !thenExits) throw new Error(`\`… || !chance\` without an exit (line ${lineOf(st)}): the reader does not draw it`);
+      if (thenExits || elseExits) {
+        // A branch that only leaves (`if (… || !chance(k)) continue;`, `if (chance(k)) return;`, `else continue;`):
+        // the other branch goes on with the rest of the list, so the rest belongs to that branch only. The exit must
+        // leave exactly this list, or the drawing would send the user into steps the exit skips.
+        const leaving = thenExits ? st.thenStatement : st.elseStatement;
+        const last = lastOf(leaving, ts);
+        const fits = ts.isReturnStatement(last) || ts.isThrowStatement(last) ? where === "top" : where === "loop";
+        if (!fits) throw new Error(`a chance whose exit leaves more than its block (line ${lineOf(last)}): the reader cannot draw where the user goes`);
+        const word = exitWord(last, ts);
+        const leaves = block(leaving);
+        const other = thenExits ? st.elseStatement : st.thenStatement;
+        const goesOn = thenExits && elseExits ? block(other) : [...block(other), ...this.list(rest, ctx, where)];
+        // The chance is true on the then-branch, unless negated.
+        const thenTrue = !ch.negated;
+        const thenB = thenExits ? { items: leaves, word } : { items: goesOn };
+        const elseB = thenExits ? { items: goesOn } : { items: leaves, word };
+        const trueB = thenTrue ? thenB : elseB;
+        const falseB = thenTrue ? elseB : thenB;
+        return { items: [...pre, choice(ch.key, [{ p, yes: true, ...trueB }, { p: q, ...falseB }])], consumedRest: true };
       }
       const yes = ch.negated ? block(st.elseStatement) : block(st.thenStatement);
       const no = ch.negated ? block(st.thenStatement) : block(st.elseStatement);
-      return { items: [...pre, choice(ch.key, [{ p, items: yes, yes: true }, { p: p == null ? null : 100 - p, items: no }])] };
+      return { items: [...pre, choice(ch.key, [{ p, items: yes, yes: true }, { p: q, items: no }])] };
     }
     if (thenExits) return { items: [...pre, ...block(st.elseStatement)] };    // a guard: the exit is an error path
+    if (elseExits) return { items: [...pre, ...block(st.thenStatement)] };
     const t = block(st.thenStatement);
     const e = block(st.elseStatement);
     if (t.length && e.length) {
@@ -322,49 +367,73 @@ class Reader {
     return { items: [...pre, ...t, ...e] };
   }
 
-  /** What a loop repeats, in words: a methodology number, the cart filling up to the profile's lines, or the condition. */
+  /**
+   * What a loop repeats, in words. «Repeats N times» only for exactly `<i> < <methodology number>`; the cart filling up
+   * to the profile's lines when one `&&` part is `….cart.lines < <name>`; a chance as such; else the condition's text.
+   */
   loopLabel(st) {
     const ts = this.ts;
     const cond = ts.isForStatement(st) || ts.isWhileStatement(st) || ts.isDoStatement(st) ? (st.condition || st.expression) : st.expression;
     if (!cond) return "Repeats";
     const text = cond.getText().replace(/\s+/g, " ");
-    const meth = (this.model && this.model.methodology) || {};
     const ch = this.chance(cond);
     if (ch) {
+      if (ch.shape !== "plain") throw new Error(`a loop on a chance and something else (line ${lineOf(cond)}): the reader does not draw it`);
       const p = probability(this.model, ch.key);
       return `Repeats while the user chooses to${p == null ? "" : ` (${ch.negated ? 100 - p : p}% each time)`}`;
     }
-    let times = null;
-    const visit = (n) => {
-      if (times != null) return;
-      if (ts.isPropertyAccessExpression(n)) {
-        const chain = n.getText().replace(/\s+/g, "").split(".");
-        for (let k = 1; k < chain.length; k++) {
-          if (chain[k] === "chance" || chain[k] === "think") continue;     // percentages and pauses are not counts
-          const v = chain.slice(k).reduce((o, x) => (o && typeof o === "object" ? o[x] : undefined), meth);
-          if (typeof v === "number") { times = v; return; }
-        }
-      }
-      ts.forEachChild(n, visit);
+    const parts = [];
+    const split = (n) => {
+      while (ts.isParenthesizedExpression(n)) n = n.expression;
+      if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) { split(n.left); split(n.right); } else parts.push(n);
     };
-    visit(cond);
-    if (times != null) return `Repeats ${times} times`;
-    const m = /\.cart\.lines\s*<\s*([A-Za-z_$][\w$]*)/.exec(text);
-    if (m) {
+    split(cond);
+    for (const part of parts) {
+      const m = /\.cart\.lines\s*<\s*([A-Za-z_$][\w$]*)$/.exec(part.getText().replace(/\s+/g, " "));
+      if (!m) continue;
       const name = m[1];
       const dflt = this.model && this.model.data && typeof this.model.data[name] === "number" ? this.model.data[name] : null;
       const per = Object.entries((this.model && this.model.profiles) || {}).filter(([, p]) => p && typeof p[name] === "number" && p[name] !== dflt).map(([k, p]) => `${p[name]} in the ${k} run`);
-      if (dflt == null && !per.length) return `Repeats while ${text}`;
+      if (dflt == null && !per.length) break;
       return `Repeats until the cart holds ${dflt != null ? `${dflt} products${per.length ? ` (${per.join(", ")})` : ""}` : per.join(", ")}`;
+    }
+    const c = parts.length === 1 ? parts[0] : null;
+    if (c && ts.isBinaryExpression(c) && c.operatorToken.kind === ts.SyntaxKind.LessThanToken && ts.isIdentifier(c.left) && ts.isPropertyAccessExpression(c.right)) {
+      const chain = c.right.getText().replace(/\s+/g, "").split(".");
+      const meth = (this.model && this.model.methodology) || {};
+      for (let k = 1; k < chain.length; k++) {
+        if (chain[k] === "chance" || chain[k] === "think") break;     // percentages and pauses are not counts
+        const v = chain.slice(k).reduce((o, x) => (o && typeof o === "object" ? o[x] : undefined), meth);
+        if (typeof v === "number") return `Repeats ${v} times`;
+      }
     }
     return `Repeats while ${text}`;
   }
 
-  /** The page calls of an expression or statement, in source order, each expanded to its steps. */
-  calls(node, ctx) {
+  /**
+   * The page calls of an expression or statement, in source order, each expanded to its steps. `chanceShape` is set
+   * when the node is an if condition whose chance was read: then only the part before the chance may call a page.
+   * A ternary, or `&&` / `||` / `??` with a page call on its right, is a choice the reader cannot draw: it throws.
+   */
+  calls(node, ctx, chanceShape = null) {
     const ts = this.ts;
+    if (!chanceShape) this.noChoiceIn([node], ctx);
     const out = [];
+    const hasPage = (n) => {
+      let hit = false;
+      const v = (x) => {
+        if (hit) return;
+        if (ts.isCallExpression(x) && ts.isPropertyAccessExpression(x.expression) && ts.isPropertyAccessExpression(x.expression.expression) && ts.isIdentifier(x.expression.expression.expression) && ctx.pages.has(x.expression.expression.name.text)) { hit = true; return; }
+        ts.forEachChild(x, v);
+      };
+      v(n);
+      return hit;
+    };
     const visit = (n) => {
+      if (ts.isConditionalExpression(n) && (hasPage(n.whenTrue) || hasPage(n.whenFalse))) throw new Error(`a page call inside a ?: (line ${lineOf(n)}): the reader cannot draw that choice`);
+      if (ts.isBinaryExpression(n) && [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(n.operatorToken.kind) && hasPage(n.right)) {
+        throw new Error(`a page call on the right of ${n.operatorToken.getText()} (line ${lineOf(n)}): the reader cannot draw when it runs`);
+      }
       if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
         const callee = n.expression;
         // this.body(…) in run(): the journey's own part.
@@ -376,7 +445,6 @@ class Reader {
         }
         // p.<page>.<method>(…)
         if (ts.isPropertyAccessExpression(callee.expression) && ts.isIdentifier(callee.expression.expression) && ctx.pages.has(callee.expression.name.text)) {
-          if (n.arguments.some((a) => this.chance(a))) throw new Error(`a chance is passed into ${callee.expression.name.text}.${callee.name.text}() (line ${lineOf(n)}): the reader cannot draw that choice`);
           n.arguments.forEach(visit);
           const page = ctx.pages.get(callee.expression.name.text);
           const args = n.arguments.map((a) => this.value(a, ctx.consts));
@@ -444,6 +512,7 @@ class Reader {
           const before = sink.count();
           visit(n.thenStatement);
           const inThen = sink.count() - before;
+          if (inThen && this.exits(n.thenStatement)) throw new Error(`${className}.${methodName}() opens a step and leaves on a condition the reader cannot decide (line ${lineOf(n)})`);
           if (n.elseStatement) {
             visit(n.elseStatement);
             if (inThen && sink.count() - before > inThen) throw new Error(`${className}.${methodName}() opens one step or another on a condition the reader cannot decide (line ${lineOf(n)})`);

@@ -153,14 +153,8 @@ export function readFlow(loadTests, classes, entries) {
 export const scriptJson = (v) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 
 export const FLOW_CSS = `
-:root{color-scheme:light dark;
---f-bg:light-dark(#f6f7fb,#0a0d18);--f-ink:light-dark(#10131a,#e8ebf5);--f-mut:light-dark(#4a5262,#a6aec2);
---f-zone:light-dark(#eef2ff,#11172e);--f-card:light-dark(#ffffff,#141a33);--f-bd:light-dark(#d3d9e8,#2a3354);
---f-line:light-dark(#8a93a8,#66708c);--f-cob:#1240e0;--f-cobt:light-dark(#1240e0,#8ea6ff);
---f-addb:light-dark(#e2f4ea,#0f3324);--f-addi:light-dark(#0b5e37,#86e0b0);--f-addl:light-dark(#9ed5b8,#2c6b4a);
---f-delb:light-dark(#fce9e9,#3a1518);--f-deli:light-dark(#9b1f1f,#ffa3a3);--f-dell:light-dark(#f0b4b4,#7a2d30);
---f-repb:light-dark(#fff1d6,#38290b);--f-repi:light-dark(#7a4a00,#ffcd73);--f-repl:light-dark(#edc277,#7a5a1c);
---f-samb:light-dark(#eef0f4,#1a2140);--f-sami:light-dark(#3f4757,#c2c9da);--f-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+:root{color-scheme:light dark;--f-bg:#f6f7fb;--f-ink:#10131a;--f-mut:#4a5262;--f-zone:#eef2ff;--f-card:#ffffff;--f-bd:#d3d9e8;--f-line:#8a93a8;--f-cobt:#1240e0;--f-addb:#e2f4ea;--f-addi:#0b5e37;--f-addl:#9ed5b8;--f-delb:#fce9e9;--f-deli:#9b1f1f;--f-dell:#f0b4b4;--f-repb:#fff1d6;--f-repi:#7a4a00;--f-repl:#edc277;--f-samb:#eef0f4;--f-sami:#3f4757;--f-cob:#1240e0;--f-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--f-bg:#0a0d18;--f-ink:#e8ebf5;--f-mut:#a6aec2;--f-zone:#11172e;--f-card:#141a33;--f-bd:#2a3354;--f-line:#66708c;--f-cobt:#8ea6ff;--f-addb:#0f3324;--f-addi:#86e0b0;--f-addl:#2c6b4a;--f-delb:#3a1518;--f-deli:#ffa3a3;--f-dell:#7a2d30;--f-repb:#38290b;--f-repi:#ffcd73;--f-repl:#7a5a1c;--f-samb:#1a2140;--f-sami:#c2c9da}}
 [hidden]{display:none!important}
 .f-top{background:var(--f-cob);color:#fff}
 .f-wrap{max-width:1400px;margin:0 auto;padding-inline:max(16px,3vw)}

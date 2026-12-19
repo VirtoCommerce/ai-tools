@@ -345,6 +345,14 @@ export async function cases() {
     const bounce = probe("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) return; p.cart.add(1);");
     const handed = probe("p.two.pick(ctx.rng.chance(ctx.m.chance.bounce));");
     const loop = probe("while (ctx.rng.chance(ctx.m.chance.more)) { p.product.open(1); p.cart.add(1); }");
+    const fallsBack = (body) => probe(body).derived;
+    out.push(row("s75", "the reader falls back on a choice it cannot draw: a chance in a variable, two chances, a negated whole, a chance exit leaving more than its block; an else that leaves is drawn",
+      { variable: false, two: false, negatedAnd: false, returnInLoop: false, elseLeaves: [{ p: 30, label: "30% · yes", items: [{ s: "product page" }, { s: "add to cart" }] }, { p: 70, label: "70% · next pass", items: [] }] },
+      { variable: fallsBack("const go = ctx.rng.chance(ctx.m.chance.bounce); if (go) { p.product.open(1); p.cart.add(1); }"),
+        two: fallsBack("if (ctx.rng.chance(ctx.m.chance.bounce) && ctx.rng.chance(ctx.m.chance.more)) { p.product.open(1); p.cart.add(1); }"),
+        negatedAnd: fallsBack("p.product.open(1); if (!(x && ctx.rng.chance(ctx.m.chance.bounce))) return; p.cart.add(1);"),
+        returnInLoop: fallsBack("for (let i = 0; i < 3; i++) { p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) return; } p.cart.add(1);"),
+        elseLeaves: (probe("for (let i = 0; i < 3; i++) { if (ctx.rng.chance(ctx.m.chance.bounce)) { p.product.open(1); } else { continue; } p.cart.add(1); }").items[2]?.items[0]?.b || null) }));
     out.push(row("s74", "a leaving chance keeps the rest on its other branch; a chance into a page falls back; a chance loop is not a count",
       { bounce: [{ p: 30, label: "30% · ends the visit", items: [] }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }], handed: false, loop: "Repeats while the user chooses to (70% each time)" },
       { bounce: bounce.items[3] && bounce.items[3].b, handed: handed.derived, loop: loop.items[2] && loop.items[2].loop }));
