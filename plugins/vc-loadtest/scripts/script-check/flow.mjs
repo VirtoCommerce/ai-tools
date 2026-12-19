@@ -251,8 +251,9 @@ class Reader {
   statement(st, ctx, rest, where) {
     const ts = this.ts;
     const none = { items: [] };
-    if (ts.isBlock(st)) return { items: this.list(st.statements, ctx, where) };
-    if (ts.isTryStatement(st)) return { items: [...this.list(st.tryBlock.statements, ctx, where), ...(st.finallyBlock ? this.list(st.finallyBlock.statements, ctx, where) : [])] };
+    // A bare block or a try is its own list: a chance exit inside it would also skip what follows it.
+    if (ts.isBlock(st)) return { items: this.list(st.statements, ctx, "nested") };
+    if (ts.isTryStatement(st)) return { items: [...this.list(st.tryBlock.statements, ctx, "nested"), ...(st.finallyBlock ? this.list(st.finallyBlock.statements, ctx, "nested") : [])] };
     if (ts.isIfStatement(st)) return this.ifStatement(st, ctx, rest, where);
     if (ts.isForStatement(st) || ts.isWhileStatement(st) || ts.isDoStatement(st) || ts.isForOfStatement(st) || ts.isForInStatement(st)) {
       if (ts.isForStatement(st) && (st.initializer || st.incrementor)) this.noChoiceIn([st.initializer, st.incrementor].filter(Boolean), ctx);
@@ -332,6 +333,7 @@ class Reader {
       const p = probability(this.model, ch.key);
       const q = p == null ? null : 100 - p;
       if (ch.shape === "or" && !thenExits) throw new Error(`\`… || !chance\` without an exit (line ${lineOf(st)}): the reader does not draw it`);
+      if (thenExits && elseExits) throw new Error(`a chance whose two branches both leave (line ${lineOf(st)}): the reader does not draw it`);
       if (thenExits || elseExits) {
         // A branch that only leaves (`if (… || !chance(k)) continue;`, `if (chance(k)) return;`, `else continue;`):
         // the other branch goes on with the rest of the list, so the rest belongs to that branch only. The exit must
@@ -343,7 +345,7 @@ class Reader {
         const word = exitWord(last, ts);
         const leaves = block(leaving);
         const other = thenExits ? st.elseStatement : st.thenStatement;
-        const goesOn = thenExits && elseExits ? block(other) : [...block(other), ...this.list(rest, ctx, where)];
+        const goesOn = [...block(other), ...this.list(rest, ctx, where)];
         // The chance is true on the then-branch, unless negated.
         const thenTrue = !ch.negated;
         const thenB = thenExits ? { items: leaves, word } : { items: goesOn };
@@ -380,7 +382,7 @@ class Reader {
     if (ch) {
       if (ch.shape !== "plain") throw new Error(`a loop on a chance and something else (line ${lineOf(cond)}): the reader does not draw it`);
       const p = probability(this.model, ch.key);
-      return `Repeats while the user chooses to${p == null ? "" : ` (${ch.negated ? 100 - p : p}% each time)`}`;
+      return `${ts.isDoStatement(st) ? "Runs once, then repeats" : "Repeats"} while the user chooses to${p == null ? "" : ` (${ch.negated ? 100 - p : p}% each time)`}`;
     }
     const parts = [];
     const split = (n) => {
@@ -481,6 +483,7 @@ class Reader {
     const found = this.method(className, methodName);
     if (!found) throw new Error(`${className}.${methodName}() is not in pages/`);
     const { m, owner } = found;
+    if (this.chanceCalls(m.body).length) throw new Error(`${className}.${methodName}() makes a chance itself (line ${lineOf(this.chanceCalls(m.body)[0].call)}): the reader draws a choice only in a journey`);
     const env = new Map(owner.consts);
     m.parameters.forEach((p, i) => {
       if (!ts.isIdentifier(p.name)) return;
@@ -570,7 +573,7 @@ function choice(key, branches) {
     ...(branches.some((b) => b.word) ? { leaves: true } : {}),
     b: branches.map((b, i) => ({
       p: b.p,
-      label: `${b.p == null ? "" : `${b.p}% · `}${distinct ? firsts[i] : b.items.length || !b.word ? (b.yes ? "yes" : "no") : b.word}`,
+      label: `${b.p == null ? "" : `${b.p}% · `}${distinct ? firsts[i] : b.items.length || !b.word ? (b.yes ? "yes" : "no") : b.word}${b.word && b.items.length && b.word !== "next pass" ? `, then ${b.word}` : ""}`,
       items: b.items,
     })),
   };

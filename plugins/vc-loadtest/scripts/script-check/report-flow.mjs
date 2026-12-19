@@ -263,6 +263,7 @@ const DATA = JSON.parse(el.textContent);
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => String(s).replace(/^./, c => c.toUpperCase());
 const G = DATA.groups;
+if (!G.length) return;
 const sd = (g, s) => DATA.steps[g.id + '\n' + s] || {reqs: [], pauses: [], notes: [], findings: [], isNew: false};
 const keysOf = items => items.flatMap(i => i.s ? [i.s] : i.loop ? keysOf(i.items) : i.b.flatMap(b => keysOf(b.items)));
 const changed = d => d.isNew || d.reqs.some(r => r.c !== 'same');
