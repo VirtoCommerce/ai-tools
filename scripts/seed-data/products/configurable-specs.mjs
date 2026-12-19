@@ -225,6 +225,62 @@ export const SPECS = [
         options: [{ text: 'Happy Birthday!' }, { text: 'Congratulations!' }] },
       { key: 'ART', name: 'AGENT-TEST Additional printed artwork for the box lid and the ribbon card', type: 'File', isRequired: false, dependsOn: null, options: [] },
     ] },
+  // ---------- long-list family (VCST-7308, shares the unified AGENT-TEST-SEED-Configurables catalog) ----------
+  // vc-frontend PR 2780 renders a Product section with >= 10 options as a TABLE: search (all words, over
+  // the option name AND its visible product-property values), a Filters dialog with one group per
+  // option-product property that takes several values (values OR-ed inside a group, groups AND-ed,
+  // counts follow the search and the OTHER groups) plus a Price group (Included / Extra cost) when
+  // both kinds exist, chips + "Reset filters", columns sortable naturally (localeCompare numeric) with
+  // Included = 0, and the CHOSEN option kept in its normal position even when it does not match.
+  // Every pre-existing spec has <= 4 options per section, so none of that was reachable.
+  // Discrimination (SECOND RULE) — each property splits the 20 rows unevenly (no two values of one
+  // property share a count, so a count bound to the wrong value is visible), one Brand+Rim pair
+  // narrows to a known non-zero count and another yields zero; the search terms hit DIFFERENT row sets
+  // through DIFFERENT fields (name only / brand only / size only); priced options are all distinct; a
+  // "9" vs "10" name pair sorts differently naturally vs lexically; the default (chosen) option matches
+  // neither combo nor the name term, so its pinned row is observable. LONG_LIST_CONTRACT below
+  // states these, `longListFacts()` derives what a case asserts, td:validate:cfg enforces both.
+  // STATED LIMIT: the $0 options tie on a price sort (Included = 0), and option order is not
+  // controllable (KB-A1498A0F) — so the order INSIDE the Included block is undefined; only the first
+  // priced row, the last row and the descending first row are facts.
+  { csvId: 'CFG-035', family: 'longlist', name: 'AGENT-TEST-CFG-Long-Option-List', code: 'AGENT-TEST-CFG-035', basePrice: 400,
+    sections: [
+      { key: 'TYR', name: 'Tyre', type: 'Product', isRequired: true, dependsOn: null,
+        optionProperties: ['Brand', 'Rim', 'Size'],
+        options: [
+          { name: 'Trail Grip 9', price: 0, props: { Brand: 'Maxxis', Rim: '29', Size: '2.4' } },
+          { name: 'Trail Grip 10', price: 42, props: { Brand: 'Maxxis', Rim: '29', Size: '2.6' } },
+          { name: 'Gravel Dash', price: 18, props: { Brand: 'Schwalbe', Rim: '27.5', Size: '2.25' } },
+          { name: 'Gravel Dash Pro', price: 27, props: { Brand: 'Schwalbe', Rim: '29', Size: '2.35' } },
+          { name: 'Gravel King Lite', price: 0, props: { Brand: 'Continental', Rim: '27.5', Size: '2.4' } },
+          { name: 'Mud Claw', price: 31, props: { Brand: 'Maxxis', Rim: '26', Size: '2.4' } },
+          { name: 'Mud Claw Plus', price: 46, props: { Brand: 'Maxxis', Rim: '27.5', Size: '2.6' } },
+          { name: 'Rock Hopper', price: 24, props: { Brand: 'Continental', Rim: '29', Size: '2.35' } },
+          { name: 'Rock Hopper SG', price: 37, props: { Brand: 'Continental', Rim: '29', Size: '2.4' } },
+          { name: 'Sand Rider', price: 55, props: { Brand: 'Vittoria', Rim: '27.5', Size: '2.6' } },
+          { name: 'Sand Rider XC', price: 49, props: { Brand: 'Vittoria', Rim: '29', Size: '2.35' } },
+          { name: 'Desert Fox', price: 21, default: true, props: { Brand: 'Vittoria', Rim: '27.5', Size: '2.4' } },
+          { name: 'Root Biter', price: 0, props: { Brand: 'Schwalbe', Rim: '26', Size: '2.35' } },
+          { name: 'Root Biter EXO', price: 33, props: { Brand: 'Schwalbe', Rim: '27.5', Size: '2.4' } },
+          { name: 'Fast Line', price: 15, props: { Brand: 'Maxxis', Rim: '29', Size: '2.25' } },
+          { name: 'Fast Line TR', price: 28, props: { Brand: 'Maxxis', Rim: '27.5', Size: '2.35' } },
+          { name: 'Ridge Runner', price: 0, props: { Brand: 'Maxxis', Rim: '26', Size: '2.35' } },
+          { name: 'Cloud Tread', price: 40, props: { Brand: 'Schwalbe', Rim: '29', Size: '2.4' } },
+          { name: 'Storm Edge', price: 12, props: { Brand: 'Continental', Rim: '26', Size: '2.25' } },
+          { name: 'Scorpion Line', price: 64, props: { Brand: 'Pirelli', Rim: '29', Size: '2.6' } },
+        ] },
+      // A short optional Product section (<= 3 options) — the same page also renders TILES.
+      { key: 'VLV', name: 'Valve', type: 'Product', isRequired: false, dependsOn: null,
+        options: [{ name: 'Presta Valve', price: 6 }, { name: 'Schrader Valve', price: 4 }] },
+    ],
+    // What the cases drive (inputs) — every COUNT/ROW they assert is derived by longListFacts().
+    longList: {
+      section: 'TYR',
+      search: { byName: 'Gravel', byBrand: 'Vittoria', bySize: '2.25' },
+      narrowCombo: { Brand: ['Maxxis'], Rim: ['29'] },
+      zeroCombo: { Brand: ['Pirelli'], Rim: ['26'] },
+      naturalPair: ['Trail Grip 9', 'Trail Grip 10'],
+    } },
   // ---------- stand-in family (2026-10-13, OPT-IN: `--group standin`) ----------
   // AGENT-TEST stand-ins for the env-native CFG_* fixtures suite 050i consumes (CFG_HOODIE,
   // CFG_REQUIRED_FILE_HOODIE, CFG_OFFROAD_BIKE, CFG_WEDDING_CAKE_CONDITIONS,
@@ -341,4 +397,159 @@ export function checklistContractProblems(spec, c = CHECKLIST_CONTRACT) {
   const names = secs.map((s) => s.name);
   if (new Set(names).size !== names.length) out.push('duplicate section names — rows would be indistinguishable');
   return out;
+}
+
+// ── CFG-035 long option list (VCST-7308) ─────────────────────────────────────
+/** Display name of a long-list option product (the seeder creates it under this name). */
+export const longListOptionName = (opt) => `AGENT-TEST-${opt.name}`;
+
+/** Non-vacuity thresholds for CFG-035 — the guard fails when the data stops discriminating. */
+export const LONG_LIST_CONTRACT = { csvId: 'CFG-035', tableThreshold: 10, minOptions: 20, minPropertyValues: 3, minIncluded: 2, minPriced: 2, maxTileOptions: 3 };
+
+const PRICE_GROUP = 'Price';
+const naturalCompare = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+const asNumber = (v) => { const n = typeof v === 'string' && v.trim() === '' ? NaN : Number(v); return Number.isFinite(n) ? n : undefined; };
+/** Storefront value order (vc-frontend configurationOptions.ts compareValues): numbers numerically, text naturally. */
+const compareValues = (a, b) => { const x = asNumber(a), y = asNumber(b); return x !== undefined && y !== undefined ? x - y : naturalCompare(a, b); };
+const isIncluded = (o) => !(Number(o.price) > 0);
+const priceValue = (o) => (isIncluded(o) ? 'included' : 'extra');
+const groupValue = (o, group) => (group === PRICE_GROUP ? priceValue(o) : o.props?.[group]);
+/** All words, over the option name and its property values (configurationOptions.ts matchesSearch). */
+const matchesSearch = (o, term) => {
+  const hay = [longListOptionName(o), ...Object.values(o.props || {})].join(' ').toLowerCase();
+  return String(term || '').toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+};
+/** Values OR-ed inside a group, groups AND-ed (configurationOptions.ts matchesFilters). */
+const matchesFilters = (o, filters) => Object.entries(filters || {}).every(([g, vals]) => !vals.length || vals.includes(groupValue(o, g)));
+
+/**
+ * The facts a CFG-035 case asserts, DERIVED from the spec with the storefront's own rules (PURE) —
+ * aliases.json CFG_LONG_LIST carries them as literals and td:validate:cfg fails if they drift from this.
+ */
+export function longListFacts(spec) {
+  const ll = spec.longList;
+  const sec = spec.sections.find((s) => s.key === ll.section);
+  const opts = sec.options;
+  const names = (rows) => rows.map(longListOptionName);
+  const chosen = opts.find((o) => o.default);
+  const filterCounts = {};
+  const filterValueOrder = {};
+  for (const g of [...sec.optionProperties, PRICE_GROUP]) {
+    const counts = {};
+    for (const o of opts) { const v = groupValue(o, g); counts[v] = (counts[v] || 0) + 1; }
+    filterCounts[g] = counts;
+    filterValueOrder[g] = g === PRICE_GROUP ? ['included', 'extra'] : Object.keys(counts).sort(compareValues);
+  }
+  const combo = (filters) => {
+    const rows = opts.filter((o) => matchesFilters(o, filters));
+    const chosenMatches = !!chosen && rows.includes(chosen);
+    return { filters, count: rows.length, rows: names(rows).sort(naturalCompare), chosenMatches, visibleRows: rows.length + (chosen && !chosenMatches ? 1 : 0) };
+  };
+  const search = {};
+  for (const [k, term] of Object.entries(ll.search)) {
+    const rows = opts.filter((o) => matchesSearch(o, term));
+    search[k] = { term, count: rows.length, rows: names(rows).sort(naturalCompare), chosenMatches: !!chosen && rows.includes(chosen) };
+  }
+  const priced = opts.filter((o) => !isIncluded(o)).sort((a, b) => a.price - b.price);
+  const byName = names(opts).sort(naturalCompare);
+  return {
+    sectionName: sec.name,
+    sectionRequired: sec.isRequired,
+    optionCount: opts.length,
+    propertyNames: [...sec.optionProperties],
+    chosen: chosen ? longListOptionName(chosen) : null,
+    chosenPrice: chosen ? Number(chosen.price) : null,
+    filterCounts,
+    filterValueOrder,
+    narrowCombo: combo(ll.narrowCombo),
+    zeroCombo: combo(ll.zeroCombo),
+    search,
+    priceSort: {
+      includedCount: opts.length - priced.length,
+      ascFirstPriced: longListOptionName(priced[0]), ascFirstPricedPrice: priced[0].price,
+      ascLast: longListOptionName(priced.at(-1)), descFirst: longListOptionName(priced.at(-1)), maxPrice: priced.at(-1).price,
+    },
+    nameSort: { ascFirst: byName[0], descFirst: byName.at(-1), descSecond: byName.at(-2) },
+    tileSection: spec.sections.filter((s) => s.key !== ll.section && s.type === 'Product').map((s) => ({ name: s.name, options: s.options.length }))[0] || null,
+  };
+}
+
+/** Pure: contract violations for CFG-035 (empty = the data can tell a right table from a wrong one). */
+export function longListContractProblems(spec, c = LONG_LIST_CONTRACT) {
+  if (!spec?.longList) return [`${c.csvId}: spec or its longList block missing`];
+  const out = [];
+  const ll = spec.longList;
+  const sec = spec.sections.find((s) => s.key === ll.section);
+  if (!sec || sec.type !== 'Product' || !sec.isRequired) return [`section ${ll.section}: must be a REQUIRED Product section`];
+  const opts = sec.options || [];
+  if (opts.length < Math.max(c.minOptions, c.tableThreshold)) out.push(`${sec.name}: ${opts.length} options, needs >= ${Math.max(c.minOptions, c.tableThreshold)} (table threshold ${c.tableThreshold})`);
+  const nm = opts.map((o) => o.name);
+  if (new Set(nm).size !== nm.length) out.push(`${sec.name}: duplicate option names`);
+  for (const p of sec.optionProperties || []) {
+    const missing = opts.filter((o) => !String(o.props?.[p] ?? '').trim()).map((o) => o.name);
+    if (missing.length) out.push(`${p}: no value on ${missing.join(', ')}`);
+    const counts = {};
+    for (const o of opts) counts[o.props?.[p]] = (counts[o.props?.[p]] || 0) + 1;
+    const vals = Object.values(counts);
+    if (vals.length < c.minPropertyValues) out.push(`${p}: ${vals.length} distinct values, needs >= ${c.minPropertyValues}`);
+    if (new Set(vals).size !== vals.length) out.push(`${p}: two values share a count (${JSON.stringify(counts)}) — a count bound to the wrong value would pass`);
+    if (opts.some((o) => nm.some((n) => n.toLowerCase().includes(String(o.props?.[p]).toLowerCase())))) out.push(`${p}: a value also appears inside an option name — search by ${p} is not field-specific`);
+  }
+  const included = opts.filter(isIncluded), priced = opts.filter((o) => !isIncluded(o));
+  if (included.length < c.minIncluded) out.push(`only ${included.length} $0 (Included) option(s), needs >= ${c.minIncluded}`);
+  if (priced.length < c.minPriced) out.push(`only ${priced.length} priced option(s), needs >= ${c.minPriced}`);
+  const pp = priced.map((o) => Number(o.price));
+  if (new Set(pp).size !== pp.length) out.push('priced options share a price — the price sort order is ambiguous');
+  const defaults = opts.filter((o) => o.default);
+  if (defaults.length !== 1) out.push(`${defaults.length} default options — exactly one chosen option is needed to observe the pin`);
+  const [a, b] = ll.naturalPair || [];
+  if (!nm.includes(a) || !nm.includes(b)) out.push(`naturalPair ${a} / ${b} not both options`);
+  else if (Math.sign(naturalCompare(a, b)) === Math.sign(a < b ? -1 : a > b ? 1 : 0)) out.push(`naturalPair ${a} / ${b} sorts the same naturally and lexically`);
+  const f = longListFacts(spec);
+  if (!(f.narrowCombo.count > 0)) out.push('narrowCombo yields 0 rows');
+  for (const [g, vals] of Object.entries(ll.narrowCombo)) for (const v of vals) if (!(f.narrowCombo.count < f.filterCounts[g]?.[v])) out.push(`narrowCombo does not narrow below ${g}=${v} alone`);
+  if (f.zeroCombo.count !== 0) out.push(`zeroCombo yields ${f.zeroCombo.count} rows, needs 0`);
+  for (const [g, vals] of Object.entries(ll.zeroCombo)) for (const v of vals) if (!(f.filterCounts[g]?.[v] > 0)) out.push(`zeroCombo value ${g}=${v} matches nothing on its own — the zero is not a combination effect`);
+  if (f.narrowCombo.chosenMatches || f.zeroCombo.chosenMatches) out.push('the chosen option matches a combo — its pinned row is not observable there');
+  const field = (term, where) => opts.filter((o) => matchesSearch(o, term)).every((o) => where(o, term.toLowerCase()));
+  const inName = (o, t) => o.name.toLowerCase().includes(t);
+  const { byName, byBrand, bySize } = ll.search;
+  if (!field(byName, (o, t) => inName(o, t))) out.push(`search "${byName}" does not match by name only`);
+  if (!field(byBrand, (o, t) => !inName(o, t) && String(o.props.Brand).toLowerCase().includes(t))) out.push(`search "${byBrand}" does not match by brand only`);
+  if (!field(bySize, (o, t) => !inName(o, t) && String(o.props.Size).toLowerCase().includes(t))) out.push(`search "${bySize}" does not match by size only`);
+  const sets = Object.values(f.search).map((s) => s.rows.join('|'));
+  if (Object.values(f.search).some((s) => s.count < 2)) out.push('a search term matches fewer than 2 rows');
+  if (new Set(sets).size !== sets.length) out.push('two search terms hit the same row set — the field is not decidable');
+  if (f.search.byName.chosenMatches) out.push('the name search matches the chosen option — its pin is not observable');
+  const tiles = spec.sections.filter((s) => s.key !== ll.section && s.type === 'Product');
+  if (tiles.some((s) => s.options.length > c.maxTileOptions)) out.push(`a short section has > ${c.maxTileOptions} options — it would not render as tiles`);
+  return out;
+}
+
+/**
+ * The CFG_LONG_LIST alias facts — longListFacts() flattened so every leaf resolves through a dotted
+ * @td() path (filter values such as "27.5" cannot be object KEYS: the resolver splits on "."), lists
+ * joined with " | " in the order the storefront shows them. PURE. td:validate:cfg deep-compares the
+ * alias's `facts` against this, so the literals in aliases.json can never drift from the spec.
+ */
+export function longListAliasFacts(spec) {
+  const f = longListFacts(spec);
+  const join = (a) => a.join(' | ');
+  const filters = (o) => Object.entries(o).map(([g, v]) => `${g}=${v.join('/')}`).join(' + ');
+  const combo = (c) => ({ filters: filters(c.filters), count: c.count, rows: join(c.rows), chosenMatches: c.chosenMatches, visibleRows: c.visibleRows });
+  return {
+    sectionName: f.sectionName,
+    optionCount: f.optionCount,
+    propertyNames: join(f.propertyNames),
+    chosen: f.chosen,
+    chosenPrice: f.chosenPrice,
+    filterDialog: Object.fromEntries(Object.entries(f.filterValueOrder).map(([g, vals]) => [g, join(vals.map((v) => `${v} (${f.filterCounts[g][v]})`))])),
+    narrowCombo: combo(f.narrowCombo),
+    zeroCombo: combo(f.zeroCombo),
+    search: Object.fromEntries(Object.entries(f.search).map(([k, s]) => [k, { term: s.term, count: s.count, rows: join(s.rows), chosenMatches: s.chosenMatches }])),
+    priceSort: { ...f.priceSort },
+    nameSort: { ...f.nameSort },
+    tileSectionName: f.tileSection?.name ?? null,
+    tileSectionOptions: f.tileSection?.options ?? null,
+  };
 }
