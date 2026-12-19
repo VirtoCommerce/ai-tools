@@ -228,5 +228,6 @@ Then hand it over, in this order, in one message:
    changes in one line each, and the outcome — ready for the run at `<passedSha>`, or blocked and why.
 3. **The merge request, as a question in chat**: ask the operator to look at the page and the PR and to merge the PR
    when they agree (blocked: to merge only after the blocker is fixed, or to close it). Never merge it, never ask
-   for permission to merge it yourself: the owner merges. When they answer that it is merged, the sprint's script is
-   ready for `/loadtest-run`.
+   for permission to merge it yourself: the owner merges. The merge does not hold the run back: `/loadtest-run` runs
+   the sprint branch at `passedSha`. Run by `/loadtest`, this step asks nothing and waits for nothing — the chain goes
+   on to the run at once and puts the page, the PR and this merge request in its own summary.

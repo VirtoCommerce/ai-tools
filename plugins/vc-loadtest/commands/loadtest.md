@@ -39,5 +39,7 @@ Before each step print one line: `Launching /loadtest-<step>`. Run each step exa
 
 ## Summary
 
-One line per step (✓ / ✗ / …), the report page, the PR link, the run's id, k6 exit code and run folder. The verdict and the
+One line per step (✓ / ✗ / …), the report page (its path, to open in a browser), the PR link with the request to the
+operator to merge it when they agree (`/loadtest-script` §6 — the plugin never merges), the run's id, k6 exit code and
+run folder. The verdict and the
 report come with the next stage of the plugin.
