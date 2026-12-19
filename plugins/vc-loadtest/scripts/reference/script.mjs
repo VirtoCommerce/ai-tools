@@ -373,6 +373,10 @@ export async function cases() {
         alias: fallsBack("const c = ctx.m.chance; p.product.open(1); if (ctx.rng.next() * 100 < c.bounce) return; p.cart.add(1);"),
         elem: fallsBack("p.product.open(1); if (ctx.rng.next() * 100 < ctx.m.chance['bounce']) return; p.cart.add(1);"),
         shared: probe("p.product.open(1); p.cart.add(1);", "", { "journeys/util.ts": "export const wants = (c: any) => c.rng.chance(c.m.chance.bounce);" }).derived }));
+    out.push(row("s79", "a chance that only sets a flag, or a chance loop that opens no step, falls back instead of vanishing",
+      { flag: false, loop: false },
+      { flag: fallsBack("let open = false; if (ctx.rng.chance(ctx.m.chance.bounce)) open = true; if (open) { p.product.open(1); p.cart.add(1); }"),
+        loop: fallsBack("let n = 0; while (ctx.rng.chance(ctx.m.chance.more)) n++; p.product.open(1); p.cart.add(1);") }));
     out.push(row("s74", "a leaving chance keeps the rest on its other branch; a chance into a page falls back; a chance loop is not a count",
       { bounce: [{ p: 30, label: "30% · skips to sign-out", items: [] }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }], handed: false, loop: "Repeats while the user chooses to (70% each time)" },
       { bounce: bounce.items[3] && bounce.items[3].b, handed: handed.derived, loop: loop.items[2] && loop.items[2].loop }));

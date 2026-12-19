@@ -272,7 +272,9 @@ class Reader {
       const head = ts.isForStatement(st) ? [st.initializer, st.condition, st.incrementor] : [st.expression];
       for (const h of head.filter(Boolean)) if (this.pageCallIn(h, ctx)) throw new Error(`a page call in a loop's header (line ${lineOf(h)}): the reader does not draw it`);
       if (ts.isForStatement(st)) this.noChoiceIn([st.initializer, st.incrementor].filter(Boolean), ctx);
-      return { items: [{ loop: this.loopLabel(st), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx, "loop") }] };
+      const label = this.loopLabel(st);
+      const onChance = this.chanceCalls(ts.isForStatement(st) ? st.condition || st : st.expression).length > 0;
+      return { items: [{ loop: label, ...(onChance ? { key: true } : {}), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx, "loop") }] };
     }
     if (ts.isContinueStatement(st) || ts.isBreakStatement(st) || ts.isEmptyStatement(st)) return none;
     if (ts.isExpressionStatement(st) || ts.isVariableStatement(st) || ts.isReturnStatement(st)) return { items: this.calls(st, ctx) };
@@ -663,15 +665,23 @@ function choice(key, branches) {
   };
 }
 
-/** Drop empty loops and choices whose branches reach no step (a choice of nothing draws nothing). */
+/**
+ * Drop empty loops and choices whose branches reach no step (a choice of nothing draws nothing) — but never one that
+ * holds a chance: a chance whose branches open no step decides something later (a flag, a mode, a counter) that the
+ * reader cannot draw, so the group falls back instead of losing the choice.
+ */
 function tidy(items) {
   const out = [];
   for (const i of items) {
     if (i.s) out.push(i);
-    else if (i.loop) { const inner = tidy(i.items); if (inner.length) out.push({ loop: i.loop, items: inner }); }
-    else {
+    else if (i.loop) {
+      const inner = tidy(i.items);
+      if (inner.length) out.push({ loop: i.loop, items: inner });
+      else if (i.key) throw new Error(`a loop on a chance that opens no step («${i.loop}»): it decides something the reader cannot draw`);
+    } else {
       const b = i.b.map((x) => ({ ...x, items: tidy(x.items) }));
       if (b.some((x) => x.items.length) || i.leaves) out.push({ ...i, b });
+      else if (i.key) throw new Error(`a chance whose branches open no step («${i.q}»): it decides something later the reader cannot draw`);
     }
   }
   return out;
