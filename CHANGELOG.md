@@ -8,6 +8,31 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## `/loadtest-script` continues where it stopped — `vc-loadtest` `0.5.7` — 2026-12-19
+
+Found by the from-scratch client test (F-49): run again in a new session after a plugin update, `/loadtest-script 99-02`
+walked the storefront again (two more real orders) and started its smoke attempts from 1 of 3, although the sprint
+was at its smoke. Every `begin` opened a new check. D-085.
+
+### Changed
+
+- `script-check.mjs begin` continues the sprint's open check (`"status": "resumed"`, its `phase` and `next`): the walks
+  still missing (`walksMissing`), this check's smoke attempts (`attempts`, a `running` one waited for, never launched
+  again), or «nothing left» with the PR. A new check — fresh walks, three new smoke attempts — only with `begin --new`,
+  or when the branch moved since the check, was cut anew, or the check's HARs are gone (`newCheckBecause`).
+  The decision is `scripts/script-check/resume.mjs` `openCheck`.
+- `commands/loadtest-script.md` §0 and the README say what the agent does with a resumed check.
+
+### Added
+
+- Reference cases for `openCheck`: every phase, `--new`, a moved or re-cut branch, lost HARs, a running attempt.
+
+## A renamed or removed operation does not fail the smoke — `vc-loadtest` `0.5.6` — 2026-12-18
+
+Found by the from-scratch client test: after a sprint branch renamed an operation, the smoke demanded the old name be
+called. `fix.mjs` `opsOfFiles` no longer counts a deleted document; `judgeSmoke` requires only operations the script
+still sends (`requestMap`, variants as `<op>_<variant>`).
+
 ## The shared account pool — `vc-loadtest` `0.5.5` — 2026-12-18
 
 The harness (VirtoCommerce/vc-loadtests, "harness: one shared account pool, striped across all groups") moves the

@@ -168,6 +168,11 @@ On the sprint branch `loadtest/sprint-<NN-NN>` (made from the harness's default 
 Script: `scripts/script-check.mjs` — `begin`, `walk-plan`, `mark`, `save-har`, `triage`, `schema`, `fix`, `dry-run`,
 `smoke`, `report`, `pr`.
 
+Running `/loadtest-script <NN-NN>` again — in a new session, after a plugin update — continues the sprint's open check
+where it stopped: no new walks, the same smoke attempts (at most 3 per check). A new check (fresh walks, three new
+attempts) is opened when asked (`begin --new`), or when the branch moved since the check, was cut anew, or the check's
+HARs are gone (D-085).
+
 ## `/loadtest-run [sprint|smoke]` — the CI run
 
 Dispatches the run workflow through the pinned bridge tool `loadtest-dispatch` (repository, workflow and default
