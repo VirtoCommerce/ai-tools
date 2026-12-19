@@ -176,11 +176,50 @@ function optionValues(words, short, long) {
         return m[1] === "" ? words.slice(i + 1, i + 2) : [m[1]];
     });
 }
+// The options of a verb that knows which of its letters take a value: such a letter ends its word and takes the rest
+// of it, or the next word when nothing is left; one in `attached` takes only the rest. A long option in `long` takes
+// the next word unless joined by `=`. With `upTo`, the first operand ends the options, as in a command that runs
+// another one. Returns each option as [name, value] and the operands.
+function getopt(words, { takes = "", attached = "", long = [], upTo = false }) {
+    const options = [];
+    const operands = [];
+    for (let i = 0; i < words.length; i += 1) {
+        const w = words[i];
+        if (upTo && !w.startsWith("-")) {
+            operands.push(...words.slice(i));
+            break;
+        }
+        if (w === "-") {
+            // Standard input as an operand, but before a command (`env -`) an option.
+            if (!upTo) {
+                operands.push(w);
+            }
+        } else if (!w.startsWith("-")) {
+            operands.push(w);
+        } else if (w.startsWith("--")) {
+            const [name, ...joined] = w.split("=");
+            options.push([name, joined.length > 0 ? joined.join("=") : long.includes(name) ? words[(i += 1)] ?? "" : ""]);
+        } else {
+            for (let j = 1; j < w.length; j += 1) {
+                if (takes.includes(w[j]) || attached.includes(w[j])) {
+                    const value = w.slice(j + 1);
+                    options.push([w[j], value !== "" || attached.includes(w[j]) ? value : words[(i += 1)] ?? ""]);
+                    break;
+                }
+                options.push([w[j], ""]);
+            }
+        }
+    }
+
+    return { options, operands };
+}
+const valuesOf = (options, names) => options.filter(([name]) => names.includes(name)).map(([, value]) => value);
 // A copy writes its destination or, when that is a folder, an entry of the source's name in it.
 const into = (destinations, sources) => destinations.flatMap((d) => [d, ...sources.map((s) => `${d}/${path.basename(s.replace(/\\/g, "/"))}`)]);
 
 const all = (words) => ({ writes: positional(words) });
 const remove = (words) => ({ removes: positional(words) });
+const last = (args) => (args.length > 1 ? { destinations: args.slice(-1), sources: args.slice(0, -1) } : { destinations: [], sources: args });
 const ends = (words) => {
     const args = positional(words);
     const target = optionValues(words, "t", "--target-directory");
@@ -188,7 +227,7 @@ const ends = (words) => {
         return { destinations: target, sources: args.filter((w) => !target.includes(w)) };
     }
 
-    return args.length > 1 ? { destinations: args.slice(-1), sources: args.slice(0, -1) } : { destinations: [], sources: args };
+    return last(args);
 };
 const copying = (find) => (words) => {
     const { destinations, sources } = find(words);
@@ -197,30 +236,36 @@ const copying = (find) => (words) => {
 };
 const moving = (find) => (words) => ({ ...copying(find)(words), removes: find(words).sources });
 const copy = copying(ends);
-// The script is text, not a file: the value of each -e or, with none and no -f, the first argument. The empty
-// word is the backup suffix of the BSD form, `sed -i '' …`.
-const inPlace = (words) => {
-    if (!words.some((w) => /^-[a-zA-Z]*i/.test(w) || /^--in-place/.test(w))) {
+// An `i` after a letter that takes a value is part of that value: `perl -Mstrict` edits nothing. The script is text,
+// not a file: given by `scripts`, or else the first operand. The empty word is the backup suffix of the BSD form,
+// `sed -i '' …`.
+const inPlace = ({ scripts, ...spec }) => (words) => {
+    const { options, operands } = getopt(words, spec);
+    if (valuesOf(options, ["i", "--in-place"]).length === 0) {
         return {};
     }
-    const scripts = optionValues(words, "e", "--expression");
-    const files = positional(words).filter((w) => w !== "" && !scripts.includes(w));
+    const files = operands.filter((w) => w !== "");
 
-    return { writes: scripts.length > 0 || optionValues(words, "f", "--file").length > 0 ? files : files.slice(1) };
+    return { writes: valuesOf(options, scripts).length > 0 ? files : files.slice(1) };
 };
 
 const BASH_VERBS = {
-    cp: copy, install: copy, ln: copy, rsync: copy,
+    cp: copy, install: copy, ln: copy,
+    // No target folder option: rsync's -t keeps times.
+    rsync: copying((words) => last(positional(words))),
     mv: moving(ends),
     rm: remove, rmdir: remove, unlink: remove,
     touch: all, mkdir: all, truncate: all, tee: all, chmod: all, chown: all,
-    sed: inPlace, perl: inPlace,
+    sed: inPlace({ takes: "efl", attached: "i", long: ["--expression", "--file", "--line-length"], scripts: ["e", "f", "--expression", "--file"] }),
+    perl: inPlace({ takes: "eEI", attached: "iCdDFmMVx", scripts: ["e", "E"] }),
     dd: (words) => ({ writes: words.filter((w) => w.startsWith("of=")).map((w) => w.slice(3)) }),
     // Without a file or folder argument these two write into the current folder.
     patch: (words) => ({ writes: [".", ...positional(words)] }),
     tar: (words) => {
-        const extracts = words.includes("--extract") || /^-?[a-zA-Z]*x/.test(words[0] ?? "");
-        const folder = optionValues(words, "C", "--directory");
+        const { options } = getopt(words, { takes: "bCfFgHIKLNTVX", long: ["--directory"] });
+        // The old form bundles its letters without a dash: `tar xzf x.tgz`.
+        const extracts = valuesOf(options, ["x", "--extract", "--get"]).length > 0 || /^[a-zA-Z]*x[a-zA-Z]*$/.test(words[0] ?? "");
+        const folder = valuesOf(options, ["C", "--directory"]);
 
         return { writes: extracts ? (folder.length > 0 ? folder : ["."]) : [] };
     },
@@ -287,9 +332,20 @@ const POWERSHELL_VERBS = {
     "expand-archive": psCopy,
 };
 
-// Words that stand before the verb they run.
-const PREFIXES = new Set(["sudo", "env", "command", "builtin", "exec", "nohup", "time", "nice", "xargs", "timeout",
-    "do", "then", "else", "elif", "if", "while", "until", "!", "{", "export", "local", "readonly", "declare"]);
+// Words that stand before the verb they run: their options as getopt reads them, the operands before the verb, and
+// the options that name the folder the verb runs in.
+const PREFIXES = {
+    sudo: { takes: "CDghpRrTtUu", chdir: ["D", "--chdir"], long: ["--chdir", "--chroot", "--close-from", "--command-timeout",
+        "--group", "--host", "--other-user", "--prompt", "--role", "--type", "--user"] },
+    env: { takes: "CSu", chdir: ["C", "--chdir"], long: ["--chdir", "--split-string", "--unset"] },
+    nice: { takes: "n", long: ["--adjustment"] },
+    timeout: { takes: "ks", long: ["--kill-after", "--signal"], operands: 1 },
+    xargs: { takes: "adEILnPs", attached: "eil", long: ["--arg-file", "--delimiter", "--max-args", "--max-chars", "--max-procs"] },
+    exec: { takes: "a" },
+    time: { takes: "fo", long: ["--format", "--output"] },
+    ...Object.fromEntries(["command", "builtin", "nohup", "do", "then", "else", "elif", "if", "while", "until", "!", "{",
+        "export", "local", "readonly", "declare"].map((word) => [word, {}])),
+};
 const CHANGE_FOLDER = new Set(["cd", "chdir", "pushd", "set-location", "sl", "push-location"]);
 const RETURN_FOLDER = new Set(["popd", "pop-location"]);
 const SHELLS = { bash: false, sh: false, zsh: false, dash: false, pwsh: true, powershell: true };
@@ -307,26 +363,38 @@ function shellTargets(command, { powershell, cwd, home }) {
     const outer = [];
     const put = (p, removes) => targets.push({ path: resolvePath(p, folder), removes });
 
+    // A folder named by a prefix (`env -C`) holds for that one command.
     const run = (words) => {
-        while (words.length > 0) {
-            const assigned = powershell ? null : /^(\w+)=(.*)$/s.exec(words[0]);
-            if (assigned !== null) {
-                variables.set(assigned[1], assigned[2]);
-                words = words.slice(1);
-            } else if (PREFIXES.has(words[0])) {
-                const timed = words[0] === "timeout";
-                words = words.slice(1);
-                while (words[0]?.startsWith("-")) {
+        const outside = folder;
+        let moved = false;
+        try {
+            while (words.length > 0) {
+                const assigned = powershell ? null : /^(\w+)=(.*)$/s.exec(words[0]);
+                if (assigned !== null) {
+                    variables.set(assigned[1], assigned[2]);
                     words = words.slice(1);
+                } else if (Object.hasOwn(PREFIXES, words[0])) {
+                    const spec = PREFIXES[words[0]];
+                    const { options, operands } = getopt(words.slice(1), { ...spec, upTo: true });
+                    for (const there of valuesOf(options, spec.chdir ?? [])) {
+                        folder = resolvePath(there, folder);
+                        moved = true;
+                    }
+                    words = operands.slice(spec.operands ?? 0);
+                } else {
+                    break;
                 }
-                words = timed ? words.slice(1) : words;
-            } else {
-                break;
+            }
+            if (words.length > 0) {
+                dispatch(words);
+            }
+        } finally {
+            if (moved) {
+                folder = outside;
             }
         }
-        if (words.length === 0) {
-            return;
-        }
+    };
+    const dispatch = (words) => {
         const verb = words[0].split(/[/\\]/).pop().toLowerCase().replace(/\.exe$/, "");
         const rest = words.slice(1);
         if (CHANGE_FOLDER.has(verb)) {
@@ -340,16 +408,33 @@ function shellTargets(command, { powershell, cwd, home }) {
                 targets.push(...shellTargets(script, { powershell: SHELLS[verb], cwd: folder, home }));
             }
         } else if (verb === "find" && !powershell) {
-            const options = rest.findIndex((w) => w.startsWith("-"));
-            const found = rest.slice(0, Math.max(options, 0)).map((w) => `${w}/{}`);
-            if (rest.includes("-delete")) {
-                found.forEach((p) => put(p, false));
+            // `find [-H|-L|-P] [-D what] [-Olevel] [starting point…] [expression]`, from `.` when none is given. What
+            // an action does to `{}` it may do to anything under the starting point, so it counts as removing that
+            // whole folder, which takes in a protected folder below it.
+            let first = 0;
+            while (/^-([HLP]|O\d*|D)$/.test(rest[first] ?? "")) {
+                first += rest[first] === "-D" ? 2 : 1;
             }
-            const at = rest.findIndex((w) => /^-(exec|ok)(dir)?$/.test(w));
-            if (at >= 0) {
-                const end = rest.findIndex((w, i) => i > at && (w === ";" || w === "+"));
-                const each = rest.slice(at + 1, end < 0 ? undefined : end);
-                found.forEach((p) => run(each.map((w) => w.replaceAll("{}", p))));
+            let end = first;
+            while (end < rest.length && !/^[-(!,]/.test(rest[end])) {
+                end += 1;
+            }
+            const expression = rest.slice(end);
+            for (const root of end > first ? rest.slice(first, end) : ["."]) {
+                if (expression.includes("-delete")) {
+                    put(root, true);
+                }
+                const found = resolvePath(`${root}/{}`, folder);
+                expression.forEach((w, at) => {
+                    if (/^-(exec|ok)(dir)?$/.test(w)) {
+                        const stop = expression.findIndex((x, i) => i > at && (x === ";" || x === "+"));
+                        const from = targets.length;
+                        run(expression.slice(at + 1, stop < 0 ? undefined : stop).map((x) => x.replaceAll("{}", `${root}/{}`)));
+                        for (const t of targets.slice(from).filter((x) => x.path.startsWith(found))) {
+                            Object.assign(t, { path: resolvePath(root, folder), removes: true });
+                        }
+                    }
+                });
             }
         } else {
             const table = powershell && Object.hasOwn(POWERSHELL_VERBS, verb) ? POWERSHELL_VERBS : BASH_VERBS;

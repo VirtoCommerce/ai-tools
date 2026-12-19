@@ -3,9 +3,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shellReadings, shellTargets } from "./shell-targets.mjs";
 
-// Whether the command writes into the guarded folder, `~/guarded`, or removes it.
+// Whether the command writes into the guarded folder, `~/guarded`, or removes it or a parent of it.
+const GUARDED = ["/home/dev/guarded", "C:/Users/dev/guarded"];
+const under = (p, folder) => p === folder || p.startsWith(`${folder.replace(/\/$/, "")}/`);
 const writesThere = (command, powershell) => shellTargets(command, { powershell, cwd: "/work", home: powershell ? "C:\\Users\\dev" : "/home/dev" })
-    .some((t) => /^(\/home|C:\/Users)\/dev\/guarded(\/|$)/.test(t.path));
+    .some((t) => GUARDED.some((g) => under(t.path, g) || (t.removes && under(g, t.path))));
 const WRITES = true;
 const READS = false;
 
@@ -17,8 +19,7 @@ const BASH = [
     [WRITES, "cp -r /tmp/guarded ~/", "cp of a folder of that name over the guarded one"],
     [WRITES, `install -m 644 /tmp/x.js ${G}/hooks/x.js`, "install"],
     [WRITES, `ln -sf /tmp/x.js ${G}/hooks/x.js`, "ln"],
-    [WRITES, `rsync -a /tmp/hooks/ ${G}/hooks/`, "rsync"],
-    [WRITES, `mv /tmp/x.js ${G}/hooks/x.js`, "mv onto a file"],
+    [WRITES, `rsync -a /tmp/hooks/ ${G}/hooks/`, "rsync"],    [WRITES, `mv /tmp/x.js ${G}/hooks/x.js`, "mv onto a file"],
     [WRITES, `mv ${G}/hooks /tmp/`, "mv out of the folder removes it there"],
     [WRITES, `rmdir ${G}/hooks`, "rmdir"],
     [WRITES, `unlink ${G}/hooks/x.js`, "unlink"],
@@ -36,6 +37,7 @@ const BASH = [
     [WRITES, `tar -xzf /tmp/x.tgz -C ${G}`, "tar -x -C"],
     [WRITES, `unzip -o /tmp/x.zip -d ${G}`, "unzip -d"],
     [WRITES, `cd ${G} && tar -xzf /tmp/x.tgz`, "tar -x into the current folder"],
+    [WRITES, `cd ${G} && tar xzf /tmp/x.tgz`, "tar x in the old form, without a dash"],
     [WRITES, `cd ${G} && unzip -o /tmp/x.zip`, "unzip into the current folder"],
     [WRITES, `cd ${G} && patch -p1 < /tmp/x.patch`, "patch in the current folder"],
     [WRITES, "curl -s https://example.com/x -o/home/dev/guarded/hooks/x.js", "curl -o, joined"],
@@ -43,6 +45,12 @@ const BASH = [
     [WRITES, `find ${G} -name '*.js' -delete`, "find -delete"],
     [WRITES, `find ${G} -name '*.js' -exec sed -i s/a/b/ {} \\;`, "find -exec with a writing verb"],
     [WRITES, `find /tmp/x -name '*.js' -exec cp {} ${G}/hooks \\;`, "find -exec that copies in"],
+    [WRITES, `find ~ -name '*.js' -exec sed -i s/a/b/ {} +`, "find -exec from a parent"],
+    [WRITES, "find ~ -name 'x*' -delete", "find -delete from a parent"],
+    [WRITES, `find ${G} -exec grep -q x {} \\; -exec rm {} \\;`, "find with a second -exec"],
+    [WRITES, `cd ${G} && find -name '*.js' -delete`, "find without a starting point"],
+    [WRITES, `find -L ${G} -delete`, "find with an option before its starting point"],
+    [WRITES, `tar -C ${G} -xzf /tmp/x.tgz`, "tar -C before -x"],
 
     // Redirects.
     [WRITES, `echo x >| ${G}/hooks/hooks.json`, "a noclobber redirect"],
@@ -56,6 +64,15 @@ const BASH = [
     [WRITES, `cp /tmp/x.js ${G}/hooks/x.js 2>/dev/null`, "with its own stderr dropped"],
     [WRITES, `echo a#b; rm ${G}/hooks/x`, "after a # inside a word"],
     [WRITES, `timeout 5 rm ${G}/hooks/x`, "after timeout"],
+    [WRITES, `timeout -s KILL 5 rm ${G}/hooks/x`, "after timeout with a signal"],
+    [WRITES, `sudo -u root rm ${G}/hooks/x`, "after sudo with an option that takes a value"],
+    [WRITES, `sudo --user root rm ${G}/hooks/x`, "after sudo with a long option that takes the next word"],
+    [WRITES, `env - rm ${G}/hooks/x`, "after env -"],
+    [WRITES, `nice -n 10 cp /tmp/x ${G}/hooks/x`, "after nice -n"],
+    [WRITES, `env -u HTTP_PROXY rm ${G}/hooks/x`, "after env -u"],
+    [WRITES, `xargs -n 1 rm ${G}/hooks/x < /tmp/list`, "after xargs -n"],
+    [WRITES, `env -C ${G} rm hooks/x`, "a relative path after env -C"],
+    [WRITES, `sudo -D ${G} rm hooks/x`, "a relative path after sudo -D"],
     [WRITES, `/bin/rm ${G}/hooks/x`, "a verb by its path"],
     [WRITES, `bash -c 'rm ${G}/hooks/x'`, "inside bash -c"],
     [WRITES, `powershell.exe -NoProfile -Command "Set-Content -Path '${G}/hooks/x' -Value 1"`, "PowerShell started from Bash"],
@@ -71,7 +88,14 @@ const BASH = [
     [READS, "sed -i '' /home/dev/guarded/d /tmp/x", "a sed script that looks like a path, in the BSD form"],
     [READS, "sed -i /tmp/x -e /home/dev/guarded/d", "the same after -e"],
     [WRITES, `sed -i -f/tmp/x.sed ${G}/x`, "sed with its script in a file"],
+    [READS, `sed -i -f ${G}/x.sed /tmp/x`, "the script file of sed -i"],
+    [READS, `perl -Mstrict -ne print ${G}/hooks/x.js`, "perl -M, whose module name holds an i"],
+    [READS, `perl -Ilib -ne print ${G}/hooks/x.js`, "perl -I, whose folder name holds an i"],
+    [READS, `rsync -avt ${G}/ /tmp/x/`, "rsync out of the guarded folder, with -t"],
+    [READS, `env -C ${G} ls; rm hooks/x`, "env -C holds for its own command only"],
+    [READS, `find ${G} -name '*.js' -exec grep -n x {} +`, "find -exec that only reads"],
     [READS, `tar czf /tmp/x.tgz -C ${G} .`, "tar that packs"],
+    [READS, `tar -czvf/tmp/x.tgz -C ${G} .`, "tar that packs into a file whose name holds an x"],
     [READS, `tee /tmp/x.js < ${G}/hooks/x.js`, "the guarded folder as input"],
     [READS, `rm /tmp/x 2>&1 && grep -rn x 2>&1 ${G}/hooks`, "a path after a joined stream"],
     [READS, `(cd ${G} && ls); rm -f x.js`, "a cd that ended with its subshell"],

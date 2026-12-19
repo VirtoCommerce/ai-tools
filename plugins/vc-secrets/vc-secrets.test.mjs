@@ -1916,7 +1916,7 @@ test("hooks: the shared file names no client, and keeps the substituted placehol
     // selector in it. A flag here would be right for whichever client was named and silently wrong
     // for the other.
     assert.doesNotMatch(handler.command, /--client/);
-    assert.equal(h.hooks.PreToolUse[0].matcher, "Edit|Write|NotebookEdit|Bash|PowerShell");
+    assert.equal(h.hooks.PreToolUse[0].matcher, "Edit|Write|NotebookEdit|Bash|PowerShell|Monitor");
     // Only `description` and `hooks` are permitted at the top level by the stricter of the two
     // parsers. A stray key here makes the file unparseable for one client while the other is fine.
     assert.deepEqual(Object.keys(h).sort(), ["hooks"]);
@@ -2172,6 +2172,19 @@ test("guard: a plugins folder moved by CLAUDE_CODE_PLUGIN_CACHE_DIR is closed li
     withHookCopy(installed, (base, refusedBy) => {
         const file_path = path.join(base, "moved", "marketplaces", "ai-tools", "plugins", "vc-secrets", "x.mjs");
         assert.equal(refusedBy(path.join(base, installed), { tool_name: "Write", tool_input: { file_path } }), true);
+    });
+});
+
+test("guard: removing a folder that holds the package in the clone the next version comes from is refused", () => {
+    const installed = path.join("home", "plugins", "cache", "ai-tools", "vc-secrets", "0.5.0");
+    withHookCopy(installed, (base, refusedBy) => {
+        const shell = (command) => refusedBy(path.join(base, installed), { tool_name: "Bash", cwd: path.join(base, "home"), tool_input: { command } });
+        assert.equal(shell("rm -rf plugins/marketplaces/ai-tools/plugins"), true, "Claude Code's clone, a folder between it and the package");
+        assert.equal(shell("rm -rf .tmp/marketplaces"), true, "a parent of Codex's clone");
+        assert.equal(shell("rm -rf plugins/marketplaces/github.com/virtocommerce"), true, "Cursor's clone, by its owner");
+        assert.equal(shell("rm -rf plugins/marketplaces/other"), false, "another marketplace");
+        assert.equal(shell("rm -rf plugins/marketplaces/ai-tools/plugins/other"), false, "another plugin of the same clone");
+        assert.equal(shell("touch plugins/marketplaces/ai-tools/plugins"), false, "a folder above the package, with a verb that leaves its content alone");
     });
 });
 

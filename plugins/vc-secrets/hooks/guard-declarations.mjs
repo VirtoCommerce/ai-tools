@@ -105,7 +105,17 @@ const OWN_FOLDERS = [fileURLToPath(import.meta.url), process.argv[1]]
     .map((file) => normalisedPath(path.resolve(path.dirname(file), "..")));
 // CLAUDE_CODE_PLUGIN_CACHE_DIR moves the whole plugins folder, and then no path in it has a `plugins` segment for
 // the patterns above. The folder this hook runs from says where it is.
-const MOVED_PLUGINS = OWN_FOLDERS.flatMap((folder) => /^(.+)\/cache\/[^/]+\/vc-secrets\/[^/]+$/i.exec(folder)?.[1] ?? []);
+const CACHED = OWN_FOLDERS.map((folder) => /^(.+)\/cache\/([^/]+)\/vc-secrets\/[^/]+$/i.exec(folder)).filter((m) => m !== null);
+const MOVED_PLUGINS = CACHED.map(([, plugins]) => plugins);
+// And the package in the clone the next version is copied from, beside that cache: removing a folder that holds it
+// takes the package away at the next update. Claude Code keeps the clone in `marketplaces/<marketplace>` of its plugins
+// folder, Codex in `.tmp/marketplaces/<marketplace>` beside it, Cursor in
+// `marketplaces/github.com/<owner>/<marketplace>/<commit>`; `*` is any one name. A write inside it is RUNNING_COPY_RE's.
+const CLONES = CACHED.flatMap(([, plugins, marketplace]) => [
+    `${plugins}/marketplaces/${marketplace}/plugins/vc-secrets`,
+    `${path.posix.dirname(plugins)}/.tmp/marketplaces/${marketplace}/plugins/vc-secrets`,
+    `${plugins}/marketplaces/github.com/*/${marketplace}/*/plugins/vc-secrets`,
+]);
 
 // `/c/Users` is how Git Bash spells `C:/Users`; case is ignored, as Windows and macOS do.
 const segmentsOf = (p) => p.replace(/^\/([a-z])(?=\/|$)/i, "$1:").toLowerCase().split("/").filter((s) => s !== "");
@@ -118,14 +128,14 @@ const names = (pattern, name) => pattern === name || (/[*?]|\{.*,.*\}/.test(patt
     .replace(/[{}]/g, "\\$&")}$`).test(name));
 
 // `removes`: the path disappears, and everything under it, so a parent of the folder counts too.
-function inOwnFolder(filePath, removes) {
+function inRunningFolder(filePath, removes) {
     const target = segmentsOf(filePath);
 
-    return OWN_FOLDERS.map(segmentsOf).some((own) => (removes || target.length >= own.length)
-        && own.slice(0, target.length).every((name, i) => names(target[i], name)));
+    return [...OWN_FOLDERS, ...CLONES].map(segmentsOf).some((folder) => (removes || target.length >= folder.length)
+        && folder.slice(0, target.length).every((name, i) => name === "*" || names(target[i], name)));
 }
 
-// Cursor registers this hook with failClosed// Cursor registers this hook with failClosed (hooks-cursor.json), and there a hook that exits 0 with nothing
+// Cursor registers this hook with failClosed (hooks-cursor.json), and there a hook that exits 0 with nothing
 // on stdout counts as failed, so the call is refused. Cursor hands this hook every tool call, so an empty
 // allow refused all of them -- measured with cursor-agent 2026.11.19: Shell and Read were rejected with
 // "Hook ... returned no output", while a probe hook answering {} or {"permission":"allow"} let them through.
@@ -234,7 +244,7 @@ function check(filePath, removes) {
         block(
             "BLOCK: the vc-secrets shim is on the path of every server launch -- reinstall it with the vc-secrets install skill instead of editing it.\n");
     }
-    if (RUNNING_COPY_RE.test(filePath) || CATALOG_RE.test(filePath) || inOwnFolder(filePath, removes)) {
+    if (RUNNING_COPY_RE.test(filePath) || CATALOG_RE.test(filePath) || inRunningFolder(filePath, removes)) {
         block(
             "BLOCK: this belongs to the vc-secrets package that runs on this machine and handles tokens -- a change here is live on the next launch and no PR sees it. "
             + "Change it in a checkout of the repository, through a PR; the plugin update brings it here. To only read it in a shell command, keep it out of the command's destinations. "
