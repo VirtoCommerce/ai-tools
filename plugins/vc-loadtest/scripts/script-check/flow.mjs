@@ -194,19 +194,22 @@ class Reader {
     const pages = this.pageMap(pagesM.m);
     const pauses = {};
     this.drawn = new Set();
+    this.walkedFiles = new Set();
     const ctx = { pages, pauses, consts: this.classes.get(cls).consts, body: null, cls };
     ctx.body = this.list(bodyM.m.body.statements, ctx, "body");
     const items = this.list(runM.m.body.statements, ctx, "top");
     if (!ctx.bodyUsed) throw new Error(`the reader did not find where ${cls}'s run() calls body()`);
-    // Every mention of `chance` in the journey's files must sit inside a chance the drawing shows: one in a helper, a
-    // catch, an alias or an element access would otherwise vanish from the page.
-    const files = new Set();
+    // Every mention of `chance` in the code this group runs must sit inside a chance the drawing shows: one in a helper,
+    // a catch, an alias, an element access, a page or a sibling journey's export would otherwise vanish from the page.
+    // Scanned: every journeys/ file, the journey's base classes' files and the files of the pages it walked — whole
+    // files, minus the classes of the OTHER groups' journeys (their chances are theirs).
+    const files = new Set([...this.sources.keys()].filter((f) => /^journeys\//.test(f)));
     for (let c = this.classes.get(cls), guard = 0; c && guard < 10; c = this.classes.get(c.base), guard++) files.add(c.file);
-    // …and in any journeys/ file that is no group's journey (a shared helper the journey may import).
-    const groupFiles = new Set([...this.journeyOf.values()].map((n) => this.classes.get(n) && this.classes.get(n).file).filter(Boolean));
-    for (const f of this.sources.keys()) if (/^journeys\//.test(f) && !groupFiles.has(f)) files.add(f);
+    for (const f of this.walkedFiles) files.add(f);
+    const others = [...this.journeyOf.values()].filter((n) => n !== cls).map((n) => this.classes.get(n)).filter(Boolean).map((c) => c.decl);
+    const inside = (n, d) => d.pos <= n.pos && n.end <= d.end && d.getSourceFile() === n.getSourceFile();
     for (const f of files) {
-      const stray = this.chanceWords(this.sources.get(f)).find((n) => ![...this.drawn].some((d) => d.pos <= n.pos && n.end <= d.end));
+      const stray = this.chanceWords(this.sources.get(f)).find((n) => !others.some((d) => inside(n, d)) && ![...this.drawn].some((d) => inside(n, d)));
       if (stray) throw new Error(`a chance the drawing does not show (${f}, line ${lineOf(stray)})`);
     }
     return { items: tidy(items), pauses: Object.fromEntries(Object.entries(pauses).map(([k, v]) => [k, [...v]])) };
@@ -276,7 +279,7 @@ class Reader {
       const onChance = this.chanceCalls(ts.isForStatement(st) ? st.condition || st : st.expression).length > 0;
       return { items: [{ loop: label, ...(onChance ? { key: true } : {}), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx, "loop") }] };
     }
-    if (ts.isContinueStatement(st) || ts.isBreakStatement(st) || ts.isEmptyStatement(st)) return none;
+    if (ts.isContinueStatement(st) || ts.isBreakStatement(st) || ts.isThrowStatement(st) || ts.isEmptyStatement(st)) return none;
     if (ts.isExpressionStatement(st) || ts.isVariableStatement(st) || ts.isReturnStatement(st)) return { items: this.calls(st, ctx) };
     if (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st) || ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st)) return none;
     throw new Error(`a ${ts.SyntaxKind[st.kind]} in a journey the reader does not follow (line ${lineOf(st)})`);
@@ -383,13 +386,19 @@ class Reader {
     return hit;
   }
 
-  /** Every node that names `chance`: an identifier, a property or binding name, or a 'chance' string key. */
+  /**
+   * Every node that names `chance` (an identifier, a property or binding name, a 'chance' string key) or a key of
+   * methodology.chance as a string ('openProductPage' handed to a helper that rolls it). Types are skipped: they do
+   * not run.
+   */
   chanceWords(node) {
     const ts = this.ts;
+    const keys = new Set(Object.keys((this.model && this.model.methodology && this.model.methodology.chance) || {}));
     const out = [];
     const visit = (n) => {
+      if (ts.isTypeNode(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n) || ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) return;
       if ((ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) && n.text === "chance") out.push(n);
-      else if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text === "chance") out.push(n);
+      else if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && (n.text === "chance" || keys.has(n.text))) out.push(n);
       ts.forEachChild(n, visit);
     };
     if (node) visit(node);
@@ -568,6 +577,7 @@ class Reader {
     const found = this.method(className, methodName);
     if (!found) throw new Error(`${className}.${methodName}() is not in pages/`);
     const { m, owner } = found;
+    this.walkedFiles.add(owner.file);
     const word = this.chanceWords(m.body)[0];
     if (word) throw new Error(`${className}.${methodName}() makes a chance itself (line ${lineOf(word)}): the reader draws a choice only in a journey`);
     const env = new Map(owner.consts);
