@@ -7,6 +7,8 @@
 
 /** The phases a check goes through, in order of the cycle; the last four end it. */
 export const PHASES = Object.freeze(["walking", "triaged", "fixed", "smoking", "passed", "blocked-product", "blocked-smoke", "blocked-secret"]);
+/** The phases whose later verbs still read the check's HARs. */
+const READS_HARS = Object.freeze(["triaged", "fixed", "smoking", "blocked-secret"]);
 
 /**
  * @param {object} input
@@ -27,8 +29,9 @@ export function openCheck({ prev = {}, sprint, branch, fresh = false, harDir = f
   if (branch.created) return { resume: false, reason: `${branch.branch} was cut anew — the open check ${prev.checkId} was of a branch that is gone` };
   if (prev.sha !== branch.sha) return { resume: false, reason: `${branch.branch} is at ${short(branch.sha)}, the open check ${prev.checkId} recorded ${short(prev.sha)} — it moved since` };
   if (!PHASES.includes(prev.phase)) return { resume: false, reason: `the open check is in an unknown phase ${JSON.stringify(prev.phase)}` };
-  // Every step after the walks reads the check's HARs (triage, dry-run): without them only the walks can go on.
-  if (!harDir && prev.phase !== "walking") return { resume: false, reason: `the open check's HARs (test-results/${prev.checkId}/har) are gone` };
+  // The steps between the walks and the smoke's verdict read the check's HARs (triage, fix's compare.json, dry-run):
+  // without them only the walks can go on. An ended check (passed, blocked) needs only the journal for report and pr.
+  if (!harDir && READS_HARS.includes(prev.phase)) return { resume: false, reason: `the open check's HARs (test-results/${prev.checkId}/har) are gone` };
 
   const out = { resume: true, phase: prev.phase };
   const attempts = (prev.attempts || []).filter((a) => a.status !== "discarded" && a.status !== "blocked-secret");

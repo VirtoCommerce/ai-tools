@@ -19,7 +19,7 @@ was at its smoke. Every `begin` opened a new check. D-085.
 - `script-check.mjs begin` continues the sprint's open check (`"status": "resumed"`, its `phase` and `next`): the walks
   still missing (`walksMissing`), this check's smoke attempts (`attempts`, a `running` one waited for, never launched
   again), or «nothing left» with the PR. A new check — fresh walks, three new smoke attempts — only with `begin --new`,
-  or when the branch moved since the check, was cut anew, or the check's HARs are gone (`newCheckBecause`).
+  or when the branch moved since the check, was cut anew, or the check's HARs are gone while a step still reads them (`newCheckBecause`).
   The decision is `scripts/script-check/resume.mjs` `openCheck`. A resumed walk gets its HAR folder back, and the
   step marks of a walk cut off before its HAR was saved are removed (`staleRemoved`), so the walk done again is not read
   against the old walk's steps.

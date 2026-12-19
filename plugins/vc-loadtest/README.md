@@ -171,7 +171,7 @@ Script: `scripts/script-check.mjs` — `begin`, `walk-plan`, `mark`, `save-har`,
 Running `/loadtest-script <NN-NN>` again — in a new session, after a plugin update — continues the sprint's open check
 where it stopped: no new walks, the same smoke attempts (at most 3 per check). A new check (fresh walks, three new
 attempts) is opened when asked (`begin --new`), or when the branch moved since the check, was cut anew, or the check's
-HARs are gone (D-085).
+HARs are gone while a step still reads them (triage to smoke; an ended check needs none — D-085).
 
 ## `/loadtest-run [sprint|smoke]` — the CI run
 

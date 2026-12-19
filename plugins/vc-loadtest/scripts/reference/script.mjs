@@ -314,6 +314,9 @@ export async function cases() {
         why(openCheck({ prev: { ...base, sprint: "99-01", branch: "loadtest/sprint-99-01", phase: "smoking" }, sprint: "99-02", branch: at("a1") })), why(openCheck({ prev: {}, sprint: "99-02", branch: at("a1") }))]));
     const cut = go({ phase: "walking" }, { saved: ["Group1.walk1.har", "Group1.walk1.steps.json", "Group1.walk2.steps.json", "Group1.walk2.console.json", "Group3.walk1.steps.json"] });
     out.push(row("s67", "a walk cut off before its HAR: its marks and console errors are removed, a saved walk's are kept", ["Group1.walk2.steps.json", "Group1.walk2.console.json", "Group3.walk1.steps.json"], cut.staleRemoved));
+    const gone = (phase, prev = {}) => go({ phase, ...prev }, { harDir: false });
+    out.push(row("s68", "an ended check without its HARs still resumes (report and pr read no HAR); one still to smoke does not", [true, true, true, false, false],
+      [gone("passed", { pr: { number: 236 } }).resume, gone("blocked-product").resume, gone("blocked-smoke").resume, gone("smoking").resume, gone("blocked-secret").resume]));
     out.push(row("s66", "a check still walking resumes without its HAR folder (nothing was saved yet)", { resume: true, missing: 4 }, ((r) => ({ resume: r.resume, missing: r.walksMissing.length }))(go({ phase: "walking" }, { harDir: false }))));
   }
   return out;
