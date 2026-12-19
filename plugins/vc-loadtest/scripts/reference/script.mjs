@@ -339,7 +339,7 @@ export async function cases() {
     // and a page that opens one step or another fall back; a loop on a chance is never «Repeats 70 times».
     const probe = (body, pages = "", extra = {}) => {
       const m = { methodology: { chance: { bounce: 30, more: 70 } }, groups: { G: { steps: ["home", "sign-in", "product page", "add to cart", "sign-out"] } } };
-      const f = { ...Object.fromEntries(Object.entries(files).filter(([k]) => !/^journeys\//.test(k))), "journeys/index.ts": "export const j = { G: new GJ() };", "journeys/GJ.ts": `export class GJ extends Journey<any> { pages(ctx: any) { return { home: new HomePage(ctx), signIn: new SignIn(ctx), product: new ProductPage(ctx), cart: new CartPage(ctx), two: new TwoPage(ctx), chancy: new ChancyPage(ctx), two2: new TwoPage2(ctx) }; } body(p: any, ctx: any) { ${body} } helper(p: any) { p.cart.add(1); } }`, "pages/Two.ts": `export class TwoPage { pick(a: boolean) { if (a) this.step('product page', () => 1); else this.step('add to cart', () => 1); } } export class TwoPage2 { private wants = () => this.ctx.rng.chance(this.ctx.m.chance.bounce); go() { if (this.wants()) this.step('home', () => 1); } } export class ChancyPage { add(x: unknown) { if (this.ctx.rng.chance(this.ctx.m.chance.bounce)) this.step('add to cart', () => x); } }${pages}`, ...extra };
+      const f = { ...Object.fromEntries(Object.entries(files).filter(([k]) => !/^journeys\//.test(k))), "journeys/index.ts": "export const j = { G: new GJ() };", "journeys/GJ.ts": `export class GJ extends Journey<any> { pages(ctx: any) { return { home: new HomePage(ctx), signIn: new SignIn(ctx), product: new ProductPage(ctx), cart: new CartPage(ctx), two: new TwoPage(ctx), chancy: new ChancyPage(ctx), two2: new TwoPage2(ctx) }; } body(p: any, ctx: any) { ${body} } helper(p: any) { p.cart.add(1); } }`, "pages/Two.ts": `export class TwoPage { pick(a: boolean) { if (a) this.step('product page', () => 1); else this.step('add to cart', () => 1); } }${pages}`, ...extra };
       return deriveFlows({ files: f, model: m }).groups.G;
     };
     const bounce = probe("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) return; p.cart.add(1);");
@@ -357,7 +357,7 @@ export async function cases() {
       { inTry: false, bothLeave: false, inPage: false, breakLabel: "30% · yes, then leaves the loop" },
       { inTry: fallsBack("for (let i = 0; i < 3; i++) { try { if (!ctx.rng.chance(ctx.m.chance.bounce)) continue; p.product.open(1); } catch {} p.cart.add(1); }"),
         bothLeave: fallsBack("for (let i = 0; i < 3; i++) { if (ctx.rng.chance(ctx.m.chance.bounce)) { p.product.open(1); continue; } else { p.cart.add(1); break; } }"),
-        inPage: fallsBack("p.product.open(1); p.chancy.add(1);"),
+        inPage: probe("p.product.open(1); p.chancy.add(1);", " export class ChancyPage { add(x: unknown) { if (this.ctx.rng.chance(this.ctx.m.chance.bounce)) this.step('add to cart', () => x); } }").derived,
         breakLabel: probe("for (let i = 0; i < 3; i++) { p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) { p.cart.add(1); break; } }").items[2]?.items[1]?.b[0]?.label || null }));
     out.push(row("s77", "a journey helper, a page call in a loop header, an exit inside a try and a chance read by hand fall back; a guard inside a chance branch does not",
       { helper: false, header: false, tryExit: false, rawRead: false, guardInBranch: true },
@@ -379,9 +379,14 @@ export async function cases() {
         loop: fallsBack("let n = 0; while (ctx.rng.chance(ctx.m.chance.more)) n++; p.product.open(1); p.cart.add(1);") }));
     out.push(row("s80", "a chance the drawing does not show in a page's own code or a key handed to a helper falls back; a type naming chance does not",
       { page: false, keyArg: false, typeOnly: true },
-      { page: fallsBack("p.product.open(1); p.cart.add(1);".replace("p.cart.add(1);", "p.cart.add(1); p.two2.go();")),
+      { page: probe("p.product.open(1); p.cart.add(1); p.two2.go();", " export class TwoPage2 { private wants = () => this.ctx.rng.chance(this.ctx.m.chance.bounce); go() { if (this.wants()) this.step('home', () => 1); } }").derived,
         keyArg: fallsBack("p.product.open(1); if (!ctx.wants('bounce')) return; p.cart.add(1);"),
         typeOnly: probe("p.product.open(1); p.cart.add(1);", "", { "journeys/types.ts": "export interface M { chance: Record<string, number> }" }).derived }));
+    out.push(row("s81", "a page call in a local function, a chance branch that throws, and a chance in a pages/ helper file fall back",
+      { local: false, thrown: false, pagesFile: false },
+      { local: fallsBack("const browse = () => p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) { browse(); p.cart.add(1); }"),
+        thrown: fallsBack("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) throw new Error('x'); p.cart.add(1);"),
+        pagesFile: probe("p.product.open(1); p.cart.add(1);", "", { "pages/odds.ts": "export const wants = (c: any) => c.rng.chance(c.m.chance.bounce);" }).derived }));
     out.push(row("s74", "a leaving chance keeps the rest on its other branch; a chance into a page falls back; a chance loop is not a count",
       { bounce: [{ p: 30, label: "30% · skips to sign-out", items: [] }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }], handed: false, loop: "Repeats while the user chooses to (70% each time)" },
       { bounce: bounce.items[3] && bounce.items[3].b, handed: handed.derived, loop: loop.items[2] && loop.items[2].loop }));

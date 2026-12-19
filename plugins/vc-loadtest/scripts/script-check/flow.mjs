@@ -203,10 +203,12 @@ class Reader {
     // a catch, an alias, an element access, a page or a sibling journey's export would otherwise vanish from the page.
     // Scanned: every journeys/ file, the journey's base classes' files and the files of the pages it walked — whole
     // files, minus the classes of the OTHER groups' journeys (their chances are theirs).
-    const files = new Set([...this.sources.keys()].filter((f) => /^journeys\//.test(f)));
+    const files = new Set([...this.sources.keys()].filter((f) => /^(journeys|pages)\//.test(f)));
     for (let c = this.classes.get(cls), guard = 0; c && guard < 10; c = this.classes.get(c.base), guard++) files.add(c.file);
     for (const f of this.walkedFiles) files.add(f);
-    const others = [...this.journeyOf.values()].filter((n) => n !== cls).map((n) => this.classes.get(n)).filter(Boolean).map((c) => c.decl);
+    const chain = new Set();
+    for (let c = cls, guard = 0; c && guard < 10; c = this.classes.get(c) && this.classes.get(c).base, guard++) chain.add(c);
+    const others = [...this.journeyOf.values()].filter((n) => !chain.has(n)).map((n) => this.classes.get(n)).filter(Boolean).map((c) => c.decl);
     const inside = (n, d) => d.pos <= n.pos && n.end <= d.end && d.getSourceFile() === n.getSourceFile();
     for (const f of files) {
       const stray = this.chanceWords(this.sources.get(f)).find((n) => !others.some((d) => inside(n, d)) && ![...this.drawn].some((d) => inside(n, d)));
@@ -437,9 +439,11 @@ class Reader {
         // leave exactly this list, or the drawing would send the user into steps the exit skips.
         const leaving = thenExits ? st.thenStatement : st.elseStatement;
         const last = lastOf(leaving, ts);
-        const fits = ts.isReturnStatement(last) || ts.isThrowStatement(last) ? where === "top" || where === "body" : where === "loop";
+        // A throw is never drawn: whether sign-out still runs depends on the skeleton's try/finally.
+        if (ts.isThrowStatement(last)) throw new Error(`a chance branch that throws (line ${lineOf(last)}): the reader does not draw where the user goes`);
+        const fits = ts.isReturnStatement(last) ? where === "top" || where === "body" : where === "loop";
         if (!fits) throw new Error(`a chance whose exit leaves more than its block (line ${lineOf(last)}): the reader cannot draw where the user goes`);
-        const word = where === "body" && (ts.isReturnStatement(last) || ts.isThrowStatement(last)) ? "skips to sign-out" : exitWord(last, ts);
+        const word = where === "body" && ts.isReturnStatement(last) ? "skips to sign-out" : exitWord(last, ts);
         const leaves = block(leaving);
         const other = thenExits ? st.elseStatement : st.thenStatement;
         const goesOn = [...block(other), ...this.list(rest, ctx, where)];
@@ -522,6 +526,8 @@ class Reader {
     const out = [];
     const hasPage = (n) => this.pageCallIn(n, ctx);
     const visit = (n) => {
+      // A page call inside a local function or a callback runs where it is called, as often as it is called.
+      if (ts.isFunctionLike(n) && hasPage(n)) throw new Error(`a page call inside a function or callback (line ${lineOf(n)}): the reader cannot draw when it runs`);
       if (ts.isConditionalExpression(n) && (hasPage(n.whenTrue) || hasPage(n.whenFalse))) throw new Error(`a page call inside a ?: (line ${lineOf(n)}): the reader cannot draw that choice`);
       if (ts.isBinaryExpression(n) && [ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(n.operatorToken.kind) && hasPage(n.right)) {
         throw new Error(`a page call on the right of ${n.operatorToken.getText()} (line ${lineOf(n)}): the reader cannot draw when it runs`);
