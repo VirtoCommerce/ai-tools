@@ -5,9 +5,9 @@
 // guard that refuses reads gets switched off.
 //
 // This is a speed bump, not a boundary. It reads text, so a path assembled at run time, a write from a Node
-// or Python script, names read from a pipe and a substitution inside double quotes go past it.
-// shell-targets.test.mjs pins the known ones. Do not build a security argument on this file, and do not grow
-// it into a shell: add a verb or a spelling when a real command was missed.
+// or Python script, names read from a pipe and a substitution inside double quotes go past it. Do not build a
+// security argument on this file, and do not grow it into a shell: add a verb or a spelling when a real command
+// was missed.
 
 import { posix as path } from "node:path";
 
@@ -29,12 +29,14 @@ function shellReadings(toolName, platform = process.platform) {
     return platform === "win32" ? [false, true] : [false];
 }
 
-// Absolute, in POSIX form, with `//`, `/./` and `..` resolved as text (no file system, so no symlinks).
+// In POSIX form, absolute when `cwd` is, with `//`, `/./` and `..` resolved as text (no file system, so no symlinks).
+// A drive is a root, not a folder name: `..` stops at `C:/` as it stops at `/`.
 function resolvePath(raw, cwd) {
     const p = raw.replace(/\\/g, "/");
-    const absolute = /^(\/|[a-z]:)/i.test(p);
+    const full = /^(\/|[a-z]:)/i.test(p) ? p : `${(cwd || "").replace(/\\/g, "/")}/${p}`;
+    const drive = /^[a-z]:(?=\/)/i.exec(full)?.[0] ?? "";
 
-    return path.normalize(absolute ? p : `${(cwd || "").replace(/\\/g, "/")}/${p}`);
+    return drive + path.normalize(full.slice(drive.length));
 }
 
 // Splits a command text into simple commands: { words, redirects }, where a redirect is the file an output
@@ -350,7 +352,8 @@ const CHANGE_FOLDER = new Set(["cd", "chdir", "pushd", "set-location", "sl", "pu
 const RETURN_FOLDER = new Set(["popd", "pop-location"]);
 const SHELLS = { bash: false, sh: false, zsh: false, dash: false, pwsh: true, powershell: true };
 
-// Every path the command writes: [{ path, removes }], absolute. `home` stands for `~`, $HOME and USERPROFILE.
+// Every path the command writes: [{ path, removes }], absolute when `cwd` is given or the command names an absolute
+// folder. `home` stands for `~`, $HOME and USERPROFILE.
 function shellTargets(command, { powershell, cwd, home }) {
     const targets = [];
     const key = (name) => (powershell ? name.toLowerCase() : name);
@@ -358,7 +361,7 @@ function shellTargets(command, { powershell, cwd, home }) {
     const expand = (w) => w
         .replace(/\$(?:\{(?:env:)?(\w+)\}|(?:env:)?(\w+))/gi, (whole, braced, bare) => variables.get(key(braced ?? bare)) ?? whole)
         .replace(/^~(?=$|[/\\])/, () => home);
-    const start = cwd || "";
+    const start = cwd || ".";
     let folder = start;
     const outer = [];
     const put = (p, removes) => targets.push({ path: resolvePath(p, folder), removes });
@@ -429,7 +432,9 @@ function shellTargets(command, { powershell, cwd, home }) {
                     if (/^-(exec|ok)(dir)?$/.test(w)) {
                         const stop = expression.findIndex((x, i) => i > at && (x === ";" || x === "+"));
                         const from = targets.length;
+                        const outside = folder;
                         run(expression.slice(at + 1, stop < 0 ? undefined : stop).map((x) => x.replaceAll("{}", `${root}/{}`)));
+                        folder = outside;
                         for (const t of targets.slice(from).filter((x) => x.path.startsWith(found))) {
                             Object.assign(t, { path: resolvePath(root, folder), removes: true });
                         }

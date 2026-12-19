@@ -19,7 +19,8 @@ const BASH = [
     [WRITES, "cp -r /tmp/guarded ~/", "cp of a folder of that name over the guarded one"],
     [WRITES, `install -m 644 /tmp/x.js ${G}/hooks/x.js`, "install"],
     [WRITES, `ln -sf /tmp/x.js ${G}/hooks/x.js`, "ln"],
-    [WRITES, `rsync -a /tmp/hooks/ ${G}/hooks/`, "rsync"],    [WRITES, `mv /tmp/x.js ${G}/hooks/x.js`, "mv onto a file"],
+    [WRITES, `rsync -a /tmp/hooks/ ${G}/hooks/`, "rsync"],
+    [WRITES, `mv /tmp/x.js ${G}/hooks/x.js`, "mv onto a file"],
     [WRITES, `mv ${G}/hooks /tmp/`, "mv out of the folder removes it there"],
     [WRITES, `rmdir ${G}/hooks`, "rmdir"],
     [WRITES, `unlink ${G}/hooks/x.js`, "unlink"],
@@ -38,6 +39,7 @@ const BASH = [
     [WRITES, `unzip -o /tmp/x.zip -d ${G}`, "unzip -d"],
     [WRITES, `cd ${G} && tar -xzf /tmp/x.tgz`, "tar -x into the current folder"],
     [WRITES, `cd ${G} && tar xzf /tmp/x.tgz`, "tar x in the old form, without a dash"],
+    [WRITES, `tar --get -f /tmp/x.tar -C ${G}`, "tar --get"],
     [WRITES, `cd ${G} && unzip -o /tmp/x.zip`, "unzip into the current folder"],
     [WRITES, `cd ${G} && patch -p1 < /tmp/x.patch`, "patch in the current folder"],
     [WRITES, "curl -s https://example.com/x -o/home/dev/guarded/hooks/x.js", "curl -o, joined"],
@@ -48,8 +50,10 @@ const BASH = [
     [WRITES, `find ~ -name '*.js' -exec sed -i s/a/b/ {} +`, "find -exec from a parent"],
     [WRITES, "find ~ -name 'x*' -delete", "find -delete from a parent"],
     [WRITES, `find ${G} -exec grep -q x {} \\; -exec rm {} \\;`, "find with a second -exec"],
-    [WRITES, `cd ${G} && find -name '*.js' -delete`, "find without a starting point"],
     [WRITES, `find -L ${G} -delete`, "find with an option before its starting point"],
+    [WRITES, `find -O3 ${G} -delete`, "find with an optimisation level before its starting point"],
+    [WRITES, `find -D tree ${G} -delete`, "find with -D before its starting point"],
+    [WRITES, "cd ~ && find -D tree -name 'x*' -delete", "find from a parent with no starting point, after -D, whose value is not one"],
     [WRITES, `tar -C ${G} -xzf /tmp/x.tgz`, "tar -C before -x"],
 
     // Redirects.
@@ -71,6 +75,8 @@ const BASH = [
     [WRITES, `nice -n 10 cp /tmp/x ${G}/hooks/x`, "after nice -n"],
     [WRITES, `env -u HTTP_PROXY rm ${G}/hooks/x`, "after env -u"],
     [WRITES, `xargs -n 1 rm ${G}/hooks/x < /tmp/list`, "after xargs -n"],
+    [WRITES, `exec -a name rm ${G}/hooks/x`, "after exec -a"],
+    [WRITES, `time -f %e rm ${G}/hooks/x`, "after time -f"],
     [WRITES, `env -C ${G} rm hooks/x`, "a relative path after env -C"],
     [WRITES, `sudo -D ${G} rm hooks/x`, "a relative path after sudo -D"],
     [WRITES, `/bin/rm ${G}/hooks/x`, "a verb by its path"],
@@ -94,6 +100,7 @@ const BASH = [
     [READS, `rsync -avt ${G}/ /tmp/x/`, "rsync out of the guarded folder, with -t"],
     [READS, `env -C ${G} ls; rm hooks/x`, "env -C holds for its own command only"],
     [READS, `find ${G} -name '*.js' -exec grep -n x {} +`, "find -exec that only reads"],
+    [READS, `find /tmp -exec cd ${G} \\; ; rm hooks/x`, "a cd run by find -exec does not move the shell"],
     [READS, `tar czf /tmp/x.tgz -C ${G} .`, "tar that packs"],
     [READS, `tar -czvf/tmp/x.tgz -C ${G} .`, "tar that packs into a file whose name holds an x"],
     [READS, `tee /tmp/x.js < ${G}/hooks/x.js`, "the guarded folder as input"],
@@ -102,13 +109,6 @@ const BASH = [
     [READS, `pushd ${G} && ls && popd && rm -f x.js`, "a pushd that was undone"],
     [WRITES, `ls # don't\nrm ${G}/hooks/x`, "an apostrophe in a comment does not swallow the next line"],
     [WRITES, `cat > /tmp/x <<EOF\nit's\nEOF\nrm ${G}/hooks/x`, "the command after a heredoc"],
-
-    // KNOWN BYPASSES, pinned so that nobody takes this reader for a boundary. A row that starts to fail
-    // is an improvement: move it up.
-    [READS, `node -e 'require("fs").writeFileSync(process.env.HOME + "/guarded/x", "")'`, "bypass: a write from Node"],
-    [READS, "P=$(echo ~)/guarded; rm -rf $P", "bypass: a path assembled at run time"],
-    [READS, `ls ${G}/hooks/* | xargs rm`, "bypass: names read from a pipe"],
-    [READS, `echo "$(rm ${G}/hooks/x)"`, "bypass: a substitution inside double quotes"],
 ];
 
 const PS_G = "$env:USERPROFILE\\guarded";
@@ -167,6 +167,16 @@ test("shellTargets: a path that disappears is told from one that is written", ()
         { path: "/work/to/x", removes: false },
         { path: "/work/from/x", removes: true },
     ]);
+});
+
+test("shellTargets: with no folder given, a relative path stays relative", () => {
+    assert.deepEqual(shellTargets("find . -delete", { powershell: false, home: "/h" }), [{ path: ".", removes: true }]);
+});
+
+test("shellTargets: a climb past a drive stops at its root, as one past / does", () => {
+    for (const [cwd, want] of [["/home/me", "/"], ["C:\\Users\\me", "C:/"]]) {
+        assert.deepEqual(shellTargets("rm -rf ../../..", { powershell: false, cwd, home: cwd }), [{ path: want, removes: true }]);
+    }
 });
 
 test("shellReadings: the tool's name and the platform say which grammar the text is in", () => {

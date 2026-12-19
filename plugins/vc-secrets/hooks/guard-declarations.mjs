@@ -120,8 +120,10 @@ const names = (pattern, name) => pattern === name || (/[*?]|\{.*,.*\}/.test(patt
 // `removes`: the path disappears, and everything under it, so a parent of the folder counts too.
 function inOwnFolder(filePath, removes) {
     const target = segmentsOf(filePath);
+    // A bare `C:` is no root to join a path to, but removing it removes a folder on that drive, perhaps this one.
+    const rooted = isAbsolute(filePath) || /^[A-Za-z]:$/.test(filePath);
 
-    return OWN_FOLDERS.map(segmentsOf).some((own) => (removes || target.length >= own.length)
+    return rooted && OWN_FOLDERS.map(segmentsOf).some((own) => (removes || target.length >= own.length)
         && own.slice(0, target.length).every((name, i) => names(target[i], name)));
 }
 
@@ -260,7 +262,7 @@ for (const raw of targets.paths) {
 }
 // Cursor names the folder a command runs in beside its text, and it need not be the session's.
 const folder = input?.tool_input?.working_directory;
-const bases = roots.length > 0 ? roots : [""];
+const bases = roots.length > 0 ? roots : ["."];
 let folders = bases;
 if (typeof folder === "string" && folder !== "") {
     folders = isAbsolute(normalisedPath(folder)) ? [folder] : bases.map((root) => `${root}/${folder}`);

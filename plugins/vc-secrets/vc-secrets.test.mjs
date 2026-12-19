@@ -2166,6 +2166,14 @@ test("guard: the folder the guard runs from is closed, wherever it is and howeve
     });
 });
 
+test("guard: the drive the guard runs from is a parent of its folder when named bare", { skip: process.platform !== "win32" && "only on win32 does the folder the guard runs from sit on a drive" }, () => {
+    withHookCopy("in-place", (base, refusedBy) => {
+        const pkg = path.join(base, "in-place");
+        const drive = path.parse(fs.realpathSync(pkg)).root.slice(0, 2);
+        assert.equal(refusedBy(pkg, { tool_name: "Bash", cwd: base, tool_input: { command: `rm -rf ${drive}` } }), true, drive);
+    });
+});
+
 test("guard: a plugins folder moved by CLAUDE_CODE_PLUGIN_CACHE_DIR is closed like the default one", () => {
     // Nothing in such a path is called `plugins`, and the clone in it is not the folder the hook runs from.
     const installed = path.join("moved", "cache", "ai-tools", "vc-secrets", "0.5.0");
@@ -2180,6 +2188,9 @@ test("guard: a shell command is read in the grammar and the folder it runs in", 
     const run = (tool_name, cwd, tool_input) => runGuardWith({ tool_name, cwd, tool_input });
     assert.equal(run("PowerShell", "/repo", { command: "Set-Content -Value 1 -Path .claude/vc-secrets.json" }).status, 2, "read as PowerShell");
     assert.equal(run("Bash", undefined, { command: "rm .claude/vc-secrets.json" }).status, 2, "no cwd in the payload");
+    assert.equal(run("Bash", undefined, { command: "rm -rf *" }).status, 0, "no cwd, a glob in the current folder");
+    assert.equal(run("Shell", undefined, { command: "find . -name '*.pyc' -delete", working_directory: "." }).status, 0,
+        "no cwd, a relative working_directory");
     // Cursor runs the command in working_directory, which need not be the session's cwd.
     assert.equal(run("Shell", INSTALLED_COPY, { command: "rm x", working_directory: "/tmp" }).status, 0, "another folder than the session's");
     assert.equal(run("Shell", path.posix.dirname(INSTALLED_COPY), { command: "rm lib/x.mjs", working_directory: path.posix.basename(INSTALLED_COPY) }).status, 2,
