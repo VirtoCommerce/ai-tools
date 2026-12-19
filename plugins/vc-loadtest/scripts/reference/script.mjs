@@ -20,6 +20,9 @@ import { renameInModel } from "../script-check/fix.mjs";
 import { poolLabel, poolOf, walkAccount } from "../lib/pool.mjs";
 import { poolUser } from "../lib/sign-in.mjs";
 import { openCheck } from "../script-check/resume.mjs";
+import { deriveFlows } from "../script-check/flow.mjs";
+import { flowData, stepRequests } from "../script-check/report-flow.mjs";
+import { readdirSync } from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
@@ -318,6 +321,90 @@ export async function cases() {
     out.push(row("s68", "an ended check without its HARs still resumes (report and pr read no HAR); one still to smoke does not", [true, true, true, false, false],
       [gone("passed", { pr: { number: 236 } }).resume, gone("blocked-product").resume, gone("blocked-smoke").resume, gone("smoking").resume, gone("blocked-secret").resume]));
     out.push(row("s66", "a check still walking resumes without its HAR folder (nothing was saved yet)", { resume: true, missing: 4 }, ((r) => ({ resume: r.resume, missing: r.walksMissing.length }))(go({ phase: "walking" }, { harDir: false }))));
+  }
+  // The user-path map: read from the journeys' code, drawn from the model when the code says otherwise, its data escaped.
+  {
+    const FD = join(FX, "flow");
+    const files = {};
+    for (const dir of ["journeys", "pages", "core"]) for (const f of readdirSync(join(FD, dir))) files[`${dir}/${f}`] = readFileSync(join(FD, dir, f), "utf8");
+    const model = JSON.parse(readFileSync(join(FD, "model.json"), "utf8"));
+    const flows = deriveFlows({ files, model });
+    const shop = flows.groups.Shop;
+    out.push(row("s69", "the path is read from the code: the loop's count, a `|| !chance` continue, a nested chance; a guard's exit is not drawn", {
+      derived: true,
+      items: [{ s: "home" }, { s: "sign-in" }, { loop: "Repeats 10 times", items: [{ s: "keyword search" }, { s: "search results page" }, { q: "Opens a product?", key: "openProductPage", leaves: true, b: [{ p: 80, label: "80% · yes", items: [{ s: "product page" }, { q: "Adds it to the cart?", key: "addProductToCart", b: [{ p: 15, label: "15% · yes", items: [{ s: "add to cart" }] }, { p: 85, label: "85% · no", items: [] }] }] }, { p: 20, label: "20% · next pass", items: [] }] }] }, { s: "sign-out" }],
+      pauses: { "sign-in": ["login"], "keyword search": ["searchSubmit"], "product page": ["productPage"] },
+    }, { derived: shop.derived, items: shop.items, pauses: Object.fromEntries(["sign-in", "keyword search", "product page"].map((k) => [k, shop.pauses[k]])) }));
+    // Review of 0.6.0: a chance whose branch only leaves keeps the rest on the other branch; a chance handed to a page
+    // and a page that opens one step or another fall back; a loop on a chance is never «Repeats 70 times».
+    const probe = (body, pages = "", extra = {}) => {
+      const m = { methodology: { chance: { bounce: 30, more: 70 } }, groups: { G: { steps: ["home", "sign-in", "product page", "add to cart", "sign-out"] } } };
+      const f = { ...Object.fromEntries(Object.entries(files).filter(([k]) => !/^journeys\//.test(k))), "journeys/index.ts": "export const j = { G: new GJ() };", "journeys/GJ.ts": `export class GJ extends Journey<any> { pages(ctx: any) { return { home: new HomePage(ctx), signIn: new SignIn(ctx), product: new ProductPage(ctx), cart: new CartPage(ctx), two: new TwoPage(ctx), chancy: new ChancyPage(ctx), two2: new TwoPage2(ctx) }; } body(p: any, ctx: any) { ${body} } helper(p: any) { p.cart.add(1); } }`, "pages/Two.ts": `export class TwoPage { pick(a: boolean) { if (a) this.step('product page', () => 1); else this.step('add to cart', () => 1); } }${pages}`, ...extra };
+      return deriveFlows({ files: f, model: m }).groups.G;
+    };
+    const bounce = probe("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) return; p.cart.add(1);");
+    const handed = probe("p.two.pick(ctx.rng.chance(ctx.m.chance.bounce));");
+    const loop = probe("while (ctx.rng.chance(ctx.m.chance.more)) { p.product.open(1); p.cart.add(1); }");
+    const fallsBack = (body) => probe(body).derived;
+    out.push(row("s75", "the reader falls back on a choice it cannot draw: a chance in a variable, two chances, a negated whole, a chance exit leaving more than its block; an else that leaves is drawn",
+      { variable: false, two: false, negatedAnd: false, returnInLoop: false, elseLeaves: [{ p: 30, label: "30% · yes", items: [{ s: "product page" }, { s: "add to cart" }] }, { p: 70, label: "70% · next pass", items: [] }] },
+      { variable: fallsBack("const go = ctx.rng.chance(ctx.m.chance.bounce); if (go) { p.product.open(1); p.cart.add(1); }"),
+        two: fallsBack("if (ctx.rng.chance(ctx.m.chance.bounce) && ctx.rng.chance(ctx.m.chance.more)) { p.product.open(1); p.cart.add(1); }"),
+        negatedAnd: fallsBack("p.product.open(1); if (!(x && ctx.rng.chance(ctx.m.chance.bounce))) return; p.cart.add(1);"),
+        returnInLoop: fallsBack("for (let i = 0; i < 3; i++) { p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) return; } p.cart.add(1);"),
+        elseLeaves: (probe("for (let i = 0; i < 3; i++) { if (ctx.rng.chance(ctx.m.chance.bounce)) { p.product.open(1); } else { continue; } p.cart.add(1); }").items[2]?.items[0]?.b || null) }));
+    out.push(row("s76", "a chance exit inside a try or a bare block, two leaving branches and a chance in a page fall back; a leaving branch with steps says where it goes",
+      { inTry: false, bothLeave: false, inPage: false, breakLabel: "30% · yes, then leaves the loop" },
+      { inTry: fallsBack("for (let i = 0; i < 3; i++) { try { if (!ctx.rng.chance(ctx.m.chance.bounce)) continue; p.product.open(1); } catch {} p.cart.add(1); }"),
+        bothLeave: fallsBack("for (let i = 0; i < 3; i++) { if (ctx.rng.chance(ctx.m.chance.bounce)) { p.product.open(1); continue; } else { p.cart.add(1); break; } }"),
+        inPage: probe("p.product.open(1); p.chancy.add(1);", " export class ChancyPage { add(x: unknown) { if (this.ctx.rng.chance(this.ctx.m.chance.bounce)) this.step('add to cart', () => x); } }").derived,
+        breakLabel: probe("for (let i = 0; i < 3; i++) { p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) { p.cart.add(1); break; } }").items[2]?.items[1]?.b[0]?.label || null }));
+    out.push(row("s77", "a journey helper, a page call in a loop header, an exit inside a try and a chance read by hand fall back; a guard inside a chance branch does not",
+      { helper: false, header: false, tryExit: false, rawRead: false, guardInBranch: true },
+      { helper: fallsBack("this.helper(p); p.product.open(1); p.cart.add(1);"),
+        header: fallsBack("while (p.product.open(1)) { p.cart.add(1); }"),
+        tryExit: fallsBack("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) { try { return; } finally {} } p.cart.add(1);"),
+        rawRead: fallsBack("p.product.open(1); if (ctx.rng.next() * 100 < ctx.m.chance.bounce) p.cart.add(1);"),
+        guardInBranch: probe("if (ctx.rng.chance(ctx.m.chance.bounce)) { if (!x) { return; } p.product.open(1); } else { p.product.open(2); } p.cart.add(1);").derived }));
+    out.push(row("s78", "a chance the drawing does not show falls back: in a helper function, a class property, an alias, an element access, a shared journeys/ file",
+      { fn: false, prop: false, alias: false, elem: false, shared: false },
+      { fn: fallsBack("p.product.open(1); if (wants(ctx)) return; p.cart.add(1); function wants(c: any) { return c.rng.chance(c.m.chance.bounce); }"),
+        prop: fallsBack("p.product.open(1); const c = ctx.m['chance']; p.cart.add(1);"),
+        alias: fallsBack("const c = ctx.m.chance; p.product.open(1); if (ctx.rng.next() * 100 < c.bounce) return; p.cart.add(1);"),
+        elem: fallsBack("p.product.open(1); if (ctx.rng.next() * 100 < ctx.m.chance['bounce']) return; p.cart.add(1);"),
+        shared: probe("p.product.open(1); p.cart.add(1);", "", { "journeys/util.ts": "export const wants = (c: any) => c.rng.chance(c.m.chance.bounce);" }).derived }));
+    out.push(row("s79", "a chance that only sets a flag, or a chance loop that opens no step, falls back instead of vanishing",
+      { flag: false, loop: false },
+      { flag: fallsBack("let open = false; if (ctx.rng.chance(ctx.m.chance.bounce)) open = true; if (open) { p.product.open(1); p.cart.add(1); }"),
+        loop: fallsBack("let n = 0; while (ctx.rng.chance(ctx.m.chance.more)) n++; p.product.open(1); p.cart.add(1);") }));
+    out.push(row("s80", "a chance the drawing does not show in a page's own code or a key handed to a helper falls back; a type naming chance does not",
+      { page: false, keyArg: false, typeOnly: true },
+      { page: probe("p.product.open(1); p.cart.add(1); p.two2.go();", " export class TwoPage2 { private wants = () => this.ctx.rng.chance(this.ctx.m.chance.bounce); go() { if (this.wants()) this.step('home', () => 1); } }").derived,
+        keyArg: fallsBack("p.product.open(1); if (!ctx.wants('bounce')) return; p.cart.add(1);"),
+        typeOnly: probe("p.product.open(1); p.cart.add(1);", "", { "journeys/types.ts": "export interface M { chance: Record<string, number> }" }).derived }));
+    out.push(row("s81", "a page call in a local function, a chance branch that throws, and a chance in a pages/ helper file fall back",
+      { local: false, thrown: false, pagesFile: false },
+      { local: fallsBack("const browse = () => p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) { browse(); p.cart.add(1); }"),
+        thrown: fallsBack("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) throw new Error('x'); p.cart.add(1);"),
+        pagesFile: probe("p.product.open(1); p.cart.add(1);", "", { "pages/odds.ts": "export const wants = (c: any) => c.rng.chance(c.m.chance.bounce);" }).derived }));
+    out.push(row("s74", "a leaving chance keeps the rest on its other branch; a chance into a page falls back; a chance loop is not a count",
+      { bounce: [{ p: 30, label: "30% · skips to sign-out", items: [] }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }], handed: false, loop: "Repeats while the user chooses to (70% each time)" },
+      { bounce: bounce.items[3] && bounce.items[3].b, handed: handed.derived, loop: loop.items[2] && loop.items[2].loop }));
+    const odd = flows.groups.Odd;
+    out.push(row("s70", "a path that does not match model.json is drawn in model order, with the reason", { derived: false, items: ["home", "sign-in", "product page", "add to cart", "sign-out"], names: true },
+      { derived: odd.derived, items: odd.items.map((i) => i.s), names: /add to cart/.test(odd.note || "") }));
+    out.push(row("s71", "a step's requests: unchanged, a removed one in its old place, a renamed one as old → new, an added one last",
+      [["A", "same"], ["X", "del"], ["B_Old", "old"], ["B_New", "rep"], ["C", "add"]],
+      stepRequests(["A", "X", "B_Old"], ["A", "B_New", "C"], new Map([["B_New", "B_Old"]])).map((r) => [r.n, r.c])));
+    const steps = { Shop: { before: { steps: model.groups.Shop.steps, requestMap: { "product page": ["GetProduct"] } }, after: { steps: model.groups.Shop.steps, requestMap: model.groups.Shop.requestMap } }, Odd: { before: { steps: ["home"], requestMap: {} }, after: { steps: model.groups.Odd.steps, requestMap: {} } } };
+    const data = flowData({ model, flows, steps, documents: { AddOrUpdateCartPayment: "# a comment\nmutation AddOrUpdateCartPayment { x }", AddItem: "mutation AddItem { x }", GetProduct: "query GetProduct { x }" }, entries: [{ bin: "follow", group: "Shop", step: "product page", message: "m1" }, { bin: "finding", step: "product page", message: "f1" }] });
+    const pp = data.steps["Shop\nproduct page"];
+    out.push(row("s72", "the map's data: what a variant's mutation changes, the step's notes and findings, new steps, the pauses in seconds",
+      { writes: { AddOrUpdateCartPayment_UpdateMethodAndAddress: "the cart", AddItem: "the cart" }, notes: ["m1"], findings: ["f1"], pauses: [["productPage", 3, 5]], oddNew: true },
+      { writes: data.writes, notes: pp.notes, findings: pp.findings, pauses: pp.pauses, oddNew: data.steps["Odd\nsign-in"].isNew }));
+    const page = renderReport({ decisions: { sprint: "26-25", branch: "loadtest/sprint-26-25", outcome: "ready-for-run", entries: [], smokes: { attempts: [] } }, diff: "", flow: data });
+    out.push(row("s73", "the page with the map: the data escaped inside its script, nothing loaded from outside, the map drawn in the page", { escaped: true, external: false, map: true },
+      { escaped: !page.includes("<script>x") && page.includes("\\u003cscript>x"), external: /<link|\ssrc=|@import|url\((?!#)/i.test(page), map: page.includes('id="f-data"') && page.includes("f-flow") }));
   }
   return out;
 }

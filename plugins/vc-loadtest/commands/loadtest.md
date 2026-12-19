@@ -27,8 +27,8 @@ Before each step print one line: `Launching /loadtest-<step>`. Run each step exa
 `node "$pluginRoot/scripts/chain.mjs" set <step> <done|blocked|stopped|failed> [--note …]`.
 
 1. **script** — `/loadtest-script <NN-NN>`: two browser walks per group, the comparison with the script's files,
-   the fixes on the sprint branch (within `knowledge/harness-rules.md`), the dry-run, the short smoke, the colour
-   before/after page and the sprint's ONE pull request. `passed` ⇒ `set script done` and go on at
+   the fixes on the sprint branch (within `knowledge/harness-rules.md`), the dry-run, the short smoke, the
+   interactive report page and the sprint's ONE pull request. `passed` ⇒ `set script done` and go on at
    once. `blocked-product` or `blocked-smoke` ⇒ `set script blocked --note "<outcome>"`, show the page and the PR, and
    stop: no run is made. `blocked-secret` ⇒ give the operator its command, wait, then continue the script step.
 2. **run** — `/loadtest-run <profile>` on the sprint branch at the sha the smoke passed (the official run: the only
@@ -39,5 +39,7 @@ Before each step print one line: `Launching /loadtest-<step>`. Run each step exa
 
 ## Summary
 
-One line per step (✓ / ✗ / …), the before/after page, the PR link, the run's id, k6 exit code and run folder. The verdict and the
+One line per step (✓ / ✗ / …), the report page (its path, to open in a browser), the PR link with the request to the
+operator to merge it when they agree (`/loadtest-script` §6 — the plugin never merges), the run's id, k6 exit code and
+run folder. The verdict and the
 report come with the next stage of the plugin.
