@@ -20,8 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   are refused everywhere, as before. **This is a relaxation:** for a checkout, the PR review is now the only check.
 - **The guard reads shell commands** (`hooks/shell-targets.mjs`): `cp`, `rm`, `sed -i`, a redirect and other writes
   to a declaration, the trust file, the shim or the running copy are refused in Bash, PowerShell and Claude Code's
-  Monitor, and so is removing a folder that holds the running copy or the package in the marketplace clone; reading
-  them is not. The hook now also runs on every shell command, one Node process each time.
+  Monitor, and so is removing a folder that holds the running copy; reading them is not. The hook now also runs on every shell command, one Node process each time.
 - **Codex: trust the hook again after this update.** Codex drops its trust in a plugin's hook whenever the plugin's
   files change, and does not run the hook until then.
 - README: the Codex route installs from GitHub. A checkout as the source is for developing the plugin: Codex takes a

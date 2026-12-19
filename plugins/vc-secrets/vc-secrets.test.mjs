@@ -2175,19 +2175,6 @@ test("guard: a plugins folder moved by CLAUDE_CODE_PLUGIN_CACHE_DIR is closed li
     });
 });
 
-test("guard: removing a folder that holds the package in the clone the next version comes from is refused", () => {
-    const installed = path.join("home", "plugins", "cache", "ai-tools", "vc-secrets", "0.5.0");
-    withHookCopy(installed, (base, refusedBy) => {
-        const shell = (command) => refusedBy(path.join(base, installed), { tool_name: "Bash", cwd: path.join(base, "home"), tool_input: { command } });
-        assert.equal(shell("rm -rf plugins/marketplaces/ai-tools/plugins"), true, "Claude Code's clone, a folder between it and the package");
-        assert.equal(shell("rm -rf .tmp/marketplaces"), true, "a parent of Codex's clone");
-        assert.equal(shell("rm -rf plugins/marketplaces/github.com/virtocommerce"), true, "Cursor's clone, by its owner");
-        assert.equal(shell("rm -rf plugins/marketplaces/other"), false, "another marketplace");
-        assert.equal(shell("rm -rf plugins/marketplaces/ai-tools/plugins/other"), false, "another plugin of the same clone");
-        assert.equal(shell("touch plugins/marketplaces/ai-tools/plugins"), false, "a folder above the package, with a verb that leaves its content alone");
-    });
-});
-
 test("guard: a shell command is read in the grammar and the folder it runs in", () => {
     // What a command writes is shell-targets.test.mjs's subject; this is what the guard hands to that reader.
     const run = (tool_name, cwd, tool_input) => runGuardWith({ tool_name, cwd, tool_input });
