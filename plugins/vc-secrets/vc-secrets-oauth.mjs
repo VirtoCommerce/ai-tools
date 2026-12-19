@@ -55,32 +55,35 @@ function buildTokenBody({ kind, clientId, redirectUri, code, verifier, refreshTo
     return body.toString();
 }
 
+// Entra's own error object: JSON whose `error` is a non-empty string (RFC 6749 section 5.2). A gateway's JSON answer
+// can carry an `error` of another shape, an object say, and that is not Entra's judgement and has no code to show.
+// The value is not matched against a list of codes: Entra's documentation names only the common ones.
+function entraError(body) {
+    try {
+        const parsed = JSON.parse(body);
+
+        return typeof parsed?.error === "string" && parsed.error !== "" ? parsed : null;
+    } catch {
+        return null;   // a gateway's HTML page, not Entra's JSON
+    }
+}
+
 // Only ever the shape of the failure, never the body: an error response carries trace ids and
 // can carry a token hint, and this message reaches the operator's terminal.
 function describeTokenError(status, body) {
-    let parsed = null;
-    try {
-        parsed = JSON.parse(body);
-    } catch { /* a gateway's HTML page, not Entra's JSON */ }
-    if (parsed?.error) {
+    const parsed = entraError(body);
+    if (parsed !== null) {
         const aadsts = /AADSTS\d+/.exec(parsed.error_description ?? "")?.[0];
 
-        return aadsts ? `${parsed.error} (${aadsts})` : String(parsed.error);
+        return aadsts ? `${parsed.error} (${aadsts})` : parsed.error;
     }
 
     return `HTTP ${status} with an unrecognised body`;
 }
 
-// Whether the body is Entra's own error object rather than whatever else arrived carrying the
-// status. Derived a second time instead of threading an extra return value out of describeTokenError,
-// whose callers and tests all take a string: this runs once, on an error path, and the duplicated
-// parse buys both readers a shape they can use on their own.
+// Whether the body is Entra's own error object rather than whatever else arrived carrying the status.
 function isEntraJudgement(body) {
-    try {
-        return Boolean(JSON.parse(body)?.error);
-    } catch {
-        return false;
-    }
+    return entraError(body) !== null;
 }
 
 function parseTokenResponse(status, body, now, kind, uptimeAtIssue) {
@@ -99,8 +102,6 @@ function parseTokenResponse(status, body, now, kind, uptimeAtIssue) {
         // own: a captive portal, a corporate proxy or a misrouted request answers 400 with an HTML
         // page, and reading that as a judgement sends the developer to sign in again -- which
         // rotates a live refresh token away over a network that was merely in the way.
-        // describeTokenError already tells the two apart to choose its wording; this decision needs
-        // the same fact and was the only one not asking for it.
         const retryable = status >= 500 || status === 408 || status === 429;
         throw Object.assign(new VcSecretsError(`token endpoint refused the request: ${describeTokenError(status, body)}`),
             { refused: !retryable && isEntraJudgement(body) });

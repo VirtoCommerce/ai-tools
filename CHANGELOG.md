@@ -8,6 +8,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A gateway's JSON error is not read as a refused sign-in — `vc-secrets` `0.4.1` — 2026-12-19
+
+### Fixed
+
+- **A token endpoint answer whose `error` is not a string no longer asks for a new sign-in.** Entra's `error` is a
+  code string, but any non-empty value was read as its refusal, so a gateway answering
+  `{"error":{"code":"Forbidden"}}` got `[object Object] -- run "vc-secrets login <name>"`: advice that cannot help,
+  and the HTTP status lost. The message is now `HTTP 403 with an unrecognised body`, with no sign-in advice. A
+  string `error` is handled as before, a code the launcher has never seen included.
+
 ## The shared account pool — `vc-loadtest` `0.5.5` — 2026-12-18
 
 The harness (VirtoCommerce/vc-loadtests, "harness: one shared account pool, striped across all groups") moves the

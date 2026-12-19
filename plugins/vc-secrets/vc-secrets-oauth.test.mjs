@@ -326,6 +326,20 @@ test("parseTokenResponse: only a judged grant is refused — a throttle or an ou
     assert.equal(tag(401, "Proxy Authentication Required"), false);
 });
 
+test("parseTokenResponse: a JSON `error` that is not a non-empty string is not Entra's judgement and prints no code", () => {
+    // Entra's `error` is a code string. A gateway's JSON can carry an object there (the Azure REST error shape does),
+    // which read as a judgement advised a sign-in that cannot help and printed "[object Object]" as the reason.
+    for (const error of [{ code: "Forbidden", message: "blocked by policy" }, 403, ""]) {
+        const body = JSON.stringify({ error });
+        assert.throws(() => oauth.parseTokenResponse(403, body, 0, "refresh", 5), (e) => {
+            assert.equal(e.refused, false, body);
+            assert.equal(e.message, "token endpoint refused the request: HTTP 403 with an unrecognised body", body);
+
+            return true;
+        });
+    }
+});
+
 socketTest("httpsPostForm: a connection dropped after the headers REJECTS, it does not hang", async () => {
     // The defect this pins was a hang, not a crash: node emits the error on the RESPONSE stream, and an
     // IncomingMessage with no listener swallows it, so the promise stayed pending forever. Measured.
