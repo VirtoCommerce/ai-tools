@@ -7,7 +7,8 @@
 // `think.pause('<key>')`, and the skeleton of core/Journey.ts run() (home → sign-in → body → sign-out). A branch that
 // only leaves the visit (`if (!x) return …`, `continue` with no chance in it) is an error path and is not drawn.
 //
-// It knows the shapes the harness uses, not every program: when the steps it read differ from the group's steps in
+// It knows the shapes the harness uses, not every program: when its code takes a shape the reader does not draw, when
+// a chance in the journey's code is not on the drawing, or when the steps it read differ from the group's steps in
 // model.json, the group falls back to model.json's step list, in order, with a note — never a wrong drawing. Pure: files
 // and the model in, the flows out.
 import { loadTs } from "../lib/sprint-grammar.mjs";
@@ -192,10 +193,22 @@ class Reader {
     if (!pagesM || !bodyM || !runM) throw new Error(`${cls} has no ${!pagesM ? "pages()" : !bodyM ? "body()" : "method that calls this.body()"} the reader can follow`);
     const pages = this.pageMap(pagesM.m);
     const pauses = {};
+    this.drawn = new Set();
     const ctx = { pages, pauses, consts: this.classes.get(cls).consts, body: null, cls };
     ctx.body = this.list(bodyM.m.body.statements, ctx, "body");
     const items = this.list(runM.m.body.statements, ctx, "top");
     if (!ctx.bodyUsed) throw new Error(`the reader did not find where ${cls}'s run() calls body()`);
+    // Every mention of `chance` in the journey's files must sit inside a chance the drawing shows: one in a helper, a
+    // catch, an alias or an element access would otherwise vanish from the page.
+    const files = new Set();
+    for (let c = this.classes.get(cls), guard = 0; c && guard < 10; c = this.classes.get(c.base), guard++) files.add(c.file);
+    // …and in any journeys/ file that is no group's journey (a shared helper the journey may import).
+    const groupFiles = new Set([...this.journeyOf.values()].map((n) => this.classes.get(n) && this.classes.get(n).file).filter(Boolean));
+    for (const f of this.sources.keys()) if (/^journeys\//.test(f) && !groupFiles.has(f)) files.add(f);
+    for (const f of files) {
+      const stray = this.chanceWords(this.sources.get(f)).find((n) => ![...this.drawn].some((d) => d.pos <= n.pos && n.end <= d.end));
+      if (stray) throw new Error(`a chance the drawing does not show (${f}, line ${lineOf(stray)})`);
+    }
     return { items: tidy(items), pauses: Object.fromEntries(Object.entries(pauses).map(([k, v]) => [k, [...v]])) };
   }
 
@@ -309,7 +322,7 @@ class Reader {
     const isNot = (n) => { const x = strip(n); return ts.isPrefixUnaryExpression(x) && x.operator === ts.SyntaxKind.ExclamationToken && isCall(x.operand); };
     const c = strip(cond);
     const op = ts.isBinaryExpression(c) ? c.operatorToken.kind : null;
-    const out = (negated, shape) => ({ key: all[0].key, negated, shape });
+    const out = (negated, shape) => { this.drawn.add(all[0].call); return { key: all[0].key, negated, shape }; };
     if (isCall(c)) return out(false, "plain");
     if (isNot(c)) return out(true, "plain");
     if (op === ts.SyntaxKind.AmpersandAmpersandToken && isCall(c.right)) return out(false, "and");
@@ -366,6 +379,19 @@ class Reader {
     };
     for (const st of sts) visit(st, false);
     return hit;
+  }
+
+  /** Every node that names `chance`: an identifier, a property or binding name, or a 'chance' string key. */
+  chanceWords(node) {
+    const ts = this.ts;
+    const out = [];
+    const visit = (n) => {
+      if ((ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) && n.text === "chance") out.push(n);
+      else if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && n.text === "chance") out.push(n);
+      ts.forEachChild(n, visit);
+    };
+    if (node) visit(node);
+    return out;
   }
 
   /** A page call anywhere under a node. */
@@ -540,8 +566,8 @@ class Reader {
     const found = this.method(className, methodName);
     if (!found) throw new Error(`${className}.${methodName}() is not in pages/`);
     const { m, owner } = found;
-    this.noRawChance(m.body);
-    if (this.chanceCalls(m.body).length) throw new Error(`${className}.${methodName}() makes a chance itself (line ${lineOf(this.chanceCalls(m.body)[0].call)}): the reader draws a choice only in a journey`);
+    const word = this.chanceWords(m.body)[0];
+    if (word) throw new Error(`${className}.${methodName}() makes a chance itself (line ${lineOf(word)}): the reader draws a choice only in a journey`);
     const env = new Map(owner.consts);
     m.parameters.forEach((p, i) => {
       if (!ts.isIdentifier(p.name)) return;

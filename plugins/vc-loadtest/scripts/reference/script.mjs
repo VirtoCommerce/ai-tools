@@ -337,9 +337,9 @@ export async function cases() {
     }, { derived: shop.derived, items: shop.items, pauses: Object.fromEntries(["sign-in", "keyword search", "product page"].map((k) => [k, shop.pauses[k]])) }));
     // Review of 0.6.0: a chance whose branch only leaves keeps the rest on the other branch; a chance handed to a page
     // and a page that opens one step or another fall back; a loop on a chance is never «Repeats 70 times».
-    const probe = (body, pages = "") => {
+    const probe = (body, pages = "", extra = {}) => {
       const m = { methodology: { chance: { bounce: 30, more: 70 } }, groups: { G: { steps: ["home", "sign-in", "product page", "add to cart", "sign-out"] } } };
-      const f = { ...files, "journeys/index.ts": "export const j = { G: new GJ() };", "journeys/GJ.ts": `export class GJ extends Journey<any> { pages(ctx: any) { return { home: new HomePage(ctx), signIn: new SignIn(ctx), product: new ProductPage(ctx), cart: new CartPage(ctx), two: new TwoPage(ctx), chancy: new ChancyPage(ctx) }; } body(p: any, ctx: any) { ${body} } helper(p: any) { p.cart.add(1); } }`, "pages/Two.ts": `export class TwoPage { pick(a: boolean) { if (a) this.step('product page', () => 1); else this.step('add to cart', () => 1); } } export class ChancyPage { add(x: unknown) { if (this.ctx.rng.chance(this.ctx.m.chance.bounce)) this.step('add to cart', () => x); } }${pages}` };
+      const f = { ...Object.fromEntries(Object.entries(files).filter(([k]) => !/^journeys\//.test(k))), "journeys/index.ts": "export const j = { G: new GJ() };", "journeys/GJ.ts": `export class GJ extends Journey<any> { pages(ctx: any) { return { home: new HomePage(ctx), signIn: new SignIn(ctx), product: new ProductPage(ctx), cart: new CartPage(ctx), two: new TwoPage(ctx), chancy: new ChancyPage(ctx) }; } body(p: any, ctx: any) { ${body} } helper(p: any) { p.cart.add(1); } }`, "pages/Two.ts": `export class TwoPage { pick(a: boolean) { if (a) this.step('product page', () => 1); else this.step('add to cart', () => 1); } } export class ChancyPage { add(x: unknown) { if (this.ctx.rng.chance(this.ctx.m.chance.bounce)) this.step('add to cart', () => x); } }${pages}`, ...extra };
       return deriveFlows({ files: f, model: m }).groups.G;
     };
     const bounce = probe("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) return; p.cart.add(1);");
@@ -366,6 +366,13 @@ export async function cases() {
         tryExit: fallsBack("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) { try { return; } finally {} } p.cart.add(1);"),
         rawRead: fallsBack("p.product.open(1); if (ctx.rng.next() * 100 < ctx.m.chance.bounce) p.cart.add(1);"),
         guardInBranch: probe("if (ctx.rng.chance(ctx.m.chance.bounce)) { if (!x) { return; } p.product.open(1); } else { p.product.open(2); } p.cart.add(1);").derived }));
+    out.push(row("s78", "a chance the drawing does not show falls back: in a helper function, a class property, an alias, an element access, a shared journeys/ file",
+      { fn: false, prop: false, alias: false, elem: false, shared: false },
+      { fn: fallsBack("p.product.open(1); if (wants(ctx)) return; p.cart.add(1); function wants(c: any) { return c.rng.chance(c.m.chance.bounce); }"),
+        prop: fallsBack("p.product.open(1); const c = ctx.m['chance']; p.cart.add(1);"),
+        alias: fallsBack("const c = ctx.m.chance; p.product.open(1); if (ctx.rng.next() * 100 < c.bounce) return; p.cart.add(1);"),
+        elem: fallsBack("p.product.open(1); if (ctx.rng.next() * 100 < ctx.m.chance['bounce']) return; p.cart.add(1);"),
+        shared: probe("p.product.open(1); p.cart.add(1);", "", { "journeys/util.ts": "export const wants = (c: any) => c.rng.chance(c.m.chance.bounce);" }).derived }));
     out.push(row("s74", "a leaving chance keeps the rest on its other branch; a chance into a page falls back; a chance loop is not a count",
       { bounce: [{ p: 30, label: "30% · skips to sign-out", items: [] }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }], handed: false, loop: "Repeats while the user chooses to (70% each time)" },
       { bounce: bounce.items[3] && bounce.items[3].b, handed: handed.derived, loop: loop.items[2] && loop.items[2].loop }));
