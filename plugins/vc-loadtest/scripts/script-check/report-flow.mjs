@@ -334,6 +334,9 @@ const render = () => {
   if (cur.note) notes.push('<span class="f-note f-warn">Choices and repeats are not drawn: ' + esc(cur.note) + '.</span>');
   if (cur.removed.length) notes.push('<span class="f-note f-warn">Steps this update removed: ' + esc(cur.removed.join(', ')) + '.</span>');
   document.getElementById('f-note').innerHTML = notes.join('<br>') || 'Click a block to see what the user does there and every request it sends. A dashed frame repeats; a diamond is the user\'s choice with its probability.';
+  const only = document.getElementById('f-only').checked;
+  flow.classList.toggle('f-only', only);
+  flow.querySelectorAll('.f-hint').forEach(h => { h.hidden = !only; });
   const ids = Object.keys(nodes);
   pick(ids.find(id => changed(sd(cur, nodes[id]))) || ids[0]);
   draw();
@@ -379,12 +382,14 @@ let timer = null;
 const play = () => {
   clearTimeout(timer);
   const want = [];
+  // A branch that leaves the loop ends its repeats; returns true when the walk left the loop.
   const walk = items => {
     for (const it of items) {
       if (it.s) want.push({s: it.s});
-      else if (it.loop) { walk(it.items); walk(it.items); }
-      else { const i = it.b.indexOf(pickBranch(it.b)); want.push({q: it, i}); walk(it.b[i].items); }
+      else if (it.loop) { if (!walk(it.items)) walk(it.items); }
+      else { const i = it.b.indexOf(pickBranch(it.b)); want.push({q: it, i}); if (walk(it.b[i].items) || /leaves the loop$/.test(it.b[i].label)) return true; }
     }
+    return false;
   };
   walk(cur.items);
   // The drawing in document order, each diamond's branch labels found by position.
