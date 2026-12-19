@@ -33,6 +33,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   `{"error":{"code":"Forbidden"}}` got `[object Object] -- run "vc-secrets login <name>"`: advice that cannot help,
   and the HTTP status lost. The message is now `HTTP 403 with an unrecognised body`, with no sign-in advice. A
   string `error` is handled as before, a code the launcher has never seen included.
+- **Only a code a sign-in fixes advises one.** A refused renewal said `run "vc-secrets login <name>"` for every
+  Entra code. Now only `invalid_grant`, `interaction_required` and `consent_required` do, the codes Microsoft's
+  token-endpoint documentation answers with a new sign-in; `invalid_client`, `invalid_scope` and the other
+  registration and request codes, `temporarily_unavailable`, and any code not yet documented print the code and
+  its AADSTS number with no advice.
 - **A signal that reaches the launcher just as it starts a server no longer leaves the server running.** The
   launcher started the server, in a process group of its own, before it installed its signal handlers, so a
   SIGTERM or SIGINT in between ended the launcher by the default action and the server, with the secrets in its

@@ -86,6 +86,11 @@ function isEntraJudgement(body) {
     return entraError(body) !== null;
 }
 
+// The codes whose client action, in Microsoft's table for the token endpoint, is a new interactive sign-in. The others
+// name the app registration, the request or a busy service, which a sign-in does not fix; a code not listed there gets
+// no advice rather than this one.
+const SIGN_IN_FIXES = new Set(["invalid_grant", "interaction_required", "consent_required"]);
+
 function parseTokenResponse(status, body, now, kind, uptimeAtIssue) {
     if (status < 200 || status >= 300) {
         // Tagged, because the launcher has to tell a dead refresh token from a dead network: the
@@ -104,7 +109,7 @@ function parseTokenResponse(status, body, now, kind, uptimeAtIssue) {
         // rotates a live refresh token away over a network that was merely in the way.
         const retryable = status >= 500 || status === 408 || status === 429;
         throw Object.assign(new VcSecretsError(`token endpoint refused the request: ${describeTokenError(status, body)}`),
-            { refused: !retryable && isEntraJudgement(body) });
+            { refused: !retryable && isEntraJudgement(body) && SIGN_IN_FIXES.has(entraError(body).error) });
     }
     let parsed;
     try {
