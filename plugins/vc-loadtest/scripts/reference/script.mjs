@@ -19,6 +19,7 @@ import { errorLines as errorLinesOf } from "../run.mjs";
 import { renameInModel } from "../script-check/fix.mjs";
 import { poolLabel, poolOf, walkAccount } from "../lib/pool.mjs";
 import { poolUser } from "../lib/sign-in.mjs";
+import { openCheck } from "../script-check/resume.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
@@ -288,6 +289,35 @@ export async function cases() {
     const bad = (accounts) => poolOf({ accounts, groups });
     out.push(row("s59", "a malformed shared pool names no account (no ranges, a range upside down, no domain); no pool at all neither", [null, null, null, null, null],
       [bad({ prefix: "acc", domain: "example.invalid", ranges: [] }), bad({ prefix: "acc", domain: "example.invalid", ranges: [{ from: 9, to: 2 }] }), bad({ prefix: "acc", ranges: [{ from: 1, to: 2 }] }), walkAccount({ groups }), poolUser({ groups })]));
+  }
+  {
+    // D-085 (0.5.7, F-49): a second /loadtest-script continues the sprint's open check; a new one only on --new or when
+    // the check no longer describes the branch.
+    const B = "loadtest/sprint-99-02";
+    const at = (sha, created = false) => ({ branch: B, sha, created });
+    const base = { sprint: "99-02", branch: B, sha: "a1", checkId: "chk-1" };
+    const go = (prev, o = {}) => openCheck({ prev: { ...base, ...prev }, sprint: "99-02", branch: at(o.sha || prev.sha || "a1", o.created), fresh: o.fresh, harDir: o.harDir ?? true, saved: o.saved || [], groups: ["Group1", "Group3"], maxAttempts: 3 });
+    const smoking = go({ phase: "smoking", attempts: [{ n: 1, runId: "r1", status: "failed" }] });
+    out.push(row("s60", "a smoking check resumes with its attempts: 1 of 3 used, nothing running", { resume: true, phase: "smoking", attempts: { used: 1, failed: 1, max: 3, running: null } }, { resume: smoking.resume, phase: smoking.phase, attempts: smoking.attempts }));
+    const running = go({ phase: "smoking", attempts: [{ n: 1, runId: "r1", status: "failed" }, { n: 2, runId: "r2", status: "running" }, { n: 2, runId: "r0", status: "discarded" }] });
+    out.push(row("s61", "an attempt in CI is waited for, never launched again; a discarded one does not count", { running: "r2", used: 2, wait: true }, { running: running.attempts.running, used: running.attempts.used, wait: /never launch another/.test(running.next) }));
+    const walking = go({ phase: "walking" }, { saved: ["Group1.walk1.har", "Group1.walk2.har", "Group3.walk1.har"] });
+    out.push(row("s62", "a check still walking names only the walks missing", ["Group3.walk2"], walking.walksMissing));
+    out.push(row("s63", "fixed: smoke when the dry-run passed at the head, else dry-run first", ["smoke", "dry-run, then smoke"],
+      [go({ phase: "fixed", dryRun: { sha: "a1", pass: true, dirty: false } }).next, go({ phase: "fixed", dryRun: { sha: "a0", pass: true, dirty: false } }).next]));
+    const done = go({ phase: "passed", pr: { number: 236 } });
+    const toReport = go({ phase: "blocked-smoke" });
+    out.push(row("s64", "passed with its PR is «nothing left»; blocked without a PR goes to report and pr", { done: true, report: true }, { done: done.resume && /^nothing left/.test(done.next), report: toReport.resume && /^report/.test(toReport.next) }));
+    const why = (r) => (r.resume ? "resumed" : r.reason);
+    out.push(row("s65", "a new check: --new, a branch moved since or cut anew, lost HARs past the walks, another sprint, no check", [true, true, true, true, null, null],
+      [/--new/.test(why(go({ phase: "smoking" }, { fresh: true }))), /moved since/.test(why(go({ phase: "fixed" }, { sha: "b2" }))), /cut anew/.test(why(go({ phase: "fixed" }, { created: true }))), /HARs/.test(why(go({ phase: "triaged" }, { harDir: false }))),
+        why(openCheck({ prev: { ...base, sprint: "99-01", branch: "loadtest/sprint-99-01", phase: "smoking" }, sprint: "99-02", branch: at("a1") })), why(openCheck({ prev: {}, sprint: "99-02", branch: at("a1") }))]));
+    const cut = go({ phase: "walking" }, { saved: ["Group1.walk1.har", "Group1.walk1.steps.json", "Group1.walk2.steps.json", "Group1.walk2.console.json", "Group3.walk1.steps.json"] });
+    out.push(row("s67", "a walk cut off before its HAR: its marks and console errors are removed, a saved walk's are kept", ["Group1.walk2.steps.json", "Group1.walk2.console.json", "Group3.walk1.steps.json"], cut.staleRemoved));
+    const gone = (phase, prev = {}) => go({ phase, ...prev }, { harDir: false });
+    out.push(row("s68", "an ended check without its HARs still resumes (report and pr read no HAR); one still to smoke does not", [true, true, true, false, false],
+      [gone("passed", { pr: { number: 236 } }).resume, gone("blocked-product").resume, gone("blocked-smoke").resume, gone("smoking").resume, gone("blocked-secret").resume]));
+    out.push(row("s66", "a check still walking resumes without its HAR folder (nothing was saved yet)", { resume: true, missing: 4 }, ((r) => ({ resume: r.resume, missing: r.walksMissing.length }))(go({ phase: "walking" }, { harDir: false }))));
   }
   return out;
 }
