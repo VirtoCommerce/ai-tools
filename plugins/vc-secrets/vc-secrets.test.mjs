@@ -418,6 +418,65 @@ test("cmdLaunch: a direct child that traps SIGTERM is escalated to SIGKILL, and 
         }
     });
 
+// The window between the spawn and the launcher's handlers: Node catches a signal only from its first
+// process.on, and before that the default action kills the launcher without its "exit" handler, leaving the
+// detached group running. A race in the field; here the signal is sent from inside the spawn, after the child
+// exists and before cmdLaunch has run another line, so the window is hit every run; the spin after it leaves
+// time for the signal to be delivered, whichever thread takes it. Driven in a process of its own, because a
+// launcher that does not survive it takes its process with it.
+test("cmdLaunch: a signal that arrives as the server is spawned takes the group down, not the launcher alone",
+    { skip: !CAN_ORPHAN_A_GROUP && "needs POSIX process groups and an sh to build the fixture with", timeout: 60_000 },
+    async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vc-secrets-spawn-signal-"));
+        tmpDirs.push(dir);
+        const pidFile = path.join(dir, "child.pid");
+        const harness = `
+            import fs from "node:fs";
+            import path from "node:path";
+            import { spawn } from "node:child_process";
+            const { moduleUrl, dir, pidFile } = JSON.parse(process.argv[1]);
+            const m = await import(moduleUrl);
+            const file = path.join(dir, m.CONFIG_NAME);
+            fs.writeFileSync(file, JSON.stringify({ secrets: {},
+                servers: { held: { command: "sh", args: ["-c", "while :; do sleep 1; done"], env: {} } } }));
+            const cfg = m.loadConfig({ user: null, project: file, local: null });
+            const trustState = { schemaVersion: 1, repositories: { [cfg.projectRoot]: { trustedAt: "2000-01-01T00:00:00.000Z",
+                projectId: cfg.projectId, servers: { held: m.launchShape(cfg.servers.held) }, tasks: {} } } };
+            const spawnThenSignal = (cmd, args, opts) => {
+                const child = spawn(cmd, args, opts);
+                fs.writeFileSync(pidFile, String(child.pid));
+                process.kill(process.pid, "SIGTERM");
+                const until = Date.now() + 50;
+                while (Date.now() < until);
+
+                return child;
+            };
+            await m.cmdLaunch("servers", "held", cfg,
+                { bindPlatform: "linux", trustState, stdin: { isTTY: true }, spawnFn: spawnThenSignal });
+        `;
+        const launcher = spawn(process.execPath, ["--input-type=module", "-e", harness,
+            JSON.stringify({ moduleUrl: pathToFileURL(LAUNCHER_PATH).href, dir, pidFile })],
+        { stdio: ["ignore", "ignore", "pipe"] });
+        let stderr = "";
+        launcher.stderr.on("data", (d) => { stderr += d; });
+        const exited = new Promise((resolve) => launcher.once("exit", resolve));
+        let child = null;
+        try {
+            await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 10_000))]);
+            child = fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, "utf8")) : null;
+            assert.ok(child > 0, `the server was never spawned: ${stderr}`);
+            assert.ok(await waitFor(() => !processIsAlive(child), { timeoutMs: 2000 }),
+                `the server must not outlive the launcher: ${stderr}`);
+        } finally {
+            launcher.kill("SIGKILL");
+            if (child) {
+                try {
+                    process.kill(-child, "SIGKILL");
+                } catch { /* already gone */ }
+            }
+        }
+    });
+
 // stdin relay (POSIX servers). Real processes first: they are the only thing that observes the EOF
 // reaching the launcher rather than the server.
 

@@ -33,6 +33,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   `{"error":{"code":"Forbidden"}}` got `[object Object] -- run "vc-secrets login <name>"`: advice that cannot help,
   and the HTTP status lost. The message is now `HTTP 403 with an unrecognised body`, with no sign-in advice. A
   string `error` is handled as before, a code the launcher has never seen included.
+- **A signal that reaches the launcher just as it starts a server no longer leaves the server running.** The
+  launcher started the server, in a process group of its own, before it installed its signal handlers, so a
+  SIGTERM or SIGINT in between ended the launcher by the default action and the server, with the secrets in its
+  environment, stayed up. The handlers are now in place before the server starts.
 
 ## The shared account pool — `vc-loadtest` `0.5.5` — 2026-12-18
 
