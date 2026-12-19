@@ -32,7 +32,8 @@ stops with «harness is not v2». `fix` refuses a push that breaks the rules, an
   harness's default branch and pushes it.
 - **`"status": "resumed"`: the sprint's check is already open** (an earlier session, a plugin update, a restart —
   D-085). Do not walk again and do not start over: go on from `phase` as `next` says — the steps below from there.
-  `walksMissing` lists the only walks still to do; `attempts` counts this check's smokes (at most 3); a `running`
+  `walksMissing` lists the only walks still to do (one cut off before its HAR is walked again from its first step —
+  `begin` removed its marks); `attempts` counts this check's smokes (at most 3); a `running`
   attempt is in CI, so `smoke` waits for it. `next` saying «nothing left» ends the command: tell the operator, in one
   line, the phase and the PR. Only the operator asks for a new check (`begin --new`: fresh walks, three new smoke
   attempts); `"status": "ok"` with `newCheckBecause` says why the open check could not go on.

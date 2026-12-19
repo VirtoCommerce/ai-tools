@@ -18,7 +18,7 @@ export const PHASES = Object.freeze(["walking", "triaged", "fixed", "smoking", "
  * @param {string[]} input.saved    the HARs saved in it (`<Group>.walk<N>.har`)
  * @param {string[]} input.groups   the groups the walk covers (share > 0)
  * @param {number} input.maxAttempts
- * @returns {{ resume: false, reason: string|null } | { resume: true, phase: string, next: string, walksMissing?: string[], attempts?: {used: number, failed: number, max: number, running: string|null}, pr?: object|null }}
+ * @returns {{ resume: false, reason: string|null } | { resume: true, phase: string, next: string, walksMissing?: string[], staleRemoved?: string[], attempts?: {used: number, failed: number, max: number, running: string|null}, pr?: object|null }}
  */
 export function openCheck({ prev = {}, sprint, branch, fresh = false, harDir = false, saved = [], groups = [], maxAttempts = 3 }) {
   if (fresh) return { resume: false, reason: "asked for a new check (--new)" };
@@ -39,7 +39,10 @@ export function openCheck({ prev = {}, sprint, branch, fresh = false, harDir = f
   switch (prev.phase) {
     case "walking": {
       const missing = groups.flatMap((g) => [1, 2].map((n) => `${g}.walk${n}`)).filter((w) => !saved.includes(`${w}.har`));
-      return { ...out, walksMissing: missing, next: missing.length ? `walk only what is missing (${missing.join(", ")}), then triage` : "every walk is saved: triage" };
+      // A walk cut off before its HAR was saved left its step marks (and console errors): walked again, they would be
+      // read with the new ones and give its calls to the steps of the old walk — `begin` removes them.
+      const stale = missing.flatMap((w) => [`${w}.steps.json`, `${w}.console.json`]).filter((f) => saved.includes(f));
+      return { ...out, walksMissing: missing, ...(stale.length ? { staleRemoved: stale } : {}), next: missing.length ? `walk only what is missing (${missing.join(", ")}), then triage` : "every walk is saved: triage" };
     }
     case "triaged": return { ...out, next: "fix (and wire what triage names), then dry-run" };
     case "fixed": return { ...out, next: dryRunAtHead ? "smoke" : "dry-run, then smoke" };

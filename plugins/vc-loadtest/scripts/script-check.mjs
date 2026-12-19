@@ -20,7 +20,7 @@
 //   pr                                           the sprint's ONE pull request into the default branch (open or update)
 //   grammar [--load-tests <dir>]                 every code file of the sprint zone on disk against the allowlist the
 //                                                bridge reads a branch with (after a harness change: the base must pass)
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { baseBranch, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readSettings, readState, Stop, updateState, vcRun } from "./lib/core.mjs";
@@ -64,6 +64,11 @@ async function begin(root, flags) {
     harDir: Boolean(dir && existsSync(dir)), saved: dir && existsSync(dir) ? readdirSync(dir) : [], groups, maxAttempts: MAX_ATTEMPTS,
   });
   if (open.resume) {
+    // A resumed walk writes its marks and HARs into the check's folder: it is there, without the marks of a cut-off walk.
+    if (open.phase === "walking") {
+      mkdirSync(harDir(root, prev), { recursive: true });
+      for (const f of open.staleRemoved || []) rmSync(join(harDir(root, prev), f), { force: true });
+    }
     const { resume, ...rest } = open;
     return { status: "resumed", sprint: flags.sprint, branch: b.branch, sha: b.sha, checkId: prev.checkId, ...rest };
   }

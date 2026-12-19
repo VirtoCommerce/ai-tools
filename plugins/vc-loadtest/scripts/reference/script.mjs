@@ -312,6 +312,8 @@ export async function cases() {
     out.push(row("s65", "a new check: --new, a branch moved since or cut anew, lost HARs past the walks, another sprint, no check", [true, true, true, true, null, null],
       [/--new/.test(why(go({ phase: "smoking" }, { fresh: true }))), /moved since/.test(why(go({ phase: "fixed" }, { sha: "b2" }))), /cut anew/.test(why(go({ phase: "fixed" }, { created: true }))), /HARs/.test(why(go({ phase: "triaged" }, { harDir: false }))),
         why(openCheck({ prev: { ...base, sprint: "99-01", branch: "loadtest/sprint-99-01", phase: "smoking" }, sprint: "99-02", branch: at("a1") })), why(openCheck({ prev: {}, sprint: "99-02", branch: at("a1") }))]));
+    const cut = go({ phase: "walking" }, { saved: ["Group1.walk1.har", "Group1.walk1.steps.json", "Group1.walk2.steps.json", "Group1.walk2.console.json", "Group3.walk1.steps.json"] });
+    out.push(row("s67", "a walk cut off before its HAR: its marks and console errors are removed, a saved walk's are kept", ["Group1.walk2.steps.json", "Group1.walk2.console.json", "Group3.walk1.steps.json"], cut.staleRemoved));
     out.push(row("s66", "a check still walking resumes without its HAR folder (nothing was saved yet)", { resume: true, missing: 4 }, ((r) => ({ resume: r.resume, missing: r.walksMissing.length }))(go({ phase: "walking" }, { harDir: false }))));
   }
   return out;
