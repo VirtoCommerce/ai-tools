@@ -1593,7 +1593,7 @@ test("targetsFrom: the edit tools' path field is read", () => {
 });
 
 test("targetsFrom: a notebook path is read too, so a notebook edit is not an unreadable payload", () => {
-    // The matcher is Edit|Write|NotebookEdit (hooks/hooks.json:5) and NotebookEdit carries
+    // The matcher in hooks/hooks.json lists NotebookEdit, and NotebookEdit carries
     // notebook_path. Without this the guard prints an unrecognised-payload notice on every notebook
     // edit in any project — turning a silent no-op into a per-edit warning, which erodes the signal
     // the notice exists to create.
@@ -1857,7 +1857,7 @@ test("hooks: the shared file names no client, and keeps the substituted placehol
     // selector in it. A flag here would be right for whichever client was named and silently wrong
     // for the other.
     assert.doesNotMatch(handler.command, /--client/);
-    assert.equal(h.hooks.PreToolUse[0].matcher, "Edit|Write|NotebookEdit");
+    assert.equal(h.hooks.PreToolUse[0].matcher, "Edit|Write|NotebookEdit|Bash|PowerShell");
     // Only `description` and `hooks` are permitted at the top level by the stricter of the two
     // parsers. A stray key here makes the file unparseable for one client while the other is fine.
     assert.deepEqual(Object.keys(h).sort(), ["hooks"]);
@@ -2014,101 +2014,6 @@ test("guard: the relative match is anchored at a path boundary, not anywhere in 
     assert.equal(r.status, 0, "not our declaration");
 });
 
-// Every file an edit could use to reach a token, by the criterion the hook states, which has three
-// prongs and needs only one: loaded into a process that holds a token, relaxing what an agent may do
-// without a human (switching this guard off is the extreme of that; a skill's invocation policy is the
-// ordinary case), or deciding the content of a file that does either. Not "does this file touch a
-// token", and not "is it code" or "is it prose": each of those readings certified files harmless on
-// their appearance, and each was wrong. The question is what an edit to the file can DO.
-//
-// `vc-secrets-error.mjs` is the sharpest case of the first prong: an ESM import runs its target at
-// module-evaluation time, so it executes both in the process that reads the keystore and, by way of
-// `vc-secrets-target.mjs`, inside the MCP server process that holds the token in its environment.
-// `install-shim.mjs` is here on the third prong, not the first -- nothing on the token path imports it,
-// and it writes the shim -- and `vc-secrets-shim.mjs` joins it there, being what gets written. These
-// names are distinctive enough to match anywhere.
-const GUARDED_ANYWHERE = [
-    "vc-secrets.mjs",
-    "vc-secrets-oauth.mjs",
-    "vc-secrets-cache.mjs",
-    "vc-secrets-preload.mjs",
-    "vc-secrets-target.mjs",
-    "vc-secrets-shim.mjs",
-    "vc-secrets-error.mjs",
-    // Imported by the launcher AND by the cache module, so it is loaded wherever either is --
-    // which is every token-holding process this package starts.
-    "vc-secrets-teardown.mjs",
-    // Here, not in the unguarded list, and the move is the point: its exclusion used to rest on "nothing
-    // on the run path imports it", which is true and answers who IMPORTS the probe. What decides its risk
-    // is who RUNS it -- `skills/doctor/SKILL.md`, guarded, names the command -- and what it may import:
-    // it already imports the launcher, so every export the launcher has is one line away.
-    "vc-secrets-probe.mjs",
-    "hooks/guard-declarations.mjs",
-    "scripts/install-shim.mjs",
-    "scripts/shim-path.mjs",
-];
-
-// The same criterion, with a shorter reach. These names belong to half the repositories on this machine
-// and the hook runs in all of them, so the guard scopes them to the package directory instead of
-// claiming the names. What that gives up is pinned by "guard: a name this package does not own is
-// guarded inside the package and nowhere else" rather than by a footnote here.
-//
-// A hook registration switches this guard off with one key, where editing `guard-declarations.mjs` does
-// it the hard way -- and a client manifest is cheaper still, since one of them is the only thing
-// pointing a client at a registration file. `clients.json` is read by the guarded `clients.mjs` at
-// module-evaluation time, so it reaches the launcher's process as data that module acts on. The skill
-// files are invocation policy wearing documentation's clothes: `disable-model-invocation: true` is what
-// keeps `install` and `migrate` -- a verb that copies a file and a verb that rewrites keystore entries
-// -- human-invoked, and `doctor` carries neither key, being here for the opposite reason: it is the one
-// skill a model may invoke unprompted, and its body is the command that then runs.
-const GUARDED_IN_PACKAGE = [
-    "clients.mjs",
-    "clients.json",
-    "hooks/targets.mjs",
-    "hooks/hooks.json",
-    "hooks/hooks-cursor.json",
-    // The manifests are the cheapest entry on prong 2, not an afterthought on it: the cursor one carries
-    // `"hooks": "./hooks/hooks-cursor.json"` and is the only thing pointing a client at that file, so
-    // repointing one key makes a guarded registration inert without editing it. Each manifest is also
-    // what makes this plugin exist for its client, so deleting one takes the hook with it.
-    ".claude-plugin/plugin.json",
-    ".codex-plugin/plugin.json",
-    ".cursor-plugin/plugin.json",
-    "skills/doctor/SKILL.md",
-    "skills/install/SKILL.md",
-    "skills/migrate/SKILL.md",
-    "skills/install/agents/openai.yaml",
-    "skills/migrate/agents/openai.yaml",
-    // The launcher, split by layer; matched by directory -- LIB_RE.
-    "lib/util.mjs",
-    "lib/spawn.mjs",
-    "lib/config.mjs",
-    "lib/keystore.mjs",
-    "lib/trust.mjs",
-    "lib/oauth-token.mjs",
-    "lib/oauth-login.mjs",
-    "lib/oauth-checks.mjs",
-    "lib/launch.mjs",
-    "lib/doctor.mjs",
-    "lib/cli.mjs",
-];
-
-// Outside the set, and down to one. `README.md` is prose for people: no frontmatter, no permission
-// grant, no key any client reads, and nothing executes it. That is what separates it from the skill
-// files, and from `vc-secrets-probe.mjs`, which qualifies once the question is "what can an edit to
-// this file do" rather than "who imports it".
-// `LICENSE` is the repository-root licence copied in so the plugin is licensed where it is distributed
-// from; like the README it is prose that loads nowhere and grants nothing.
-const UNGUARDED_FILES = ["README.md", "LICENSE"];
-
-// Neither guarded nor unguarded-by-decision: they are the subject's own instrument, and the two helper
-// modules they share. Listed so the classification below accounts for every tracked file rather than
-// filtering some out of view.
-const TEST_FILES = ["vc-secrets.test.mjs", "vc-secrets-oauth.test.mjs", "test-support.mjs", "test-fixtures.mjs",
-    "lib/util.test.mjs", "lib/spawn.test.mjs", "lib/config.test.mjs", "lib/keystore.test.mjs", "lib/trust.test.mjs",
-    "lib/oauth-token.test.mjs", "lib/oauth-login.test.mjs", "lib/oauth-checks.test.mjs", "lib/launch.test.mjs",
-    "lib/doctor.test.mjs", "lib/cli.test.mjs", "store-guards.test.mjs"];
-
 // The guard does not use its own process's working directory as a root, and these two helpers still name
 // one explicitly, so no result depends on where the suite is run from.
 const NEUTRAL_GUARD_CWD = os.tmpdir();
@@ -2126,291 +2031,132 @@ function runGuardWith(payload, spawnCwd = NEUTRAL_GUARD_CWD) {
     });
 }
 
-// ── the guard over this package's OWN modules ───────────────────────────────────────────────────
+// ── the guard over the package that RUNS ─────────────────────────────────────────────────────────
 
-test("guard: every vc-secrets module that can reach a token is blocked, in every payload shape", () => {
-    // Named for the rule and not for a module: a title naming one file reads as a pin on the rule and
-    // is not one, so the module added next year arrives outside every test's subject.
-    for (const module of GUARDED_ANYWHERE) {
-        for (const [label, payload] of [
-            ["absolute", { tool_name: "Write", tool_input: { file_path: `/home/dev/ai-tools/plugins/vc-secrets/${module}` } }],
-            ["relative", { tool_name: "Edit", tool_input: { file_path: `plugins/vc-secrets/${module}` } }],
-            ["dot-slash", { tool_name: "Write", tool_input: { file_path: `./${module}` } }],
-            // The module's own separators are converted too, or the three entries carrying a directory
-            // send a mixed path that matches WITHOUT the hook's backslash normalisation -- so the
-            // fixture would go on passing for them if that normalisation ever became conditional.
-            ["windows", { tool_name: "Write", tool_input: { file_path: `plugins\\vc-secrets\\${module.replace(/\//g, "\\")}` } }],
-            // The version segment is not decoration here either, even though `MODULE_RE` matches by file
-            // and would pass without it: a fixture labelled "plugin-cache" that does not carry the
-            // installed layout documents a path that does not exist, and would keep passing if this
-            // pattern were ever scoped the way the other one is.
-            ["plugin-cache", { tool_name: "Edit", tool_input: { file_path: `/home/dev/.claude/plugins/cache/ai-tools/vc-secrets/0.1.0/${module}` } }],
-            ["apply_patch", { tool_name: "apply_patch", tool_input: { command: `*** Begin Patch\n*** Update File: plugins/vc-secrets/${module}\n*** End Patch` } }],
-            // The two shapes a workspace rooted AT the package produces, which is the ordinary way to
-            // work on it. They are also the only ones that exercise the `^` half of the anchor:
-            // `./x` matches through the slash in `./`, never through `^`. Without these two, removing `^`
-            // alone would leave the whole suite green, so the half of the anchor whose absence is this
-            // file's recorded historical bug would be pinned by nothing.
-            ["bare", { tool_name: "Write", tool_input: { file_path: module } }],
-            ["bare-in-patch", { tool_name: "apply_patch", tool_input: { command: `*** Begin Patch\n*** Update File: ${module}\n*** End Patch` } }],
-        ]) {
-            const r = spawnSync(process.execPath, [GUARD_HOOK_PATH], {
-                input: JSON.stringify(payload), encoding: "utf8", env: { ...process.env },
-            });
-            assert.equal(r.status, 2, `${module} via ${label}: exit 2`);
-            assert.ok(r.stderr.trim().length > 0, `${module} via ${label}: a non-empty reason`);
-        }
+const INSTALLED_COPY = "/home/dev/.claude/plugins/cache/ai-tools/vc-secrets/0.4.0-21d4f0c89220";
+
+test("guard: an installed copy is closed whole: its README, its tests, and a file the package never shipped", () => {
+    for (const file of ["README.md", "vc-secrets.test.mjs", "hooks/other.mjs"]) {
+        const r = runGuardOn(`${INSTALLED_COPY}/${file}`);
+        assert.equal(r.status, 2, file);
+        assert.match(r.stderr, /runs on this machine/, file);
     }
 });
 
-test("guard: a module match is anchored at a path boundary and at the .mjs extension", () => {
-    // Four fixtures, and the mutations that reach them are not one mutation. Drop the boundary and
-    // `my-vc-secrets.mjs` -- somebody else's file -- is refused, and a guard that refuses unrelated
-    // edits is the guard people switch off; fixtures 1 and 2 pin that. Drop the `$` and a backup file
-    // beside the module becomes unwritable; fixtures 3 and 4 pin that, and it is the smaller and more
-    // likely edit of the two. Deleting `\.mjs$` outright is a THIRD mutation and reaches further than
-    // either: it reddens fixtures 3 and 4 here AND takes the package's own test files read-only,
-    // which "guard: the package's own test files stay writable" holds. `$` alone does not reach
-    // that second effect, because `.test.mjs` cannot
-    // match `(-…)?\.mjs` however the tail is anchored -- which is why the two mutations are not
-    // interchangeable even though both touch the same four characters.
-    for (const notOurs of [
-        "my-vc-secrets.mjs",
-        "vendor/notvc-secrets-oauth.mjs",
-        "plugins/vc-secrets/vc-secrets.mjs.bak",
-        "plugins/vc-secrets/vc-secrets-oauth.mjs.orig",
-    ]) {
-        assert.equal(runGuardOn(notOurs).status, 0, `${notOurs}: not one of ours`);
-    }
-});
-
-test("guard: the package's own test files stay writable", () => {
-    // Checked against the three prongs rather than on sight, because "a test file holds no token" is
-    // the discredited reading and this is the last code exclusion anyone will reuse as a precedent: a
-    // test file is loaded into no process that holds a token, is read as policy by no client, and
-    // decides the content of no file that does either. And freezing it stops all work on the package,
-    // which is the fastest route to the guard being switched off wholesale.
-    for (const testFile of [
-        "plugins/vc-secrets/vc-secrets.test.mjs",
-        "plugins/vc-secrets/vc-secrets-oauth.test.mjs",
-        "plugins/vc-secrets/test-support.mjs",
-        "plugins/vc-secrets/test-fixtures.mjs",
-        "/home/dev/ai-tools/plugins/vc-secrets/vc-secrets.test.mjs",
-    ]) {
-        assert.equal(runGuardOn(testFile, "Edit").status, 0, `${testFile}: tests are how this package is worked on`);
-    }
-});
-
-test("guard: a name this package does not own is guarded inside the package and nowhere else", () => {
-    // `clients.mjs`, `clients.json`, `targets.mjs`, `hooks.json` -- ordinary filenames, every one. This
-    // hook is registered by an enabled plugin, so it runs in every repository on the machine, and
-    // claiming those names would refuse edits in repositories that have never heard of us, which is how
-    // a guard gets switched off. Both halves are asserted, because only the pair expresses "scoped":
-    // blocked under the package directory, allowed without it. The cost is real and it does not land on
-    // the harmless half: a workspace rooted AT this package sends these bare, and the bare form is
-    // uncovered only when no usable root completes it -- no payload `cwd` and no
-    // `workspace_roots` (the next tests pin the completion). It then covers none of the scoped list, nor the `lib/` modules, which are
-    // directory-scoped the same way and have their own test. The launcher and the hook itself stay
-    // covered there, being file-matched, so the gap is every directory-scoped name. Stated as the list
-    // rather than as a count, because a count written in prose goes stale the next time the list grows
-    // and reads exactly as right as it did before.
-    for (const scoped of GUARDED_IN_PACKAGE) {
-        assert.equal(runGuardOn(`plugins/vc-secrets/${scoped}`).status, 2, `${scoped}: inside the package`);
-        // The installed copy, in the layout `vc-secrets-shim.mjs` measured and encodes --
-        // `<root>/<marketplace>/<plugin>/<VERSION>/` -- and not a hand-written path that merely looks
-        // like one. This fixture used to omit the version segment, so it asserted coverage of a shape
-        // that never occurs while every real installed copy went unguarded, and no mutation could find
-        // it: mutations perturb the pattern, never the fixture.
-        assert.equal(runGuardOn(`/home/dev/.claude/plugins/cache/ai-tools/vc-secrets/0.1.0/${scoped}`).status, 2,
-            `${scoped}: the installed copy, under its version directory`);
-        assert.equal(runGuardOn(`/home/dev/.claude/plugins/cache/ai-tools/vc-secrets/34040c9c5685/${scoped}`).status, 2,
-            `${scoped}: the installed copy, where the version directory is a hash`);
-        assert.equal(runGuardOn(scoped).status, 0, `${scoped}: bare -- the stated gap, not an oversight`);
-        assert.equal(runGuardOn(`some-other-project/${scoped}`).status, 0, `${scoped}: somebody else's`);
-    }
-});
-
-test("guard: lib/ modules are guarded inside the package, by directory, and nowhere else", () => {
-    // Short names are the price of the split's readability, and a short name is not this package's to
-    // claim machine-wide -- so lib/ is matched by directory, like the scoped list above.
+test("guard: every other place a client runs the package from, or copies it from, is closed", () => {
     for (const p of [
-        "plugins/vc-secrets/lib/keystore.mjs",
-        "/home/dev/ai-tools/plugins/vc-secrets/lib/keystore.mjs",
-        "plugins\\vc-secrets\\lib\\keystore.mjs",
-        "/home/u/.claude/plugins/cache/ai-tools/vc-secrets/0.3.0/lib/keystore.mjs",
+        // Cursor names the version directory after a commit.
+        "/home/dev/.cursor/plugins/cache/ai-tools/vc-secrets/34040c9c5685/lib/x.mjs",
+        "/home/dev/.cursor/plugins/local/vc-secrets/lib/x.mjs",
+        // The clone under `plugins/marketplaces`, Claude Code's and Cursor's, has its row in the moved-folder test.
+        "/home/dev/.codex/.tmp/marketplaces/ai-tools/plugins/vc-secrets/lib/x.mjs",
+        "/home/dev/.codex/.tmp/marketplaces/ai-tools/.claude-plugin/marketplace.json",
+        "/home/dev/.cursor/plugins/marketplaces/github.com/virtocommerce/ai-tools/34040c9c5685/.claude-plugin/marketplace.json",
+        "/Users/dev/.claude/Plugins/Cache/ai-tools/VC-Secrets/0.5.0/lib/x.mjs",
     ]) {
         assert.equal(runGuardOn(p).status, 2, p);
     }
-    assert.equal(runGuardOn("lib/keystore.mjs").status, 0, "a bare lib/ path with no cwd is somebody else's");
-    assert.equal(runGuardOn("other-repo/lib/keystore.mjs").status, 0, "a lib/ outside the package");
-    // The trade LIB_RE makes, pinned rather than discovered: a lib/ under any directory named
-    // vc-secrets (with one optional segment) is refused, in a repository that is not this one too.
-    assert.equal(runGuardOn("/home/dev/vc-secrets/src/lib/util.mjs").status, 2, "accepted false positive");
-    // Tests split along lib/ live beside it and must stay writable, or work on the package stops.
-    assert.equal(runGuardOn("plugins/vc-secrets/lib/keystore.test.mjs", "Edit").status, 0);
 });
 
-test("guard: a relative path is resolved against the payload's cwd before it is matched", () => {
-    const pkg = "/home/dev/ai-tools/plugins/vc-secrets";
-    for (const rel of ["lib/keystore.mjs", "clients.mjs", "hooks/targets.mjs", "hooks/hooks.json"]) {
-        assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg, tool_input: { file_path: rel } }).status, 2, rel);
-    }
-    assert.equal(runGuardWith({ tool_name: "apply_patch", cwd: pkg,
-        tool_input: { command: "*** Begin Patch\n*** Update File: lib/keystore.mjs\n*** End Patch" } }).status, 2, "patch header");
-    assert.equal(runGuardWith({ tool_name: "apply_patch", cwd: "/home/dev/ai-tools/plugins/other",
-        tool_input: { command: "*** Begin Patch\n*** Update File: ../vc-secrets/lib/keystore.mjs\n*** End Patch" } }).status, 2,
-    "climbing into the package from a sibling");
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: "C:\\Users\\dev\\ai-tools\\plugins\\vc-secrets",
-        tool_input: { file_path: "lib\\keystore.mjs" } }).status, 2, "windows cwd");
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: "/home/dev/other-repo",
-        tool_input: { file_path: "clients.mjs" } }).status, 0, "same name, another repository");
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg,
-        tool_input: { file_path: "lib/keystore.test.mjs" } }).status, 0, "tests stay writable");
-    for (const cwd of [undefined, "", 42]) {
-        assert.equal(runGuardWith({ tool_name: "Write", cwd, tool_input: { file_path: "clients.mjs" } }).status, 0,
-            `cwd ${JSON.stringify(cwd)}: nothing to resolve against, matched as sent`);
-    }
-    // An absolute path is never re-rooted: cwd only completes a path that is relative.
-    for (const abs of ["/tmp/clients.mjs", "/clients.mjs"]) {
-        assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg, tool_input: { file_path: abs } }).status, 0, abs);
+test("guard: a checkout of the package, and anything that only resembles the running copy, is open", () => {
+    for (const p of [
+        "/home/dev/ai-tools/plugins/vc-secrets/lib/keystore.mjs",
+        "/home/dev/ai-tools/.claude-plugin/marketplace.json",
+        "some-other-project/src/vc-secrets.mjs",
+        "/home/dev/some-repo/cache/ai-tools/vc-secrets/lib/x.mjs",
+        "/home/dev/.claude/plugins/cache/ai-tools/not-vc-secrets/0.1.0/x.mjs",
+        "/home/dev/.claude/plugins/cache/ai-tools/vc-secrets-tools/0.1.0/x.mjs",
+        "/home/dev/.claude/plugins/marketplaces/other/.claude-plugin/marketplace.json",
+    ]) {
+        assert.equal(runGuardOn(p).status, 0, p);
     }
 });
 
-test("guard: with no payload cwd, workspace_roots complete a relative path, and the hook's own directory does not", () => {
-    const pkg = "/home/dev/ai-tools/plugins/vc-secrets";
-    const write = (extra, file_path = "lib/keystore.mjs", spawnCwd) =>
-        runGuardWith({ tool_name: "Write", ...extra, tool_input: { file_path } }, spawnCwd);
-    assert.equal(write({ workspace_roots: [pkg] }).status, 2, "workspace_roots");
-    assert.equal(write({ workspace_roots: ["/home/dev/other-repo", pkg] }).status, 2, "multiroot: any root can be the package");
-    assert.equal(write({ workspace_roots: ["/home/dev/other-repo"] }).status, 0, "no root is the package");
-    assert.equal(write({ workspace_roots: [pkg] }, "lib/keystore.test.mjs").status, 0, "tests stay writable");
-    assert.equal(write({ workspace_roots: pkg }).status, 0, "not an array: ignored");
-    // A payload that is JSON `null` has no fields to read roots from; it must still exit 0 like any
-    // payload with nothing to inspect, not die on the property access.
-    const nullPayload = runGuardWith(null);
-    assert.equal(nullPayload.status, 0, "a JSON null payload");
-    assert.equal(nullPayload.stderr, "", "and nothing thrown");
-    const odd = write({ workspace_roots: [42, null, {}, "", [pkg]] });
-    assert.equal(odd.status, 0, "non-string entries: ignored");
-    assert.equal(odd.stderr, "", "and nothing thrown");
-    // The hook's own working directory is NOT a root. The Cursor registration's command is relative
-    // (`./hooks/...`), so it works only when run from the plugin directory, which is package-shaped,
-    // while the workspace is any other repository; treating that directory as a root refused ordinary
-    // files there. Claude Code's registration uses `${CLAUDE_PLUGIN_ROOT}` instead.
-    const base = fs.mkdtempSync(path.join(os.tmpdir(), "guard-own-cwd-"));
+// Runs a copy of the hook installed at `rel` under a fresh directory: fn gets that directory and a function that
+// says whether a payload is refused by the hook started as `hook`.
+function withHookCopy(rel, fn) {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "guard-own-folder-"));
     try {
-        const inside = path.join(base, "plugins", "vc-secrets");
-        fs.mkdirSync(inside, { recursive: true });
-        const elsewhere = { workspace_roots: ["/home/u/some-js-app"] };
-        for (const file of ["src/lib/util.mjs", "lib/index.mjs", "clients.json", ".claude/skills/review/SKILL.md"]) {
-            assert.equal(write(elsewhere, file, inside).status, 0, `${file}: another repository, hook spawned from the package`);
-        }
-        assert.equal(write({ workspace_roots: [pkg] }, "lib/keystore.mjs", inside).status, 2,
-            "still covered through the payload's own roots");
+        fs.cpSync(fileURLToPath(new URL("./hooks", import.meta.url)), path.join(base, rel, "hooks"), { recursive: true });
+        fn(base, (pkg, payload) => spawnSync(process.execPath, [path.join(pkg, "hooks", "guard-declarations.mjs")], {
+            input: JSON.stringify(payload), encoding: "utf8", cwd: NEUTRAL_GUARD_CWD,
+        }).status === 2);
     } finally {
         fs.rmSync(base, { recursive: true, force: true });
     }
+}
+
+test("guard: the folder the guard runs from is closed, wherever it is and however it is spelled", () => {
+    // The package started as a plugin directory, or loaded in place from a local marketplace: no path shape says so.
+    withHookCopy("in-place", (base, refusedBy) => {
+        const pkg = path.join(base, "in-place");
+        // Started through a link, node reports the resolved path as the module's own, and the client sends the link's.
+        const link = path.join(base, "link");
+        fs.symlinkSync(pkg, link, "junction");
+        const real = fs.realpathSync(pkg);
+        const write = (file_path) => refusedBy(link, { tool_name: "Write", tool_input: { file_path } });
+        assert.equal(write(path.join(link, "lib", "x.mjs")), true, "through the link");
+        assert.equal(write(path.join(real, "lib", "x.mjs")), true, "by the real path");
+        assert.equal(write(path.join(`${real}-too`, "x.mjs")), false, "a sibling whose name starts the same");
+
+        // Removing a parent removes the folder; writing beside it does not.
+        const shell = (command) => refusedBy(pkg, { tool_name: "Bash", cwd: path.dirname(real), tool_input: { command } });
+        assert.equal(shell("rm -rf ../*"), true, "a parent, through a glob");
+        assert.equal(shell("rm -rf {x,in-place}/lib"), true, "through braces");
+        assert.equal(shell("touch ."), false, "the parent, with a verb that leaves its content alone");
+    });
 });
 
-test("guard: a drive-relative Windows path is read as relative to the client's cwd", () => {
-    // `C:lib\x` is lib\x under drive C's current directory. Read as a stream suffix it became the
-    // segment `C`, which no pattern matches -- an allow for a path naming a guarded file.
-    const pkg = "C:\\repo\\plugins\\vc-secrets";
-    // The case that tells the cwd form built from the sent path from one built from the raw path:
-    // joined raw, `C:..` stays inside a segment and the climb out of lib\ is lost.
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: "C:\\repo\\plugins\\vc-secrets\\lib",
-        tool_input: { file_path: "C:..\\clients.mjs" } }).status, 2, "climbing out of lib to a scoped name");
-    for (const p of ["C:lib\\keystore.mjs", "C:clients.mjs", "C:hooks\\targets.mjs", "d:lib\\keystore.mjs"]) {
-        assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg, tool_input: { file_path: p } }).status, 2, p);
+test("guard: a plugins folder moved by CLAUDE_CODE_PLUGIN_CACHE_DIR is closed like the default one", () => {
+    // Nothing in such a path is called `plugins`, and the clone in it is not the folder the hook runs from.
+    const installed = path.join("moved", "cache", "ai-tools", "vc-secrets", "0.5.0");
+    withHookCopy(installed, (base, refusedBy) => {
+        const file_path = path.join(base, "moved", "marketplaces", "ai-tools", "plugins", "vc-secrets", "x.mjs");
+        assert.equal(refusedBy(path.join(base, installed), { tool_name: "Write", tool_input: { file_path } }), true);
+    });
+});
+
+test("guard: a shell command is read in the grammar and the folder it runs in", () => {
+    // What a command writes is shell-targets.test.mjs's subject; this is what the guard hands to that reader.
+    const run = (tool_name, cwd, tool_input) => runGuardWith({ tool_name, cwd, tool_input });
+    assert.equal(run("PowerShell", "/repo", { command: "Set-Content -Value 1 -Path .claude/vc-secrets.json" }).status, 2, "read as PowerShell");
+    assert.equal(run("Bash", undefined, { command: "rm .claude/vc-secrets.json" }).status, 2, "no cwd in the payload");
+    // Cursor runs the command in working_directory, which need not be the session's cwd.
+    assert.equal(run("Shell", INSTALLED_COPY, { command: "rm x", working_directory: "/tmp" }).status, 0, "another folder than the session's");
+    assert.equal(run("Shell", path.posix.dirname(INSTALLED_COPY), { command: "rm lib/x.mjs", working_directory: path.posix.basename(INSTALLED_COPY) }).status, 2,
+        "a folder relative to the session's");
+    assert.match(run("Bash", "/repo", { command: 42 }).stderr, /unrecognised Bash payload -- not inspected/);
+});
+
+test("guard: a relative path is resolved against the payload's cwd, and an absolute one is not", () => {
+    const write = (cwd, file_path) => runGuardWith({ tool_name: "Write", cwd, tool_input: { file_path } }).status;
+    // `C:..\x` is drive-relative: ..\x under drive C's current directory. Read as a stream suffix it became the
+    // segment `C`; joined to cwd before its prefix is dropped, `C:..` stays inside a segment and the climb is lost.
+    assert.equal(write("C:\\Users\\dev\\.claude\\plugins\\marketplaces\\ai-tools\\plugins", "C:..\\.claude-plugin\\marketplace.json"), 2,
+        "the catalog of the marketplace clone, closed like the copy in it");
+    assert.equal(write(INSTALLED_COPY, "/tmp/clients.mjs"), 0, "an absolute path is never re-rooted");
+});
+
+test("guard: every usable entry of workspace_roots completes a relative path, and the hook's own directory does not", () => {
+    const write = (workspace_roots, spawnCwd) =>
+        runGuardWith({ tool_name: "Write", workspace_roots, tool_input: { file_path: "lib/keystore.mjs" } }, spawnCwd).status;
+    assert.equal(write(["/home/dev/other-repo", INSTALLED_COPY]), 2, "any root can be the package");
+    // Neither a root of another type nor a payload with no fields at all may stop the hook: exit 1 allows the call
+    // on one client and refuses it on another.
+    assert.equal(write([[INSTALLED_COPY]]), 0, "an entry that is not a string");
+    assert.equal(write({}), 0, "not an array");
+    assert.equal(runGuardWith(null).status, 0, "a JSON null payload");
+    // The Cursor registration's command is relative (`./hooks/...`), so it works only when run from the plugin
+    // directory, which is the installed copy, while the workspace is any other repository: treating that directory
+    // as a root would refuse every file there.
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "guard-own-cwd-"));
+    try {
+        const inside = path.join(base, "plugins", "cache", "ai-tools", "vc-secrets", "0.5.0");
+        fs.mkdirSync(inside, { recursive: true });
+        assert.equal(write(["/home/u/some-js-app"], inside), 0, "the hook spawned from an installed copy");
+    } finally {
+        fs.rmSync(base, { recursive: true, force: true });
     }
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: "C:\\repo\\plugins\\other",
-        tool_input: { file_path: "C:..\\vc-secrets\\lib\\x.mjs" } }).status, 2, "climbing into the package");
-    assert.equal(runGuardOn("C:vc-secrets.mjs").status, 2, "file-matched, no cwd needed");
-    assert.equal(runGuardWith({ tool_name: "Write", cwd: pkg, tool_input: { file_path: "C:lib\\x.test.mjs" } }).status, 0,
-        "tests stay writable");
-});
-
-test("guard: the pattern is machine-wide, and a same-named file in an unrelated repo is refused", () => {
-    // Accepted behaviour, pinned so it stops being nobody's decision. Matching by file rather than by
-    // directory is what reaches every home this module has -- a checkout, the plugin cache, another
-    // marketplace's directory -- and no prefix reaches all three. The cost arrives with it: this hook
-    // is registered by an enabled plugin, so it runs in every repository on the machine, and somebody
-    // else's `vc-secrets.mjs` gets a refusal whose remedy does not apply to them.
-    assert.equal(runGuardOn("some-other-project/src/vc-secrets.mjs").status, 2,
-        "a cost of file-matching, not an oversight -- change this test deliberately or not at all");
-});
-
-test("guard: every file deliberately outside the set stays writable", () => {
-    // What this pins is one decision: `README.md` grants nothing, so it stays writable. The isolating
-    // mutation is a pattern that reaches it -- adding `README\.md` to the scoped alternation reddens
-    // this test and no other.
-    //
-    // One obvious mutation does NOT pin it, and the green it produces means nothing: widening the module
-    // alternation to `vc-secrets(-[a-z]+)?\.mjs$` swallows no file, because no `vc-secrets-*` file is
-    // outside the guarded set -- a prefix sweep and the explicit list are behaviourally identical here.
-    // Written down because that green looks like coverage and is the absence of a subject.
-    for (const outside of UNGUARDED_FILES) {
-        assert.equal(runGuardOn(`plugins/vc-secrets/${outside}`).status, 0, `${outside}: outside the set on purpose`);
-    }
-});
-
-test("guard: the installed shim keeps its reinstall remedy, and the source copy gets the PR one", () => {
-    // Order-dependent, and nothing else notices if the order is undone: the module pattern also matches
-    // the installed path, so checking it first would answer an installed-copy edit with "open a PR",
-    // where the fix is a reinstall. Both remedies are correct and each is useless in the other place.
-    const installed = runGuardOn("plugins/data/vc-secrets-ai-tools/vc-secrets-shim.mjs");
-    assert.equal(installed.status, 2);
-    assert.match(installed.stderr, /reinstall it with the vc-secrets install skill/);
-
-    const source = runGuardOn("plugins/vc-secrets/vc-secrets-shim.mjs");
-    assert.equal(source.status, 2);
-    assert.doesNotMatch(source.stderr, /reinstall it with the vc-secrets install skill/);
-    assert.match(source.stderr, /human PR/);
-});
-
-// There is deliberately no test asserting that nothing on the run path imports `vc-secrets-probe.mjs`.
-// The claim is true and checkable, and it decides nothing: membership does not turn on the import graph
-// at all, so no edge appearing or disappearing can move a file in or out of the guarded set. A test for
-// it would pin a fact and read as pinning a policy.
-
-test("guard: every file this package ships is classified -- guarded or deliberately not", () => {
-    // The enumeration is every file in the package directory, walked from disk, and the absence of any
-    // filter on it is not a preference: three different filters have each hidden a file that belonged
-    // here, and each is named below. A hand-kept list cannot report the file somebody adds beside it.
-    // A filtered walk is worse: it reports a confident, complete-looking answer about the part it can
-    // see. This test has twice been that walk -- first filtering to `.mjs`, which hid
-    // `hooks/hooks.json`, an off switch one key wide; then skipping dot-directories as "manifests
-    // rather than package code", which hid `.cursor-plugin/plugin.json`, the file that POINTS at a
-    // guarded registration and is cheaper to repoint than the registration is to edit. Then the same
-    // question in its "is it prose?" form put five skill files under "the documentation", and every
-    // one of those clauses was false for them. Each filter answered "what KIND of file is this?" where
-    // the criterion asks what an edit to it can DO -- and the next filter of that shape would hide the
-    // next one.
-    //
-    // If this ever fails on a file nobody added, read it as the package having grown untracked scratch
-    // beside its own code, and say so -- do not answer it by filtering the file out, which is how both
-    // of the misses above were introduced.
-    //
-    // So this walk has no filter of any kind: every directory is descended and every FILE is reported,
-    // dot-directories included. The test files are a list of their own rather than an exclusion,
-    // because an exclusion is a filter and this test is about not having one.
-    //
-    // `git ls-files` would be a better subject still -- it names what the package ships -- and it is
-    // deliberately not used: the mutation control runs the suite from a copied directory that is not a
-    // git repository, so the check would fail there for a reason having nothing to do with the mutation
-    // under test, and every mutation would redden two tests instead of one.
-    const root = fileURLToPath(new URL("./", import.meta.url));
-    const walk = (dir, prefix = "") => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-        (e.isDirectory() ? walk(path.join(dir, e.name), `${prefix}${e.name}/`) : [`${prefix}${e.name}`]));
-    const shipped = walk(root).sort();
-    assert.ok(shipped.length > 20, `expected the package's files, got ${shipped.length}`);
-
-    assert.deepEqual(shipped,
-        [...GUARDED_ANYWHERE, ...GUARDED_IN_PACKAGE, ...UNGUARDED_FILES, ...TEST_FILES].sort(),
-        "a shipped file is in none of the four lists -- decide whether it is loaded into a token-holding "
-        + "process, relaxes what an agent may do without a human, or decides the content of a file "
-        + "that does either, "
-        + "then add it to one");
 });
 
 test("ci: the workflow runs every test file in this package, through the quoted glob", () => {
@@ -2994,10 +2740,7 @@ test("guard-declarations: a guarded file is blocked under the dot, separator, tr
         // A stream on a directory in the path: `dir::$INDEX_ALLOCATION` still resolves through the directory.
         ["C:\\Users\\dev\\.config\\vc-secrets::$INDEX_ALLOCATION\\trust.json", /trust file/],
         ["C:\\repo\\.claude::$INDEX_ALLOCATION\\vc-secrets.json", /declaration/],
-        ["plugins/vc-secrets/./vc-secrets.mjs", /own code/],
-        ["plugins/vc-secrets/vc-secrets-oauth.mjs::$DATA", /own code/],
-        ["plugins/vc-secrets/skills/doctor/./SKILL.md", /own code/],
-        ["/home/dev/.claude/plugins/data/vc-secrets-ai-tools/./vc-secrets-shim.mjs", /shim/],
+        ["/home/dev/.claude/plugins/data/vc-secrets-ai-tools/./vc-secrets-shim.mjs", /reinstall it with the vc-secrets install skill/],
     ];
     for (const [spelling, reason] of spellings) {
         const r = runGuardOn(spelling);
