@@ -20,6 +20,9 @@ import { renameInModel } from "../script-check/fix.mjs";
 import { poolLabel, poolOf, walkAccount } from "../lib/pool.mjs";
 import { poolUser } from "../lib/sign-in.mjs";
 import { openCheck } from "../script-check/resume.mjs";
+import { deriveFlows } from "../script-check/flow.mjs";
+import { flowData, stepRequests } from "../script-check/report-flow.mjs";
+import { readdirSync } from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
@@ -318,6 +321,35 @@ export async function cases() {
     out.push(row("s68", "an ended check without its HARs still resumes (report and pr read no HAR); one still to smoke does not", [true, true, true, false, false],
       [gone("passed", { pr: { number: 236 } }).resume, gone("blocked-product").resume, gone("blocked-smoke").resume, gone("smoking").resume, gone("blocked-secret").resume]));
     out.push(row("s66", "a check still walking resumes without its HAR folder (nothing was saved yet)", { resume: true, missing: 4 }, ((r) => ({ resume: r.resume, missing: r.walksMissing.length }))(go({ phase: "walking" }, { harDir: false }))));
+  }
+  // The user-path map: read from the journeys' code, drawn from the model when the code says otherwise, its data escaped.
+  {
+    const FD = join(FX, "flow");
+    const files = {};
+    for (const dir of ["journeys", "pages", "core"]) for (const f of readdirSync(join(FD, dir))) files[`${dir}/${f}`] = readFileSync(join(FD, dir, f), "utf8");
+    const model = JSON.parse(readFileSync(join(FD, "model.json"), "utf8"));
+    const flows = deriveFlows({ files, model });
+    const shop = flows.groups.Shop;
+    out.push(row("s69", "the path is read from the code: the loop's count, a `|| !chance` continue, a nested chance; a guard's exit is not drawn", {
+      derived: true,
+      items: [{ s: "home" }, { s: "sign-in" }, { loop: "Repeats 10 times", items: [{ s: "keyword search" }, { s: "search results page" }, { q: "Opens a product?", key: "openProductPage", b: [{ p: 80, label: "80% · yes", items: [{ s: "product page" }, { q: "Adds it to the cart?", key: "addProductToCart", b: [{ p: 15, label: "15% · yes", items: [{ s: "add to cart" }] }, { p: 85, label: "85% · no", items: [] }] }] }, { p: 20, label: "20% · next pass", items: [] }] }] }, { s: "sign-out" }],
+      pauses: { "sign-in": ["login"], "keyword search": ["searchSubmit"], "product page": ["productPage"] },
+    }, { derived: shop.derived, items: shop.items, pauses: Object.fromEntries(["sign-in", "keyword search", "product page"].map((k) => [k, shop.pauses[k]])) }));
+    const odd = flows.groups.Odd;
+    out.push(row("s70", "a path that does not match model.json is drawn in model order, with the reason", { derived: false, items: ["home", "sign-in", "product page", "add to cart", "sign-out"], names: true },
+      { derived: odd.derived, items: odd.items.map((i) => i.s), names: /add to cart/.test(odd.note || "") }));
+    out.push(row("s71", "a step's requests: unchanged, a removed one in its old place, a renamed one as old → new, an added one last",
+      [["A", "same"], ["X", "del"], ["B_Old", "old"], ["B_New", "rep"], ["C", "add"]],
+      stepRequests(["A", "X", "B_Old"], ["A", "B_New", "C"], new Map([["B_New", "B_Old"]])).map((r) => [r.n, r.c])));
+    const steps = { Shop: { before: { steps: model.groups.Shop.steps, requestMap: { "product page": ["GetProduct"] } }, after: { steps: model.groups.Shop.steps, requestMap: model.groups.Shop.requestMap } }, Odd: { before: { steps: ["home"], requestMap: {} }, after: { steps: model.groups.Odd.steps, requestMap: {} } } };
+    const data = flowData({ model, flows, steps, documents: { AddOrUpdateCartPayment: "# a comment\nmutation AddOrUpdateCartPayment { x }", AddItem: "mutation AddItem { x }", GetProduct: "query GetProduct { x }" }, entries: [{ bin: "follow", group: "Shop", step: "product page", message: "m1" }, { bin: "finding", step: "product page", message: "f1" }] });
+    const pp = data.steps["Shop\nproduct page"];
+    out.push(row("s72", "the map's data: what a variant's mutation changes, the step's notes and findings, new steps, the pauses in seconds",
+      { writes: { AddOrUpdateCartPayment_UpdateMethodAndAddress: "the cart", AddItem: "the cart" }, notes: ["m1"], findings: ["f1"], pauses: [["productPage", 3, 5]], oddNew: true },
+      { writes: data.writes, notes: pp.notes, findings: pp.findings, pauses: pp.pauses, oddNew: data.steps["Odd\nsign-in"].isNew }));
+    const page = renderReport({ decisions: { sprint: "26-25", branch: "loadtest/sprint-26-25", outcome: "ready-for-run", entries: [], smokes: { attempts: [] } }, diff: "", flow: data });
+    out.push(row("s73", "the page with the map: the data escaped inside its script, nothing loaded from outside, the map drawn in the page", { escaped: true, external: false, map: true },
+      { escaped: !page.includes("<script>x") && page.includes("\\u003cscript>x"), external: /<link|\ssrc=|@import|url\((?!#)/i.test(page), map: page.includes('id="f-data"') && page.includes("f-flow") }));
   }
   return out;
 }

@@ -1,0 +1,498 @@
+// scripts/script-check/flow.mjs — the user's path of every group, read from the harness's own code: which steps a visit
+// goes through, where the user chooses (a `rng.chance(methodology.chance.<key>)` in a journey) and with what
+// probability, and which part repeats (a loop of the journey). The report draws it (report-flow.mjs).
+//
+// Read, never run: the TypeScript compiler API parses journeys/, pages/ and core/Journey.ts, and a small walker follows
+// the calls a journey makes to its pages (`p.<page>.<method>(…)`), each page method to its `this.step('<name>', …)` and
+// `think.pause('<key>')`, and the skeleton of core/Journey.ts run() (home → sign-in → body → sign-out). A branch that
+// only leaves the visit (`if (!x) return …`, `continue` with no chance in it) is an error path and is not drawn.
+//
+// It knows the shapes the harness uses, not every program: when the steps it read differ from the group's steps in
+// model.json, the group falls back to model.json's step list, in order, with a note — never a wrong drawing. Pure: files
+// and the model in, the flows out.
+import { loadTs } from "../lib/sprint-grammar.mjs";
+
+/** The question each choice asks, for the chance keys the harness has; any other key is spelled from its name. */
+const QUESTIONS = Object.freeze({
+  openProductPage: "Opens a product?",
+  addProductToCart: "Adds it to the cart?",
+  searchShare: "Looks by keyword search?",
+});
+const words = (key) => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
+export const question = (key) => QUESTIONS[key] || `${words(key).replace(/^./, (c) => c.toUpperCase())}?`;
+
+/**
+ * @typedef {{ s: string } | { loop: string, items: Item[] } | { q: string, key: string, b: Array<{ p: number|null, label: string, items: Item[] }> }} Item
+ */
+
+/**
+ * The flow of every group in model.groups.
+ * @param {{ files: Record<string, string>, model: object }} input  files keyed by their path under load-tests/
+ *   (journeys/…, pages/…, core/Journey.ts)
+ * @returns {{ groups: Record<string, { items: Item[], derived: boolean, note: string|null, pauses: Record<string, string[]> }> }}
+ */
+export function deriveFlows({ files, model }) {
+  const groups = Object.keys((model && model.groups) || {});
+  const out = { groups: {} };
+  const linear = (g, note) => ({ items: [...new Set(model.groups[g].steps || [])].map((s) => ({ s })), derived: false, note, pauses: {} });
+  const ts = loadTs();
+  if (!ts) {
+    for (const g of groups) out.groups[g] = linear(g, "the TypeScript compiler could not be loaded: the steps are shown in model order, without choices and repeats");
+    return out;
+  }
+  let reader;
+  try {
+    reader = new Reader(ts, files || {}, model);
+  } catch (e) {
+    for (const g of groups) out.groups[g] = linear(g, `the harness code could not be read (${e.message}): the steps are shown in model order`);
+    return out;
+  }
+  for (const g of groups) {
+    try {
+      const f = reader.group(g);
+      const read = new Set(stepsOf(f.items));
+      const declared = new Set(model.groups[g].steps || []);
+      const extra = [...read].filter((s) => !declared.has(s));
+      const missing = [...declared].filter((s) => !read.has(s));
+      if (extra.length || missing.length) {
+        const why = [extra.length && `the code has ${extra.map((s) => `«${s}»`).join(", ")} that model.json does not list`, missing.length && `model.json lists ${missing.map((s) => `«${s}»`).join(", ")} that the code was not seen to reach`].filter(Boolean).join("; ");
+        out.groups[g] = { ...linear(g, `the path read from the code does not match model.json (${why}): the steps are shown in model order`), pauses: f.pauses };
+      } else out.groups[g] = { items: f.items, derived: true, note: null, pauses: f.pauses };
+    } catch (e) {
+      out.groups[g] = linear(g, `${e.message}: the steps are shown in model order`);
+    }
+  }
+  return out;
+}
+
+/** Every step name an item list reaches, in order (repeats kept). */
+export function stepsOf(items) {
+  return (items || []).flatMap((i) => (i.s ? [i.s] : i.loop ? stepsOf(i.items) : (i.b || []).flatMap((b) => stepsOf(b.items))));
+}
+
+const UNKNOWN = Symbol("unknown");
+
+class Reader {
+  constructor(ts, files, model) {
+    this.ts = ts;
+    this.model = model;
+    this.sources = new Map();
+    for (const [path, text] of Object.entries(files)) {
+      if (!/\.ts$/.test(path)) continue;
+      this.sources.set(path, ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS));
+    }
+    // Every class of the files, by name: its declaration, the file's module constants and its base class.
+    this.classes = new Map();
+    for (const sf of this.sources.values()) {
+      const consts = this.constants(sf);
+      for (const st of sf.statements) {
+        if (!ts.isClassDeclaration(st) || !st.name) continue;
+        const ext = (st.heritageClauses || []).find((h) => h.token === ts.SyntaxKind.ExtendsKeyword);
+        const base = ext && ext.types[0] && ts.isIdentifier(ext.types[0].expression) ? ext.types[0].expression.text : null;
+        const methods = new Map();
+        for (const m of st.members) if (ts.isMethodDeclaration(m) && m.name && (ts.isIdentifier(m.name) || ts.isPrivateIdentifier(m.name)) && m.body) methods.set(m.name.text, m);
+        this.classes.set(st.name.text, { decl: st, consts, base, methods, file: sf.fileName });
+      }
+    }
+    this.journeyOf = this.groupClasses();
+  }
+
+  /** Top-level `const X = <literal>` of a file, evaluated. */
+  constants(sf) {
+    const ts = this.ts;
+    const env = new Map();
+    for (const st of sf.statements) {
+      if (!ts.isVariableStatement(st)) continue;
+      for (const d of st.declarationList.declarations) {
+        if (ts.isIdentifier(d.name) && d.initializer) {
+          const v = this.value(d.initializer, env);
+          if (v !== UNKNOWN) env.set(d.name.text, v);
+        }
+      }
+    }
+    return env;
+  }
+
+  /** The value of a constant expression (strings, numbers, object literals, names of constants), or UNKNOWN. */
+  value(node, env) {
+    const ts = this.ts;
+    if (!node) return UNKNOWN;
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+    if (ts.isNumericLiteral(node)) return Number(node.text);
+    if (node.kind === ts.SyntaxKind.TrueKeyword) return true;
+    if (node.kind === ts.SyntaxKind.FalseKeyword) return false;
+    if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node) || (ts.isSatisfiesExpression && ts.isSatisfiesExpression(node))) return this.value(node.expression, env);
+    if (ts.isIdentifier(node)) return env && env.has(node.text) ? env.get(node.text) : UNKNOWN;
+    if (ts.isObjectLiteralExpression(node)) {
+      const o = {};
+      for (const p of node.properties) {
+        if (ts.isPropertyAssignment(p) && (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name))) {
+          const v = this.value(p.initializer, env);
+          if (v === UNKNOWN) return UNKNOWN;
+          o[p.name.text] = v;
+        } else if (ts.isShorthandPropertyAssignment(p)) {
+          const v = this.value(p.name, env);
+          if (v === UNKNOWN) return UNKNOWN;
+          o[p.name.text] = v;
+        } else return UNKNOWN;
+      }
+      return o;
+    }
+    if (ts.isPropertyAccessExpression(node)) {
+      const o = this.value(node.expression, env);
+      return o !== UNKNOWN && o && typeof o === "object" && Object.prototype.hasOwnProperty.call(o, node.name.text) ? o[node.name.text] : UNKNOWN;
+    }
+    if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind;
+      const eq = op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken;
+      const ne = op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken;
+      if (eq || ne) {
+        const a = this.value(node.left, env);
+        const b = this.value(node.right, env);
+        if (a === UNKNOWN || b === UNKNOWN) return UNKNOWN;
+        return eq ? a === b : a !== b;
+      }
+    }
+    return UNKNOWN;
+  }
+
+  /** journeys/index.ts: `Group1: new SearchJourney(h, 'Group1')` → Group1 → SearchJourney. */
+  groupClasses() {
+    const ts = this.ts;
+    const out = new Map();
+    // journeys/index.ts maps the groups; without it, any journeys/ file that does.
+    const index = this.sources.has("journeys/index.ts") ? ["journeys/index.ts"] : [...this.sources.keys()].filter((p) => /^journeys\//.test(p));
+    for (const path of index) {
+      const sf = this.sources.get(path);
+      const visit = (n) => {
+        if (ts.isPropertyAssignment(n) && (ts.isIdentifier(n.name) || ts.isStringLiteral(n.name)) && n.initializer && ts.isNewExpression(n.initializer) && ts.isIdentifier(n.initializer.expression)) {
+          out.set(n.name.text, n.initializer.expression.text);
+        }
+        ts.forEachChild(n, visit);
+      };
+      visit(sf);
+    }
+    return out;
+  }
+
+  method(className, name) {
+    for (let c = this.classes.get(className), guard = 0; c && guard < 10; c = this.classes.get(c.base), guard++) {
+      if (c.methods.has(name)) return { m: c.methods.get(name), owner: c };
+    }
+    return null;
+  }
+
+  /** The flow of one group: the skeleton of the journey's run() with its body() spliced in. */
+  group(g) {
+    const cls = this.journeyOf.get(g);
+    if (!cls) throw new Error(`journeys/ names no journey for ${g}`);
+    const pagesM = this.method(cls, "pages");
+    const bodyM = this.method(cls, "body");
+    const runM = this.skeleton(cls);
+    if (!pagesM || !bodyM || !runM) throw new Error(`${cls} has no ${!pagesM ? "pages()" : !bodyM ? "body()" : "method that calls this.body()"} the reader can follow`);
+    const pages = this.pageMap(pagesM.m);
+    const pauses = {};
+    const ctx = { pages, pauses, consts: this.classes.get(cls).consts, body: null };
+    ctx.body = this.list(bodyM.m.body.statements, ctx);
+    const items = this.list(runM.m.body.statements, ctx);
+    if (!ctx.bodyUsed) throw new Error(`the reader did not find where ${cls}'s run() calls body()`);
+    return { items: tidy(items), pauses: Object.fromEntries(Object.entries(pauses).map(([k, v]) => [k, [...v]])) };
+  }
+
+  /** The pass every journey shares: the method of the class or its bases that calls `this.body(…)` (run(), #pass(), …). */
+  skeleton(className) {
+    const ts = this.ts;
+    const callsBody = (m) => {
+      let hit = false;
+      const visit = (n) => {
+        if (hit) return;
+        if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.expression.kind === ts.SyntaxKind.ThisKeyword && n.expression.name.text === "body") { hit = true; return; }
+        ts.forEachChild(n, visit);
+      };
+      visit(m.body);
+      return hit;
+    };
+    for (let c = this.classes.get(className), guard = 0; c && guard < 10; c = this.classes.get(c.base), guard++) {
+      for (const [name, m] of c.methods) if (name !== "body" && callsBody(m)) return { m, owner: c };
+    }
+    return null;
+  }
+
+  /** pages(): `return { home: new HomePage(ctx), … }` → home → HomePage. */
+  pageMap(m) {
+    const ts = this.ts;
+    const map = new Map();
+    const visit = (n) => {
+      if (ts.isPropertyAssignment(n) && (ts.isIdentifier(n.name) || ts.isStringLiteral(n.name)) && ts.isNewExpression(n.initializer) && ts.isIdentifier(n.initializer.expression)) map.set(n.name.text, n.initializer.expression.text);
+      ts.forEachChild(n, visit);
+    };
+    visit(m.body);
+    if (!map.size) throw new Error("pages() builds no page the reader can follow");
+    return map;
+  }
+
+  /** A statement list of a journey → items. */
+  list(statements, ctx) {
+    const out = [];
+    const sts = [...statements];
+    for (let i = 0; i < sts.length; i++) {
+      const st = sts[i];
+      const r = this.statement(st, ctx, sts.slice(i + 1));
+      out.push(...r.items);
+      if (r.consumedRest) break;
+    }
+    return out;
+  }
+
+  statement(st, ctx, rest) {
+    const ts = this.ts;
+    const none = { items: [] };
+    if (ts.isBlock(st)) return { items: this.list(st.statements, ctx) };
+    if (ts.isTryStatement(st)) return { items: [...this.list(st.tryBlock.statements, ctx), ...(st.finallyBlock ? this.list(st.finallyBlock.statements, ctx) : [])] };
+    if (ts.isIfStatement(st)) return this.ifStatement(st, ctx, rest);
+    if (ts.isForStatement(st) || ts.isWhileStatement(st) || ts.isDoStatement(st) || ts.isForOfStatement(st) || ts.isForInStatement(st)) {
+      return { items: [{ loop: this.loopLabel(st), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx) }] };
+    }
+    if (ts.isContinueStatement(st) || ts.isBreakStatement(st) || ts.isEmptyStatement(st)) return none;
+    if (ts.isExpressionStatement(st) || ts.isVariableStatement(st) || ts.isReturnStatement(st)) return { items: this.calls(st, ctx) };
+    if (ts.isFunctionDeclaration(st) || ts.isClassDeclaration(st) || ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st)) return none;
+    throw new Error(`a ${ts.SyntaxKind[st.kind]} in a journey the reader does not follow (line ${lineOf(st)})`);
+  }
+
+  /** Does a branch only leave (return / continue / break as its last statement)? */
+  exits(st) {
+    const ts = this.ts;
+    if (!st) return false;
+    if (ts.isBlock(st)) return st.statements.length > 0 && this.exits(st.statements[st.statements.length - 1]);
+    return ts.isReturnStatement(st) || ts.isContinueStatement(st) || ts.isBreakStatement(st) || ts.isThrowStatement(st);
+  }
+
+  /** `rng.chance(m.chance.<key>)` in a condition: the key and whether it is negated (`!…`). */
+  chance(cond) {
+    const ts = this.ts;
+    let found = null;
+    const visit = (n) => {
+      if (found) return;
+      if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === "chance" && n.arguments.length === 1) {
+        const a = n.arguments[0];
+        if (ts.isPropertyAccessExpression(a) && ts.isPropertyAccessExpression(a.expression) && a.expression.name.text === "chance") {
+          let p = n.parent;
+          while (p && ts.isParenthesizedExpression(p)) p = p.parent;
+          found = { key: a.name.text, negated: !!(p && ts.isPrefixUnaryExpression(p) && p.operator === ts.SyntaxKind.ExclamationToken), call: n };
+          return;
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(cond);
+    return found;
+  }
+
+  ifStatement(st, ctx, rest) {
+    const ts = this.ts;
+    const ch = this.chance(st.expression);
+    const pre = this.calls(st.expression, ctx);
+    const thenExits = this.exits(st.thenStatement);
+    const block = (s) => (s ? this.list(ts.isBlock(s) ? s.statements : [s], ctx) : []);
+    if (ch) {
+      const p = probability(this.model, ch.key);
+      if (ch.negated && thenExits) {
+        // `if (… || !chance(k)) continue;` — with k% the user goes on with the rest of the pass, otherwise the pass ends.
+        const goesOn = this.list(rest, ctx);
+        const last = lastOf(st.thenStatement, ts);
+        const stop = last && ts.isContinueStatement(last) ? "next pass" : "stops here";
+        return { items: [...pre, choice(ch.key, [{ p, items: goesOn, yes: true }, { p: p == null ? null : 100 - p, items: [], word: stop }])], consumedRest: true };
+      }
+      const yes = ch.negated ? block(st.elseStatement) : block(st.thenStatement);
+      const no = ch.negated ? block(st.thenStatement) : block(st.elseStatement);
+      return { items: [...pre, choice(ch.key, [{ p, items: yes, yes: true }, { p: p == null ? null : 100 - p, items: no }])] };
+    }
+    if (thenExits) return { items: [...pre, ...block(st.elseStatement)] };    // a guard: the exit is an error path
+    const t = block(st.thenStatement);
+    const e = block(st.elseStatement);
+    if (t.length && e.length) {
+      const text = st.expression.getText().replace(/\s+/g, " ");
+      return { items: [...pre, { q: `${text}?`, key: null, b: [{ p: null, label: "yes", items: t }, { p: null, label: "otherwise", items: e }] }] };
+    }
+    return { items: [...pre, ...t, ...e] };
+  }
+
+  /** What a loop repeats, in words: a methodology number, the cart filling up to the profile's lines, or the condition. */
+  loopLabel(st) {
+    const ts = this.ts;
+    const cond = ts.isForStatement(st) || ts.isWhileStatement(st) || ts.isDoStatement(st) ? (st.condition || st.expression) : st.expression;
+    if (!cond) return "Repeats";
+    const text = cond.getText().replace(/\s+/g, " ");
+    const meth = (this.model && this.model.methodology) || {};
+    let times = null;
+    const visit = (n) => {
+      if (times != null) return;
+      if (ts.isPropertyAccessExpression(n)) {
+        const chain = n.getText().replace(/\s+/g, "").split(".");
+        for (let k = 1; k < chain.length; k++) {
+          const v = chain.slice(k).reduce((o, x) => (o && typeof o === "object" ? o[x] : undefined), meth);
+          if (typeof v === "number") { times = v; return; }
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(cond);
+    if (times != null) return `Repeats ${times} times`;
+    const m = /\.cart\.lines\s*<\s*([A-Za-z_$][\w$]*)/.exec(text);
+    if (m) {
+      const name = m[1];
+      const dflt = this.model && this.model.data && typeof this.model.data[name] === "number" ? this.model.data[name] : null;
+      const per = Object.entries((this.model && this.model.profiles) || {}).filter(([, p]) => p && typeof p[name] === "number" && p[name] !== dflt).map(([k, p]) => `${p[name]} in the ${k} run`);
+      if (dflt == null && !per.length) return `Repeats while ${text}`;
+      return `Repeats until the cart holds ${dflt != null ? `${dflt} products${per.length ? ` (${per.join(", ")})` : ""}` : per.join(", ")}`;
+    }
+    return `Repeats while ${text}`;
+  }
+
+  /** The page calls of an expression or statement, in source order, each expanded to its steps. */
+  calls(node, ctx) {
+    const ts = this.ts;
+    const out = [];
+    const visit = (n) => {
+      if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
+        const callee = n.expression;
+        // this.body(…) in run(): the journey's own part.
+        if (callee.expression.kind === ts.SyntaxKind.ThisKeyword && callee.name.text === "body") {
+          if (!ctx.body) throw new Error("body() is called before it is read");
+          ctx.bodyUsed = true;
+          out.push(...ctx.body);
+          return;
+        }
+        // p.<page>.<method>(…)
+        if (ts.isPropertyAccessExpression(callee.expression) && ts.isIdentifier(callee.expression.expression) && ctx.pages.has(callee.expression.name.text)) {
+          n.arguments.forEach(visit);
+          const page = ctx.pages.get(callee.expression.name.text);
+          const args = n.arguments.map((a) => this.value(a, ctx.consts));
+          for (const s of this.pageSteps(page, callee.name.text, args, ctx.pauses)) out.push({ s });
+          return;
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(node);
+    return out;
+  }
+
+  /** The step names one page method opens, in order; its pauses go to ctx.pauses of the step they wait around. */
+  pageSteps(className, methodName, args, pauses) {
+    const steps = [];
+    const waiting = [];
+    const sink = {
+      step: (name) => {
+        steps.push(name);
+        for (const k of waiting.splice(0)) (pauses[name] ||= new Set()).add(k);
+      },
+      pause: (k) => { if (steps.length) (pauses[steps[steps.length - 1]] ||= new Set()).add(k); else waiting.push(k); },
+    };
+    this.walkMethod(className, methodName, args, sink, 0);
+    for (const k of waiting.splice(0)) if (steps.length) (pauses[steps[steps.length - 1]] ||= new Set()).add(k);
+    return steps;
+  }
+
+  walkMethod(className, methodName, args, sink, depth) {
+    const ts = this.ts;
+    if (depth > 6) return;
+    const found = this.method(className, methodName);
+    if (!found) throw new Error(`${className}.${methodName}() is not in pages/`);
+    const { m, owner } = found;
+    const env = new Map(owner.consts);
+    m.parameters.forEach((p, i) => {
+      if (!ts.isIdentifier(p.name)) return;
+      const v = args[i] !== undefined && args[i] !== UNKNOWN ? args[i] : p.initializer ? this.value(p.initializer, env) : UNKNOWN;
+      if (v !== UNKNOWN) env.set(p.name.text, v);
+    });
+    // A local `const f = () => {…}` is walked where it is called (or handed to step()), not where it is written.
+    const local = new Map();
+    const fnBody = (a) => (a && ts.isIdentifier(a) && local.has(a.text) ? local.get(a.text) : null);
+    const visit = (n) => {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && (ts.isArrowFunction(n.initializer) || ts.isFunctionExpression(n.initializer))) {
+        local.set(n.name.text, n.initializer.body);
+        return;
+      }
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && local.has(n.expression.text)) {
+        n.arguments.forEach(visit);
+        const body = local.get(n.expression.text);
+        local.delete(n.expression.text);                 // no recursion through a local function
+        visit(body);
+        local.set(n.expression.text, body);
+        return;
+      }
+      if (ts.isIfStatement(n)) {
+        const c = this.value(n.expression, env);
+        visit(n.expression);
+        if (c === true) visit(n.thenStatement);
+        else if (c === false) { if (n.elseStatement) visit(n.elseStatement); }
+        else { visit(n.thenStatement); if (n.elseStatement) visit(n.elseStatement); }
+        // `if (a === b) return this.step(a…)` decided statically: what follows the return is not reached.
+        if (c === true && this.exits(n.thenStatement)) throw STOP;
+        return;
+      }
+      if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression)) {
+        const callee = n.expression;
+        const name = callee.name.text;
+        const onThis = callee.expression.kind === ts.SyntaxKind.ThisKeyword;
+        if (onThis && name === "step" && n.arguments.length >= 1) {
+          const v = this.value(n.arguments[0], env);
+          sink.step(v === UNKNOWN ? `?${n.arguments[0].getText()}` : String(v));
+          for (const a of n.arguments.slice(1)) { const b = fnBody(a); visit(b || a); }
+          return;
+        }
+        if (name === "pause" && n.arguments.length >= 1 && ts.isStringLiteral(n.arguments[0])) { sink.pause(n.arguments[0].text); return; }
+        if (onThis && this.method(className, name)) {
+          n.arguments.forEach(visit);
+          this.walkMethod(className, name, n.arguments.map((a) => this.value(a, env)), sink, depth + 1);
+          return;
+        }
+      }
+      ts.forEachChild(n, visit);
+    };
+    try {
+      for (const st of m.body.statements) visit(st);
+    } catch (e) {
+      if (e !== STOP) throw e;
+    }
+  }
+}
+
+const STOP = Symbol("stop");
+const lineOf = (n) => n.getSourceFile().getLineAndCharacterOfPosition(n.getStart()).line + 1;
+const lastOf = (s, ts) => (ts.isBlock(s) ? s.statements[s.statements.length - 1] : s);
+
+function probability(model, key) {
+  const v = model && model.methodology && model.methodology.chance && model.methodology.chance[key];
+  return typeof v === "number" && v >= 0 && v <= 100 ? v : null;
+}
+
+/** A choice with its branch labels: `80% · yes`, or the branch's first step when the two branches start differently. */
+function choice(key, branches) {
+  const firsts = branches.map((b) => stepsOf(b.items)[0] || null);
+  const distinct = firsts.every(Boolean) && new Set(firsts).size === firsts.length;
+  return {
+    q: question(key),
+    key,
+    b: branches.map((b, i) => ({
+      p: b.p,
+      label: `${b.p == null ? "" : `${b.p}% · `}${distinct ? firsts[i] : b.word || (b.yes ? "yes" : "no")}`,
+      items: b.items,
+    })),
+  };
+}
+
+/** Drop empty loops and choices whose branches reach no step (a choice of nothing draws nothing). */
+function tidy(items) {
+  const out = [];
+  for (const i of items) {
+    if (i.s) out.push(i);
+    else if (i.loop) { const inner = tidy(i.items); if (inner.length) out.push({ loop: i.loop, items: inner }); }
+    else {
+      const b = i.b.map((x) => ({ ...x, items: tidy(x.items) }));
+      if (b.some((x) => x.items.length)) out.push({ ...i, b });
+    }
+  }
+  return out;
+}

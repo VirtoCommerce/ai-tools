@@ -31,6 +31,7 @@ import { openOrUpdatePr, prBody } from "./script-check/pr.mjs";
 import { markStep, runTriage } from "./script-check/cycle.mjs";
 import { beginSprint, classifyAt, defaultFixDeps, runFix } from "./script-check/fix.mjs";
 import { renderReport } from "./script-check/report-html.mjs";
+import { readFlow } from "./script-check/report-flow.mjs";
 import { fetchIntrospection, validateDocuments } from "./script-check/schema.mjs";
 import { readScriptDocuments } from "./script-check/script-files.mjs";
 import { MAX_ATTEMPTS, runSmoke } from "./script-check/smoke.mjs";
@@ -187,10 +188,19 @@ async function reportVerb(root) {
     diff = spawnSync("git", ["diff", mb, "HEAD", "--", ...changePaths()], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).stdout || "";
     classes = (await classifyAt(deps, mb, "HEAD", s.sprint)).result;
   }
-  const html = renderReport({ decisions: d, diff, classes: classes || d.branchDiff || null, base, repoUrl: settings.repo.url ? settings.repo.url.replace(/\.git$/, "") : null });
+  const cls = classes || d.branchDiff || null;
+  let flow = null;
+  let flowNote = null;
+  try {
+    flow = readFlow(loadTests, cls, d.entries || []);
+  } catch (e) {
+    flowNote = `the user-path map could not be built (${e.message}); the page has the details only`;
+  }
+  const html = renderReport({ decisions: d, diff, classes: cls, base, repoUrl: settings.repo.url ? settings.repo.url.replace(/\.git$/, "") : null, flow });
   const out = join(sprintDir(loadTests, s.sprint), "script-update.html");
   writeFileSync(out, html);
-  return { status: "ok", out, outcome: d.outcome, note: f.code === 0 ? null : "the base branch could not be fetched — the page has no before/after diff and takes the classes from the journal", next: "commit it with fix --commit-only --message \"report\", then pr" };
+  const notes = [f.code === 0 ? null : "the base branch could not be fetched — the page has no before/after diff and takes the classes from the journal", flowNote, ...(flow ? flow.groups.filter((g) => g.note).map((g) => `${g.id}: ${g.note}`) : [])].filter(Boolean);
+  return { status: "ok", out, outcome: d.outcome, note: notes.join("; ") || null, next: "commit it with fix --commit-only --message \"report\", then pr" };
 }
 
 async function dryRunVerb(root) {
