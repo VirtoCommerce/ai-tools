@@ -3,7 +3,8 @@
 // (D-046, D-052, D-053, D-063 — what the branch may change: knowledge/harness-rules.md). Run from the harness clone. Every verb prints one JSON report; a Stop becomes
 // { status: "stopped" } and its exit code.
 //
-//   begin --sprint NN-NN                         make or continue loadtest/sprint-<NN-NN> (on origin) and open a check
+//   begin --sprint NN-NN [--new]                 make or continue loadtest/sprint-<NN-NN> (on origin); continue the
+//                                                sprint's open check where it stopped (D-085), or open a new one
 //   walk-plan [--group <G>]                      per group: the steps and request classes to walk (twice), the lane,
 //                                                the walk account (a pool login + the password NAME), the HAR to save
 //   mark --group <G> --walk <N> --step <s> [--missing]   the user action that starts now in walk N (before each step)
@@ -19,7 +20,7 @@
 //   pr                                           the sprint's ONE pull request into the default branch (open or update)
 //   grammar [--load-tests <dir>]                 every code file of the sprint zone on disk against the allowlist the
 //                                                bridge reads a branch with (after a harness change: the base must pass)
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { baseBranch, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readSettings, readState, Stop, updateState, vcRun } from "./lib/core.mjs";
@@ -30,9 +31,11 @@ import { openOrUpdatePr, prBody } from "./script-check/pr.mjs";
 import { markStep, runTriage } from "./script-check/cycle.mjs";
 import { beginSprint, classifyAt, defaultFixDeps, runFix } from "./script-check/fix.mjs";
 import { renderReport } from "./script-check/report-html.mjs";
+import { readFlow } from "./script-check/report-flow.mjs";
 import { fetchIntrospection, validateDocuments } from "./script-check/schema.mjs";
 import { readScriptDocuments } from "./script-check/script-files.mjs";
-import { runSmoke } from "./script-check/smoke.mjs";
+import { MAX_ATTEMPTS, runSmoke } from "./script-check/smoke.mjs";
+import { openCheck } from "./script-check/resume.mjs";
 import { walkAccount } from "./lib/pool.mjs";
 
 /** The lane the walk runs on (vc-loadtest D-060: vc-init's playwright-chrome.loadtest), its HAR and the password NAME. */
@@ -47,16 +50,38 @@ const harDir = (root, s) => join(harness.runs(root), s.checkId, "har");
 
 async function begin(root, flags) {
   if (!flags.sprint) throw new Stop("begin needs --sprint NN-NN (the branch is loadtest/sprint-<NN-NN>)", 3);
+  const prev = readState(root).script || {};
   const b = beginSprint(flags.sprint, defaultFixDeps(root));
+  // D-085 (0.5.7): the sprint's open check goes on where it stopped — a new session does not walk again, nor get new
+  // smoke attempts; `--new` opens a new check.
+  const dir = prev.checkId ? harDir(root, prev) : null;
+  let groups = [];
+  if (prev.checkId && prev.phase === "walking" && !flags.new) {
+    const { model } = await loadModel(root);
+    groups = Object.entries(model.groups || {}).filter(([, g]) => g.share > 0).map(([name]) => name);
+  }
+  const open = openCheck({
+    prev, sprint: flags.sprint, branch: b, fresh: !!flags.new,
+    harDir: Boolean(dir && existsSync(dir)), saved: dir && existsSync(dir) ? readdirSync(dir) : [], groups, maxAttempts: MAX_ATTEMPTS,
+  });
+  if (open.resume) {
+    // A resumed walk writes its marks and HARs into the check's folder: it is there, without the marks of a cut-off walk.
+    if (open.phase === "walking") {
+      mkdirSync(harDir(root, prev), { recursive: true });
+      for (const f of open.staleRemoved || []) rmSync(join(harDir(root, prev), f), { force: true });
+    }
+    const { resume, ...rest } = open;
+    return { status: "resumed", sprint: flags.sprint, branch: b.branch, sha: b.sha, checkId: prev.checkId, ...rest };
+  }
   const checkId = `chk-${flags.sprint}-${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z")}`;
   updateState((s) => {
-    const prev = s.script || {};
-    const same = prev.branch === b.branch;
+    const was = s.script || {};
+    const same = was.branch === b.branch;
     // A new check on the same branch keeps its pushed sha; its attempts and its passed sha belong to the old check.
-    s.script = { sprint: flags.sprint, branch: b.branch, sha: b.sha, checkId, phase: "walking", returnTo: same ? prev.returnTo ?? b.returnTo : b.returnTo, openedAt: new Date().toISOString() };
+    s.script = { sprint: flags.sprint, branch: b.branch, sha: b.sha, checkId, phase: "walking", returnTo: same ? was.returnTo ?? b.returnTo : b.returnTo, openedAt: new Date().toISOString() };
   }, root);
   mkdirSync(join(harness.runs(root), checkId, "har"), { recursive: true });
-  return { status: "ok", sprint: flags.sprint, branch: b.branch, sha: b.sha, created: b.created, checkId, next: "walk-plan" };
+  return { status: "ok", sprint: flags.sprint, branch: b.branch, sha: b.sha, created: b.created, checkId, ...(open.reason ? { newCheckBecause: open.reason } : {}), next: "walk-plan" };
 }
 
 async function walkPlan(root, flags) {
@@ -163,10 +188,19 @@ async function reportVerb(root) {
     diff = spawnSync("git", ["diff", mb, "HEAD", "--", ...changePaths()], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).stdout || "";
     classes = (await classifyAt(deps, mb, "HEAD", s.sprint)).result;
   }
-  const html = renderReport({ decisions: d, diff, classes: classes || d.branchDiff || null, base, repoUrl: settings.repo.url ? settings.repo.url.replace(/\.git$/, "") : null });
+  const cls = classes || d.branchDiff || null;
+  let flow = null;
+  let flowNote = null;
+  try {
+    flow = readFlow(loadTests, cls, d.entries || []);
+  } catch (e) {
+    flowNote = `the user-path map could not be built (${e.message}); the page has the details only`;
+  }
+  const html = renderReport({ decisions: d, diff, classes: cls, base, repoUrl: settings.repo.url ? settings.repo.url.replace(/\.git$/, "") : null, flow });
   const out = join(sprintDir(loadTests, s.sprint), "script-update.html");
   writeFileSync(out, html);
-  return { status: "ok", out, outcome: d.outcome, note: f.code === 0 ? null : "the base branch could not be fetched — the page has no before/after diff and takes the classes from the journal", next: "commit it with fix --commit-only --message \"report\", then pr" };
+  const notes = [f.code === 0 ? null : "the base branch could not be fetched — the page has no before/after diff and takes the classes from the journal", flowNote, ...(flow ? flow.groups.filter((g) => g.note).map((g) => `${g.id}: ${g.note}`) : [])].filter(Boolean);
+  return { status: "ok", out, outcome: d.outcome, note: notes.join("; ") || null, next: "commit it with fix --commit-only --message \"report\", then pr" };
 }
 
 async function dryRunVerb(root) {
@@ -236,7 +270,7 @@ function grammarVerb(root, flags) {
 
 cli(async () => {
   const [verb, ...rest] = process.argv.slice(2);
-  const flags = parseFlags(rest, { bool: ["once", "commit-only", "missing", "again"] });
+  const flags = parseFlags(rest, { bool: ["once", "commit-only", "missing", "again", "new"] });
   const root = outputRoot();
   switch (verb) {
     case "begin": return emit(await begin(root, flags));

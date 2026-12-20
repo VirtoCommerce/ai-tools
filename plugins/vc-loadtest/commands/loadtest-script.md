@@ -30,6 +30,13 @@ stops with «harness is not v2». `fix` refuses a push that breaks the rules, an
 - The sprint `NN-NN` names the branch `loadtest/sprint-<NN-NN>`. Open the check:
   `script-check.mjs begin --sprint <NN-NN>` — it continues origin's branch when it exists, else cuts it from the
   harness's default branch and pushes it.
+- **`"status": "resumed"`: the sprint's check is already open** (an earlier session, a plugin update, a restart —
+  D-085). Do not walk again and do not start over: go on from `phase` as `next` says — the steps below from there.
+  `walksMissing` lists the only walks still to do (one cut off before its HAR is walked again from its first step —
+  `begin` removed its marks); `attempts` counts this check's smokes (at most 3); a `running`
+  attempt is in CI, so `smoke` waits for it. `next` saying «nothing left» ends the command: tell the operator, in one
+  line, the phase and the PR. Only the operator asks for a new check (`begin --new`: fresh walks, three new smoke
+  attempts); `"status": "ok"` with `newCheckBecause` says why the open check could not go on.
 - The walk needs the lane `/loadtest-init` set up — `mcp__playwright-chrome__*` (vc-init's `playwright-chrome.loadtest`,
   which types the pool password by name). If no `mcp__playwright-chrome__*` tool is loaded, **stop** and say: restart
   Claude Code (MCP servers start with the session) or run `/loadtest-init` again. Never use another browser.
@@ -179,7 +186,7 @@ every attempt — information next to the verdict, not part of it: relay a faile
 - `blocked-product` — the failing operation carries a finding: the storefront is broken there. Go to §5 and §6, then stop.
 - `blocked-smoke` — the third attempt failed. Go to §5 and §6, then stop.
 
-## 5. The colour before/after page
+## 5. The report page — right after the update
 
 ```bash
 node "$pluginRoot/scripts/script-check.mjs" report
@@ -187,10 +194,19 @@ node "$pluginRoot/scripts/script-check.mjs" fix --commit-only --message "loadtes
 ```
 
 Writes `K6_Platform/load-tests/reports/<NN-NN>/script-update.html` and commits it (a commit that touches only
-`reports/<NN-NN>/` keeps the sha the smoke passed at). The page: a colour legend; right after the verdict the
-**critical changes** (the versions and «new history line», thresholds, pauses, credential or load code, what the owner
-decides); the step map before and after; every followed operation with its HAR evidence; the findings; dry-run and
-smoke; the full diff, critical files marked. Its classes come from `classifyBranchDiff`, never by hand.
+`reports/<NN-NN>/` keeps the sha the smoke passed at). It is written for a reader who does not read code. On top, an
+**interactive map of every group's user path** (D-086): one tab per group («Group1 · Search products», its share of the
+users), the steps as blocks with arrows, the user's choices as diamonds with their probabilities
+(`methodology.chance`), the repeats as dashed frames («Repeats 10 times»), every request of each step with what this
+update added, removed or replaced in colour, what a step changes on the stand («Changes: the cart», «Creates an order
+on the stand»), a side panel per step (what the user does, the pause, the walks' evidence, findings, every request) and
+«Play a visit». The path is read from the branch's `journeys/` and `pages/` code; when the reader cannot follow a
+group's code or its steps differ from `model.json`, that group is drawn in `model.json`'s step order and `report`'s
+`note` says why — say it to the operator. Below the map, the **details for the reviewer**: the **critical changes**
+(the versions and «new history line», thresholds, pauses, credential or load code, what the owner decides); the step
+map before and after; every followed operation with its HAR evidence; the findings; dry-run and smoke; the full diff,
+critical files marked. Its classes come from `classifyBranchDiff`, never by hand. Nothing is loaded from outside: the
+file opens offline in any browser.
 
 ## 6. One pull request
 
@@ -203,5 +219,15 @@ operations, pages, journeys, step map, pauses, carried thresholds, report — or
 The description: the smoke verdict and `passedSha`, the link to the page, **"Critical — owner approval needed"**, then
 the rest. The plugin never merges it.
 
-Give the operator the PR link and one short block: ✓/✗ per step (walks, triage, fix, dry-run, smoke, page, PR), the
-critical changes in one line each, and the outcome — ready for the run at `<passedSha>`, or blocked and why.
+Then hand it over, in this order, in one message:
+
+1. **The report** — the page's absolute path in the harness clone
+   (`<harness>/K6_Platform/load-tests/reports/<NN-NN>/script-update.html`), to open in a browser (a client that can
+   send a file to the user sends it as well). One line on what it shows: the user paths with the changed requests.
+2. **The PR link** and one short block: ✓/✗ per step (walks, triage, fix, dry-run, smoke, page, PR), the critical
+   changes in one line each, and the outcome — ready for the run at `<passedSha>`, or blocked and why.
+3. **The merge request, as a question in chat**: ask the operator to look at the page and the PR and to merge the PR
+   when they agree (blocked: to merge only after the blocker is fixed, or to close it). Never merge it, never ask
+   for permission to merge it yourself: the owner merges. The merge does not hold the run back: `/loadtest-run` runs
+   the sprint branch at `passedSha`. Run by `/loadtest`, this step asks nothing and waits for nothing — the chain goes
+   on to the run at once and puts the page, the PR and this merge request in its own summary.

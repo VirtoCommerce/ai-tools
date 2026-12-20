@@ -156,17 +156,27 @@ On the sprint branch `loadtest/sprint-<NN-NN>` (made from the harness's default 
    with `invalid_grant` while the pool account signs in with the stored password, the attempt is `blocked-secret`,
    does not count, and the operator gets `gh secret set LOADTEST_ACCOUNT_PASSWORD -R <repo>` (the plugin never sees
    the value).
-6. **One colour before/after page**, `K6_Platform/load-tests/reports/<NN-NN>/script-update.html`, built from the one
-   journal `reports/<NN-NN>/decisions.json` (D-053) and the classes: a colour legend, the critical changes first after
-   the verdict (versions and «new history line», pages and journeys, thresholds, pauses, what the owner decides), the
-   step map before and after, every operation with its evidence, the findings, dry-run and smoke with the journeys'
-   outcomes, the full diff with critical files marked.
+6. **One interactive report page**, `K6_Platform/load-tests/reports/<NN-NN>/script-update.html`, made right after the
+   update for a reader who does not read code (D-086): every group's user path as blocks and arrows, read from the
+   branch's `journeys/` and `pages/` code — the user's choices with their probabilities, the repeats, every request of
+   each step with what the update added, removed or replaced in colour, what a step changes on the stand, a side panel
+   per step and «Play a visit». Below it the details for the reviewer, built from the one journal
+   `reports/<NN-NN>/decisions.json` (D-053) and the classes: the critical changes first (versions and «new history
+   line», pages and journeys, thresholds, pauses, what the owner decides), the step map before and after, every
+   operation with its evidence, the findings, dry-run and smoke with the journeys' outcomes, the full diff with
+   critical files marked. One self-contained file: it loads nothing from outside.
 7. **One pull request per sprint** from the sprint branch into the default branch — script, configuration and report
    together — opened, or its description updated, through the bridge's `gh`. Its description: the smoke and
-   `passedSha`, the page, «Critical — owner approval needed», the rest. The plugin never merges it.
+   `passedSha`, the page, «Critical — owner approval needed», the rest. The plugin never merges it: the command hands
+   the operator the page and the PR link and asks them in chat to merge it.
 
 Script: `scripts/script-check.mjs` — `begin`, `walk-plan`, `mark`, `save-har`, `triage`, `schema`, `fix`, `dry-run`,
 `smoke`, `report`, `pr`.
+
+Running `/loadtest-script <NN-NN>` again — in a new session, after a plugin update — continues the sprint's open check
+where it stopped: no new walks, the same smoke attempts (at most 3 per check). A new check (fresh walks, three new
+attempts) is opened when asked (`begin --new`), or when the branch moved since the check, was cut anew, or the check's
+HARs are gone while a step still reads them (triage to smoke; an ended check needs none — D-085).
 
 ## `/loadtest-run [sprint|smoke]` — the CI run
 
