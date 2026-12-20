@@ -467,16 +467,18 @@ class Reader {
         const falseB = thenTrue ? elseB : thenB;
         const c = choice(ch.key, [{ p, yes: true, ...trueB }, { p: q, ...falseB }]);
         if (!ch.with) return { items: [...pre, c], consumedRest: true };
-        // `if (A || !chance(k)) <exit>`: A true leaves at once, A false goes to the chance.
-        if (ch.shape !== "or" || !thenExits) throw new Error(`a condition and a chance whose exit the drawing would repeat (line ${lineOf(st)}): the reader does not draw it`);
+        // `if (A || !chance(k)) <exit>`: A true leaves at once, A false goes to the chance. Any other mix of a condition
+        // and a chance with an exit would repeat the steps that go on: drawn as the chance alone, as before 0.6.1.
+        if (ch.shape !== "or" || !thenExits) return { items: [...pre, c], consumedRest: true };
         return { items: [...pre, codeChoice(ch.with, ts, { items: leaves, word }, { items: [c] })], consumedRest: true };
       }
       const yes = ch.negated ? block(st.elseStatement) : block(st.thenStatement);
       const no = ch.negated ? block(st.thenStatement) : block(st.elseStatement);
       const c = choice(ch.key, [{ p, items: yes, yes: true }, { p: q, items: no }]);
       if (!ch.with) return { items: [...pre, c] };
-      // `if (A && chance(k)) …`: A false skips the chance. With an else, A false would repeat the else's steps.
-      if (ch.shape !== "and" || block(st.elseStatement).length) throw new Error(`a condition and a chance with an else (line ${lineOf(st)}): the reader does not draw it`);
+      // `if (A && chance(k)) …`: A false skips the chance. With an else, A false would repeat the else's steps: drawn as
+      // the chance alone, as before 0.6.1.
+      if (ch.shape !== "and" || block(st.elseStatement).length) return { items: [...pre, c] };
       return { items: [...pre, codeChoice(ch.with, ts, { items: [c] }, { items: [] })] };
     }
     // A loop's own exit on a condition of the code (`if (!products.length) continue;`, `… break;`) is a normal way

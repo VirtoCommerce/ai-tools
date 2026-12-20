@@ -387,6 +387,11 @@ export async function cases() {
       { local: fallsBack("const browse = () => p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) { browse(); p.cart.add(1); }"),
         thrown: fallsBack("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) throw new Error('x'); p.cart.add(1);"),
         pagesFile: probe("p.product.open(1); p.cart.add(1);", "", { "pages/odds.ts": "export const wants = (c: any) => c.rng.chance(c.m.chance.bounce);" }).derived }));
+    out.push(row("s82", "a condition and a chance the drawing cannot split (an exit, an else) is drawn as the chance alone, as before 0.6.1",
+      { andExit: [{ p: 30, label: "30% · leaves the loop", items: [], exit: "leaves the loop" }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }],
+        andElse: [{ p: 30, label: "30% · yes", items: [{ s: "add to cart" }] }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }] },
+      { andExit: probe("for (let i = 0; i < 3; i++) { p.product.open(1); if (x && ctx.rng.chance(ctx.m.chance.bounce)) break; p.cart.add(1); }").items[2]?.items[1]?.b || null,
+        andElse: probe("p.product.open(1); if (x && ctx.rng.chance(ctx.m.chance.bounce)) { p.cart.add(1); } else { p.cart.add(2); }").items[3]?.b || null }));
     out.push(row("s74", "a leaving chance keeps the rest on its other branch; a chance into a page falls back; a chance loop is not a count",
       { bounce: [{ p: 30, label: "30% · skips to sign-out", items: [], exit: "skips to sign-out" }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }], handed: false, loop: "Repeats while the user chooses to (70% each time)" },
       { bounce: bounce.items[3] && bounce.items[3].b, handed: handed.derived, loop: loop.items[2] && loop.items[2].loop }));
