@@ -197,12 +197,8 @@ export const FLOW_CSS = `
 .f-seq{display:flex;flex-direction:column;align-items:flex-start;gap:34px;position:relative}
 .f-brs{display:flex;gap:28px;align-items:flex-start}
 .f-br{display:flex;flex-direction:column;align-items:flex-start;gap:34px}
-.f-loop{border:2px dashed var(--f-line);border-radius:18px;padding:44px 64px 22px 30px;margin-left:-32px;position:relative}
-.f-loop>.f-seq{gap:30px}
-.f-pill,.f-end,.f-join{margin-left:calc(var(--f-w) / 2);transform:translateX(-50%)}
+.f-pill,.f-end{margin-left:calc(var(--f-w) / 2);transform:translateX(-50%)}
 .f-br.f-skip>.f-pill{margin-left:0;transform:none}
-.f-pill.f-abs{position:absolute;margin:0;transform:none;z-index:2}
-.f-loop>.f-lt{position:absolute;left:18px;top:12px;font-size:13px;font-weight:650;color:var(--f-cobt);background:var(--f-zone);padding-right:6px}
 .f-node{position:relative;z-index:1;width:var(--f-w);background:var(--f-card);border:1px solid var(--f-bd);border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer;display:block;box-shadow:0 1px 2px rgba(16,19,26,.06)}
 .f-node:hover{border-color:var(--f-cobt)}
 .f-node[aria-pressed=true]{border:2px solid var(--f-cobt);padding:11px 13px;box-shadow:0 0 0 4px color-mix(in srgb,var(--f-cobt) 18%,transparent)}
@@ -223,10 +219,12 @@ export const FLOW_CSS = `
 .f-ch.more{font-family:inherit}
 .f-only .f-ch.same{display:none}
 .f-dia{position:relative;z-index:1;width:250px;margin-left:calc((var(--f-w) - 250px) / 2);min-height:100px;display:grid;place-items:center;text-align:center;padding:14px 44px;background:var(--f-cobt);color:var(--f-bg);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-weight:650;font-size:14.5px;line-height:1.2}
-.f-pill{position:relative;z-index:1;border-radius:999px;padding:5px 14px;background:var(--f-card);border:1.5px solid var(--f-cobt);color:var(--f-cobt);font-weight:650;font-size:14px;white-space:nowrap}
-.f-pill.skip{border-style:dashed;color:var(--f-mut);border-color:var(--f-line);font-weight:500}
-.f-join{position:relative;z-index:1;width:10px;height:10px;border-radius:50%;background:var(--f-cobt);margin-left:calc(var(--f-w) / 2 - 5px);transform:none}
-.f-join.f-tail{margin-top:-10px}
+.f-pill{position:relative;z-index:1;padding:1px 6px;background:var(--f-zone);color:var(--f-cobt);font-weight:650;font-size:13.5px;white-space:nowrap}
+.f-pill.skip{color:var(--f-mut);font-weight:500}
+.f-lim{position:relative;z-index:1;width:var(--f-w);box-sizing:border-box;padding:10px 22px;text-align:center;background:var(--f-cobt);color:var(--f-bg);display:grid;gap:2px;font-size:14px;line-height:1.25}
+.f-lim b{font-size:15px}
+.f-lim-s{clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%,0 16px)}
+.f-lim-e{clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,16px 100%,0 calc(100% - 16px))}
 .f-end{position:relative;z-index:1;border-radius:999px;padding:6px 16px;background:var(--f-ink);color:var(--f-bg);font-weight:650;font-size:14px}
 .f-aside{display:grid;gap:16px}
 @media(min-width:1051px){.f-aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
@@ -282,7 +280,7 @@ const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const effects = rs => [...new Set(rs.filter(r => r.c !== 'del' && r.c !== 'old' && DATA.writes[r.n]).map(r => DATA.writes[r.n]))];
 
 const flow = document.getElementById('f-flow'), panel = document.getElementById('f-panel');
-let cur = G[0], nid = 0, edges = [], loops = [], nodes = {};
+let cur = G[0], nid = 0, edges = [], nodes = {};
 
 const node = (k, inBranch) => {
   const id = 'f' + nid++, d = sd(cur, k);
@@ -297,10 +295,9 @@ const node = (k, inBranch) => {
     + (fxs.length ? '<div class="f-fx">Changes: ' + esc(fxs.join(', ')) + '</div>' : '')
     + '<div>' + (chips || '<span class="f-ch more">no request</span>') + (same ? '<span class="f-ch more f-hint" hidden>' + plural(same, 'unchanged request', 'unchanged requests') + '</span>' : '') + '</div></button>';
 };
-// A step's or label's way out when it is not simply the next block: 'jump' (a branch's exit that goes past what follows
-// it) or 'loopno' (a repeat's check saying no). Keyed by the id the line starts from.
-let outKind = {}, floats = [];
-const yesNo = (p, yes) => (p == null ? '' : (yes ? p : 100 - p) + '% · ') + (yes ? 'yes' : 'no');
+// A line that does not simply go on to the next block: a branch's exit that goes past what follows it. Keyed by the
+// id the line starts from.
+let outKind = {}, loopN = 0;
 const seq = (items, ctx) => {
   let html = '', first = null, lasts = [];
   const add = part => {
@@ -311,35 +308,17 @@ const seq = (items, ctx) => {
   for (const it of items) {
     if (it.s) { const id = 'f' + nid; add({html: node(it.s), first: id, lasts: [id]}); }
     else if (it.loop) {
-      // A repeat is a check: «Another pass?». A for or while loop checks before each pass, a do-while after it. The
-      // passes meet in a dot, and the line back runs into the dot where the repeat is entered.
-      const lid = 'f' + nid++, jid = 'f' + nid++, did = 'f' + nid++, inner = {cont: [], brk: []};
-      const atEnd = it.test === 'end', pid = 'f' + nid++;
+      // ISO 5807 loop limit: a pair of symbols with one name, the start with its top corners cut and the end with its
+      // bottom ones. The condition is written where the code checks it: in the start for a for or while loop, in the
+      // end for a do-while. Every pass ends at the end symbol; a «next pass» goes there too.
+      const letter = String.fromCharCode(65 + loopN++), name = 'Repeat ' + letter, sid = 'f' + nid++, inner = {cont: [], brk: []};
       const body = seq(it.items, inner);
-      const tail = 'f' + nid++;
-      let h = '<span class="f-join" id="' + jid + '"></span>';
-      const dia = '<div class="f-dia f-test" id="' + did + '">Another pass?</div>';
-      if (!atEnd) {
-        h += dia + '<span class="f-pill" id="' + pid + '">' + esc(yesNo(it.p, true)) + '</span>' + body.html.replace(/^<div class="f-seq">|<\/div>$/g, '') + '<span class="f-join f-tail" id="' + tail + '"></span>';
-        edges.push({a: jid, b: did}, {a: did, b: pid, k: 'split', i: 0}, {a: pid, b: body.first});
-        const ins = [...body.lasts, ...inner.cont];
-        for (const l of ins) edges.push({a: l, b: tail, k: ins.length > 1 ? 'merge' : ''});
-        const nid2 = 'f' + nid++;
-        floats.push('<span class="f-pill f-abs" id="' + nid2 + '">' + esc(yesNo(it.p, false)) + '</span>');
-        outKind[did] = {k: 'loopno', box: lid, label: nid2};
-        loops.push({top: true, box: lid, entry: jid, tail});
-        add({html: '<div class="f-loop" id="' + lid + '"><span class="f-lt">↻ ' + esc(it.loop) + '</span><div class="f-seq">' + h + '</div></div>', first: jid, lasts: [did, ...inner.brk]});
-      } else {
-        h += body.html.replace(/^<div class="f-seq">|<\/div>$/g, '') + dia + '<span class="f-pill" id="' + pid + '">' + esc(yesNo(it.p, false)) + '</span>';
-        edges.push({a: jid, b: body.first});
-        const ins = [...body.lasts, ...inner.cont];
-        for (const l of ins) edges.push({a: l, b: did, k: ins.length > 1 ? 'merge' : ''});
-        edges.push({a: did, b: pid, k: 'split', i: 0});
-        const yid = 'f' + nid++;
-        floats.push('<span class="f-pill f-abs" id="' + yid + '">' + esc(yesNo(it.p, true)) + '</span>');
-        loops.push({top: false, box: lid, entry: jid, dia: did, label: yid});
-        add({html: '<div class="f-loop" id="' + lid + '"><span class="f-lt">↻ ' + esc(it.loop) + '</span><div class="f-seq">' + h + '</div></div>', first: jid, lasts: [pid, ...inner.brk]});
-      }
+      const eid = 'f' + nid++, atEnd = it.test === 'end';
+      const lim = (id, cls, title, cond) => '<div class="f-lim ' + cls + '" id="' + id + '"><b>' + esc(title) + '</b>' + (cond ? '<span>' + esc(cond) + '</span>' : '') + '</div>';
+      edges.push({a: sid, b: body.first});
+      const ins = [...body.lasts, ...inner.cont];
+      for (const l of ins) edges.push({a: l, b: eid, k: ins.length > 1 ? 'merge' : ''});
+      add({html: lim(sid, 'f-lim-s', name, atEnd ? '' : it.loop) + body.html.replace(/^<div class="f-seq">|<\/div>$/g, '') + lim(eid, 'f-lim-e', 'End of repeat ' + letter, atEnd ? it.loop : ''), first: sid, lasts: [eid, ...inner.brk]});
     } else {
       const did = 'f' + nid++, outs = [];
       let bh = '';
@@ -362,18 +341,19 @@ let toSignOut = [], toEnd = [];
 const signOutOf = items => { const s = items.filter(i => i.s && /sign.?out/i.test(i.s)); return s.length ? s[s.length - 1].s : null; };
 
 const render = () => {
-  nid = 0; edges = []; loops = []; nodes = {}; outKind = {}; floats = []; toSignOut = []; toEnd = [];
-  // A repeat's frame sits left of the axis it holds: room for the deepest one.
-  const depth = items => Math.max(0, ...items.map(it => it.loop ? 1 + depth(it.items) : it.b ? Math.max(0, ...it.b.map(b => depth(b.items))) : 0));
-  flow.style.paddingLeft = (36 + 32 * depth(cur.items)) + 'px'; flow.style.paddingRight = '';
+  nid = 0; edges = []; nodes = {}; outKind = {}; loopN = 0; toSignOut = []; toEnd = [];
+  flow.style.paddingRight = '';
+  // A flowchart opens and closes on a terminator.
+  const startId = 'f' + nid++;
   const body = seq(cur.items, null);
+  edges.push({a: startId, b: body.first});
   const endId = 'f' + nid++;
   for (const l of body.lasts) edges.push({a: l, b: endId});
   const so = signOutOf(cur.items), soId = so && Object.keys(nodes).filter(id => nodes[id] === so).pop();
   for (const l of toSignOut) edges.push({a: l, b: soId || endId, k: 'jump'});
   for (const l of toEnd) edges.push({a: l, b: endId, k: 'jump'});
   flow.innerHTML = '<svg aria-hidden="true"><defs><marker id="f-hd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--f-line)"/></marker><marker id="f-hl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--f-cobt)"/></marker></defs><g id="f-lines"></g></svg>'
-    + body.html.replace(/<\/div>$/, '<span class="f-end" id="' + endId + '">End of the visit</span></div>') + floats.join('');
+    + body.html.replace(/^<div class="f-seq">/, '<div class="f-seq"><span class="f-end" id="' + startId + '">Start of the visit</span>').replace(/<\/div>$/, '<span class="f-end" id="' + endId + '">End of the visit</span></div>');
   document.querySelectorAll('#f-groups button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === cur.id)));
   const t = stats(cur);
   document.getElementById('f-tiles').innerHTML = '<div class="add"><b>+' + t.add + '</b><span>' + (t.add === 1 ? 'request added' : 'requests added') + '</span></div><div class="del"><b>−' + t.del + '</b><span>' + (t.del === 1 ? 'request removed' : 'requests removed') + '</span></div><div class="rep"><b>' + t.rep + '</b><span>' + (t.rep === 1 ? 'request replaced' : 'requests replaced') + '</span></div><div><b>' + t.same + '</b><span>unchanged</span></div>';
@@ -381,7 +361,7 @@ const render = () => {
   if (!DATA.hasBase) notes.push('<span class="f-note f-warn">The base branch could not be read, so no request is marked as changed.</span>');
   if (cur.note) notes.push('<span class="f-note f-warn">Choices and repeats are not drawn: ' + esc(cur.note) + '.</span>');
   if (cur.removed.length) notes.push('<span class="f-note f-warn">Steps this update removed: ' + esc(cur.removed.join(', ')) + '.</span>');
-  document.getElementById('f-note').innerHTML = notes.join('<br>') || 'Click a block to see what the user does there and every request it sends. A diamond is a choice with its probability. A dashed frame repeats: its «Another pass?» sends the user back to the dot at its top, or on out of the frame.';
+  document.getElementById('f-note').innerHTML = notes.join('<br>') || 'Click a block to see what the user does there and every request it sends. A diamond is the user\'s choice, each way out labelled with its probability. The blocks between «Repeat A» and «End of repeat A» repeat as the first or the last of the two says.';
   const only = document.getElementById('f-only').checked;
   flow.classList.toggle('f-only', only);
   flow.querySelectorAll('.f-hint').forEach(h => { h.hidden = !only; });
@@ -394,10 +374,9 @@ const draw = () => {
   const c = flow.getBoundingClientRect(), g = document.getElementById('f-lines');
   if (!g) return;
   const at = id => box(document.getElementById(id), c);
-  const line = (d, blue) => '<path d="' + d + '" fill="none" stroke="var(' + (blue ? '--f-cobt' : '--f-line') + ')" stroke-width="2" marker-end="url(#' + (blue ? 'f-hl' : 'f-hd') + ')"/>';
-  const place = (id, x, y) => { const el = document.getElementById(id); el.style.left = (x - el.offsetWidth / 2) + 'px'; el.style.top = y + 'px'; };
+  const line = d => '<path d="' + d + '" fill="none" stroke="var(--f-line)" stroke-width="2" marker-end="url(#f-hd)"/>';
   // What a line running straight down at x from y1 to y2 would cross, leaving out the blocks it runs between.
-  const blocks = [...flow.querySelectorAll('.f-node,.f-dia,.f-pill:not(.f-abs),.f-end,.f-join')];
+  const blocks = [...flow.querySelectorAll('.f-node,.f-dia,.f-pill,.f-end,.f-lim')];
   const crossesAcross = (xa, xb, y, skip) => blocks.some(el => { if (skip.includes(el)) return false; const r = box(el, c); return r.t - 4 < y && y < r.b + 4 && r.l < xb && r.r > xa; });
   const crosses = (x, y1, y2, skip) => blocks.some(el => { if (skip.includes(el)) return false; const r = box(el, c); return r.l - 6 < x && x < r.r + 6 && r.t < y2 && r.b > y1; });
   let p = '', lane = 0;
@@ -406,26 +385,21 @@ const draw = () => {
     if (!A || !B || !A.offsetParent || !B.offsetParent) continue;
     const a = box(A, c), b = box(B, c), x1 = a.cx, y1 = a.b, x2 = b.cx, y2 = b.t - 2, ok = outKind[e.a];
     let d;
-    if (ok && ok.k === 'loopno' && e.k !== 'split') {
-      // A repeat's «no»: out of the check's right corner, down inside the frame's right edge, out under the frame.
-      const fr = at(ok.box), x = fr.r - 22;
-      place(ok.label, x, a.cy + 12);
-      d = 'M' + a.r + ' ' + a.cy + 'H' + x + 'V' + (fr.b + 14) + 'H' + x2 + 'V' + y2;
-    } else if (e.k === 'split' && e.i === 0 && Math.abs(x1 - x2) < 3) d = 'M' + x1 + ' ' + y1 + 'V' + y2;
+    if (e.k === 'split' && e.i === 0 && Math.abs(x1 - x2) < 3) d = 'M' + x1 + ' ' + y1 + 'V' + y2;
     // A choice's other answers leave by its right corner.
     else if (e.k === 'split' && e.i > 0 && x2 > a.r) d = 'M' + a.r + ' ' + a.cy + 'H' + x2 + 'V' + y2;
     else {
       // Down from the block, across above the next one. A line that would cut through a block, and every exit that goes
       // past what follows it, leaves by the block's right side and runs down a lane right of everything between its
-      // two ends (a repeat both ends are inside is not in the way).
+      // two ends.
       const jump = e.k === 'jump' || (ok && ok.k === 'jump');
       const straight = Math.abs(x1 - x2) < 1 ? !crosses(x1, y1, y2, [A, B]) : !crosses(x1, y1, y2 - 16, [A, B]) && !crossesAcross(Math.min(x1, x2), Math.max(x1, x2), y2 - 16, [A, B]);
       if (!jump && straight) d = Math.abs(x1 - x2) < 1 ? 'M' + x1 + ' ' + y1 + 'V' + y2 : 'M' + x1 + ' ' + y1 + 'V' + (y2 - 16) + 'H' + x2 + 'V' + y2;
       else if (jump && straight && Math.abs(x1 - x2) >= 1 && !A.classList.contains('f-node')) d = 'M' + x1 + ' ' + y1 + 'V' + (y2 - 16) + 'H' + x2 + 'V' + y2;
       else {
         let r = Math.max(x1, x2);
-        for (const el of [...blocks, ...flow.querySelectorAll('.f-loop')]) {
-          if (el === A || el === B || (el.classList.contains('f-loop') && el.contains(A) && el.contains(B))) continue;
+        for (const el of blocks) {
+          if (el === A || el === B) continue;
           const q = box(el, c);
           if (q.t < y2 && q.b > a.t) r = Math.max(r, q.r);
         }
@@ -437,19 +411,6 @@ const draw = () => {
       }
     }
     p += line(d);
-  }
-  for (const L of loops) {
-    const fr = at(L.box), en = at(L.entry);
-    if (L.top) {
-      // Back from the dot where the passes meet, along the frame's left edge, into the dot where the repeat starts.
-      const t = at(L.tail), x = fr.l + 14;
-      p += line('M' + t.l + ' ' + t.cy + 'H' + x + 'V' + en.cy + 'H' + (en.l - 1), true);
-    } else {
-      // A do-while's «yes»: out of the check's right corner, up the frame's right edge, into the dot it started from.
-      const dia = at(L.dia), x = fr.r - 22;
-      place(L.label, x, dia.cy - 40);
-      p += line('M' + dia.r + ' ' + dia.cy + 'H' + x + 'V' + en.cy + 'H' + (en.r + 1), true);
-    }
   }
   g.innerHTML = p;
 };
