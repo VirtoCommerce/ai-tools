@@ -8,6 +8,42 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The guard closes the copy that runs, not checkouts, and reads shell commands — `vc-secrets` `0.5.0` — 2026-12-19
+
+### Changed
+
+- **Agents may edit a checkout of `vc-secrets`; the installed copy is closed whole.** The guard used to match the
+  package's files by name, anywhere on the machine. That refused an edit in a checkout, where nothing runs, and a
+  same-named file in an unrelated repository, while a file the package does not ship (a new hook, a command) could
+  be added to the installed copy. It now matches by place: the plugin cache, the marketplace clone and its catalog
+  (Codex's and Cursor's too), Cursor's local install, and the folder the hook runs from. Declarations, the trust file and the installed shim
+  are refused everywhere, as before. **This is a relaxation:** for a checkout, the PR review is now the only check.
+- **The guard reads shell commands** (`hooks/shell-targets.mjs`): `cp`, `rm`, `sed -i`, a redirect and other writes
+  to a declaration, the trust file, the shim or the running copy are refused in Bash, PowerShell and Claude Code's
+  Monitor, and so is removing a folder that holds the running copy; reading them is not. The hook now also runs on
+  every shell command, one Node process each time.
+- **Codex: trust the hook again after this update.** Codex drops its trust in a plugin's hook whenever the plugin's
+  files change, and does not run the hook until then.
+- README: the Codex route installs from GitHub. A checkout as the source is for developing the plugin: Codex takes a
+  new version from it by itself, with no PR in between.
+
+### Fixed
+
+- **A token endpoint answer whose `error` is not a string no longer asks for a new sign-in.** Entra's `error` is a
+  code string, but any non-empty value was read as its refusal, so a gateway answering
+  `{"error":{"code":"Forbidden"}}` got `[object Object] -- run "vc-secrets login <name>"`: advice that cannot help,
+  and the HTTP status lost. The message is now `HTTP 403 with an unrecognised body`, with no sign-in advice. A
+  string `error` is handled as before, a code the launcher has never seen included.
+- **Only a code a sign-in fixes advises one.** A refused renewal said `run "vc-secrets login <name>"` for every
+  Entra code. Now only `invalid_grant`, `interaction_required` and `consent_required` do, the codes Microsoft's
+  token-endpoint documentation answers with a new sign-in; `invalid_client`, `invalid_scope` and the other
+  registration and request codes, `temporarily_unavailable`, and any code not yet documented print the code and
+  its AADSTS number with no advice.
+- **A signal that reaches the launcher just as it starts a server no longer leaves the server running.** The
+  launcher started the server, in a process group of its own, before it installed its signal handlers, so a
+  SIGTERM or SIGINT in between ended the launcher by the default action and the server, with the secrets in its
+  environment, stayed up. The handlers are now in place before the server starts.
+
 ## `/loadtest-script` continues where it stopped — `vc-loadtest` `0.5.7` — 2026-12-19
 
 Found by the from-scratch client test (F-49): run again in a new session after a plugin update, `/loadtest-script 99-02`
