@@ -198,7 +198,8 @@ Writes `K6_Platform/load-tests/reports/<NN-NN>/script-update.html` and commits i
 **interactive map of every group's user path** (D-086): one tab per group («Group1 · Search products», its share of the
 users), drawn as a flowchart (ISO 5807 symbols): start and end terminators, the steps as blocks with arrows, the
 user's choices as diamonds whose ways out are labelled with their probabilities (`methodology.chance`), each repeat as
-a loop-limit pair («Repeat A · Repeats 10 times» … «End of repeat A», the condition where the code checks it), a branch
+a loop-limit pair («Repeat A · Repeats 10 times» … «End of repeat A», the condition where the code checks it, faint
+dashed sides between the two), a branch
 that ends the pass, leaves the repeat or skips to sign-out drawn to where it goes, every request of each step with what this
 update added, removed or replaced in colour, what a step changes on the stand («Changes: the cart», «Creates an order
 on the stand»), a side panel per step (what the user does, the pause, the walks' evidence, findings, every request) and

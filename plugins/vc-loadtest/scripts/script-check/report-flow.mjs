@@ -221,7 +221,7 @@ export const FLOW_CSS = `
 .f-dia{position:relative;z-index:1;width:250px;margin-left:calc((var(--f-w) - 250px) / 2);min-height:100px;display:grid;place-items:center;text-align:center;padding:14px 44px;background:var(--f-cobt);color:var(--f-bg);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-weight:650;font-size:14.5px;line-height:1.2}
 .f-pill{position:relative;z-index:1;padding:1px 6px;background:var(--f-zone);color:var(--f-cobt);font-weight:650;font-size:13.5px;white-space:nowrap}
 .f-pill.skip{color:var(--f-mut);font-weight:500}
-.f-lim{position:relative;z-index:1;width:var(--f-w);box-sizing:border-box;padding:10px 22px;text-align:center;background:var(--f-cobt);color:var(--f-bg);display:grid;gap:2px;font-size:14px;line-height:1.25}
+.f-lim{position:relative;z-index:1;width:calc(var(--f-w) + 24px);margin-left:-12px;box-sizing:border-box;padding:10px 22px;text-align:center;background:var(--f-cobt);color:var(--f-bg);display:grid;gap:2px;font-size:14px;line-height:1.25}
 .f-lim b{font-size:15px}
 .f-lim-s{clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%,0 16px)}
 .f-lim-e{clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,16px 100%,0 calc(100% - 16px))}
@@ -314,7 +314,7 @@ const seq = (items, ctx) => {
       const letter = String.fromCharCode(65 + loopN++), name = 'Repeat ' + letter, sid = 'f' + nid++, inner = {cont: [], brk: []};
       const body = seq(it.items, inner);
       const eid = 'f' + nid++, atEnd = it.test === 'end';
-      const lim = (id, cls, title, cond) => '<div class="f-lim ' + cls + '" id="' + id + '"><b>' + esc(title) + '</b>' + (cond ? '<span>' + esc(cond) + '</span>' : '') + '</div>';
+      const lim = (id, cls, title, cond) => '<div class="f-lim ' + cls + '" id="' + id + '" data-pair="' + letter + '"><b>' + esc(title) + '</b>' + (cond ? '<span>' + esc(cond) + '</span>' : '') + '</div>';
       edges.push({a: sid, b: body.first});
       const ins = [...body.lasts, ...inner.cont];
       for (const l of ins) edges.push({a: l, b: eid, k: ins.length > 1 ? 'merge' : ''});
@@ -380,6 +380,14 @@ const draw = () => {
   const crossesAcross = (xa, xb, y, skip) => blocks.some(el => { if (skip.includes(el)) return false; const r = box(el, c); return r.t - 4 < y && y < r.b + 4 && r.l < xb && r.r > xa; });
   const crosses = (x, y1, y2, skip) => blocks.some(el => { if (skip.includes(el)) return false; const r = box(el, c); return r.l - 6 < x && x < r.r + 6 && r.t < y2 && r.b > y1; });
   let p = '', lane = 0;
+  // A repeat's sides: faint dashed lines from its start symbol down to its end one, as wide as the two. Lines and
+  // branches may cross them.
+  for (const s of flow.querySelectorAll('.f-lim-s')) {
+    const e = flow.querySelector('.f-lim-e[data-pair="' + s.dataset.pair + '"]');
+    if (!e) continue;
+    const a = box(s, c), b = box(e, c);
+    for (const x of [a.l + 1, a.r - 1]) p += '<path d="M' + x + ' ' + a.b + 'V' + b.t + '" fill="none" stroke="var(--f-line)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="6 6"/>';
+  }
   for (const e of edges) {
     const A = document.getElementById(e.a), B = document.getElementById(e.b);
     if (!A || !B || !A.offsetParent || !B.offsetParent) continue;
