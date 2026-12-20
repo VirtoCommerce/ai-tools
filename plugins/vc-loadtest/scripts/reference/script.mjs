@@ -330,9 +330,9 @@ export async function cases() {
     const model = JSON.parse(readFileSync(join(FD, "model.json"), "utf8"));
     const flows = deriveFlows({ files, model });
     const shop = flows.groups.Shop;
-    out.push(row("s69", "the path is read from the code: the loop's count, a `|| !chance` continue, a nested chance; a guard's exit is not drawn", {
+    out.push(row("s69", "the path is read from the code: the loop's count, a `|| !chance` continue with its own condition drawn, a nested chance after `A &&`; a guard's exit is not drawn", {
       derived: true,
-      items: [{ s: "home" }, { s: "sign-in" }, { loop: "Repeats 10 times", items: [{ s: "keyword search" }, { s: "search results page" }, { q: "Opens a product?", key: "openProductPage", leaves: true, b: [{ p: 80, label: "80% · yes", items: [{ s: "product page" }, { q: "Adds it to the cart?", key: "addProductToCart", b: [{ p: 15, label: "15% · yes", items: [{ s: "add to cart" }] }, { p: 85, label: "85% · no", items: [] }] }] }, { p: 20, label: "20% · next pass", items: [], exit: "next pass" }] }] }, { s: "sign-out" }],
+      items: [{ s: "home" }, { s: "sign-in" }, { loop: "Repeats 10 times", items: [{ s: "keyword search" }, { s: "search results page" }, { q: "products.length?", key: null, b: [{ p: null, label: "yes", items: [{ q: "Opens a product?", key: "openProductPage", leaves: true, b: [{ p: 80, label: "80% · yes", items: [{ s: "product page" }, { q: "opened?", key: null, b: [{ p: null, label: "yes", items: [{ q: "Adds it to the cart?", key: "addProductToCart", b: [{ p: 15, label: "15% · yes", items: [{ s: "add to cart" }] }, { p: 85, label: "85% · no", items: [] }] }] }, { p: null, label: "no", items: [] }] }] }, { p: 20, label: "20% · next pass", items: [], exit: "next pass" }] }] }, { p: null, label: "no · next pass", items: [], exit: "next pass" }] }] }, { s: "sign-out" }],
       pauses: { "sign-in": ["login"], "keyword search": ["searchSubmit"], "product page": ["productPage"] },
     }, { derived: shop.derived, items: shop.items, pauses: Object.fromEntries(["sign-in", "keyword search", "product page"].map((k) => [k, shop.pauses[k]])) }));
     // Review of 0.6.0: a chance whose branch only leaves keeps the rest on the other branch; a chance handed to a page

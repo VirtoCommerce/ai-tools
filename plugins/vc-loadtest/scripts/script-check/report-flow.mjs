@@ -220,6 +220,7 @@ export const FLOW_CSS = `
 .f-ch.more{font-family:inherit}
 .f-only .f-ch.same{display:none}
 .f-dia{position:relative;z-index:1;width:250px;margin-left:calc((var(--f-w) - 250px) / 2);min-height:100px;display:grid;place-items:center;text-align:center;padding:14px 44px;background:var(--f-cobt);color:var(--f-bg);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-weight:650;font-size:14.5px;line-height:1.2}
+.f-dia.f-cond{background:color-mix(in srgb,var(--f-cobt) 28%,var(--f-card));color:var(--f-ink);font:600 13px/1.25 var(--f-mono)}
 .f-pill{position:relative;z-index:1;padding:1px 6px;background:var(--f-zone);color:var(--f-cobt);font-weight:650;font-size:13.5px;white-space:nowrap}
 .f-pill.skip{color:var(--f-mut);font-weight:500}
 .f-lim{position:relative;z-index:1;width:calc(var(--f-w) + 24px);margin-left:-12px;box-sizing:border-box;padding:10px 22px;text-align:center;background:var(--f-cobt);color:var(--f-bg);display:grid;gap:2px;font-size:14px;line-height:1.25}
@@ -333,7 +334,7 @@ const seq = (items, ctx) => {
         for (const o of own) { if (to !== outs && !outKind[o]) outKind[o] = {k: 'jump'}; to.push(o); }
         bh += '<div class="f-br' + (bi && !b.items.length ? ' f-skip' : '') + '"><span class="f-pill' + (b.items.length ? '' : ' skip') + '" id="' + pid + '">' + esc(b.label) + '</span>' + (inner ? inner.html.replace(/^<div class="f-seq">|<\/div>$/g, '') : '') + '</div>';
       }
-      add({html: '<div class="f-dia" id="' + did + '">' + esc(it.q) + '</div><div class="f-brs">' + bh + '</div>', first: did, lasts: outs});
+      add({html: '<div class="f-dia' + (it.key == null ? ' f-cond' : '') + '" id="' + did + '">' + esc(it.q) + '</div><div class="f-brs">' + bh + '</div>', first: did, lasts: outs});
     }
   }
   return {html: '<div class="f-seq">' + html + '</div>', first, lasts};
@@ -362,7 +363,7 @@ const render = () => {
   if (!DATA.hasBase) notes.push('<span class="f-note f-warn">The base branch could not be read, so no request is marked as changed.</span>');
   if (cur.note) notes.push('<span class="f-note f-warn">Choices and repeats are not drawn: ' + esc(cur.note) + '.</span>');
   if (cur.removed.length) notes.push('<span class="f-note f-warn">Steps this update removed: ' + esc(cur.removed.join(', ')) + '.</span>');
-  document.getElementById('f-note').innerHTML = notes.join('<br>') || 'Click a block to see what the user does there and every request it sends. A diamond is the user\'s choice, each way out labelled with its probability. The blocks between «Repeat A» and «End of repeat A» repeat as the first or the last of the two says.';
+  document.getElementById('f-note').innerHTML = notes.join('<br>') || 'Click a block to see what the user does there and every request it sends. A blue diamond is the user\'s choice, each way out labelled with its probability; a pale one, in code type, is a check of the script itself (did the search find products, did the product open). The blocks between «Repeat A» and «End of repeat A» repeat as the first or the last of the two says. The script\'s error exits (a page that failed, nothing to work with) are not drawn.';
   const only = document.getElementById('f-only').checked;
   flow.classList.toggle('f-only', only);
   flow.querySelectorAll('.f-hint').forEach(h => { h.hidden = !only; });
@@ -381,13 +382,18 @@ const draw = () => {
   const crossesAcross = (xa, xb, y, skip) => blocks.some(el => { if (skip.includes(el)) return false; const r = box(el, c); return r.t - 4 < y && y < r.b + 4 && r.l < xb && r.r > xa; });
   const crosses = (x, y1, y2, skip) => blocks.some(el => { if (skip.includes(el)) return false; const r = box(el, c); return r.l - 6 < x && x < r.r + 6 && r.t < y2 && r.b > y1; });
   let p = '', lane = 0;
-  // A repeat's sides: faint dashed lines from its start symbol down to its end one, as wide as the two. Lines and
-  // branches may cross them.
+  // A repeat's sides: faint dashed lines from its start symbol down to its end one, wide enough to hold every block
+  // between the two (a branch column included); where they reach past the symbols, a dashed edge joins them. Lines
+  // may cross them.
+  const dash = d => '<path d="' + d + '" fill="none" stroke="var(--f-line)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="6 6"/>';
   for (const s of flow.querySelectorAll('.f-lim-s')) {
     const e = flow.querySelector('.f-lim-e[data-pair="' + s.dataset.pair + '"]');
     if (!e) continue;
     const a = box(s, c), b = box(e, c);
-    for (const x of [a.l + 1, a.r - 1]) p += '<path d="M' + x + ' ' + a.b + 'V' + b.t + '" fill="none" stroke="var(--f-line)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="6 6"/>';
+    let r = a.r;
+    for (const el of flow.querySelectorAll('.f-node,.f-dia,.f-pill,.f-lim')) { const q = box(el, c); if (q.t >= a.b - 1 && q.b <= b.t + 1) r = Math.max(r, q.r + 14); }
+    p += dash('M' + (a.l + 1) + ' ' + a.b + 'V' + b.t);
+    p += r > a.r + 1 ? dash('M' + (a.r - 1) + ' ' + a.b + 'H' + r + 'V' + b.t + 'H' + (b.r - 1)) : dash('M' + (a.r - 1) + ' ' + a.b + 'V' + b.t);
   }
   for (const e of edges) {
     const A = document.getElementById(e.a), B = document.getElementById(e.b);
