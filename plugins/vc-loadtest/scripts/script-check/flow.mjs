@@ -23,7 +23,7 @@ const words = (key) => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replac
 export const question = (key) => QUESTIONS[key] || `${words(key).replace(/^./, (c) => c.toUpperCase())}?`;
 
 /**
- * @typedef {{ s: string } | { loop: string, items: Item[] } | { q: string, key: string, b: Array<{ p: number|null, label: string, items: Item[] }> }} Item
+ * @typedef {{ s: string } | { loop: string, test?: "end", p?: number, items: Item[] } | { q: string, key: string, b: Array<{ p: number|null, label: string, items: Item[] }> }} Item
  */
 
 /**
@@ -278,8 +278,12 @@ class Reader {
       for (const h of head.filter(Boolean)) if (this.pageCallIn(h, ctx)) throw new Error(`a page call in a loop's header (line ${lineOf(h)}): the reader does not draw it`);
       if (ts.isForStatement(st)) this.noChoiceIn([st.initializer, st.incrementor].filter(Boolean), ctx);
       const label = this.loopLabel(st);
-      const onChance = this.chanceCalls(ts.isForStatement(st) ? st.condition || st : st.expression).length > 0;
-      return { items: [{ loop: label, ...(onChance ? { key: true } : {}), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx, "loop") }] };
+      const cond = ts.isForStatement(st) ? st.condition || st : st.expression;
+      const onChance = this.chanceCalls(cond).length > 0;
+      // The drawing puts the loop's check where the code makes it (a do-while after the pass) and, on a chance, its odds.
+      const ch = onChance && cond !== st ? this.chance(cond) : null;
+      const p = ch ? probability(this.model, ch.key) : null;
+      return { items: [{ loop: label, ...(onChance ? { key: true } : {}), ...(ts.isDoStatement(st) ? { test: "end" } : {}), ...(p == null ? {} : { p: ch.negated ? 100 - p : p }), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx, "loop") }] };
     }
     if (ts.isContinueStatement(st) || ts.isBreakStatement(st) || ts.isThrowStatement(st) || ts.isEmptyStatement(st)) return none;
     if (ts.isExpressionStatement(st) || ts.isVariableStatement(st) || ts.isReturnStatement(st)) return { items: this.calls(st, ctx) };
@@ -677,6 +681,8 @@ function choice(key, branches) {
       p: b.p,
       label: `${b.p == null ? "" : `${b.p}% · `}${distinct ? firsts[i] : b.items.length || !b.word ? (b.yes ? "yes" : "no") : b.word}${b.word && b.items.length && b.word !== "next pass" ? `, then ${b.word}` : ""}`,
       items: b.items,
+      // Where the branch goes once its steps are done, when that is not the next step: the drawing routes it there.
+      ...(b.word ? { exit: b.word } : {}),
     })),
   };
 }
@@ -692,7 +698,7 @@ function tidy(items) {
     if (i.s) out.push(i);
     else if (i.loop) {
       const inner = tidy(i.items);
-      if (inner.length) out.push({ loop: i.loop, items: inner });
+      if (inner.length) out.push({ loop: i.loop, ...(i.test ? { test: i.test } : {}), ...(i.p == null ? {} : { p: i.p }), items: inner });
       else if (i.key) throw new Error(`a loop on a chance that opens no step («${i.loop}»): it decides something the reader cannot draw`);
     } else {
       const b = i.b.map((x) => ({ ...x, items: tidy(x.items) }));
