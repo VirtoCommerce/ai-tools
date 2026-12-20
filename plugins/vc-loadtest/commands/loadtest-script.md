@@ -55,10 +55,12 @@ For **each group**, **twice** (walk 1, then walk 2 — a difference seen in one 
 one walk at a time on `playwright-chrome`:
 
 1. `browser_navigate` to the storefront URL.
-2. Walk the group's steps as a shopper would, in order: home → sign in → … → sign out. Sign in by typing the login as
-   plain text and `LOADTEST_ACCOUNT_PASSWORD` into the password field (`browser_type`) — the lane types the value and
-   masks it. Never type `{{…}}`, `$…` or a value, never ask for a password. If the name lands in the field as literal
-   text, or the sign-in is refused, **stop and report — never retry** (repeated failures lock a shared account).
+2. Walk the group's steps as a shopper would, in order: init → home → sign in → … → sign out. Steps one action does
+   together (init and home are the first page load) are marked one after the other: the calls go to the first, and the
+   next is not reported as empty. Sign in by typing the login as plain text and `LOADTEST_ACCOUNT_PASSWORD` into the
+   password field (`browser_type`) — the lane types the value and masks it. Never type `{{…}}`, `$…` or a value,
+   never ask for a password. If the name lands in the field as literal text, or the sign-in is refused, **stop and
+   report — never retry** (repeated failures lock a shared account).
 3. **Before each step** mark it: `script-check.mjs mark --group <G> --walk <N> --step "<step>"` (`--missing` when the
    step's control is not on the page — then do not improvise one). Use each step's request classes as the checklist of
    what the page must trigger.

@@ -13,7 +13,8 @@ import { deriveFlows } from "./flow.mjs";
 
 /** A plain sentence per step the harness has; any other step gets none. */
 const STEP_WORDS = Object.freeze({
-  home: "Opens the storefront",
+  init: "The storefront application starts",
+  home: "Opens the home page with its products",
   "sign-in": "Signs in with an account of the test pool",
   "clear cart": "Empties the cart",
   "keyword search": "Types a word in the search box",
