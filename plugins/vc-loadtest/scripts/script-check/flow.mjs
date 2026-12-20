@@ -22,7 +22,9 @@ const QUESTIONS = Object.freeze({
 const words = (key) => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
 export const question = (key) => QUESTIONS[key] || `${words(key).replace(/^./, (c) => c.toUpperCase())}?`;
 /** The question a condition of the code asks, in plain words, for the conditions the harness has (read positively, a
- * leading `!` already off); any other is asked in the code's own words. */
+ * leading `!` already off); any other is asked in the code's own words. Keyed by the bare expression, as the harness
+ * writes it (`if (order)` in ReorderJourney: the account has an order to open): a journey that uses one of these names
+ * for something else is asked these words too, so a new meaning gets a new name in the harness, not a new entry here. */
 const CONDITIONS = Object.freeze({
   "products.length": "Products found?",
   opened: "Product page opened?",

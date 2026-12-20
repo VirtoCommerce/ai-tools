@@ -22,7 +22,7 @@ const STEP_WORDS = Object.freeze({
   "category page": "Opens a catalog section from the menu and scrolls it",
   "keyword search or category page": "Finds products by keyword search or in a catalog section",
   "product page": "Opens a product from the list",
-  "add to cart": "Puts the product in the cart if it can be bought (available, priced, its variant or configuration chosen); if not, nothing is sent",
+  "add to cart": "Puts the product in the cart if it can be bought (available, priced, its variant or configuration chosen); if not, it is not added",
   checkout: "Chooses the address, delivery and payment",
   "place order": "Places the order",
   "orders page": "Opens the list of their orders",
