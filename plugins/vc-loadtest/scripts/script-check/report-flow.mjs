@@ -22,7 +22,7 @@ const STEP_WORDS = Object.freeze({
   "category page": "Opens a catalog section from the menu and scrolls it",
   "keyword search or category page": "Finds products by keyword search or in a catalog section",
   "product page": "Opens a product from the list",
-  "add to cart": "Puts the product in the cart",
+  "add to cart": "Puts the product in the cart if it can be bought (available, priced, its variant or configuration chosen); if not, nothing is sent",
   checkout: "Chooses the address, delivery and payment",
   "place order": "Places the order",
   "orders page": "Opens the list of their orders",
@@ -220,7 +220,7 @@ export const FLOW_CSS = `
 .f-ch.more{font-family:inherit}
 .f-only .f-ch.same{display:none}
 .f-dia{position:relative;z-index:1;width:250px;margin-left:calc((var(--f-w) - 250px) / 2);min-height:100px;display:grid;place-items:center;text-align:center;padding:14px 44px;background:var(--f-cobt);color:var(--f-bg);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-weight:650;font-size:14.5px;line-height:1.2}
-.f-dia.f-cond{background:color-mix(in srgb,var(--f-cobt) 28%,var(--f-card));color:var(--f-ink);font:600 13px/1.25 var(--f-mono)}
+.f-dia.f-cond{background:color-mix(in srgb,var(--f-cobt) 28%,var(--f-card));color:var(--f-ink)}.f-dia.f-code{font:600 13px/1.25 var(--f-mono)}
 .f-pill{position:relative;z-index:1;padding:1px 6px;background:var(--f-zone);color:var(--f-cobt);font-weight:650;font-size:13.5px;white-space:nowrap}
 .f-pill.skip{color:var(--f-mut);font-weight:500}
 .f-lim{position:relative;z-index:1;width:calc(var(--f-w) + 24px);margin-left:-12px;box-sizing:border-box;padding:10px 22px;text-align:center;background:var(--f-cobt);color:var(--f-bg);display:grid;gap:2px;font-size:14px;line-height:1.25}
@@ -334,7 +334,8 @@ const seq = (items, ctx) => {
         for (const o of own) { if (to !== outs && !outKind[o]) outKind[o] = {k: 'jump'}; to.push(o); }
         bh += '<div class="f-br' + (bi && !b.items.length ? ' f-skip' : '') + '"><span class="f-pill' + (b.items.length ? '' : ' skip') + '" id="' + pid + '">' + esc(b.label) + '</span>' + (inner ? inner.html.replace(/^<div class="f-seq">|<\/div>$/g, '') : '') + '</div>';
       }
-      add({html: '<div class="f-dia' + (it.key == null ? ' f-cond' : '') + '" id="' + did + '">' + esc(it.q) + '</div><div class="f-brs">' + bh + '</div>', first: did, lasts: outs});
+      const asCode = it.key == null && it.q === it.code + '?';
+      add({html: '<div class="f-dia' + (it.key == null ? ' f-cond' : '') + (asCode ? ' f-code' : '') + '" id="' + did + '"' + (it.code && !asCode ? ' title="In the script: ' + esc(it.code) + '"' : '') + '>' + esc(it.q) + '</div><div class="f-brs">' + bh + '</div>', first: did, lasts: outs});
     }
   }
   return {html: '<div class="f-seq">' + html + '</div>', first, lasts};
@@ -363,7 +364,7 @@ const render = () => {
   if (!DATA.hasBase) notes.push('<span class="f-note f-warn">The base branch could not be read, so no request is marked as changed.</span>');
   if (cur.note) notes.push('<span class="f-note f-warn">Choices and repeats are not drawn: ' + esc(cur.note) + '.</span>');
   if (cur.removed.length) notes.push('<span class="f-note f-warn">Steps this update removed: ' + esc(cur.removed.join(', ')) + '.</span>');
-  document.getElementById('f-note').innerHTML = notes.join('<br>') || 'Click a block to see what the user does there and every request it sends. A blue diamond is the user\'s choice, each way out labelled with its probability; a pale one, in code type, is a check of the script itself (did the search find products, did the product open). The blocks between «Repeat A» and «End of repeat A» repeat as the first or the last of the two says. The script\'s error exits (a page that failed, nothing to work with) are not drawn.';
+  document.getElementById('f-note').innerHTML = notes.join('<br>') || 'Click a block to see what the user does there and every request it sends. A blue diamond is the user\'s choice, each way out labelled with its probability; a pale one is a check of the script itself (did the search find products, did the product open); «Play a visit» takes its usual way. The blocks between «Repeat A» and «End of repeat A» repeat as the first or the last of the two says. The script\'s error exits (a page that failed, nothing to work with) are not drawn.';
   const only = document.getElementById('f-only').checked;
   flow.classList.toggle('f-only', only);
   flow.querySelectorAll('.f-hint').forEach(h => { h.hidden = !only; });
@@ -446,7 +447,8 @@ const pick = id => {
     + '<div><span class="f-k">All requests of the step · ' + n + '</span><div class="f-reqs">' + (rows || '<div>none</div>') + '</div></div>'
     + '<div><span class="f-k">Groups with this step</span><ul class="f-used">' + used.map(u => '<li>' + esc(u) + '</li>').join('') + '</ul></div></div>';
 };
-const pickBranch = bs => { const known = bs.filter(b => b.p != null); if (!known.length) return bs[Math.floor(Math.random() * bs.length)]; let r = Math.random() * 100; for (const b of known) { if ((r -= b.p) < 0) return b; } return known[known.length - 1]; };
+// A check of the script has no probability: the walk takes the way that goes on, the usual case (products found).
+const pickBranch = bs => { const known = bs.filter(b => b.p != null); if (!known.length) return bs.find(b => !b.exit && b.items.length) || bs.find(b => !b.exit) || bs[0]; let r = Math.random() * 100; for (const b of known) { if ((r -= b.p) < 0) return b; } return known[known.length - 1]; };
 let timer = null;
 const play = () => {
   clearTimeout(timer);

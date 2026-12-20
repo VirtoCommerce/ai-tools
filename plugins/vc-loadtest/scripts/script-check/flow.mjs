@@ -21,9 +21,16 @@ const QUESTIONS = Object.freeze({
 });
 const words = (key) => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
 export const question = (key) => QUESTIONS[key] || `${words(key).replace(/^./, (c) => c.toUpperCase())}?`;
+/** The question a condition of the code asks, in plain words, for the conditions the harness has (read positively, a
+ * leading `!` already off); any other is asked in the code's own words. */
+const CONDITIONS = Object.freeze({
+  "products.length": "Products found?",
+  opened: "Product page opened?",
+  order: "Has an order?",
+});
 
 /**
- * @typedef {{ s: string } | { loop: string, test?: "end", items: Item[] } | { q: string, key: string, b: Array<{ p: number|null, label: string, items: Item[] }> }} Item
+ * @typedef {{ s: string } | { loop: string, test?: "end", items: Item[] } | { q: string, key: string|null, code?: string, b: Array<{ p: number|null, label: string, items: Item[], exit?: string }> }} Item
  */
 
 /**
@@ -705,8 +712,9 @@ function choice(key, branches) {
 }
 
 /**
- * A condition of the code (no chance): a choice asked in the code's own words, with no probability. A leading `!` is
- * read off the question so it is asked positively (`!products.length` → «products.length?», its answers swapped).
+ * A condition of the code (no chance): a choice with no probability, asked in plain words when CONDITIONS has them and
+ * in the code's own words otherwise; `code` keeps the code's text. A leading `!` is read off the question so it is
+ * asked positively (`!products.length` → «Products found?», its answers swapped).
  * `onTrue` / `onFalse`: the items taken when the condition holds / fails, each with its exit word when it leaves. The
  * branch that goes on is drawn first, straight down.
  */
@@ -720,7 +728,7 @@ function codeChoice(expr, ts, onTrue, onFalse) {
   const branch = (b, word) => ({ p: null, label: b.word && !b.items.length ? `${word} · ${b.word}` : b.word ? `${word}, then ${b.word}` : word, items: b.items, ...(b.word ? { exit: b.word } : {}) });
   const bs = [branch(yes, "yes"), branch(no, "no")];
   if (bs[0].exit && !bs[1].exit) bs.reverse();
-  return { q: `${text}?`, key: null, b: bs };
+  return { q: CONDITIONS[text] || `${text}?`, key: null, code: text, b: bs };
 }
 
 /**
