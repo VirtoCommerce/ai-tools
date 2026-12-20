@@ -191,15 +191,17 @@ export const FLOW_CSS = `
 .f-main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start;margin-top:14px}
 @media(max-width:1050px){.f-main{grid-template-columns:minmax(0,1fr)}}
 .f-scroll{overflow-x:auto;border:1px solid var(--f-bd);border-radius:16px;background:var(--f-zone)}
-.f-flow{position:relative;width:max-content;min-width:100%;padding:28px 36px 36px}
+.f-flow{--f-w:330px;position:relative;width:max-content;min-width:100%;padding:28px 36px 36px}
+.f-flow>.f-seq{width:max-content;margin:0 auto}
 .f-flow>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.f-seq{display:flex;flex-direction:column;align-items:center;gap:34px;position:relative}
-.f-brs{display:flex;gap:28px;align-items:flex-start;justify-content:center}
-.f-br{display:flex;flex-direction:column;align-items:center;gap:34px}
-.f-loop{border:2px dashed var(--f-line);border-radius:18px;padding:44px 64px 26px 24px;position:relative}
+.f-seq{display:flex;flex-direction:column;align-items:flex-start;gap:34px;position:relative}
+.f-brs{display:flex;gap:28px;align-items:flex-start}
+.f-br{display:flex;flex-direction:column;align-items:flex-start;gap:34px}
+.f-loop{border:2px dashed var(--f-line);border-radius:18px;padding:52px 64px 26px 24px;margin-left:-26px;position:relative}
+.f-pill,.f-end,.f-join{margin-left:calc(var(--f-w) / 2);transform:translateX(-50%)}
+.f-br.f-skip>.f-pill{margin-left:0;transform:none}
 .f-loop>.f-lt{position:absolute;left:18px;top:12px;font-size:13px;font-weight:650;color:var(--f-cobt);background:var(--f-zone);padding-right:6px}
-.f-node{position:relative;z-index:1;width:360px;background:var(--f-card);border:1px solid var(--f-bd);border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer;display:block;box-shadow:0 1px 2px rgba(16,19,26,.06)}
-.f-br .f-node{width:310px}
+.f-node{position:relative;z-index:1;width:var(--f-w);background:var(--f-card);border:1px solid var(--f-bd);border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer;display:block;box-shadow:0 1px 2px rgba(16,19,26,.06)}
 .f-node:hover{border-color:var(--f-cobt)}
 .f-node[aria-pressed=true]{border:2px solid var(--f-cobt);padding:11px 13px;box-shadow:0 0 0 4px color-mix(in srgb,var(--f-cobt) 18%,transparent)}
 .f-node.on{outline:3px solid #f5a300;outline-offset:3px}
@@ -218,9 +220,10 @@ export const FLOW_CSS = `
 .f-ch.old{text-decoration:line-through}
 .f-ch.more{font-family:inherit}
 .f-only .f-ch.same{display:none}
-.f-dia{position:relative;z-index:1;width:250px;min-height:100px;display:grid;place-items:center;text-align:center;padding:14px 44px;background:var(--f-cobt);color:var(--f-bg);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-weight:650;font-size:14.5px;line-height:1.2}
+.f-dia{position:relative;z-index:1;width:250px;margin-left:calc((var(--f-w) - 250px) / 2);min-height:100px;display:grid;place-items:center;text-align:center;padding:14px 44px;background:var(--f-cobt);color:var(--f-bg);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-weight:650;font-size:14.5px;line-height:1.2}
 .f-pill{position:relative;z-index:1;border-radius:999px;padding:5px 14px;background:var(--f-card);border:1.5px solid var(--f-cobt);color:var(--f-cobt);font-weight:650;font-size:14px;white-space:nowrap}
 .f-pill.skip{border-style:dashed;color:var(--f-mut);border-color:var(--f-line);font-weight:500}
+.f-join{position:relative;z-index:1;width:10px;height:10px;border-radius:50%;background:var(--f-line);margin-top:-14px;margin-left:calc(var(--f-w) / 2 - 5px);transform:none}
 .f-end{position:relative;z-index:1;border-radius:999px;padding:6px 16px;background:var(--f-ink);color:var(--f-bg);font-weight:650;font-size:14px}
 .f-aside{display:grid;gap:16px}
 @media(min-width:1051px){.f-aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
@@ -276,7 +279,7 @@ const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const effects = rs => [...new Set(rs.filter(r => r.c !== 'del' && r.c !== 'old' && DATA.writes[r.n]).map(r => DATA.writes[r.n]))];
 
 const flow = document.getElementById('f-flow'), panel = document.getElementById('f-panel');
-let cur = G[0], nid = 0, edges = [], loops = [], nodes = {};
+let cur = G[0], nid = 0, edges = [], loops = [], nodes = {}, joins = {};
 
 const node = (k, inBranch) => {
   const id = 'f' + nid++, d = sd(cur, k);
@@ -297,18 +300,19 @@ const seq = items => {
     let part;
     if (it.s) { const id = 'f' + nid; const h = node(it.s); part = {html: h, first: id, lasts: [id]}; }
     else if (it.loop) {
-      const lid = 'f' + nid++, body = seq(it.items);
-      loops.push({box: lid, first: body.first});
-      part = {html: '<div class="f-loop" id="' + lid + '"><span class="f-lt">↻ ' + esc(it.loop) + '</span>' + body.html + '</div>', first: body.first, lasts: body.lasts};
+      const lid = 'f' + nid++, body = seq(it.items), jid = 'f' + nid++;
+      for (const l of body.lasts) edges.push({a: l, b: jid, k: body.lasts.length > 1 ? 'merge' : ''});
+      loops.push({box: lid, first: body.first, join: jid}); joins[lid] = jid;
+      part = {html: '<div class="f-loop" id="' + lid + '"><span class="f-lt">↻ ' + esc(it.loop) + '</span>' + body.html.replace(/<\/div>$/, '<span class="f-join" id="' + jid + '"></span></div>') + '</div>', first: body.first, lasts: [lid]};
     } else {
       const did = 'f' + nid++, outs = [];
       let bh = '';
-      for (const b of it.b) {
+      for (const [bi, b] of it.b.entries()) {
         const pid = 'f' + nid++, inner = b.items.length ? seq(b.items) : null;
-        edges.push({a: did, b: pid, k: 'split'});
+        edges.push({a: did, b: pid, k: 'split', i: bi});
         if (inner) edges.push({a: pid, b: inner.first});
         outs.push(...(inner ? inner.lasts : [pid]));
-        bh += '<div class="f-br"><span class="f-pill' + (b.items.length ? '' : ' skip') + '" id="' + pid + '">' + esc(b.label) + '</span>' + (inner ? inner.html.replace(/^<div class="f-seq">|<\/div>$/g, '') : '') + '</div>';
+        bh += '<div class="f-br' + (bi && !b.items.length ? ' f-skip' : '') + '"><span class="f-pill' + (b.items.length ? '' : ' skip') + '" id="' + pid + '">' + esc(b.label) + '</span>' + (inner ? inner.html.replace(/^<div class="f-seq">|<\/div>$/g, '') : '') + '</div>';
       }
       part = {html: '<div class="f-dia" id="' + did + '">' + esc(it.q) + '</div><div class="f-brs">' + bh + '</div>', first: did, lasts: outs};
     }
@@ -320,7 +324,10 @@ const seq = items => {
 };
 
 const render = () => {
-  nid = 0; edges = []; loops = []; nodes = {};
+  nid = 0; edges = []; loops = []; nodes = {}; joins = {};
+  // A repeat's frame sits left of the axis it holds: room for the deepest one.
+  const depth = items => Math.max(0, ...items.map(it => it.loop ? 1 + depth(it.items) : it.b ? Math.max(0, ...it.b.map(b => depth(b.items))) : 0));
+  flow.style.paddingLeft = (36 + 26 * depth(cur.items)) + 'px';
   const body = seq(cur.items);
   const endId = 'f' + nid++;
   for (const l of body.lasts) edges.push({a: l, b: endId});
@@ -349,14 +356,24 @@ const draw = () => {
   for (const e of edges) {
     const A = document.getElementById(e.a), B = document.getElementById(e.b);
     if (!A || !B || !A.offsetParent || !B.offsetParent) continue;
-    const a = box(A, c), b = box(B, c), x1 = a.cx, y1 = a.b, x2 = b.cx, y2 = b.t - 2;
-    const my = e.k === 'split' ? y1 + 18 : e.k === 'merge' ? y2 - 16 : (y1 + y2) / 2;
-    const d = Math.abs(x1 - x2) < 1 ? 'M' + x1 + ' ' + y1 + 'V' + y2 : 'M' + x1 + ' ' + y1 + 'V' + my + 'H' + x2 + 'V' + y2;
+    const a = box(A, c), b = box(B, c), y1 = a.b, x2 = b.cx, y2 = b.t - 2;
+    // A repeat is left from its frame's bottom edge, on the axis its steps stand on.
+    const x1 = joins[e.a] ? box(document.getElementById(joins[e.a]), c).cx : a.cx;
+    let d;
+    // A choice leaves by the diamond's corners: the first answer straight down from the bottom one, every other answer
+    // from the right one.
+    if (e.k === 'split' && e.i === 0 && Math.abs(x1 - x2) < 3) d = 'M' + x1 + ' ' + y1 + 'V' + y2;
+    else if (e.k === 'split' && e.i > 0 && x2 > a.r) d = 'M' + a.r + ' ' + a.cy + 'H' + x2 + 'V' + y2;
+    else {
+      const my = e.k === 'split' ? y1 + 18 : e.k === 'merge' ? y2 - 16 : (y1 + y2) / 2;
+      d = Math.abs(x1 - x2) < 1 ? 'M' + x1 + ' ' + y1 + 'V' + y2 : 'M' + x1 + ' ' + y1 + 'V' + my + 'H' + x2 + 'V' + y2;
+    }
     p += '<path d="' + d + '" fill="none" stroke="var(--f-line)" stroke-width="2" marker-end="url(#f-hd)"/>';
   }
   for (const L of loops) {
-    const bx = box(document.getElementById(L.box), c), f = box(document.getElementById(L.first), c), x = bx.r - 30;
-    p += '<path d="M' + x + ' ' + (bx.b - 16) + 'V' + f.cy + 'H' + (f.r + 6) + '" fill="none" stroke="var(--f-cobt)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#f-hl)"/>';
+    const bx = box(document.getElementById(L.box), c), f = box(document.getElementById(L.first), c), j = box(document.getElementById(L.join), c), x = bx.r - 30;
+    // Back to the top of the repeat, into the line that enters its first step: a choice's right corner is an exit.
+    p += '<path d="M' + j.r + ' ' + j.cy + 'H' + x + 'V' + (f.t - 12) + 'H' + (f.cx + 4) + '" fill="none" stroke="var(--f-cobt)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#f-hl)"/>';
   }
   g.innerHTML = p;
 };
