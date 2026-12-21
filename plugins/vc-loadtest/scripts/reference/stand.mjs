@@ -244,9 +244,9 @@ export async function cases() {
       { ok: standForRun(stand, run, { entry, runs: { r: entry, p: prev } }) === stand, smokeBetween: standForRun(stand, run, { entry, runs: { r: entry, s: smoke } }),
         oldSprint: standForRun({ ...stand, checkedAt: "2026-12-19T09:00:00Z" }, run, { entry, runs: { r: entry, p: prev } }), aborted: standForRun(stand, { runId: "r", status: "aborted" }, { entry, runs: { r: entry } }) === stand }));
     const salesOnly = { schemaVersion: 1, kind: "vc-loadtest-stand", environment: "mock-stand", salesPerSku: { p1: 3 }, salesCountedAt: "2026-12-22T09:00:00Z" };
-    const v = judge({ run: { status: "complete", profile: "smoke" }, summary: null, signatures: null, stand: salesOnly, thresholds: null, params: {} });
-    out.push(row("s20", "a run folder's stand.json holding only sales (sales verb, no check) is no stand check: a caveat, never STAND_NOT_GO", { notGo: false, caveat: true },
-      { notGo: v.reasons.some((r) => r.code === "STAND_NOT_GO"), caveat: JSON.stringify(v).includes("prepared by hand") }));
+    const v = judge({ run: { schemaVersion: 1, status: "complete", profile: "sprint-closed" }, summary: null, signatures: null, stand: salesOnly, thresholds: null, params: {} });
+    out.push(row("s20", "a run folder's stand.json holding only sales (sales verb, no check) is no stand check: STAND_NOT_CHECKED (D-096), never STAND_NOT_GO", { notGo: false, notChecked: true },
+      { notGo: v.reasons.some((r) => r.code === "STAND_NOT_GO"), notChecked: v.reasons.some((r) => r.code === "STAND_NOT_CHECKED") }));
   }
   { // s21 the busy check is good for BUSY_CHECK_MAX_AGE_MS: a step started later refuses, nothing changed
     const e = setup();

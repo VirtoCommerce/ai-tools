@@ -13,7 +13,7 @@ cleanup permission, and moved to the shared account pool of harness v2 (D-084).
 | `reindex` | only when the search lags and no stock reason explains it | D-094 |
 
 The chain is script → data → run → report (D-033). The check taken before a run goes into the run folder as
-`stand.json` and names its `resetId`; the report judges it (none ⇒ caveat, D-089; NO-GO ⇒ INCONCLUSIVE).
+`stand.json` and names its `resetId`; the report judges it (none or NO-GO ⇒ INCONCLUSIVE, D-096).
 
 Harness: `model.json` gets `stand: { ordersBaselineAt, stockTarget }` (outside every version hash). The vc-init bridge
 already allows the verbs (`check`, `sales`, `cleanup`, `clear-carts`, `restock`, `reindex`).

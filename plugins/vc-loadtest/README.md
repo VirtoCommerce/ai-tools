@@ -224,7 +224,7 @@ script, deterministic, no script or outside asset in the page. The base is the f
 `accounts` and the groups' shares; steps and requests are not in it, D-088); operations whose request the sprint
 changed are marked. A judged, non-debug run of the sprint branch is recorded in `reports/<NN-NN>/` (run.json,
 summary.json, signatures.json, verdict.json, report.html) and pushed, so the sprint's PR carries it; the earlier
-folders are the history. No Jira comment, no pinning yet (D-087); no stand check yet — a caveat (D-089). Script:
+folders are the history. No Jira comment, no pinning yet (D-087); a judged run without a `/loadtest-data` check before it is INCONCLUSIVE (D-096). Script:
 `scripts/report.mjs`; design: `docs/superpowers/plans/vc-loadtest/stage-report.md` (ai-tools).
 
 ## Offline reference cases

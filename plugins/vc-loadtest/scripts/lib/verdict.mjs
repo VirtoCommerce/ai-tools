@@ -5,8 +5,8 @@
 //   summary     summary.mjs's judged shape, or null (no summary.json — an aborted run)
 //   summaryError the error extractSummary threw, if any (code UNKNOWN_SCHEMA ⇒ INCONCLUSIVE, never judged)
 //   signatures  signatures.mjs's signatures.json, or null (no log: error classes unknown)
-//   stand       the /loadtest-data check before the run (the run folder's stand.json), or null — a stand prepared by hand
-//               is a caveat, not a reason (D-089); a check that did not give GO makes the run INCONCLUSIVE
+//   stand       the /loadtest-data check before the run (the run folder's stand.json), or null — a judged run without one (a stand
+//               prepared by hand) is INCONCLUSIVE STAND_NOT_CHECKED (D-096), as is one whose check did not give GO
 //   thresholds  model.json thresholds[<profile>] — missing on a judged profile ⇒ INCONCLUSIVE "not derived"; whether
 //               a profile is judged comes from its name (UNJUDGED_PROFILES: smoke), never from this entry
 //   params      model.json verdict { minEffectPct, minEffectMs, minSamples, standErrorLimit, cleanErrorLimit, minOrdersPct }
@@ -89,7 +89,8 @@ export function cleanCheck({ run, summary, signatures, stand }, params, baseline
   if (!run || run.status !== "complete" || !summary) reasons.push("the run is not complete");
   if (factorOf(run, summary) !== 1) reasons.push(`threshold factor ${factorOf(run, summary)} ≠ 1 — never clean, never official`);
   if (run?.debug) reasons.push("a debug run is never clean");
-  if (standCheck(stand) && stand.decision !== "GO") reasons.push("the stand check before it did not give GO");
+  if (!standCheck(stand)) reasons.push("no stand check before it (/loadtest-data was not run)");
+  else if (stand.decision !== "GO") reasons.push("the stand check before it did not give GO");
   if (!signatures) reasons.push("no error signatures — the classes are unknown");
   const by = signatures?.byClass || {};
   if (by["environment-data"] > 0) reasons.push(`${by["environment-data"]} environment-data error(s)`);
@@ -153,7 +154,10 @@ export function judge({ run, summary, summaryError = null, signatures, stand: st
   if (summaryError?.code === "UNKNOWN_SCHEMA") inconclusive.push({ code: "UNKNOWN_SCHEMA", message: summaryError.message });
   if (signatures && signatures.schemaVersion !== 1) inconclusive.push({ code: "UNKNOWN_SCHEMA", message: `signatures schemaVersion ${signatures.schemaVersion} is not known` });
   if (run?.status !== "complete" || !summary) inconclusive.push({ code: "ABORTED", message: run?.status === "complete" ? "no usable summary.json" : `the run was interrupted (${run?.status ?? "no status"})` });
-  if (!stand) caveats.push("no stand check before the run — the stand was prepared by hand (/loadtest-data was not run)");
+  // D-096 (restores D-089's rule now the stand stage ships): a judged run needs the /loadtest-data check before it —
+  // without one its conditions are unknown, so it is never a verdict on the product and never a base.
+  if (!stand && judged) inconclusive.push({ code: "STAND_NOT_CHECKED", message: "no stand check before the run — the stand was prepared by hand (/loadtest-data was not run)" });
+  else if (!stand) caveats.push("no stand check before the run (/loadtest-data was not run)");
   else if (stand.decision !== "GO") inconclusive.push({ code: "STAND_NOT_GO", message: `the stand check before the run gave ${stand.decision}` });
   if (!signatures) caveats.push("no job log: error classes unknown, nothing could be subtracted");
   if (by.script > 0) inconclusive.push({ code: "SCRIPT_ERRORS", message: `${by.script} script error(s): the script calls what the deployed schema does not have` });

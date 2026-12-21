@@ -135,8 +135,8 @@ The decision, not a dump:
 ```
 
 Add the reset id, every deletion (count, accounts, stand) and the notes `record` returned. `.vc-loadtest/stand.json`
-goes into the next run's folder (`/loadtest-run register`), and the report judges it: a run without it carries the
-caveat «the stand was prepared by hand», one after a NO-GO is INCONCLUSIVE.
+goes into the next run's folder (`/loadtest-run register`), and the report judges it: a judged run without it, or
+after a NO-GO, is INCONCLUSIVE (D-096).
 
 ## Offline
 
