@@ -1,0 +1,214 @@
+// scripts/reference/stand.mjs — /loadtest-data, offline: the stand verbs (tools/stand-verbs.mjs) run as they are, over
+// the real platform client (lib/platform-api.mjs), against a mock stand that answers the platform's routes the way
+// spec §5.1 and the module sources describe: an order deletion answers at once and its stock comes back 20 s later;
+// a stock write raises index events unless the variant says the search lags. Every input is built here; no network.
+// Decisions under test: D-039 (what a reset does), D-091 (a deletion needs the person's yes to the exact set),
+// D-092 (the zero point), D-093 (restock to 9999), D-094 (reindex only when the search lags), the once-only sign-in.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { readJson, writeJson } from "../lib/core.mjs";
+import { createPlatformApi } from "../lib/platform-api.mjs";
+import { markBusyCheck, planFixes } from "../lib/stand-decision.mjs";
+import * as V from "../tools/stand-verbs.mjs";
+import { nextStep } from "../chain.mjs";
+import { labelRun, standForRun } from "../run.mjs";
+
+const row = (id, title, expected, actual) => ({ id, title, expected, actual, pass: JSON.stringify(expected) === JSON.stringify(actual) });
+const ZERO = "2026-12-21T10:00:00Z";
+const MODEL = {
+  environment: { name: "mock-stand", storeId: "B2B-store", catalogId: "cat", cultureName: "en-US", currencyCode: "USD" },
+  data: { keywords: ["bolt", "box"] },
+  accounts: { prefix: "JmeterAccount", domain: "yopmail.com", ranges: [{ from: 1, to: 6 }, { from: 10, to: 12 }] },
+  groups: { Group3: { share: 50, orders: "creates" }, Group4: { share: 5, orders: "reads" } },
+  stand: { ordersBaselineAt: ZERO, stockTarget: 9999 },
+};
+const POOL = [1, 2, 3, 4, 5, 6, 10, 11, 12];
+const PRODUCTS = [
+  { id: "p1", name: "bolt M8", trackInventory: true }, { id: "p2", name: "bolt M10", trackInventory: true },
+  { id: "p3", name: "box small", trackInventory: true }, { id: "p4", name: "box large", trackInventory: true },
+  { id: "p5", name: "gift card box", trackInventory: false },
+];
+const order = (id, customer, createdDate, items, storeId = "B2B-store") => ({ id, number: id, customer, storeId, createdDate, items });
+
+/** The mock stand. `dirty`: orders after the zero point, stock used up, carts filled. */
+function mockStand({ clock, dirty = true, lagIndex = false, extra = {} }) {
+  const userId = (n) => (typeof n === "number" ? `u-${n}` : n);
+  const users = [{ id: "u-admin", userName: "admin", email: "admin@x" }, ...POOL.map((n) => ({ id: `u-${n}`, userName: `JmeterAccount${n}@yopmail.com`, email: `JmeterAccount${n}@yopmail.com` })), { id: "u-stranger", userName: "someone@example.com", email: "someone@example.com" }];
+  const stock = new Map([["p1|fc1", dirty ? 0 : 9999], ["p2|fc1", dirty ? 40 : 9999], ["p3|fc1", 9999], ["p4|fc1", dirty ? 2 : 9999], ...Object.entries(extra.stock || {})]);
+  let orders = [
+    order("old-1", 10, "2026-11-01T00:00:00Z", [{ productId: "p3", quantity: 1 }]), // history Group4 reads — before the zero point
+    order("old-2", 11, "2026-11-02T00:00:00Z", [{ productId: "p3", quantity: 1 }]),
+    order("ext-1", "u-stranger", "2026-12-21T12:00:00Z", [{ productId: "p1", quantity: 1 }]), // not the pool's
+    ...(dirty ? [order("new-1", 1, "2026-12-21T11:00:00Z", [{ productId: "p1", quantity: 3 }]), order("new-2", 4, "2026-12-21T11:30:00Z", [{ productId: "p2", quantity: 2 }, { productId: "p5", quantity: 1 }])] : []),
+    ...(extra.orders || []),
+  ].map((o) => ({ ...o, customerId: userId(o.customer) }));
+  const carts = [{ id: "c1", storeId: "B2B-store", customerId: "u-2", type: null, items: dirty ? [{ id: "li" }] : [] }, { id: "w1", storeId: "B2B-store", customerId: "u-2", type: "Wishlist", items: [{ id: "li" }] }];
+  const pending = [];
+  let indexSnapshot = new Map(stock);
+  let lastIndexed = "2026-12-20T00:00:00Z";
+  const transcript = [];
+  const tokens = new Map();
+  const sum = (map, pid) => [...map].filter(([k]) => k.startsWith(`${pid}|`)).reduce((a, [, v]) => a + v, 0);
+  const applyDue = () => {
+    for (let i = pending.length - 1; i >= 0; i--) if (pending[i].due <= clock.now()) { const p = pending.splice(i, 1)[0]; const k = `${p.productId}|fc1`; stock.set(k, (stock.get(k) || 0) + p.qty); if (!lagIndex) indexSnapshot = new Map(stock); }
+  };
+  const ok = (json, status = 200) => ({ status, json, text: json === undefined ? "" : JSON.stringify(json) });
+  async function transport(req) {
+    transcript.push({ method: req.method, path: req.path, mutating: req.mutating, user: req.form?.username });
+    const b = req.json;
+    const route = `${req.method} ${req.path}`;
+    const auth = String(req.headers?.Authorization || "").replace(/^Bearer /, "");
+    if (route !== "POST /connect/token" && !tokens.has(auth)) return ok({ error: "unauthorized" }, 401);
+    switch (true) {
+      case route === "POST /connect/token": {
+        const u = users.find((x) => x.userName === req.form.username);
+        const pw = req.form.username === "admin" ? (extra.adminPassword ?? "A") : (extra.accountPassword ?? "P");
+        if (!u || req.form.password !== pw) return ok({ error: "invalid_grant" }, 400);
+        const t = `tok-${u.id}-${tokens.size}`;
+        tokens.set(t, u.id);
+        return ok({ access_token: t });
+      }
+      case route === "GET /api/platform/diagnostics/systeminfo": return ok({ platformVersion: "3.1076.0", installedModules: [] });
+      case route.startsWith("GET /api/platform/settings/"): return ok({ value: true });
+      case route === "POST /api/platform/security/users/search": { const all = users.filter((u) => u.userName.toLowerCase().startsWith(String(b.keyword).toLowerCase())); return ok({ totalCount: all.length, users: all.slice(b.skip, b.skip + b.take) }); }
+      case route === "POST /api/order/customerOrders/search": {
+        const hit = orders.filter((o) => (!b.storeIds || b.storeIds.includes(o.storeId)) && (!b.customerIds || b.customerIds.includes(o.customerId)) && (!b.startDate || o.createdDate >= b.startDate));
+        return ok({ totalCount: hit.length, results: b.take ? hit.slice(b.skip, b.skip + b.take) : [] });
+      }
+      case route === "DELETE /api/order/customerOrders": {
+        const o = orders.find((x) => x.id === req.query.ids);
+        if (o) { orders = orders.filter((x) => x !== o); for (const it of o.items) if (PRODUCTS.find((p) => p.id === it.productId)?.trackInventory) pending.push({ due: clock.now() + 20000, productId: it.productId, qty: it.quantity }); }
+        return ok(undefined, 204);
+      }
+      case route === "POST /api/catalog/listentries": { const list = PRODUCTS.filter((p) => !b.onlyWithTrackingInventory || p.trackInventory).map((p) => ({ type: "product", id: p.id })); return ok({ totalCount: list.length, listEntries: list.slice(b.skip, b.skip + b.take) }); }
+      case route === "POST /api/catalog/products/plenty": return ok(PRODUCTS.filter((p) => b.includes(p.id)).map((p) => ({ id: p.id, trackInventory: p.trackInventory })));
+      case route === "GET /api/stores/B2B-store": return ok({ id: "B2B-store", mainFulfillmentCenterId: "fc1" });
+      case route === "POST /api/inventory/search": { applyDue(); const rows = [...stock].filter(([k]) => b.productIds.includes(k.split("|")[0])).map(([k, v]) => ({ id: `inv-${k}`, productId: k.split("|")[0], fulfillmentCenterId: "fc1", inStockQuantity: v, reservedQuantity: 0 })); return ok({ totalCount: rows.length, results: rows.slice(b.skip, b.skip + b.take) }); }
+      case route === "PUT /api/inventory/plenty": for (const r of b) stock.set(`${r.productId}|${r.fulfillmentCenterId}`, r.inStockQuantity); if (!lagIndex) indexSnapshot = new Map(stock); return ok(undefined, 204);
+      case route === "POST /api/carts/search": { const hit = carts.filter((c) => c.storeId === b.storeId && b.customerIds.includes(c.customerId) && (!b.hasLineItems || c.items.length)); return ok({ totalCount: hit.length, results: hit.slice(b.skip, b.skip + b.take).map((c) => ({ id: c.id, customerId: c.customerId, type: c.type, itemsCount: c.items.length })) }); }
+      case /^DELETE \/api\/carts\/[^/]+\/items$/.test(route): { const c = carts.find((x) => x.id === decodeURIComponent(req.path.split("/")[3])); if (c) c.items = []; return ok(undefined, 204); }
+      case route === "POST /api/platform/pushnotifications": return ok({ notifyEvents: b.ids.map((id) => (id === "n-index" ? { id, finished: lastIndexed, errorCount: 0, errors: [] } : null)).filter(Boolean) });
+      case route === "POST /api/search/indexes/index": applyDue(); indexSnapshot = new Map(stock); lastIndexed = new Date(clock.now()).toISOString(); return ok({ id: "n-index" });
+      case route === "GET /api/search/indexes": return ok([{ documentType: "Product", lastIndexationDate: lastIndexed, indexedDocumentsCount: PRODUCTS.length }]);
+      case route === "POST /graphql": {
+        const v = b.variables;
+        const items = PRODUCTS.filter((p) => p.name.includes(v.query) && (!p.trackInventory || sum(indexSnapshot, p.id) > 0)).map((p) => ({ id: p.id, availabilityData: { isInStock: !p.trackInventory || sum(indexSnapshot, p.id) > 0, availableQuantity: sum(indexSnapshot, p.id) } }));
+        return ok({ data: { products: { totalCount: items.length, items: items.slice(0, v.first) } } });
+      }
+      default: transcript[transcript.length - 1].unhandled = true; return ok({ error: `mock: no route ${route}` }, 404);
+    }
+  }
+  return { transport, transcript, state: { get orders() { return orders; }, stock, carts } };
+}
+
+const fakeClock = () => { let t = Date.parse("2026-12-21T13:00:00Z"); return { now: () => t, sleep: async (ms) => { t += ms; } }; };
+
+/** The real verbs over a fresh mock, in their own temporary harness root. */
+function setup(opts = {}) {
+  const clock = fakeClock();
+  const mock = mockStand({ clock, ...opts });
+  const root = mkdtempSync(join(tmpdir(), "lt-stand-"));
+  const ctxFor = (verb, flags = {}) => ({
+    api: createPlatformApi({ transport: mock.transport }), model: opts.model || MODEL, environment: "mock-stand", host: "stand.example.com", root,
+    stateDir: join(root, ".vc-loadtest", "stand"), defaultStateDir: join(root, ".vc-loadtest", "stand"),
+    out: join(root, ".vc-loadtest", verb === "check" ? "stand.json" : `stand/${verb}.json`), outRel: verb,
+    adminLogin: "admin", adminPassword: "A", accountPassword: "P", clock, flags: { unattended: false, dryRun: false, approvedOrders: null, ...flags },
+  });
+  const run = (verb, flags) => V.VERBS[verb](ctxFor(verb, flags));
+  /** stand-step.mjs record, without gh: the stand is free. */
+  const record = (busy = []) => { const f = join(root, ".vc-loadtest", "stand.json"); const s = readJson(f); markBusyCheck(s, { at: new Date(clock.now()).toISOString(), ran: true, busy }); writeJson(f, s); };
+  const tokenCalls = (user) => mock.transcript.filter((t) => t.path === "/connect/token" && (!user || (user === "pool" ? t.user !== "admin" : t.user === user))).length;
+  return { mock, root, run, record, tokenCalls, done: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+export async function cases() {
+  const out = [];
+
+  { // s1 the model names no zero point: NO-GO before any stand call
+    const e = setup({ model: { ...MODEL, stand: { stockTarget: 9999 } } });
+    const r = await e.run("check");
+    out.push(row("s1", "no stand.ordersBaselineAt: NO-GO MODEL_INVALID, nothing sent to the stand", { decision: "NO-GO", code: "MODEL_INVALID", calls: 0 }, { decision: r.decision, code: r.reasons[0]?.code, calls: e.mock.transcript.length }));
+    e.done();
+  }
+  { // s2 a clean stand
+    const e = setup({ dirty: false });
+    const r = await e.run("check");
+    out.push(row("s2", "a clean stand: GO, no stand-changing call", { decision: "GO", mutating: 0 }, { decision: r.decision, mutating: e.mock.transcript.filter((t) => t.mutating).length }));
+    e.done();
+  }
+  { // s3-s8 the whole round on a dirty stand
+    const e = setup();
+    const c1 = await e.run("check");
+    out.push(row("s3", "a dirty stand: the pool's 2 orders after the zero point and the stock are found; fixes cleanup → clear-carts → restock → check, no reindex", { decision: "NO-GO", codes: ["ORDERS_LEFT", "STOCK_EMPTY", "STOCK_LOW"], steps: ["cleanup", "clear-carts", "restock", "check"] },
+      { decision: c1.decision, codes: c1.reasons.map((r) => r.code).filter((c) => c !== "INDEX_NOT_READY").sort(), steps: c1.fixes.steps }));
+    const gated = await e.run("cleanup", { approvedOrders: 2 });
+    out.push(row("s4", "no busy check after the stand check: every stand-changing verb refuses, nothing deleted", { code: "STAND_BUSY_UNKNOWN", mutating: 0 }, { code: gated.reasons?.[0]?.code, mutating: e.mock.transcript.filter((t) => t.mutating).length }));
+    e.record();
+    const unattended = await e.run("cleanup", { unattended: true });
+    out.push(row("s5", "unattended: the deletion needs a person's yes — NO-GO, nothing deleted (D-091)", { decision: "NO-GO", code: "CLEANUP_NEEDS_YES", orders: 5 }, { decision: unattended.decision, code: unattended.reasons?.[0]?.code, orders: e.mock.state.orders.length }));
+    const ask = await e.run("cleanup");
+    out.push(row("s6", "attended: one question — the count, the pool, the zero point, the stand, the order set — and nothing deleted", { status: "ask", orders: 2, names: true, kept: 5 },
+      { status: ask.status, orders: ask.orders, names: /Delete 2 orders of JmeterAccount1–6, 10–12@yopmail\.com created after 2026-12-21T10:00:00Z in B2B-store on mock-stand \(order set [0-9a-f]{8}\)\?/.test(ask.question), kept: e.mock.state.orders.length }));
+    // the stand changes after the question, at the same count: one order of the pool replaced by another
+    const i2 = e.mock.state.orders.findIndex((o) => o.id === "new-2");
+    e.mock.state.orders.splice(i2, 1, { ...order("new-3", 5, "2026-12-21T12:30:00Z", [{ productId: "p4", quantity: 1 }]), customerId: "u-5" });
+    const stale = await e.run("cleanup", { approvedOrders: 2 });
+    out.push(row("s7", "a yes to the question before the orders changed is no yes, even at the same count: asked again, nothing deleted", { status: "ask", code: "CLEANUP_APPROVAL_STALE", orders: 2, left: 5 }, { status: stale.status, code: stale.reasons?.[0]?.code, orders: stale.orders, left: e.mock.state.orders.length }));
+    const del = await e.run("cleanup", { approvedOrders: 2 });
+    const kept = e.mock.state.orders.map((o) => o.id).sort();
+    out.push(row("s8", "the yes to this set: only the pool's orders after the zero point are deleted, the history and a stranger's order stay; their stock came back", { deleted: 2, kept: ["ext-1", "old-1", "old-2"], returned: true },
+      { deleted: del.deleted, kept, returned: del.stockReturned?.complete }));
+    const carts = await e.run("clear-carts");
+    const restock = await e.run("restock");
+    const c2 = await e.run("check");
+    out.push(row("s9", "clear-carts empties the pool's cart (not the wishlist), restock sets every tracked product to 9999, the repeat check is GO", { carts: 1, wishlist: 1, restocked: 3, stock: true, decision: "GO" },
+      { carts: carts.cartsCleared, wishlist: e.mock.state.carts.find((c) => c.id === "w1").items.length, restocked: restock.restocked, stock: ["p1", "p2", "p3", "p4"].every((p) => (e.mock.state.stock.get(`${p}|fc1`) || 0) >= 9999), decision: c2.decision }));
+    e.done();
+  }
+  { // s10 the search lags the stock: only then a reindex (D-094)
+    // every "bolt" product out of stock in the index; the restock fills them, but no index event follows
+    const e = setup({ lagIndex: true, extra: { stock: { "p2|fc1": 0 } } });
+    await e.run("check"); e.record();
+    await e.run("cleanup"); await e.run("cleanup", { approvedOrders: 2 });
+    await e.run("clear-carts"); await e.run("restock");
+    const c2 = await e.run("check");
+    e.record();
+    const rx = await e.run("reindex");
+    const c3 = await e.run("check");
+    out.push(row("s10", "stock restored but the search still lags: the repeat check asks for a reindex alone, after which it is GO", { codes: ["INDEX_NOT_READY"], steps: ["clear-carts", "reindex", "check"], reindexed: true, decision: "GO" },
+      { codes: [...new Set(c2.reasons.map((r) => r.code))], steps: c2.fixes.steps, reindexed: rx.reindexed, decision: c3.decision }));
+    out.push(row("s11", "a stock problem explains an empty search by itself: no reindex planned before the restock", ["cleanup", "clear-carts", "restock", "check"],
+      planFixes({ reasons: [{ code: "ORDERS_LEFT", fixable: true }, { code: "STOCK_EMPTY", fixable: true }, { code: "INDEX_NOT_READY", fixable: true }] }).steps));
+    e.done();
+  }
+  { // s12 the admin's password refused: recorded, never tried again
+    const e = setup({ extra: { adminPassword: "other" } });
+    const r1 = await e.run("check");
+    const r2 = await e.run("check");
+    out.push(row("s12", "a refused admin sign-in: NO-GO SIGN_IN_FAILED, recorded, and the next check sends no sign-in", { d1: "NO-GO", code: "SIGN_IN_FAILED", tries: 1, onRecord: true },
+      { d1: r1.decision, code: r1.reasons[0]?.code, tries: e.tokenCalls("admin"), onRecord: /not tried/.test(r2.reasons[0]?.message || "") }));
+    e.done();
+  }
+  { // s13 the pool's password refused: one try, then none
+    const e = setup({ dirty: false, extra: { accountPassword: "other" } });
+    const r1 = await e.run("check");
+    await e.run("check");
+    out.push(row("s13", "a refused pool sign-in stops the sampling at once, and the next check tries no pool account", { decision: "NO-GO", code: "SIGN_IN_FAILED", poolTries: 1 },
+      { decision: r1.decision, code: r1.reasons.find((r) => r.code === "SIGN_IN_FAILED")?.code, poolTries: e.tokenCalls("pool") }));
+    e.done();
+  }
+  { // s14 Group4's history: a sampled account without an order before the zero point is a note, not a NO-GO
+    const e = setup({ dirty: false });
+    const r = await e.run("check");
+    out.push(row("s14", "pool accounts without history before the zero point are named in a note; the check stays GO", { decision: "GO", note: true }, { decision: r.decision, note: r.notes.some((n) => /sampled pool accounts have no order before the zero point/.test(n)) }));
+    e.done();
+  }
+  { // s15 the chain and the run folder
+    const stand = { kind: "vc-loadtest-stand", checkedAt: "2026-12-21T13:00:00Z", decision: "GO", resetId: "api-clean-v2-t9999" };
+    const run = { runId: "r", profile: "sprint-closed", startedAt: "2026-12-21T14:00:00Z" };
+    out.push(row("s15", "the chain prepares the stand after the script and before the run; the run carries the check taken before it, never one taken after", { step: "data", resetId: "api-clean-v2-t9999", after: null },
+      { step: nextStep({ script: { status: "done" } }).step, resetId: labelRun(run, {}, standForRun(stand, run)).resetId, after: standForRun({ ...stand, checkedAt: "2026-12-21T15:00:00Z" }, run) }));
+  }
+  return out;
+}

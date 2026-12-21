@@ -1,17 +1,17 @@
-# vc-loadtest — load testing for Virto Commerce (in development: setup, script update, run, report)
+# vc-loadtest — load testing for Virto Commerce (in development: setup, script update, stand, run, report)
 
 **This file is the plugin's normative description.** Change it in the same commit as the behaviour it describes.
 
 > Can make mistakes: check what it writes before relying on it.
 
-It ships five commands: `/loadtest-init` (set up), `/loadtest-script` (bring the k6 script in step with the live
-storefront, in one pull request per sprint), `/loadtest-run` (the CI run), `/loadtest-report` (the verdict and its
-page) and `/loadtest` (all three, once per sprint).
+It ships six commands: `/loadtest-init` (set up), `/loadtest-script` (bring the k6 script in step with the live
+storefront, in one pull request per sprint), `/loadtest-data` (prepare the stand), `/loadtest-run` (the CI run),
+`/loadtest-report` (the verdict and its page) and `/loadtest` (all four, once per sprint).
 What a sprint branch may change in the harness is **[`knowledge/harness-rules.md`](knowledge/harness-rules.md)**, the
 one normative list (D-063, D-071). **D-051 superseded by D-063 (knowledge/harness-rules.md).** Since 0.5.0 the plugin
 works only with **harness v2** — the TypeScript script in layers (`journeys/` → `pages/` → `operations/` → `core/`,
 every load lever in `model.json` `methodology`); on the old script it stops with «harness is not v2». The stand
-preparation comes in the next stage; until then the stand is prepared by hand.
+preparation (`/loadtest-data`) is for our stand only so far.
 
 ## Install
 
@@ -190,12 +190,26 @@ the checked commit), and a sprint branch that breaks `harness-rules.md` or loose
 `start` on its own for a smoke, a diagnostic run or a branch without a passed smoke); `run.json` gets `debug` and
 `official = !debug && profile !== "smoke" && factor === 1`, and a debug run whose index lacks `debug__` is refused. A
 transient artifact download failure is retried four times before "register again". One run on the stand at a time. Aborted runs are recorded as such; exit 99 (thresholds breached) is a result.
-Every run carries `resetId: "unknown"` until the stand stage. Script: `scripts/run.mjs` — `start [--debug]`, `wait`,
+A run takes the `resetId` of the `/loadtest-data` check before it (`"unknown"` when the stand was prepared by hand); the check goes into the run folder as `stand.json`. Script: `scripts/run.mjs` — `start [--debug]`, `wait`,
 `register`, `resume`.
 
 ## `/loadtest <NN-NN>` — once per sprint
 
 The script update, then the run, then the report, resumable from the first unfinished step (`scripts/chain.mjs`).
+
+## `/loadtest-data [--unattended]` — prepare the stand (our stand only)
+
+Before a run (D-039): `loadtest-stand check` (through the bridge, the pinned host only) gives GO / NO-GO with reasons —
+the pool's edge accounts exist and a sample signs in (each sign-in once; a refusal is recorded and never retried
+until `/loadtest-init --retry-sign-in`), no order of the pool after the zero point `stand.ordersBaselineAt` (D-092),
+every stock-tracked product at least `stand.stockTarget` (9999, D-093), the search agrees with the stock. The fixes in
+order: `cleanup` deletes the pool's orders after the zero point **only after the operator's yes in chat to the exact
+count and order set** (D-091; unattended ⇒ NO-GO, nothing deleted) and waits for their stock; `clear-carts` empties
+the pool's carts; `restock` sets every product below the target to it at the main warehouse; `reindex` only when the
+search lags and no stock reason explains it (D-094); then the repeat check. Every stand-changing verb refuses unless
+`stand-step.mjs record` found the stand free after the latest check. The check goes into the next run's folder;
+the report judges it. Scripts: `scripts/tools/stand-verbs.mjs` (verbs), `scripts/lib/stand-decision.mjs` (rules),
+`scripts/lib/platform-api.mjs` (the platform REST client), `scripts/stand-step.mjs` (the busy check).
 
 ## `/loadtest-report [<runId>] [--dry-run]` — the verdict and its page
 
@@ -220,4 +234,4 @@ folders are the history. No Jira comment, no pinning yet (D-087); no stand check
 not v2»), preflight and debug, run.json, the artifact
 retry, the log lines, the script side from files, the comparison with a walk, the smoke judge and loop (another sha,
 `blocked-secret`, the dry-run gate, the journeys' outcomes), the dry-run of TypeScript with its step map, the page,
-the PR description, and the report (the error classes, the verdict, the history line and history, the run page). No bridge, no network.
+the PR description, and the report (the error classes, the verdict, the history line and history, the run page), and the stand verbs against a mock stand. No bridge, no network.

@@ -75,7 +75,7 @@ node "$pluginRoot/scripts/run.mjs" register
 
 Downloads the `loadtest-<runId>` artifact (a transient failure — a TLS handshake timeout — is retried four times,
 15/30/60/60 s apart, before it stops with "register again") (`run.json`, `summary.json`, `report.html`) and the job log into
-`test-results/<runId>/`, adds `resetId: "unknown"` (the stand is prepared by hand), `debug` and `official`, checks `run.json`
+`test-results/<runId>/`, copies the stand check taken before the run (`.vc-loadtest/stand.json`, `/loadtest-data`) into the folder and takes its `resetId` (`"unknown"` when the stand was prepared by hand), adds `debug` and `official`, checks `run.json`
 (schemaVersion; a debug run whose `esIndex` does not start with `debug__` is refused; missing engine fields become
 caveats) and counts the `LOADTEST_ERROR` lines.
 

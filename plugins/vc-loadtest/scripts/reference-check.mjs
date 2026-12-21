@@ -5,13 +5,13 @@
 // under fixtures/reference/ and returns one row per case: { id, title, expected, actual, pass }. This script only
 // collects and prints them. Exit 1 on any mismatch.
 //
-//   node scripts/reference-check.mjs [--json] [area…]      (areas: rules, run, script, report)
+//   node scripts/reference-check.mjs [--json] [area…]      (areas: rules, run, script, report, stand)
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const AREAS = ["rules", "run", "script", "report"];
+const AREAS = ["rules", "run", "script", "report", "stand"];
 const args = process.argv.slice(2);
 const json = args.includes("--json");
 const wanted = args.filter((a) => !a.startsWith("--"));

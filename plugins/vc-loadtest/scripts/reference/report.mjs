@@ -153,7 +153,7 @@ export async function cases() {
   out.push(row("p19", "only a judged, non-debug run of a sprint branch is recorded in reports/<NN-NN>/", [null, "profile smoke is not judged", "a debug run", "the run is not a sprint branch's"],
     [recordable({ sprint: "26-27", run: run() }), recordable({ sprint: "26-27", run: run({ profile: "smoke" }) }), recordable({ sprint: "26-27", run: run({ debug: true }) }), recordable({ sprint: null, run: run() })]));
   out.push(row("p20", "the chain asks for the report after the run", { step: "report", skill: "/loadtest-report" },
-    (({ step, skill }) => ({ step, skill }))(nextStep({ script: { status: "done" }, run: { status: "done" } }))));
+    (({ step, skill }) => ({ step, skill }))(nextStep({ script: { status: "done" }, data: { status: "done" }, run: { status: "done" } }))));
   // ── the clean run: the infrastructure/network rate is a plateau rate ──
   const rampDown = sig(Array.from({ length: 50 }, () => ({ op: "GetMenu", status: 0, transportError: "request canceled", phase: "ramp-down" })));
   const onPlateau = sig(Array.from({ length: 50 }, () => ({ op: "GetMenu", status: 0, transportError: "request canceled" })));

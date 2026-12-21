@@ -119,7 +119,7 @@ export async function harnessVersions(root = outputRoot()) {
 
 // ── chain state (.vc-loadtest/state.json: a repeated /loadtest continues from the first unfinished step) ──
 
-export const CHAIN_STEPS = Object.freeze(["script", "run", "report"]); // the stand stage adds "data"
+export const CHAIN_STEPS = Object.freeze(["script", "data", "run", "report"]); // D-033: the stand is prepared after the script, before the run
 
 export function readState(root = outputRoot()) {
   return readJson(harness.state(root), { schemaVersion: 1, chain: null, script: null, runs: {} });
