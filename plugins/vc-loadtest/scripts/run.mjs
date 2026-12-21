@@ -113,13 +113,19 @@ export function isDebugRun(run, entry) {
 }
 
 /**
- * The stand check that prepared this run (/loadtest-data, .vc-loadtest/stand.json): the newest one, taken before the
- * run started; null when there is none (the stand was prepared by hand — the report says so). Pure.
+ * The stand check that prepared this run (/loadtest-data, .vc-loadtest/stand.json): taken before the run started
+ * (its dispatch when the run never wrote a start), with no other run dispatched in between — a run in between (the
+ * script step's smoke, an earlier sprint's run) used the stand after the check, so the check no longer describes it.
+ * null otherwise: the stand counts as prepared by hand and the report says so. `runs` = state.json runs. Pure.
  */
-export function standForRun(stand, run) {
-  if (!stand || stand.kind !== "vc-loadtest-stand" || !stand.checkedAt) return null;
-  if (run?.startedAt && String(stand.checkedAt) > String(run.startedAt)) return null;
-  return stand;
+export function standForRun(stand, run, { runId = run?.runId, entry = null, runs = {} } = {}) {
+  if (!stand || stand.kind !== "vc-loadtest-stand" || !stand.checkedAt || !stand.decision) return null;
+  const checked = Date.parse(stand.checkedAt);
+  const start = Date.parse(run?.startedAt || entry?.dispatchedAt || "");
+  if (Number.isNaN(checked) || Number.isNaN(start) || checked > start) return null;
+  const mine = Date.parse(entry?.dispatchedAt || run?.startedAt);
+  const between = Object.values(runs || {}).some((r) => r && r.runId !== runId && r.status !== "discarded" && Date.parse(r.dispatchedAt) > checked && Date.parse(r.dispatchedAt) < mine);
+  return between ? null : stand;
 }
 
 /** The run.json the plugin keeps: the harness's, plus what the plugin knows. Pure. */
@@ -298,7 +304,7 @@ export async function registerRun(runId, entry, root = outputRoot(), { sleep } =
     run = { schemaVersion: RUN_SCHEMA, kind: "vc-loadtest-run", runId, status: "aborted", profile: entry.profile, github: { runId: String(entry.githubRunId), sha: entry.sha }, k6: {}, note: dl.ok ? "artifact without run.json" : `no artifact (${dl.error || "download failed"})` };
   }
   // The stand check before the run goes into the run folder: the report judges it (a NO-GO ⇒ INCONCLUSIVE).
-  const stand = standForRun(readJson(join(harness.stateDir(root), "stand.json")), run);
+  const stand = standForRun(readJson(join(harness.stateDir(root), "stand.json")), run, { runId, entry, runs: readState(root).runs });
   if (stand) writeJson(join(dir, "stand.json"), stand);
   const labelled = labelRun(run, entry, stand);
   writeJson(join(dir, "run.json"), labelled);

@@ -9,7 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readJson, writeJson } from "../lib/core.mjs";
 import { createPlatformApi } from "../lib/platform-api.mjs";
+import { anyRefused } from "../lib/sign-in.mjs";
 import { markBusyCheck, planFixes } from "../lib/stand-decision.mjs";
+import { judge } from "../lib/verdict.mjs";
 import * as V from "../tools/stand-verbs.mjs";
 import { nextStep } from "../chain.mjs";
 import { labelRun, standForRun } from "../run.mjs";
@@ -62,6 +64,11 @@ function mockStand({ clock, dirty = true, lagIndex = false, extra = {} }) {
     if (route !== "POST /connect/token" && !tokens.has(auth)) return ok({ error: "unauthorized" }, 401);
     switch (true) {
       case route === "POST /connect/token": {
+        // a fault on one account's sign-in: no answer (sent, the stand may count it), a 5xx, or a stand setting
+        const fault = extra.tokenFault?.user === req.form.username ? extra.tokenFault.kind : null;
+        if (fault === "timeout") throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+        if (fault === "500") return ok({ error: "server_error" }, 500);
+        if (fault === "store") return ok({ error: "invalid_grant", code: "user_cannot_login_in_store", error_description: "The user cannot sign in to this store." }, 400);
         const u = users.find((x) => x.userName === req.form.username);
         const pw = req.form.username === "admin" ? (extra.adminPassword ?? "A") : (extra.accountPassword ?? "P");
         if (!u || req.form.password !== pw) return ok({ error: "invalid_grant" }, 400);
@@ -209,6 +216,37 @@ export async function cases() {
     const run = { runId: "r", profile: "sprint-closed", startedAt: "2026-12-21T14:00:00Z" };
     out.push(row("s15", "the chain prepares the stand after the script and before the run; the run carries the check taken before it, never one taken after", { step: "data", resetId: "api-clean-v2-t9999", after: null },
       { step: nextStep({ script: { status: "done" } }).step, resetId: labelRun(run, {}, standForRun(stand, run)).resetId, after: standForRun({ ...stand, checkedAt: "2026-12-21T15:00:00Z" }, run) }));
+  }
+  { // s16-s18 every sign-in is sent once: no retry on a timeout or a 5xx; only a refusal or no answer is recorded
+    const e = setup({ dirty: false, extra: { tokenFault: { user: "admin", kind: "timeout" } } });
+    const r1 = await e.run("check");
+    const r2 = await e.run("check");
+    out.push(row("s16", "an admin sign-in that got no answer is sent once, recorded (the stand may have counted it), and not sent again", { d: "NO-GO", tries: 1, recorded: "unknown", next: true },
+      { d: r1.decision, tries: e.tokenCalls("admin"), recorded: anyRefused(e.root, "stand.example.com", "admin")?.outcome ?? null, next: /not tried/.test(r2.reasons[0]?.message || "") }));
+    e.done();
+    const f = setup({ dirty: false, extra: { tokenFault: { user: "admin", kind: "500" } } });
+    const r3 = await f.run("check");
+    out.push(row("s17", "a 5xx on the admin sign-in is not retried and not recorded as a refused password", { d: "NO-GO", tries: 1, recorded: null }, { d: r3.decision, tries: f.tokenCalls("admin"), recorded: anyRefused(f.root, "stand.example.com", "admin") }));
+    f.done();
+    const g = setup({ dirty: false, extra: { tokenFault: { user: "JmeterAccount1@yopmail.com", kind: "store" } } });
+    const r4 = await g.run("check");
+    out.push(row("s18", "a pool sign-in the stand refuses for a store setting (not login_failed): NO-GO, sampling stops, the password is not recorded as refused", { d: "NO-GO", tries: 1, recorded: null, named: true },
+      { d: r4.decision, tries: g.tokenCalls("pool"), recorded: anyRefused(g.root, "stand.example.com", "pool"), named: /user_cannot_login_in_store/.test(r4.reasons.find((r) => r.code === "SIGN_IN_FAILED")?.message || "") }));
+    g.done();
+  }
+  { // s19-s20 the run folder's stand.json: the check of THIS run only; a sales-only file is no check
+    const stand = { kind: "vc-loadtest-stand", checkedAt: "2026-12-21T13:00:00Z", decision: "GO", resetId: "api-clean-v2-t9999" };
+    const entry = { runId: "r", dispatchedAt: "2026-12-21T13:55:00Z" };
+    const run = { runId: "r", profile: "sprint-closed", startedAt: "2026-12-21T14:00:00Z" };
+    const smoke = { runId: "s", debug: true, dispatchedAt: "2026-12-21T13:20:00Z", status: "completed" };
+    const prev = { runId: "p", debug: false, dispatchedAt: "2026-12-20T09:00:00Z", status: "completed" };
+    out.push(row("s19", "a check followed by another run's dispatch no longer describes the stand; an aborted run without a start is matched by its dispatch", { ok: true, smokeBetween: null, oldSprint: null, aborted: true },
+      { ok: standForRun(stand, run, { entry, runs: { r: entry, p: prev } }) === stand, smokeBetween: standForRun(stand, run, { entry, runs: { r: entry, s: smoke } }),
+        oldSprint: standForRun({ ...stand, checkedAt: "2026-12-19T09:00:00Z" }, run, { entry, runs: { r: entry, p: prev } }), aborted: standForRun(stand, { runId: "r", status: "aborted" }, { entry, runs: { r: entry } }) === stand }));
+    const salesOnly = { schemaVersion: 1, kind: "vc-loadtest-stand", environment: "mock-stand", salesPerSku: { p1: 3 }, salesCountedAt: "2026-12-22T09:00:00Z" };
+    const v = judge({ run: { status: "complete", profile: "smoke" }, summary: null, signatures: null, stand: salesOnly, thresholds: null, params: {} });
+    out.push(row("s20", "a run folder's stand.json holding only sales (sales verb, no check) is no stand check: a caveat, never STAND_NOT_GO", { notGo: false, caveat: true },
+      { notGo: v.reasons.some((r) => r.code === "STAND_NOT_GO"), caveat: JSON.stringify(v).includes("prepared by hand") }));
   }
   return out;
 }

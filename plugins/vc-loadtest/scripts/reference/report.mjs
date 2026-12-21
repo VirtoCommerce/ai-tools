@@ -82,7 +82,7 @@ export async function cases() {
   const envOnly = judgeNow({ ...BASE_OPS, AddItem: [300, 100, 5] }, { signatures: sig(Array.from({ length: 5 }, () => ({ op: "AddItem", status: 200, codes: ["PRODUCT_FFC_QTY"] }))) });
   out.push(row("p8", "an error rate breached only by stand stock errors ⇒ INCONCLUSIVE, not FAIL", { verdict: "INCONCLUSIVE", codes: ["ENV_DATA_SHARE", "BREACH_ONLY_ENV"].sort() },
     { verdict: envOnly.verdict, codes: [...new Set(envOnly.reasons.map((r) => r.code))].filter((c) => c !== "DEGRADED").sort() }));
-  const nogo = judgeNow(BASE_OPS, { stand: { decision: "NO-GO" } });
+  const nogo = judgeNow(BASE_OPS, { stand: { decision: "NO-GO", checkedAt: "2026-12-21T09:00:00Z" } });
   out.push(row("p9", "a stand check that gave NO-GO ⇒ INCONCLUSIVE", "INCONCLUSIVE", nogo.verdict));
   const smoke = judge({ run: run({ profile: "smoke", debug: true }), summary: extractSummary(summaryJson(BASE_OPS, { profile: "smoke" })), signatures: sig([{ op: "GetSlugInfo", status: 500 }]), stand: null, thresholds: undefined, params: PARAMS, history: [] });
   out.push(row("p10", "a smoke: not judged on performance, no «new baseline», an unknown product error ⇒ FAIL, never official", { verdict: "FAIL", newBaseline: false, official: false, clean: false },

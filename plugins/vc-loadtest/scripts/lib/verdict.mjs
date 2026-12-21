@@ -89,7 +89,7 @@ export function cleanCheck({ run, summary, signatures, stand }, params, baseline
   if (!run || run.status !== "complete" || !summary) reasons.push("the run is not complete");
   if (factorOf(run, summary) !== 1) reasons.push(`threshold factor ${factorOf(run, summary)} ≠ 1 — never clean, never official`);
   if (run?.debug) reasons.push("a debug run is never clean");
-  if (stand && stand.decision !== "GO") reasons.push("the stand check before it did not give GO");
+  if (standCheck(stand) && stand.decision !== "GO") reasons.push("the stand check before it did not give GO");
   if (!signatures) reasons.push("no error signatures — the classes are unknown");
   const by = signatures?.byClass || {};
   if (by["environment-data"] > 0) reasons.push(`${by["environment-data"]} environment-data error(s)`);
@@ -129,7 +129,14 @@ export const middle = (values) => {
 export const UNJUDGED_PROFILES = Object.freeze(["smoke"]);
 export const isJudgedProfile = (profile) => !UNJUDGED_PROFILES.includes(String(profile ?? ""));
 
-export function judge({ run, summary, summaryError = null, signatures, stand = null, thresholds, params, history = [], requestChanged = [] }) {
+/**
+ * The run folder's stand.json as a stand CHECK, or null: /loadtest-data's `sales` may have written only the run's
+ * sales per SKU there (no check, no decision) — that is no check, never a NO-GO. Pure.
+ */
+export const standCheck = (stand) => (stand && stand.checkedAt && stand.decision ? stand : null);
+
+export function judge({ run, summary, summaryError = null, signatures, stand: standFile = null, thresholds, params, history = [], requestChanged = [] }) {
+  const stand = standCheck(standFile);
   const inconclusive = [];
   const fail = [];
   const info = [];

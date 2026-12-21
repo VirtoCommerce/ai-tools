@@ -71,8 +71,9 @@ after every `check`. Print the `lines`, nothing more.
 Print one `✓`/`✗` line per step as it ends.
 
 **a. `cleanup`** — the pool's orders created after the zero point. First save the previous run's sales per SKU (after
-the deletion they exist nowhere else): the previous run is the newest entry of `.vc-loadtest/state.json` `runs` whose
-`test-results/<runId>/` exists; if there is one:
+the deletion they exist nowhere else): the previous run is the newest entry of `.vc-loadtest/state.json` `runs` with
+`debug: false` whose `test-results/<runId>/` exists — never a debug run (the script step's smoke is one); if there is
+one:
 
 ```bash
 node "$VC_RUN" loadtest-stand sales --out test-results/<runId>/stand.json

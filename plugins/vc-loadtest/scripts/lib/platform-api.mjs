@@ -64,6 +64,9 @@ export function fetchTransport(baseUrl, { timeoutMs = 120000 } = {}) {
 /** A field read in either casing (REST answers in camelCase; some module payloads in PascalCase). */
 const pick = (o, name) => (o == null ? undefined : o[name] ?? o[name[0].toUpperCase() + name.slice(1)]);
 
+/** Network failures before a request is sent (tools/stand-whoami.mjs has the same list): nothing reached the stand. */
+const NOT_SENT = /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|UND_ERR_CONNECT$|CERT_|ERR_TLS_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT|UNABLE_TO_|FETCH_REFUSED$)/;
+
 const chunks = (arr, n) => {
   const out = [];
   for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
@@ -112,7 +115,7 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
   const api = {
     /** Admin sign-in: POST /connect/token grant_type=password (as K6_Platform/pipeline/get-installed-version.ps1). */
     async signIn(username, password) {
-      return api.useAdmin(() => api.tokenFor(username, password));
+      return api.useAdmin(async () => (await api.tokenFor(username, password)).token ?? null);
     },
     /** Sign in as the admin through `getToken` (async () => token | null), kept for one renewal on a 401. */
     async useAdmin(getToken) {
@@ -121,14 +124,29 @@ export function createPlatformApi({ transport, batch = 50, pageSize = 100 }) {
       return token !== null;
     },
     /**
-     * A token for any account, or null when the platform refuses it (400/401). Not stored. A storefront customer
+     * ONE password sign-in, never repeated here (five failures lock a shared account): the transport is called directly,
+     * so neither a network error nor a 5xx is retried. → { token } | { refused, unknown?, why, code?, reason? }:
+     * `refused` = the caller must record it and not try again — the server turned the password down (invalid_grant with
+     * no code or login_failed), or the request was sent and no answer came (`unknown`: the stand may have counted it).
+     * Any other answer (two_factor_required, user_cannot_login_in_store, a 5xx, …) is a stand matter, not the stored
+     * password: not a refusal. The same classification as tools/stand-whoami.mjs. Not stored. A storefront customer
      * signs in the way the harness does (requests/Token.js): with the store id and scope offline_access — without
      * the store id the pool's accounts were refused on vcptcore-loadtest (2026-12-08, 20 of 20) while k6 signed in.
      */
     async tokenFor(username, password, { storeId } = {}) {
       const form = storeId ? { grant_type: "password", scope: "offline_access", username, password, storeId } : { grant_type: "password", username, password };
-      const res = await call({ method: "POST", path: "/connect/token", form }, { ok: [200, 400, 401], as: null });
-      return res.status === 200 && res.json?.access_token ? res.json.access_token : null;
+      let res;
+      try {
+        res = await transport({ method: "POST", path: "/connect/token", form, headers: {}, mutating: false });
+      } catch (e) {
+        const code = e?.cause?.code || (e?.name === "TypeError" ? "FETCH_REFUSED" : e?.name) || "network error";
+        return NOT_SENT.test(code) ? { why: code } : { refused: true, unknown: true, why: `${code}: no answer, the stand may have counted it` };
+      }
+      if (res.status === 200 && typeof res.json?.access_token === "string") return { token: res.json.access_token };
+      const vcCode = typeof res.json?.code === "string" ? res.json.code : null;
+      const desc = typeof res.json?.error_description === "string" ? res.json.error_description.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+      const refused = res.json?.error === "invalid_grant" && (!vcCode || vcCode === "login_failed");
+      return { refused, why: `HTTP ${res.status}${typeof res.json?.error === "string" ? `: ${res.json.error}${vcCode ? ` / ${vcCode}` : ""}` : ""}`, ...(vcCode ? { code: vcCode } : {}), ...(desc ? { reason: desc } : {}) };
     },
 
     /** GET /api/platform/diagnostics/systeminfo → { platformVersion, modules: [{ id, version }] }. */

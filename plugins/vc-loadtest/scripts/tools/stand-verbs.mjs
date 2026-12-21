@@ -109,16 +109,31 @@ async function signInAdmin(ctx) {
   const onRecord = anyRefused(ctx.root, ctx.host, "admin");
   if (onRecord) return { ok: false, onRecord };
   // The credentials stay in this closure; the api keeps only the function, for one renewal on a 401 (an expired token).
+  // Every sign-in it makes — the first and a renewal — is recorded at once when refused or unanswered.
   const login = ctx.adminLogin;
   const password = ctx.adminPassword;
-  const ok = await ctx.api.useAdmin(() => ctx.api.tokenFor(login, password));
-  if (!ok) markSignIn(ctx.root, { id: "admin", host: ctx.host, user: login, refused: true });
-  return { ok };
+  const s = { ok: false, last: null };
+  const getToken = async () => {
+    s.last = await ctx.api.tokenFor(login, password);
+    recordSignIn(ctx, "admin", login, s.last);
+    return s.last.token ?? null;
+  };
+  s.ok = await ctx.api.useAdmin(getToken);
+  return s;
+}
+
+/** A refused or unanswered sign-in into the refusal record (lib/sign-in.mjs); anything else is not the password's. */
+function recordSignIn(ctx, id, user, s) {
+  if (s.refused) markSignIn(ctx.root, { id, host: ctx.host, user, refused: true, unknown: !!s.unknown, reason: s.reason });
 }
 
 /** The fixed reply when the admin cannot sign in: stop, and name the vc-secrets entry. */
 function adminRefused(ctx, s) {
-  const why = s.onRecord ? `not tried — the admin's last sign-in on ${ctx.host} (${s.onRecord.at}) was refused; store the right password (vc-secrets set loadtest-admin-password), then /loadtest-init --retry-sign-in admin` : "the stand refused the admin's password (recorded — it is not tried again until /loadtest-init --retry-sign-in admin)";
+  const retry = "/loadtest-init --retry-sign-in admin";
+  const why = s.onRecord ? `not tried — the admin's last sign-in on ${ctx.host} (${s.onRecord.at}) was refused or got no answer; store the right password (vc-secrets set loadtest-admin-password), then ${retry}`
+    : s.last?.unknown ? `the sign-in got no answer (${s.last.why}) — recorded, as the stand may have counted it; it is not tried again until ${retry}`
+    : s.last?.refused ? `the stand refused the admin's password (recorded — it is not tried again until ${retry})`
+    : `the stand answered ${s.last?.why || "no token"}${s.last?.reason ? ` (${s.last.reason})` : ""} — a stand setting, not the stored password; not recorded`;
   return { status: "ok", decision: "NO-GO", reasons: [reason("SIGN_IN_FAILED", `the admin account cannot sign in: ${why}`, false)], environment: ctx.environment };
 }
 
@@ -173,13 +188,13 @@ export async function check(ctx) {
     for (const n of sampleNumbers(sm.pool)) {
       if (!users.byNumber.has(n)) continue;
       const login = accountLogin(sm.pool, n);
-      const token = await ctx.api.tokenFor(login, ctx.accountPassword, { storeId: env.storeId });
-      if (!token) {
-        markSignIn(ctx.root, { id: "pool", host: ctx.host, user: login, refused: true });
-        failedAccounts.push(login);
+      const s = await ctx.api.tokenFor(login, ctx.accountPassword, { storeId: env.storeId });
+      if (!s.token) {
+        recordSignIn(ctx, "pool", login, s);
+        failedAccounts.push(s.refused && !s.unknown ? login : `${login} (${s.why}${s.refused ? "" : " — not the password; not recorded"})`);
         break;
       }
-      searchAs ||= { token, userId: users.byNumber.get(n) };
+      searchAs ||= { token: s.token, userId: users.byNumber.get(n) };
     }
   }
 
