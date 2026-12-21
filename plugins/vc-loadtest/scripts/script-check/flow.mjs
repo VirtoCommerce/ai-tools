@@ -21,9 +21,18 @@ const QUESTIONS = Object.freeze({
 });
 const words = (key) => String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
 export const question = (key) => QUESTIONS[key] || `${words(key).replace(/^./, (c) => c.toUpperCase())}?`;
+/** The question a condition of the code asks, in plain words, for the conditions the harness has (read positively, a
+ * leading `!` already off); any other is asked in the code's own words. Keyed by the bare expression, as the harness
+ * writes it (`if (order)` in ReorderJourney: the account has an order to open): a journey that uses one of these names
+ * for something else is asked these words too, so a new meaning gets a new name in the harness, not a new entry here. */
+const CONDITIONS = Object.freeze({
+  "products.length": "Products found?",
+  opened: "Product page opened?",
+  order: "Has an order?",
+});
 
 /**
- * @typedef {{ s: string } | { loop: string, items: Item[] } | { q: string, key: string, b: Array<{ p: number|null, label: string, items: Item[] }> }} Item
+ * @typedef {{ s: string } | { loop: string, test?: "end", items: Item[] } | { q: string, key: string|null, code?: string, b: Array<{ p: number|null, label: string, items: Item[], exit?: string }> }} Item
  */
 
 /**
@@ -278,8 +287,10 @@ class Reader {
       for (const h of head.filter(Boolean)) if (this.pageCallIn(h, ctx)) throw new Error(`a page call in a loop's header (line ${lineOf(h)}): the reader does not draw it`);
       if (ts.isForStatement(st)) this.noChoiceIn([st.initializer, st.incrementor].filter(Boolean), ctx);
       const label = this.loopLabel(st);
-      const onChance = this.chanceCalls(ts.isForStatement(st) ? st.condition || st : st.expression).length > 0;
-      return { items: [{ loop: label, ...(onChance ? { key: true } : {}), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx, "loop") }] };
+      const cond = ts.isForStatement(st) ? st.condition || st : st.expression;
+      const onChance = this.chanceCalls(cond).length > 0;
+      // The drawing writes the loop's condition where the code checks it: a do-while's in the loop's end symbol.
+      return { items: [{ loop: label, ...(onChance ? { key: true } : {}), ...(ts.isDoStatement(st) ? { test: "end" } : {}), items: this.list(ts.isBlock(st.statement) ? st.statement.statements : [st.statement], ctx, "loop") }] };
     }
     if (ts.isContinueStatement(st) || ts.isBreakStatement(st) || ts.isThrowStatement(st) || ts.isEmptyStatement(st)) return none;
     if (ts.isExpressionStatement(st) || ts.isVariableStatement(st) || ts.isReturnStatement(st)) return { items: this.calls(st, ctx) };
@@ -329,11 +340,12 @@ class Reader {
     const isNot = (n) => { const x = strip(n); return ts.isPrefixUnaryExpression(x) && x.operator === ts.SyntaxKind.ExclamationToken && isCall(x.operand); };
     const c = strip(cond);
     const op = ts.isBinaryExpression(c) ? c.operatorToken.kind : null;
-    const out = (negated, shape) => { this.drawn.add(all[0].call); return { key: all[0].key, negated, shape }; };
+    const out = (negated, shape, with_) => { this.drawn.add(all[0].call); return { key: all[0].key, negated, shape, ...(with_ ? { with: with_ } : {}) }; };
     if (isCall(c)) return out(false, "plain");
     if (isNot(c)) return out(true, "plain");
-    if (op === ts.SyntaxKind.AmpersandAmpersandToken && isCall(c.right)) return out(false, "and");
-    if (op === ts.SyntaxKind.BarBarToken && isNot(c.right)) return out(true, "or");
+    // `A && chance(k)`, `A || !chance(k)`: A is the code's own condition, drawn as a choice of its own (`with`).
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken && isCall(c.right)) return out(false, "and", c.left);
+    if (op === ts.SyntaxKind.BarBarToken && isNot(c.right)) return out(true, "or", c.left);
     return refuse("its shape");
   }
 
@@ -453,22 +465,42 @@ class Reader {
         const elseB = thenExits ? { items: goesOn } : { items: leaves, word };
         const trueB = thenTrue ? thenB : elseB;
         const falseB = thenTrue ? elseB : thenB;
-        return { items: [...pre, choice(ch.key, [{ p, yes: true, ...trueB }, { p: q, ...falseB }])], consumedRest: true };
+        const c = choice(ch.key, [{ p, yes: true, ...trueB }, { p: q, ...falseB }]);
+        if (!ch.with) return { items: [...pre, c], consumedRest: true };
+        // `if (A || !chance(k)) <exit>`: A true leaves at once, A false goes to the chance. Any other mix of a condition
+        // and a chance with an exit would repeat the steps that go on: drawn as the chance alone, as before 0.6.1.
+        if (ch.shape !== "or" || !thenExits) return { items: [...pre, c], consumedRest: true };
+        return { items: [...pre, codeChoice(ch.with, ts, { items: leaves, word }, { items: [c] })], consumedRest: true };
       }
       const yes = ch.negated ? block(st.elseStatement) : block(st.thenStatement);
       const no = ch.negated ? block(st.thenStatement) : block(st.elseStatement);
-      return { items: [...pre, choice(ch.key, [{ p, items: yes, yes: true }, { p: q, items: no }])] };
+      const c = choice(ch.key, [{ p, items: yes, yes: true }, { p: q, items: no }]);
+      if (!ch.with) return { items: [...pre, c] };
+      // `if (A && chance(k)) …`: A false skips the chance. With an else, A false would repeat the else's steps: drawn as
+      // the chance alone, as before 0.6.1.
+      if (ch.shape !== "and" || block(st.elseStatement).length) return { items: [...pre, c] };
+      return { items: [...pre, codeChoice(ch.with, ts, { items: [c] }, { items: [] })] };
     }
-    // A guard: the exit is an error path, not drawn — but a choice inside it would be lost, so it must hold none.
+    // A loop's own exit on a condition of the code (`if (!products.length) continue;`, `… break;`) is a normal way
+    // through — nothing found, the next pass — and is drawn: the rest of the loop goes on the other branch.
+    const leaving = thenExits ? st.thenStatement : elseExits ? st.elseStatement : null;
+    const last = leaving && lastOf(leaving, ts);
+    if (leaving && !(thenExits && elseExits) && where === "loop" && (ts.isContinueStatement(last) || ts.isBreakStatement(last)) && !last.label && !this.innerExit(leaving)) {
+      this.noChoiceIn([leaving], ctx);
+      const out = { items: block(leaving), word: exitWord(last, ts) };
+      const on = { items: [...block(thenExits ? st.elseStatement : st.thenStatement), ...this.list(rest, ctx, where)] };
+      return { items: [...pre, codeChoice(st.expression, ts, thenExits ? out : on, thenExits ? on : out)], consumedRest: true };
+    }
+    // A guard that leaves the visit (`return { skip }`, a failure): an error path, not drawn — but a choice inside it
+    // would be lost, so it must hold none.
     if (thenExits) { this.noChoiceIn([st.thenStatement], ctx); return { items: [...pre, ...block(st.elseStatement)] }; }
     if (elseExits) { this.noChoiceIn([st.elseStatement], ctx); return { items: [...pre, ...block(st.thenStatement)] }; }
     const t = block(st.thenStatement);
     const e = block(st.elseStatement);
-    if (t.length && e.length) {
-      const text = st.expression.getText().replace(/\s+/g, " ");
-      return { items: [...pre, { q: `${text}?`, key: null, b: [{ p: null, label: "yes", items: t }, { p: null, label: "otherwise", items: e }] }] };
-    }
-    return { items: [...pre, ...t, ...e] };
+    // A condition of the code (no chance) that opens steps on one side or both is a choice too, asked in the code's own
+    // words and without a probability: drawn as one more step, the user would always take it (`if (order) open(order)`).
+    if (t.length || e.length) return { items: [...pre, codeChoice(st.expression, ts, { items: t }, { items: e })] };
+    return { items: pre };
   }
 
   /**
@@ -500,7 +532,7 @@ class Reader {
       const dflt = this.model && this.model.data && typeof this.model.data[name] === "number" ? this.model.data[name] : null;
       const per = Object.entries((this.model && this.model.profiles) || {}).filter(([, p]) => p && typeof p[name] === "number" && p[name] !== dflt).map(([k, p]) => `${p[name]} in the ${k} run`);
       if (dflt == null && !per.length) break;
-      return `Repeats until the cart holds ${dflt != null ? `${dflt} products${per.length ? ` (${per.join(", ")})` : ""}` : per.join(", ")}`;
+      return `Repeats until the cart holds ${dflt != null ? `${dflt} product lines${per.length ? ` (${per.join(", ")})` : ""}` : per.join(", ")}`;
     }
     const c = parts.length === 1 ? parts[0] : null;
     if (c && ts.isBinaryExpression(c) && c.operatorToken.kind === ts.SyntaxKind.LessThanToken && ts.isIdentifier(c.left) && ts.isPropertyAccessExpression(c.right)) {
@@ -677,8 +709,30 @@ function choice(key, branches) {
       p: b.p,
       label: `${b.p == null ? "" : `${b.p}% · `}${distinct ? firsts[i] : b.items.length || !b.word ? (b.yes ? "yes" : "no") : b.word}${b.word && b.items.length && b.word !== "next pass" ? `, then ${b.word}` : ""}`,
       items: b.items,
+      // Where the branch goes once its steps are done, when that is not the next step: the drawing routes it there.
+      ...(b.word ? { exit: b.word } : {}),
     })),
   };
+}
+
+/**
+ * A condition of the code (no chance): a choice with no probability, asked in plain words when CONDITIONS has them and
+ * in the code's own words otherwise; `code` keeps the code's text. A leading `!` is read off the question so it is
+ * asked positively (`!products.length` → «Products found?», its answers swapped).
+ * `onTrue` / `onFalse`: the items taken when the condition holds / fails, each with its exit word when it leaves. The
+ * branch that goes on is drawn first, straight down.
+ */
+function codeChoice(expr, ts, onTrue, onFalse) {
+  let e = expr, negated = false;
+  while (ts.isParenthesizedExpression(e)) e = e.expression;
+  if (ts.isPrefixUnaryExpression(e) && e.operator === ts.SyntaxKind.ExclamationToken) { negated = true; e = e.operand; }
+  const text = e.getText().replace(/\s+/g, " ");
+  // The positive question's «yes» is the condition holding, or failing when it was negated.
+  const yes = negated ? onFalse : onTrue, no = negated ? onTrue : onFalse;
+  const branch = (b, word) => ({ p: null, label: b.word && !b.items.length ? `${word} · ${b.word}` : b.word ? `${word}, then ${b.word}` : word, items: b.items, ...(b.word ? { exit: b.word } : {}) });
+  const bs = [branch(yes, "yes"), branch(no, "no")];
+  if (bs[0].exit && !bs[1].exit) bs.reverse();
+  return { q: CONDITIONS[text] || `${text}?`, key: null, code: text, b: bs };
 }
 
 /**
@@ -692,7 +746,7 @@ function tidy(items) {
     if (i.s) out.push(i);
     else if (i.loop) {
       const inner = tidy(i.items);
-      if (inner.length) out.push({ loop: i.loop, items: inner });
+      if (inner.length) out.push({ loop: i.loop, ...(i.test ? { test: i.test } : {}), items: inner });
       else if (i.key) throw new Error(`a loop on a chance that opens no step («${i.loop}»): it decides something the reader cannot draw`);
     } else {
       const b = i.b.map((x) => ({ ...x, items: tidy(x.items) }));

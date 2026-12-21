@@ -330,9 +330,9 @@ export async function cases() {
     const model = JSON.parse(readFileSync(join(FD, "model.json"), "utf8"));
     const flows = deriveFlows({ files, model });
     const shop = flows.groups.Shop;
-    out.push(row("s69", "the path is read from the code: the loop's count, a `|| !chance` continue, a nested chance; a guard's exit is not drawn", {
+    out.push(row("s69", "the path is read from the code: the loop's count, a `|| !chance` continue with its own condition drawn, a nested chance after `A &&`; a guard's exit is not drawn", {
       derived: true,
-      items: [{ s: "home" }, { s: "sign-in" }, { loop: "Repeats 10 times", items: [{ s: "keyword search" }, { s: "search results page" }, { q: "Opens a product?", key: "openProductPage", leaves: true, b: [{ p: 80, label: "80% · yes", items: [{ s: "product page" }, { q: "Adds it to the cart?", key: "addProductToCart", b: [{ p: 15, label: "15% · yes", items: [{ s: "add to cart" }] }, { p: 85, label: "85% · no", items: [] }] }] }, { p: 20, label: "20% · next pass", items: [] }] }] }, { s: "sign-out" }],
+      items: [{ s: "home" }, { s: "sign-in" }, { loop: "Repeats 10 times", items: [{ s: "keyword search" }, { s: "search results page" }, { q: "Products found?", key: null, code: "products.length", b: [{ p: null, label: "yes", items: [{ q: "Opens a product?", key: "openProductPage", leaves: true, b: [{ p: 80, label: "80% · yes", items: [{ s: "product page" }, { q: "Product page opened?", key: null, code: "opened", b: [{ p: null, label: "yes", items: [{ q: "Adds it to the cart?", key: "addProductToCart", b: [{ p: 15, label: "15% · yes", items: [{ s: "add to cart" }] }, { p: 85, label: "85% · no", items: [] }] }] }, { p: null, label: "no", items: [] }] }] }, { p: 20, label: "20% · next pass", items: [], exit: "next pass" }] }] }, { p: null, label: "no · next pass", items: [], exit: "next pass" }] }] }, { s: "sign-out" }],
       pauses: { "sign-in": ["login"], "keyword search": ["searchSubmit"], "product page": ["productPage"] },
     }, { derived: shop.derived, items: shop.items, pauses: Object.fromEntries(["sign-in", "keyword search", "product page"].map((k) => [k, shop.pauses[k]])) }));
     // Review of 0.6.0: a chance whose branch only leaves keeps the rest on the other branch; a chance handed to a page
@@ -347,7 +347,7 @@ export async function cases() {
     const loop = probe("while (ctx.rng.chance(ctx.m.chance.more)) { p.product.open(1); p.cart.add(1); }");
     const fallsBack = (body) => probe(body).derived;
     out.push(row("s75", "the reader falls back on a choice it cannot draw: a chance in a variable, two chances, a negated whole, a chance exit leaving more than its block; an else that leaves is drawn",
-      { variable: false, two: false, negatedAnd: false, returnInLoop: false, elseLeaves: [{ p: 30, label: "30% · yes", items: [{ s: "product page" }, { s: "add to cart" }] }, { p: 70, label: "70% · next pass", items: [] }] },
+      { variable: false, two: false, negatedAnd: false, returnInLoop: false, elseLeaves: [{ p: 30, label: "30% · yes", items: [{ s: "product page" }, { s: "add to cart" }] }, { p: 70, label: "70% · next pass", items: [], exit: "next pass" }] },
       { variable: fallsBack("const go = ctx.rng.chance(ctx.m.chance.bounce); if (go) { p.product.open(1); p.cart.add(1); }"),
         two: fallsBack("if (ctx.rng.chance(ctx.m.chance.bounce) && ctx.rng.chance(ctx.m.chance.more)) { p.product.open(1); p.cart.add(1); }"),
         negatedAnd: fallsBack("p.product.open(1); if (!(x && ctx.rng.chance(ctx.m.chance.bounce))) return; p.cart.add(1);"),
@@ -387,8 +387,13 @@ export async function cases() {
       { local: fallsBack("const browse = () => p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) { browse(); p.cart.add(1); }"),
         thrown: fallsBack("p.product.open(1); if (ctx.rng.chance(ctx.m.chance.bounce)) throw new Error('x'); p.cart.add(1);"),
         pagesFile: probe("p.product.open(1); p.cart.add(1);", "", { "pages/odds.ts": "export const wants = (c: any) => c.rng.chance(c.m.chance.bounce);" }).derived }));
+    out.push(row("s82", "a condition and a chance the drawing cannot split (an exit, an else) is drawn as the chance alone, as before 0.6.1",
+      { andExit: [{ p: 30, label: "30% · leaves the loop", items: [], exit: "leaves the loop" }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }],
+        andElse: [{ p: 30, label: "30% · yes", items: [{ s: "add to cart" }] }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }] },
+      { andExit: probe("for (let i = 0; i < 3; i++) { p.product.open(1); if (x && ctx.rng.chance(ctx.m.chance.bounce)) break; p.cart.add(1); }").items[2]?.items[1]?.b || null,
+        andElse: probe("p.product.open(1); if (x && ctx.rng.chance(ctx.m.chance.bounce)) { p.cart.add(1); } else { p.cart.add(2); }").items[3]?.b || null }));
     out.push(row("s74", "a leaving chance keeps the rest on its other branch; a chance into a page falls back; a chance loop is not a count",
-      { bounce: [{ p: 30, label: "30% · skips to sign-out", items: [] }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }], handed: false, loop: "Repeats while the user chooses to (70% each time)" },
+      { bounce: [{ p: 30, label: "30% · skips to sign-out", items: [], exit: "skips to sign-out" }, { p: 70, label: "70% · no", items: [{ s: "add to cart" }] }], handed: false, loop: "Repeats while the user chooses to (70% each time)" },
       { bounce: bounce.items[3] && bounce.items[3].b, handed: handed.derived, loop: loop.items[2] && loop.items[2].loop }));
     const odd = flows.groups.Odd;
     out.push(row("s70", "a path that does not match model.json is drawn in model order, with the reason", { derived: false, items: ["home", "sign-in", "product page", "add to cart", "sign-out"], names: true },

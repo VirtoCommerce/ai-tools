@@ -13,7 +13,8 @@ import { deriveFlows } from "./flow.mjs";
 
 /** A plain sentence per step the harness has; any other step gets none. */
 const STEP_WORDS = Object.freeze({
-  home: "Opens the storefront",
+  init: "The storefront application starts",
+  home: "Opens the home page with its products",
   "sign-in": "Signs in with an account of the test pool",
   "clear cart": "Empties the cart",
   "keyword search": "Types a word in the search box",
@@ -21,7 +22,7 @@ const STEP_WORDS = Object.freeze({
   "category page": "Opens a catalog section from the menu and scrolls it",
   "keyword search or category page": "Finds products by keyword search or in a catalog section",
   "product page": "Opens a product from the list",
-  "add to cart": "Puts the product in the cart",
+  "add to cart": "Puts the product in the cart if it can be bought (available, priced, its variant or configuration chosen); if not, it is not added",
   checkout: "Chooses the address, delivery and payment",
   "place order": "Places the order",
   "orders page": "Opens the list of their orders",
@@ -191,15 +192,15 @@ export const FLOW_CSS = `
 .f-main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;align-items:start;margin-top:14px}
 @media(max-width:1050px){.f-main{grid-template-columns:minmax(0,1fr)}}
 .f-scroll{overflow-x:auto;border:1px solid var(--f-bd);border-radius:16px;background:var(--f-zone)}
-.f-flow{position:relative;width:max-content;min-width:100%;padding:28px 36px 36px}
+.f-flow{--f-w:330px;position:relative;width:max-content;min-width:100%;padding:28px 36px 36px}
+.f-flow>.f-seq{width:max-content;margin:0 auto}
 .f-flow>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.f-seq{display:flex;flex-direction:column;align-items:center;gap:34px;position:relative}
-.f-brs{display:flex;gap:28px;align-items:flex-start;justify-content:center}
-.f-br{display:flex;flex-direction:column;align-items:center;gap:34px}
-.f-loop{border:2px dashed var(--f-line);border-radius:18px;padding:44px 64px 26px 24px;position:relative}
-.f-loop>.f-lt{position:absolute;left:18px;top:12px;font-size:13px;font-weight:650;color:var(--f-cobt);background:var(--f-zone);padding-right:6px}
-.f-node{position:relative;z-index:1;width:360px;background:var(--f-card);border:1px solid var(--f-bd);border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer;display:block;box-shadow:0 1px 2px rgba(16,19,26,.06)}
-.f-br .f-node{width:310px}
+.f-seq{display:flex;flex-direction:column;align-items:flex-start;gap:34px;position:relative}
+.f-brs{display:flex;gap:28px;align-items:flex-start}
+.f-br{display:flex;flex-direction:column;align-items:flex-start;gap:34px}
+.f-pill,.f-end{margin-left:calc(var(--f-w) / 2);transform:translateX(-50%)}
+.f-br.f-skip>.f-pill{margin-left:0;transform:none}
+.f-node{position:relative;z-index:1;width:var(--f-w);background:var(--f-card);border:1px solid var(--f-bd);border-radius:12px;padding:12px 14px;text-align:left;cursor:pointer;display:block;box-shadow:0 1px 2px rgba(16,19,26,.06)}
 .f-node:hover{border-color:var(--f-cobt)}
 .f-node[aria-pressed=true]{border:2px solid var(--f-cobt);padding:11px 13px;box-shadow:0 0 0 4px color-mix(in srgb,var(--f-cobt) 18%,transparent)}
 .f-node.on{outline:3px solid #f5a300;outline-offset:3px}
@@ -218,9 +219,14 @@ export const FLOW_CSS = `
 .f-ch.old{text-decoration:line-through}
 .f-ch.more{font-family:inherit}
 .f-only .f-ch.same{display:none}
-.f-dia{position:relative;z-index:1;width:250px;min-height:100px;display:grid;place-items:center;text-align:center;padding:14px 44px;background:var(--f-cobt);color:var(--f-bg);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-weight:650;font-size:14.5px;line-height:1.2}
-.f-pill{position:relative;z-index:1;border-radius:999px;padding:5px 14px;background:var(--f-card);border:1.5px solid var(--f-cobt);color:var(--f-cobt);font-weight:650;font-size:14px;white-space:nowrap}
-.f-pill.skip{border-style:dashed;color:var(--f-mut);border-color:var(--f-line);font-weight:500}
+.f-dia{position:relative;z-index:1;width:250px;margin-left:calc((var(--f-w) - 250px) / 2);min-height:100px;display:grid;place-items:center;text-align:center;padding:14px 44px;background:var(--f-cobt);color:var(--f-bg);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);font-weight:650;font-size:14.5px;line-height:1.2}
+.f-dia.f-cond{background:color-mix(in srgb,var(--f-cobt) 28%,var(--f-card));color:var(--f-ink)}.f-dia.f-code{font:600 13px/1.25 var(--f-mono)}
+.f-pill{position:relative;z-index:1;padding:1px 6px;background:var(--f-zone);color:var(--f-cobt);font-weight:650;font-size:13.5px;white-space:nowrap}
+.f-pill.skip{color:var(--f-mut);font-weight:500}
+.f-lim{position:relative;z-index:1;width:calc(var(--f-w) + 24px);margin-left:-12px;box-sizing:border-box;padding:10px 22px;text-align:center;background:var(--f-cobt);color:var(--f-bg);display:grid;gap:2px;font-size:14px;line-height:1.25}
+.f-lim b{font-size:15px}
+.f-lim-s{clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%,0 16px)}
+.f-lim-e{clip-path:polygon(0 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,16px 100%,0 calc(100% - 16px))}
 .f-end{position:relative;z-index:1;border-radius:999px;padding:6px 16px;background:var(--f-ink);color:var(--f-bg);font-weight:650;font-size:14px}
 .f-aside{display:grid;gap:16px}
 @media(min-width:1051px){.f-aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
@@ -276,7 +282,7 @@ const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 const effects = rs => [...new Set(rs.filter(r => r.c !== 'del' && r.c !== 'old' && DATA.writes[r.n]).map(r => DATA.writes[r.n]))];
 
 const flow = document.getElementById('f-flow'), panel = document.getElementById('f-panel');
-let cur = G[0], nid = 0, edges = [], loops = [], nodes = {};
+let cur = G[0], nid = 0, edges = [], nodes = {};
 
 const node = (k, inBranch) => {
   const id = 'f' + nid++, d = sd(cur, k);
@@ -291,41 +297,66 @@ const node = (k, inBranch) => {
     + (fxs.length ? '<div class="f-fx">Changes: ' + esc(fxs.join(', ')) + '</div>' : '')
     + '<div>' + (chips || '<span class="f-ch more">no request</span>') + (same ? '<span class="f-ch more f-hint" hidden>' + plural(same, 'unchanged request', 'unchanged requests') + '</span>' : '') + '</div></button>';
 };
-const seq = items => {
+// A line that does not simply go on to the next block: a branch's exit that goes past what follows it. Keyed by the
+// id the line starts from.
+let outKind = {}, loopN = 0;
+const seq = (items, ctx) => {
   let html = '', first = null, lasts = [];
+  const add = part => {
+    if (first === null) first = part.first;
+    if (part.first) for (const l of lasts) edges.push({a: l, b: part.first, k: lasts.length > 1 ? 'merge' : ''});
+    lasts = part.lasts; html += part.html;
+  };
   for (const it of items) {
-    let part;
-    if (it.s) { const id = 'f' + nid; const h = node(it.s); part = {html: h, first: id, lasts: [id]}; }
+    if (it.s) { const id = 'f' + nid; add({html: node(it.s), first: id, lasts: [id]}); }
     else if (it.loop) {
-      const lid = 'f' + nid++, body = seq(it.items);
-      loops.push({box: lid, first: body.first});
-      part = {html: '<div class="f-loop" id="' + lid + '"><span class="f-lt">↻ ' + esc(it.loop) + '</span>' + body.html + '</div>', first: body.first, lasts: body.lasts};
+      // ISO 5807 loop limit: a pair of symbols with one name, the start with its top corners cut and the end with its
+      // bottom ones. The condition is written where the code checks it: in the start for a for or while loop, in the
+      // end for a do-while. Every pass ends at the end symbol; a «next pass» goes there too.
+      const letter = String.fromCharCode(65 + loopN++), name = 'Repeat ' + letter, sid = 'f' + nid++, inner = {cont: [], brk: []};
+      const body = seq(it.items, inner);
+      const eid = 'f' + nid++, atEnd = it.test === 'end';
+      const lim = (id, cls, title, cond) => '<div class="f-lim ' + cls + '" id="' + id + '" data-pair="' + letter + '"><b>' + esc(title) + '</b>' + (cond ? '<span>' + esc(cond) + '</span>' : '') + '</div>';
+      edges.push({a: sid, b: body.first});
+      const ins = [...body.lasts, ...inner.cont];
+      for (const l of ins) edges.push({a: l, b: eid, k: ins.length > 1 ? 'merge' : ''});
+      add({html: lim(sid, 'f-lim-s', name, atEnd ? '' : it.loop) + body.html.replace(/^<div class="f-seq">|<\/div>$/g, '') + lim(eid, 'f-lim-e', 'End of repeat ' + letter, atEnd ? it.loop : ''), first: sid, lasts: [eid, ...inner.brk]});
     } else {
       const did = 'f' + nid++, outs = [];
       let bh = '';
-      for (const b of it.b) {
-        const pid = 'f' + nid++, inner = b.items.length ? seq(b.items) : null;
-        edges.push({a: did, b: pid, k: 'split'});
+      for (const [bi, b] of it.b.entries()) {
+        const pid = 'f' + nid++, inner = b.items.length ? seq(b.items, ctx) : null;
+        edges.push({a: did, b: pid, k: 'split', i: bi});
         if (inner) edges.push({a: pid, b: inner.first});
-        outs.push(...(inner ? inner.lasts : [pid]));
-        bh += '<div class="f-br"><span class="f-pill' + (b.items.length ? '' : ' skip') + '" id="' + pid + '">' + esc(b.label) + '</span>' + (inner ? inner.html.replace(/^<div class="f-seq">|<\/div>$/g, '') : '') + '</div>';
+        const own = inner ? inner.lasts : [pid];
+        // A branch that ends the pass, leaves the repeat or the visit goes there, not to the next block.
+        const to = b.exit === 'next pass' && ctx ? ctx.cont : b.exit === 'leaves the loop' && ctx ? ctx.brk : b.exit === 'skips to sign-out' ? toSignOut : b.exit === 'ends the visit' ? toEnd : outs;
+        for (const o of own) { if (to !== outs && !outKind[o]) outKind[o] = {k: 'jump'}; to.push(o); }
+        bh += '<div class="f-br' + (bi && !b.items.length ? ' f-skip' : '') + '"><span class="f-pill' + (b.items.length ? '' : ' skip') + '" id="' + pid + '">' + esc(b.label) + '</span>' + (inner ? inner.html.replace(/^<div class="f-seq">|<\/div>$/g, '') : '') + '</div>';
       }
-      part = {html: '<div class="f-dia" id="' + did + '">' + esc(it.q) + '</div><div class="f-brs">' + bh + '</div>', first: did, lasts: outs};
+      const asCode = it.key == null && it.q === it.code + '?';
+      add({html: '<div class="f-dia' + (it.key == null ? ' f-cond' : '') + (asCode ? ' f-code' : '') + '" id="' + did + '"' + (it.code && !asCode ? ' title="In the script: ' + esc(it.code) + '"' : '') + '>' + esc(it.q) + '</div><div class="f-brs">' + bh + '</div>', first: did, lasts: outs});
     }
-    if (first === null) first = part.first;
-    for (const l of lasts) edges.push({a: l, b: part.first, k: lasts.length > 1 ? 'merge' : ''});
-    lasts = part.lasts; html += part.html;
   }
   return {html: '<div class="f-seq">' + html + '</div>', first, lasts};
 };
+let toSignOut = [], toEnd = [];
+const signOutOf = items => { const s = items.filter(i => i.s && /sign.?out/i.test(i.s)); return s.length ? s[s.length - 1].s : null; };
 
 const render = () => {
-  nid = 0; edges = []; loops = []; nodes = {};
-  const body = seq(cur.items);
+  nid = 0; edges = []; nodes = {}; outKind = {}; loopN = 0; toSignOut = []; toEnd = [];
+  flow.style.paddingRight = '';
+  // A flowchart opens and closes on a terminator.
+  const startId = 'f' + nid++;
+  const body = seq(cur.items, null);
+  edges.push({a: startId, b: body.first});
   const endId = 'f' + nid++;
   for (const l of body.lasts) edges.push({a: l, b: endId});
+  const so = signOutOf(cur.items), soId = so && Object.keys(nodes).filter(id => nodes[id] === so).pop();
+  for (const l of toSignOut) edges.push({a: l, b: soId || endId, k: 'jump'});
+  for (const l of toEnd) edges.push({a: l, b: endId, k: 'jump'});
   flow.innerHTML = '<svg aria-hidden="true"><defs><marker id="f-hd" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--f-line)"/></marker><marker id="f-hl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--f-cobt)"/></marker></defs><g id="f-lines"></g></svg>'
-    + body.html.replace(/<\/div>$/, '<span class="f-end" id="' + endId + '">End of the visit</span></div>');
+    + body.html.replace(/^<div class="f-seq">/, '<div class="f-seq"><span class="f-end" id="' + startId + '">Start of the visit</span>').replace(/<\/div>$/, '<span class="f-end" id="' + endId + '">End of the visit</span></div>');
   document.querySelectorAll('#f-groups button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === cur.id)));
   const t = stats(cur);
   document.getElementById('f-tiles').innerHTML = '<div class="add"><b>+' + t.add + '</b><span>' + (t.add === 1 ? 'request added' : 'requests added') + '</span></div><div class="del"><b>−' + t.del + '</b><span>' + (t.del === 1 ? 'request removed' : 'requests removed') + '</span></div><div class="rep"><b>' + t.rep + '</b><span>' + (t.rep === 1 ? 'request replaced' : 'requests replaced') + '</span></div><div><b>' + t.same + '</b><span>unchanged</span></div>';
@@ -333,7 +364,7 @@ const render = () => {
   if (!DATA.hasBase) notes.push('<span class="f-note f-warn">The base branch could not be read, so no request is marked as changed.</span>');
   if (cur.note) notes.push('<span class="f-note f-warn">Choices and repeats are not drawn: ' + esc(cur.note) + '.</span>');
   if (cur.removed.length) notes.push('<span class="f-note f-warn">Steps this update removed: ' + esc(cur.removed.join(', ')) + '.</span>');
-  document.getElementById('f-note').innerHTML = notes.join('<br>') || 'Click a block to see what the user does there and every request it sends. A dashed frame repeats; a diamond is the user\'s choice with its probability.';
+  document.getElementById('f-note').innerHTML = notes.join('<br>') || 'Click a block to see what the user does there and every request it sends. A blue diamond is the user\'s choice, each way out labelled with its probability; a pale one is a check of the script itself (did the search find products, did the product open); «Play a visit» takes its usual way. The blocks between «Repeat A» and «End of repeat A» repeat as the first or the last of the two says. The script\'s error exits (a page that failed, nothing to work with) are not drawn.';
   const only = document.getElementById('f-only').checked;
   flow.classList.toggle('f-only', only);
   flow.querySelectorAll('.f-hint').forEach(h => { h.hidden = !only; });
@@ -345,18 +376,61 @@ const box = (el, c) => { const r = el.getBoundingClientRect(); return {l: r.left
 const draw = () => {
   const c = flow.getBoundingClientRect(), g = document.getElementById('f-lines');
   if (!g) return;
-  let p = '';
+  const at = id => box(document.getElementById(id), c);
+  const line = d => '<path d="' + d + '" fill="none" stroke="var(--f-line)" stroke-width="2" marker-end="url(#f-hd)"/>';
+  // What a line running straight down at x from y1 to y2 would cross, leaving out the blocks it runs between.
+  const blocks = [...flow.querySelectorAll('.f-node,.f-dia,.f-pill,.f-end,.f-lim')];
+  const crossesAcross = (xa, xb, y, skip) => blocks.some(el => { if (skip.includes(el)) return false; const r = box(el, c); return r.t - 4 < y && y < r.b + 4 && r.l < xb && r.r > xa; });
+  const crosses = (x, y1, y2, skip) => blocks.some(el => { if (skip.includes(el)) return false; const r = box(el, c); return r.l - 6 < x && x < r.r + 6 && r.t < y2 && r.b > y1; });
+  let p = '', lane = 0;
+  // A repeat's sides: faint dashed lines from its start symbol down to its end one, wide enough to hold every block
+  // it repeats (its own branch columns included); where they reach past the symbols, a dashed edge joins them. Lines
+  // may cross them.
+  const dash = d => '<path d="' + d + '" fill="none" stroke="var(--f-line)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="6 6"/>';
+  for (const s of flow.querySelectorAll('.f-lim-s')) {
+    const e = flow.querySelector('.f-lim-e[data-pair="' + s.dataset.pair + '"]');
+    if (!e) continue;
+    const a = box(s, c), b = box(e, c);
+    // Only what this repeat holds: the two symbols are siblings in one sequence, and the repeat is what lies between
+    // them, not a block of another branch's column that happens to sit at the same height.
+    let r = a.r;
+    const held = [];
+    for (let el = s.nextElementSibling; el && el !== e; el = el.nextElementSibling) held.push(el, ...el.querySelectorAll('.f-node,.f-dia,.f-pill,.f-lim'));
+    for (const el of held) if (el.matches('.f-node,.f-dia,.f-pill,.f-lim')) r = Math.max(r, box(el, c).r + 14);
+    p += dash('M' + (a.l + 1) + ' ' + a.b + 'V' + b.t);
+    p += r > a.r + 1 ? dash('M' + (a.r - 1) + ' ' + a.b + 'H' + r + 'V' + b.t + 'H' + (b.r - 1)) : dash('M' + (a.r - 1) + ' ' + a.b + 'V' + b.t);
+  }
   for (const e of edges) {
     const A = document.getElementById(e.a), B = document.getElementById(e.b);
     if (!A || !B || !A.offsetParent || !B.offsetParent) continue;
-    const a = box(A, c), b = box(B, c), x1 = a.cx, y1 = a.b, x2 = b.cx, y2 = b.t - 2;
-    const my = e.k === 'split' ? y1 + 18 : e.k === 'merge' ? y2 - 16 : (y1 + y2) / 2;
-    const d = Math.abs(x1 - x2) < 1 ? 'M' + x1 + ' ' + y1 + 'V' + y2 : 'M' + x1 + ' ' + y1 + 'V' + my + 'H' + x2 + 'V' + y2;
-    p += '<path d="' + d + '" fill="none" stroke="var(--f-line)" stroke-width="2" marker-end="url(#f-hd)"/>';
-  }
-  for (const L of loops) {
-    const bx = box(document.getElementById(L.box), c), f = box(document.getElementById(L.first), c), x = bx.r - 30;
-    p += '<path d="M' + x + ' ' + (bx.b - 16) + 'V' + f.cy + 'H' + (f.r + 6) + '" fill="none" stroke="var(--f-cobt)" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#f-hl)"/>';
+    const a = box(A, c), b = box(B, c), x1 = a.cx, y1 = a.b, x2 = b.cx, y2 = b.t - 2, ok = outKind[e.a];
+    let d;
+    if (e.k === 'split' && e.i === 0 && Math.abs(x1 - x2) < 3) d = 'M' + x1 + ' ' + y1 + 'V' + y2;
+    // A choice's other answers leave by its right corner.
+    else if (e.k === 'split' && e.i > 0 && x2 > a.r) d = 'M' + a.r + ' ' + a.cy + 'H' + x2 + 'V' + y2;
+    else {
+      // Down from the block, across above the next one. A line that would cut through a block, and every exit that goes
+      // past what follows it, leaves by the block's right side and runs down a lane right of everything between its
+      // two ends.
+      const jump = e.k === 'jump' || (ok && ok.k === 'jump');
+      const straight = Math.abs(x1 - x2) < 1 ? !crosses(x1, y1, y2, [A, B]) : !crosses(x1, y1, y2 - 16, [A, B]) && !crossesAcross(Math.min(x1, x2), Math.max(x1, x2), y2 - 16, [A, B]);
+      if (!jump && straight) d = Math.abs(x1 - x2) < 1 ? 'M' + x1 + ' ' + y1 + 'V' + y2 : 'M' + x1 + ' ' + y1 + 'V' + (y2 - 16) + 'H' + x2 + 'V' + y2;
+      else if (jump && straight && Math.abs(x1 - x2) >= 1 && !A.classList.contains('f-node')) d = 'M' + x1 + ' ' + y1 + 'V' + (y2 - 16) + 'H' + x2 + 'V' + y2;
+      else {
+        let r = Math.max(x1, x2);
+        for (const el of blocks) {
+          if (el === A || el === B) continue;
+          const q = box(el, c);
+          if (q.t < y2 && q.b > a.t) r = Math.max(r, q.r);
+        }
+        const x = r + 18 + 12 * lane++;
+        const pr = parseFloat(flow.style.paddingRight) || 36;
+        if (x + 24 > c.width) flow.style.paddingRight = (pr + x + 24 - c.width) + 'px';
+        const ys = crossesAcross(a.r, x, a.cy, [A, B]) ? y1 + 12 : a.cy, xs = ys === a.cy ? a.r : x1;
+        d = 'M' + xs + ' ' + (ys === a.cy ? a.cy : y1) + (ys === a.cy ? '' : 'V' + ys) + 'H' + x + 'V' + (y2 - 16) + 'H' + x2 + 'V' + y2;
+      }
+    }
+    p += line(d);
   }
   g.innerHTML = p;
 };
@@ -377,17 +451,27 @@ const pick = id => {
     + '<div><span class="f-k">All requests of the step · ' + n + '</span><div class="f-reqs">' + (rows || '<div>none</div>') + '</div></div>'
     + '<div><span class="f-k">Groups with this step</span><ul class="f-used">' + used.map(u => '<li>' + esc(u) + '</li>').join('') + '</ul></div></div>';
 };
-const pickBranch = bs => { const known = bs.filter(b => b.p != null); if (!known.length) return bs[Math.floor(Math.random() * bs.length)]; let r = Math.random() * 100; for (const b of known) { if ((r -= b.p) < 0) return b; } return known[known.length - 1]; };
+// A check of the script has no probability: the walk takes the way that goes on, the usual case (products found).
+const pickBranch = bs => { const known = bs.filter(b => b.p != null); if (!known.length) return bs.find(b => !b.exit && b.items.length) || bs.find(b => !b.exit) || bs[0]; let r = Math.random() * 100; for (const b of known) { if ((r -= b.p) < 0) return b; } return known[known.length - 1]; };
 let timer = null;
 const play = () => {
   clearTimeout(timer);
   const want = [];
-  // A branch that leaves the loop ends its repeats; returns true when the walk left the loop.
+  // Two passes of every repeat. A branch's exit ends the pass ('next'), the repeat ('loop') or the visit ('visit').
+  const so = signOutOf(cur.items);
   const walk = items => {
     for (const it of items) {
       if (it.s) want.push({s: it.s});
-      else if (it.loop) { if (!walk(it.items)) walk(it.items); }
-      else { const i = it.b.indexOf(pickBranch(it.b)); want.push({q: it, i}); if (walk(it.b[i].items) || /leaves the loop$/.test(it.b[i].label)) return true; }
+      else if (it.loop) { for (let n = 0; n < 2; n++) { const r = walk(it.items); if (r === 'visit') return r; if (r === 'loop') break; } }
+      else {
+        const b = pickBranch(it.b), i = it.b.indexOf(b);
+        want.push({q: it, i});
+        const r = walk(b.items);
+        if (r) return r;
+        if (b.exit === 'next pass') return 'next';
+        if (b.exit === 'leaves the loop') return 'loop';
+        if (b.exit === 'skips to sign-out' || b.exit === 'ends the visit') { if (b.exit === 'skips to sign-out' && so) want.push({s: so}); return 'visit'; }
+      }
     }
     return false;
   };

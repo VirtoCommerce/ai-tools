@@ -55,10 +55,12 @@ For **each group**, **twice** (walk 1, then walk 2 — a difference seen in one 
 one walk at a time on `playwright-chrome`:
 
 1. `browser_navigate` to the storefront URL.
-2. Walk the group's steps as a shopper would, in order: home → sign in → … → sign out. Sign in by typing the login as
-   plain text and `LOADTEST_ACCOUNT_PASSWORD` into the password field (`browser_type`) — the lane types the value and
-   masks it. Never type `{{…}}`, `$…` or a value, never ask for a password. If the name lands in the field as literal
-   text, or the sign-in is refused, **stop and report — never retry** (repeated failures lock a shared account).
+2. Walk the group's steps as a shopper would, in order: init → home → sign in → … → sign out. Steps one action does
+   together (init and home are the first page load) are marked one after the other: the calls go to the first, and the
+   next is not reported as empty. Sign in by typing the login as plain text and `LOADTEST_ACCOUNT_PASSWORD` into the
+   password field (`browser_type`) — the lane types the value and masks it. Never type `{{…}}`, `$…` or a value,
+   never ask for a password. If the name lands in the field as literal text, or the sign-in is refused, **stop and
+   report — never retry** (repeated failures lock a shared account).
 3. **Before each step** mark it: `script-check.mjs mark --group <G> --walk <N> --step "<step>"` (`--missing` when the
    step's control is not on the page — then do not improvise one). Use each step's request classes as the checklist of
    what the page must trigger.
@@ -196,8 +198,12 @@ node "$pluginRoot/scripts/script-check.mjs" fix --commit-only --message "loadtes
 Writes `K6_Platform/load-tests/reports/<NN-NN>/script-update.html` and commits it (a commit that touches only
 `reports/<NN-NN>/` keeps the sha the smoke passed at). It is written for a reader who does not read code. On top, an
 **interactive map of every group's user path** (D-086): one tab per group («Group1 · Search products», its share of the
-users), the steps as blocks with arrows, the user's choices as diamonds with their probabilities
-(`methodology.chance`), the repeats as dashed frames («Repeats 10 times»), every request of each step with what this
+users), drawn as a flowchart (ISO 5807 symbols): start and end terminators, the steps as blocks with arrows, the
+user's choices as diamonds whose ways out are labelled with their probabilities (`methodology.chance`), the script's
+own checks (did the search find products, did the product open) as pale diamonds asked in plain words (the code's own words when it has none), each repeat as
+a loop-limit pair («Repeat A · Repeats 10 times» … «End of repeat A», the condition where the code checks it, faint
+dashed sides between the two), a branch
+that ends the pass, leaves the repeat or skips to sign-out drawn to where it goes, every request of each step with what this
 update added, removed or replaced in colour, what a step changes on the stand («Changes: the cart», «Creates an order
 on the stand»), a side panel per step (what the user does, the pause, the walks' evidence, findings, every request) and
 «Play a visit». The path is read from the branch's `journeys/` and `pages/` code; when the reader cannot follow a
