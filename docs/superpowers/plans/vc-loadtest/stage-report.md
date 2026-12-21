@@ -21,6 +21,15 @@ code from `save/vc-loadtest-mvp-2026-12-14`), with everything the owner did not 
    sprint's open PR then carries the report too. `--dry-run` writes only into `test-results/<runId>/`.
 5. A smoke (unjudged profile) or a run that is not on a sprint branch is reported in `test-results/<runId>/` only.
 
+## The page (D-090)
+
+Top: the verdict, one headline sentence, the reasons and five state chips. Then the numbers and the charts against
+the earlier runs: key-number tiles with sparklines, breached thresholds, operations (bullet against base and
+threshold, flagged first, the rest folded), the heat table «operations × runs», history charts with the threshold,
+the base and the usual range of earlier clean runs, the user actions that moved. Folded at the bottom: errors by
+signature, all thresholds, conditions and caveats. Concepts compared: A scorecard (chosen), B what changed (its heat
+table taken), C user journeys.
+
 ## History and base (D-087, D-088)
 
 - The history is the earlier `reports/<NN-NN>/` folders in the clone (merged into `main` with their sprint's PR).

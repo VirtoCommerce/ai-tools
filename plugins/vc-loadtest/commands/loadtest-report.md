@@ -39,6 +39,14 @@ or requests does not start a new line: the operations whose request the sprint c
 on the page. A new line says «nothing to compare with, this is a new baseline». Until the stand stage ships, «no
 stand check» is a caveat, not a reason (D-089).
 
+## The page (D-090)
+
+Top: the verdict, one sentence of what happened, the reasons, and five state chips (run completed, thresholds, vs
+base, errors, official/clean). Below: key numbers with their history, breached thresholds, operations against the
+base and the threshold (flagged first, the rest folded), every run at once (a heat table of Δ p95 to the base), the
+history charts, the user actions that moved. Folded at the bottom: errors by signature, all thresholds, conditions.
+Green / amber / red always come with an icon and a word.
+
 ## Where it goes
 
 - Always: `signatures.json`, `verdict.json` and `report.html` in `test-results/<runId>/`.

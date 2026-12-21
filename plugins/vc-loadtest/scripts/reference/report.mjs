@@ -137,6 +137,18 @@ export async function cases() {
     { zero: />0 ms</.test(page), order: page.indexOf(">home<") < page.indexOf(">product page<") }));
   out.push(row("p18", "the met thresholds are folded under the breached ones", true, /<details><summary>\d+ threshold\(s\) met<\/summary>/.test(page)));
 
+  // ── the page's order (D-090): verdict first, charts against the earlier runs, details folded ──
+  const earlier = ["26-24", "26-25", "26-26"].map((sp, i) => ({ sprint: sp, run: run({ runId: `r${i}` }), summary: extractSummary(summaryJson(BASE_OPS)), verdict: { verdict: i === 1 ? "INCONCLUSIVE" : "PASS", clean: i !== 1, plateauMs: 7200000 } }));
+  const many = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`Op${String(i).padStart(2, "0")}`, [300 + i, 500]]));
+  const vMany = judgeNow({ ...BASE_OPS, ...many, GetProduct: [700, 500] }, { history: [{ ...baseEntry, summary: extractSummary(summaryJson({ ...BASE_OPS, ...many })) }] });
+  const pageH = renderRunPage({ ...input, verdict: vMany, summary: extractSummary(summaryJson({ ...BASE_OPS, ...many, GetProduct: [700, 500] })), baseline: { ...baseEntry, sprint: "26-23", summary: extractSummary(summaryJson({ ...BASE_OPS, ...many })) }, trend: earlier });
+  const at = (t) => pageH.indexOf(t);
+  out.push(row("p21", "the page reads top-down: verdict and headline, key numbers, operations, every run at once, history, user actions, folded details", true,
+    [at("chip s-warn big"), at("GetProduct got slower"), at("<h2>Key numbers"), at("<h2>Operations"), at("<h2>Every run at once"), at("<h2>History"), at("<h2>User actions"), at("<h2>Details")].every((x, i, a) => x > -1 && (i === 0 || x > a[i - 1]))));
+  out.push(row("p22", "the heat table has a column per run with its verdict, the base's sprint named", { cols: 4, inconclusive: true, base: true },
+    { cols: (pageH.slice(at("<h2>Every run at once"), at("<h2>History")).match(/<th class="num">/g) || []).length / 2, inconclusive: pageH.includes("INCONCLUSIVE"), base: pageH.includes("against the base 26-23") }));
+  out.push(row("p23", "a run with many operations shows the flagged one and the biggest moves, the rest folded", true, /<details><summary>\d+ more operations, none flagged<\/summary>/.test(pageH) && at("GetProduct") < at("more operations, none flagged")));
+
   // ── recording and the chain ──
   out.push(row("p19", "only a judged, non-debug run of a sprint branch is recorded in reports/<NN-NN>/", [null, "profile smoke is not judged", "a debug run", "the run is not a sprint branch's"],
     [recordable({ sprint: "26-27", run: run() }), recordable({ sprint: "26-27", run: run({ profile: "smoke" }) }), recordable({ sprint: "26-27", run: run({ debug: true }) }), recordable({ sprint: null, run: run() })]));

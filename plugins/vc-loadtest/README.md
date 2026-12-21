@@ -200,9 +200,11 @@ The script update, then the run, then the report, resumable from the first unfin
 ## `/loadtest-report [<runId>] [--dry-run]` — the verdict and its page
 
 Judges a downloaded run — PASS / DEGRADED / FAIL / INCONCLUSIVE, on the plateau, by `model.json` `thresholds.<profile>`
-and `verdict` (spec §7.4a) — and writes ONE page, `report.html`: the verdict and why, five numbers, the breached
-thresholds (the met ones folded), operations and user actions against the base, errors by signature and class
-(`knowledge/error-classes.json`, the one class table — the smoke uses it too), the trend, the conditions. Built by a
+and `verdict` (spec §7.4a) — and writes ONE page, `report.html` (D-090): the verdict, a headline sentence and state
+chips at the top; key numbers with their history, breached thresholds, operations against the base and the threshold,
+a heat table of every run, history charts (threshold, base, usual range) and the user actions that moved; folded at
+the bottom, errors by signature and class (`knowledge/error-classes.json`, the one class table — the smoke uses it
+too), all thresholds and the conditions. Built by a
 script, deterministic, no script or outside asset in the page. The base is the first clean run of the run's
 **history line** (environment, profile, profile version, load version — the hash of `methodology`, `data`,
 `accounts` and the groups' shares; steps and requests are not in it, D-088); operations whose request the sprint
