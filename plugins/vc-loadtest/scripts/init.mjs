@@ -29,6 +29,7 @@
 // Exit 0 with a report; 1 = stopped on what the repository holds (no harness, Azure Repos); 2 = cannot go on —
 // relay and stop (a dependency missing or too old, an unreadable profile, a session-login axis, a failed write);
 // 3 = an answer is refused (a bad repository URL, stand URL, login or workflow) — ask it again. Node built-ins only.
+import { parseManifestUrl } from "./lib/stand-versions.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -483,7 +484,7 @@ function suggest() {
     lt = null;
   }
   const str = (v) => (typeof v === "string" && v ? v : null);
-  emit({ status: "suggest", repoUrl: str(lt?.repo?.url), standUrl: str(lt?.stand?.url), adminLogin: str(lt?.stand?.adminLogin) });
+  emit({ status: "suggest", repoUrl: str(lt?.repo?.url), standUrl: str(lt?.stand?.url), adminLogin: str(lt?.stand?.adminLogin), deployManifest: str(lt?.stand?.deployManifest) });
 }
 
 /**
@@ -567,6 +568,10 @@ async function main() {
   if (!stand) throw new Stop("the stand URL must be https://<host> (a DNS name, no port, no path), or http://localhost:<port> for a local copy of a stand");
   const adminLogin = validLogin(f["admin-login"]);
   if (!adminLogin) throw new Stop("the admin login must be a user name or an e-mail, without spaces or quotes");
+  // Optional (D-098): the link to the stand's vc-package.json, for the stand check's versions and the updated manifest.
+  const manifestArg = f["deploy-manifest"] === undefined || f["deploy-manifest"] === "none" ? null : String(f["deploy-manifest"]);
+  if (manifestArg && !parseManifestUrl(manifestArg)) throw new Stop("the stand's deploy manifest must be a link to its vc-package.json: https://github.com/<owner>/<repo>/blob/<branch>/<path>, or https://dev.azure.com/<org>/<project>/_git/<repo>?path=<path>&version=GB<branch> — or none");
+  const standBlock = { url: null, adminLogin, ...(manifestArg ? { deployManifest: manifestArg } : {}) };
 
   const bridge = bridgePath();
   const w = where(bridge);
@@ -603,7 +608,8 @@ async function main() {
     const set = vcInit(w.vcInit, "profile-set.mjs", ["--merge", `loadtest=${JSON.stringify(block)}`]);
     if (set.code !== 0) throw new Stop(`vc-init did not write the settings: ${set.out?.error || set.text}`, 2);
   };
-  setBlock({ repo, stand: { url: stand, adminLogin } });
+  standBlock.url = stand;
+  setBlock({ repo, stand: standBlock });
   // vc-loadtest needs no GitHub MCP server, but a project onboarded by /project-init may declare one: keep that entry
   // exactly as it is ("none" would delete it). No --loadtest here: tasks declared by an earlier run are kept.
   const declare = (extra = []) => {
@@ -624,7 +630,7 @@ async function main() {
   const setCommand = (name) => `cd "${root}" && node "${shim}" set ${name}`;
   const base = {
     repo: { host: repo.host === "github" ? "GitHub" : "Azure Repos", url: repo.url },
-    stand: { url: stand, adminLogin },
+    stand: standBlock,
     profile: created
       ? "project-profile.json written: a short profile for vc-loadtest (other plugins ask for /project-init)"
       : "project-profile.json existed: only its loadtest block changed",

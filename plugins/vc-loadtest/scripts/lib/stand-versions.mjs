@@ -1,9 +1,13 @@
-// scripts/lib/stand-versions.mjs — is the stand on the newest releases (D-097)? PURE: versions in, a comparison and
-// an updated deploy manifest out; no I/O (scripts/stand-versions.mjs and stand-step.mjs fetch the inputs).
+// scripts/lib/stand-versions.mjs — is the stand on the newest releases (D-097, D-098)? PURE: versions in, a comparison
+// and an updated deploy manifest out; no I/O (scripts/stand-versions.mjs and stand-step.mjs fetch the inputs).
 //
-// The expected versions are the newest RELEASES: every module's in the module registry (vc-modules modules_v3.json, the
-// file the platform itself reads: [{ Id, Versions: [{ Version, VersionTag }] }] — a version with a VersionTag is a
-// pre-release and is left out) and the platform's newest GitHub release. The stand's versions come from its
+// The stand's deploy manifest is vc-build's standard `vc-package.json` ({ ManifestVersion, PlatformVersion, Sources:
+// [{ Name, ModuleSources?, Modules: [{ Id, Version }] }] } — docs: platform/developer-guide/CLI-tools/package-management);
+// its one setting is the manifest's link in project-profile.json `loadtest.stand.deployManifest`. The expected versions
+// are the newest RELEASES, as `vc-build update -edge` takes them: every module's newest release in the module registries
+// the manifest's own `ModuleSources` name (else the platform's default registry, knowledge/virto-releases.json) — a
+// registry entry is [{ Id, Versions: [{ Version, VersionTag }] }], a version with a VersionTag is a pre-release and is
+// left out — and the platform's newest release. The stand's versions come from its
 // systeminfo (the `check` of /loadtest-data). A stand module newer than the newest release (an alpha build) is not
 // behind; a module the registry does not know is listed, never judged.
 
@@ -90,5 +94,39 @@ export function outdatedReason(cmp) {
   const n = cmp.behind.length + (cmp.platform.behind ? 1 : 0);
   if (!n) return null;
   const list = [...(cmp.platform.behind ? [`platform ${cmp.platform.stand} → ${cmp.platform.latest}`] : []), ...cmp.behind.slice(0, 6).map((b) => `${b.id.replace(/^VirtoCommerce\./, "")} ${b.stand} → ${b.latest}`)];
-  return { code: "STAND_OUTDATED", message: `the stand is not on the newest releases: ${n} behind (${list.join(", ")}${n > list.length ? ", …" : ""}) — update it through the deploy manifest (stand-versions.mjs plan / pr)`, fixable: false };
+  return { code: "STAND_OUTDATED", message: `the stand is not on the newest releases: ${n} behind (${list.join(", ")}${n > list.length ? ", …" : ""}) — update it through its vc-package.json (stand-versions.mjs plan)`, fixable: false };
+}
+
+/**
+ * A link to the stand's vc-package.json → where it is: GitHub `https://github.com/<o>/<r>/blob/<branch>/<path>` (or the
+ * raw form) with its raw URL for reading; Azure Repos `https://dev.azure.com/<org>/<project>/_git/<repo>?path=<path>
+ * &version=GB<branch>` (read only from a local copy — reading it needs a token). null for anything else. Pure.
+ */
+export function parseManifestUrl(url) {
+  let u;
+  try { u = new URL(String(url || "")); } catch { return null; }
+  if (u.protocol !== "https:" || u.username || u.password) return null;
+  const parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if (u.hostname === "github.com" && parts.length >= 5 && parts[2] === "blob") {
+    const [owner, repo, , branch, ...path] = parts;
+    return { host: "github", repo: `${owner}/${repo}`, branch, path: path.join("/"), raw: `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(branch)}/${path.map(encodeURIComponent).join("/")}` };
+  }
+  if (u.hostname === "raw.githubusercontent.com" && parts.length >= 4) {
+    const [owner, repo, branch, ...path] = parts;
+    return { host: "github", repo: `${owner}/${repo}`, branch, path: path.join("/"), raw: u.href };
+  }
+  if (u.hostname === "dev.azure.com" && parts.length === 4 && parts[2] === "_git") {
+    const path = (u.searchParams.get("path") || "").replace(/^\//, "");
+    const version = u.searchParams.get("version") || "";
+    if (!path || !/^GB./.test(version)) return null;
+    return { host: "azure", repo: `${parts[0]}/${parts[1]}/${parts[3]}`, branch: version.slice(2), path, raw: null };
+  }
+  return null;
+}
+
+/** The module registries a vc-package.json names (its sources' `ModuleSources`), in order, without repeats. Pure. */
+export function manifestRegistries(manifest) {
+  const out = [];
+  for (const s of manifest?.Sources || []) for (const u of s.ModuleSources || []) if (/^https:\/\//.test(String(u)) && !out.includes(u)) out.push(u);
+  return out;
 }

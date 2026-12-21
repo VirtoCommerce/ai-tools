@@ -13,7 +13,7 @@ import { anyRefused } from "../lib/sign-in.mjs";
 import { markBusyCheck, planFixes } from "../lib/stand-decision.mjs";
 import { judge } from "../lib/verdict.mjs";
 import * as V from "../tools/stand-verbs.mjs";
-import { compareVersions, latestReleases, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
+import { compareVersions, latestReleases, manifestRegistries, parseManifestUrl, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
 import { checkVersions, editManifestText } from "../stand-versions.mjs";
 import { nextStep } from "../chain.mjs";
 import { labelRun, standForRun } from "../run.mjs";
@@ -292,14 +292,24 @@ export async function cases() {
       { lines: changed, same: JSON.stringify(JSON.parse(edited)) === JSON.stringify(up.manifest) }));
     const twice = `${text.slice(0, -1)}, "Again": { "Id": "VirtoCommerce.Catalog", "Version": "3.1048.0" }}`;
     out.push(row("v5", "a change that cannot be placed exactly once is not made (nothing is written)", null, editManifestText(twice, up.changes.filter((c) => c.id !== "platform"))));
-    const model = { stand: { versions: { registry: "https://registry.example/modules_v3.json", platformReleases: "VirtoCommerce/vc-platform" } } };
-    const get = async (url) => (url.includes("registry") ? registry : { tag_name: "3.1118.0" });
-    const ok = await checkVersions({ platform: stand }, model, { get });
-    const noConfig = await checkVersions({ platform: stand }, {}, { get });
-    const noConfigUnattended = await checkVersions({ platform: stand }, {}, { get, unattended: true });
-    const down = await checkVersions({ platform: stand }, model, { get: async () => { throw new Error("HTTP 503"); }, unattended: true });
-    out.push(row("v6", "the check: a stand behind is NO-GO STAND_OUTDATED; sources unset or silent — a note attended, NO-GO VERSIONS_UNKNOWN unattended", { outdated: "STAND_OUTDATED", noConfig: null, note: true, unattended: "VERSIONS_UNKNOWN", down: "VERSIONS_UNKNOWN" },
-      { outdated: ok.reason?.code, noConfig: noConfig.reason, note: !!noConfig.note, unattended: noConfigUnattended.reason?.code, down: down.reason?.code }));
+    const virto = { moduleRegistry: "https://registry.default/modules_v3.json", platformReleases: "https://releases.example/latest" };
+    const ownRegistry = { ...manifest, Sources: [{ Name: "GithubReleases", ModuleSources: ["https://registry.own/modules_v3.json"], Modules: manifest.Sources[1].Modules }] };
+    const asked = [];
+    const get = async (url) => { asked.push(url); return url.includes("registry") ? registry : { tag_name: "3.1118.0" }; };
+    const profileWith = (link) => ({ loadtest: { stand: link ? { deployManifest: link } : {} } });
+    const link = "https://github.com/VirtoCommerce/vc-deploy-dev/blob/vcptcore-loadtest/backend/packages.json";
+    const fromManifest = await checkVersions({ platform: stand }, profileWith(link), { get, getText: async () => JSON.stringify(ownRegistry), virto });
+    const registriesAsked = asked.filter((u) => u.includes("registry"));
+    asked.length = 0;
+    const noLink = await checkVersions({ platform: stand }, profileWith(null), { get, virto });
+    const down = await checkVersions({ platform: stand }, profileWith(null), { get: async () => { throw new Error("HTTP 503"); }, virto, unattended: true });
+    const downAttended = await checkVersions({ platform: stand }, profileWith(null), { get: async () => { throw new Error("HTTP 503"); }, virto });
+    out.push(row("v6", "the check: the registries come from the stand's own vc-package.json (its ModuleSources), the platform's default registry only without one; behind ⇒ STAND_OUTDATED; sources silent — a note attended, VERSIONS_UNKNOWN unattended",
+      { asked: ["https://registry.own/modules_v3.json"], outdated: "STAND_OUTDATED", fallback: ["https://registry.default/modules_v3.json"], down: "VERSIONS_UNKNOWN", attended: null, note: true },
+      { asked: registriesAsked, outdated: fromManifest.reason?.code, fallback: noLink.versions.registries, down: down.reason?.code, attended: downAttended.reason, note: !!downAttended.note }));
+    out.push(row("v7", "the one setting is a link to vc-package.json: a GitHub blob link gives repository, branch, path and its raw URL; an Azure Repos link is read from a local copy; anything else is refused",
+      { github: ["VirtoCommerce/vc-deploy-dev", "vcptcore-loadtest", "backend/packages.json", true], azure: ["main", null], other: null, regs: ["https://registry.own/modules_v3.json"] },
+      { github: (({ repo, branch, path, raw }) => [repo, branch, path, raw.startsWith("https://raw.githubusercontent.com/")])(parseManifestUrl(link)), azure: (({ branch, raw }) => [branch, raw])(parseManifestUrl("https://dev.azure.com/o/p/_git/r?path=/vc-package.json&version=GBmain")), other: parseManifestUrl("https://gitlab.com/x/y/-/blob/main/vc-package.json"), regs: manifestRegistries(ownRegistry) }));
   }
   return out;
 }
