@@ -11,7 +11,7 @@ import { signaturesFromLog } from "../lib/signatures.mjs";
 import { extractSummary } from "../lib/summary.mjs";
 import { cleanCheck, judge } from "../lib/verdict.mjs";
 import { renderRunPage } from "../lib/report-page.mjs";
-import { copyRecorded, historyOf, lineOf, recordable, requestChangedOps } from "../report.mjs";
+import { copyRecorded, historyOf, keepDashboard, lineOf, recordable, requestChangedOps } from "../report.mjs";
 import { classifyError } from "../script-check/smoke.mjs";
 import { nextStep } from "../chain.mjs";
 
@@ -170,6 +170,14 @@ export async function cases() {
     for (const n of ["run.json", "verdict.json", "report.html"]) writeFileSync(join(b, n), `B ${n}`);
     copyRecorded(a, folder);
     copyRecorded(b, folder);
+    // k6's web dashboard comes as report.html in the artifact: kept as k6-dashboard.html, this page never overwrites it.
+    const run1 = join(tmp2, "run1");
+    mkdirSync(run1);
+    writeFileSync(join(run1, "report.html"), "<html>k6 dashboard</html>");
+    const kept = keepDashboard(run1);
+    writeFileSync(join(run1, "report.html"), page);
+    out.push(row("p26", "k6's own dashboard (report.html in the artifact) is kept as k6-dashboard.html; a second report leaves it alone", { kept: "k6-dashboard.html", dashboard: "<html>k6 dashboard</html>", again: null },
+      { kept, dashboard: readFileSync(join(run1, "k6-dashboard.html"), "utf8"), again: keepDashboard(run1) }));
     out.push(row("p25", "a second run of the sprint replaces the first whole: a file it does not have (no log, no summary) is removed, never left from the first", { run: "B run.json", signatures: false, summary: false },
       { run: readFileSync(join(folder, "run.json"), "utf8"), signatures: existsSync(join(folder, "signatures.json")), summary: existsSync(join(folder, "summary.json")) }));
   } finally {

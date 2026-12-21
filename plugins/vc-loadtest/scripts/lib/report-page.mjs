@@ -10,6 +10,9 @@
 // signature, every threshold, conditions and caveats).
 import { CSS, VERDICT_STATUS, barsChart, bullet, chip, esc, heatCell, historyChart, int, ms, pct, rate, sparkline, vchip } from "./report-charts.mjs";
 
+/** The mark of this page: a report.html without it is the k6 web dashboard the harness's artifact carries. */
+export const PAGE_GENERATOR = "vc-loadtest report";
+
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);
 const delta = (now, ref) => (isNum(now) && isNum(ref) ? (ref > 0 ? ((now - ref) / ref) * 100 : now === 0 && ref === 0 ? 0 : null) : null);
 const RANK = { bad: 0, warn: 1, better: 2, good: 3, na: 4 };
@@ -235,7 +238,7 @@ ${flagged.map(opChart).join("")}
   const caveats = [...v.caveats, ...(v.clean ? [] : [`Not a clean run: ${v.cleanReasons.join("; ")}`])];
 
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="generator" content="${PAGE_GENERATOR}"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><style>${CSS}</style></head><body><div class="wrap">
 ${hero}
 <h2>Key numbers</h2><p class="sub">This run against the base and the previous run; the line is this history line's runs, the dotted line the base.</p>

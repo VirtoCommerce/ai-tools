@@ -49,7 +49,8 @@ Green / amber / red always come with an icon and a word.
 
 ## Where it goes
 
-- Always: `signatures.json`, `verdict.json` and `report.html` in `test-results/<runId>/`.
+- Always: `signatures.json`, `verdict.json` and `report.html` in `test-results/<runId>/`; k6's own web dashboard,
+  which the artifact carries as `report.html`, is kept there as `k6-dashboard.html`.
 - A judged, non-debug run of `loadtest/sprint-<NN-NN>` (not with `--dry-run`): `reports/<NN-NN>/` gets `run.json`,
   `summary.json`, `signatures.json`, `verdict.json` and `report.html` next to `script-update.html` — one commit, pushed
   with the same checks as the script update. The sprint's open PR then carries the report; the earlier sprints'

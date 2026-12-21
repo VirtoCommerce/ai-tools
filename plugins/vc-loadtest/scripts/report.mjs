@@ -12,14 +12,14 @@
 // sprint's pull request carries it. --dry-run, a smoke, a debug run, or a run not on a sprint branch: the run folder only.
 // Prints one JSON report.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { MODEL_JSON, SPRINT_RE, changePaths, sprintBranch, sprintOfBranch } from "./lib/branch-rules.mjs";
 import { Stop, cli, emit, harness, harnessModelLib, loadInput, outputRoot, parseFlags, readJson, readState, updateState, writeJson } from "./lib/core.mjs";
 import { readDecisions } from "./lib/decisions.mjs";
-import { renderRunPage } from "./lib/report-page.mjs";
+import { PAGE_GENERATOR, renderRunPage } from "./lib/report-page.mjs";
 import { signaturesFromLog } from "./lib/signatures.mjs";
 import { extractSummary } from "./lib/summary.mjs";
 import { isJudgedProfile, judge } from "./lib/verdict.mjs";
@@ -105,6 +105,19 @@ export function copyRecorded(dir, folder) {
   }
 }
 
+export const K6_DASHBOARD = "k6-dashboard.html";
+
+/**
+ * The harness's artifact carries k6's own web dashboard as report.html: before this page takes the name, the
+ * dashboard moves to k6-dashboard.html in the run folder (never overwritten). Returns the name it was kept under.
+ */
+export function keepDashboard(dir) {
+  const page = join(dir, "report.html");
+  if (!existsSync(page) || readFileSync(page, "utf8").includes(`<meta name="generator" content="${PAGE_GENERATOR}">`)) return null;
+  if (!existsSync(join(dir, K6_DASHBOARD))) renameSync(page, join(dir, K6_DASHBOARD));
+  return K6_DASHBOARD;
+}
+
 const git = (root) => (args) => {
   const x = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return { code: x.status ?? 1, stdout: x.stdout || "", stderr: x.stderr || "" };
@@ -146,11 +159,13 @@ async function main() {
   const r = buildReport({ dir, model, lib, loadTests, decisions: sprint0 ? readDecisions(loadTests, sprint0) : null, stand: readJson(join(dir, "stand.json")) });
   if (r.signatures) writeJson(join(dir, "signatures.json"), r.signatures);
   writeJson(join(dir, "verdict.json"), r.verdict);
+  const dashboard = keepDashboard(dir);
   writeFileSync(join(dir, "report.html"), r.html);
   const out = {
     status: "ok", runId, sprint: r.sprint, line: r.line, modelFrom: from, verdict: r.verdict.verdict,
     reasons: r.verdict.reasons.map((x) => x.message), clean: r.verdict.clean, official: r.verdict.official,
     page: join("test-results", runId, "report.html"),
+    ...(dashboard ? { k6Dashboard: join("test-results", runId, dashboard) } : {}),
   };
   const skip = flags.dryRun ? "--dry-run" : recordable(r);
   if (skip) {
