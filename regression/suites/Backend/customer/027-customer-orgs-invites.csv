@@ -1227,6 +1227,12 @@ Body: {""name"": ""AGENT-TEST-7307-INV175-{{TIMESTAMP}}"", ""memberType"": ""Org
 [REST DELETE /api/platform/security/users?names=<the four AGENT-TEST accounts>]
 [REST DELETE /api/members?ids=<M, I1, I2, I3 contact ids>,{{ORG_P}}]",VCST-7307; checklist A17; ProfileExperienceApi #170 README; BL-B2B-012; Archetype:SCOPE Technique:DT Behavior:b2b.member.invite Catches:invitee-profile-visible-to-inviter | Promoted: REG-2026-12-17-1128 (2026-12-17),Automated
 "CUST-176","The invitation view does not over-blank: an active member and a locked member show their full profile in the organization contacts list, and the locked one carries isLockedInOrganization true","Customer > Org Management > Invitation View","High","BL-B2B-012","ECL-10.2","Agent-run (the maintainer, invitees and caller are accounts created in the case, so no runner alias applies). Since ProfileExperienceApi #170 (pr-170-35e1) an organization's contacts list shows a member who is invited, rejected or removed only as an INVITATION VIEW: id, memberType, status, statusInOrganization, isLockedInOrganization, rolesInOrganization and emails are filled; every other field is empty or null. Fixture created in Steps over REST (AGENT-TEST- prefix, unique {{TIMESTAMP}} names, removed in Cleanup): throwaway organization ORG_P (POST /api/members, memberType Organization); caller M (customer account, membership org-maintainer, Approved); an Approved member E (org-employee) and an Approved member L (org-employee) whose membership is then locked (POST /api/customer/organization-memberships/{id}/lock); E and L each have a NON-EMPTY first name, last name, phone, birth date and address (distinct values per member). Tokens come from POST /connect/token (password grant, storeId B2B-store, organization_id ORG_P); the xAPI call is sent to {{BACK_URL}}/graphql with the maintainer's Bearer. The invitation-view rows (Invited, Rejected, Deleted members) are covered by other cases, not here.","back_url={{BACK_URL}}; store_id=B2B-store; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}; names, phones, birth dates and addresses of M, E and L are created in Steps and differ per member","[AUTH role=ADMIN_DEFAULT]
+[REST-OP lookup_org_roles]
+POST {{BACK_URL}}/api/platform/security/roles/search
+Content-Type: application/json
+Body: {""keyword"": ""Organization"", ""take"": 100}
+[REST-EXEC lookup_org_roles]
+[REST-CAPTURE lookup_org_roles.body.results[?name=Organization maintainer].id → ROLE_ID_MAINTAINER]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
 Content-Type: application/json
@@ -1251,7 +1257,7 @@ GET {{BACK_URL}}/api/platform/security/users/agent-test-7307-inv176m-{{TIMESTAMP
 [REST-OP create_membership_m]
 POST {{BACK_URL}}/api/customer/organization-memberships
 Content-Type: application/json
-Body: {""userId"": ""{{USER_M_ID}}"", ""organizationId"": ""{{ORG_P}}"", ""organizationName"": ""AGENT-TEST-7307-INV176"", ""status"": ""Approved"", ""roles"": [{""roleId"": ""org-maintainer"", ""roleName"": ""Organization maintainer""}]}
+Body: {""userId"": ""{{USER_M_ID}}"", ""organizationId"": ""{{ORG_P}}"", ""organizationName"": ""AGENT-TEST-7307-INV176"", ""status"": ""Approved"", ""roles"": [{""roleId"": ""{{ROLE_ID_MAINTAINER}}"", ""roleName"": ""Organization maintainer""}]}
 [REST-EXEC create_membership_m]
 [REST-CAPTURE create_membership_m.body.id -> MEMBERSHIP_M_ID]
 [REST-OP create_member_e]
@@ -1336,7 +1342,7 @@ Body: {""query"": ""query($id: String!) { organization(id: $id) { contacts(first
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_L_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-inv176l-{{TIMESTAMP}}@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_L_ID}}]
-[REST DELETE /api/members?ids={{ORG_P}}]","VCST-7307; checklist A18; ProfileExperienceApi #170 README; Archetype:SILENT Technique:EP Behavior:b2b.member.invite Catches:invitation-view-blanks-active-members | Promoted: REG-2026-12-17-1128 (2026-12-17)","Automated"
+[REST DELETE /api/members?ids={{ORG_P}}]",VCST-7307; checklist A18; ProfileExperienceApi #170 README; Archetype:SILENT Technique:EP Behavior:b2b.member.invite Catches:invitation-view-blanks-active-members | Promoted: REG-2026-12-17-1128 (2026-12-17) | Synced: VCST-7307 (2026-12-18) (role id resolved by role name at runtime),"Automated"
 CUST-177,Requesting every contact field on an invitation row returns no GraphQL error: fields that cannot be filled come back empty,Customer > Org Management > Invitation View,Medium,BL-B2B-012,ECL-8.1,"Agent-run (the maintainer, invitees and caller are accounts created in the case, so no runner alias applies). Since ProfileExperienceApi #170 (pr-170-35e1) an organization's contacts list shows a member who is invited, rejected or removed only as an INVITATION VIEW: id, memberType, status, statusInOrganization, isLockedInOrganization, rolesInOrganization and emails are filled; every other field is empty or null. Fixture created in Steps over REST (AGENT-TEST- prefix, removed in Cleanup): throwaway organization ORG_P (POST /api/members, memberType Organization; the xAPI createOrganization mutation no longer exists); maintainer M (customer account, membership org-maintainer, Approved); existing customers I1, I2, I3 with a NON-EMPTY first name, last name, phone and address each (distinct values per customer, recorded as FIXTURE_VALUES), memberships in ORG_P with status Invited (I1), Rejected (I2: the invitee runs rejectOrganizationInvite) and Deleted (I3: M runs revokeOrganizationInvite). Tokens come from POST /connect/token (password grant, storeId B2B-store, organization_id ORG_P); the xAPI calls are sent to {{BACK_URL}}/graphql with that Bearer.",back_url={{BACK_URL}}; store_id=B2B-store; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}},"[AUTH role=ADMIN_DEFAULT]
 [REST-OP create_org]
 POST {{BACK_URL}}/api/members
