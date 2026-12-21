@@ -12,11 +12,11 @@
 // sprint's pull request carries it. --dry-run, a smoke, a debug run, or a run not on a sprint branch: the run folder only.
 // Prints one JSON report.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { MODEL_JSON, SPRINT_RE, sprintBranch, sprintOfBranch } from "./lib/branch-rules.mjs";
+import { MODEL_JSON, SPRINT_RE, changePaths, sprintBranch, sprintOfBranch } from "./lib/branch-rules.mjs";
 import { Stop, cli, emit, harness, harnessModelLib, loadInput, outputRoot, parseFlags, readJson, readState, updateState, writeJson } from "./lib/core.mjs";
 import { readDecisions } from "./lib/decisions.mjs";
 import { renderRunPage } from "./lib/report-page.mjs";
@@ -94,6 +94,17 @@ export function recordable(r) {
   return null;
 }
 
+/** The run's files into reports/<NN-NN>/. One run per folder: a file this run does not have (no log ⇒ no
+ * signatures.json, an aborted run ⇒ no summary.json) must not stay behind from an earlier run of the sprint. */
+export function copyRecorded(dir, folder) {
+  mkdirSync(folder, { recursive: true });
+  for (const n of RECORDED) {
+    const src = join(dir, n);
+    if (existsSync(src)) writeFileSync(join(folder, n), readFileSync(src));
+    else rmSync(join(folder, n), { force: true });
+  }
+}
+
 const git = (root) => (args) => {
   const x = spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   return { code: x.status ?? 1, stdout: x.stdout || "", stderr: x.stderr || "" };
@@ -148,12 +159,11 @@ async function main() {
     const branch = sprintBranch(r.sprint);
     const head = git(root)(["rev-parse", "--abbrev-ref", "HEAD"]).stdout.trim();
     if (head !== branch) throw new Stop(`the clone is on ${head || "?"}, not ${branch} — check it out, then run /loadtest-report ${runId} again`, 3);
-    const folder = join(loadTests, "reports", r.sprint);
-    mkdirSync(folder, { recursive: true });
-    for (const n of RECORDED) {
-      const src = join(dir, n);
-      if (existsSync(src)) writeFileSync(join(folder, n), readFileSync(src));
-    }
+    // The commit carries the report only: commitAndPush stages every zone, so a local edit to the script or the model
+    // would go out under the verdict's message, never smoked.
+    const dirty = git(root)(["status", "--porcelain", "--", ...changePaths()]).stdout.trim();
+    if (dirty) throw new Stop(`the clone has uncommitted changes outside reports/${r.sprint}/ (${dirty.split("\n").map((l) => l.slice(3)).join(", ")}) — commit them through /loadtest-script, or set them aside, then run /loadtest-report ${runId} again`, 3);
+    copyRecorded(dir, join(loadTests, "reports", r.sprint));
     const { commitAndPush, defaultFixDeps } = await import("./script-check/fix.mjs");
     const pushed = await commitAndPush(r.sprint, `loadtest ${r.sprint}: ${runId} ${r.verdict.verdict} (${r.line})`, defaultFixDeps(root), { allowEmpty: true });
     out.recorded = { folder: `K6_Platform/load-tests/reports/${r.sprint}/`, branch: pushed.branch, sha: pushed.sha };

@@ -2,16 +2,16 @@
 // the history, the page. Every input is built here (a summary.json in the harness's shape, LOADTEST_ERROR lines, run
 // folders in a temporary directory); no git, no network.
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { classifyBranchDiff } from "../lib/branch-rules.mjs";
 import { loadInput } from "../lib/core.mjs";
 import { signaturesFromLog } from "../lib/signatures.mjs";
 import { extractSummary } from "../lib/summary.mjs";
-import { judge } from "../lib/verdict.mjs";
+import { cleanCheck, judge } from "../lib/verdict.mjs";
 import { renderRunPage } from "../lib/report-page.mjs";
-import { historyOf, lineOf, recordable, requestChangedOps } from "../report.mjs";
+import { copyRecorded, historyOf, lineOf, recordable, requestChangedOps } from "../report.mjs";
 import { classifyError } from "../script-check/smoke.mjs";
 import { nextStep } from "../chain.mjs";
 
@@ -154,5 +154,26 @@ export async function cases() {
     [recordable({ sprint: "26-27", run: run() }), recordable({ sprint: "26-27", run: run({ profile: "smoke" }) }), recordable({ sprint: "26-27", run: run({ debug: true }) }), recordable({ sprint: null, run: run() })]));
   out.push(row("p20", "the chain asks for the report after the run", { step: "report", skill: "/loadtest-report" },
     (({ step, skill }) => ({ step, skill }))(nextStep({ script: { status: "done" }, run: { status: "done" } }))));
+  // ── the clean run: the infrastructure/network rate is a plateau rate ──
+  const rampDown = sig(Array.from({ length: 50 }, () => ({ op: "GetMenu", status: 0, transportError: "request canceled", phase: "ramp-down" })));
+  const onPlateau = sig(Array.from({ length: 50 }, () => ({ op: "GetMenu", status: 0, transportError: "request canceled" })));
+  const cleanOf = (signatures) => cleanCheck({ run: run(), summary: extractSummary(summaryJson(BASE_OPS)), signatures, stand: null }, PARAMS).clean;
+  out.push(row("p24", "network errors outside the plateau do not make a run unclean; the same number on the plateau does (both sides of the rate are the plateau's)", { rampDown: true, plateau: false },
+    { rampDown: cleanOf(rampDown), plateau: cleanOf(onPlateau) }));
+
+  // ── recording: one run per sprint folder, nothing left from an earlier one ──
+  const tmp2 = mkdtempSync(join(tmpdir(), "vc-lt-rec-"));
+  try {
+    const [a, b, folder] = ["a", "b", "rep"].map((n) => join(tmp2, n));
+    for (const d of [a, b]) mkdirSync(d);
+    for (const n of ["run.json", "summary.json", "signatures.json", "verdict.json", "report.html"]) writeFileSync(join(a, n), `A ${n}`);
+    for (const n of ["run.json", "verdict.json", "report.html"]) writeFileSync(join(b, n), `B ${n}`);
+    copyRecorded(a, folder);
+    copyRecorded(b, folder);
+    out.push(row("p25", "a second run of the sprint replaces the first whole: a file it does not have (no log, no summary) is removed, never left from the first", { run: "B run.json", signatures: false, summary: false },
+      { run: readFileSync(join(folder, "run.json"), "utf8"), signatures: existsSync(join(folder, "signatures.json")), summary: existsSync(join(folder, "summary.json")) }));
+  } finally {
+    rmSync(tmp2, { recursive: true, force: true });
+  }
   return out;
 }

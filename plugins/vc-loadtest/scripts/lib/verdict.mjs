@@ -23,7 +23,8 @@
 //     records) removed: still breached ⇒ FAIL, else INCONCLUSIVE.
 //   - "Share of environment-data errors" (standErrorLimit) = the largest, over operations, of the operation's
 //     environment-data errors / its samples — the 12 % of 26-18's order step is that number (18/157 → 11.5 %).
-//   - cleanErrorLimit is a RATE: (infrastructure + network errors) / requests ("about 12 per 420,000", §7.4a).
+//   - cleanErrorLimit is a RATE: (infrastructure + network errors) / requests ("about 12 per 420,000", §7.4a), both
+//     on the plateau (a ramp-down's interrupted requests are not the plateau's).
 //     Product errors (known or not) are not counted there; the per-operation threshold judges them.
 //   - The base: the line's first clean run (D-087; no pinning yet); plus the per-operation median of the line's
 //     last 3 clean runs' p95 (a median picks a value, it never averages a percentile). DEGRADED needs the run to be
@@ -94,7 +95,7 @@ export function cleanCheck({ run, summary, signatures, stand }, params, baseline
   if (by.script > 0) reasons.push(`${by.script} script error(s)`);
   if (!isNum(params?.cleanErrorLimit) || !isNum(params?.minOrdersPct)) reasons.push("verdict parameters not derived");
   else if (summary) {
-    const rest = (by.infrastructure || 0) + (by.network || 0);
+    const rest = totalClass(signatures, ["infrastructure", "network"]); // plateau records, as summary.requests is
     const rate = summary.requests ? rest / summary.requests : null;
     if (rate !== null && rate > params.cleanErrorLimit) reasons.push(`${rest} infrastructure/network errors (${(rate * 1e6).toFixed(1)} per million requests) above cleanErrorLimit`);
     const orders = summary.orders?.completed;

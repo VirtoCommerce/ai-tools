@@ -53,7 +53,9 @@ Green / amber / red always come with an icon and a word.
 - A judged, non-debug run of `loadtest/sprint-<NN-NN>` (not with `--dry-run`): `reports/<NN-NN>/` gets `run.json`,
   `summary.json`, `signatures.json`, `verdict.json` and `report.html` next to `script-update.html` — one commit, pushed
   with the same checks as the script update. The sprint's open PR then carries the report; the earlier sprints'
-  folders are the history the next run is compared with. The clone must be on the sprint branch.
+  folders are the history the next run is compared with. The clone must be on the sprint branch, with no uncommitted
+  change outside `reports/<NN-NN>/` (the commit carries the report only). A second run of the sprint replaces the
+  first's files whole.
 
 ## Tell the operator
 
