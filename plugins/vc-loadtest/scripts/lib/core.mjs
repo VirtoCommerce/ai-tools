@@ -78,7 +78,18 @@ export async function harnessModelLib(root = outputRoot()) {
  */
 export const versionInput = (lib, model) => (typeof lib.modelVersionInput === "function" ? lib.modelVersionInput(model) : model.groups);
 
-/** model.json, validated by the harness's own rules, plus its two version hashes. */
+/**
+ * What the history line's loadVersion hashes (D-088): the load itself — methodology, data, the account pool and each
+ * group's share — and not the steps or the requests, which a script update changes almost every sprint.
+ */
+export const loadInput = (model) => ({
+  methodology: model.methodology ?? null,
+  data: model.data ?? null,
+  accounts: model.accounts ?? null,
+  shares: Object.fromEntries(Object.entries(model.groups || {}).map(([g, v]) => [g, v?.share ?? null])),
+});
+
+/** model.json, validated by the harness's own rules, plus its version hashes. */
 export async function loadModel(root = outputRoot(), file = harness.model(root)) {
   const model = readJson(file);
   if (!model) throw new Stop(`${file} is missing — the load model lives in the harness`, 2);
@@ -90,6 +101,7 @@ export async function loadModel(root = outputRoot(), file = harness.model(root))
     model,
     lib,
     modelVersion: short(versionInput(lib, model)),
+    loadVersion: short(loadInput(model)),
     profileVersion: (name) => short(model.profiles[lib.resolveProfileName(model, name)]),
     resolveProfile: (name) => lib.resolveProfileName(model, name),
   };
@@ -97,17 +109,17 @@ export async function loadModel(root = outputRoot(), file = harness.model(root))
 
 /**
  * The two version hashes of ANY model object, by the harness's own canonical form — what classifyBranchDiff needs to
- * say whether a branch opens a new history line: model → { modelVersion, profiles: { name: profileVersion } }.
+ * say whether a branch opens a new history line: model → { modelVersion, loadVersion, profiles: { name: profileVersion } }.
  */
 export async function harnessVersions(root = outputRoot()) {
   const lib = await harnessModelLib(root);
   const short = (v) => createHash("sha256").update(lib.canonical(v), "utf8").digest("hex").slice(0, 8);
-  return (model) => ({ modelVersion: short(versionInput(lib, model)), profiles: Object.fromEntries(Object.entries(model.profiles || {}).map(([k, v]) => [k, short(v)])) });
+  return (model) => ({ modelVersion: short(versionInput(lib, model)), loadVersion: short(loadInput(model)), profiles: Object.fromEntries(Object.entries(model.profiles || {}).map(([k, v]) => [k, short(v)])) });
 }
 
 // ── chain state (.vc-loadtest/state.json: a repeated /loadtest continues from the first unfinished step) ──
 
-export const CHAIN_STEPS = Object.freeze(["script", "run"]); // stage 2 adds "report", stage 3 "data"
+export const CHAIN_STEPS = Object.freeze(["script", "run", "report"]); // the stand stage adds "data"
 
 export function readState(root = outputRoot()) {
   return readJson(harness.state(root), { schemaVersion: 1, chain: null, script: null, runs: {} });

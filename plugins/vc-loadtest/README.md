@@ -1,16 +1,17 @@
-# vc-loadtest — load testing for Virto Commerce (in development: setup, script update, run)
+# vc-loadtest — load testing for Virto Commerce (in development: setup, script update, run, report)
 
 **This file is the plugin's normative description.** Change it in the same commit as the behaviour it describes.
 
 > Can make mistakes: check what it writes before relying on it.
 
-It ships four commands: `/loadtest-init` (set up), `/loadtest-script` (bring the k6 script in step with the live
-storefront, in one pull request per sprint), `/loadtest-run` (the CI run) and `/loadtest` (both, once per sprint).
+It ships five commands: `/loadtest-init` (set up), `/loadtest-script` (bring the k6 script in step with the live
+storefront, in one pull request per sprint), `/loadtest-run` (the CI run), `/loadtest-report` (the verdict and its
+page) and `/loadtest` (all three, once per sprint).
 What a sprint branch may change in the harness is **[`knowledge/harness-rules.md`](knowledge/harness-rules.md)**, the
 one normative list (D-063, D-071). **D-051 superseded by D-063 (knowledge/harness-rules.md).** Since 0.5.0 the plugin
 works only with **harness v2** — the TypeScript script in layers (`journeys/` → `pages/` → `operations/` → `core/`,
-every load lever in `model.json` `methodology`); on the old script it stops with «harness is not v2». The report and the stand
-preparation come in the next stages, one at a time; until then the stand is prepared by hand.
+every load lever in `model.json` `methodology`); on the old script it stops with «harness is not v2». The stand
+preparation comes in the next stage; until then the stand is prepared by hand.
 
 ## Install
 
@@ -194,8 +195,23 @@ Every run carries `resetId: "unknown"` until the stand stage. Script: `scripts/r
 
 ## `/loadtest <NN-NN>` — once per sprint
 
-The script update, then the run, resumable from the first unfinished step (`scripts/chain.mjs`). The verdict and the
-report come with the next stage.
+The script update, then the run, then the report, resumable from the first unfinished step (`scripts/chain.mjs`).
+
+## `/loadtest-report [<runId>] [--dry-run]` — the verdict and its page
+
+Judges a downloaded run — PASS / DEGRADED / FAIL / INCONCLUSIVE, on the plateau, by `model.json` `thresholds.<profile>`
+and `verdict` (spec §7.4a) — and writes ONE page, `report.html` (D-090): the verdict, a headline sentence and state
+chips at the top; key numbers with their history, breached thresholds, operations against the base and the threshold,
+a heat table of every run, history charts (threshold, base, usual range) and the user actions that moved; folded at
+the bottom, errors by signature and class (`knowledge/error-classes.json`, the one class table — the smoke uses it
+too), all thresholds and the conditions. Built by a
+script, deterministic, no script or outside asset in the page. The base is the first clean run of the run's
+**history line** (environment, profile, profile version, load version — the hash of `methodology`, `data`,
+`accounts` and the groups' shares; steps and requests are not in it, D-088); operations whose request the sprint
+changed are marked. A judged, non-debug run of the sprint branch is recorded in `reports/<NN-NN>/` (run.json,
+summary.json, signatures.json, verdict.json, report.html) and pushed, so the sprint's PR carries it; the earlier
+folders are the history. No Jira comment, no pinning yet (D-087); no stand check yet — a caveat (D-089). Script:
+`scripts/report.mjs`; design: `docs/superpowers/plans/vc-loadtest/stage-report.md` (ai-tools).
 
 ## Offline reference cases
 
@@ -204,4 +220,4 @@ report come with the next stage.
 not v2»), preflight and debug, run.json, the artifact
 retry, the log lines, the script side from files, the comparison with a walk, the smoke judge and loop (another sha,
 `blocked-secret`, the dry-run gate, the journeys' outcomes), the dry-run of TypeScript with its step map, the page,
-the PR description. No bridge, no network.
+the PR description, and the report (the error classes, the verdict, the history line and history, the run page). No bridge, no network.

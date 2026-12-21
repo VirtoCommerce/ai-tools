@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scripts/chain.mjs — the /loadtest chain's state: script → run (stage 2 adds the report, stage 3 the stand).
+// scripts/chain.mjs — the /loadtest chain's state: script → run → report (the stand stage adds the stand).
 //
 //   node chain.mjs begin --sprint NN-NN [--profile <p>]   start the sprint's chain (the profile of its run: sprint by
 //                                                         default), or say which step of the open chain is next
@@ -15,7 +15,7 @@ import { CHAIN_STEPS, Stop, cli, emit, outputRoot, parseFlags, readState, update
 
 export const STATUSES = Object.freeze(["pending", "running", "done", "skipped", "blocked", "stopped", "failed"]);
 const FINISHED = new Set(["done", "skipped"]);
-const SKILL = { script: "/loadtest-script", run: "/loadtest-run" };
+const SKILL = { script: "/loadtest-script", run: "/loadtest-run", report: "/loadtest-report" };
 
 /** The first unfinished step of a chain and why it waits, if it does. Pure. */
 export function nextStep(chain) {
@@ -37,7 +37,7 @@ function begin(flags) {
     if (open.sprint !== flags.sprint) throw new Stop(`the chain of sprint ${open.sprint} is not finished — finish it, or chain.mjs end`, 3);
     return { status: "continuing", sprint: open.sprint, profile: open.profile, ...nextStep(open) };
   }
-  const chain = { id: `chain-${Date.now().toString(36)}`, sprint: flags.sprint, profile: flags.profile || "sprint", startedAt: new Date().toISOString(), script: { status: "pending" }, run: { status: "pending" } };
+  const chain = { id: `chain-${Date.now().toString(36)}`, sprint: flags.sprint, profile: flags.profile || "sprint", startedAt: new Date().toISOString(), script: { status: "pending" }, run: { status: "pending" }, report: { status: "pending" } };
   updateState((s) => { s.chain = chain; });
   return { status: "started", sprint: chain.sprint, profile: chain.profile, ...nextStep(chain) };
 }
