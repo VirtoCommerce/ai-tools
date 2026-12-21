@@ -13,6 +13,8 @@ import { anyRefused } from "../lib/sign-in.mjs";
 import { markBusyCheck, planFixes } from "../lib/stand-decision.mjs";
 import { judge } from "../lib/verdict.mjs";
 import * as V from "../tools/stand-verbs.mjs";
+import { compareVersions, latestReleases, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
+import { checkVersions, editManifestText } from "../stand-versions.mjs";
 import { nextStep } from "../chain.mjs";
 import { labelRun, standForRun } from "../run.mjs";
 
@@ -265,6 +267,39 @@ export async function cases() {
     const chain = { script: { status: "done" }, data: { status: "done", at: "2026-12-21T13:00:00.000Z" }, run: { status: "failed", at: "2026-12-21T14:00:00.000Z" } };
     out.push(row("s22", "run failed after data done: the next step is data again; once data is done after the failure, the run", { first: "data", after: "run" },
       { first: nextStep(chain).step, after: nextStep({ ...chain, data: { status: "done", at: "2026-12-21T15:00:00.000Z" } }).step }));
+  }
+  { // v1-v6 the stand against the newest releases (D-097)
+    const registry = [
+      { Id: "VirtoCommerce.Catalog", Versions: [{ Version: "3.1048.0" }, { Version: "3.1059.0" }, { Version: "3.1060.0", VersionTag: "alpha.1" }] },
+      { Id: "VirtoCommerce.XCart", Versions: [{ Version: "3.1054.0" }] },
+      { Id: "VirtoCommerce.Orders", Versions: [{ Version: "3.1027.0" }] },
+    ];
+    const latest = latestReleases(registry);
+    out.push(row("v1", "versions: a pre-release is older than its release; the newest release ignores pre-releases", { pre: -1, num: true, catalog: "3.1059.0" },
+      { pre: Math.sign(compareVersions("3.1059.0-alpha.3", "3.1059.0")), num: compareVersions("3.1100.0", "3.999.0") > 0, catalog: latest.get("VirtoCommerce.Catalog") }));
+    const stand = { version: "3.1076.0", modules: [{ id: "VirtoCommerce.Catalog", version: "3.1048.0" }, { id: "VirtoCommerce.XCart", version: "3.1055.0-alpha.9" }, { id: "VirtoCommerce.Orders", version: "3.1027.0" }, { id: "Custom.Module", version: "1.0.0" }] };
+    const cmp = standAgainstReleases(stand, latest, "3.1118.0");
+    out.push(row("v2", "the stand: a module behind its newest release is listed, an alpha newer than it is not, an unknown module is named, never judged; the platform too", { behind: ["VirtoCommerce.Catalog"], unknown: ["Custom.Module"], platform: true },
+      { behind: cmp.behind.map((b) => b.id), unknown: cmp.unknown, platform: cmp.platform.behind }));
+    const manifest = { PlatformVersion: "3.1076.0", PlatformImageTag: "3.1076.0", Sources: [{ Name: "AzureBlob", Modules: [] }, { Name: "GithubReleases", Modules: [{ Id: "VirtoCommerce.Catalog", Version: "3.1048.0" }, { Id: "VirtoCommerce.XCart", Version: "3.1060.0" }, { Id: "Custom.Module", Version: "1.0.0" }] }] };
+    const up = updatedManifest(manifest, latest, "3.1118.0");
+    out.push(row("v3", "the manifest: raised to the newest releases, never lowered, nothing added or removed; the platform and its image tag move together", { changes: ["platform", "VirtoCommerce.Catalog"], xcart: "3.1060.0", count: 3, tag: "3.1118.0" },
+      { changes: up.changes.map((c) => c.id), xcart: up.manifest.Sources[1].Modules[1].Version, count: up.manifest.Sources[1].Modules.length, tag: up.manifest.PlatformImageTag }));
+    const text = JSON.stringify(manifest, null, 2);
+    const edited = editManifestText(text, up.changes);
+    const changed = text.split("\n").filter((l, i) => l !== edited.split("\n")[i]).length;
+    out.push(row("v4", "the manifest's text: only the changed version lines differ, and the result parses to the updated manifest", { lines: 3, same: true },
+      { lines: changed, same: JSON.stringify(JSON.parse(edited)) === JSON.stringify(up.manifest) }));
+    const twice = `${text.slice(0, -1)}, "Again": { "Id": "VirtoCommerce.Catalog", "Version": "3.1048.0" }}`;
+    out.push(row("v5", "a change that cannot be placed exactly once is not made (nothing is written)", null, editManifestText(twice, up.changes.filter((c) => c.id !== "platform"))));
+    const model = { stand: { versions: { registry: "https://registry.example/modules_v3.json", platformReleases: "VirtoCommerce/vc-platform" } } };
+    const get = async (url) => (url.includes("registry") ? registry : { tag_name: "3.1118.0" });
+    const ok = await checkVersions({ platform: stand }, model, { get });
+    const noConfig = await checkVersions({ platform: stand }, {}, { get });
+    const noConfigUnattended = await checkVersions({ platform: stand }, {}, { get, unattended: true });
+    const down = await checkVersions({ platform: stand }, model, { get: async () => { throw new Error("HTTP 503"); }, unattended: true });
+    out.push(row("v6", "the check: a stand behind is NO-GO STAND_OUTDATED; sources unset or silent — a note attended, NO-GO VERSIONS_UNKNOWN unattended", { outdated: "STAND_OUTDATED", noConfig: null, note: true, unattended: "VERSIONS_UNKNOWN", down: "VERSIONS_UNKNOWN" },
+      { outdated: ok.reason?.code, noConfig: noConfig.reason, note: !!noConfig.note, unattended: noConfigUnattended.reason?.code, down: down.reason?.code }));
   }
   return out;
 }

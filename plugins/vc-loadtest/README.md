@@ -207,7 +207,7 @@ order: `cleanup` deletes the pool's orders after the zero point **only after the
 count and order set** (D-091; unattended ⇒ NO-GO, nothing deleted) and waits for their stock; `clear-carts` empties
 the pool's carts; `restock` sets every product below the target to it at the main warehouse; `reindex` only when the
 search lags and no stock reason explains it (D-094); then the repeat check. Every stand-changing verb refuses unless
-`stand-step.mjs record` found the stand free after the latest check. The check goes into the next run's folder;
+`stand-step.mjs record` found the stand free after the latest check. `record` also checks the stand is on the newest releases (D-097: the module registry `modules_v3.json` and the platform's newest release, `model.json` `stand.versions`) — behind ⇒ NO-GO `STAND_OUTDATED`; `scripts/stand-versions.mjs plan` / `pr --confirm` prepares and, after the operator's yes, opens the PR into the stand's deploy manifest (`stand.deploy`); the plugin never deploys. The check goes into the next run's folder;
 the report judges it. Scripts: `scripts/tools/stand-verbs.mjs` (verbs), `scripts/lib/stand-decision.mjs` (rules),
 `scripts/lib/platform-api.mjs` (the platform REST client), `scripts/stand-step.mjs` (the busy check).
 

@@ -41,6 +41,16 @@ cli(async () => {
     ran = false;
     error = e.message;
   }
+  // Is the stand on the newest releases (D-097)? Behind ⇒ NO-GO STAND_OUTDATED; the sources not answering ⇒ a note
+  // (attended) or NO-GO (unattended). The PR that moves it: stand-versions.mjs plan / pr.
+  const { checkVersions } = await import("./stand-versions.mjs");
+  const v = await checkVersions(stand, readJson(harness.model(root)), { unattended: !!f.unattended });
+  stand.versions = v.versions;
+  if (v.note) notes.push(v.note);
+  if (v.reason && !stand.reasons.some((r) => r.code === v.reason.code)) {
+    stand.reasons.push(v.reason);
+    stand.decision = "NO-GO";
+  }
   // Never earlier than the stand check it vouches for (clocks of two processes on one machine).
   const at = [new Date().toISOString(), String(stand.checkedAt || "")].sort().pop();
   markBusyCheck(stand, { at, ran, busy, error, unattended: !!f.unattended });
