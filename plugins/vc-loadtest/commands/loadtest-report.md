@@ -36,8 +36,9 @@ FAIL; it is never official and never recorded.
 **The base** (D-087, D-088): the first clean run of the run's **history line** — the same environment, profile,
 profile version and load (`methodology`, `data`, `accounts`, the groups' shares). A script update that changes steps
 or requests does not start a new line: the operations whose request the sprint changed are marked «request changed»
-on the page. A new line says «nothing to compare with, this is a new baseline». Until the stand stage ships, «no
-stand check» is a caveat, not a reason (D-089).
+on the page. A new line says «nothing to compare with, this is a new baseline». A judged run without a `/loadtest-data`
+check before it (the stand prepared by hand) is INCONCLUSIVE `STAND_NOT_CHECKED` and never a base (D-096); one whose
+check gave NO-GO is INCONCLUSIVE `STAND_NOT_GO`. A smoke without one carries a caveat.
 
 ## The page (D-090)
 

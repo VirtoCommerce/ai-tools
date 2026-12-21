@@ -1,5 +1,5 @@
 ---
-description: "One command per sprint — bring the k6 script in step with the live storefront on the sprint branch loadtest/sprint-<NN-NN> (/loadtest-script), then launch the run (/loadtest-run), then judge it and write its report page (/loadtest-report), resumable from the first unfinished step. Usual call: /loadtest 26-25."
+description: "One command per sprint — bring the k6 script in step with the live storefront on the sprint branch loadtest/sprint-<NN-NN> (/loadtest-script), then prepare the stand (/loadtest-data), launch the run (/loadtest-run), then judge it and write its report page (/loadtest-report), resumable from the first unfinished step. Usual call: /loadtest 26-25."
 argument-hint: "<sprint NN-NN> [sprint|smoke] [--resume]"
 disable-model-invocation: true
 ---
@@ -31,12 +31,15 @@ Before each step print one line: `Launching /loadtest-<step>`. Run each step exa
    interactive report page and the sprint's ONE pull request. `passed` ⇒ `set script done` and go on at
    once. `blocked-product` or `blocked-smoke` ⇒ `set script blocked --note "<outcome>"`, show the page and the PR, and
    stop: no run is made. `blocked-secret` ⇒ give the operator its command, wait, then continue the script step.
-2. **run** — `/loadtest-run <profile>` on the sprint branch at the sha the smoke passed (the official run: the only
-   one that does not go to the debug index). The stand is prepared by
-   hand until the stand stage ships: ask the operator once whether it is ready. A run already going in CI is waited
-   for again by id, never relaunched. Registered ⇒ `set run done` and go on. Aborted ⇒
-   `set run failed --note "aborted"` and stop: a retry needs the stand prepared again.
-3. **report** — `/loadtest-report <runId>`: the verdict and the page, recorded in `reports/<NN-NN>/` on the sprint
+2. **data** — `/loadtest-data`: check the stand, delete the pool's orders since the zero point after the operator's
+   yes to the exact question (D-091), clear the pool's carts, restock, reindex only if the search lags, check again.
+   GO ⇒ `set data done` and go on. NO-GO ⇒ `set data stopped --note "<the first reason>"` and stop: no run on a stand
+   that is not ready. The operator declined the deletion ⇒ the same stop.
+3. **run** — `/loadtest-run <profile>` on the sprint branch at the sha the smoke passed (the official run: the only
+   one that does not go to the debug index), right after the stand's GO. A run already going in CI is waited for again
+   by id, never relaunched. Registered ⇒ `set run done` and go on. Aborted ⇒ `set run failed --note "aborted"` and
+   stop: a retry needs the stand prepared again — the next `/loadtest` sends it to `/loadtest-data` first.
+4. **report** — `/loadtest-report <runId>`: the verdict and the page, recorded in `reports/<NN-NN>/` on the sprint
    branch, so the sprint's PR carries it. The script marks the step done itself; then `chain.mjs end`. A stop ⇒
    `set report stopped --note "<its line>"`.
 

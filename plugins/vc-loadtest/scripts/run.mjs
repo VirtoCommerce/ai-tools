@@ -14,8 +14,9 @@
 // Where a run starts (D-043): the harness's default branch, or the sprint branch the script update made
 // (state.script.branch). An official run (any profile but smoke) starts only from the sprint branch, at the sha where
 // the update's smoke passed (state.script.passedSha): it measures exactly the script that was checked. A smoke starts
-// from the sprint branch when there is one, else from the default branch (`--on` chooses). The stand is prepared by
-// hand until stage 3, so every run carries resetId "unknown".
+// from the sprint branch when there is one, else from the default branch (`--on` chooses). The stand check that
+// /loadtest-data took before the run (.vc-loadtest/stand.json) goes into the run folder and names the run's resetId;
+// a run on a stand prepared by hand carries resetId "unknown".
 //
 // Debug (knowledge/harness-rules.md §Debug mode): every run but the official one is dispatched with --debug and lands
 // in the `debug__` index, without statistics; `--debug` makes any profile's run a debug run, which then needs no
@@ -111,13 +112,31 @@ export function isDebugRun(run, entry) {
   return run?.profile === "smoke";
 }
 
+/**
+ * The stand check that prepared this run (/loadtest-data, .vc-loadtest/stand.json): taken before the run started
+ * (its dispatch when the run never wrote a start), with no other run dispatched in between — a run in between (the
+ * script step's smoke, an earlier sprint's run) used the stand after the check, so the check no longer describes it.
+ * null otherwise: the stand counts as prepared by hand and the report says so. `runs` = state.json runs. Pure.
+ */
+export function standForRun(stand, run, { runId = run?.runId, entry = null, runs = {} } = {}) {
+  if (!stand || stand.kind !== "vc-loadtest-stand" || !stand.checkedAt || !stand.decision) return null;
+  const checked = Date.parse(stand.checkedAt);
+  const start = Date.parse(run?.startedAt || entry?.dispatchedAt || "");
+  if (Number.isNaN(checked) || Number.isNaN(start) || checked > start) return null;
+  const mine = Date.parse(entry?.dispatchedAt || run?.startedAt);
+  const between = Object.values(runs || {}).some((r) => r && r.runId !== runId && r.status !== "discarded" && Date.parse(r.dispatchedAt) > checked && Date.parse(r.dispatchedAt) < mine);
+  return between ? null : stand;
+}
+
 /** The run.json the plugin keeps: the harness's, plus what the plugin knows. Pure. */
-export function labelRun(run, entry) {
+export function labelRun(run, entry, stand = null) {
   const debug = isDebugRun(run, entry);
   return {
     ...run,
     debug,
-    resetId: run.resetId && run.resetId !== "unknown" ? run.resetId : "unknown", // the stand is prepared by hand until stage 3
+    // How the stand was brought to its state (/loadtest-data's reset id); "unknown" when it was prepared by hand.
+    resetId: stand?.resetId || (run.resetId && run.resetId !== "unknown" ? run.resetId : "unknown"),
+    ...(stand ? { stand: { decision: stand.decision, checkedAt: stand.checkedAt } } : {}),
     sprint: entry?.sprint ?? null,
     // A debug run, a smoke, or a run with a threshold factor is never official and never a baseline.
     official: !debug && run.profile !== "smoke" && (run.k6?.thresholdFactor ?? 1) === 1,
@@ -284,7 +303,10 @@ export async function registerRun(runId, entry, root = outputRoot(), { sleep } =
     // The job died before it could write run.json (a runner failure): an aborted run with what is known.
     run = { schemaVersion: RUN_SCHEMA, kind: "vc-loadtest-run", runId, status: "aborted", profile: entry.profile, github: { runId: String(entry.githubRunId), sha: entry.sha }, k6: {}, note: dl.ok ? "artifact without run.json" : `no artifact (${dl.error || "download failed"})` };
   }
-  const labelled = labelRun(run, entry);
+  // The stand check before the run goes into the run folder: the report judges it (a NO-GO ⇒ INCONCLUSIVE).
+  const stand = standForRun(readJson(join(harness.stateDir(root), "stand.json")), run, { runId, entry, runs: readState(root).runs });
+  if (stand) writeJson(join(dir, "stand.json"), stand);
+  const labelled = labelRun(run, entry, stand);
   writeJson(join(dir, "run.json"), labelled);
   const check = checkRunJson(labelled, entry);
   const status = labelled.status === "aborted" ? "aborted" : "registered";

@@ -25,7 +25,7 @@ import { extractSummary } from "./lib/summary.mjs";
 import { isJudgedProfile, judge } from "./lib/verdict.mjs";
 
 const TREND_RUNS = 8;
-export const RECORDED = Object.freeze(["run.json", "summary.json", "signatures.json", "verdict.json", "report.html"]);
+export const RECORDED = Object.freeze(["run.json", "summary.json", "stand.json", "signatures.json", "verdict.json", "report.html"]);
 
 /** The history line of a run (D-088): environment, profile, profile version and the load's own version. Pure. */
 export const lineOf = ({ environment, profile, profileVersion, loadVersion }) => [environment || "unknown", profile || "unknown", `pv-${profileVersion || "unknown"}`, `lv-${loadVersion || "unknown"}`].join("__");
@@ -51,7 +51,7 @@ export function historyOf(loadTests, { line, sprint, runId }) {
     const verdict = f("verdict.json");
     const run = f("run.json");
     if (!verdict || !run || verdict.line !== line || run.runId === runId) continue;
-    out.push({ sprint: name, run, summary: judgedSummary(f("summary.json"), { plateauMs: verdict.plateauMs ?? null }).summary, signatures: f("signatures.json"), stand: null, verdict });
+    out.push({ sprint: name, run, summary: judgedSummary(f("summary.json"), { plateauMs: verdict.plateauMs ?? null }).summary, signatures: f("signatures.json"), stand: f("stand.json"), verdict });
   }
   return out.sort((a, b) => String(a.run.startedAt || "").localeCompare(String(b.run.startedAt || "")));
 }

@@ -43,8 +43,10 @@ const run = (o = {}) => ({ schemaVersion: 1, kind: "vc-loadtest-run", runId: "r-
 const sig = (lines) => signaturesFromLog(lines.map((l) => `2026-12-20T00:00:00Z ##[error]     LOADTEST_ERROR ${JSON.stringify({ kind: "graphql", group: "Group1", phase: "plateau", payload: "", body: "", ...l })}`).join("\n"));
 const NO_ERRORS = sig([]);
 const BASE_OPS = { GetProduct: [400, 500], AddItem: [300, 100], GetMenu: [100, 500] };
-const baseEntry = { run: run({ runId: "r-base", startedAt: "2026-12-10T00:00:00Z" }), summary: extractSummary(summaryJson(BASE_OPS)), signatures: NO_ERRORS, stand: null };
-const judgeNow = (ops, o = {}) => judge({ run: run(o.run), summary: extractSummary(summaryJson(ops, o.summary)), signatures: o.signatures ?? NO_ERRORS, stand: o.stand ?? null, thresholds: o.thresholds ?? THRESHOLDS, params: PARAMS, history: o.history ?? [baseEntry], requestChanged: o.requestChanged ?? [] });
+/** A /loadtest-data check that gave GO before the run (D-096: a judged run without one is INCONCLUSIVE). */
+const STAND_GO = { kind: "vc-loadtest-stand", checkedAt: "2026-12-09T00:00:00Z", decision: "GO" };
+const baseEntry = { run: run({ runId: "r-base", startedAt: "2026-12-10T00:00:00Z" }), summary: extractSummary(summaryJson(BASE_OPS)), signatures: NO_ERRORS, stand: STAND_GO };
+const judgeNow = (ops, o = {}) => judge({ run: run(o.run), summary: extractSummary(summaryJson(ops, o.summary)), signatures: o.signatures ?? NO_ERRORS, stand: o.stand === undefined ? STAND_GO : o.stand, thresholds: o.thresholds ?? THRESHOLDS, params: PARAMS, history: o.history ?? [baseEntry], requestChanged: o.requestChanged ?? [] });
 
 export async function cases() {
   const out = [];
@@ -68,9 +70,11 @@ export async function cases() {
 
   // ── the verdict ──
   const fresh = judgeNow(BASE_OPS, { history: [] });
-  out.push(row("p4", "the first clean run of a line: PASS, a new baseline, clean (no stand check is a caveat, not a reason — D-089)",
-    { verdict: "PASS", code: "NEW_BASELINE", clean: true, standCaveat: true },
-    { verdict: fresh.verdict, code: fresh.reasons[0]?.code, clean: fresh.clean, standCaveat: fresh.caveats.some((c) => c.startsWith("no stand check")) }));
+  out.push(row("p4", "the first clean run of a line, after a stand check that gave GO: PASS, a new baseline, clean",
+    { verdict: "PASS", code: "NEW_BASELINE", clean: true }, { verdict: fresh.verdict, code: fresh.reasons[0]?.code, clean: fresh.clean }));
+  const byHand = judgeNow(BASE_OPS, { history: [], stand: null });
+  out.push(row("p4b", "a judged run without a stand check (the stand prepared by hand): INCONCLUSIVE, not clean, never a base (D-096)",
+    { verdict: "INCONCLUSIVE", code: "STAND_NOT_CHECKED", clean: false }, { verdict: byHand.verdict, code: byHand.reasons[0]?.code, clean: byHand.clean }));
   const slower = judgeNow({ ...BASE_OPS, GetProduct: [700, 500] });
   out.push(row("p5", "an operation slower than the base by more than both minimum effects ⇒ DEGRADED, against the base", { verdict: "DEGRADED", baseline: "r-base", op: "GetProduct" },
     { verdict: slower.verdict, baseline: slower.comparedWith.baseline, op: slower.operations.find((o) => o.degraded)?.op }));
@@ -82,7 +86,7 @@ export async function cases() {
   const envOnly = judgeNow({ ...BASE_OPS, AddItem: [300, 100, 5] }, { signatures: sig(Array.from({ length: 5 }, () => ({ op: "AddItem", status: 200, codes: ["PRODUCT_FFC_QTY"] }))) });
   out.push(row("p8", "an error rate breached only by stand stock errors ⇒ INCONCLUSIVE, not FAIL", { verdict: "INCONCLUSIVE", codes: ["ENV_DATA_SHARE", "BREACH_ONLY_ENV"].sort() },
     { verdict: envOnly.verdict, codes: [...new Set(envOnly.reasons.map((r) => r.code))].filter((c) => c !== "DEGRADED").sort() }));
-  const nogo = judgeNow(BASE_OPS, { stand: { decision: "NO-GO" } });
+  const nogo = judgeNow(BASE_OPS, { stand: { decision: "NO-GO", checkedAt: "2026-12-21T09:00:00Z" } });
   out.push(row("p9", "a stand check that gave NO-GO ⇒ INCONCLUSIVE", "INCONCLUSIVE", nogo.verdict));
   const smoke = judge({ run: run({ profile: "smoke", debug: true }), summary: extractSummary(summaryJson(BASE_OPS, { profile: "smoke" })), signatures: sig([{ op: "GetSlugInfo", status: 500 }]), stand: null, thresholds: undefined, params: PARAMS, history: [] });
   out.push(row("p10", "a smoke: not judged on performance, no «new baseline», an unknown product error ⇒ FAIL, never official", { verdict: "FAIL", newBaseline: false, official: false, clean: false },
@@ -153,11 +157,11 @@ export async function cases() {
   out.push(row("p19", "only a judged, non-debug run of a sprint branch is recorded in reports/<NN-NN>/", [null, "profile smoke is not judged", "a debug run", "the run is not a sprint branch's"],
     [recordable({ sprint: "26-27", run: run() }), recordable({ sprint: "26-27", run: run({ profile: "smoke" }) }), recordable({ sprint: "26-27", run: run({ debug: true }) }), recordable({ sprint: null, run: run() })]));
   out.push(row("p20", "the chain asks for the report after the run", { step: "report", skill: "/loadtest-report" },
-    (({ step, skill }) => ({ step, skill }))(nextStep({ script: { status: "done" }, run: { status: "done" } }))));
+    (({ step, skill }) => ({ step, skill }))(nextStep({ script: { status: "done" }, data: { status: "done" }, run: { status: "done" } }))));
   // ── the clean run: the infrastructure/network rate is a plateau rate ──
   const rampDown = sig(Array.from({ length: 50 }, () => ({ op: "GetMenu", status: 0, transportError: "request canceled", phase: "ramp-down" })));
   const onPlateau = sig(Array.from({ length: 50 }, () => ({ op: "GetMenu", status: 0, transportError: "request canceled" })));
-  const cleanOf = (signatures) => cleanCheck({ run: run(), summary: extractSummary(summaryJson(BASE_OPS)), signatures, stand: null }, PARAMS).clean;
+  const cleanOf = (signatures) => cleanCheck({ run: run(), summary: extractSummary(summaryJson(BASE_OPS)), signatures, stand: STAND_GO }, PARAMS).clean;
   out.push(row("p24", "network errors outside the plateau do not make a run unclean; the same number on the plateau does (both sides of the rate are the plateau's)", { rampDown: true, plateau: false },
     { rampDown: cleanOf(rampDown), plateau: cleanOf(onPlateau) }));
 

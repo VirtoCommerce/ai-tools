@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scripts/chain.mjs — the /loadtest chain's state: script → run → report (the stand stage adds the stand).
+// scripts/chain.mjs — the /loadtest chain's state: script → data (the stand) → run → report.
 //
 //   node chain.mjs begin --sprint NN-NN [--profile <p>]   start the sprint's chain (the profile of its run: sprint by
 //                                                         default), or say which step of the open chain is next
@@ -15,13 +15,16 @@ import { CHAIN_STEPS, Stop, cli, emit, outputRoot, parseFlags, readState, update
 
 export const STATUSES = Object.freeze(["pending", "running", "done", "skipped", "blocked", "stopped", "failed"]);
 const FINISHED = new Set(["done", "skipped"]);
-const SKILL = { script: "/loadtest-script", run: "/loadtest-run", report: "/loadtest-report" };
+const SKILL = { script: "/loadtest-script", data: "/loadtest-data", run: "/loadtest-run", report: "/loadtest-report" };
 
 /** The first unfinished step of a chain and why it waits, if it does. Pure. */
 export function nextStep(chain) {
   if (!chain) return { step: null, reason: "no chain — /loadtest <NN-NN> starts one" };
+  // An aborted run used the stand after it was prepared: the retry needs /loadtest-data again first (its own `at`
+  // later than the failed run's says it was done).
+  const rerunData = chain.run?.status === "failed" && chain.data?.status === "done" && !(String(chain.data?.at || "") > String(chain.run?.at || ""));
   for (const step of CHAIN_STEPS) {
-    const s = chain[step] || { status: "pending" };
+    const s = step === "data" && rerunData ? { status: "pending", note: "the aborted run used the stand — prepare it again before the retry" } : chain[step] || { status: "pending" };
     if (FINISHED.has(s.status)) continue;
     if (step === "script" && s.status === "blocked") return { step: null, blocked: true, reason: s.note || "the script step is blocked: no run is made — the before/after page says why" };
     return { step, skill: SKILL[step], status: s.status, reason: s.note || null };
@@ -37,7 +40,7 @@ function begin(flags) {
     if (open.sprint !== flags.sprint) throw new Stop(`the chain of sprint ${open.sprint} is not finished — finish it, or chain.mjs end`, 3);
     return { status: "continuing", sprint: open.sprint, profile: open.profile, ...nextStep(open) };
   }
-  const chain = { id: `chain-${Date.now().toString(36)}`, sprint: flags.sprint, profile: flags.profile || "sprint", startedAt: new Date().toISOString(), script: { status: "pending" }, run: { status: "pending" }, report: { status: "pending" } };
+  const chain = { id: `chain-${Date.now().toString(36)}`, sprint: flags.sprint, profile: flags.profile || "sprint", startedAt: new Date().toISOString(), script: { status: "pending" }, data: { status: "pending" }, run: { status: "pending" }, report: { status: "pending" } };
   updateState((s) => { s.chain = chain; });
   return { status: "started", sprint: chain.sprint, profile: chain.profile, ...nextStep(chain) };
 }
