@@ -384,15 +384,19 @@ const draw = () => {
   const crosses = (x, y1, y2, skip) => blocks.some(el => { if (skip.includes(el)) return false; const r = box(el, c); return r.l - 6 < x && x < r.r + 6 && r.t < y2 && r.b > y1; });
   let p = '', lane = 0;
   // A repeat's sides: faint dashed lines from its start symbol down to its end one, wide enough to hold every block
-  // between the two (a branch column included); where they reach past the symbols, a dashed edge joins them. Lines
+  // it repeats (its own branch columns included); where they reach past the symbols, a dashed edge joins them. Lines
   // may cross them.
   const dash = d => '<path d="' + d + '" fill="none" stroke="var(--f-line)" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="6 6"/>';
   for (const s of flow.querySelectorAll('.f-lim-s')) {
     const e = flow.querySelector('.f-lim-e[data-pair="' + s.dataset.pair + '"]');
     if (!e) continue;
     const a = box(s, c), b = box(e, c);
+    // Only what this repeat holds: the two symbols are siblings in one sequence, and the repeat is what lies between
+    // them, not a block of another branch's column that happens to sit at the same height.
     let r = a.r;
-    for (const el of flow.querySelectorAll('.f-node,.f-dia,.f-pill,.f-lim')) { const q = box(el, c); if (q.t >= a.b - 1 && q.b <= b.t + 1) r = Math.max(r, q.r + 14); }
+    const held = [];
+    for (let el = s.nextElementSibling; el && el !== e; el = el.nextElementSibling) held.push(el, ...el.querySelectorAll('.f-node,.f-dia,.f-pill,.f-lim'));
+    for (const el of held) if (el.matches('.f-node,.f-dia,.f-pill,.f-lim')) r = Math.max(r, box(el, c).r + 14);
     p += dash('M' + (a.l + 1) + ' ' + a.b + 'V' + b.t);
     p += r > a.r + 1 ? dash('M' + (a.r - 1) + ' ' + a.b + 'H' + r + 'V' + b.t + 'H' + (b.r - 1)) : dash('M' + (a.r - 1) + ' ' + a.b + 'V' + b.t);
   }
