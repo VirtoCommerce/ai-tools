@@ -62,12 +62,13 @@ export async function newestReleases(registries, { get = fetchJson, virto = virt
 }
 
 /**
- * The comparison `stand-step.mjs record` folds into stand.json: { versions, reason, note } — `reason` STAND_OUTDATED
+ * The comparison `stand-step.mjs record` folds into stand.json (foldVersions): { versions, reason, notes[] } — `reason` STAND_OUTDATED
  * when the stand is behind, VERSIONS_UNKNOWN when nothing could be read in an unattended run (attended: a note —
- * nobody can say the stand is on the newest build, but a person is there to read it).
+ * nobody can say the stand is on the newest build, but a person is there to read it). A link that is set but cannot be
+ * read (a private repository, Azure Repos) is a note too: the default registry was used instead.
  */
 export async function checkVersions(stand, profile, { get = fetchJson, getText = fetchText, virto = virtoReleases(), unattended = false } = {}) {
-  const unknown = (why) => ({ versions: { checked: false, why }, reason: unattended ? { code: "VERSIONS_UNKNOWN", message: `could not check the stand's versions (${why}) — unattended run: NO-GO`, fixable: false } : null, note: `the stand's versions were not checked: ${why}` });
+  const unknown = (why) => ({ versions: { checked: false, why }, reason: unattended ? { code: "VERSIONS_UNKNOWN", message: `could not check the stand's versions (${why}) — unattended run: NO-GO`, fixable: false } : null, notes: [`the stand's versions were not checked: ${why}`] });
   if (!stand?.platform?.version) return unknown("the stand check read no versions (systeminfo)");
   let registries;
   let manifestFrom = null;
@@ -79,6 +80,7 @@ export async function checkVersions(stand, profile, { get = fetchJson, getText =
     registries = [];
     manifestFrom = `unreadable: ${e.message}`;
   }
+  const notes = manifestFrom?.startsWith("unreadable: ") ? [`the stand's vc-package.json could not be read (${manifestFrom.slice(12)}) — its module registries were not used; checked against the default registry (${virto.moduleRegistry})`] : [];
   if (!registries.length) registries = [virto.moduleRegistry];
   let nr;
   try {
@@ -87,7 +89,7 @@ export async function checkVersions(stand, profile, { get = fetchJson, getText =
     return unknown(e.message);
   }
   const cmp = standAgainstReleases(stand.platform, nr.latest, nr.platformLatest);
-  return { versions: { checked: true, registries, manifest: manifestFrom, platform: cmp.platform, behind: cmp.behind, unknown: cmp.unknown }, reason: outdatedReason(cmp), note: null };
+  return { versions: { checked: true, registries, manifest: manifestFrom, platform: cmp.platform, behind: cmp.behind, unknown: cmp.unknown }, reason: outdatedReason(cmp), notes };
 }
 
 // ── the updated manifest ──

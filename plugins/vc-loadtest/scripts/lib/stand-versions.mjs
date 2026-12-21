@@ -130,3 +130,22 @@ export function manifestRegistries(manifest) {
   for (const s of manifest?.Sources || []) for (const u of s.ModuleSources || []) if (/^https:\/\//.test(String(u)) && !out.includes(u)) out.push(u);
   return out;
 }
+
+const VERSION_CODES = new Set(["STAND_OUTDATED", "VERSIONS_UNKNOWN"]);
+
+/**
+ * Fold a version check ({ versions, reason }) into stand.json. `record` may run again on the same check (the busy
+ * check's recovery), so the previous record's version reason is replaced, never kept: a stand that was NO-GO only for
+ * its versions is GO again once they check out. Returns the stand.
+ */
+export function foldVersions(stand, { versions, reason }) {
+  const had = (stand.reasons || []).some((r) => VERSION_CODES.has(r.code));
+  stand.reasons = (stand.reasons || []).filter((r) => !VERSION_CODES.has(r.code));
+  if (had && !stand.reasons.length) stand.decision = "GO";
+  stand.versions = versions;
+  if (reason) {
+    stand.reasons.push(reason);
+    stand.decision = "NO-GO";
+  }
+  return stand;
+}

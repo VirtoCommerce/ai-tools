@@ -569,9 +569,12 @@ async function main() {
   const adminLogin = validLogin(f["admin-login"]);
   if (!adminLogin) throw new Stop("the admin login must be a user name or an e-mail, without spaces or quotes");
   // Optional (D-098): the link to the stand's vc-package.json, for the stand check's versions and the updated manifest.
-  const manifestArg = f["deploy-manifest"] === undefined || f["deploy-manifest"] === "none" ? null : String(f["deploy-manifest"]);
+  // Not given ⇒ the stored link is kept; «none» ⇒ cleared ("" — profile-set's --merge is a deep merge, so a left-out key
+  // would keep the old link).
+  const manifestGiven = f["deploy-manifest"] !== undefined;
+  const manifestArg = !manifestGiven || f["deploy-manifest"] === "none" ? null : String(f["deploy-manifest"]);
   if (manifestArg && !parseManifestUrl(manifestArg)) throw new Stop("the stand's deploy manifest must be a link to its vc-package.json: https://github.com/<owner>/<repo>/blob/<branch>/<path>, or https://dev.azure.com/<org>/<project>/_git/<repo>?path=<path>&version=GB<branch> — or none");
-  const standBlock = { url: null, adminLogin, ...(manifestArg ? { deployManifest: manifestArg } : {}) };
+  const standBlock = { url: null, adminLogin, ...(manifestGiven ? { deployManifest: manifestArg || "" } : {}) };
 
   const bridge = bridgePath();
   const w = where(bridge);

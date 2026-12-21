@@ -13,7 +13,7 @@ import { anyRefused } from "../lib/sign-in.mjs";
 import { markBusyCheck, planFixes } from "../lib/stand-decision.mjs";
 import { judge } from "../lib/verdict.mjs";
 import * as V from "../tools/stand-verbs.mjs";
-import { compareVersions, latestReleases, manifestRegistries, parseManifestUrl, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
+import { compareVersions, foldVersions, latestReleases, manifestRegistries, parseManifestUrl, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
 import { checkVersions, editManifestText } from "../stand-versions.mjs";
 import { nextStep } from "../chain.mjs";
 import { labelRun, standForRun } from "../run.mjs";
@@ -306,10 +306,22 @@ export async function cases() {
     const downAttended = await checkVersions({ platform: stand }, profileWith(null), { get: async () => { throw new Error("HTTP 503"); }, virto });
     out.push(row("v6", "the check: the registries come from the stand's own vc-package.json (its ModuleSources), the platform's default registry only without one; behind ⇒ STAND_OUTDATED; sources silent — a note attended, VERSIONS_UNKNOWN unattended",
       { asked: ["https://registry.own/modules_v3.json"], outdated: "STAND_OUTDATED", fallback: ["https://registry.default/modules_v3.json"], down: "VERSIONS_UNKNOWN", attended: null, note: true },
-      { asked: registriesAsked, outdated: fromManifest.reason?.code, fallback: noLink.versions.registries, down: down.reason?.code, attended: downAttended.reason, note: !!downAttended.note }));
+      { asked: registriesAsked, outdated: fromManifest.reason?.code, fallback: noLink.versions.registries, down: down.reason?.code, attended: downAttended.reason, note: downAttended.notes.length === 1 }));
     out.push(row("v7", "the one setting is a link to vc-package.json: a GitHub blob link gives repository, branch, path and its raw URL; an Azure Repos link is read from a local copy; anything else is refused",
       { github: ["VirtoCommerce/vc-deploy-dev", "vcptcore-loadtest", "backend/packages.json", true], azure: ["main", null], other: null, regs: ["https://registry.own/modules_v3.json"] },
       { github: (({ repo, branch, path, raw }) => [repo, branch, path, raw.startsWith("https://raw.githubusercontent.com/")])(parseManifestUrl(link)), azure: (({ branch, raw }) => [branch, raw])(parseManifestUrl("https://dev.azure.com/o/p/_git/r?path=/vc-package.json&version=GBmain")), other: parseManifestUrl("https://gitlab.com/x/y/-/blob/main/vc-package.json"), regs: manifestRegistries(ownRegistry) }));
+    const privateLink = await checkVersions({ platform: stand }, profileWith(link), { get, getText: async () => { throw new Error("HTTP 404"); }, virto });
+    out.push(row("v8", "a link that is set but cannot be read: the default registry is used and the person is told so in a note", { registries: ["https://registry.default/modules_v3.json"], note: true },
+      { registries: privateLink.versions.registries, note: privateLink.notes.some((n) => /could not be read/.test(n) && /default registry/.test(n)) }));
+    const rec = { decision: "GO", reasons: [] };
+    foldVersions(rec, down);
+    const afterUnknown = rec.decision;
+    const current = { versions: { checked: true, behind: [] }, reason: null };
+    foldVersions(rec, current);
+    const busy = { decision: "NO-GO", reasons: [{ code: "VERSIONS_UNKNOWN" }, { code: "STAND_BUSY" }] };
+    foldVersions(busy, current);
+    out.push(row("v9", "record run again on the same check: the earlier version reason is replaced, not kept — GO again when it was the only reason; other reasons stay", { first: "NO-GO", again: "GO", reasons: [], other: ["NO-GO", ["STAND_BUSY"]] },
+      { first: afterUnknown, again: rec.decision, reasons: rec.reasons.map((r) => r.code), other: [busy.decision, busy.reasons.map((r) => r.code)] }));
   }
   return out;
 }

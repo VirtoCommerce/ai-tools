@@ -16,6 +16,7 @@
 import { join } from "node:path";
 import { Stop, cli, emit, harness, outputRoot, parseFlags, readJson, readSettings, updateState, writeJson } from "./lib/core.mjs";
 import { busyGateReasons, decisionLines, markBusyCheck, planFixes } from "./lib/stand-decision.mjs";
+import { foldVersions } from "./lib/stand-versions.mjs";
 
 const BUSY = new Set(["in_progress", "queued", "pending", "waiting", "requested"]);
 
@@ -45,12 +46,8 @@ cli(async () => {
   // (attended) or NO-GO (unattended). The vc-package.json that moves it: stand-versions.mjs plan.
   const { checkVersions } = await import("./stand-versions.mjs");
   const v = await checkVersions(stand, readJson(process.env.PROJECT_PROFILE_PATH || join(root, "project-profile.json")), { unattended: !!f.unattended });
-  stand.versions = v.versions;
-  if (v.note) notes.push(v.note);
-  if (v.reason && !stand.reasons.some((r) => r.code === v.reason.code)) {
-    stand.reasons.push(v.reason);
-    stand.decision = "NO-GO";
-  }
+  foldVersions(stand, v);
+  notes.push(...(v.notes || []));
   // Never earlier than the stand check it vouches for (clocks of two processes on one machine).
   const at = [new Date().toISOString(), String(stand.checkedAt || "")].sort().pop();
   markBusyCheck(stand, { at, ran, busy, error, unattended: !!f.unattended });
