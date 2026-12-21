@@ -20,8 +20,11 @@ const SKILL = { script: "/loadtest-script", data: "/loadtest-data", run: "/loadt
 /** The first unfinished step of a chain and why it waits, if it does. Pure. */
 export function nextStep(chain) {
   if (!chain) return { step: null, reason: "no chain — /loadtest <NN-NN> starts one" };
+  // An aborted run used the stand after it was prepared: the retry needs /loadtest-data again first (its own `at`
+  // later than the failed run's says it was done).
+  const rerunData = chain.run?.status === "failed" && chain.data?.status === "done" && !(String(chain.data?.at || "") > String(chain.run?.at || ""));
   for (const step of CHAIN_STEPS) {
-    const s = chain[step] || { status: "pending" };
+    const s = step === "data" && rerunData ? { status: "pending", note: "the aborted run used the stand — prepare it again before the retry" } : chain[step] || { status: "pending" };
     if (FINISHED.has(s.status)) continue;
     if (step === "script" && s.status === "blocked") return { step: null, blocked: true, reason: s.note || "the script step is blocked: no run is made — the before/after page says why" };
     return { step, skill: SKILL[step], status: s.status, reason: s.note || null };

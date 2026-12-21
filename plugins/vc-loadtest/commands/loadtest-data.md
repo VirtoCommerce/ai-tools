@@ -28,6 +28,9 @@ harness PR a person reviews — never edit them yourself.
   with nothing deleted.
 - Long verbs (`cleanup` with many orders, `reindex`) can take longer than 10 minutes: run them with Bash
   `run_in_background: true` and wait for the completion notice; never poll their files.
+- **The busy check is good for 60 minutes** (`waits.busyCheckMaxAgeMs`): a step that starts later — a yes that came
+  after a long pause — refuses with `STAND_BUSY_UNKNOWN` «older than 60 min». Run `check` + `record` again, then the
+  same step; a cleanup yes still holds while the order set is the same.
 - Every step is idempotent. After an interruption start again with `check`: it does only what is left. An interrupted
   `cleanup` recorded each deletion as it went; the next one continues it.
 

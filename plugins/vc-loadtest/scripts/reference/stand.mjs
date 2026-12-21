@@ -126,7 +126,7 @@ function setup(opts = {}) {
   /** stand-step.mjs record, without gh: the stand is free. */
   const record = (busy = []) => { const f = join(root, ".vc-loadtest", "stand.json"); const s = readJson(f); markBusyCheck(s, { at: new Date(clock.now()).toISOString(), ran: true, busy }); writeJson(f, s); };
   const tokenCalls = (user) => mock.transcript.filter((t) => t.path === "/connect/token" && (!user || (user === "pool" ? t.user !== "admin" : t.user === user))).length;
-  return { mock, root, run, record, tokenCalls, done: () => rmSync(root, { recursive: true, force: true }) };
+  return { mock, root, clock, run, record, tokenCalls, done: () => rmSync(root, { recursive: true, force: true }) };
 }
 
 export async function cases() {
@@ -247,6 +247,24 @@ export async function cases() {
     const v = judge({ run: { status: "complete", profile: "smoke" }, summary: null, signatures: null, stand: salesOnly, thresholds: null, params: {} });
     out.push(row("s20", "a run folder's stand.json holding only sales (sales verb, no check) is no stand check: a caveat, never STAND_NOT_GO", { notGo: false, caveat: true },
       { notGo: v.reasons.some((r) => r.code === "STAND_NOT_GO"), caveat: JSON.stringify(v).includes("prepared by hand") }));
+  }
+  { // s21 the busy check is good for BUSY_CHECK_MAX_AGE_MS: a step started later refuses, nothing changed
+    const e = setup();
+    await e.run("check"); e.record();
+    await e.run("cleanup"); // the question
+    await e.clock.sleep(61 * 60 * 1000); // the yes comes an hour later
+    const late = await e.run("cleanup", { approvedOrders: 2 });
+    const left = e.mock.state.orders.length;
+    await e.run("check"); e.record();
+    const again = await e.run("cleanup", { approvedOrders: 2 });
+    out.push(row("s21", "a yes that comes after the busy check aged past 60 min: refused, nothing deleted; after check + record the same yes deletes", { code: "STAND_BUSY_UNKNOWN", left: 5, deleted: 2 },
+      { code: late.reasons?.[0]?.code, left, deleted: again.deleted }));
+    e.done();
+  }
+  { // s22 an aborted run sends the chain back to /loadtest-data before the retry
+    const chain = { script: { status: "done" }, data: { status: "done", at: "2026-12-21T13:00:00.000Z" }, run: { status: "failed", at: "2026-12-21T14:00:00.000Z" } };
+    out.push(row("s22", "run failed after data done: the next step is data again; once data is done after the failure, the run", { first: "data", after: "run" },
+      { first: nextStep(chain).step, after: nextStep({ ...chain, data: { status: "done", at: "2026-12-21T15:00:00.000Z" } }).step }));
   }
   return out;
 }

@@ -24,6 +24,12 @@ export const SIGN_IN_SAMPLE = 5;
 /** Pool accounts whose order history a check samples (Group4 reads it; an account without one sees an empty list). */
 export const HISTORY_SAMPLE = 20;
 
+/**
+ * How old the busy check may be when a stand-changing verb starts (a tool constant, not a spec number): the person's
+ * yes to a cleanup can come hours after the check, and a harness run started meanwhile must not be cleaned under.
+ */
+export const BUSY_CHECK_MAX_AGE_MS = 60 * 60 * 1000;
+
 /** Reasons that stop every fix (planFixes): a busy stand, one whose busy state is unknown, an inconsistent model. */
 export const BLOCKERS = new Set(["STAND_BUSY", "STAND_BUSY_UNKNOWN", "MODEL_INVALID"]);
 /** Busy codes: a stand in use, or one whose state nobody could check. */
@@ -53,15 +59,17 @@ export function markBusyCheck(stand, { at, ran, busy = [], error = null, unatten
 
 /**
  * The gate every stand-changing verb passes (cleanup, clear-carts, restock, reindex): the latest stand.json carries a
- * busy check that RAN, at or after its own check, and no busy code. Returns the refusal reasons ([] = pass).
+ * busy check that RAN, at or after its own check, no older than BUSY_CHECK_MAX_AGE_MS at `now` (ms; omitted = no age
+ * test, for the record step itself), and no busy code. Returns the refusal reasons ([] = pass).
  */
-export function busyGateReasons(stand) {
+export function busyGateReasons(stand, now = null) {
   if (!stand || stand.kind !== "vc-loadtest-stand") return [reason("STAND_BUSY_UNKNOWN", "no stand check on record — run check and stand-step.mjs record first", false)];
   const busy = (stand.reasons || []).filter((r) => BUSY_CODES.has(r.code)).map((r) => ({ ...r, fixable: false }));
   if (busy.length) return busy;
   const bc = stand.busyCheck;
   if (!bc || !bc.at || String(bc.at) < String(stand.checkedAt)) return [reason("STAND_BUSY_UNKNOWN", "the stand check has no busy check after it — run stand-step.mjs record after check", false)];
   if (bc.ran !== true) return [reason("STAND_BUSY_UNKNOWN", "the busy check could not run — nothing is changed on a stand nobody could see is free", false)];
+  if (now !== null && !(now - Date.parse(bc.at) <= BUSY_CHECK_MAX_AGE_MS)) return [reason("STAND_BUSY_UNKNOWN", `the busy check (${bc.at}) is older than ${BUSY_CHECK_MAX_AGE_MS / 60000} min — run check and stand-step.mjs record again, then this step`, false)];
   return [];
 }
 

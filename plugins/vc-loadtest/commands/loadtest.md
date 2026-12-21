@@ -38,7 +38,7 @@ Before each step print one line: `Launching /loadtest-<step>`. Run each step exa
 3. **run** — `/loadtest-run <profile>` on the sprint branch at the sha the smoke passed (the official run: the only
    one that does not go to the debug index), right after the stand's GO. A run already going in CI is waited for again
    by id, never relaunched. Registered ⇒ `set run done` and go on. Aborted ⇒ `set run failed --note "aborted"` and
-   stop: a retry needs the stand prepared again (`/loadtest-data`).
+   stop: a retry needs the stand prepared again — the next `/loadtest` sends it to `/loadtest-data` first.
 4. **report** — `/loadtest-report <runId>`: the verdict and the page, recorded in `reports/<NN-NN>/` on the sprint
    branch, so the sprint's PR carries it. The script marks the step done itself; then `chain.mjs end`. A stop ⇒
    `set report stopped --note "<its line>"`.

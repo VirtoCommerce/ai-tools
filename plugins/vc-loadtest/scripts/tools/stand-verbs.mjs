@@ -30,7 +30,7 @@ import { createPlatformApi, fetchTransport } from "../lib/platform-api.mjs";
 import { poolLabel } from "../lib/pool.mjs";
 import { anyRefused, markSignIn } from "../lib/sign-in.mjs";
 import {
-  HISTORY_SAMPLE, RULES_VERSION, STOCK_WAIT_MS, accountLogin, accountNumber, busyGateReasons, cleanupPermission, decide, inPool, planFixes,
+  BUSY_CHECK_MAX_AGE_MS, HISTORY_SAMPLE, RULES_VERSION, STOCK_WAIT_MS, accountLogin, accountNumber, busyGateReasons, cleanupPermission, decide, inPool, planFixes,
   releasedPerProduct, resetId, salesPerSku, sampleNumbers, standModel, stockByProduct, stockReturn, stockTargets,
 } from "../lib/stand-decision.mjs";
 
@@ -41,7 +41,7 @@ const DEFAULT_STAND = ".vc-loadtest/stand.json";
 const INDEX_WAIT_MS = 60 * 60 * 1000; // how long reindex waits for the product index rebuild
 const POLL_MS = 15 * 1000; //           the poll interval of every wait
 const AVAILABILITY_SAMPLE = 10; //      products whose search availability is compared with the stock in check
-export const WAITS = Object.freeze({ stockWaitMs: STOCK_WAIT_MS, indexWaitMs: INDEX_WAIT_MS, pollMs: POLL_MS, availabilitySample: AVAILABILITY_SAMPLE });
+export const WAITS = Object.freeze({ busyCheckMaxAgeMs: BUSY_CHECK_MAX_AGE_MS, stockWaitMs: STOCK_WAIT_MS, indexWaitMs: INDEX_WAIT_MS, pollMs: POLL_MS, availabilitySample: AVAILABILITY_SAMPLE });
 
 export const realClock = { now: () => Date.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
 
@@ -142,7 +142,7 @@ function adminRefused(ctx, s) {
 /** The busy gate: the latest stand.json must carry a busy check that ran after it and found no harness run. */
 function busyRefusal(ctx) {
   if (ctx.flags.dryRun) return null;
-  const reasons = busyGateReasons(readJson(join(ctx.root, DEFAULT_STAND)));
+  const reasons = busyGateReasons(readJson(join(ctx.root, DEFAULT_STAND)), ctx.clock.now());
   if (!reasons.length) return null;
   const r = { status: "ok", decision: "NO-GO", refused: true, reasons, message: reasons[0].message };
   writeJson(ctx.out, { ...r, at: nowIso(ctx) });
