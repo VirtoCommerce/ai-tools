@@ -36,8 +36,8 @@ export function prBody({ decisions: d = {}, classes, sprint, repoUrl = null, pha
   const v = c.versions;
   const anyCrit = (c.changes || []).some((x) => x.class === "critical") || (c.newOps || []).length;
   if (!anyCrit) lines.push("Nothing: the update changes no step map, page, journey, pause or threshold.", "");
-  if (v && v.newHistoryLine) lines.push(`- **modelVersion** \`${v.before.modelVersion}\` → \`${v.after.modelVersion}\` — ${NEW_HISTORY_LINE}.`);
-  else if (crit("comparability").some((x) => x.zone !== "variants")) lines.push(`- **The step map changes** (\`modelVersion\` not computed${c.versionsError ? `: ${c.versionsError}` : " here"}) — ${NEW_HISTORY_LINE}.`);
+  if (v && v.newHistoryLine) lines.push(`- **loadVersion** \`${v.before.loadVersion ?? v.before.modelVersion}\` → \`${v.after.loadVersion ?? v.after.modelVersion}\` — ${NEW_HISTORY_LINE}.`);
+  else if (crit("comparability").some((x) => x.zone !== "variants")) lines.push(`- **The step map changes** — steps and requests do not start a new history line (D-088); the run report marks the operations they touch.`);
   for (const x of crit("comparability").filter((y) => y.zone === "model" && y.path.includes("profileVersion"))) lines.push(`- ${x.detail}`);
   const steps = crit("comparability").filter((x) => x.zone === "step-map" || x.zone === "group-steps");
   if (steps.length) lines.push(`- Step map: ${steps.length} change(s) — ${steps.map((x) => x.detail.split(" — ")[0]).join(", ")} (the page shows each step before and after).`);
@@ -71,7 +71,7 @@ export function prBody({ decisions: d = {}, classes, sprint, repoUrl = null, pha
     if (th.some((t) => t.action.startsWith("renamed"))) lines.push("- keep the carried-over numbers until the first clean run re-derives them?");
     if (pauses.length) lines.push("- do the new pauses keep the run above `verdict.minOrdersPct`?");
     if (flow.length) lines.push("- do the changed pages and journeys follow the storefront's new path?");
-    if (v && v.newHistoryLine) lines.push("- pin a new baseline after the first official run of this line?");
+    if (v && v.newHistoryLine) lines.push("- the load changes: is a new base (no comparison with the earlier sprints) what you want?");
     if (sec.length) lines.push("- is the change to how the run takes its accounts and password needed?");
     lines.push("");
   }

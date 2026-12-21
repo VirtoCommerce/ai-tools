@@ -84,4 +84,4 @@ caveats) and counts the `LOADTEST_ERROR` lines.
 - Exit code 99 (thresholds breached) is a result, not a failure: the run is registered.
 
 Show the operator one short table: run id, profile, branch and sha, k6 exit code, `LOADTEST_ERROR` lines, the run
-folder and the GitHub link. The verdict and the report come with the next stage of the plugin.
+folder and the GitHub link. The verdict and its page: `/loadtest-report <runId>`.

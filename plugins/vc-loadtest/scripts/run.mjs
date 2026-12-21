@@ -300,7 +300,7 @@ async function register(flags) {
   const { runId, entry } = current(flags, root);
   if (!entry.githubRunId) throw new Stop(`run ${runId} has no GitHub run id yet — node run.mjs wait`, 2);
   const r = await registerRun(runId, entry, root);
-  emit({ ...r, status: "registered", next: r.runStatus === "aborted" ? "the run was aborted: prepare the stand again before a retry; never gh run rerun" : "the report comes with stage 2; the run folder is " + r.dir });
+  emit({ ...r, status: "registered", next: r.runStatus === "aborted" ? "the run was aborted: prepare the stand again before a retry; never gh run rerun" : `/loadtest-report ${runId}: the verdict and its page; the run folder is ${r.dir}` });
 }
 
 async function resume(flags) {

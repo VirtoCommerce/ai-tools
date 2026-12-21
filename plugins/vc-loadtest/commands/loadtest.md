@@ -1,5 +1,5 @@
 ---
-description: "One command per sprint — bring the k6 script in step with the live storefront on the sprint branch loadtest/sprint-<NN-NN> (/loadtest-script), then launch the run (/loadtest-run), resumable from the first unfinished step. The report comes with the next stage. Usual call: /loadtest 26-25."
+description: "One command per sprint — bring the k6 script in step with the live storefront on the sprint branch loadtest/sprint-<NN-NN> (/loadtest-script), then launch the run (/loadtest-run), then judge it and write its report page (/loadtest-report), resumable from the first unfinished step. Usual call: /loadtest 26-25."
 argument-hint: "<sprint NN-NN> [sprint|smoke] [--resume]"
 disable-model-invocation: true
 ---
@@ -34,12 +34,14 @@ Before each step print one line: `Launching /loadtest-<step>`. Run each step exa
 2. **run** — `/loadtest-run <profile>` on the sprint branch at the sha the smoke passed (the official run: the only
    one that does not go to the debug index). The stand is prepared by
    hand until the stand stage ships: ask the operator once whether it is ready. A run already going in CI is waited
-   for again by id, never relaunched. Registered ⇒ `set run done`, then `chain.mjs end`. Aborted ⇒
+   for again by id, never relaunched. Registered ⇒ `set run done` and go on. Aborted ⇒
    `set run failed --note "aborted"` and stop: a retry needs the stand prepared again.
+3. **report** — `/loadtest-report <runId>`: the verdict and the page, recorded in `reports/<NN-NN>/` on the sprint
+   branch, so the sprint's PR carries it. The script marks the step done itself; then `chain.mjs end`. A stop ⇒
+   `set report stopped --note "<its line>"`.
 
 ## Summary
 
-One line per step (✓ / ✗ / …), the report page (its path, to open in a browser), the PR link with the request to the
-operator to merge it when they agree (`/loadtest-script` §6 — the plugin never merges), the run's id, k6 exit code and
-run folder. The verdict and the
-report come with the next stage of the plugin.
+One line per step (✓ / ✗ / …), the verdict with its reasons, the two pages (the script update's and the run's
+`report.html`, their paths, to open in a browser), the PR link with the request to the operator to merge it when they
+agree (`/loadtest-script` §6 — the plugin never merges), the run's id and k6 exit code.
