@@ -16,6 +16,7 @@
 import { join } from "node:path";
 import { Stop, cli, emit, harness, outputRoot, parseFlags, readJson, readSettings, updateState, writeJson } from "./lib/core.mjs";
 import { busyGateReasons, decisionLines, markBusyCheck, planFixes } from "./lib/stand-decision.mjs";
+import { foldVersions } from "./lib/stand-versions.mjs";
 
 const BUSY = new Set(["in_progress", "queued", "pending", "waiting", "requested"]);
 
@@ -41,6 +42,12 @@ cli(async () => {
     ran = false;
     error = e.message;
   }
+  // Is the stand on the newest releases (D-097)? Behind ⇒ NO-GO STAND_OUTDATED; the sources not answering ⇒ a note
+  // (attended) or NO-GO (unattended). The vc-package.json that moves it: stand-versions.mjs plan.
+  const { checkVersions } = await import("./stand-versions.mjs");
+  const v = await checkVersions(stand, readJson(process.env.PROJECT_PROFILE_PATH || join(root, "project-profile.json")), { unattended: !!f.unattended });
+  foldVersions(stand, v);
+  notes.push(...(v.notes || []));
   // Never earlier than the stand check it vouches for (clocks of two processes on one machine).
   const at = [new Date().toISOString(), String(stand.checkedAt || "")].sort().pop();
   markBusyCheck(stand, { at, ran, busy, error, unattended: !!f.unattended });

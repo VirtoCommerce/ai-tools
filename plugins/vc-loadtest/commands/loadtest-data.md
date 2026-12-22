@@ -52,8 +52,10 @@ node "$pluginRoot/scripts/stand-step.mjs" record [--unattended]
 - the search: every word of `data.keywords` finds in-stock products, and the search's availability of a sample agrees
   with the stock (`INDEX_NOT_READY`).
 
-`stand-step.mjs record` checks the stand is free (no harness run in progress, queued or waiting) and records the
-decision; it prints `lines` (the decision, one line per reason and note) and `fixes` (`steps` in order, `blockedBy`
+`stand-step.mjs record` checks the stand is free (no harness run in progress, queued or waiting), checks that the
+stand is on the **newest releases** (D-097, D-098: every module's newest release in the module registries the stand's
+own `vc-package.json` names — its `ModuleSources` — and the platform's newest release; behind ⇒ `STAND_OUTDATED`),
+and records the decision; it prints `lines` (the decision, one line per reason and note) and `fixes` (`steps` in order, `blockedBy`
 = reasons no fix clears). **Every stand-changing verb refuses unless `record` ran after the latest `check`** — run it
 after every `check`. Print the `lines`, nothing more.
 
@@ -66,8 +68,29 @@ after every `check`. Print the `lines`, nothing more.
   owner sets `stand.stockTarget`; `STAND_BUSY` / `STAND_BUSY_UNKNOWN` — wait for the harness run (never cancel it from
   here) or make the busy check work, then check + record again; `CLEANUP_NEEDS_YES` — an unattended run cannot delete:
   run `/loadtest-data` attended; `CLEANUP_NOT_ALLOWED` / `ORDER_ITEMS_MISSING` — the order search did not keep to the
-  pool's orders after the zero point, or came back without items: nothing was deleted, report it.
-- **NO-GO with fixable reasons** ⇒ step 3.
+  pool's orders after the zero point, or came back without items: nothing was deleted, report it;
+  `STAND_OUTDATED` — the stand is behind the newest releases: step 2a; `VERSIONS_UNKNOWN` — the version sources did
+  not answer in an unattended run: run attended.
+- **NO-GO with fixable reasons** ⇒ step 3. A `STAND_OUTDATED` among them: step 2a first — preparing data on a stand
+  that is about to be redeployed is wasted.
+
+## 2a. The stand is behind the newest releases — the updated vc-package.json
+
+The plugin neither deploys nor opens a pull request (D-098). It prepares the stand's deploy manifest — vc-build's
+standard `vc-package.json`, whose link `/loadtest-init` stores in `project-profile.json`
+`loadtest.stand.deployManifest` — moved to the newest releases, and a person puts it into the stand's repository:
+
+```bash
+node "$pluginRoot/scripts/stand-versions.mjs" plan [--manifest <local copy>]
+```
+
+It reads the manifest (public HTTPS, no token; a private repository or Azure Repos: give a local copy with
+`--manifest`) and the newest releases, and writes `.vc-loadtest/stand-update/vc-package.json` (only version strings
+change; no module added or removed) and `changes.md` (the table, ready as a PR description). Show the operator the
+`table` and the `next` line — where the file goes — and stop: after their PR is merged and the stand deployed, the
+operator runs `/loadtest-data` again. No `deployManifest` set ⇒ say the stand is behind, list it, and point to
+`/loadtest-init` for the link. `changes: 0` with the stand still behind ⇒ the manifest is current but the deploy did
+not run: say so.
 
 ## 3. The fixes — only the steps `fixes.steps` lists, in that order
 

@@ -12,7 +12,7 @@ stored by the operator in a terminal with a command this flow prints.
 
 `$pluginRoot/knowledge/plugin-root.md`. The scripts run from the working folder — the project folder; it may be empty.
 
-## 2. Three answers — one AskUserQuestion form
+## 2. Four answers — one AskUserQuestion form
 
 First ask the folder what it already holds:
 
@@ -20,20 +20,22 @@ First ask the folder what it already holds:
 node "$pluginRoot/scripts/init.mjs" --suggest
 ```
 
-It prints `repoUrl`, `standUrl` and `adminLogin` from this folder's `project-profile.json` (null for each one it
-lacks). Then one AskUserQuestion call with three questions:
+It prints `repoUrl`, `standUrl`, `adminLogin` and `deployManifest` from this folder's `project-profile.json` (null for
+each one it lacks). Then one AskUserQuestion call with four questions:
 
 | Header | Question | Options |
 |---|---|---|
 | Repository | The URL of the repository that holds the load-test harness. | `repoUrl` |
 | Stand | The URL of the stand under load. | `standUrl` |
 | Admin | The stand's admin login (not the password). | `adminLogin` |
+| Manifest | Optional: the link to the stand's deploy manifest, vc-build's `vc-package.json`, in its repository — the stand check compares the stand with the newest releases from its module registries and prepares the updated file (D-098). | `deployManifest` |
 
 - **A value the folder holds** is the question's first option, labelled with the value itself and described as «from
   project-profile.json»; picking it is an answer. The question text adds «or type another in «Other»».
 - **A value it lacks:** the two options only show the accepted shapes (the tool needs at least two), and the question
   text says «type it in «Other»»: Repository `https://github.com/<owner>/<repo>` · `https://dev.azure.com/<org>/<project>/_git/<repo>`;
-  Stand `https://<host>` (no port, no path) · `http://localhost:<port>` (a local copy); Admin a user name · an e-mail.
+  Stand `https://<host>` (no port, no path) · `http://localhost:<port>` (a local copy); Admin a user name · an e-mail;
+  Manifest `https://github.com/<owner>/<repo>/blob/<branch>/<path>` · `https://dev.azure.com/<org>/<project>/_git/<repo>?path=<path>&version=GB<branch>` · «none».
   A shape picked instead of a typed value is not an answer: ask that one question again, in the same way.
 
 Do not guess, complete or "fix" a value; the script checks them.
@@ -41,7 +43,7 @@ Do not guess, complete or "fix" a value; the script checks them.
 ## 3. Run init — again after every operator step
 
 ```bash
-node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stand>' --admin-login '<login>'
+node "$pluginRoot/scripts/init.mjs" --repo-url '<repository>' --stand-url '<stand>' --admin-login '<login>' [--deploy-manifest '<link>|none']
 ```
 
 Run it with a 10-minute Bash timeout (600000 ms): the first run installs dependencies and clones, and the last one

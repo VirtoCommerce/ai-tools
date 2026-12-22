@@ -13,6 +13,8 @@ import { anyRefused } from "../lib/sign-in.mjs";
 import { markBusyCheck, planFixes } from "../lib/stand-decision.mjs";
 import { judge } from "../lib/verdict.mjs";
 import * as V from "../tools/stand-verbs.mjs";
+import { compareVersions, foldVersions, latestReleases, manifestRegistries, parseManifestUrl, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
+import { checkVersions, editManifestText } from "../stand-versions.mjs";
 import { nextStep } from "../chain.mjs";
 import { labelRun, standForRun } from "../run.mjs";
 
@@ -265,6 +267,61 @@ export async function cases() {
     const chain = { script: { status: "done" }, data: { status: "done", at: "2026-12-21T13:00:00.000Z" }, run: { status: "failed", at: "2026-12-21T14:00:00.000Z" } };
     out.push(row("s22", "run failed after data done: the next step is data again; once data is done after the failure, the run", { first: "data", after: "run" },
       { first: nextStep(chain).step, after: nextStep({ ...chain, data: { status: "done", at: "2026-12-21T15:00:00.000Z" } }).step }));
+  }
+  { // v1-v6 the stand against the newest releases (D-097)
+    const registry = [
+      { Id: "VirtoCommerce.Catalog", Versions: [{ Version: "3.1048.0" }, { Version: "3.1059.0" }, { Version: "3.1060.0", VersionTag: "alpha.1" }] },
+      { Id: "VirtoCommerce.XCart", Versions: [{ Version: "3.1054.0" }] },
+      { Id: "VirtoCommerce.Orders", Versions: [{ Version: "3.1027.0" }] },
+    ];
+    const latest = latestReleases(registry);
+    out.push(row("v1", "versions: a pre-release is older than its release; the newest release ignores pre-releases", { pre: -1, num: true, catalog: "3.1059.0" },
+      { pre: Math.sign(compareVersions("3.1059.0-alpha.3", "3.1059.0")), num: compareVersions("3.1100.0", "3.999.0") > 0, catalog: latest.get("VirtoCommerce.Catalog") }));
+    const stand = { version: "3.1076.0", modules: [{ id: "VirtoCommerce.Catalog", version: "3.1048.0" }, { id: "VirtoCommerce.XCart", version: "3.1055.0-alpha.9" }, { id: "VirtoCommerce.Orders", version: "3.1027.0" }, { id: "Custom.Module", version: "1.0.0" }] };
+    const cmp = standAgainstReleases(stand, latest, "3.1118.0");
+    out.push(row("v2", "the stand: a module behind its newest release is listed, an alpha newer than it is not, an unknown module is named, never judged; the platform too", { behind: ["VirtoCommerce.Catalog"], unknown: ["Custom.Module"], platform: true },
+      { behind: cmp.behind.map((b) => b.id), unknown: cmp.unknown, platform: cmp.platform.behind }));
+    const manifest = { PlatformVersion: "3.1076.0", PlatformImageTag: "3.1076.0", Sources: [{ Name: "AzureBlob", Modules: [] }, { Name: "GithubReleases", Modules: [{ Id: "VirtoCommerce.Catalog", Version: "3.1048.0" }, { Id: "VirtoCommerce.XCart", Version: "3.1060.0" }, { Id: "Custom.Module", Version: "1.0.0" }] }] };
+    const up = updatedManifest(manifest, latest, "3.1118.0");
+    out.push(row("v3", "the manifest: raised to the newest releases, never lowered, nothing added or removed; the platform and its image tag move together", { changes: ["platform", "VirtoCommerce.Catalog"], xcart: "3.1060.0", count: 3, tag: "3.1118.0" },
+      { changes: up.changes.map((c) => c.id), xcart: up.manifest.Sources[1].Modules[1].Version, count: up.manifest.Sources[1].Modules.length, tag: up.manifest.PlatformImageTag }));
+    const text = JSON.stringify(manifest, null, 2);
+    const edited = editManifestText(text, up.changes);
+    const changed = text.split("\n").filter((l, i) => l !== edited.split("\n")[i]).length;
+    out.push(row("v4", "the manifest's text: only the changed version lines differ, and the result parses to the updated manifest", { lines: 3, same: true },
+      { lines: changed, same: JSON.stringify(JSON.parse(edited)) === JSON.stringify(up.manifest) }));
+    const twice = `${text.slice(0, -1)}, "Again": { "Id": "VirtoCommerce.Catalog", "Version": "3.1048.0" }}`;
+    out.push(row("v5", "a change that cannot be placed exactly once is not made (nothing is written)", null, editManifestText(twice, up.changes.filter((c) => c.id !== "platform"))));
+    const virto = { moduleRegistry: "https://registry.default/modules_v3.json", platformReleases: "https://releases.example/latest" };
+    const ownRegistry = { ...manifest, Sources: [{ Name: "GithubReleases", ModuleSources: ["https://registry.own/modules_v3.json"], Modules: manifest.Sources[1].Modules }] };
+    const asked = [];
+    const get = async (url) => { asked.push(url); return url.includes("registry") ? registry : { tag_name: "3.1118.0" }; };
+    const profileWith = (link) => ({ loadtest: { stand: link ? { deployManifest: link } : {} } });
+    const link = "https://github.com/VirtoCommerce/vc-deploy-dev/blob/vcptcore-loadtest/backend/packages.json";
+    const fromManifest = await checkVersions({ platform: stand }, profileWith(link), { get, getText: async () => JSON.stringify(ownRegistry), virto });
+    const registriesAsked = asked.filter((u) => u.includes("registry"));
+    asked.length = 0;
+    const noLink = await checkVersions({ platform: stand }, profileWith(null), { get, virto });
+    const down = await checkVersions({ platform: stand }, profileWith(null), { get: async () => { throw new Error("HTTP 503"); }, virto, unattended: true });
+    const downAttended = await checkVersions({ platform: stand }, profileWith(null), { get: async () => { throw new Error("HTTP 503"); }, virto });
+    out.push(row("v6", "the check: the registries come from the stand's own vc-package.json (its ModuleSources), the platform's default registry only without one; behind ⇒ STAND_OUTDATED; sources silent — a note attended, VERSIONS_UNKNOWN unattended",
+      { asked: ["https://registry.own/modules_v3.json"], outdated: "STAND_OUTDATED", fallback: ["https://registry.default/modules_v3.json"], down: "VERSIONS_UNKNOWN", attended: null, note: true },
+      { asked: registriesAsked, outdated: fromManifest.reason?.code, fallback: noLink.versions.registries, down: down.reason?.code, attended: downAttended.reason, note: downAttended.notes.length === 1 }));
+    out.push(row("v7", "the one setting is a link to vc-package.json: a GitHub blob link gives repository, branch, path and its raw URL; an Azure Repos link is read from a local copy; anything else is refused",
+      { github: ["VirtoCommerce/vc-deploy-dev", "vcptcore-loadtest", "backend/packages.json", true], azure: ["main", null], other: null, regs: ["https://registry.own/modules_v3.json"] },
+      { github: (({ repo, branch, path, raw }) => [repo, branch, path, raw.startsWith("https://raw.githubusercontent.com/")])(parseManifestUrl(link)), azure: (({ branch, raw }) => [branch, raw])(parseManifestUrl("https://dev.azure.com/o/p/_git/r?path=/vc-package.json&version=GBmain")), other: parseManifestUrl("https://gitlab.com/x/y/-/blob/main/vc-package.json"), regs: manifestRegistries(ownRegistry) }));
+    const privateLink = await checkVersions({ platform: stand }, profileWith(link), { get, getText: async () => { throw new Error("HTTP 404"); }, virto });
+    out.push(row("v8", "a link that is set but cannot be read: the default registry is used and the person is told so in a note", { registries: ["https://registry.default/modules_v3.json"], note: true },
+      { registries: privateLink.versions.registries, note: privateLink.notes.some((n) => /could not be read/.test(n) && /default registry/.test(n)) }));
+    const rec = { decision: "GO", reasons: [] };
+    foldVersions(rec, down);
+    const afterUnknown = rec.decision;
+    const current = { versions: { checked: true, behind: [] }, reason: null };
+    foldVersions(rec, current);
+    const busy = { decision: "NO-GO", reasons: [{ code: "VERSIONS_UNKNOWN" }, { code: "STAND_BUSY" }] };
+    foldVersions(busy, current);
+    out.push(row("v9", "record run again on the same check: the earlier version reason is replaced, not kept — GO again when it was the only reason; other reasons stay", { first: "NO-GO", again: "GO", reasons: [], other: ["NO-GO", ["STAND_BUSY"]] },
+      { first: afterUnknown, again: rec.decision, reasons: rec.reasons.map((r) => r.code), other: [busy.decision, busy.reasons.map((r) => r.code)] }));
   }
   return out;
 }

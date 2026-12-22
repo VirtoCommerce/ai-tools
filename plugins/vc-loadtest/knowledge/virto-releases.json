@@ -1,0 +1,6 @@
+{
+  "_note": "Where the newest Virto Commerce releases are published — product knowledge, the same defaults vc-build uses (docs: platform/developer-guide/CLI-tools/package-management). /loadtest-data reads the module registries from the stand's own vc-package.json (Sources[].ModuleSources) and falls back to moduleRegistry only when the stand has no readable manifest; the platform's newest release always comes from platformReleases. A client never edits this file: a stand's own registries go in its vc-package.json.",
+  "schemaVersion": 1,
+  "moduleRegistry": "https://raw.githubusercontent.com/VirtoCommerce/vc-modules/master/modules_v3.json",
+  "platformReleases": "https://api.github.com/repos/VirtoCommerce/vc-platform/releases/latest"
+}
