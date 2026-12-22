@@ -67,8 +67,8 @@ one walk at a time on `playwright-chrome`:
    that step and is not compared). Use each step's request classes as the checklist of what the page must trigger.
    **A walk that went wrong is never deleted or moved**: first say why — the storefront (a 500, a GraphQL error, a page
    that does not open: a finding, its HAR is the evidence) or the walk (a selector that matched nothing, a timeout of
-   the lane) — and only a walk's own mistake is walked again, as the same walk number after `save-har` of the failed one
-   to `<G>.walk<N>.failed.har` (copy it; say which in the PR).
+   the lane) — and only a walk's own mistake is walked again, as the same walk number after `save-har` of the failed one:
+   copy it to `<G>.walk<N>.failed.har`, move its marks to `<G>.walk<N>.failed.steps.json`; say which in the PR.
 4. `browser_close` — the lane writes its HAR only when the context closes — then
    `script-check.mjs save-har --group <G> --walk <N>`.
 

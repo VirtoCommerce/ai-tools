@@ -13,7 +13,7 @@ import { checkRequests, classForm, filledPaths, filterTerms, formOverlaps, match
 import { diffGroup, shapeDiff } from "../script-check/diff.mjs";
 import { prBody } from "../script-check/pr.mjs";
 import { detectWalk, findingLimits, triage } from "../script-check/triage.mjs";
-import { inMissingStep, keepDecided, performedSteps } from "../script-check/cycle.mjs";
+import { inMissingStep, keepDecided, markStep, performedSteps } from "../script-check/cycle.mjs";
 import { addManualFinding, buildDecisions, decideEntry, pendingFollows } from "../lib/decisions.mjs";
 import { validateDocuments } from "../script-check/schema.mjs";
 import { readWalk } from "../script-check/walk.mjs";
@@ -25,7 +25,7 @@ import { openCheck } from "../script-check/resume.mjs";
 import { deriveFlows } from "../script-check/flow.mjs";
 import { flowData, stepRequests } from "../script-check/report-flow.mjs";
 import { readdirSync } from "node:fs";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const FX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference", "script-check");
@@ -467,6 +467,19 @@ export async function cases() {
     const m1 = again.entries.filter((e) => e.detector === "M1");
     out.push(row("s88", "a manual finding (M1) is carried over by a re-triage, renumbered after the new entries",
       { n: 1, id: "D3", findings: 1 }, { n: m1.length, id: m1[0]?.id, findings: again.summary.findings }));
+    // s89 a saved walk walked again: marking it refuses until its marks are moved aside (else they mix with the new
+    // walk's and read as steps that sent nothing); a walk not saved yet marks freely
+    const tmpR = mkdtempSync(join(tmpdir(), "vc-loadtest-ref-redo-"));
+    const tryMark = (walk, step) => { try { markStep(tmpR, { group: "G", walk, step }); return "ok"; } catch { return "refused"; } };
+    const first = [tryMark(1, "init"), tryMark(1, "home")];
+    writeFileSync(join(tmpR, "G.walk1.har"), "{}");
+    const redo = tryMark(1, "init");
+    renameSync(join(tmpR, "G.walk1.steps.json"), join(tmpR, "G.walk1.failed.steps.json"));
+    const moved = tryMark(1, "init");
+    const marksNow = JSON.parse(readFileSync(join(tmpR, "G.walk1.steps.json"), "utf8")).length;
+    rmSync(tmpR, { recursive: true, force: true });
+    out.push(row("s89", "a saved walk walked again: mark refuses until its marks are moved to .failed.steps.json; then the new walk starts with no old marks",
+      { first: ["ok", "ok"], redo: "refused", moved: "ok", marks: 1 }, { first, redo, moved, marks: marksNow }));
   }
   return out;
 }

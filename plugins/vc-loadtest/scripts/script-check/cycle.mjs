@@ -25,11 +25,16 @@ const WALK_RE = /^(.+)\.walk([0-9]+)\.har(\.json)?$/i;
 export function markStep(harDir, { group, walk, step, missing = false, at = new Date().toISOString() }) {
   if (!group || !walk || !step) throw new Stop("mark needs --group <G> --walk <N> --step <step name>", 2);
   const p = join(harDir, `${group}.walk${walk}.steps.json`);
+  // A walk already saved (its HAR is here) that is walked again would add its marks to the failed walk's: the old
+  // marks, with no call of the new HAR after them, would each read as a step that sent nothing (S8).
+  if (existsSync(p) && walkHarSaved(harDir, group, walk)) throw new Stop(`${group} walk ${walk} is saved already — to walk it again, first move ${group}.walk${walk}.steps.json to ${group}.walk${walk}.failed.steps.json (and copy its HAR to ${group}.walk${walk}.failed.har)`, 2);
   const marks = existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : [];
   marks.push({ step, at, ...(missing ? { missing: true } : {}) });
   writeFileSync(p, `${JSON.stringify(marks, null, 2)}\n`);
   return { status: "ok", file: p, marks: marks.length };
 }
+
+const walkHarSaved = (harDir, g, n) => existsSync(join(harDir, `${g}.walk${n}.har`)) || existsSync(join(harDir, `${g}.walk${n}.har.json`));
 
 /** The walk files of a check: { group: [1, 2] }. */
 export function walkFiles(harDir) {
