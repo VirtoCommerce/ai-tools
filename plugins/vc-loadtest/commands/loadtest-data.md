@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /loadtest-data
 
-Write to the operator in the language they write in. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
+Write to the operator in the language they write in. Present results as [`knowledge/presenting.md`](../knowledge/presenting.md) says. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
 and run everything **from the harness clone**. What the stand must be, and the numbers (the zero point
 `stand.ordersBaselineAt`, the target `stand.stockTarget`), live in the harness's `model.json`; a change there is a
 harness PR a person reviews — never edit them yourself.
@@ -54,10 +54,12 @@ node "$pluginRoot/scripts/stand-step.mjs" record [--unattended]
 
 `stand-step.mjs record` checks the stand is free (no harness run in progress, queued or waiting), checks that the
 stand is on the **newest releases** (D-097, D-098: every module's newest release in the module registries the stand's
-own `vc-package.json` names — its `ModuleSources` — and the platform's newest release; behind ⇒ `STAND_OUTDATED`),
-and records the decision; it prints `lines` (the decision, one line per reason and note) and `fixes` (`steps` in order, `blockedBy`
+own `vc-package.json` names — its `ModuleSources` — and the platform's newest release; behind ⇒ `STAND_OUTDATED`) —
+or, while a plan made by step 2a stands (at most 14 days, same manifest link), on **that plan's target** (D-100: a
+release published after the plan is a note for the next plan, never a NO-GO — so a deploy is not chased by new
+releases), and records the decision; it prints `lines` (the decision, one line per reason and note) and `fixes` (`steps` in order, `blockedBy`
 = reasons no fix clears). **Every stand-changing verb refuses unless `record` ran after the latest `check`** — run it
-after every `check`. Print the `lines`, nothing more.
+after every `check`. Print the `lines` as a plain list (never in a code block), nothing more.
 
 ## 2. GO, or a NO-GO nothing fixes
 
@@ -69,28 +71,48 @@ after every `check`. Print the `lines`, nothing more.
   here) or make the busy check work, then check + record again; `CLEANUP_NEEDS_YES` — an unattended run cannot delete:
   run `/loadtest-data` attended; `CLEANUP_NOT_ALLOWED` / `ORDER_ITEMS_MISSING` — the order search did not keep to the
   pool's orders after the zero point, or came back without items: nothing was deleted, report it;
-  `STAND_OUTDATED` — the stand is behind the newest releases: step 2a; `VERSIONS_UNKNOWN` — the version sources did
+  `STAND_OUTDATED` — the stand is behind the newest releases: step 2a; behind **a standing plan's target** (the
+message names the plan): the update is planned but not deployed — no new plan; say the pull request must be merged and
+the deploy finish, then `/loadtest-data` again; `VERSIONS_UNKNOWN` — the version sources did
   not answer in an unattended run: run attended.
 - **NO-GO with fixable reasons** ⇒ step 3. A `STAND_OUTDATED` among them: step 2a first — preparing data on a stand
   that is about to be redeployed is wasted.
 
 ## 2a. The stand is behind the newest releases — the updated vc-package.json
 
-The plugin neither deploys nor opens a pull request (D-098). It prepares the stand's deploy manifest — vc-build's
+The plugin deploys nothing and never merges (D-098, D-099). It prepares the stand's deploy manifest — vc-build's
 standard `vc-package.json`, whose link `/loadtest-init` stores in `project-profile.json`
-`loadtest.stand.deployManifest` — moved to the newest releases, and a person puts it into the stand's repository:
+`loadtest.stand.deployManifest` — moved to the newest releases:
 
 ```bash
 node "$pluginRoot/scripts/stand-versions.mjs" plan [--manifest <local copy>]
 ```
 
 It reads the manifest (public HTTPS, no token; a private repository or Azure Repos: give a local copy with
-`--manifest`) and the newest releases, and writes `.vc-loadtest/stand-update/vc-package.json` (only version strings
-change; no module added or removed) and `changes.md` (the table, ready as a PR description). Show the operator the
-`table` and the `next` line — where the file goes — and stop: after their PR is merged and the stand deployed, the
-operator runs `/loadtest-data` again. No `deployManifest` set ⇒ say the stand is behind, list it, and point to
-`/loadtest-init` for the link. `changes: 0` with the stand still behind ⇒ the manifest is current but the deploy did
-not run: say so.
+`--manifest`) and the newest releases, raises every version, and **closes the requirements**: a module the new
+versions require and the manifest lacks is added at its newest release, next to the module that needs it (`added`).
+What cannot be met — a module the registry does not know, a platform too old — stops the plan with nothing written:
+relay `error`. It writes `.vc-loadtest/stand-update/vc-package.json`, `changes.md` (the table, the PR description) and
+`plan.json`, whose **target** is what `/loadtest-data` checks the stand against from now on (D-100).
+
+Show the operator the `table` as a short list (an added module with what requires it), then:
+
+- **`pr.possible: true`** — offer it, one AskUserQuestion: «Open the pull request into `<pr.base>` of `<pr.repo>`?»,
+  options **Open the PR** and **I'll do it myself**. Only after **Open the PR** in this chat:
+
+  ```bash
+  node "$pluginRoot/scripts/stand-versions.mjs" pr
+  ```
+
+  It commits the planned file on a new branch `vc-loadtest/stand-update-<time>`, pushes it through the bridge and
+  opens the PR (description: `changes.md`); give its `url`. It never merges: a person merges, the stand's CD deploys.
+  A stop saying the manifest changed since the plan ⇒ run `plan` again and offer again.
+- **`pr.possible: false`** — say `pr.why` in one line and the `next` line: a person puts the file in place.
+
+Then stop: after the merge and the deploy, the operator runs `/loadtest-data` again; the stand is checked against
+the plan's target, so a release published meanwhile does not send it round again. No `deployManifest` set ⇒ say the
+stand is behind, list it, and point to `/loadtest-init` for the link. `changes: 0` and `added: 0` with the stand still
+behind ⇒ the manifest is current but the deploy did not run: say so.
 
 ## 3. The fixes — only the steps `fixes.steps` lists, in that order
 
@@ -145,17 +167,18 @@ lines — never loop the fixes again without the person.
 
 ## Summary
 
-The decision, not a dump:
+The decision, not a dump — **plain text, never a code block** (a fenced block gets a Copy button in the app, as if
+it were a command; only commands go in fenced blocks). One list item per line, ✓ or ✗ first; the versions in their
+own line only — a version number never stands under a ✓ that is about something else. For example:
 
-```
-  ✓ platform 3.1076.0, accounts ready
-  ✗ orders: 152 of the pool created after the zero point
-  ✗ stock: 53 products out of stock
-  ✓ deleting 152 orders (your yes) … done, their stock is back
-  ✓ clearing the pool's carts … 41 carts
-  ✓ restocking to 9999 … 214 products
-  ✓ repeat check: GO
-```
+- ✓ versions: platform 3.1119.0 and every module on the newest releases
+- ✓ accounts of the pool in place
+- ✗ orders: 152 of the pool created after the zero point
+- ✗ stock: 53 products out of stock
+- ✓ deleting 152 orders (your yes) … done, their stock is back
+- ✓ clearing the pool's carts … 41 carts
+- ✓ restocking to 9999 … 214 products
+- ✓ repeat check: GO
 
 Add the reset id, every deletion (count, accounts, stand) and the notes `record` returned. `.vc-loadtest/stand.json`
 goes into the next run's folder (`/loadtest-run register`), and the report judges it: a judged run without it, or

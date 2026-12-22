@@ -13,8 +13,9 @@ import { anyRefused } from "../lib/sign-in.mjs";
 import { markBusyCheck, planFixes } from "../lib/stand-decision.mjs";
 import { judge } from "../lib/verdict.mjs";
 import * as V from "../tools/stand-verbs.mjs";
-import { compareVersions, foldVersions, latestReleases, manifestRegistries, parseManifestUrl, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
-import { checkVersions, editManifestText } from "../stand-versions.mjs";
+import { closeDependencies, compareVersions, foldVersions, latestReleases, manifestRegistries, parseManifestUrl, planTarget, releaseIndex, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
+import { checkVersions, editManifestText, insertModuleText, prBranch, prPossible } from "../stand-versions.mjs";
+import { decisionLines } from "../lib/stand-decision.mjs";
 import { nextStep } from "../chain.mjs";
 import { labelRun, standForRun } from "../run.mjs";
 
@@ -322,6 +323,57 @@ export async function cases() {
     foldVersions(busy, current);
     out.push(row("v9", "record run again on the same check: the earlier version reason is replaced, not kept — GO again when it was the only reason; other reasons stay", { first: "NO-GO", again: "GO", reasons: [], other: ["NO-GO", ["STAND_BUSY"]] },
       { first: afterUnknown, again: rec.decision, reasons: rec.reasons.map((r) => r.code), other: [busy.decision, busy.reasons.map((r) => r.code)] }));
+    // v10-v14 — 0.8.2, from the first live check: a module the new versions require (UCP → MCP broke the deploy);
+    // a plan's target stands while its deploy lands (D-100); one versions line; the pull request offer (D-099)
+    const reg2 = [
+      { Id: "VirtoCommerce.UCP", Versions: [{ Version: "3.1013.0", PlatformVersion: "3.1100.0", Dependencies: [{ Id: "VirtoCommerce.MCP", Version: "3.1005.0" }, { Id: "VirtoCommerce.Opt", Version: "1.0.0", Optional: true }] }] },
+      { Id: "VirtoCommerce.MCP", Versions: [{ Version: "3.1006.0", Dependencies: [{ Id: "VirtoCommerce.Core", Version: "3.1010.0" }] }] },
+      { Id: "VirtoCommerce.Core", Versions: [{ Version: "3.1009.0" }, { Version: "3.1016.0" }] },
+      { Id: "VirtoCommerce.Big", Versions: [{ Version: "2.0.0", PlatformVersion: "9.0.0" }] },
+    ];
+    const lat2 = latestReleases(reg2);
+    const idx2 = releaseIndex(reg2);
+    const man2 = { PlatformVersion: "3.1119.0", Sources: [{ Name: "GithubReleases", Modules: [{ Id: "VirtoCommerce.Core", Version: "3.1009.0" }, { Id: "VirtoCommerce.UCP", Version: "3.1013.0" }] }] };
+    const closed = closeDependencies(man2, idx2, lat2);
+    const bad = closeDependencies({ PlatformVersion: "3.1119.0", Sources: [{ Name: "S", Modules: [{ Id: "VirtoCommerce.Big", Version: "2.0.0" }, { Id: "X.Unknown", Version: "1.0.0" }] }] }, releaseIndex([...reg2, { Id: "X.Unknown", Versions: [{ Version: "1.0.0", Dependencies: [{ Id: "X.Gone", Version: "1.0.0" }] }] }]), lat2);
+    out.push(row("v10", "requirements closed: a required module the manifest lacks is added at its newest release, its own requirements followed, an older one raised; an optional one is not; what cannot be met is a problem",
+      { added: ["VirtoCommerce.MCP 3.1006.0 by VirtoCommerce.UCP"], raised: ["VirtoCommerce.Core 3.1009.0 → 3.1016.0"], problems: 0, bad: 2 },
+      { added: closed.added.map((a) => `${a.id} ${a.version} by ${a.requiredBy}`), raised: closed.raised.map((r) => `${r.id} ${r.from} → ${r.to}`), problems: closed.problems.length, bad: bad.problems.length }));
+    const text2 = JSON.stringify(man2, null, 2);
+    const ins = insertModuleText(text2, { id: "VirtoCommerce.MCP", version: "3.1006.0", after: "VirtoCommerce.UCP" });
+    const insMods = JSON.parse(ins).Sources[0].Modules.map((m) => m.Id);
+    out.push(row("v11", "the added module is written right after the module that needs it, the way that entry is written; the text parses; an unknown requirer is not placed",
+      { order: ["VirtoCommerce.Core", "VirtoCommerce.UCP", "VirtoCommerce.MCP"], indent: true, none: null },
+      { order: insMods, indent: /\n( *)"Id": "VirtoCommerce\.UCP"[\s\S]*\n\1"Id": "VirtoCommerce\.MCP"/.test(ins), none: insertModuleText(text2, { id: "A", version: "1", after: "Nope" }) }));
+    const tgt = planTarget({ PlatformVersion: "3.1119.0", Sources: [{ Modules: [{ Id: "VirtoCommerce.Catalog", Version: "3.1059.0" }] }] });
+    const planAt = "2026-12-22T10:00:00.000Z";
+    const plan = { at: planAt, from: link, target: tgt };
+    const later = new Date("2026-12-22T12:00:00Z");
+    const regNewer = [{ Id: "VirtoCommerce.Catalog", Versions: [{ Version: "3.1059.0" }, { Version: "3.1060.0" }] }];
+    const getNewer = async (url) => (url.includes("registry") ? regNewer : { tag_name: "3.1120.0" });
+    const onTarget = { version: "3.1119.0", modules: [{ id: "VirtoCommerce.Catalog", version: "3.1059.0" }] };
+    const belowTarget = { version: "3.1118.0", modules: [{ id: "VirtoCommerce.Catalog", version: "3.1059.0" }] };
+    const ownLink = async () => JSON.stringify(ownRegistry);
+    const met = await checkVersions({ platform: onTarget }, profileWith(link), { get: getNewer, getText: ownLink, virto, plan, now: later });
+    const notYet = await checkVersions({ platform: belowTarget }, profileWith(link), { get: getNewer, getText: ownLink, virto, plan, now: later });
+    const stale = await checkVersions({ platform: onTarget }, profileWith(link), { get: getNewer, getText: ownLink, virto, plan, now: new Date("2027-01-10T00:00:00Z") });
+    const otherLink = await checkVersions({ platform: onTarget }, profileWith("https://github.com/o/r/blob/main/vc-package.json"), { get: getNewer, getText: ownLink, virto, plan, now: later });
+    out.push(row("v12", "D-100: on the plan's target ⇒ no NO-GO, a release after the plan is a note; below the target ⇒ STAND_OUTDATED naming the plan; a plan older than 14 days or for another link ⇒ the newest releases again",
+      { met: [null, true], notYet: ["STAND_OUTDATED", true], stale: "STAND_OUTDATED", other: "STAND_OUTDATED" },
+      { met: [met.reason, met.notes.some((n) => /released after the plan/.test(n) && /Catalog 3\.1059\.0 → 3\.1060\.0/.test(n))], notYet: [notYet.reason?.code, /target of the plan made/.test(notYet.reason?.message || "")], stale: stale.reason?.code, other: otherLink.reason?.code }));
+    const linesOk = decisionLines({ decision: "GO", reasons: [], notes: [], versions: { checked: true, against: "plan", planAt, platform: { stand: "3.1119.0" } } });
+    const linesOld = decisionLines({ decision: "NO-GO", reasons: [{ code: "STAND_OUTDATED", message: "m", fixable: false }], notes: [], versions: { checked: true, platform: { stand: "3.1076.0" } } });
+    out.push(row("v13", "the versions get one line: ✓ when they check out, none beside a STAND_OUTDATED reason (no version under an unrelated ✓)",
+      { ok: 1, outdated: 0, under: false }, { ok: linesOk.filter((l) => l.startsWith("✓ versions")).length, outdated: linesOld.filter((l) => l.startsWith("✓")).length, under: linesOld.some((l) => l.startsWith("✓") && /3\.1076/.test(l)) }));
+    const ghFor = (repo, branches) => (args) => {
+      if (args[1] === `repos/${repo.name}`) { if (!repo.read) throw new Error("HTTP 404"); return { permissions: { push: repo.push } }; }
+      if (branches.some((b) => args[1] === `repos/${repo.name}/branches/${b}`)) return { name: "b" };
+      throw new Error("HTTP 404");
+    };
+    const wh = parseManifestUrl(link);
+    out.push(row("v14", "D-099: the PR is offered only on GitHub, with a token that may push, to a branch that exists; its branch is named after the plan",
+      { ok: true, noPush: false, noBranch: false, azure: false, local: false, branch: "vc-loadtest/stand-update-20261222-100000Z" },
+      { ok: prPossible(wh, "/x", ghFor({ name: wh.repo, read: true, push: true }, [wh.branch])).possible, noPush: prPossible(wh, "/x", ghFor({ name: wh.repo, read: true, push: false }, [wh.branch])).possible, noBranch: prPossible(wh, "/x", ghFor({ name: wh.repo, read: true, push: true }, [])).possible, azure: prPossible(parseManifestUrl("https://dev.azure.com/o/p/_git/r?path=/vc-package.json&version=GBmain"), "/x", () => ({})).possible, local: prPossible(null, "/x", () => ({})).possible, branch: prBranch(planAt) }));
   }
   return out;
 }

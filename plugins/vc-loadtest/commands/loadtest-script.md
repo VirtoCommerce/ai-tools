@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /loadtest-script
 
-Write to the operator in the language they write in. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
+Write to the operator in the language they write in. Present results as [`knowledge/presenting.md`](../knowledge/presenting.md) says. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
 and run every script **from the harness clone**. Every verb prints one JSON report; `"status": "stopped"` is a stop:
 say its `error` in one line and stop. The state is in `.vc-loadtest/state.json` under `script`, written only by the
 script — never edit it.
@@ -55,15 +55,20 @@ For **each group**, **twice** (walk 1, then walk 2 — a difference seen in one 
 one walk at a time on `playwright-chrome`:
 
 1. `browser_navigate` to the storefront URL.
-2. Walk the group's steps as a shopper would, in order: init → home → sign in → … → sign out. Steps one action does
-   together (init and home are the first page load) are marked one after the other: the calls go to the first, and the
-   next is not reported as empty. Sign in by typing the login as plain text and `LOADTEST_ACCOUNT_PASSWORD` into the
+2. Walk the group's steps as a shopper would, in order: init → home → sign in → … → sign out. A call belongs to the
+   last mark set before it, so mark a step **before** its action and the next one only **after the page has rendered**:
+   `init`, then `browser_navigate`, wait for the page (a visible element of it), then `home` — init and home are one
+   page load, and a `home` set before the page's first call leaves init empty. Sign in by typing the login as plain text and `LOADTEST_ACCOUNT_PASSWORD` into the
    password field (`browser_type`) — the lane types the value and masks it. Never type `{{…}}`, `$…` or a value,
    never ask for a password. If the name lands in the field as literal text, or the sign-in is refused, **stop and
    report — never retry** (repeated failures lock a shared account).
 3. **Before each step** mark it: `script-check.mjs mark --group <G> --walk <N> --step "<step>"` (`--missing` when the
-   step's control is not on the page — then do not improvise one). Use each step's request classes as the checklist of
-   what the page must trigger.
+   step's control is not on the page — then do not improvise one; what the page sent while you looked for it stays with
+   that step and is not compared). Use each step's request classes as the checklist of what the page must trigger.
+   **A walk that went wrong is never deleted or moved**: first say why — the storefront (a 500, a GraphQL error, a page
+   that does not open: a finding, its HAR is the evidence) or the walk (a selector that matched nothing, a timeout of
+   the lane) — and only a walk's own mistake is walked again, as the same walk number after `save-har` of the failed one
+   to `<G>.walk<N>.failed.har` (copy it; say which in the PR).
 4. `browser_close` — the lane writes its HAR only when the context closes — then
    `script-check.mjs save-har --group <G> --walk <N>`.
 
@@ -113,7 +118,16 @@ evidence), a journey, a renamed threshold carried over with its `_carriedOver` e
 added to `methodology.think` (an estimate — say in the commit which user action it stands for) and named in
 `think.pause('<name>')`. Never a k6 import, `http.`, `sleep(`, `__ENV` or a number in a journey — the zone's code is read
 against an allowlist (`knowledge/harness-rules.md`), so write in the shapes the files already use. Then
-`fix --commit-only --message "<what you wired>"`.
+`fix --commit-only --message "<what you wired>"`, then journal it: `script-check.mjs decide --id <D#> --wired --files
+<the files>`. **Every followed change is decided before a smoke** (the smoke refuses and names what is open): wired,
+or `decide --id <D#> --reason "<why the script does not follow it>"` — a real reason (sent only for data the walk did
+not pick; already sent in another step; a load change the owner decides: say which), never «not wired». A call the
+page now makes that the script lacks changes the load: wire it, or name it for the owner — never dismiss it as a walk
+artefact without the marks showing it.
+
+A finding you saw yourself that no detector names (a control without an accessible name, a page that misbehaves
+without an error): `script-check.mjs decide --finding --message "<what>" --group <G> --step "<s>"` — it goes into the
+journal, the page and the PR, never into a commit by hand.
 
 ### A new variant (`newVariants`, F1)
 
@@ -196,23 +210,11 @@ node "$pluginRoot/scripts/script-check.mjs" fix --commit-only --message "loadtes
 ```
 
 Writes `K6_Platform/load-tests/reports/<NN-NN>/script-update.html` and commits it (a commit that touches only
-`reports/<NN-NN>/` keeps the sha the smoke passed at). It is written for a reader who does not read code. On top, an
-**interactive map of every group's user path** (D-086): one tab per group («Group1 · Search products», its share of the
-users), drawn as a flowchart (ISO 5807 symbols): start and end terminators, the steps as blocks with arrows, the
-user's choices as diamonds whose ways out are labelled with their probabilities (`methodology.chance`), the script's
-own checks (did the search find products, did the product open) as pale diamonds asked in plain words (the code's own words when it has none), each repeat as
-a loop-limit pair («Repeat A · Repeats 10 times» … «End of repeat A», the condition where the code checks it, faint
-dashed sides between the two), a branch
-that ends the pass, leaves the repeat or skips to sign-out drawn to where it goes, every request of each step with what this
-update added, removed or replaced in colour, what a step changes on the stand («Changes: the cart», «Creates an order
-on the stand»), a side panel per step (what the user does, the pause, the walks' evidence, findings, every request) and
-«Play a visit». The path is read from the branch's `journeys/` and `pages/` code; when the reader cannot follow a
-group's code or its steps differ from `model.json`, that group is drawn in `model.json`'s step order and `report`'s
-`note` says why — say it to the operator. Below the map, the **details for the reviewer**: the **critical changes**
-(the versions and «new history line», thresholds, pauses, credential or load code, what the owner decides); the step
-map before and after; every followed operation with its HAR evidence; the findings; dry-run and smoke; the full diff,
-critical files marked. Its classes come from `classifyBranchDiff`, never by hand. Nothing is loaded from outside: the
-file opens offline in any browser.
+`reports/<NN-NN>/` keeps the sha the smoke passed at). On top, an **interactive map of every group's user path**
+(D-086), drawn from the branch's `journeys/` and `pages/`; below it, the details for the reviewer. What the page holds:
+[`knowledge/script-report.md`](../knowledge/script-report.md). When `report`'s `note` says a group was drawn in
+`model.json`'s step order (its code could not be followed), say it to the operator. The map runs in a browser only —
+an app's file preview shows the page without it.
 
 ## 6. One pull request
 
@@ -227,13 +229,15 @@ the rest. The plugin never merges it.
 
 Then hand it over, in this order, in one message:
 
-1. **The report** — the page's absolute path in the harness clone
-   (`<harness>/K6_Platform/load-tests/reports/<NN-NN>/script-update.html`), to open in a browser (a client that can
-   send a file to the user sends it as well). One line on what it shows: the user paths with the changed requests.
+1. **The report** — show it, never only name it: open the page in the operator's browser (`xdg-open` / `open` /
+   `start` with its absolute path `<harness>/K6_Platform/load-tests/reports/<NN-NN>/script-update.html`), send it as a
+   file when the client can, and write two or three lines of what it says: how many changes were wired and why the rest
+   were not, the findings, the smoke. Say the map is in the browser window (a preview shows no map).
 2. **The PR link** and one short block: ✓/✗ per step (walks, triage, fix, dry-run, smoke, page, PR), the critical
    changes in one line each, and the outcome — ready for the run at `<passedSha>`, or blocked and why.
 3. **The merge request, as a question in chat**: ask the operator to look at the page and the PR and to merge the PR
    when they agree (blocked: to merge only after the blocker is fixed, or to close it). Never merge it, never ask
    for permission to merge it yourself: the owner merges. The merge does not hold the run back: `/loadtest-run` runs
-   the sprint branch at `passedSha`. Run by `/loadtest`, this step asks nothing and waits for nothing — the chain goes
-   on to the run at once and puts the page, the PR and this merge request in its own summary.
+   the sprint branch at `passedSha`. Run by `/loadtest`, this step asks nothing and waits for nothing — but the page is still
+   shown (item 1) before the chain goes on to the stand and the run; the PR and this merge request go into the chain's
+   own summary.

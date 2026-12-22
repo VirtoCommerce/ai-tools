@@ -113,6 +113,45 @@ export function summarize(entries, triage = {}) {
   };
 }
 
+/** The followed changes nobody decided yet: neither applied nor journaled as not applied with a reason. Pure. */
+export const pendingFollows = (d) => (d?.entries || []).filter((e) => e.bin === "follow" && e.applied === null);
+
+/**
+ * Decide one followed change by hand (D-019 — never silently): `wired` (the agent wired it in operations/ or pages/
+ * and committed it with `fix --commit-only`; `files` names what changed) or not applied, with the reason in the
+ * agent's own words — why the script does not follow it (already sent in another step, sent only for data the walk
+ * did not pick, a methodology question for the owner, …). A generic reason is refused. Returns the entry.
+ */
+export function decideEntry(d, { id, wired = false, reason = null, files = [] }) {
+  const e = (d?.entries || []).find((x) => x.id === id);
+  if (!e) throw new Error(`no journal entry ${id}`);
+  if (e.bin !== "follow") throw new Error(`${id} is a ${e.bin}, not a followed change`);
+  if (wired) {
+    if (!files.length) throw new Error("--wired needs --files <the files that changed>");
+    e.applied = true;
+    e.change = { files, by: "hand" };
+    return e;
+  }
+  const why = String(reason || "").trim();
+  if (why.length < 20 || /^not (wired|applied)\b/i.test(why)) throw new Error("--reason must say why the script does not follow this change (at least a sentence), not only that it did not");
+  e.applied = false;
+  e.change = { reason: why, by: "hand" };
+  return e;
+}
+
+/**
+ * A finding the agent saw itself and no detector names (an accessibility gap, a control without a name, a page that
+ * misbehaves without an error): journaled as detector M1, never stopping a journey, kept in the report and the PR.
+ */
+export function addManualFinding(d, { group = null, step = null, op = null, message }) {
+  const text = String(message || "").trim();
+  if (text.length < 10) throw new Error("--message must describe the finding");
+  const n = (d.entries || []).reduce((m, e) => Math.max(m, Number(String(e.id).replace(/^D/, "")) || 0), 0) + 1;
+  const e = { id: `D${n}`, bin: "finding", detector: "M1", kind: null, fixability: null, group, step, op, message: text, differenceKey: null, stopsJourney: false, accepted: false, evidence: { walks: [], harEntries: [] }, applied: false, change: null, comparability: "unchanged", seenSince: null, manual: true };
+  d.entries = [...(d.entries || []), e];
+  return e;
+}
+
 /** Read / write the journal of a sprint. */
 export const readDecisions = (loadTests, sprint) => readJson(join(sprintDir(loadTests, sprint), "decisions.json"));
 export function writeDecisions(loadTests, sprint, d) {

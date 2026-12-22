@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /loadtest-run
 
-Write to the operator in the language they write in. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
+Write to the operator in the language they write in. Present results as [`knowledge/presenting.md`](../knowledge/presenting.md) says. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
 and run every script **from the harness clone** (the folder `/loadtest-init` set up). `sprint` = `model.json` →
 `sprint` (today `sprint-closed`).
 

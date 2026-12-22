@@ -46,6 +46,130 @@ export function latestReleases(registry) {
 }
 
 /**
+ * Every release of every module in the registry, with what it needs: Map<id, Map<version, { platform, deps: [{ id,
+ * version }] }>> — pre-releases left out, optional dependencies too (the platform loads a module without them). Pure.
+ */
+export function releaseIndex(registry) {
+  const out = new Map();
+  for (const e of Array.isArray(registry) ? registry : []) {
+    const id = e?.Id ?? e?.id;
+    if (!id) continue;
+    const vers = out.get(id) || new Map();
+    for (const v of e.Versions ?? e.versions ?? []) {
+      const ver = v?.Version ?? v?.version;
+      if (!ver || v?.VersionTag || v?.versionTag || parseVersion(ver)?.[3]) continue;
+      const deps = (v.Dependencies ?? v.dependencies ?? []).filter((d) => !(d?.Optional ?? d?.optional)).map((d) => ({ id: d.Id ?? d.id, version: d.Version ?? d.version })).filter((d) => d.id);
+      vers.set(ver, { platform: v.PlatformVersion ?? v.platformVersion ?? null, deps });
+    }
+    out.set(id, vers);
+  }
+  return out;
+}
+
+/**
+ * The manifest's required dependencies, closed (vc-build installs a module only when every module it requires is there,
+ * at its version or newer, on a platform at least its own): a required module the manifest lacks is ADDED at its newest
+ * release into the source that holds the module needing it, and its own requirements are followed in turn; a required
+ * module older than needed is raised to its newest release. What cannot be met — a module the registry does not know,
+ * a newest release still too old, a platform older than a module needs — is a problem: the plan stops on it, so a
+ * manifest that cannot deploy is never written. Returns { manifest, added: [{ id, version, requiredBy }], raised:
+ * [{ id, from, to, requiredBy }], problems: [text] }. Pure.
+ */
+export function closeDependencies(manifest, index, latest) {
+  const next = JSON.parse(JSON.stringify(manifest));
+  const added = [];
+  const raised = [];
+  const where = () => {
+    const m = new Map();
+    for (const s of next.Sources || []) for (const mod of s.Modules || []) m.set(mod.Id, { source: s, mod });
+    return m;
+  };
+  // Grow until nothing changes: an added module's own requirements are followed in the next round.
+  for (let round = 0; round < 50; round++) {
+    let changed = false;
+    const have = where();
+    for (const [id, { source, mod }] of have) {
+      for (const d of index.get(id)?.get(mod.Version)?.deps || []) {
+        const got = have.get(d.id);
+        const newest = latest.get(d.id);
+        if (!newest || compareVersions(newest, d.version) < 0) continue; // cannot be met: a problem below
+        if (!got) {
+          const entry = { Id: d.id, Version: newest };
+          source.Modules.push(entry);
+          added.push({ id: d.id, version: newest, requiredBy: id });
+          have.set(d.id, { source, mod: entry });
+          changed = true;
+        } else if (compareVersions(got.mod.Version, d.version) < 0) {
+          raised.push({ id: d.id, from: got.mod.Version, to: newest, requiredBy: id });
+          got.mod.Version = newest;
+          changed = true;
+        }
+      }
+    }
+    if (!changed) break;
+  }
+  const problems = [];
+  const have = where();
+  for (const [id, { mod }] of have) {
+    const rel = index.get(id)?.get(mod.Version);
+    if (!rel) continue;
+    if (rel.platform && compareVersions(next.PlatformVersion, rel.platform) < 0) problems.push(`${id} ${mod.Version} needs platform ${rel.platform} (the manifest has ${next.PlatformVersion})`);
+    for (const d of rel.deps) {
+      const got = have.get(d.id);
+      const newest = latest.get(d.id);
+      if (!got) problems.push(`${id} ${mod.Version} needs ${d.id} ${d.version}, which ${newest ? `has no release that new (newest ${newest})` : "the registry does not know"}`);
+      else if (compareVersions(got.mod.Version, d.version) < 0) problems.push(`${id} ${mod.Version} needs ${d.id} ${d.version}; the manifest has ${got.mod.Version} and no newer release is known`);
+    }
+  }
+  return { manifest: next, added, raised, problems: [...new Set(problems)].sort() };
+}
+
+/** The versions a plan moves the stand to (D-100): { platform, modules: { id: version } } of a planned manifest. Pure. */
+export function planTarget(manifest) {
+  const modules = {};
+  for (const s of manifest?.Sources || []) for (const m of s.Modules || []) if (m?.Id) modules[m.Id] = m.Version;
+  return { platform: manifest?.PlatformVersion ?? null, modules };
+}
+
+/** How long a plan's target stands in for the newest releases (D-100): one two-week sprint. */
+export const PLAN_TARGET_DAYS = 14;
+
+/**
+ * The plan's target when it still stands (D-100): made for this manifest link, at most PLAN_TARGET_DAYS old. Else null
+ * — the check compares with the newest releases again. Pure.
+ */
+export function standingTarget(plan, link, now = new Date()) {
+  if (!plan?.target?.platform || !plan.at || !link || plan.from !== link) return null;
+  const age = (now.getTime() - Date.parse(plan.at)) / 86_400_000;
+  return Number.isFinite(age) && age >= 0 && age <= PLAN_TARGET_DAYS ? plan.target : null;
+}
+
+/**
+ * The stand against a plan's target (D-100): what is still below the target (the update is not deployed yet: NO-GO),
+ * and what was released after the plan (newer than the target: a note for the next plan, never a NO-GO). A module the
+ * target does not name is compared with its newest release, as without a plan. Same shape as standAgainstReleases,
+ * plus `newer`. Pure.
+ */
+export function standAgainstTarget(stand, target, latest, platformLatest) {
+  const behind = [];
+  const unknown = [];
+  const newer = [];
+  for (const m of stand?.modules || []) {
+    const want = target.modules?.[m.id] ?? latest.get(m.id);
+    if (!want) { unknown.push(m.id); continue; }
+    const c = compareVersions(m.version, want);
+    if (c !== null && c < 0) behind.push({ id: m.id, stand: m.version, latest: want });
+    const l = latest.get(m.id);
+    if (target.modules?.[m.id] && l && compareVersions(l, target.modules[m.id]) > 0) newer.push({ id: m.id, target: target.modules[m.id], latest: l });
+  }
+  behind.sort((a, b) => a.id.localeCompare(b.id));
+  newer.sort((a, b) => a.id.localeCompare(b.id));
+  const pc = compareVersions(stand?.version, target.platform);
+  if (platformLatest && compareVersions(platformLatest, target.platform) > 0) newer.unshift({ id: "platform", target: target.platform, latest: platformLatest });
+  return { behind, unknown: unknown.sort(), newer, platform: { stand: stand?.version ?? null, latest: target.platform, behind: pc !== null && pc < 0 } };
+}
+
+/**
  * The stand against the newest releases: { behind: [{ id, stand, latest }], platform: { stand, latest, behind },
  * unknown: [id] }. `stand` = { version, modules: [{ id, version }] } (systeminfo). Pure.
  */
@@ -89,12 +213,18 @@ export function updatedManifest(manifest, latest, platformLatest) {
   return { manifest: next, changes };
 }
 
-/** The NO-GO reason for a stand behind the newest releases, or null. */
-export function outdatedReason(cmp) {
+/**
+ * The NO-GO reason for a stand behind the newest releases — or, with `planAt`, behind the plan's target (D-100: the
+ * update is planned, its deploy has not landed) — or null.
+ */
+export function outdatedReason(cmp, planAt = null) {
   const n = cmp.behind.length + (cmp.platform.behind ? 1 : 0);
   if (!n) return null;
   const list = [...(cmp.platform.behind ? [`platform ${cmp.platform.stand} → ${cmp.platform.latest}`] : []), ...cmp.behind.slice(0, 6).map((b) => `${b.id.replace(/^VirtoCommerce\./, "")} ${b.stand} → ${b.latest}`)];
-  return { code: "STAND_OUTDATED", message: `the stand is not on the newest releases: ${n} behind (${list.join(", ")}${n > list.length ? ", …" : ""}) — update it through its vc-package.json (stand-versions.mjs plan)`, fixable: false };
+  const more = `${list.join(", ")}${n > list.length ? ", …" : ""}`;
+  return planAt
+    ? { code: "STAND_OUTDATED", message: `the stand is not yet on the target of the plan made ${planAt}: ${n} below it (${more}) — the update is not deployed yet: merge its pull request and wait for the deploy`, fixable: false }
+    : { code: "STAND_OUTDATED", message: `the stand is not on the newest releases: ${n} behind (${more}) — update it through its vc-package.json (stand-versions.mjs plan)`, fixable: false };
 }
 
 /**

@@ -33,7 +33,7 @@
 // harness v2 catches a script exception inside the journey, so k6 no longer logs it as an exception — the old gate
 // "k6 logged no exception" is kept through this one. A skipped journey (a reason the user would also hit) is shown only.
 import { join } from "node:path";
-import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
+import { pendingFollows, readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { branchHead, harness, outputRoot, readJson, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { errorLines, launch, pollOnce, registerRun } from "../run.mjs";
 import { classify, recordOf, signatureOf } from "../lib/signatures.mjs";
@@ -235,6 +235,10 @@ export async function runSmoke({
   }
   if (!current) {
     if (attempts.filter((a) => a.status === "failed").length >= MAX_ATTEMPTS) throw new Stop(`${MAX_ATTEMPTS} smokes failed already`, 3);
+    // D-019: every followed change is decided before a smoke — wired, or not applied with its reason. Nothing goes to
+    // the run as "not wired" by default.
+    const pending = pendingFollows(readDecisions(harness.loadTests(root), sc.sprint));
+    if (pending.length) return { status: "refused", pending: pending.map((e) => ({ id: e.id, kind: e.kind, group: e.group, step: e.step, op: e.op })), reasons: [`${pending.length} followed change(s) not decided (${pending.slice(0, 8).map((e) => `${e.id} ${e.kind} ${e.op || ""}`.trim()).join(", ")}${pending.length > 8 ? ", …" : ""}) — wire each and \`decide --id <id> --wired --files <…>\`, or \`decide --id <id> --reason "<why the script does not follow it>"\``] };
     if (!dryRunPassed(sc, head)) return { status: "refused", reasons: [`dry-run has not passed at the branch head ${String(head || "?").slice(0, 10)}${sc.dryRun ? ` (last: ${sc.dryRun.pass ? "passed" : "failed"} at ${String(sc.dryRun.sha).slice(0, 10)}${sc.dryRun.dirty ? ", uncommitted changes" : ""})` : ""} — run script-check.mjs dry-run first`] };
     const r = await launchSmoke();
     if (r.status === "refused") return { status: "refused", reasons: r.reasons };
@@ -293,8 +297,6 @@ export async function runSmoke({
     dj.outcome = verdict.pass ? "ready-for-run" : phase.startsWith("blocked") ? phase : dj.outcome;
     if (verdict.pass) {
       dj.smokes.passedSha = current.sha;
-      // A followed change nobody wired before the run is journaled as such (D-019).
-      for (const e of dj.entries || []) if (e.bin === "follow" && e.applied === null) { e.applied = false; e.change = { reason: "not wired before the run" }; }
     }
   });
   return { status: phase, attempt: current.n, runId: current.runId, sha: current.sha, pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, journeys: verdict.journeys, runFolder: reg.dir };
