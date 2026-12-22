@@ -236,7 +236,7 @@ BSM-067,Platform REST API — Bulk Delete Without Auth Returns 401,Backend Smoke
 [SETUP] no Authorization header
 [HTTP] DELETE {{BACK_URL}}/api/order/customerOrders?ids=nonexistent-id
 [SETUP] no Authorization header","[STATUS] first DELETE returns 401 Unauthorized
-[BODY] no stack trace or internals in the 401 body (empty is expected)
+[BODY] no stack trace or internals in the 401 body (an empty body is acceptable)
 [STATUS] second DELETE also returns 401 (consistent across modules)",[HTTP] additionally verify: DELETE {{BACK_URL}}/api/members?ids=nonexistent → 401 (members module consistent),"HTTP 200 returned without auth on any endpoint (broken access control), HTTP 500 instead of 401, stack trace exposed in 401 body",none,"Suite 044 (Security Tests), Suite 049 (Platform API) | Synced: VCST-7333 (2026-12-22) - restated for the current build",Automated
 BSM-068,Platform Settings — User Lockout Configuration Accessible,Backend Smoke > Platform Admin,Medium,BL-AUTH-003,ECL-4.3,Admin logged in (BSM-001 passed),back_url={{BACK_URL}}; bearer_token=<from BSM-002>,"[HTTP] GET {{BACK_URL}}/api/platform/settings?keyword=lockout
 [SETUP] Authorization: Bearer {{bearer_token}}","[STATUS] HTTP 200 OK

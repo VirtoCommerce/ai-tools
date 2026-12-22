@@ -510,7 +510,7 @@ SEC-STATIC-001,Static content files - every file served from /cms-content keeps 
 [HTTP] (b) the same with the leading separator written twice, {{BACK_URL}}/ + P0 -> b_F
 [HTTP] (c) the same with the leading separator written three times -> c_F
 [HTTP] (d) the same with the separator between /cms-content and Themes written twice -> d_F
-[KEY] for each of the eight responses record status, Content-Type, Content-Security-Policy, X-Content-Type-Options","[STATUS] upHtml and upSvg are 200 (fixture present) {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
+[CAPTURE] for each of the eight responses record status, Content-Type, Content-Security-Policy, X-Content-Type-Options","[STATUS] upHtml and upSvg are 200 (fixture present) {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
 [STATUS] all eight responses a_F..d_F are 200 and return the uploaded file {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
 [HEADER] every 200 response carries X-Content-Type-Options: nosniff {SPEC} (VCST-7333 AC: files under /cms-content are served with nosniff) {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
 [HEADER] every 200 response carries a Content-Security-Policy that contains the sandbox directive, identical in this respect to the canonical response a_F {SPEC} (VCST-7333 AC: files under /cms-content are served with the CSP sandbox directive regardless of how the path is spelled) {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
