@@ -41,6 +41,18 @@ test("a pull request's numbers: review wait from ready, human rounds, failed CI"
   assert.equal(draft.hoursToFirstReview, 1, "a draft waits for review from the moment it is ready");
 });
 
+test("a cancelled check is not a failed one", () => {
+  const commit = (...nodes) => ({ commit: { statusCheckRollup: { state: "FAILURE", contexts: { nodes } } } });
+  const cancelled = { name: "auto-tests", conclusion: "CANCELLED" };
+  const only = prMetrics(node({ commits: { nodes: [commit(cancelled, { name: "lint", conclusion: "SUCCESS" })] } }));
+  assert.equal(only.failedCommits, 0, "a newer push cancelled the run");
+  assert.deepEqual(only.failedChecks, []);
+  const both = prMetrics(node({ commits: { nodes: [commit(cancelled, { name: "build", conclusion: "FAILURE" })] } }));
+  assert.equal(both.failedCommits, 1);
+  assert.deepEqual(both.failedChecks, ["build"]);
+  assert.equal(prMetrics(node({ commits: { nodes: [commit()] } })).failedCommits, 1, "a failed commit whose checks were not read still counts");
+});
+
 test("the summary counts, takes medians and ranks the failing checks", () => {
   const a = prMetrics(node());
   const b = prMetrics(node({ url: "v", state: "OPEN", mergedAt: null, commits: { nodes: [] } }));

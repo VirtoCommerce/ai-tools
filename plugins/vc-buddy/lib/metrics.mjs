@@ -9,7 +9,8 @@ export const median = (xs) => {
   const m = v.length >> 1;
   return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 };
-const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED"]);
+// A cancelled run is not a failure, but GitHub gives its commit the state FAILURE all the same.
+const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "STARTUP_FAILURE", "ACTION_REQUIRED"]);
 
 // One pull request (the graphql node bin/metrics.mjs reads) as the numbers the factory is judged by.
 export function prMetrics(pr, { ticketCreated = null, now = Date.now() } = {}) {
@@ -22,8 +23,11 @@ export function prMetrics(pr, { ticketCreated = null, now = Date.now() } = {}) {
   for (const c of pr.commits?.nodes ?? []) {
     const roll = c.commit?.statusCheckRollup;
     if (!roll || !FAILED.has(roll.state)) continue;
+    const checks = roll.contexts?.nodes ?? [];
+    const failed = checks.filter((x) => FAILED.has(x.conclusion ?? x.state));
+    if (!failed.length && checks.some((x) => x.conclusion === "CANCELLED")) continue;
     failedCommits++;
-    for (const x of roll.contexts?.nodes ?? []) if (FAILED.has(x.conclusion ?? x.state)) failedNames.add(x.name ?? x.context);
+    for (const x of failed) failedNames.add(x.name ?? x.context);
   }
   return {
     url: pr.url,
