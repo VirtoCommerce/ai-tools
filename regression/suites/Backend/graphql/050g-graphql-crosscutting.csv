@@ -293,3 +293,53 @@ XCC-GQL-025,xAPI quotes — legitimate status filter still returns the caller's 
 [ERRORS label=other_status] errors[] empty {OBSERVED}
 [COUNT label=other_status] data.quotes.items[*?id={{own_quote_id}}].length = 0 {OBSERVED}
 [DATA label=other_status] data.quotes.totalCount = 0 {OBSERVED}",[ADMIN] admin GET /api/quote/requests/{id} gives the quote's status: the status filter is built from it; the quote's presence in the caller's unfiltered list (same case) proves it is the caller's own,"by_status does not contain the caller's own quote (over-narrowing: scope forcing dropped or ignored the status term, or the caller scope returns nothing); by_status contains a quote of another status or another owner; other_status returns any quote; errors[] non-empty (NULL_REFERENCE here means a quote without languageCode or tier price, not this defect — KB-97C03EB4, KB-8E282E4F)",none — read-only,VCST-6251; xAPI; graphql-schema.md — Query.quotes; KB-874B24DD; vc-module-quote#168; QUOTE_TO_ACCEPT.id_slot3; Archetype:SCOPE; Technique:EP | Promoted: VCST-6251 (2026-11-04),Reviewed
+XCC-GQL-026,"xAPI query limits - a query nested deeper than the maximum depth, and one costlier than the maximum complexity, is refused with the documented message; ordinary queries and introspection still pass (guest and ORG_USER)",GraphQL > Cross-cutting > Query limits,Medium,,,"Runner-native. Guest section runs with no Authorization header; then ORG_USER. Read-only: nothing is written. The limits are STAND CONFIGURATION, not platform defaults: the Configuration Reference (VirtoCommerce:GraphQLComplexityValidation, MaxDepth / MaxComplexity / ListImpactMultiplier) documents them as unlimited unless set, and qa1 sets them through its deployment settings (vc-deploy-dev#7328: MaxDepth 15, MaxComplexity 1000000, ListImpactMultiplier 5). max_depth / max_complexity come from the env file (GRAPHQL_MAX_DEPTH / GRAPHQL_MAX_COMPLEXITY), which records the stand's configured values; an env that does not declare them is a stand without limits, the refusal steps return data and the case FAILs there as a configuration gap, not a product defect. The nested documents below are built for a depth limit of 15: re-cut them if the declared depth changes. Recursion comes from Category.childCategories (the only self-referencing xAPI type used here); depth is counted by the server (a document nested n levels of childCategories reports depth n+3).",max_depth={{GRAPHQL_MAX_DEPTH}}; max_complexity={{GRAPHQL_MAX_COMPLEXITY}}; store_id={{STORE_ID}},"[GQL-OP ok_guest]
+  query { categories(storeId: ""{{STORE_ID}}"", first: 1) { items { childCategories { id childCategories { id childCategories { id id } } } } } }
+[GQL-EXEC ok_guest]
+
+[GQL-OP intro_guest]
+  query { __schema { queryType { name } } }
+[GQL-EXEC intro_guest]
+
+[GQL-OP depth_at_limit_guest]
+  query { categories(storeId: ""{{STORE_ID}}"", first: 1) { items { childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id id } } } } } } } } } } } } } } }
+[GQL-EXEC depth_at_limit_guest]
+
+[GQL-OP depth_over_guest]
+  query { categories(storeId: ""{{STORE_ID}}"", first: 1) { items { childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id id } } } } } } } } } } } } } } } }
+[GQL-EXEC depth_over_guest]
+
+[GQL-OP depth_far_over_guest]
+  query { categories(storeId: ""{{STORE_ID}}"", first: 1) { items { childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id id } } } } } } } } } } } } } } } } } } } } } } }
+[GQL-EXEC depth_far_over_guest]
+
+[GQL-OP complex_guest]
+  query { categories(storeId: ""{{STORE_ID}}"", first: 1) { items { childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id id } } } } } } } } } } } } }
+[GQL-EXEC complex_guest]
+
+[AUTH role=ORG_USER]
+
+[GQL-OP ok_user]
+  query { categories(storeId: ""{{STORE_ID}}"", first: 1) { items { childCategories { id childCategories { id childCategories { id id } } } } } }
+[GQL-EXEC ok_user]
+
+[GQL-OP depth_over_user]
+  query { categories(storeId: ""{{STORE_ID}}"", first: 1) { items { childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id id } } } } } } } } } } } } } } } } } } } } } } }
+[GQL-EXEC depth_over_user]
+
+[GQL-OP complex_user]
+  query { categories(storeId: ""{{STORE_ID}}"", first: 1) { items { childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id childCategories { id id } } } } } } } } } } } } }
+[GQL-EXEC complex_user]","[ERRORS label=ok_guest] errors[] empty {SPEC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148): ordinary storefront queries are not refused)
+[ERRORS label=intro_guest] errors[] empty {SPEC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148)) {OBSERVED} (vcptcore_qa1 2026-12-21: introspection is unaffected)
+[ERRORS label=depth_over_guest] errors[] non-empty {DOC} (Configuration Reference GraphQLComplexityValidation: MaxDepth limits the nesting depth of a query)
+[DATA label=depth_over_guest] errors[0].message matches /too nested.*maximum allowed on this endpoint is {{max_depth}}\./ {DOC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148)) {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141)
+[DATA label=depth_over_guest] errors[0].extensions.code = COMPLEXITY {OBSERVED} (vcptcore_qa1 2026-12-21)
+[DATA label=depth_over_guest] data is null {DOC} (a refused query returns no data)
+[DATA label=depth_far_over_guest] errors[0].message matches /too nested.*maximum allowed on this endpoint is {{max_depth}}\./ {DOC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148))
+[DATA label=depth_at_limit_guest] errors[0].message matches /^Query is too complex/ {DOC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148): a document at exactly MaxDepth is not refused as too nested; this one is refused for complexity, so the depth check let it through) {OBSERVED} (vcptcore_qa1 2026-12-21)
+[ERRORS label=complex_guest] errors[] non-empty {DOC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148): queries over MaxComplexity are refused)
+[DATA label=complex_guest] errors[0].message matches /too complex.*maximum allowed on this endpoint is {{max_complexity}}\./ {DOC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148)) {OBSERVED} (vcptcore_qa1 2026-12-21)
+[DATA label=complex_guest] data is null {DOC}
+[ERRORS label=ok_user] errors[] empty {SPEC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148))
+[DATA label=depth_over_user] errors[0].message matches /too nested.*maximum allowed on this endpoint is {{max_depth}}\./ {DOC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148): the limits apply to authenticated callers too)
+[DATA label=complex_user] errors[0].message matches /too complex.*maximum allowed on this endpoint is {{max_complexity}}\./ {DOC} (Configuration Reference GraphQLComplexityValidation (vc-docs#148))","[NETWORK] a refused query is answered 4xx (observed 400), never 5xx; the refusal body carries no stack trace","no limit applied (an over-deep or over-costly query returns data, or runs for seconds); 5xx instead of a refusal; an ordinary query or introspection refused as too complex; the reported limit differs from the value the env declares; depth_at_limit is no longer refused as too complex because the complexity limit was raised (re-cut that document, not a product defect)",none - read-only,VCST-7333; Catches:VCST-7333; Archetype:BOUNDARY; Technique:BVA; Configuration Reference GraphQLComplexityValidation (vc-docs#148) {DOC}; limits delivered to the stand by vc-deploy-dev#7328 | Promoted: REG-2026-12-22-0901 (2026-12-22),Automated
