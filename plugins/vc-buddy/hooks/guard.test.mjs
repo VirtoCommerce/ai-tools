@@ -102,10 +102,27 @@ test("the deploy clone pushes only deployment branches", () => {
   const { data, env } = fresh();
   const clone = join(data, "deploy", "vc-deploy-dev");
   mkdirSync(clone, { recursive: true });
-  assert.deepEqual(run(bash(`git -C ${clone} push -u origin VCST-1-vcst-qa-deployment`), env), allow);
-  assert.deepEqual(run(bash(`git -C ${clone} push origin VCST-1-vcst-qa-deployment-2`), env), allow);
-  assert.deepEqual(run(bash(`git -C ${clone} push origin HEAD:vcst-qa`), env), deny(PUSH("vcst-qa")));
-  assert.deepEqual(run(bash(`cd ${clone} && git push origin vcptcore-qa1`), env), deny(PUSH("vcptcore-qa1")));
+  const quoted = JSON.stringify(clone);
+  assert.deepEqual(run(bash(`git -C ${quoted} push -u origin VCST-1-vcst-qa-deployment`), env), allow);
+  assert.deepEqual(run(bash(`git -C ${quoted} push origin VCST-1-vcst-qa-deployment-2`), env), allow);
+  assert.deepEqual(run(bash(`git -C ${quoted} push origin HEAD:vcst-qa`), env), deny(PUSH("vcst-qa")));
+  assert.deepEqual(run(bash(`cd ${quoted} && git push origin vcptcore-qa1`), env), deny(PUSH("vcptcore-qa1")));
+});
+
+test("knows the deploy clone by every spelling of its path", () => {
+  const { data, env } = fresh();
+  const clone = join(data, "deploy", "vc-deploy-dev");
+  mkdirSync(clone, { recursive: true });
+  const link = join(TMP, `link-${++n}`);
+  symlinkSync(data, link, process.platform === "win32" ? "junction" : "dir");
+  const spellings = [join(link, "deploy", "vc-deploy-dev"), realpathSync.native(clone)];
+  // Git Bash on Windows writes C:\x as /c/x.
+  if (process.platform === "win32")
+    spellings.push(clone.replace(/\\/g, "/").replace(/^([A-Za-z]):/, (_, d) => `/${d.toLowerCase()}`));
+  for (const dir of spellings) {
+    assert.deepEqual(run(bash(`git -C ${JSON.stringify(dir)} push origin HEAD:vcst-qa`), env), deny(PUSH("vcst-qa")), dir);
+    assert.deepEqual(run(bash("git push origin HEAD:vcst-qa", dir), env), deny(PUSH("vcst-qa")), dir);
+  }
 });
 
 test("denies git push origin dev", () => {
@@ -1029,7 +1046,7 @@ test("registers only real task worktrees and task branches through the state hel
   assert.equal(cli("worktree-add", wt), 0);
   assert.equal(cli("branch-add", "feat/key-1"), 0);
   assert.deepEqual(JSON.parse(spawnSync(process.execPath, [CLI, "flow"], { env, encoding: "utf8" }).stdout),
-    { branches: ["feat/key-1"], worktrees: [realpathSync.native(wt)] });
+    { branches: ["feat/key-1"], worktrees: [realpathSync.native(wt).replace(/\\/g, "/")] });
   assert.deepEqual(run(bash("git restore src", other), env), none, "a refused worktree gains no trust");
   assert.deepEqual(run(bash("git reset --hard", other), env), deny(DESTRUCTIVE));
   assert.deepEqual(run(bash("git push origin --delete dev", other), env), deny(DELETE));

@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The deploy clone is known by every spelling of its path — `vc-buddy` `0.1.59` — 2026-12-22
+
+- **A push straight to an environment branch is denied however the clone is written:** the guard missed the plugin's clone of vc-deploy-dev when it was reached through a link or as Git Bash writes Windows paths (`/c/Users/...`).
+- **Factory metrics:** a commit whose only bad checks were cancelled no longer counts as failed CI.
+- **The test suite passes on Windows:** quoted paths, forward slashes in the state file, line endings.
+
 ## The guard closes the copy that runs, not checkouts, and reads shell commands — `vc-secrets` `0.5.0` — 2026-12-19
 
 ### Changed

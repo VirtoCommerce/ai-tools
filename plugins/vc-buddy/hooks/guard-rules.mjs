@@ -77,6 +77,15 @@ function realOf(path, host) {
     tail = posix.join(posix.basename(head), tail);
   }
 }
+// The plugin's clone of vc-deploy-dev, by its path as written or the real path it leads to. Git Bash on Windows
+// writes C:\x as /c/x, which Node cannot resolve.
+function inDeployClone(dir, ctx) {
+  if (dir === null || !ctx.host.stateDir) return false;
+  const path = ctx.host.platform === "win32" ? dir.replace(/^\/([A-Za-z])(?=\/|$)/, "$1:") : dir;
+  const root = posix.join(slash(ctx.host.stateDir), "deploy");
+  const [real, realRoot] = [realOf(path, ctx.host), realOf(root, ctx.host)];
+  return within(path, root, ctx.host) || (real !== null && realRoot !== null && within(real, realRoot, ctx.host));
+}
 // A path inside the checkout of `dir`, both as written and as the real path it leads to.
 function inRepo(path, dir, ctx) {
   if (path === null || dir === null) return false;
@@ -364,7 +373,7 @@ function push(args, dir, ctx) {
 
   const resolved = dests.map((d) => (d === CURRENT ? (dir === null ? null : ctx.gitBranch(dir)) : d));
   // The deploy clone (bin/deploy.mjs) pushes only deployment branches: an environment branch redeploys on push.
-  const deployClone = dir !== null && ctx.host.stateDir && within(dir, posix.join(slash(ctx.host.stateDir), "deploy"), ctx.host);
+  const deployClone = inDeployClone(dir, ctx);
   for (const ref of resolved) {
     if (ref === null) return deny(REASON.push("an unknown current branch"));
     if (isProtected(ref) || (deployClone && !/-deployment(-\d+)?$/.test(ref))) return deny(REASON.push(ref));

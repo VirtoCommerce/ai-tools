@@ -99,7 +99,7 @@ test("addBranch and addWorktree append once", () => {
   addWorktree(`${wt}/`, file);
   const state = addWorktree(wt, file);
   assert.deepEqual(state.branches, ["feat/x"]);
-  assert.deepEqual(state.worktrees, [wt]);
+  assert.deepEqual(state.worktrees, [wt.replace(/\\/g, "/")]);
   assert.equal(isFlowBranch("feat/x", state), true);
   assert.equal(isFlowBranch("dev", state), false);
 });
@@ -143,7 +143,7 @@ test("CLI flow prints the remembered branches and worktrees", () => {
   const bad = run("worktree-add", dir);
   assert.equal(bad.status, 1);
   assert.match(bad.stderr, /not a task worktree/);
-  assert.deepEqual(JSON.parse(run("flow").stdout), { branches: ["feat/key-1"], worktrees: [wt] });
+  assert.deepEqual(JSON.parse(run("flow").stdout), { branches: ["feat/key-1"], worktrees: [wt.replace(/\\/g, "/")] });
 });
 
 test("CLI env-use then env prints the list", () => {

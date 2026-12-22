@@ -14,6 +14,7 @@ function source(dir) {
   mkdirSync(join(repo, "other"), { recursive: true });
   writeFileSync(join(repo, SKILL_PATH, "SKILL.md"), "v1\n");
   writeFileSync(join(repo, "other", "big.txt"), "not needed\n");
+  writeFileSync(join(repo, ".gitattributes"), "* -text\n"); // git on Windows may be set to check out CRLF
   git(["init", "--quiet", "-b", "main"], repo);
   git(["-c", "user.email=t@t", "-c", "user.name=t", "add", "."], repo);
   git(["-c", "user.email=t@t", "-c", "user.name=t", "commit", "--quiet", "-m", "one"], repo);
