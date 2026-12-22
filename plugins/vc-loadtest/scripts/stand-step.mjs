@@ -42,10 +42,11 @@ cli(async () => {
     ran = false;
     error = e.message;
   }
-  // Is the stand on the newest releases (D-097)? Behind ⇒ NO-GO STAND_OUTDATED; the sources not answering ⇒ a note
-  // (attended) or NO-GO (unattended). The vc-package.json that moves it: stand-versions.mjs plan.
-  const { checkVersions } = await import("./stand-versions.mjs");
-  const v = await checkVersions(stand, readJson(process.env.PROJECT_PROFILE_PATH || join(root, "project-profile.json")), { unattended: !!f.unattended });
+  // Is the stand on the newest releases (D-097) — or, while a plan stands, on that plan's target (D-100)? Behind ⇒
+  // NO-GO STAND_OUTDATED; the sources not answering ⇒ a note (attended) or NO-GO (unattended). The vc-package.json
+  // that moves it: stand-versions.mjs plan.
+  const { checkVersions, readPlan } = await import("./stand-versions.mjs");
+  const v = await checkVersions(stand, readJson(process.env.PROJECT_PROFILE_PATH || join(root, "project-profile.json")), { unattended: !!f.unattended, plan: readPlan(root) });
   foldVersions(stand, v);
   notes.push(...(v.notes || []));
   // Never earlier than the stand check it vouches for (clocks of two processes on one machine).

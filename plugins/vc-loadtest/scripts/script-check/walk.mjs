@@ -123,8 +123,10 @@ export function readWalkCalls({ har, marks = [], console: consoleErrors = [], fi
   const steps = [...marks].sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const stepAt = (t) => {
     let idx = 0;
-    // A step marked missing (its control was not on the page) owns no call: they stay with the step before it.
-    for (let k = 0; k < steps.length; k++) if (!steps[k].missing && String(steps[k].at) <= String(t)) idx = k;
+    // A step marked missing (its control was not on the page) owns the calls made while looking for it — opening the
+    // cart to find it empty loads the cart page; those calls are the missing step's, never the step before it (0.8.2:
+    // 17 cart-page calls landed in "sign-in" as new operations). Its calls are not compared (performedSteps).
+    for (let k = 0; k < steps.length; k++) if (String(steps[k].at) <= String(t)) idx = k;
     return steps.length ? idx : -1;
   };
   const noise = {};

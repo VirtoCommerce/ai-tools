@@ -13,8 +13,10 @@ import { checkRequests, classForm, filledPaths, filterTerms, formOverlaps, match
 import { diffGroup, shapeDiff } from "../script-check/diff.mjs";
 import { prBody } from "../script-check/pr.mjs";
 import { detectWalk, findingLimits, triage } from "../script-check/triage.mjs";
-import { keepDecided, performedSteps } from "../script-check/cycle.mjs";
-import { buildDecisions } from "../lib/decisions.mjs";
+import { inMissingStep, keepDecided, markStep, performedSteps } from "../script-check/cycle.mjs";
+import { addManualFinding, buildDecisions, decideEntry, pendingFollows } from "../lib/decisions.mjs";
+import { validateDocuments } from "../script-check/schema.mjs";
+import { readWalk } from "../script-check/walk.mjs";
 import { errorLines as errorLinesOf } from "../run.mjs";
 import { renameInModel } from "../script-check/fix.mjs";
 import { poolLabel, poolOf, walkAccount } from "../lib/pool.mjs";
@@ -23,7 +25,7 @@ import { openCheck } from "../script-check/resume.mjs";
 import { deriveFlows } from "../script-check/flow.mjs";
 import { flowData, stepRequests } from "../script-check/report-flow.mjs";
 import { readdirSync } from "node:fs";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const FX = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "fixtures", "reference", "script-check");
@@ -410,6 +412,74 @@ export async function cases() {
     const page = renderReport({ decisions: { sprint: "26-25", branch: "loadtest/sprint-26-25", outcome: "ready-for-run", entries: [], smokes: { attempts: [] } }, diff: "", flow: data });
     out.push(row("s73", "the page with the map: the data escaped inside its script, nothing loaded from outside, the map drawn in the page", { escaped: true, external: false, map: true },
       { escaped: !page.includes("<script>x") && page.includes("\\u003cscript>x"), external: /<link|\ssrc=|@import|url\((?!#)/i.test(page), map: page.includes('id="f-data"') && page.includes("f-flow") }));
+  }
+  { // s83-s88 — 0.8.2, from the first live sprint check (26-27)
+    // s83 a partial introspection (platform 3.1119: a schema without its query root) skips the check, never crashes
+    const safe = (f) => { try { return f(); } catch (e) { return { skipped: `threw: ${e.message.slice(0, 40)}` }; } };
+    const partial = safe(() => validateDocuments({ introspection: { __schema: { queryType: { name: "Query" }, types: [], directives: [] } } }, { A: "query A { x }" }));
+    const noRoot = safe(() => validateDocuments({ introspection: { __schema: { types: [] } } }, {}));
+    out.push(row("s83", "a partial introspection (no Query type, or no query root) is a skipped schema check with a note, not a crash",
+      { partial: true, noRoot: true, note: true }, { partial: partial.skipped, noRoot: noRoot.skipped, note: /schema check skipped/.test(partial.note || "") }));
+    // s84 S8: init and home are one page load; a home mark set before the page's first call leaves init empty
+    const m3 = { groups: { G: { share: 100, steps: ["init", "home"], requestMap: { init: ["InitializeApplication"], home: ["GetPage"] } } } };
+    const call3 = (i, op) => ({ id: `${i}-${op}`, stepIndex: i, graphql: true, operationName: op, url: "https://s.invalid/graphql", status: 200, data: {}, errors: [], method: "POST", firstParty: true, variables: {} });
+    const s8b = (calls) => detectWalk({ group: "G", walk: 1, steps: [{ step: "init" }, { step: "home" }], calls, noise: {}, console: [] }, { model: m3, limits: findingLimits(m3), firstPartyHosts: ["s.invalid"] }).filter((f) => f.detector === "S8").length;
+    out.push(row("s84", "S8: the step's calls came after the next mark (one page load, the mark a moment early) ⇒ no stop; control: never sent ⇒ S8",
+      { early: 0, never: 1 }, { early: s8b([call3(1, "InitializeApplication"), call3(1, "GetPage")]), never: s8b([call3(1, "GetPage")]) }));
+    // s85 a step marked missing owns the calls made while looking for it, and they are left out of the comparison
+    const tmp = mkdtempSync(join(tmpdir(), "vc-loadtest-ref-missing-"));
+    const at = (s) => `2026-12-22T11:06:${s}.000Z`;
+    writeFileSync(join(tmp, "G.walk1.steps.json"), JSON.stringify([{ step: "sign-in", at: at("07") }, { step: "clear cart", at: at("34"), missing: true }, { step: "search", at: at("50") }]));
+    const gql = (s, op) => ({ startedDateTime: at(s), time: 10, request: { method: "POST", url: "https://s.invalid/graphql", headers: [], postData: { text: JSON.stringify({ operationName: op, query: `query ${op} { x }`, variables: {} }) } }, response: { status: 200, headers: [], content: { size: 2, text: '{"data":{"x":1}}' } } });
+    writeFileSync(join(tmp, "G.walk1.har"), JSON.stringify({ log: { entries: [gql("10", "GetMe"), gql("39", "GetFullCart"), gql("49", "GetRecentlyBrowsed"), gql("51", "SearchProducts")] } }));
+    const w = readWalk(tmp, "G", 1, ["s.invalid"]);
+    const stepOf = (op) => w.steps[w.calls.find((c) => c.operationName === op).stepIndex].step;
+    const probe = inMissingStep(tmp, "G", 1);
+    rmSync(tmp, { recursive: true, force: true });
+    out.push(row("s85", "calls sent while a missing step's control was looked for belong to that step (not the step before) and are not compared",
+      { cart: "clear cart", browsed: "clear cart", me: "sign-in", probe: [false, true, true, false] },
+      { cart: stepOf("GetFullCart"), browsed: stepOf("GetRecentlyBrowsed"), me: stepOf("GetMe"), probe: ["10", "39", "49", "51"].map((s) => probe(at(s))) }));
+    // s86 a followed change is decided by hand — wired with its files, or not applied with a real reason; a bare
+    // "not wired" is refused
+    const tri = { entries: [{ bin: "follow", kind: "added", fixability: "wiring", group: "G", step: "clear cart", op: "GetPromotionCoupons", message: "m1" }, { bin: "follow", kind: "removed", fixability: "wiring", group: "G", step: "add to cart", op: "AddItem", message: "m2" }], stops: 0, noise: {}, independence: null, highlights: [], limits: {} };
+    const dj = buildDecisions({ sprint: "26-27", branch: "b", checkId: "c", triage: tri });
+    const refusedGeneric = (() => { try { decideEntry(dj, { id: "D1", reason: "not wired before the run" }); return false; } catch { return true; } })();
+    decideEntry(dj, { id: "D2", reason: "sent only for a configurable product; the walks picked a simple one" });
+    const left = pendingFollows(dj).map((e) => e.id);
+    decideEntry(dj, { id: "D1", wired: true, files: ["K6_Platform/load-tests/pages/CartPage.ts"] });
+    out.push(row("s86", "decide: a generic 'not wired' reason is refused; a real reason journals not applied; --wired needs files; nothing pending after both",
+      { refusedGeneric: true, left: ["D1"], after: [], d2: false, d1: true, files: ["K6_Platform/load-tests/pages/CartPage.ts"] }, { refusedGeneric, left, after: pendingFollows(dj).map((e) => e.id), d2: dj.entries[1].applied, d1: dj.entries[0].applied, files: (dj.entries[0].change?.files || []).map((f) => f?.path) }));
+    // s87 the smoke refuses while a followed change is undecided (nothing goes to the run as "not wired" by default)
+    const HEADX = "d".repeat(40);
+    const rootX = smokeRoot({ sprint: "26-27", branch: "loadtest/sprint-26-27", sha: HEADX, phase: "following", dryRun: { sha: HEADX, pass: true, dirty: false }, attempts: [] });
+    const repX = join(rootX, "K6_Platform", "load-tests", "reports", "26-27");
+    mkdirSync(repX, { recursive: true });
+    writeFileSync(join(repX, "decisions.json"), JSON.stringify(buildDecisions({ sprint: "26-27", branch: "b", checkId: "c", triage: tri })));
+    const firedX = [];
+    const gateX = await runSmoke({ root: rootX, once: true, model, headOf: () => HEADX, launchSmoke: async () => { firedX.push(1); return { status: "dispatched", runId: "lt-x", sha: HEADX }; }, poll: () => ({ status: "running" }) });
+    rmSync(rootX, { recursive: true, force: true });
+    out.push(row("s87", "smoke refuses while a followed change is neither wired nor journaled with a reason, naming each",
+      { status: "refused", pending: ["D1", "D2"], dispatched: 0 }, { status: gateX.status, pending: (gateX.pending || []).map((e) => e.id), dispatched: firedX.length }));
+    // s88 a finding journaled by hand (M1) survives a re-triage
+    const was = buildDecisions({ sprint: "26-27", branch: "b", checkId: "c", triage: tri });
+    addManualFinding(was, { group: "Group4", step: "orders page", message: "the orders list row button has no accessible name" });
+    const again = keepDecided(was, buildDecisions({ sprint: "26-27", branch: "b", checkId: "c", triage: tri }));
+    const m1 = again.entries.filter((e) => e.detector === "M1");
+    out.push(row("s88", "a manual finding (M1) is carried over by a re-triage, renumbered after the new entries",
+      { n: 1, id: "D3", findings: 1 }, { n: m1.length, id: m1[0]?.id, findings: again.summary.findings }));
+    // s89 a saved walk walked again: marking it refuses until its marks are moved aside (else they mix with the new
+    // walk's and read as steps that sent nothing); a walk not saved yet marks freely
+    const tmpR = mkdtempSync(join(tmpdir(), "vc-loadtest-ref-redo-"));
+    const tryMark = (walk, step) => { try { markStep(tmpR, { group: "G", walk, step }); return "ok"; } catch { return "refused"; } };
+    const first = [tryMark(1, "init"), tryMark(1, "home")];
+    writeFileSync(join(tmpR, "G.walk1.har"), "{}");
+    const redo = tryMark(1, "init");
+    renameSync(join(tmpR, "G.walk1.steps.json"), join(tmpR, "G.walk1.failed.steps.json"));
+    const moved = tryMark(1, "init");
+    const marksNow = JSON.parse(readFileSync(join(tmpR, "G.walk1.steps.json"), "utf8")).length;
+    rmSync(tmpR, { recursive: true, force: true });
+    out.push(row("s89", "a saved walk walked again: mark refuses until its marks are moved to .failed.steps.json; then the new walk starts with no old marks",
+      { first: ["ok", "ok"], redo: "refused", moved: "ok", marks: 1 }, { first, redo, moved, marks: marksNow }));
   }
   return out;
 }

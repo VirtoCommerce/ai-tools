@@ -255,8 +255,17 @@ export function planFixes({ reasons }) {
   return { steps, blockedBy };
 }
 
-/** One line per reason for the person — the decision, not a dump. */
+/**
+ * One line per reason for the person — the decision, not a dump. The stand's versions get ONE line, and only one:
+ * `✓` when they check out (the newest releases, or a standing plan's target — D-100), the STAND_OUTDATED reason when
+ * not; a version number never stands under a `✓` that is about something else.
+ */
 export function decisionLines(stand) {
   const head = stand.decision === "GO" ? "GO" : `NO-GO: ${stand.reasons.length} problem${stand.reasons.length === 1 ? "" : "s"} found`;
-  return [head, ...stand.reasons.map((r) => `${r.fixable ? "✗ (fixable)" : "✗"} ${r.code}: ${r.message}`), ...(stand.notes || []).map((n) => `· ${n}`)];
+  const v = stand.versions;
+  const outdated = (stand.reasons || []).some((r) => r.code === "STAND_OUTDATED");
+  const versions = v?.checked && !outdated
+    ? [`✓ versions: platform ${v.platform?.stand ?? "?"} and every module ${v.against === "plan" ? `on the target of the plan made ${v.planAt}` : "on the newest releases"}`]
+    : [];
+  return [head, ...versions, ...stand.reasons.map((r) => `${r.fixable ? "✗ (fixable)" : "✗"} ${r.code}: ${r.message}`), ...(stand.notes || []).map((n) => `· ${n}`)];
 }

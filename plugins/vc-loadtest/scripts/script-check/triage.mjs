@@ -175,7 +175,12 @@ export function detectWalk(walk, { model, limits, firstPartyHosts, scriptCounts 
       let prev = i - 1;
       while (prev >= 0 && walk.steps[prev] && walk.steps[prev].missing) prev--;
       const prevOps = new Set((byStep.get(prev) || []).filter((c) => c.graphql).map((c) => baseOf(c.operationName)));
-      const merged = prev >= 0 && expected.some((op) => prevOps.has(baseOf(op)));
+      // …nor when the NEXT performed step sent them: a mark set a moment before the page's first call (init and home
+      // are one page load; the call left after the home mark) — the same action, not a step that sent nothing.
+      let next = i + 1;
+      while (next < walk.steps.length && walk.steps[next] && walk.steps[next].missing) next++;
+      const nextOps = new Set((byStep.get(next) || []).filter((c) => c.graphql).map((c) => baseOf(c.operationName)));
+      const merged = (prev >= 0 && expected.some((op) => prevOps.has(baseOf(op)))) || (next < walk.steps.length && expected.some((op) => nextOps.has(baseOf(op))));
       if (expected.length && !merged) add("S8", step, null, `${step}: the step was done in the UI but sent no GraphQL call (the script sends ${expected.length})`);
     }
     const inSession = signOutAt < 0 || i < signOutAt;

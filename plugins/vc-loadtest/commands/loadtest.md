@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /loadtest
 
-Write to the operator in the language they write in. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`),
+Write to the operator in the language they write in. Present results as [`knowledge/presenting.md`](../knowledge/presenting.md) says. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`),
 work **from the harness clone**, and keep the chain's state through `scripts/chain.mjs` — never by editing
 `.vc-loadtest/state.json`.
 
@@ -45,6 +45,6 @@ Before each step print one line: `Launching /loadtest-<step>`. Run each step exa
 
 ## Summary
 
-One line per step (✓ / ✗ / …), the verdict with its reasons, the two pages (the script update's and the run's
-`report.html`, their paths, to open in a browser), the PR link with the request to the operator to merge it when they
+One line per step (✓ / ✗ / …), the verdict with its reasons, the two pages (the script update's — shown when its
+step ended — and the run's `report.html`, opened in the browser as `knowledge/presenting.md` says), the PR link with the request to the operator to merge it when they
 agree (`/loadtest-script` §6 — the plugin never merges), the run's id and k6 exit code.

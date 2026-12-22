@@ -10,7 +10,7 @@
 //   1. settings: the code host is read from the repository URL by vc-init (GitHub or Azure Repos); no
 //      project-profile.json yet ⇒ vc-init writes a SHORT one; vc-loadtest's block goes through vc-init's
 //      profile-set.mjs (vc-init is the only writer of the profile); the code token is declared in vc-secrets;
-//   2. trust + the code token (needs-trust, needs-secrets) — the clone needs the token;
+//   2. trust (needs-trust), then the code token only when `has` says it is not stored (needs-secrets) — the clone needs it;
 //   3. the clone: the harness repository's default branch into this folder through the bridge (git-gh / git-ado);
 //      an empty repository or one without a harness stops here (generating a harness is not built yet), and so does
 //      Azure Repos (running the load on Azure Pipelines is not built yet);
@@ -587,9 +587,9 @@ async function main() {
   const deps = spawnSync(process.execPath, [join(w.vcInit, "skills", "project-init", "install-deps.mjs")], { cwd: root, encoding: "utf8", timeout: 600_000 });
   if (deps.status !== 0) throw new Stop(`installing the plugins' npm dependencies failed: ${(deps.stderr || deps.stdout || "").trim().split("\n").pop()} — check the network and npm, then /loadtest-init again`, 2);
 
-  // Nothing can be stored for this folder yet when it holds no vc-secrets declarations: then an untrusted first run
-  // may ask for the token together with trust. Any other untrusted folder (moved, renamed, onboarded by /project-init)
-  // may already hold the token — it gets trust alone, and the stored token its own «use or overwrite» question.
+  // Nothing can be stored for this folder yet when it holds no vc-secrets declarations (its namespace is new). Every
+  // untrusted run gets trust alone; the next run asks `has`, and a token already stored gets its own «use or
+  // overwrite» question — `set` is never given for a token nobody checked.
   const firstSetup = !existsSync(join(root, ".claude", "vc-secrets.local.json"));
   // 1. Settings: the code host and the short profile (vc-init decides both), vc-loadtest's block, the code token.
   const min = vcInit(w.vcInit, "profile-minimal.mjs", ["--for", "loadtest", "--repo-url", f["repo-url"]]);
@@ -654,8 +654,10 @@ async function main() {
 
   // 2. trust, then the code token — the clone needs it.
   const [code] = secretStates(shim, [codeSecret]);
-  // Untrusted, vc-secrets cannot say whether the token is stored; on a first setup it is not, so `set` rides along.
-  if (code.stored === "unknown" && code.reason === "untrusted") return needs([code], firstSetup ? [trustStep, setCommand(code.name)] : [trustStep]);
+  // Untrusted, vc-secrets cannot say whether the token is stored: trust first, then the next run asks `has` and gives
+  // `set` only for a token that is not there. On a first setup the folder's namespace is new (each project folder keeps
+  // its own secrets), so the answer is known — `newFolder` lets the command say so instead of "could not check".
+  if (code.stored === "unknown" && code.reason === "untrusted") return needs([code], [trustStep], firstSetup ? { newFolder: true } : {});
   if (unreadable(code)) throw new Stop(`vc-secrets could not say whether ${code.name} is stored: ${code.why || "no answer"}`, 2);
   if (code.stored !== true) return needs([code], [...(declared.trustNeeded ? [trustStep] : []), setCommand(code.name)]);
 
@@ -754,6 +756,7 @@ async function main() {
     problems,
     live,
     restart: "restart Claude Code once, so its sessions see the bridge and the declarations",
+    next: problems.length ? null : "/loadtest <NN-NN>",
   });
 }
 

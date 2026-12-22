@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /loadtest-report
 
-Write to the operator in the language they write in. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
+Write to the operator in the language they write in. Present results as [`knowledge/presenting.md`](../knowledge/presenting.md) says. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
 and run the script **from the harness clone**. The verdict, the classes and the page are the script's: never judge,
 classify or rewrite them in chat.
 
@@ -62,4 +62,5 @@ Green / amber / red always come with an icon and a word.
 ## Tell the operator
 
 The verdict in one line with its reasons, whether the run is official and clean, what it was compared with, and the
-page (its path, to open in a browser). For DEGRADED or FAIL name the operations; do not explain them beyond the page.
+page — opened in the operator's browser and sent as a file when the client can (`knowledge/presenting.md`), never
+only its path. For DEGRADED or FAIL name the operations; do not explain them beyond the page.

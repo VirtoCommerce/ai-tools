@@ -10,6 +10,7 @@ cleanup permission, and moved to the shared account pool of harness v2 (D-084).
 | `cleanup` | the pool's orders after `stand.ordersBaselineAt`, deleted one by one after the operator's yes to the exact count and order set; waits ≤ 15 min for their stock | D-091 |
 | `clear-carts` | the items of the pool's carts (not the wishlist; no cart deleted) | D-039 |
 | versions (in `record`) | the stand's systeminfo against the newest releases (the registries its vc-package.json names, the platform's newest release); behind ⇒ NO-GO; `stand-versions.mjs plan` writes the updated vc-package.json and the table, a person opens the PR | D-097, D-098 |
+| versions, 0.8.2 | `plan` closes the modules' requirements (a required module the manifest lacks is added; what cannot be met stops the plan) and records its target; while the plan stands (14 days, same link) `record` checks the stand against that target — newer releases are a note; `stand-versions.mjs pr` opens the PR after the operator's yes, through the bridge (a new branch, one commit of the planned file, the stand branch as base), never merges | D-099, D-100 |
 | `restock` | every stock-tracked product below `stand.stockTarget` (9999) set to it at the main warehouse | D-093 |
 | `reindex` | only when the search lags and no stock reason explains it | D-094 |
 

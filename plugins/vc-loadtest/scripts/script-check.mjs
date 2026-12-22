@@ -18,13 +18,15 @@
 //                                                --again: a new attempt although one passed at this head
 //   report                                       the colour before/after page → reports/<NN-NN>/script-update.html
 //   pr                                           the sprint's ONE pull request into the default branch (open or update)
+//   decide --id <D#> (--wired --files <a,b> | --reason "<why>")   journal a followed change by hand (D-019)
+//   decide --finding --message "<what>" [--group <G>] [--step <s>] [--op <name>]   a finding no detector names (M1)
 //   grammar [--load-tests <dir>]                 every code file of the sprint zone on disk against the allowlist the
 //                                                bridge reads a branch with (after a harness change: the base must pass)
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { baseBranch, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readSettings, readState, Stop, updateState, vcRun } from "./lib/core.mjs";
-import { sprintDir, readDecisions, writeDecisions } from "./lib/decisions.mjs";
+import { addManualFinding, decideEntry, pendingFollows, sprintDir, readDecisions, writeDecisions } from "./lib/decisions.mjs";
 import { changePaths, LOAD_TESTS, zoneGrammarRefusals } from "./lib/branch-rules.mjs";
 import { journalStepMapOnly, runDryRun, stepMapOnly } from "./script-check/dry-run.mjs";
 import { openOrUpdatePr, prBody } from "./script-check/pr.mjs";
@@ -227,6 +229,29 @@ async function dryRunVerb(root) {
   return { status: r.pass && !dirty ? "passed" : "failed", sha, dirty, hars: files.length, groups: r.groups, ...(only.length ? { stepMapOnly: only } : {}), next: r.pass && !dirty ? "smoke" : dirty ? "commit the change (fix --commit-only), then dry-run again" : "fix what the groups report in graphql/, operations/, pages/ (or the step map, a new pause in methodology.think — harness-rules.md), fix --commit-only, then dry-run again" };
 }
 
+/**
+ * Journal by hand what no detector decides (D-019): a followed change wired (`--wired --files a,b`) or not applied with
+ * the agent's reason (`--reason "<why>"`), or a finding the agent saw itself (`--finding --message "<what>" [--group
+ * <G>] [--step <s>] [--op <name>]`). The journal is written only here, never edited as a file.
+ */
+function decideVerb(root, flags) {
+  const s = check(root);
+  const loadTests = harness.loadTests(root);
+  const d = readDecisions(loadTests, s.sprint);
+  if (!d) throw new Stop(`no reports/${s.sprint}/decisions.json — run triage first`, 2);
+  let e;
+  try {
+    e = flags.finding
+      ? addManualFinding(d, { group: flags.group || null, step: flags.step || null, op: flags.op || null, message: flags.message })
+      : decideEntry(d, { id: flags.id, wired: !!flags.wired, reason: flags.reason, files: String(flags.files || "").split(",").map((x) => x.trim()).filter(Boolean) });
+  } catch (err) {
+    throw new Stop(err.message, 3);
+  }
+  writeDecisions(loadTests, s.sprint, d);
+  const left = pendingFollows(d);
+  return { status: "ok", entry: { id: e.id, bin: e.bin, applied: e.applied, change: e.change, message: e.message }, pending: left.map((x) => x.id), next: left.length ? `decide the other ${left.length} followed change(s)` : "every followed change is decided — fix --commit-only if files changed, dry-run, then smoke" };
+}
+
 async function prVerb(root) {
   const s = check(root);
   const loadTests = harness.loadTests(root);
@@ -270,7 +295,7 @@ function grammarVerb(root, flags) {
 
 cli(async () => {
   const [verb, ...rest] = process.argv.slice(2);
-  const flags = parseFlags(rest, { bool: ["once", "commit-only", "missing", "again", "new"] });
+  const flags = parseFlags(rest, { bool: ["once", "commit-only", "missing", "again", "new", "wired", "finding"] });
   const root = outputRoot();
   switch (verb) {
     case "begin": return emit(await begin(root, flags));
@@ -297,6 +322,7 @@ cli(async () => {
       return emit(r, r.status === "passed" ? 0 : 1);
     }
     case "pr": return emit(await prVerb(root));
+    case "decide": return emit(decideVerb(root, flags));
     case "grammar": {
       const r = grammarVerb(root, flags);
       return emit(r, r.status === "ok" ? 0 : 3);

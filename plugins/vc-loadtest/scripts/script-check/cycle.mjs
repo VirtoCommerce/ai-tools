@@ -25,11 +25,16 @@ const WALK_RE = /^(.+)\.walk([0-9]+)\.har(\.json)?$/i;
 export function markStep(harDir, { group, walk, step, missing = false, at = new Date().toISOString() }) {
   if (!group || !walk || !step) throw new Stop("mark needs --group <G> --walk <N> --step <step name>", 2);
   const p = join(harDir, `${group}.walk${walk}.steps.json`);
+  // A walk already saved (its HAR is here) that is walked again would add its marks to the failed walk's: the old
+  // marks, with no call of the new HAR after them, would each read as a step that sent nothing (S8).
+  if (existsSync(p) && walkHarSaved(harDir, group, walk)) throw new Stop(`${group} walk ${walk} is saved already — to walk it again, first move ${group}.walk${walk}.steps.json to ${group}.walk${walk}.failed.steps.json (and copy its HAR to ${group}.walk${walk}.failed.har)`, 2);
   const marks = existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : [];
   marks.push({ step, at, ...(missing ? { missing: true } : {}) });
   writeFileSync(p, `${JSON.stringify(marks, null, 2)}\n`);
   return { status: "ok", file: p, marks: marks.length };
 }
+
+const walkHarSaved = (harDir, g, n) => existsSync(join(harDir, `${g}.walk${n}.har`)) || existsSync(join(harDir, `${g}.walk${n}.har.json`));
 
 /** The walk files of a check: { group: [1, 2] }. */
 export function walkFiles(harDir) {
@@ -43,6 +48,22 @@ export function walkFiles(harDir) {
 }
 
 /** The steps a walk performed (marked, not missing), or null when the walk has no marks (then every step counts). */
+/**
+ * Whether a walk request was sent while a step marked missing was being looked for (the walk opened the cart to find
+ * it empty): such calls are the walk's probe, not a user action the script repeats — never compared. Pure over the
+ * marks file; a walk without marks keeps every request.
+ */
+export function inMissingStep(harDir, group, walk) {
+  const p = join(harDir, `${group}.walk${walk}.steps.json`);
+  if (!existsSync(p)) return () => false;
+  const marks = JSON.parse(readFileSync(p, "utf8")).slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  return (at) => {
+    let cur = null;
+    for (const m of marks) if (String(m.at) <= String(at || "")) cur = m;
+    return !!(cur && cur.missing);
+  };
+}
+
 export function performedSteps(harDir, group, walk) {
   const p = join(harDir, `${group}.walk${walk}.steps.json`);
   if (!existsSync(p)) return null;
@@ -75,7 +96,14 @@ export function keepDecided(prevJournal, decisions) {
     const was = (e.applied === null || e.applied === undefined) && decided.get(key(e));
     if (was) { e.applied = false; e.change = was.change; }
   }
-  if (decisions.summary) decisions.summary.notApplied = (decisions.entries || []).filter((e) => e.bin === "follow" && e.applied === false).length;
+  // A finding the agent journaled by hand (M1, `decide --finding`) no detector will find again: it is carried over.
+  const n0 = (decisions.entries || []).length;
+  const manual = (prevJournal.entries || []).filter((e) => e.manual && e.detector === "M1");
+  decisions.entries = [...(decisions.entries || []), ...manual.map((e, i) => ({ ...e, id: `D${n0 + i + 1}` }))];
+  if (decisions.summary) {
+    decisions.summary.notApplied = (decisions.entries || []).filter((e) => e.bin === "follow" && e.applied === false).length;
+    decisions.summary.findings = (decisions.entries || []).filter((e) => e.bin === "finding").length;
+  }
   return decisions;
 }
 
@@ -118,7 +146,8 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
     for (const c of calls) scriptCounts[g][c.operationName] = (scriptCounts[g][c.operationName] || 0) + 1;
     diffs[g] = ns.map((n) => {
       const har = JSON.parse(readFileSync(harPath(harDir, g, n), "utf8"));
-      const reqs = harRequests(har, { group: g }).requests.map((r) => ({ ...r, variant: variantOf(r) }));
+      const probe = inMissingStep(harDir, g, n);
+      const reqs = harRequests(har, { group: g }).requests.filter((r) => !probe(r.at)).map(({ at, ...r }) => ({ ...r, variant: variantOf(r) }));
       for (const r of reqs) if (!walkDocs[r.operationName]) walkDocs[r.operationName] = r.query;
       // Only the steps this walk performed are compared: a step marked missing (no control, no password) sent nothing,
       // and the script's calls there are not "removed" by the site.
