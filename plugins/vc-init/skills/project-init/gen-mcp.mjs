@@ -54,7 +54,7 @@ import { declaredPasswords } from "./lib/passwords.mjs";
 // The ignore rules + writer live in lib/ because FOUR scripts create secret-bearing files at
 // four different onboarding steps and each must protect its own before writing it (VCST-5774
 // review #4). Re-exported so the existing unit tests keep importing them from here.
-import { SECRET_IGNORES, EVIDENCE_IGNORES, ignoreEntryFor, ensureGitignoreEntries, ensureProjectIgnores } from "./lib/gitignore.mjs";
+import { SECRET_IGNORES, EVIDENCE_IGNORES, ignoreEntryFor, ensureGitignoreEntries, ensureProjectIgnores, ignoreFile } from "./lib/gitignore.mjs";
 export { ensureGitignoreEntries, ignoreEntryFor, SECRET_IGNORES, EVIDENCE_IGNORES };
 
 // Read the shipped template from the plugin's own dir (works from any cwd); write
@@ -503,7 +503,7 @@ function main() {
   const ignoredSecrets = ensureProjectIgnores(projectRoot, generatedEntries);
   const ignoredEvidence = ensureGitignoreEntries(projectRoot, EVIDENCE_IGNORES);
   const ignored = [...ignoredSecrets, ...ignoredEvidence];
-  if (ignored.length) console.log(`[gen-mcp] .gitignore += ${ignored.join(", ")}`);
+  if (ignored.length) console.log(`[gen-mcp] ${ignoreFile(projectRoot)} += ${ignored.join(", ")}`);
 
   // The github server on a PAT axis is declared in vc-secrets; make sure that declaration exists and
   // matches the shipped shape. Idempotent — /project-init §3c normally wrote it already, so this

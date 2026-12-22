@@ -287,7 +287,8 @@ declined_card=@td(CYBERSOURCE_DECLINED.number)","[NAV] complete checkout to paym
 - Logged in as registered B2B user (organization member with PO payment permission)
 - Cart has at least one item
 - 'Purchase Order' or 'Wire Transfer' (manual/offline) payment method enabled in store settings
-- Admin access available to verify order status","FRONT_URL={{FRONT_URL}}, BACK_URL={{BACK_URL}}, USER_EMAIL={{B2B_USER_EMAIL}}, USER_PASSWORD={{B2B_USER_PASSWORD}}, ADMIN_EMAIL={{ADMIN_EMAIL}}, ADMIN_PASSWORD={{ADMIN_PASSWORD}}, PO_NUMBER=PO-TEST-{{TIMESTAMP}}","[NAV] Log in as {{B2B_USER_EMAIL}} / {{B2B_USER_PASSWORD}}; add at least one item to cart
+- Admin access available to verify order status
+- MarkPaidOnAuthorization is off for the store's manual payment method (default); the ""order is NOT Paid"" expectation is stated for that state.","FRONT_URL={{FRONT_URL}}, BACK_URL={{BACK_URL}}, USER_EMAIL={{B2B_USER_EMAIL}}, USER_PASSWORD={{B2B_USER_PASSWORD}}, ADMIN_EMAIL={{ADMIN_EMAIL}}, ADMIN_PASSWORD={{ADMIN_PASSWORD}}, PO_NUMBER=PO-TEST-{{TIMESTAMP}}","[NAV] Log in as {{B2B_USER_EMAIL}} / {{B2B_USER_PASSWORD}}; add at least one item to cart
 [NAV] Navigate to {{FRONT_URL}}/cart
 [WAIT] Wait for payment methods to render
 [ACT] Select payment method displayed as 'Manual' (label may say 'Manual' or contain 'Purchase Order' — the storefront displays it as 'Manual' with an 'Enter a purchase order number' textbox)

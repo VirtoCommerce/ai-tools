@@ -1,26 +1,27 @@
 {
- "wave": "W4",
- "owner": "Elena Mutykova",
- "status": "TRIAGED",
- "runIds": [
-  "REG-2026-12-09-W4-2048"
- ],
- "personas": "persona set S4 (clones of the shared accounts, bound with npm run persona:use -- S4 --release sprint-26-24 --wave W4)",
- "updatedAt": "2026-12-09",
- "totals": {
-  "planned": 236,
-  "executed": 236,
-  "pass": 114,
-  "fail": 9,
-  "blocked": 22,
-  "skipped": 91,
-  "ambiguous": 0
- },
- "untriaged": 0,
- "reports": {
-  "W4": {
-   "subtask": "114004",
-   "release": "114005"
+  "wave": "W4",
+  "owner": "Elena Mutykova",
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-09-W4-2048",
+    "REG-2026-12-10-WX-1516"
+  ],
+  "personas": "persona set S4 (clones of the shared accounts, bound with npm run persona:use -- S4 --release sprint-26-24 --wave W4)",
+  "updatedAt": "2026-12-10",
+  "totals": {
+    "planned": 236,
+    "executed": 236,
+    "pass": 125,
+    "fail": 9,
+    "blocked": 11,
+    "skipped": 91,
+    "ambiguous": 0
+  },
+  "untriaged": 0,
+  "reports": {
+    "W4": {
+      "subtask": "114004",
+      "release": "114005"
+    }
   }
- }
 }

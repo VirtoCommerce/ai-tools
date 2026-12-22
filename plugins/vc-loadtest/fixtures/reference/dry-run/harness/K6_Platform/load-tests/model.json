@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "sprint": "smoke",
+  "environment": { "name": "fixture-stand", "storefrontUrl": "https://storefront.invalid" },
+  "data": { "keywords": ["bolt"], "cartLineItems": 40 },
+  "methodology": { "think": { "login": [1, 3] } },
+  "groups": {
+    "Group1": { "share": 25, "accounts": { "prefix": "loadtest", "domain": "example.invalid", "from": 1, "to": 2 }, "steps": ["sign-in", "home"], "requestMap": { "sign-in": ["Token"], "home": ["GetMe"] } },
+    "Group2": { "share": 25, "accounts": { "prefix": "loadtest", "domain": "example.invalid", "from": 1, "to": 2 }, "steps": ["sign-in", "home"], "requestMap": { "sign-in": ["Token"], "home": ["GetMe"] } },
+    "Group3": { "share": 25, "accounts": { "prefix": "loadtest", "domain": "example.invalid", "from": 1, "to": 2 }, "steps": ["sign-in", "home"], "requestMap": { "sign-in": ["Token"], "home": ["GetMe"] } },
+    "Group4": { "share": 25, "accounts": { "prefix": "loadtest", "domain": "example.invalid", "from": 1, "to": 2 }, "steps": ["sign-in", "home", "cart"], "requestMap": { "sign-in": ["Token"], "home": ["Token"], "cart": ["ClearCart"] } }
+  },
+  "profiles": { "smoke": { "executor": "per-vu-iterations", "vusPerGroup": 1, "iterations": 1, "maxDuration": "5m", "debug": true, "cartLineItems": 3 } }
+}

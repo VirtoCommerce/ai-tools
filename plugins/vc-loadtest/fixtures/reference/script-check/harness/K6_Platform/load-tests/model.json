@@ -1,0 +1,77 @@
+{
+  "_note": "Synthetic reference fixture for /loadtest-script (stage 1, offline): one group, the smoke profile. Not the shipped model.",
+  "schemaVersion": 1,
+  "sprint": "smoke",
+  "environment": {
+    "name": "reference",
+    "storefrontUrl": "https://storefront.invalid"
+  },
+  "groups": {
+    "Group1": {
+      "title": "Search products",
+      "share": 100,
+      "accounts": {
+        "prefix": "RefAccount",
+        "domain": "example.invalid",
+        "from": 1,
+        "to": 2
+      },
+      "orders": "none",
+      "steps": [
+        "home",
+        "sign-in",
+        "product page",
+        "add to cart",
+        "sign-out"
+      ],
+      "requestMap": {
+        "home": [
+          "GetMe"
+        ],
+        "sign-in": [
+          "Token",
+          "GetMe"
+        ],
+        "product page": [
+          "GetProduct"
+        ],
+        "add to cart": [],
+        "sign-out": [
+          "Logout"
+        ]
+      }
+    }
+  },
+  "profiles": {
+    "smoke": {
+      "executor": "per-vu-iterations",
+      "vusPerGroup": 1,
+      "iterations": 1,
+      "debug": true,
+      "maxDuration": "12m"
+    }
+  },
+  "methodology": {
+    "think": {
+      "login": [
+        1,
+        3
+      ]
+    },
+    "chance": {
+      "openProductPage": 80,
+      "addProductToCart": 15,
+      "searchShare": 20
+    },
+    "search": {
+      "requestsPerJourney": 1,
+      "categoryPageScrolls": [
+        1,
+        1
+      ]
+    },
+    "order": {
+      "maxBrowseAttempts": 10
+    }
+  }
+}

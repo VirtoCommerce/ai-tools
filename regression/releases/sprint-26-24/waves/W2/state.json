@@ -4,16 +4,17 @@
   "status": "DONE",
   "runIds": [
     "REG-2026-12-10-W2-0032",
-    "REG-2026-12-10-W2-0337"
+    "REG-2026-12-10-W2-0337",
+    "REG-2026-12-10-WX-1516"
   ],
   "personas": "persona set S2 (clones of the shared accounts, bound with npm run persona:use -- S2 --release sprint-26-24 --wave W2)",
   "updatedAt": "2026-12-10",
   "totals": {
     "planned": 227,
     "executed": 227,
-    "pass": 142,
-    "fail": 13,
-    "blocked": 34,
+    "pass": 151,
+    "fail": 14,
+    "blocked": 24,
     "skipped": 38,
     "ambiguous": 0
   },

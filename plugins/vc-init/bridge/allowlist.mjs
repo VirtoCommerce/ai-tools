@@ -30,10 +30,19 @@ export const TOOL_GROUP = Object.freeze({
   jira: "jira",
   onboard: "onboard",
   runner: "runner",
+  // vc-loadtest (VCST-6073): one script each, with only its own group's secrets and the pins the trusted
+  // declaration gives its task (parsePins). dispatch re-binds the stored github-pat, publish the jira-token;
+  // only the stand's passwords are new secrets.
+  "loadtest-dispatch": "loadtest-dispatch",
+  "loadtest-stand": "loadtest",
+  "loadtest-publish": "loadtest-publish",
 });
 
 /** The groups, i.e. the vc-secrets tasks `vc-init-<group>`. */
-export const GROUPS = Object.freeze(["github", "ado", "jira", "onboard", "runner"]);
+export const GROUPS = Object.freeze(["github", "ado", "jira", "onboard", "runner", "loadtest-dispatch", "loadtest", "loadtest-publish"]);
+
+/** The vc-loadtest groups: the only ones whose task declaration carries pins, and that have no session route. */
+export const LOADTEST_GROUPS = Object.freeze(["loadtest-dispatch", "loadtest", "loadtest-publish"]);
 
 /** Hosts a git credential (and a URL argument) may name, per git tool. */
 export const GIT_HOSTS = Object.freeze({
@@ -340,6 +349,195 @@ function checkOnboard(args) {
 }
 
 /**
+ * vc-loadtest tools: a verb, then only the flags that verb takes, each value matching its shape. The caller
+ * never names WHERE the tool acts — no repository, workflow, host or URL: those are the task's pins
+ * (parsePins), so an agent's command line can only choose among what the operator trusted.
+ */
+const RE = Object.freeze({
+  profile: /^[a-z][a-z0-9-]{0,40}$/,
+  runId: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/,
+  // A branch name — not HEAD, not a refs/ path, no component starting with "." or ending in ".lock", no final ".". Which ones a run
+  // may start from is the task's business (checkPinnedRef): the harness's default branch (the `base` pin, written by
+  // /loadtest-init from the clone) or a sprint branch loadtest/sprint-<NN-NN>.
+  ref: /^(?!HEAD$)(?!refs\/)(?!.*(?:^|\/)\.)(?!.*\.lock(?:\/|$))(?!.*\.$)(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\/$)[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/,
+  sprintRef: /^loadtest\/sprint-[0-9]{2}-[0-9]{2}$/,
+  sha: /^[0-9a-f]{40}$/,
+  // Tightens only (0 < f <= 1): a run can be made to fail on purpose (§11a item 3), never loosened.
+  factor: /^(0\.(?=\d*[1-9])\d{1,4}|1(\.0{1,4})?)$/,
+  int: /^[0-9]{1,7}$/,
+  issueKey: /^[A-Z][A-Z0-9]{0,15}-[0-9]{1,8}$/,
+  project: /^[A-Z][A-Z0-9]{0,15}$/,
+  sprint: /^[0-9]{2}-[0-9]{2}$/,
+  digits: /^[0-9]{1,20}$/,
+});
+/** A path the tool reads or writes: relative, inside the cwd — never absolute, never `..`, never a URL. */
+export function isRelPath(v) {
+  const s = String(v ?? "");
+  if (!s || s.length > 300 || /[\0\r\n]/.test(s)) return false;
+  if (/^[\\/]/.test(s) || /^[A-Za-z]:/.test(s) || /:\/\//.test(s) || s.startsWith("~")) return false;
+  return !s.split(/[\\/]/).some((seg) => seg === "..");
+}
+/** The run folders a loadtest tool may read from or write to — never `.env.local`, the account store or `.git/`. */
+export const RUN_DIRS = Object.freeze(["test-results/", ".vc-loadtest/"]);
+export function isRunPath(v) {
+  const s = String(v ?? "").replace(/\\/g, "/");
+  return isRelPath(s) && RUN_DIRS.some((d) => s.startsWith(d) && s.length > d.length);
+}
+const runPath = { test: isRunPath };
+const BOOL = null;
+/** tool → verb → flag → value shape (null = a boolean flag) ; `required` lists the flags a verb needs. */
+export const LOADTEST_TOOLS = Object.freeze({
+  "loadtest-dispatch": {
+    run: { flags: { "--profile": RE.profile, "--run-id": RE.runId, "--ref": RE.ref, "--sha": RE.sha, "--threshold-factor": RE.factor, "--debug": BOOL, "--json": BOOL }, required: ["--profile", "--run-id", "--ref", "--sha"],
+      // A threshold factor is for a smoke only (§11a item 3): it never touches a judged run. --debug only sends the run
+      // to the debug index; the tool decides when a run may go without it (vc-loadtest harness-rules.md §Debug mode).
+      together: (seen, values) => (seen.has("--threshold-factor") && values["--profile"] !== "smoke" ? "--threshold-factor is allowed only with --profile smoke" : null) },
+  },
+  // No --model: the stand script reads the harness's own load-tests/model.json, where the cleanup permission a
+  // person wrote lives (§5.1) — a caller must not be able to point it at another file.
+  "loadtest-stand": {
+    whoami: { flags: { "--json": BOOL }, required: [] },
+    check: { flags: { "--profile": RE.profile, "--state-dir": runPath, "--out": runPath, "--unattended": BOOL, "--json": BOOL }, required: [] },
+    sales: { flags: { "--state-dir": runPath, "--out": runPath, "--json": BOOL }, required: [] },
+    cleanup: { flags: { "--profile": RE.profile, "--state-dir": runPath, "--out": runPath, "--approved-orders": RE.int, "--unattended": BOOL, "--dry-run": BOOL, "--json": BOOL }, required: [],
+      // A count a person approved in chat cannot come with an unattended run (§5.1: unattended ⇒ NO-GO).
+      together: (seen) => (seen.has("--unattended") && seen.has("--approved-orders") ? "--approved-orders (a person's yes) cannot be combined with --unattended" : null) },
+    "clear-carts": { flags: { "--state-dir": runPath, "--out": runPath, "--dry-run": BOOL, "--json": BOOL }, required: [] },
+    restore: { flags: { "--golden": runPath, "--state-dir": runPath, "--out": runPath, "--json": BOOL }, required: ["--golden"] },
+    restock: { flags: { "--profile": RE.profile, "--state-dir": runPath, "--out": runPath, "--dry-run": BOOL, "--json": BOOL }, required: [] },
+    reindex: { flags: { "--out": runPath, "--json": BOOL }, required: [] },
+    golden: { flags: { "--out": runPath, "--json": BOOL }, required: ["--out"] },
+  },
+  "loadtest-publish": {
+    "find-issue": { flags: { "--project": RE.project, "--sprint": RE.sprint, "--json": BOOL }, required: ["--project", "--sprint"] },
+    comment: { flags: { "--key": RE.issueKey, "--body-file": runPath, "--comment-id": RE.digits, "--run-id": RE.runId, "--json": BOOL }, required: ["--key", "--body-file"] },
+    attach: { flags: { "--key": RE.issueKey, "--file": runPath, "--json": BOOL }, required: ["--key", "--file"] },
+  },
+});
+
+/**
+ * The values of a loadtest command's run-folder flags (`--out`, `--state-dir`, `--golden`, `--body-file`, `--file`), for
+ * a command line checkArgv has accepted. isRunPath judges them as strings only; the inner side (run.mjs runPathEscape)
+ * resolves each through symlinks before the tool starts. Pure.
+ */
+export function runPathValues(tool, args) {
+  const verbs = LOADTEST_TOOLS[tool];
+  const [verb, ...rest] = args;
+  const spec = verbs && Object.prototype.hasOwnProperty.call(verbs, verb) ? verbs[verb] : null;
+  if (!spec) return [];
+  const values = [];
+  for (let i = 0; i < rest.length; i++) {
+    const name = flagName(rest[i]);
+    const shape = name !== null && Object.prototype.hasOwnProperty.call(spec.flags, name) ? spec.flags[name] : undefined;
+    if (shape === BOOL || shape === undefined) continue;
+    const value = rest[i].includes("=") ? rest[i].slice(rest[i].indexOf("=") + 1) : rest[++i];
+    if (shape === runPath) values.push(value);
+  }
+  return values;
+}
+
+function checkLoadtest(tool, args) {
+  const verbs = LOADTEST_TOOLS[tool];
+  const [verb, ...rest] = args;
+  if (!verb || !Object.prototype.hasOwnProperty.call(verbs, verb)) return no(`${tool} needs one of: ${Object.keys(verbs).join(", ")}`);
+  const { flags, required, together } = verbs[verb];
+  if (rest.some((a) => /:\/\//.test(a))) return no(`${tool}: a URL argument is not allowed — the tool's target is pinned in its trusted declaration`);
+  const seen = new Set();
+  const values = {};
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
+    const name = flagName(a);
+    if (name === null) return no(`${tool} ${verb}: unexpected argument ${JSON.stringify(a)}`);
+    if (["--repo", "-R", "--workflow", "--host", "--url", "--base-url", "--api-base", "--pin"].includes(name)) {
+      return no(`${tool}: ${name} is not allowed — repository, workflow and host are pins of the trusted declaration`);
+    }
+    if (!Object.prototype.hasOwnProperty.call(flags, name)) return no(`${tool} ${verb}: unknown flag ${name} (allowed: ${Object.keys(flags).join(", ")})`);
+    if (seen.has(name)) return no(`${tool} ${verb}: ${name} given twice`);
+    seen.add(name);
+    const shape = flags[name];
+    if (shape === BOOL) {
+      if (a.includes("=")) return no(`${tool} ${verb}: ${name} takes no value`);
+      continue;
+    }
+    const value = a.includes("=") ? a.slice(a.indexOf("=") + 1) : rest[++i];
+    if (typeof value !== "string" || value.startsWith("-") || !shape.test(value)) return no(`${tool} ${verb}: ${name} has an invalid value ${JSON.stringify(value ?? "")}${shape === runPath ? ` (files only under ${RUN_DIRS.join(" or ")})` : ""}`);
+    values[name] = value;
+  }
+  for (const r of required) if (!seen.has(r)) return no(`${tool} ${verb}: ${r} is required`);
+  const clash = together ? together(seen, values) : null;
+  if (clash) return no(`${tool} ${verb}: ${clash}`);
+  return ok();
+}
+
+/** The shape of each pin value. */
+export const PIN_SHAPES = Object.freeze({
+  repo: /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/(?!\.\.?$)[A-Za-z0-9._-]{1,100}$/,
+  workflow: /^[A-Za-z0-9][A-Za-z0-9._-]{0,100}\.ya?ml$/,
+  // The harness's default branch, read from the clone by /loadtest-init (vc-loadtest D-043) — never a sprint branch.
+  base: /^(?!loadtest\/)(?!HEAD$)(?!refs\/)(?!.*(?:^|\/)\.)(?!.*\.lock(?:\/|$))(?!.*\.$)(?!.*\.\.)(?!.*\/\/)(?!.*@\{)(?!.*\/$)[A-Za-z0-9][A-Za-z0-9._\/-]{0,99}$/,
+  // A DNS name whose last label has a letter (never a bare IP address) — or a loopback stand with its port,
+  // `localhost:<port>` / `127.0.0.1:<port>` (vc-loadtest D-040: the local copy of a stand; nothing leaves the machine).
+  host: /^(?:(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?|(?:localhost|127\.0\.0\.1):(?:[1-9]\d{0,3}|[1-5]\d{4}|6[0-4]\d{3}|65[0-4]\d{2}|655[0-2]\d|6553[0-5]))$/,
+});
+const PINS_OF = Object.freeze({ "loadtest-dispatch": ["repo", "workflow", "base"], loadtest: ["host"], "loadtest-publish": [] });
+
+/**
+ * The pins a loadtest task declaration carries after `--inner <group>`: `--pin repo=<owner/name>`, `--pin
+ * workflow=<file>.yml` (the workflow that runs the load), `--pin base=<branch>` (the harness's default branch, read
+ * from the clone — not an operator's choice, so not a test mode), `--pin host=<hostname>`. They exist only in the
+ * trusted declaration —
+ * the caller cannot reach this argv — and the inner side hands them to the script itself (VC_LOADTEST_PINS).
+ * Any other group takes no argument here. Pure.
+ * @returns {{ ok: true, pins: object|null } | { ok: false, reason: string }}
+ */
+export function parsePins(group, rest = []) {
+  if (!LOADTEST_GROUPS.includes(group)) {
+    return rest.length ? no(`the ${group} task takes no argument after --inner ${group}`) : { ok: true, reason: "", pins: null };
+  }
+  const pins = { repo: null, workflow: null, base: null, host: null };
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] !== "--pin") return no(`--inner ${group}: unexpected argument ${JSON.stringify(rest[i])}`);
+    const v = rest[++i];
+    const eq = typeof v === "string" ? v.indexOf("=") : -1;
+    if (eq < 1) return no(`--inner ${group}: --pin needs key=value`);
+    const [key, value] = [v.slice(0, eq), v.slice(eq + 1)];
+    if (!PINS_OF[group].includes(key)) {
+      // A declaration from before vc-init 0.13.0 pinned workflow.run / workflow.export-es and no base.
+      const stale = group === "loadtest-dispatch" && key.startsWith("workflow.") ? " — this declaration is from an older vc-loadtest: run /loadtest-init again, then vc-secrets trust" : "";
+      return no(`--inner ${group}: the pin ${JSON.stringify(key)} does not belong to this group (allowed: ${PINS_OF[group].join(", ") || "none"})${stale}`);
+    }
+    if (!PIN_SHAPES[key].test(value)) return no(`--inner ${group}: the pin ${key}=${JSON.stringify(value)} is malformed`);
+    if (pins[key] !== null) return no(`--inner ${group}: the pin ${key} is given twice`);
+    pins[key] = value;
+  }
+  if (group === "loadtest-dispatch" && (!pins.repo || !pins.workflow || !pins.base)) {
+    return no("the loadtest-dispatch task needs --pin repo=<owner/name>, --pin workflow=<file>.yml and --pin base=<default branch>");
+  }
+  if (group === "loadtest" && !pins.host) return no("the loadtest task needs --pin host=<stand host>");
+  return { ok: true, reason: "", pins };
+}
+
+/**
+ * Whether a checked loadtest command starts from a branch its task allows: a dispatch `run` only from the pinned
+ * `base` (the harness's default branch) or a sprint branch loadtest/sprint-<NN-NN>. checkArgv judged the shape; this
+ * needs the trusted pins, so the inner side calls it. Pure.
+ */
+export function checkPinnedRef(tool, args, pins) {
+  // Not judged here: whether --sha is on --ref. That needs the repository; vc-loadtest's dispatch script checks it
+  // (the sha must be the head of the ref it dispatches) before it starts the workflow.
+  if (tool !== "loadtest-dispatch") return ok();
+  const [verb, ...rest] = args;
+  if (verb !== "run") return ok();
+  let ref = null;
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === "--ref") ref = rest[i + 1];
+    else if (rest[i].startsWith("--ref=")) ref = rest[i].slice("--ref=".length);
+  }
+  if (ref !== null && (ref === pins?.base || RE.sprintRef.test(ref))) return ok();
+  return no(`loadtest-dispatch run: --ref ${JSON.stringify(ref ?? "")} is neither the harness's default branch (${pins?.base ?? "no base pin"}) nor a sprint branch loadtest/sprint-<NN-NN>`);
+}
+
+/**
  * Check a whole bridge command line.
  * @param {string} tool  one of TOOL_GROUP's keys
  * @param {string[]} args
@@ -352,7 +550,7 @@ export function checkArgv(tool, args) {
   if (!Array.isArray(args) || args.some((a) => typeof a !== "string")) return no("arguments must be strings");
   if (args.some((a) => a.includes("\0"))) return no("an argument holds a NUL byte");
   // A body or a comment legitimately spans lines (gh, ado, jira); a git argument or a script name never does.
-  if (["git-gh", "git-ado", "onboard", "deliver", "runner"].includes(tool) && args.some((a) => /[\r\n]/.test(a))) {
+  if (["git-gh", "git-ado", "onboard", "deliver", "runner", ...Object.keys(LOADTEST_TOOLS)].includes(tool) && args.some((a) => /[\r\n]/.test(a))) {
     return no("an argument holds a line break");
   }
   switch (tool) {
@@ -364,6 +562,9 @@ export function checkArgv(tool, args) {
     case "deliver": return checkDeliver(args);
     case "onboard": return checkOnboard(args);
     case "runner": return checkRunnerShape(args);
+    case "loadtest-dispatch":
+    case "loadtest-stand":
+    case "loadtest-publish": return checkLoadtest(tool, args);
     default: return no(`unknown tool ${tool}`);
   }
 }

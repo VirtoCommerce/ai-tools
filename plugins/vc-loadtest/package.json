@@ -1,0 +1,16 @@
+{
+  "name": "vc-loadtest",
+  "private": true,
+  "type": "module",
+  "description": "vc-loadtest plugin scripts (Node >= 22). Runtime dependencies: graphql (the script update parses and validates GraphQL documents) and typescript, pinned to the harness's own version (the dry-run transpiles the harness's TypeScript, D-076).",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "reference": "node scripts/reference-check.mjs"
+  },
+  "dependencies": {
+    "graphql": "^16.14.2",
+    "typescript": "5.9.3"
+  }
+}

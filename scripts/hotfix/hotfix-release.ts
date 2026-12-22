@@ -30,7 +30,9 @@
  *   1  --poll: the run failed, or the published release does NOT contain --expect-commit
  *   2  tool error: bad args, no hotfix workflow, branch missing, GitHub auth/rate-limit
  *
- * Auth: GIT_TOKEN must have `actions:write` + `contents:read` on the repo (a PAT with `repo`/`workflow`).
+ * Auth: reads go through vc-secrets ($VC_RUN); the dispatch (a write) through `gh` on its own login, which
+ * needs `actions:write` — the bridge admits reads only. Without either, GIT_TOKEN with `actions:write` +
+ * `contents:read` on the repo (a PAT with `repo`/`workflow`).
  */
 
 import "../lib/sync-stdio.mjs"; // before any output: a piped stdout must not lose its tail to process.exit()
@@ -38,6 +40,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { applyOperatorSecrets } from '../lib/github-token.js';
+import { NO_CREDENTIAL, canRead, getToken, ghJson as ghRead, ghUser, ghWrite, setToken } from '../deploy/lib/github.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
@@ -51,17 +54,8 @@ function loadToken(): string | undefined {
   applyOperatorSecrets(REPO_ROOT, ["GIT_TOKEN", "GITHUB_TOKEN", "GITHUB_PERSONAL_ACCESS_TOKEN"], null); // no _<ENV> pin: the session's env is not the stand a hotfix delivers to
   return process.env.GIT_TOKEN || process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN;
 }
-let TOKEN: string | undefined;
-function ghHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'vc-hotfix-release', ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}), ...extra };
-}
-async function ghJson(url: string): Promise<any | null> {
-  const res = await fetch(url, { headers: ghHeaders() });
-  if (res.status === 404) return null;
-  if (res.status === 403 || res.status === 429) throw new Error(`GitHub rate-limited (HTTP ${res.status})`);
-  if (!res.ok) throw new Error(`GitHub API error ${res.status} for ${url}`);
-  return res.json();
-}
+// Reads: scripts/deploy/lib/github.ts — vc-secrets via $VC_RUN, else the env token; null on 404.
+const ghJson = (url: string): Promise<any | null> => ghRead(url);
 async function refContains(repo: string, ref: string, sha: string): Promise<boolean> {
   const j = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/compare/${encodeURIComponent(ref)}...${encodeURIComponent(sha)}`);
   return !!j && (j.ahead_by ?? 0) === 0;
@@ -141,8 +135,9 @@ async function main() {
   const asJson = has('json');
 
   if (!repo || !branch) fail('Usage: npx tsx scripts/hotfix-release.ts --repo=<name> --branch=support/X.Y [--expect-commit=<sha>] [--no-increment] [--poll] [--json]');
-  TOKEN = loadToken();
-  if (!TOKEN) fail('No GIT_TOKEN — a PAT with actions:write + contents:read is required to dispatch the workflow.');
+  setToken(loadToken());
+  if (!canRead()) fail(NO_CREDENTIAL);
+  if (!ghUser() && !getToken()) fail('No GitHub write credential to dispatch the workflow — sign in with `gh auth login` (actions:write), or set GIT_TOKEN in .env.local.');
 
   // Branch must exist (the cherry-pick must already be pushed).
   const branchRef = await ghJson(`https://api.github.com/repos/${OWNER}/${repo}/git/ref/heads/${encodeURIComponent(branch)}`);
@@ -155,13 +150,11 @@ async function main() {
   const since = new Date(Date.now() - 60_000).toISOString();
 
   // ── dispatch ──
-  const dispatchRes = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/actions/workflows/${wf.id}/dispatches`, {
-    method: 'POST', headers: ghHeaders({ 'Content-Type': 'application/json' }),
-    body: JSON.stringify({ ref: branch, inputs: { incrementPatch: String(incrementPatch) } }),
-  });
+  // A write: `gh` on its own login (the vc-init bridge admits reads only), else the env token.
+  const dispatchRes = await ghWrite('POST', `repos/${OWNER}/${repo}/actions/workflows/${wf.id}/dispatches`,
+    { ref: branch, inputs: { incrementPatch: String(incrementPatch) } });
   if (dispatchRes.status !== 204) {
-    const body = await dispatchRes.text().catch(() => '');
-    fail(`workflow_dispatch failed (HTTP ${dispatchRes.status}) for ${wf.path} on ${branch}. ${body.slice(0, 300)}`);
+    fail(`workflow_dispatch failed (HTTP ${dispatchRes.status}) for ${wf.path} on ${branch}. ${dispatchRes.text.slice(0, 300)}`);
   }
   const runsUrl = `https://github.com/${OWNER}/${repo}/actions/workflows/${wf.path}`;
   if (!asJson) console.log(`✓ Dispatched "${wf.path}" on ${branch} (incrementPatch=${incrementPatch}). Runs: ${runsUrl}`);

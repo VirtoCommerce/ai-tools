@@ -945,12 +945,12 @@
     "contactId": "089afd9f-fefc-43cb-9219-8f42b45047c0"
   },
   "SR_ORDER_ACME_WIN_NEW": {
-    "id": "a450fdbb-a8b5-4db4-ba78-9c24006f7bc1",
-    "createdDate": "2026-10-28T14:30:56.5936011Z"
+    "id": "c944f6e3-cc7c-4971-8015-a652b10006a5",
+    "createdDate": "2026-12-16T08:58:42.2289424Z"
   },
   "SR_ORDER_ACME_WIN_PROC": {
-    "id": "aea03312-3a0c-4f37-9975-8990f5f0e469",
-    "createdDate": "2026-10-28T14:31:09.8002082Z"
+    "id": "5206169c-46cf-41b7-b1c7-1a346030df86",
+    "createdDate": "2026-12-16T08:58:59.4220547Z"
   },
   "CAT_EMPTY": {
     "id": "ccb46dbd-c966-4159-8093-9c5a2f264603",
@@ -967,8 +967,8 @@
     "url": "/seed-test-fixtures/agent-test-seo-configured-product"
   },
   "SR_ORDER_ACME_ELEC": {
-    "id": "e01f1da1-2eeb-4ea2-8b50-8066572090a8",
-    "createdDate": "2026-10-28T14:31:25.4006242Z"
+    "id": "01c3d553-c364-403d-b921-aeed1bd0f38e",
+    "createdDate": "2026-12-16T08:59:36.5014807Z"
   },
   "MSN_ORDERVALUE": {
     "id": "74e4f6b5-7d81-4b94-a799-7623a022d653",
@@ -2514,22 +2514,22 @@
     "seededAt": "2026-10-12T10:40:40.696Z"
   },
   "RETURNS_ORDER_A_HAPPY": {
-    "id": "fb236846-2e1c-4c7a-9830-ac4fb183625a",
+    "id": "78820fb4-a813-4aea-a591-5906479d4e60",
     "number": "AGENT-TEST-ORD-RET-A",
-    "lineXItemId": "3807ca2f-2655-4d47-8f95-68b643bc84e4",
-    "seededAt": "2026-11-11T12:06:40.083Z",
+    "lineXItemId": "e48f1b26-3fd7-4195-b464-a25214c97c4c",
+    "seededAt": "2026-12-14T10:06:06.264Z",
     "deliveryDates": {
-      "S1": "2026-11-11T12:06:40.083Z"
+      "S1": "2026-12-14T10:06:06.264Z"
     },
     "windowDaysAtSeed": 30
   },
   "RETURNS_ORDER_A2_PARTIAL_DELIVERY": {
-    "id": "0cf07a1c-730f-4de5-a851-9c331ace9c78",
+    "id": "b2b8bc13-c7c9-4ffb-8c1d-543de61caeb2",
     "number": "AGENT-TEST-ORD-RET-A2",
-    "lineXItemId": "751b7c88-1831-42bb-8d09-e8a2442cebe7",
-    "seededAt": "2026-11-11T12:06:40.083Z",
+    "lineXItemId": "dbebe107-dc23-4784-a1c5-46c2dea70396",
+    "seededAt": "2026-12-14T10:06:06.264Z",
     "deliveryDates": {
-      "S1": "2026-11-11T12:06:40.083Z"
+      "S1": "2026-12-14T10:06:06.264Z"
     },
     "windowDaysAtSeed": 30
   },
@@ -2554,70 +2554,70 @@
     "windowDaysAtSeed": 30
   },
   "RETURNS_ORDER_D_STATUS_NOT_ALLOWED": {
-    "id": "89560ade-fbc1-4dad-b1f3-89f3c49332fb",
+    "id": "519d9307-73da-4a61-8029-1612c1df0f46",
     "number": "AGENT-TEST-ORD-RET-D",
-    "lineXItemId": "dbb19207-e39f-4b14-9821-042901367250",
-    "seededAt": "2026-11-11T12:06:40.083Z",
+    "lineXItemId": "cefb0600-4d42-4eae-af16-051f4819c344",
+    "seededAt": "2026-12-14T10:06:06.264Z",
     "deliveryDates": {
-      "S1": "2026-11-11T12:06:40.083Z"
+      "S1": "2026-12-14T10:06:06.264Z"
     },
     "windowDaysAtSeed": 30
   },
   "RETURNS_ORDER_E_SPLIT_DELIVERY": {
-    "id": "6eeabe3b-6d3e-4986-9614-1c6c196b6c41",
+    "id": "8962ee51-2e0d-42c3-8257-b887fe2d2169",
     "number": "AGENT-TEST-ORD-RET-E",
-    "lineXItemId": "ed1a9692-d748-4eca-adf8-abf227f1976d",
-    "seededAt": "2026-11-11T12:06:40.083Z",
+    "lineXItemId": "1e9871fb-909f-4e85-a250-d192f84dd177",
+    "seededAt": "2026-12-14T10:06:06.264Z",
     "deliveryDates": {
-      "S1": "2026-10-02T12:06:40.083Z",
-      "S2": "2026-11-11T12:06:40.083Z"
+      "S1": "2026-11-04T10:06:06.264Z",
+      "S2": "2026-12-14T10:06:06.264Z"
     },
     "windowDaysAtSeed": 30
   },
   "RETURNS_ORDER_F_CANCELLED_LINE": {
-    "id": "1c7dcd66-b5ea-4b98-a161-f7635484cbd7",
+    "id": "16e93e0c-9c89-4e46-8b29-4c141866055f",
     "number": "AGENT-TEST-ORD-RET-F",
-    "lineXItemId": "da2a4aa1-c73d-4dd0-9220-eace05474a86",
-    "cancelledLineItemId": "09d0b180-e3f5-4a79-923f-0780f7476d59",
-    "seededAt": "2026-11-11T12:06:40.083Z",
+    "lineXItemId": "26816148-1d5e-46c1-a46c-97fe8b5319a0",
+    "cancelledLineItemId": "366ea943-b6c1-4a0a-a1d6-cd11956522e8",
+    "seededAt": "2026-12-14T10:06:06.264Z",
     "deliveryDates": {
-      "S1": "2026-11-11T12:06:40.083Z"
+      "S1": "2026-12-14T10:06:06.264Z"
     },
     "windowDaysAtSeed": 30
   },
   "RETURNS_ORDER_G_TWO_ELIGIBLE_LINES": {
-    "id": "0fdf1040-89d1-42f2-b556-c6af577ef930",
+    "id": "cb417136-643e-4aba-bd5f-3377d2ab9900",
     "number": "AGENT-TEST-ORD-RET-G",
-    "lineXItemId": "6dc60bca-8f84-4085-ada7-154af9ac4f0d",
-    "lineAItemId": "6dc60bca-8f84-4085-ada7-154af9ac4f0d",
+    "lineXItemId": "3bc1086c-265a-419c-a73a-eaa9ca5222ca",
+    "lineAItemId": "3bc1086c-265a-419c-a73a-eaa9ca5222ca",
     "lineASku": "566903892",
     "lineAOrderedQuantity": 5,
     "lineADeliveredQuantity": 5,
-    "lineBItemId": "b67e3ed5-ec8c-402b-8a07-c3c3eb3e9dd1",
+    "lineBItemId": "690d87da-baa7-4a0e-b93a-cf0c3860a3c1",
     "lineBSku": "568171770",
     "lineBOrderedQuantity": 3,
     "lineBDeliveredQuantity": 3,
-    "seededAt": "2026-11-11T12:06:40.083Z",
+    "seededAt": "2026-12-14T10:06:06.264Z",
     "deliveryDates": {
-      "S1": "2026-11-11T12:06:40.083Z"
+      "S1": "2026-12-14T10:06:06.264Z"
     },
     "windowDaysAtSeed": 30
   },
   "RETURNS_ORDER_ADMIN_073": {
-    "id": "47583507-d053-45ce-be65-1242f977836c",
+    "id": "9531d505-5711-4c4d-bae9-fb00188f6b1d",
     "number": "AGENT-TEST-ORD-RET-ADM073",
-    "lineXItemId": "8d9f0921-f7d9-4eee-9082-7d1f6421c7cc",
-    "lineAItemId": "8d9f0921-f7d9-4eee-9082-7d1f6421c7cc",
+    "lineXItemId": "eba4709f-ebc7-4bf7-b553-fb66a5c6dd69",
+    "lineAItemId": "eba4709f-ebc7-4bf7-b553-fb66a5c6dd69",
     "lineASku": "566903892",
     "lineAOrderedQuantity": 20,
     "lineADeliveredQuantity": 20,
-    "lineBItemId": "07f4e3ba-717d-46ab-8718-19cd4dfbb21f",
+    "lineBItemId": "3779fad1-40a0-4bd7-9f43-55f7026f9917",
     "lineBSku": "568171770",
     "lineBOrderedQuantity": 25,
     "lineBDeliveredQuantity": 25,
-    "seededAt": "2026-11-13T15:14:14.728Z",
+    "seededAt": "2026-12-14T10:06:06.264Z",
     "deliveryDates": {
-      "S1": "2026-11-13T15:14:14.728Z"
+      "S1": "2026-12-14T10:06:06.264Z"
     },
     "windowDaysAtSeed": 30
   },
@@ -2629,7 +2629,7 @@
     "cancelledSku": "55557702",
     "lineYProductId": "ca255c81f8254865956c1d714f2ef457",
     "lineYSku": "568171770",
-    "seededAt": "2026-11-13T15:14:14.728Z"
+    "seededAt": "2026-12-14T10:06:06.264Z"
   },
   "RETURNS_AUTH_PARTIAL_LINE": {
     "orderId": "e68a28fe-da51-4847-972a-891aea574d5f",

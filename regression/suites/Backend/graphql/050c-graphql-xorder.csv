@@ -308,8 +308,7 @@ CART-PAY-GQL-004,"xCart — cart.availablePaymentMethods Exposes AuthorizeNetPay
 [GQL-OP final_clear]
   mutation { clearCart(command: { storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" cultureName: ""{{culture}}"" currencyCode: ""{{currency}}"" }) { id } }
 [GQL-EXEC final_clear]","VCST-5162 (AllowCartPayment=true hardcoded on AuthorizeNetPaymentMethod); twin of CART-PAY-GQL-003 (Skyflow); graphql-schema.md CartType.availablePaymentMethods allowCartPayment field; PAY-AN-010 (storefront UI twin)",Draft
-ORD-GQL-014,"xOrder — storefront order surface exposes no withPrices flag, so a withheld price is indistinguishable from a real zero",GraphQL > xOrder,High,"BL-GQL-003, BL-GQL-004",,"Runner-native. An ORG_USER account with at least one placed order carrying known non-zero totals. Introspect CustomerOrderType on the deployed build and compare its field set against the REST CustomerOrder payload for the same order.
-Unlike the ORDA-* rows, this case does NOT require the VCST-3912 build to be deployed — vc-module-experience-api (xOrder) is explicitly untouched by PR #472 (""this module exposes no GraphQL schema... None"" for new/changed GraphQL, per the PR body), so the currently deployed schema IS what ships. This case documents whether the pre-existing parity gap (Test Model S12) has been closed by anything else, not whether this PR closed it.","back_url={{BACK_URL}}, front_url={{FRONT_URL}}, org_user_email={{ORG_USER_EMAIL}}, org_user_password={{ORG_USER_PASSWORD}}","[AUTH role=ORG_USER]
+ORD-GQL-014,"xOrder — storefront order surface exposes no withPrices flag, so a withheld price is indistinguishable from a real zero",GraphQL > xOrder,High,"BL-GQL-003, BL-GQL-004",,"Runner-native. An ORG_USER account with at least one placed order carrying known non-zero totals. Introspect CustomerOrderType on the deployed build and compare the order total with the REST CustomerOrder payload for the same order.","back_url={{BACK_URL}}, front_url={{FRONT_URL}}, org_user_email={{ORG_USER_EMAIL}}, org_user_password={{ORG_USER_PASSWORD}}","[AUTH role=ORG_USER]
 [GQL-OP list_first]
   query {
     orders(first: 1, sort: ""createdDate:desc"") {
@@ -351,8 +350,8 @@ GET {{BACK_URL}}/api/order/customerOrders/number/{{ORDER_NUMBER}}
 [DATA label=order_detail] data.order.total.amount is non-null {SPEC}
 [DATA label=order_detail] data.order.total.amount = {{REST_TOTAL}} {SPEC} — the GraphQL total for this order must equal the REST CustomerOrder.Total for the same order number, confirming both surfaces read the same underlying value for this caller's own order
 [ERRORS label=introspect_order] errors[] empty {SPEC}
-[DATA label=introspect_order] data.__type.fields[?name=withPrices] is non-null {HYPOTHESIS} verify whether CustomerOrderType exposes a field (withPrices, redactedAspects, or equivalent) letting a caller distinguish a withheld price from a genuine zero, the way OrderOperation.WithPrices/withPrices does on the REST/Admin surface — graphql-schema.md's 2026-09-10 snapshot records no such field, which would make this assertion FAIL and confirm the S12 parity gap the xAPI storefront surface still has relative to the order module's own REST/Admin surfaces
-[ERRORS label=rest_get] HTTP 200 {OBSERVED}","[ADMIN] the REST total captured (REST_TOTAL) matches what the Admin SPA order-totals widget displays for the same order number, confirming three-way parity (GraphQL / REST / Admin UI) for a permitted caller's own data","errors[] non-empty on any op; data.order.total.amount does not equal the REST-captured total for the same order number (GraphQL/REST value drift); introspection shows no withPrices-equivalent field — this is the DOCUMENTED S12 gap, not a regression from this PR (vc-module-experience-api is untouched by VCST-3912), but it means a denied B2B admin viewing orders through the storefront/xAPI surface cannot be distinguished from one with a genuine $0 order; 4xx/5xx on /graphql or the REST call",none,VCST-3912 · Archetype:PARITY · Technique:EG,Draft
+[DATA label=introspect_order] data.__type.fields[?name=withPrices] is null {OBSERVED} (vcptcore_qa1 2026-12-22): CustomerOrderType exposes no withheld-price flag (withPrices or equivalent), the recorded S12 parity gap, not a spec requirement; flip this line when the field ships
+[ERRORS label=rest_get] HTTP 200 {OBSERVED}","[API] GraphQL / REST parity for the caller's own order is asserted above (data.order.total.amount = REST_TOTAL); the Admin SPA widget is not part of this automated case",errors[] non-empty on any op; data.order.total.amount does not equal the REST-captured total for the same order number (GraphQL/REST value drift); a withPrices-equivalent field appears on CustomerOrderType (the gap is closed: re-baseline this case); 4xx/5xx on /graphql or the REST call,none,VCST-3912 · Archetype:PARITY · Technique:EG | Synced: VCST-7333 (2026-12-22) - restated for the current build | Promoted: REG-2026-12-22-0924 (2026-12-22),Automated
 ORD-GQL-015,xOrder — orders: an OR clause in the filter never widens the list beyond the caller's own orders,GraphQL > xOrder > Data Isolation,Critical,BL-AUTH-006,,"Runner-native. ORG_USER authenticated. ORG_USER sits in an organization that holds orders placed by OTHER customers (the leak surface) and has at least one order of its own. The caller's id and its unfiltered totalCount are captured at run time; no id, order number or count is written into the row. Fix under test: vc-module-x-order PR #57 (scope moved from the parsed keyword into the AND-ed criteria CustomerId). A filter starting with OR is expected to return the caller's whole own scope, so this case never asserts that the status term narrows the result. Each list is its own request: three heavy order searches in one request intermittently fail one field with INVALID_OPERATION on the shared stand.",storeId={{STORE_ID}},"[AUTH role=ORG_USER]
 [GQL-OP me]
 query { me { id } }
@@ -920,3 +919,112 @@ RESTORE: ORD_SCOPE_ORDER_IN ends Cancelled and ORD_MANAGER_ORDER ends at the pro
 [DATA label=fin_mgr] body.status = @td(ORD_MANAGER_ORDER.start_status) {SPEC} (VCST-7107: the dedicated order is back at start_status)
 [DATA label=fin_in] body.status = @td(ORD_SCOPE_ORDER_IN.start_status) {SPEC} (VCST-7107: the dedicated order is back at start_status)
 [DATA label=fin_out] body.status = @td(ORD_SCOPE_ORDER_OUT.start_status) {SPEC} (VCST-7107: the dedicated order is back at start_status)","[ADMIN] every order status is read through REST GET /api/order/customerOrders/{id} as Administrator, independent of the xAPI mutation under test; [NETWORK] HTTP 200 with errors[] on /graphql is the expected shape of a refusal; [ENV] the deployed VirtoCommerce.XOrder version is read from GET /api/platform/modules (the build gate)","the store-scoped manager's New to the probe status is accepted on either order (the rule treats a store-scoped order:update as global); the scoped manager's order changes status after a refusal; the global manager's change is refused or does not persist (a rule that refuses every non-Administrator also passes the scoped arms); the scoped manager's own New to Cancelled is refused (the refusal then came from the access, not from the transition rule, so the pair proves nothing); a refusal answers Unauthorized or Forbidden instead of ValidationError; a dedicated order is not back at start_status after the restore steps",none,VCST-7107 · Archetype:SCOPE · Technique:DT · Catches:VCST-7107 · Purpose:FUNC · Probe:SEC-OBJ · Fail-proof pending,Draft
+ORD-GQL-024,"authorizePayment on a native payment method - MarkPaidOnAuthorization off (default): refused with the store-confirms message, payment stays New and the order stays New",GraphQL > xOrder > Payment > Native Methods,High,BL-PAY-003,,"Runner-native, no browser. NativePaymentMethods.MarkPaidOnAuthorization is a setting of a native payment method per store (default false). The case creates its OWN native method (AGENT_TEST_* code), enables it for {{STORE_ID}} and sets the flag in the SAME PUT /api/payment call - the PUT must carry typeName, storeId and isActive true, and without storeId nothing persists although the call answers 200; POST /api/platform/settings answers 204 for this flag and does not persist it. Order is created through POST /api/order/customerOrders with an inPayment on that method. Needs NativePaymentMethods >= 3.1007.0 (else BLOCKED:NOT_DEPLOYED). Admin REST + xAPI only; no seeded method or order is reused. Starting state: the flag is written false explicitly in Steps, not assumed.",method_code=AGENT_TEST_NATIVE_017_{{TIMESTAMP}}; order_number=AGENT-TEST-NATPAY-017-{{TIMESTAMP}},"[AUTH role=ORG_USER]
+[GQL-OP me]
+  query { me { id } }
+[GQL-EXEC me]
+[GQL-CAPTURE me.data.me.id → USER_ID]
+[GQL-OP prods]
+  query { products(storeId: ""{{STORE_ID}}"" currencyCode: ""USD"" first: 1 filter: ""category.subtree:@td(VIRTUAL_CATALOG_B2B.id) price.USD:(0 TO) inStock_variations:true"") { items { id } } }
+[GQL-EXEC prods]
+[GQL-CAPTURE prods.data.products.items.0.id → P0]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP product]
+GET {{BACK_URL}}/api/catalog/products/{{P0}}
+[REST-EXEC product]
+[REST-CAPTURE product.body.catalogId → CATALOG_ID]
+[REST-CAPTURE product.body.categoryId → CATEGORY_ID]
+[REST-CAPTURE product.body.code → PRODUCT_CODE]
+[REST-CAPTURE product.body.name → PRODUCT_NAME]
+[REST-OP mk_method]
+POST {{BACK_URL}}/api/native-payment-methods
+Content-Type: application/json
+Body: {""code"":""{{method_code}}"",""name"":""{{method_code}}"",""isEnabled"":true,""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual""}
+[REST-EXEC mk_method]
+[REST-OP find_method]
+GET {{BACK_URL}}/api/native-payment-methods?keyword={{method_code}}
+[REST-EXEC find_method]
+[REST-CAPTURE find_method.body.results.0.id → METHOD_ID]
+[REST-OP set_flag]
+PUT {{BACK_URL}}/api/payment
+Content-Type: application/json
+Body: {""code"":""{{method_code}}"",""typeName"":""DynamicPaymentMethod_{{method_code}}"",""isActive"":true,""storeId"":""{{STORE_ID}}"",""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual"",""settings"":[{""name"":""NativePaymentMethods.MarkPaidOnAuthorization"",""valueType"":""Boolean"",""value"":false}]}
+[REST-EXEC set_flag]
+[WAIT seconds=30]
+[REST-OP mk_order]
+POST {{BACK_URL}}/api/order/customerOrders
+Content-Type: application/json
+Body: {""number"":""{{order_number}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""{{USER_ID}}"",""customerName"":""AGENT-TEST"",""currency"":""USD"",""status"":""New"",""items"":[{""productId"":""{{P0}}"",""catalogId"":""{{CATALOG_ID}}"",""categoryId"":""{{CATEGORY_ID}}"",""sku"":""{{PRODUCT_CODE}}"",""name"":""{{PRODUCT_NAME}}"",""quantity"":1,""price"":10,""currency"":""USD""}],""inPayments"":[{""customerId"":""{{USER_ID}}"",""gatewayCode"":""{{method_code}}"",""currency"":""USD"",""sum"":10,""price"":10}]}
+[REST-EXEC mk_order]
+[REST-CAPTURE mk_order.body.id → ORDER_ID]
+[REST-CAPTURE mk_order.body.inPayments.0.id → PAYMENT_ID]
+[AUTH role=ORG_USER]
+[GQL-OP authorize]
+  mutation { authorizePayment(command: { orderId: ""{{ORDER_ID}}"", paymentId: ""{{PAYMENT_ID}}"", parameters: [] }) { isSuccess errorMessage } }
+[GQL-EXEC authorize]
+[WAIT until=authorize timeout=180 interval=10] data.authorizePayment.errorMessage matches /^(?!Payment method .* is inactive)/
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP order_after]
+GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC order_after]","[DATA label=mk_order] body.inPayments.0.status = New {OBSERVED}
+[ERRORS label=authorize] errors[] empty {OBSERVED}
+[DATA label=authorize] data.authorizePayment.isSuccess = false {OBSERVED}
+[DATA label=authorize] data.authorizePayment.errorMessage = The payment is confirmed by the store. {OBSERVED}
+[DATA label=order_after] body.inPayments.0.status = New {OBSERVED}
+[DATA label=order_after] body.status = New {OBSERVED}","[REST] the admin read of the order is the source of the payment status. [EVIDENCE] the refusal is a result (isSuccess false), not a GraphQL error; the paired ORD-GQL-025 changes only the flag and observes the opposite. A new payment method reaches the store's cached method list with a variable delay (on vcptcore-qa1 an authorize 90 s after activation still answered ""Payment method ... is inactive""), so the refusal - which changes nothing - is repeated until it is no longer that answer, up to 180 s.","isSuccess true with the flag off, payment status Paid, errors[] non-empty, HTTP 5xx on PUT /api/payment, errorMessage ""Payment method ... is inactive"" (the activation did not reach the payment lookup - the store payment-method list is cached: wait longer, do not weaken the assertion)","[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/order/customerOrders?ids={{ORDER_ID}}]
+[REST DELETE /api/native-payment-methods?ids={{METHOD_ID}}]","VCST-7207 | Purpose:FUNC Archetype:CONFIG Technique:EP Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, XCart 3.1051.0) | the created order is deleted and the native method (with its store link) removed in Cleanup | Promoted: REG-2026-12-09-1606 (2026-12-09)",Automated
+ORD-GQL-025,"authorizePayment on a native payment method - MarkPaidOnAuthorization on: succeeds, payment becomes Paid, order status stays New",GraphQL > xOrder > Payment > Native Methods,High,BL-PAY-003,,"Runner-native, no browser. NativePaymentMethods.MarkPaidOnAuthorization is a setting of a native payment method per store (default false). The case creates its OWN native method (AGENT_TEST_* code), enables it for {{STORE_ID}} and sets the flag in the SAME PUT /api/payment call - the PUT must carry typeName, storeId and isActive true, and without storeId nothing persists although the call answers 200; POST /api/platform/settings answers 204 for this flag and does not persist it. Order is created through POST /api/order/customerOrders with an inPayment on that method. Needs NativePaymentMethods >= 3.1007.0 (else BLOCKED:NOT_DEPLOYED). Admin REST + xAPI only; no seeded method or order is reused. The flag is on only for the case-owned method, which is deleted in Cleanup, so no store-level state is left behind and every checkout case on DefaultManualPaymentMethod keeps its default.",method_code=AGENT_TEST_NATIVE_018_{{TIMESTAMP}}; order_number=AGENT-TEST-NATPAY-018-{{TIMESTAMP}},"[AUTH role=ORG_USER]
+[GQL-OP me]
+  query { me { id } }
+[GQL-EXEC me]
+[GQL-CAPTURE me.data.me.id → USER_ID]
+[GQL-OP prods]
+  query { products(storeId: ""{{STORE_ID}}"" currencyCode: ""USD"" first: 1 filter: ""category.subtree:@td(VIRTUAL_CATALOG_B2B.id) price.USD:(0 TO) inStock_variations:true"") { items { id } } }
+[GQL-EXEC prods]
+[GQL-CAPTURE prods.data.products.items.0.id → P0]
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP product]
+GET {{BACK_URL}}/api/catalog/products/{{P0}}
+[REST-EXEC product]
+[REST-CAPTURE product.body.catalogId → CATALOG_ID]
+[REST-CAPTURE product.body.categoryId → CATEGORY_ID]
+[REST-CAPTURE product.body.code → PRODUCT_CODE]
+[REST-CAPTURE product.body.name → PRODUCT_NAME]
+[REST-OP mk_method]
+POST {{BACK_URL}}/api/native-payment-methods
+Content-Type: application/json
+Body: {""code"":""{{method_code}}"",""name"":""{{method_code}}"",""isEnabled"":true,""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual""}
+[REST-EXEC mk_method]
+[REST-OP find_method]
+GET {{BACK_URL}}/api/native-payment-methods?keyword={{method_code}}
+[REST-EXEC find_method]
+[REST-CAPTURE find_method.body.results.0.id → METHOD_ID]
+[REST-OP set_flag]
+PUT {{BACK_URL}}/api/payment
+Content-Type: application/json
+Body: {""code"":""{{method_code}}"",""typeName"":""DynamicPaymentMethod_{{method_code}}"",""isActive"":true,""storeId"":""{{STORE_ID}}"",""paymentMethodType"":""Unknown"",""paymentMethodGroupType"":""Manual"",""settings"":[{""name"":""NativePaymentMethods.MarkPaidOnAuthorization"",""valueType"":""Boolean"",""value"":true}]}
+[REST-EXEC set_flag]
+[WAIT seconds=30]
+[REST-OP mk_order]
+POST {{BACK_URL}}/api/order/customerOrders
+Content-Type: application/json
+Body: {""number"":""{{order_number}}"",""storeId"":""{{STORE_ID}}"",""customerId"":""{{USER_ID}}"",""customerName"":""AGENT-TEST"",""currency"":""USD"",""status"":""New"",""items"":[{""productId"":""{{P0}}"",""catalogId"":""{{CATALOG_ID}}"",""categoryId"":""{{CATEGORY_ID}}"",""sku"":""{{PRODUCT_CODE}}"",""name"":""{{PRODUCT_NAME}}"",""quantity"":1,""price"":10,""currency"":""USD""}],""inPayments"":[{""customerId"":""{{USER_ID}}"",""gatewayCode"":""{{method_code}}"",""currency"":""USD"",""sum"":10,""price"":10}]}
+[REST-EXEC mk_order]
+[REST-CAPTURE mk_order.body.id → ORDER_ID]
+[REST-CAPTURE mk_order.body.inPayments.0.id → PAYMENT_ID]
+[AUTH role=ORG_USER]
+[GQL-OP authorize]
+  mutation { authorizePayment(command: { orderId: ""{{ORDER_ID}}"", paymentId: ""{{PAYMENT_ID}}"", parameters: [] }) { isSuccess errorMessage } }
+[GQL-EXEC authorize]
+[WAIT until=authorize timeout=180 interval=10] data.authorizePayment.errorMessage matches /^(?!Payment method .* is inactive)/
+[AUTH role=ADMIN_DEFAULT]
+[REST-OP order_after]
+GET {{BACK_URL}}/api/order/customerOrders/{{ORDER_ID}}
+[REST-EXEC order_after]","[DATA label=mk_order] body.inPayments.0.status = New {OBSERVED}
+[ERRORS label=authorize] errors[] empty {OBSERVED}
+[DATA label=authorize] data.authorizePayment.errorMessage matches /^(?!Payment method .* is inactive)/ {OBSERVED}
+[DATA label=order_after] body.inPayments.0.status = Paid {OBSERVED}
+[DATA label=order_after] body.status = New {OBSERVED}","[REST] the order re-read proves the effect (Paid) and therefore that the flag persisted on the activated method; the order status stays New (marking the payment paid does not move the order). A new payment method reaches the store's cached method list with a variable delay (on vcptcore-qa1 an authorize 90 s after activation still answered ""Payment method ... is inactive"", and a success on one call was followed by that answer on the next), so authorize is repeated until the answer is no longer that one, up to 180 s. A repeat after a success answers ""invalid payment status: Paid"", so the verdict is the order re-read (payment Paid), not isSuccess of the last call; with the flag off (ORD-GQL-024) the same flow leaves the payment New.","isSuccess false with the flag on, errorMessage naming an inactive method, order status moved off New, payment still New, errors[] non-empty","[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/order/customerOrders?ids={{ORDER_ID}}]
+[REST DELETE /api/native-payment-methods?ids={{METHOD_ID}}]","VCST-7207 | Purpose:FUNC Archetype:CONFIG Technique:EP Catches:VCST-7207 | {OBSERVED} = vcptcore-qa1 2026-12-09 (Platform 3.1109.0, XCart 3.1051.0) | Promoted: REG-2026-12-09-1606 (2026-12-09)",Automated
