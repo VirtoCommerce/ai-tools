@@ -129,7 +129,8 @@ export function decideEntry(d, { id, wired = false, reason = null, files = [] })
   if (wired) {
     if (!files.length) throw new Error("--wired needs --files <the files that changed>");
     e.applied = true;
-    e.change = { files, by: "hand" };
+    // The shape journalFix writes ({ path, lines }): the report and the PR read e.change.files[].path.
+    e.change = { files: files.map((path) => ({ path, lines: [] })), by: "hand" };
     return e;
   }
   const why = String(reason || "").trim();

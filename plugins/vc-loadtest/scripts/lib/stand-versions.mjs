@@ -198,8 +198,10 @@ export function updatedManifest(manifest, latest, platformLatest) {
   const changes = [];
   if (platformLatest && compareVersions(next.PlatformVersion, platformLatest) < 0) {
     changes.push({ id: "platform", from: next.PlatformVersion, to: platformLatest });
+    // The image tag follows only when it IS the platform version (the text edit changes it only then): a tag of its own
+    // ("3.1100.0-linux", a pinned image) is a person's choice and stays.
+    if (next.PlatformImageTag !== undefined && next.PlatformImageTag === next.PlatformVersion) next.PlatformImageTag = platformLatest;
     next.PlatformVersion = platformLatest;
-    if (next.PlatformImageTag !== undefined) next.PlatformImageTag = platformLatest;
   }
   for (const s of next.Sources || []) {
     for (const m of s.Modules || []) {

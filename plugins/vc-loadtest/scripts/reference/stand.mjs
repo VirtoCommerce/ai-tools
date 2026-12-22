@@ -374,6 +374,13 @@ export async function cases() {
     out.push(row("v14", "D-099: the PR is offered only on GitHub, with a token that may push, to a branch that exists; its branch is named after the plan",
       { ok: true, noPush: false, noBranch: false, azure: false, local: false, branch: "vc-loadtest/stand-update-20261222-100000Z" },
       { ok: prPossible(wh, "/x", ghFor({ name: wh.repo, read: true, push: true }, [wh.branch])).possible, noPush: prPossible(wh, "/x", ghFor({ name: wh.repo, read: true, push: false }, [wh.branch])).possible, noBranch: prPossible(wh, "/x", ghFor({ name: wh.repo, read: true, push: true }, [])).possible, azure: prPossible(parseManifestUrl("https://dev.azure.com/o/p/_git/r?path=/vc-package.json&version=GBmain"), "/x", () => ({})).possible, local: prPossible(null, "/x", () => ({})).possible, branch: prBranch(planAt) }));
+    // v15 — a PlatformImageTag of its own (not the version string) stays, in the object and in the text alike: the
+    // plan's text-vs-object check must not stop on it
+    const tagged = { PlatformVersion: "3.1100.0", PlatformImageTag: "3.1100.0-linux", Sources: [{ Name: "S", Modules: [] }] };
+    const upT = updatedManifest(tagged, new Map(), "3.1120.0");
+    const edT = JSON.parse(editManifestText(JSON.stringify(tagged, null, 2), upT.changes));
+    out.push(row("v15", "an image tag of its own stays (object and text agree, so the plan does not stop); the platform still moves",
+      { tag: "3.1100.0-linux", text: "3.1100.0-linux", platform: "3.1120.0" }, { tag: upT.manifest.PlatformImageTag, text: edT.PlatformImageTag, platform: upT.manifest.PlatformVersion }));
   }
   return out;
 }

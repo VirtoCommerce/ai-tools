@@ -448,7 +448,7 @@ export async function cases() {
     const left = pendingFollows(dj).map((e) => e.id);
     decideEntry(dj, { id: "D1", wired: true, files: ["K6_Platform/load-tests/pages/CartPage.ts"] });
     out.push(row("s86", "decide: a generic 'not wired' reason is refused; a real reason journals not applied; --wired needs files; nothing pending after both",
-      { refusedGeneric: true, left: ["D1"], after: [], d2: false, d1: true }, { refusedGeneric, left, after: pendingFollows(dj).map((e) => e.id), d2: dj.entries[1].applied, d1: dj.entries[0].applied }));
+      { refusedGeneric: true, left: ["D1"], after: [], d2: false, d1: true, files: ["K6_Platform/load-tests/pages/CartPage.ts"] }, { refusedGeneric, left, after: pendingFollows(dj).map((e) => e.id), d2: dj.entries[1].applied, d1: dj.entries[0].applied, files: (dj.entries[0].change?.files || []).map((f) => f?.path) }));
     // s87 the smoke refuses while a followed change is undecided (nothing goes to the run as "not wired" by default)
     const HEADX = "d".repeat(40);
     const rootX = smokeRoot({ sprint: "26-27", branch: "loadtest/sprint-26-27", sha: HEADX, phase: "following", dryRun: { sha: HEADX, pass: true, dirty: false }, attempts: [] });
