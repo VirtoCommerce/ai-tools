@@ -4,11 +4,11 @@
 
 Ticket: VCST-7302 · Sprint: Sprint26-25 2026-12-14 – 2026-12-28 · Baseline: sprint-26-24 · Env: vcst · 3.1120.0 · 2.66.0-alpha.2764 · Re-pinned 2026-12-23 to the build vc-deploy-dev#7370 deploys (Platform 3.1119.0 -> 3.1120.0 for VCST-5508, theme alpha.2763 -> alpha.2764 for VCST-7415); waves run after it lands, and the first W0 run (REG-2026-12-23-1836-W0, on 3.1119.0 / alpha.2763) is repeated. The stand runs on a database restored 2026-12-23 (vc-deploy-dev#7369) after the 2026-12-21 catalog deletion; Product and Category indexes rebuilt the same day
 
-**Executed 0 · PASS 0 · FAIL 0 · BLOCKED 0** · ledger 0 rows
+**Executed 34 · PASS 27 · FAIL 2 · BLOCKED 0** · ledger 2 rows
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| W0 | Smoke gate | Elena Kutasina | CLAIMED | — | — | — | — | — | — | 0 | — |
+| W0 | Smoke gate | Elena Kutasina | TRIAGED | 34 | 34 | 27 | 2 | 0 | 0 | 2 | REG-2026-12-23-1939-W0 |
 | WS | AI Factory stories — full testing (Orders area, configurator, focus zone) | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W1 | Security, sign-in & passkeys | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W2 | Cart, checkout & pricing | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
@@ -22,5 +22,6 @@ Ticket: VCST-7302 · Sprint: Sprint26-25 2026-12-14 – 2026-12-28 · Baseline: 
 
 | Verdict | Rows |
 |---|---|
+| ENV_CONFIG | 2 |
 
 Per-wave detail: `waves/<wave>/report.md` · verdicts: `waves/<wave>/ledger.csv` · contract: `.claude/skills/qa-run/release-folder.md`.

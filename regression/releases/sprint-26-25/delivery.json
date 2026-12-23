@@ -1,31 +1,40 @@
 {
   "release": "sprint-26-25",
   "env": "vcst",
-  "observedAt": "2026-12-23T18:29:09.957Z",
-  "fingerprint": "vc-theme-b2b-vue-2.66.0-alpha.2763|platform@3.1119.0|virtocommerce.adminangularjs@3.1106.0|virtocommerce.adminshell@3.1110.0|virtocommerce.applicationinsights@3.1008.0|virtocommerce.assets@3.1015.0|virtocommerce.authorizenetpayment@3.1007.0|virtocommerce.avalaratax@3.1009.0|virtocommerce.azuread@3.1003.0|virtocommerce.azureblobassets@3.1011.0|virtocommerce.azuresearch@3.1009.0|virtocommerce.backgroundjobs@3.1056.0|virtocommerce.backinstock@3.1007.0|virtocommerce.backuprestore@3.1010.0|virtocommerce.builderio@3.1006.0|virtocommerce.bulkactionsmodule@3.1007.0|virtocommerce.cart@3.1020.0|virtocommerce.catalog@3.1059.0|virtocommerce.catalogcsvimportmodule@3.1011.0|virtocommerce.catalogpersonalization@3.1011.0|virtocommerce.catalogpublishing@3.1011.0|virtocommerce.content@3.1013.0|virtocommerce.contentful@3.1001.0|virtocommerce.contracts@3.1011.0|virtocommerce.core@3.1016.0|virtocommerce.customer@3.1041.0|virtocommerce.customerexportimport@3.1006.0|virtocommerce.customerreviews@3.1014.0|virtocommerce.cybersourcepayment@3.1002.0|virtocommerce.datatrans@3.1003.0|virtocommerce.dynamicassociationsmodule@3.1006.0|virtocommerce.elasticappsearch@3.1003.0|virtocommerce.elasticsearch8@3.1013.0|virtocommerce.environmentscompare@3.1005.0|virtocommerce.eventbus@3.1012.0|virtocommerce.export@3.1011.0|virtocommerce.fileexperienceapi@3.1010.0|virtocommerce.filesystemassets@3.1006.0|virtocommerce.gdpr@3.1007.0|virtocommerce.googleecommerceanalytics@4.1006.0|virtocommerce.googlesso@3.1003.0|virtocommerce.imagetools@3.1012.0|virtocommerce.inventory@3.1014.0|virtocommerce.loyalty@3.1014.0|virtocommerce.lucenesearch@3.1006.0|virtocommerce.marketing@3.1014.0|virtocommerce.marketingexperienceapi@3.1006.0|virtocommerce.mcp@3.1006.0|virtocommerce.mfa@3.1012.0|virtocommerce.nativepaymentmethods@3.1007.0|virtocommerce.news@3.1008.0|virtocommerce.notifications@3.1028.0|virtocommerce.openidconnectmodule@3.1001.0|virtocommerce.opensearch@3.1005.0|virtocommerce.opentelemetry@3.1002.0|virtocommerce.ordermanagement@3.1007.0|virtocommerce.orders@3.1030.0|virtocommerce.otp@3.1004.0|virtocommerce.pagebuildermodule@3.1042.0|virtocommerce.pages@3.1014.0|virtocommerce.passkeys@3.1004.0|virtocommerce.payment@3.1017.0|virtocommerce.priceexportimport@3.1005.0|virtocommerce.pricing@3.1014.0|virtocommerce.productcomparison@3.1000.0|virtocommerce.productsnapshot@3.1008.0|virtocommerce.profileexperienceapimodule@3.1035.0|virtocommerce.punchout@3.1001.0|virtocommerce.pushmessages@3.1010.0|virtocommerce.quote@3.1012.0|virtocommerce.return@3.1010.0|virtocommerce.salesrep@3.1031.0|virtocommerce.sanity@3.1004.0|virtocommerce.search@3.1017.0|virtocommerce.seo@3.1010.0|virtocommerce.shipping@3.1013.0|virtocommerce.shipstation@3.1001.0|virtocommerce.sitemaps@3.1010.0|virtocommerce.skyflow@3.1008.0|virtocommerce.sqlqueries@3.1013.0|virtocommerce.store@3.1020.0|virtocommerce.subscription@3.1006.0|virtocommerce.systemoperations@3.1003.0|virtocommerce.taskmanagement@3.1010.0|virtocommerce.tax@3.1013.0|virtocommerce.ucp@3.1013.0|virtocommerce.webhooks@3.1009.0|virtocommerce.whitelabeling@3.1009.0|virtocommerce.xapi@3.1038.0|virtocommerce.xcart@3.1055.0|virtocommerce.xcatalog@3.1029.0|virtocommerce.xcms@3.1011.0|virtocommerce.xfrontend@3.1011.0|virtocommerce.xorder@3.1022.0|virtocommerce.xpickup@3.1010.0|virtocommerce.xrecommend@3.1005.0",
+  "observedAt": "2026-12-23T19:30:23.130Z",
+  "fingerprint": "vc-theme-b2b-vue-2.66.0-alpha.2764|platform@3.1120.0|virtocommerce.adminangularjs@3.1106.0|virtocommerce.adminshell@3.1110.0|virtocommerce.applicationinsights@3.1008.0|virtocommerce.assets@3.1015.0|virtocommerce.authorizenetpayment@3.1007.0|virtocommerce.avalaratax@3.1009.0|virtocommerce.azuread@3.1003.0|virtocommerce.azureblobassets@3.1011.0|virtocommerce.azuresearch@3.1009.0|virtocommerce.backgroundjobs@3.1056.0|virtocommerce.backinstock@3.1007.0|virtocommerce.backuprestore@3.1010.0|virtocommerce.builderio@3.1006.0|virtocommerce.bulkactionsmodule@3.1007.0|virtocommerce.cart@3.1020.0|virtocommerce.catalog@3.1059.0|virtocommerce.catalogcsvimportmodule@3.1011.0|virtocommerce.catalogpersonalization@3.1011.0|virtocommerce.catalogpublishing@3.1011.0|virtocommerce.content@3.1013.0|virtocommerce.contentful@3.1001.0|virtocommerce.contracts@3.1011.0|virtocommerce.core@3.1016.0|virtocommerce.customer@3.1041.0|virtocommerce.customerexportimport@3.1006.0|virtocommerce.customerreviews@3.1014.0|virtocommerce.cybersourcepayment@3.1002.0|virtocommerce.datatrans@3.1003.0|virtocommerce.dynamicassociationsmodule@3.1006.0|virtocommerce.elasticappsearch@3.1003.0|virtocommerce.elasticsearch8@3.1013.0|virtocommerce.environmentscompare@3.1005.0|virtocommerce.eventbus@3.1012.0|virtocommerce.export@3.1011.0|virtocommerce.fileexperienceapi@3.1010.0|virtocommerce.filesystemassets@3.1006.0|virtocommerce.gdpr@3.1007.0|virtocommerce.googleecommerceanalytics@4.1006.0|virtocommerce.googlesso@3.1003.0|virtocommerce.imagetools@3.1012.0|virtocommerce.inventory@3.1014.0|virtocommerce.loyalty@3.1014.0|virtocommerce.lucenesearch@3.1006.0|virtocommerce.marketing@3.1014.0|virtocommerce.marketingexperienceapi@3.1006.0|virtocommerce.mcp@3.1006.0|virtocommerce.mfa@3.1012.0|virtocommerce.nativepaymentmethods@3.1007.0|virtocommerce.news@3.1008.0|virtocommerce.notifications@3.1028.0|virtocommerce.openidconnectmodule@3.1001.0|virtocommerce.opensearch@3.1005.0|virtocommerce.opentelemetry@3.1002.0|virtocommerce.ordermanagement@3.1007.0|virtocommerce.orders@3.1030.0|virtocommerce.otp@3.1004.0|virtocommerce.pagebuildermodule@3.1042.0|virtocommerce.pages@3.1014.0|virtocommerce.passkeys@3.1004.0|virtocommerce.payment@3.1017.0|virtocommerce.priceexportimport@3.1005.0|virtocommerce.pricing@3.1014.0|virtocommerce.productcomparison@3.1000.0|virtocommerce.productsnapshot@3.1008.0|virtocommerce.profileexperienceapimodule@3.1035.0|virtocommerce.punchout@3.1001.0|virtocommerce.pushmessages@3.1010.0|virtocommerce.quote@3.1012.0|virtocommerce.return@3.1010.0|virtocommerce.salesrep@3.1031.0|virtocommerce.sanity@3.1004.0|virtocommerce.search@3.1017.0|virtocommerce.seo@3.1010.0|virtocommerce.shipping@3.1013.0|virtocommerce.shipstation@3.1001.0|virtocommerce.sitemaps@3.1010.0|virtocommerce.skyflow@3.1008.0|virtocommerce.sqlqueries@3.1013.0|virtocommerce.store@3.1020.0|virtocommerce.subscription@3.1006.0|virtocommerce.systemoperations@3.1003.0|virtocommerce.taskmanagement@3.1010.0|virtocommerce.tax@3.1013.0|virtocommerce.ucp@3.1013.0|virtocommerce.webhooks@3.1009.0|virtocommerce.whitelabeling@3.1009.0|virtocommerce.xapi@3.1038.0|virtocommerce.xcart@3.1055.0|virtocommerce.xcatalog@3.1029.0|virtocommerce.xcms@3.1011.0|virtocommerce.xfrontend@3.1011.0|virtocommerce.xorder@3.1022.0|virtocommerce.xpickup@3.1010.0|virtocommerce.xrecommend@3.1005.0",
   "notes": [],
   "theme": {
-    "file": "vc-theme-b2b-vue-2.66.0-alpha.2763.zip",
-    "commit": "c085b87f85a0177fc41809207f22489721f5c77e",
+    "file": "vc-theme-b2b-vue-2.66.0-alpha.2764.zip",
+    "commit": "ace59598a26569c225c38de72f1891d92a2be076",
     "note": null
   },
   "tickets": [
     {
       "key": "VCST-7415",
       "sources": [
-        "sprint"
+        "sprint",
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
+        {
+          "repo": "VirtoCommerce/ai-tools",
+          "number": 835,
+          "url": "https://github.com/VirtoCommerce/ai-tools/pull/835",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
         {
           "repo": "VirtoCommerce/vc-frontend",
           "number": 2816,
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2816",
           "merged": true,
-          "state": "OUT",
-          "note": "not in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "state": "IN",
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
-      "verdict": "NOT_DELIVERED"
+      "verdict": "DELIVERED"
     },
     {
       "key": "VCST-7410",
@@ -189,7 +198,7 @@
       "key": "VCST-7362",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -270,7 +279,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2795",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -471,7 +480,7 @@
       "key": "VCST-7333",
       "sources": [
         "sprint",
-        "platform 3.1111.0→3.1119.0",
+        "platform 3.1111.0→3.1120.0",
         "virtocommerce.avalaratax 3.1008.0→3.1009.0",
         "virtocommerce.content 3.1010.0→3.1013.0",
         "virtocommerce.customer 3.1038.0→3.1041.0",
@@ -539,17 +548,17 @@
           "note": "repo not deployed on this stand"
         },
         {
-          "repo": "VirtoCommerce/vc-module-audit-log",
-          "number": 41,
-          "url": "https://github.com/VirtoCommerce/vc-module-audit-log/pull/41",
+          "repo": "VirtoCommerce/vc-module-security-posture",
+          "number": 2,
+          "url": "https://github.com/VirtoCommerce/vc-module-security-posture/pull/2",
           "merged": true,
           "state": "NOT_ON_STAND",
           "note": "repo not deployed on this stand"
         },
         {
-          "repo": "VirtoCommerce/vc-module-security-posture",
-          "number": 2,
-          "url": "https://github.com/VirtoCommerce/vc-module-security-posture/pull/2",
+          "repo": "VirtoCommerce/vc-module-audit-log",
+          "number": 41,
+          "url": "https://github.com/VirtoCommerce/vc-module-audit-log/pull/41",
           "merged": true,
           "state": "NOT_ON_STAND",
           "note": "repo not deployed on this stand"
@@ -592,7 +601,7 @@
           "url": "https://github.com/VirtoCommerce/vc-platform/pull/3217",
           "merged": true,
           "state": "IN",
-          "note": "in platform 3.1119.0"
+          "note": "in platform 3.1120.0"
         },
         {
           "repo": "VirtoCommerce/vc-platform",
@@ -681,7 +690,7 @@
       "key": "VCST-7323",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -770,7 +779,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2789",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -780,7 +789,7 @@
       "sources": [
         "sprint",
         "virtocommerce.xcart 3.1051.0→3.1055.0",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -805,7 +814,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2785",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -813,7 +822,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2784",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -821,7 +830,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2789",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -832,7 +841,7 @@
         "sprint",
         "virtocommerce.orders 3.1026.0→3.1030.0",
         "virtocommerce.xorder 3.1021.0→3.1022.0",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -892,7 +901,7 @@
         "sprint",
         "virtocommerce.orders 3.1026.0→3.1030.0",
         "virtocommerce.xorder 3.1021.0→3.1022.0",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -935,7 +944,7 @@
       "sources": [
         "sprint",
         "virtocommerce.xcart 3.1051.0→3.1055.0",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -1008,7 +1017,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2797",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -1016,7 +1025,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2780",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -1025,13 +1034,13 @@
       "key": "VCST-7307",
       "sources": [
         "sprint",
-        "platform 3.1111.0→3.1119.0",
+        "platform 3.1111.0→3.1120.0",
         "virtocommerce.customer 3.1038.0→3.1041.0",
         "virtocommerce.export 3.1009.0→3.1011.0",
         "virtocommerce.notifications 3.1026.0→3.1028.0",
         "virtocommerce.profileexperienceapimodule 3.1031.0→3.1035.0",
         "virtocommerce.webhooks 3.1008.0→3.1009.0",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -1112,7 +1121,7 @@
           "url": "https://github.com/VirtoCommerce/vc-platform/pull/3205",
           "merged": true,
           "state": "IN",
-          "note": "in platform 3.1119.0"
+          "note": "in platform 3.1120.0"
         },
         {
           "repo": "VirtoCommerce/vc-deploy-dev",
@@ -1152,7 +1161,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2779",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -1169,7 +1178,7 @@
       "key": "VCST-7290",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -1178,7 +1187,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2782",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -1187,7 +1196,7 @@
       "key": "VCST-7288",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -1196,7 +1205,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2781",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -1204,7 +1213,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2776",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -1213,7 +1222,7 @@
       "key": "VCST-7287",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -1222,7 +1231,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2781",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -1230,7 +1239,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2775",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -1490,20 +1499,20 @@
           "note": "repo not deployed on this stand"
         },
         {
-          "repo": "VirtoCommerce/vc-deploy-dev",
-          "number": 7350,
-          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7350",
-          "merged": true,
-          "state": "NOT_ON_STAND",
-          "note": "repo not deployed on this stand"
-        },
-        {
           "repo": "VirtoCommerce/vc-module-order",
           "number": 516,
           "url": "https://github.com/VirtoCommerce/vc-module-order/pull/516",
           "merged": true,
           "state": "IN",
           "note": "in virtocommerce.orders 3.1030.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7350,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7350",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
         },
         {
           "repo": "VirtoCommerce/vc-deploy-dev",
@@ -1641,7 +1650,7 @@
       "key": "VCST-7036",
       "sources": [
         "sprint",
-        "platform 3.1111.0→3.1119.0"
+        "platform 3.1111.0→3.1120.0"
       ],
       "prs": [
         {
@@ -1674,7 +1683,7 @@
           "url": "https://github.com/VirtoCommerce/vc-platform/pull/3175",
           "merged": true,
           "state": "IN",
-          "note": "in platform 3.1119.0"
+          "note": "in platform 3.1120.0"
         }
       ],
       "verdict": "DELIVERED"
@@ -1683,7 +1692,7 @@
       "key": "VCST-6985",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -1708,7 +1717,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2692",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -1725,7 +1734,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2686",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -1742,7 +1751,7 @@
       "key": "VCST-6952",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -1759,7 +1768,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2685",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -1816,7 +1825,7 @@
           "url": "https://github.com/VirtoCommerce/vc-platform/pull/3173",
           "merged": true,
           "state": "IN",
-          "note": "in platform 3.1119.0"
+          "note": "in platform 3.1120.0"
         },
         {
           "repo": "VirtoCommerce/vc-module-admin-shell",
@@ -2128,7 +2137,7 @@
       "key": "VCST-6766",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2137,7 +2146,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2783",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2221,7 +2230,7 @@
       "key": "VCST-6531",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2270,7 +2279,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2606",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2313,7 +2322,7 @@
       "key": "VCST-6300",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2322,7 +2331,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2794",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2339,7 +2348,7 @@
       "key": "VCST-6298",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2348,7 +2357,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2788",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2357,7 +2366,7 @@
       "key": "VCST-6246",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2366,7 +2375,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2800",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -2374,7 +2383,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2812",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -2382,7 +2391,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2802",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -2390,7 +2399,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2798",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -2398,7 +2407,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2786",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -2406,7 +2415,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2801",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -2414,7 +2423,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2799",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2423,7 +2432,7 @@
       "key": "VCST-6244",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2432,7 +2441,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2793",
           "merged": true,
           "state": "OUT",
-          "note": "not in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "not in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -2440,7 +2449,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2792",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "INCOMPLETE"
@@ -2449,7 +2458,7 @@
       "key": "VCST-6243",
       "sources": [
         "sprint",
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2458,7 +2467,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2788",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -2524,7 +2533,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2434",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2532,7 +2541,8 @@
     {
       "key": "VCST-5508",
       "sources": [
-        "sprint"
+        "sprint",
+        "platform 3.1111.0→3.1120.0"
       ],
       "prs": [
         {
@@ -2540,24 +2550,32 @@
           "number": 3218,
           "url": "https://github.com/VirtoCommerce/vc-platform/pull/3218",
           "merged": true,
-          "state": "OUT",
-          "note": "not in platform 3.1119.0"
+          "state": "IN",
+          "note": "in platform 3.1120.0"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7370,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7370",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
         },
         {
           "repo": "VirtoCommerce/vc-platform",
           "number": 3119,
           "url": "https://github.com/VirtoCommerce/vc-platform/pull/3119",
           "merged": true,
-          "state": "OUT",
-          "note": "not in platform 3.1119.0"
+          "state": "IN",
+          "note": "in platform 3.1120.0"
         }
       ],
-      "verdict": "NOT_DELIVERED"
+      "verdict": "DELIVERED"
     },
     {
       "key": "VCST-7275",
       "sources": [
-        "platform 3.1111.0→3.1119.0"
+        "platform 3.1111.0→3.1120.0"
       ],
       "prs": [
         {
@@ -2594,6 +2612,79 @@
         }
       ],
       "verdict": "NO_CODE"
+    },
+    {
+      "key": "VCST-7374",
+      "sources": [
+        "platform 3.1111.0→3.1120.0"
+      ],
+      "prs": [
+        {
+          "repo": "VirtoCommerce/vc-module-marketplace-vendor",
+          "number": 207,
+          "url": "https://github.com/VirtoCommerce/vc-module-marketplace-vendor/pull/207",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-profile-experience-api",
+          "number": 174,
+          "url": "https://github.com/VirtoCommerce/vc-module-profile-experience-api/pull/174",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-x-api",
+          "number": 106,
+          "url": "https://github.com/VirtoCommerce/vc-module-x-api/pull/106",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-sales-rep",
+          "number": 58,
+          "url": "https://github.com/VirtoCommerce/vc-module-sales-rep/pull/58",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-com-storefront",
+          "number": 201,
+          "url": "https://github.com/VirtoCommerce/vc-com-storefront/pull/201",
+          "merged": false,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-module-mcp",
+          "number": 11,
+          "url": "https://github.com/VirtoCommerce/vc-module-mcp/pull/11",
+          "merged": false,
+          "state": "NOT_MERGED",
+          "note": "not merged"
+        },
+        {
+          "repo": "VirtoCommerce/vc-deploy-dev",
+          "number": 7367,
+          "url": "https://github.com/VirtoCommerce/vc-deploy-dev/pull/7367",
+          "merged": true,
+          "state": "NOT_ON_STAND",
+          "note": "repo not deployed on this stand"
+        },
+        {
+          "repo": "VirtoCommerce/vc-platform",
+          "number": 3214,
+          "url": "https://github.com/VirtoCommerce/vc-platform/pull/3214",
+          "merged": true,
+          "state": "IN",
+          "note": "in platform 3.1120.0"
+        }
+      ],
+      "verdict": "DELIVERED"
     },
     {
       "key": "VCST-7310",
@@ -2689,7 +2780,7 @@
     {
       "key": "VCST-6297",
       "sources": [
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2698,7 +2789,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2771",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2706,7 +2797,7 @@
     {
       "key": "VCST-6829",
       "sources": [
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [],
       "verdict": "NO_CODE"
@@ -2714,7 +2805,7 @@
     {
       "key": "VCST-7342",
       "sources": [
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [],
       "verdict": "NO_CODE"
@@ -2722,7 +2813,7 @@
     {
       "key": "VCST-7388",
       "sources": [
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2739,7 +2830,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2804",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2747,7 +2838,7 @@
     {
       "key": "VCST-7390",
       "sources": [
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2764,7 +2855,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2809",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2772,7 +2863,7 @@
     {
       "key": "VCST-7389",
       "sources": [
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2781,7 +2872,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2805",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2789,7 +2880,7 @@
     {
       "key": "VCST-6887",
       "sources": [
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2814,7 +2905,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2710",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         },
         {
           "repo": "VirtoCommerce/vc-frontend",
@@ -2822,7 +2913,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2712",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2830,7 +2921,7 @@
     {
       "key": "VCST-7319",
       "sources": [
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2847,7 +2938,7 @@
           "url": "https://github.com/VirtoCommerce/vc-frontend/pull/2814",
           "merged": true,
           "state": "IN",
-          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2763.zip"
+          "note": "in vc-theme-b2b-vue-2.66.0-alpha.2764.zip"
         }
       ],
       "verdict": "DELIVERED"
@@ -2855,7 +2946,7 @@
     {
       "key": "VCST-7049",
       "sources": [
-        "theme 2.64.0.zip→2.66.0-alpha.2763.zip"
+        "theme 2.64.0.zip→2.66.0-alpha.2764.zip"
       ],
       "prs": [
         {
@@ -2872,14 +2963,6 @@
   ],
   "checks": [
     {
-      "id": "delivery:VCST-7415",
-      "status": "WARN",
-      "who": "you",
-      "diagnose": [],
-      "found": "VCST-7415 (sprint Done) is NOT on the stand: vc-frontend#2816 (accepted — its cases report NOT_DEPLOYED)",
-      "do": "deploy a build that contains it, or accept with --accept delivery:VCST-7415 (its cases then report NOT_DEPLOYED, never FAIL)"
-    },
-    {
       "id": "delivery:VCST-6244",
       "status": "WARN",
       "who": "you",
@@ -2888,20 +2971,12 @@
       "do": "name it to the W0 owner; the cases of the missing PRs report NOT_DEPLOYED, never FAIL"
     },
     {
-      "id": "delivery:VCST-5508",
-      "status": "WARN",
-      "who": "you",
-      "diagnose": [],
-      "found": "VCST-5508 (sprint Done) is NOT on the stand: vc-platform#3218, vc-platform#3119 (accepted — its cases report NOT_DEPLOYED)",
-      "do": "deploy a build that contains it, or accept with --accept delivery:VCST-5508 (its cases then report NOT_DEPLOYED, never FAIL)"
-    },
-    {
       "id": "delivery",
       "status": "OK",
       "who": null,
       "do": null,
       "diagnose": [],
-      "found": "44 of 47 ticket(s) with code are fully on the stand"
+      "found": "47 of 48 ticket(s) with code are fully on the stand"
     }
   ],
   "verdict": "READY"

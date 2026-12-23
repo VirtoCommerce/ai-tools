@@ -1,8 +1,20 @@
 {
   "wave": "W0",
   "owner": "Elena Kutasina",
-  "status": "CLAIMED",
-  "runIds": [],
-  "updatedAt": "2026-12-23",
-  "personas": "S1 (persona:use -- S1 --release sprint-26-25 --wave W0); W0 runs alone"
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-23-1939-W0"
+  ],
+  "updatedAt": "2026-12-24",
+  "personas": "S1 (persona:use -- S1 --release sprint-26-25 --wave W0); W0 runs alone",
+  "totals": {
+    "planned": 34,
+    "executed": 34,
+    "pass": 27,
+    "fail": 2,
+    "blocked": 0,
+    "skipped": 5,
+    "ambiguous": 0
+  },
+  "untriaged": 0
 }
