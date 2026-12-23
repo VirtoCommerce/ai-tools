@@ -19,10 +19,11 @@ const READS_HARS = Object.freeze(["triaged", "fixed", "smoking", "blocked-secret
  * @param {boolean} input.harDir    the check's HAR folder exists
  * @param {string[]} input.saved    the HARs saved in it (`<Group>.walk<N>.har`)
  * @param {string[]} input.groups   the groups the walk covers (share > 0)
+ * @param {string[]} input.extraWalks  walks of no group still to be saved (the coverage walk: `Coverage.walk1`)
  * @param {number} input.maxAttempts
  * @returns {{ resume: false, reason: string|null } | { resume: true, phase: string, next: string, walksMissing?: string[], staleRemoved?: string[], attempts?: {used: number, failed: number, max: number, running: string|null}, pr?: object|null }}
  */
-export function openCheck({ prev = {}, sprint, branch, fresh = false, harDir = false, saved = [], groups = [], maxAttempts = 3 }) {
+export function openCheck({ prev = {}, sprint, branch, fresh = false, harDir = false, saved = [], groups = [], extraWalks = [], maxAttempts = 3 }) {
   if (fresh) return { resume: false, reason: "asked for a new check (--new)" };
   if (!prev.checkId || prev.sprint !== sprint || prev.branch !== branch.branch) return { resume: false, reason: null };
   // The check describes a branch head: a branch created anew, or moved by someone else, is not the one it checked.
@@ -41,7 +42,8 @@ export function openCheck({ prev = {}, sprint, branch, fresh = false, harDir = f
   const dryRunAtHead = prev.dryRun && prev.dryRun.pass && !prev.dryRun.dirty && prev.dryRun.sha === prev.sha;
   switch (prev.phase) {
     case "walking": {
-      const missing = groups.flatMap((g) => [1, 2].map((n) => `${g}.walk${n}`)).filter((w) => !saved.includes(`${w}.har`));
+      // The groups' two walks each, and the coverage walk (extraWalks: one, coverage.mjs).
+      const missing = [...groups.flatMap((g) => [1, 2].map((n) => `${g}.walk${n}`)), ...extraWalks].filter((w) => !saved.includes(`${w}.har`));
       // A walk cut off before its HAR was saved left its step marks (and console errors): walked again, they would be
       // read with the new ones and give its calls to the steps of the old walk — `begin` removes them.
       const stale = missing.flatMap((w) => [`${w}.steps.json`, `${w}.console.json`]).filter((f) => saved.includes(f));

@@ -73,6 +73,7 @@ one walk at a time on `playwright-chrome`:
    `script-check.mjs save-har --group <G> --walk <N>`.
 
 The order-creating group completes a real checkout (it places an order on the stand); the others do not order.
+One coverage walk (`walk-plan` → `coverage`): `harness-rules.md` §The coverage walk.
 
 ## 2. Triage
 
@@ -89,6 +90,8 @@ object `variables()` returns in the operation classes of `operations/`), runs th
 | `mechanical` | a changed selection set or variable definitions, a variable the page no longer sends, a renamed operation | `fix` applies it |
 | `wiring` | a new operation, a variable the page sends that the script lacks, two documents under one name, a call the page no longer makes (in `pages/`) | you wire it in `operations/` / `pages/` (§3), else it stays journaled as not applied, with the reason |
 | `note` | order, call count | reported, never changed |
+
+H1: wire it from the answer it names, or decide it (`harness-rules.md` §Values from answers).
 
 Variants (harness Rule 5, `harness-rules.md` §Variants): every call of an operation with variants is compared with
 its own variant. `F1` — a form no variant declares: `newVariants` in the output carries the form that sets it apart
@@ -131,7 +134,7 @@ journal, the page and the PR, never into a commit by hand.
 
 ### A new variant (`newVariants`, F1)
 
-Wire it only when `wire` is true (both walks sent it); else it stays a finding. For each entry:
+Wire it only when `wire` is true (both walks or the coverage walk sent it); else it stays a finding. For each entry:
 
 1. **Name the suffix** by Rule 5 (`harness-rules.md` §Variants): `type` mutation — a verb and what the call sets
    (`Init`, `Update<What>`, `Update<A>And<B>`); query — a noun for what it returns. In the storefront's terms, not
