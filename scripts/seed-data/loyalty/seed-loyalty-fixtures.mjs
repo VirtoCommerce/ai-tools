@@ -36,8 +36,7 @@ import {
   ROOT, STORE_ID, DRY_RUN, TEARDOWN, VERBOSE,
   log, verbose, assertSafeTarget, auth, api,
   ensureVirtualCatalog, ensureFulfillmentCenter, ensureCategoryPath, ensureCurrencies,
-  buildStoreSeo, writeEnvAliasOverride, verifyCreated, verifyRemoved, idsParam,
-} from '../../lib/seed-common.mjs';
+  buildStoreSeo, writeEnvAliasOverride, verifyCreated, verifyRemoved, idsParam, deleteListEntries } from '../../lib/seed-common.mjs';
 
 const SEED_NAME_PREFIX = 'AGENT-TEST';       // hard teardown guard — never delete a non-seed product
 const SKU = 'AGENT-TEST-PTS-UNIT-001';
@@ -283,7 +282,7 @@ async function teardown() {
   else if (DRY_RUN) { log(`  [DRY] would delete product ${product.id}`); }
   else {
     // objectIds (never empty ObjectIds — that wipes the whole catalog); the guard above bounds it to this SKU.
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: [product.id], objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] }).catch((e) => log(`  ⚠ delete: ${String(e.message).slice(0, 120)}`));
+    await deleteListEntries([product.id], 'CatalogProduct', { expectStatus: [200, 204, 404], via: api }).catch((e) => log(`  ⚠ delete: ${String(e.message).slice(0, 120)}`));
     log(`  ✗ deleted product ${product.id}`);
     const residual = await verifyRemoved(async () => { const p = await findProductByCode(SKU); return p?.id && p.name?.startsWith(SEED_NAME_PREFIX) ? [p.id] : []; });
     log(residual === 0 ? '  ✓ teardown verified — product gone' : `  ⚠ teardown incomplete — ${residual} still present`);

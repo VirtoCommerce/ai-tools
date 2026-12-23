@@ -16,16 +16,20 @@ export function envSuffix(testEnv) {
  * (VC_BRIDGE=1), whose inner side pins VC_FIX_HOME to the project whose vc-secrets declarations were
  * trusted. There the caller's cwd must not choose the stand URLs a token or a password is sent to, so
  * every file below (the selectors, the env's passwords) is read from here, and the loader takes its root from here.
+ * `dir` is the caller's project root: a loader that reads the env's files from its own root passes it, so the
+ * selector comes from the same place. 2026-12-21: a script run from a scratch folder found no session binding in
+ * its cwd, fell back to vcst while the repo-root layers loaded vcst's URLs, and wiped vcst's catalog during a
+ * vcptcore_qa1 run.
  */
-export function envDir() {
-  return process.env.VC_BRIDGE === '1' && process.env.VC_FIX_HOME ? process.env.VC_FIX_HOME : '.';
+export function envDir(dir = '.') {
+  return process.env.VC_BRIDGE === '1' && process.env.VC_FIX_HOME ? process.env.VC_FIX_HOME : dir;
 }
 
 /** This Claude Code session's env binding, `.vc-fix/session-env/<CLAUDE_CODE_SESSION_ID>` (gitignored),
  *  written by `npm run env:use`. Null outside a Claude Code session. Subagents share the session id, so
  *  their shells read the same binding. */
-export function sessionEnvFile(sessionId = process.env.CLAUDE_CODE_SESSION_ID) {
-  return sessionId && /^[A-Za-z0-9-]+$/.test(sessionId) ? join(envDir(), '.vc-fix', 'session-env', sessionId) : null;
+export function sessionEnvFile(sessionId = process.env.CLAUDE_CODE_SESSION_ID, dir = '.') {
+  return sessionId && /^[A-Za-z0-9-]+$/.test(sessionId) ? join(envDir(dir), '.vc-fix', 'session-env', sessionId) : null;
 }
 
 const readSelector = (file) => (existsSync(file) ? parse(readFileSync(file)).TEST_ENV?.trim() : undefined);
@@ -36,16 +40,16 @@ const readSelector = (file) => (existsSync(file) ? parse(readFileSync(file)).TES
  * '.env.test-env' or 'default'. A TEST_ENV that resolveTestEnv() itself wrote back keeps the source it
  * was resolved from (TEST_ENV_SOURCE), so a child process reports it too.
  */
-export function testEnvChoice(fallback = 'vcst') {
+export function testEnvChoice(fallback = 'vcst', dir = '.') {
   const fromEnv = process.env.TEST_ENV?.trim();
   if (fromEnv) {
     const [env, source] = (process.env.TEST_ENV_SOURCE ?? '').split('|');
     return { env: fromEnv, source: env === fromEnv && source ? source : 'TEST_ENV' };
   }
-  const session = sessionEnvFile();
+  const session = sessionEnvFile(undefined, dir);
   const bound = session ? readSelector(session) : undefined;
   if (bound) return { env: bound, source: 'session' };
-  const checkout = readSelector(join(envDir(), '.env.test-env'));
+  const checkout = readSelector(join(envDir(dir), '.env.test-env'));
   if (checkout) return { env: checkout, source: '.env.test-env' };
   return { env: fallback, source: 'default' };
 }

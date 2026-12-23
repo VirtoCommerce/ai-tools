@@ -41,7 +41,7 @@ import '../../config.js';
 // results file). No-op under --dry-run.
 // Store fixtures are now shared: ensureStore + its helpers live in seed-common.mjs so this
 // relational seeder and the bootstrap preflight build ONE store from test-data/stores/stores.csv.
-import { writeEnvAliasOverride, ensureStore, ensureCatalogs, seedCategoryTree, unlinkSeedRootsFromStoreVirtualCatalog } from '../lib/seed-common.mjs';
+import { writeEnvAliasOverride, ensureStore, ensureCatalogs, seedCategoryTree, unlinkSeedRootsFromStoreVirtualCatalog, deleteListEntries } from '../lib/seed-common.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..', '..');
@@ -764,10 +764,7 @@ async function teardown() {
       // search-and-delete of EVERY authorized entity (full-catalog wipe). The wrong field
       // deserialized to null ObjectIds. Correct field + the seedCats.length guard keep this
       // on the delete-only-these-ids branch.
-      await api('POST', '/api/catalog/listentries/delete', {
-        objectIds: seedCats.map(c => c.id),
-        objectType: 'Category',
-      }, { expectStatus: [200, 204] });
+      await deleteListEntries(seedCats.map(c => c.id), 'Category', { expectStatus: [200, 204], via: api });
       log(`  ✓ Deleted ${seedCats.length} categories from ${cat.name}`);
     }
   }
@@ -786,10 +783,7 @@ async function teardown() {
       try {
         // `objectIds` (NOT listEntryIds) — see the Category delete above: an empty ObjectIds
         // makes this endpoint wipe every authorized product. `ids.length === 0` is guarded above.
-        await api('POST', '/api/catalog/listentries/delete', {
-          objectIds: ids,
-          objectType: 'CatalogProduct',
-        }, { expectStatus: [200, 204, 404] });
+        await deleteListEntries(ids, 'CatalogProduct', { expectStatus: [200, 204, 404], via: api });
         log(`  ✓ Deleted ${ids.length} ${label} (from bookkeeping)`);
       } catch (err) {
         verbose(`bookkeeping ${label} delete failed: ${err.message.slice(0, 120)}`);
