@@ -8,7 +8,7 @@ Ticket: VCST-7302 · Sprint: Sprint26-25 2026-12-14 – 2026-12-28 · Baseline: 
 
 | Wave | Scope | Owner | Status | Planned | Executed | PASS | FAIL | BLOCKED | FAIL/BLOCKED without a verdict | Ledger | Runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| W0 | Smoke gate | Elena Kutasina | RUNNING | — | — | — | — | — | — | 0 | — |
+| W0 | Smoke gate | Elena Kutasina | CLAIMED | — | — | — | — | — | — | 0 | — |
 | WS | AI Factory stories — full testing (Orders area, configurator, focus zone) | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W1 | Security, sign-in & passkeys | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
 | W2 | Cart, checkout & pricing | — | NOT_STARTED | — | — | — | — | — | — | 0 | — |
