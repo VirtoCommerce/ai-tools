@@ -13,12 +13,14 @@ import { anyRefused } from "../lib/sign-in.mjs";
 import { markBusyCheck, planFixes } from "../lib/stand-decision.mjs";
 import { judge } from "../lib/verdict.mjs";
 import * as V from "../tools/stand-verbs.mjs";
-import { closeDependencies, compareVersions, foldVersions, latestReleases, manifestRegistries, parseManifestUrl, planTarget, releaseIndex, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
-import { checkVersions, editManifestText, insertModuleText, prBranch, prPossible } from "../stand-versions.mjs";
+import { alignModuleSet, closeDependencies, compareVersions, foldVersions, latestReleases, manifestRegistries, outdatedReason, parseManifestUrl, planTarget, releaseIndex, standAgainstModuleSet, standAgainstReleases, updatedManifest } from "../lib/stand-versions.mjs";
+import { buildPlan, changesTable, checkVersions, editManifestText, insertModuleText, moduleSetExclude, moduleSetLink, prBranch, prPossible, removeModuleText } from "../stand-versions.mjs";
 import { decisionLines } from "../lib/stand-decision.mjs";
 import { nextStep } from "../chain.mjs";
 import { labelRun, standForRun } from "../run.mjs";
 
+const parseOrNull = (t) => { try { return JSON.parse(t); } catch { return null; } };
+const manifestIdsOf = (m) => (m.Sources || []).flatMap((x) => (x.Modules || []).map((y) => y.Id));
 const row = (id, title, expected, actual) => ({ id, title, expected, actual, pass: JSON.stringify(expected) === JSON.stringify(actual) });
 const ZERO = "2026-12-21T10:00:00Z";
 const MODEL = {
@@ -381,6 +383,97 @@ export async function cases() {
     const edT = JSON.parse(editManifestText(JSON.stringify(tagged, null, 2), upT.changes));
     out.push(row("v15", "an image tag of its own stays (object and text agree, so the plan does not stop); the platform still moves",
       { tag: "3.1100.0-linux", text: "3.1100.0-linux", platform: "3.1120.0" }, { tag: upT.manifest.PlatformImageTag, text: edT.PlatformImageTag, platform: upT.manifest.PlatformVersion }));
+    // v16-v20 — D-105: which modules a stand deploys comes from the reference stand (VirtoStart for Virto's stands)
+    const reg3 = [
+      { Id: "VirtoCommerce.Core", Versions: [{ Version: "3.1016.0" }] },
+      { Id: "VirtoCommerce.AdminAngularJs", Versions: [{ Version: "3.1106.0", PlatformVersion: "3.1111.0" }] },
+      { Id: "VirtoCommerce.PageBuilderModule", Versions: [{ Version: "3.1042.0" }] },
+      { Id: "VirtoCommerce.Datatrans", Versions: [{ Version: "3.1003.0" }] },
+      { Id: "VirtoCommerce.Needs", Versions: [{ Version: "1.0.0", Dependencies: [{ Id: "VirtoCommerce.Datatrans", Version: "3.1000.0" }] }] },
+    ];
+    const lat3 = latestReleases(reg3);
+    const idx3 = releaseIndex(reg3);
+    const own3 = { PlatformVersion: "3.1119.0", Sources: [{ Name: "AzureBlob", Modules: [] }, { Name: "GithubReleases", ModuleSources: ["https://registry.own/modules_v3.json"], Modules: [{ Id: "VirtoCommerce.Core", Version: "3.1016.0" }, { Id: "VirtoCommerce.PageBuilderModule", Version: "3.1042.0" }, { Id: "Client.Own", Version: "1.0.0" }] }] };
+    const ref3 = { PlatformVersion: "3.1116.0", Sources: [{ Name: "GithubReleases", Modules: [{ Id: "VirtoCommerce.Core", Version: "3.1010.0" }, { Id: "VirtoCommerce.AdminAngularJs", Version: "3.1106.0" }] }] };
+    const al = alignModuleSet(own3, ref3, lat3);
+    out.push(row("v16", "the module set: a reference module the manifest lacks is added at its newest release into the registry source; a registry module the reference lacks is removed; the stand's own module stays; versions are not taken from the reference",
+      { added: ["VirtoCommerce.AdminAngularJs 3.1106.0 after Client.Own"], removed: ["VirtoCommerce.PageBuilderModule"], mods: ["VirtoCommerce.Core", "Client.Own", "VirtoCommerce.AdminAngularJs"], core: "3.1016.0", problems: 0 },
+      { added: al.added.map((a) => `${a.id} ${a.version} after ${a.after}`), removed: al.removed.map((r) => r.id), mods: al.manifest.Sources[1].Modules.map((x) => x.Id), core: al.manifest.Sources[1].Modules[0].Version, problems: al.problems.length }));
+    const text3 = JSON.stringify(own3, null, 2);
+    const rm = removeModuleText(text3, "VirtoCommerce.PageBuilderModule");
+    const rmFirst = removeModuleText(text3, "VirtoCommerce.Core");
+    const rmLast = removeModuleText(text3, "Client.Own");
+    const plus = insertModuleText(rm, { id: "VirtoCommerce.AdminAngularJs", version: "3.1106.0", after: "Client.Own" });
+    out.push(row("v17", "the manifest's text: a removed entry goes with its comma (first, middle and last alike), other lines stay; the added one follows the source's last entry; the result parses to the aligned manifest",
+      { parses: [true, true, true], same: true, kept: true, none: null },
+      { parses: [rm, rmFirst, rmLast].map((t) => !!parseOrNull(t)), same: JSON.stringify(JSON.parse(plus)) === JSON.stringify(al.manifest), kept: text3.split("\n").filter((l) => !/PageBuilder|3\.1042/.test(l)).length - 2 === rm.split("\n").length, none: removeModuleText(text3, "Nope") }));
+    const needs = alignModuleSet({ ...own3, Sources: [{ Name: "GithubReleases", ModuleSources: ["r"], Modules: [{ Id: "VirtoCommerce.Needs", Version: "1.0.0" }, { Id: "VirtoCommerce.Datatrans", Version: "3.1003.0" }] }] }, { Sources: [{ Modules: [{ Id: "VirtoCommerce.Needs" }] }] }, lat3);
+    const reAdded = closeDependencies(needs.manifest, idx3, lat3).added.map((a) => a.id);
+    const kept = alignModuleSet({ ...own3, Sources: [{ Name: "GithubReleases", ModuleSources: ["r"], Modules: [{ Id: "VirtoCommerce.Needs", Version: "1.0.0" }, { Id: "VirtoCommerce.Datatrans", Version: "3.1003.0" }] }] }, { Sources: [{ Modules: [{ Id: "VirtoCommerce.Needs" }] }] }, lat3, { keep: reAdded });
+    const unknownRef = alignModuleSet(own3, { Sources: [{ Modules: [{ Id: "X.Unknown" }] }] }, lat3);
+    out.push(row("v18", "a removed module a kept one requires comes back through the requirements and is then kept, not removed; a reference module no registry knows is skipped and named, never a stop",
+      { reAdded: ["VirtoCommerce.Datatrans"], keptRemoved: [], problems: 0, skipped: ["X.Unknown"] },
+      { reAdded, keptRemoved: kept.removed.map((r) => r.id), problems: unknownRef.problems.length, skipped: unknownRef.skipped }));
+    const virtoK = { moduleSet: { link: "https://github.com/VirtoCommerce/vc-deploy-dev/blob/virtostart/backend/packages.json", for: ["VirtoCommerce/vc-deploy-dev"] } };
+    const lt = "https://github.com/VirtoCommerce/vc-deploy-dev/blob/vcptcore-loadtest/backend/packages.json";
+    out.push(row("v19", "the reference link: knowledge's VirtoStart for a stand whose manifest is in vc-deploy-dev; the project's own link wins; false switches it off; a client's repository gets none; never the stand's own manifest",
+      { ours: virtoK.moduleSet.link, own: "https://github.com/o/r/blob/main/ref.json", off: null, client: null, self: null },
+      { ours: moduleSetLink({ loadtest: { stand: { deployManifest: lt } } }, virtoK), own: moduleSetLink({ loadtest: { stand: { deployManifest: lt, moduleSet: "https://github.com/o/r/blob/main/ref.json" } } }, virtoK), off: moduleSetLink({ loadtest: { stand: { deployManifest: lt, moduleSet: false } } }, virtoK), client: moduleSetLink({ loadtest: { stand: { deployManifest: "https://github.com/client/deploy/blob/main/vc-package.json" } } }, virtoK), self: moduleSetLink({ loadtest: { stand: { deployManifest: virtoK.moduleSet.link } } }, virtoK) }));
+    const st3 = { version: "3.1119.0", modules: [{ id: "VirtoCommerce.Core", version: "3.1016.0" }, { id: "VirtoCommerce.PageBuilderModule", version: "3.1042.0" }, { id: "Client.Own", version: "1.0.0" }] };
+    const getRef = async (url) => (url.includes("virtostart") ? JSON.stringify(ref3) : JSON.stringify(own3));
+    const get3 = async (url) => (url.includes("registry") ? reg3 : { tag_name: "3.1119.0" });
+    const chk = await checkVersions({ platform: st3 }, { loadtest: { stand: { deployManifest: lt } } }, { get: get3, getText: getRef, virto: { ...virto, ...virtoK } });
+    const sameSet = standAgainstModuleSet({ modules: [{ id: "VirtoCommerce.Core", version: "3.1016.0" }, { id: "VirtoCommerce.AdminAngularJs", version: "3.1106.0" }] }, manifestIdsOf(ref3), lat3, idx3);
+    const tbl = changesTable({ changes: [], added: [{ id: "VirtoCommerce.AdminAngularJs", version: "3.1106.0", requiredBy: null }], removed: [{ id: "VirtoCommerce.PageBuilderModule", version: "3.1042.0" }], where: parseManifestUrl(lt), reference: virtoK.moduleSet.link });
+    out.push(row("v20", "the check: a stand missing a reference module or carrying one it lacks is STAND_OUTDATED naming them, even with every version current; the same set is no reason; the table says added and removed by the set",
+      { code: "STAND_OUTDATED", missing: ["VirtoCommerce.AdminAngularJs"], extra: ["VirtoCommerce.PageBuilderModule"], named: true, same: [[], []], none: null, table: [true, true] },
+      { code: chk.reason?.code, missing: chk.versions.set?.missing, extra: chk.versions.set?.extra, named: /AdminAngularJs/.test(chk.reason?.message || "") && /PageBuilderModule/.test(chk.reason?.message || ""), same: [sameSet.missing, sameSet.extra], none: outdatedReason({ behind: [], platform: { behind: false }, set: sameSet }), table: [/in the reference stand's module set/.test(tbl), /removed: not in the reference/.test(tbl)] }));
+    // v21-v24 — the review of 0.8.4: the whole plan assembled (buildPlan), an older plan, requirement chains, empty source
+    const reg4 = [
+      ...reg3,
+      { Id: "VirtoCommerce.Chain", Versions: [{ Version: "1.0.0", Dependencies: [{ Id: "VirtoCommerce.Needs", Version: "1.0.0" }] }] },
+      { Id: "VirtoCommerce.Old", Versions: [{ Version: "1.0.0" }, { Version: "2.0.0" }] },
+    ];
+    const nr4 = { latest: latestReleases(reg4), index: releaseIndex(reg4), platformLatest: "3.1119.0" };
+    const own4 = { PlatformVersion: "3.1119.0", Sources: [{ Name: "GithubReleases", ModuleSources: ["r"], Modules: [{ Id: "VirtoCommerce.Core", Version: "3.1016.0" }, { Id: "VirtoCommerce.Old", Version: "1.0.0" }, { Id: "VirtoCommerce.Chain", Version: "1.0.0" }, { Id: "VirtoCommerce.Needs", Version: "1.0.0" }, { Id: "VirtoCommerce.Datatrans", Version: "3.1003.0" }, { Id: "Client.Own", Version: "1.0.0" }] }] };
+    const ref4 = { Sources: [{ Modules: [{ Id: "VirtoCommerce.Core" }, { Id: "VirtoCommerce.Chain" }, { Id: "VirtoCommerce.AdminAngularJs" }, { Id: "X.Unknown" }] }] };
+    const text4 = JSON.stringify(own4, null, 2);
+    const bp = buildPlan({ text: text4, manifest: own4, nr: nr4, reference: ref4 });
+    out.push(row("v21", "the whole plan: a removed module's version change is dropped; a chain of requirements (Chain → Needs → Datatrans) is kept, not removed; the reference module goes after the source's last entry; the unknown one is skipped; the text equals the object",
+      { removed: ["VirtoCommerce.Old"], changes: [], added: ["VirtoCommerce.AdminAngularJs"], skipped: ["X.Unknown"], mods: ["VirtoCommerce.Core", "VirtoCommerce.Chain", "VirtoCommerce.Needs", "VirtoCommerce.Datatrans", "Client.Own", "VirtoCommerce.AdminAngularJs"], same: true },
+      { removed: bp.removed.map((r) => r.id), changes: bp.changes.map((c) => c.id), added: bp.added.map((a) => a.id), skipped: bp.skipped, mods: JSON.parse(bp.edited).Sources[0].Modules.map((x) => x.Id), same: JSON.stringify(JSON.parse(bp.edited)) === JSON.stringify(bp.manifest) }));
+    const emptySrc = { PlatformVersion: "3.1119.0", Sources: [{ Name: "GithubReleases", ModuleSources: ["r"], Modules: [] }] };
+    let stopped = null;
+    try { buildPlan({ text: JSON.stringify(emptySrc, null, 2), manifest: emptySrc, nr: nr4, reference: ref4 }); } catch (e) { stopped = e.constructor.name === "Stop" && /by hand/.test(e.message); }
+    out.push(row("v22", "a module to add into a source with no modules: a clean stop naming it, never a crash", true, stopped));
+    const oldPlan = { at: "2026-12-22T10:00:00.000Z", from: lt, target: { platform: "3.1119.0", modules: { "VirtoCommerce.Core": "3.1016.0", "VirtoCommerce.PageBuilderModule": "3.1042.0", "Client.Own": "1.0.0" } } };
+    const withOld = await checkVersions({ platform: st3 }, { loadtest: { stand: { deployManifest: lt } } }, { get: get3, getText: getRef, virto: { ...virto, ...virtoK }, plan: oldPlan, now: new Date("2026-12-23T10:00:00Z") });
+    const aligned = await checkVersions({ platform: st3 }, { loadtest: { stand: { deployManifest: lt } } }, { get: get3, getText: getRef, virto: { ...virto, ...virtoK }, plan: { ...oldPlan, moduleSet: { from: virtoK.moduleSet.link } }, now: new Date("2026-12-23T10:00:00Z") });
+    out.push(row("v23", "a standing plan that did not align the set (made before 0.8.4) does not stand: the set difference is not blamed on it, so step 2a plans again; a plan that aligned it is the set",
+      { old: ["newest", false], aligned: ["plan", null] },
+      { old: [withOld.versions.against, /target of the plan/.test(withOld.reason?.message || "")], aligned: [aligned.versions.against, aligned.reason] }));
+    const chainStand = { modules: [{ id: "VirtoCommerce.Chain", version: "1.0.0" }, { id: "VirtoCommerce.Needs", version: "1.0.0" }, { id: "VirtoCommerce.Datatrans", version: "3.1003.0" }, { id: "VirtoCommerce.Old", version: "1.0.0" }] };
+    const alpha = { modules: [{ id: "VirtoCommerce.Needs", version: "1.0.0-alpha.3" }, { id: "VirtoCommerce.Datatrans", version: "3.1003.0" }] };
+    out.push(row("v24", "the check's requirement chain: a module required through another kept one is not extra, an alpha's requirements are read from its newest release; a set module no registry knows is not missing",
+      { chain: ["VirtoCommerce.Old"], alpha: [], unknown: [] },
+      { chain: standAgainstModuleSet(chainStand, ["VirtoCommerce.Chain"], nr4.latest, nr4.index).extra, alpha: standAgainstModuleSet(alpha, ["VirtoCommerce.Needs"], nr4.latest, nr4.index).extra, unknown: standAgainstModuleSet(alpha, ["VirtoCommerce.Needs", "X.Unknown"], nr4.latest, nr4.index).missing }));
+    // v25 — a module taken out of the set (MFA on a load stand: a code step in every sign-in, the harness's included)
+    const reg5 = [...reg4, { Id: "VirtoCommerce.MFA", Versions: [{ Version: "3.1012.0" }] }];
+    const nr5 = { latest: latestReleases(reg5), index: releaseIndex(reg5), platformLatest: "3.1119.0" };
+    const own5 = { PlatformVersion: "3.1119.0", Sources: [{ Name: "GithubReleases", ModuleSources: ["r"], Modules: [{ Id: "VirtoCommerce.Core", Version: "3.1016.0" }, { Id: "VirtoCommerce.MFA", Version: "3.1012.0" }] }] };
+    const ref5 = { Sources: [{ Modules: [{ Id: "VirtoCommerce.Core" }, { Id: "VirtoCommerce.MFA" }] }] };
+    const bp5 = buildPlan({ text: JSON.stringify(own5, null, 2), manifest: own5, nr: nr5, reference: ref5, exclude: ["VirtoCommerce.MFA"] });
+    const virtoX = { moduleSet: { ...virtoK.moduleSet, exclude: ["VirtoCommerce.MFA"] } };
+    const st5 = { version: "3.1119.0", modules: [{ id: "VirtoCommerce.Core", version: "3.1016.0" }, { id: "VirtoCommerce.MFA", version: "3.1012.0" }] };
+    const getRef5 = async () => JSON.stringify(ref5);
+    const get5 = async (url) => (url.includes("registry") ? reg5 : { tag_name: "3.1119.0" });
+    const prof5 = { loadtest: { stand: { deployManifest: lt } } };
+    const chk5 = await checkVersions({ platform: st5 }, prof5, { get: get5, getText: getRef5, virto: { ...virto, ...virtoX } });
+    const planNoExclude = { at: "2026-12-23T10:00:00.000Z", from: lt, moduleSet: { from: virtoK.moduleSet.link }, target: { platform: "3.1119.0", modules: { "VirtoCommerce.Core": "3.1016.0", "VirtoCommerce.MFA": "3.1012.0" } } };
+    const chkOld5 = await checkVersions({ platform: st5 }, prof5, { get: get5, getText: getRef5, virto: { ...virto, ...virtoX }, plan: planNoExclude, now: new Date("2026-12-23T12:00:00Z") });
+    out.push(row("v25", "an excluded module (knowledge's MFA, plus the project's own list): removed from the manifest though the reference lists it, never added; the check calls it extra; a plan made without that exclusion does not stand",
+      { removed: ["VirtoCommerce.MFA"], added: [], extra: ["VirtoCommerce.MFA"], code: "STAND_OUTDATED", old: "newest", merged: ["A.Own", "VirtoCommerce.MFA"] },
+      { removed: bp5.removed.map((r) => r.id), added: bp5.added.map((a) => a.id), extra: chk5.versions.set?.extra, code: chk5.reason?.code, old: chkOld5.versions.against, merged: moduleSetExclude({ loadtest: { stand: { moduleSetExclude: ["A.Own", "VirtoCommerce.MFA"] } } }, virtoX) }));
   }
   return out;
 }

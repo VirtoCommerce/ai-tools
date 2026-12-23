@@ -1,6 +1,15 @@
 {
-  "_note": "Where the newest Virto Commerce releases are published — product knowledge, the same defaults vc-build uses (docs: platform/developer-guide/CLI-tools/package-management). /loadtest-data reads the module registries from the stand's own vc-package.json (Sources[].ModuleSources) and falls back to moduleRegistry only when the stand has no readable manifest; the platform's newest release always comes from platformReleases. A client never edits this file: a stand's own registries go in its vc-package.json.",
+  "_note": "Where the newest Virto Commerce releases are published — product knowledge, the same defaults vc-build uses (docs: platform/developer-guide/CLI-tools/package-management). /loadtest-data reads the module registries from the stand's own vc-package.json (Sources[].ModuleSources) and falls back to moduleRegistry only when the stand has no readable manifest; the platform's newest release always comes from platformReleases. A client never edits this file: a stand's own registries go in its vc-package.json. `moduleSet` (D-105): which modules Virto's own stands deploy is taken from the reference stand's vc-package.json — VirtoStart's — for a stand whose manifest lives in a repository `for` names; a project's `loadtest.stand.moduleSet` (a link, or false) overrides it. `exclude` takes modules out of that set for every load stand (MFA: a code step in every password sign-in, the harness's included); a project adds its own with `loadtest.stand.moduleSetExclude`.",
   "schemaVersion": 1,
   "moduleRegistry": "https://raw.githubusercontent.com/VirtoCommerce/vc-modules/master/modules_v3.json",
-  "platformReleases": "https://api.github.com/repos/VirtoCommerce/vc-platform/releases/latest"
+  "platformReleases": "https://api.github.com/repos/VirtoCommerce/vc-platform/releases/latest",
+  "moduleSet": {
+    "link": "https://github.com/VirtoCommerce/vc-deploy-dev/blob/virtostart/backend/packages.json",
+    "for": [
+      "VirtoCommerce/vc-deploy-dev"
+    ],
+    "exclude": [
+      "VirtoCommerce.MFA"
+    ]
+  }
 }

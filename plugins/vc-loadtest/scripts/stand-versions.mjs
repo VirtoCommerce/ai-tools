@@ -10,8 +10,9 @@
 // manifest) in its repository. The module registries come from that manifest's own `ModuleSources`; the platform's
 // newest release from knowledge/virto-releases.json (product knowledge: where Virto publishes releases).
 //
-// `plan` writes the manifest moved to the newest releases — only version strings change, nothing added or removed —
-// and the table of changes, under .vc-loadtest/stand-update/. The plugin opens no pull request and deploys nothing
+// `plan` writes the manifest moved to the newest releases — version strings change, the modules the new versions
+// require are added (D-101), and the module set is made the reference stand's (D-105: knowledge's `moduleSet`, VirtoStart
+// for Virto's own stands, or the project's `loadtest.stand.moduleSet`) — and the table of changes, under .vc-loadtest/stand-update/. The plugin opens no pull request and deploys nothing
 // (D-098): a person puts the file into the stand's repository and the stand's CD deploys it. Every read is public
 // HTTPS with no credential; a manifest that is not publicly readable (a private repository, Azure Repos) is given as a
 // local copy with --manifest.
@@ -21,7 +22,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { Stop, cli, emit, ghJson, harness, outputRoot, parseFlags, pluginRoot, readJson, vcRun, writeJson } from "./lib/core.mjs";
 import { createHash } from "node:crypto";
-import { closeDependencies, latestReleases, manifestRegistries, outdatedReason, parseManifestUrl, planTarget, releaseIndex, standAgainstReleases, standAgainstTarget, standingTarget, updatedManifest } from "./lib/stand-versions.mjs";
+import { alignModuleSet, closeDependencies, latestReleases, manifestModuleIds, manifestRegistries, outdatedReason, parseManifestUrl, planTarget, releaseIndex, standAgainstModuleSet, standAgainstReleases, standAgainstTarget, standingTarget, updatedManifest } from "./lib/stand-versions.mjs";
 
 const TIMEOUT = 30_000;
 
@@ -53,6 +54,40 @@ export async function readManifest(profile, { local = null, getText = fetchText 
   if (!where.raw) throw new Error(`the manifest on ${where.host === "azure" ? "Azure Repos" : where.host} is read with a token — give a local copy: plan --manifest <file>`);
   const text = await getText(where.raw);
   return { where, text, manifest: JSON.parse(text), from: link };
+}
+
+/**
+ * The link to the reference stand's vc-package.json whose module set this stand deploys (D-105), or null: the
+ * project's `loadtest.stand.moduleSet` (a link; false switches it off), else knowledge's `moduleSet.link` when the
+ * stand's own manifest lives in a repository its `for` names (Virto's own stands). Never the stand's own manifest. Pure.
+ */
+export function moduleSetLink(profile, virto) {
+  const own = profile?.loadtest?.stand?.deployManifest || null;
+  const set = profile?.loadtest?.stand?.moduleSet;
+  if (set === false || set === "none") return null;
+  let link = typeof set === "string" && set ? set : null;
+  if (!link && own && virto?.moduleSet?.link) {
+    const where = parseManifestUrl(own);
+    if (where && (virto.moduleSet.for || []).includes(where.repo)) link = virto.moduleSet.link;
+  }
+  return link && link !== own ? link : null;
+}
+
+/**
+ * The modules taken out of the reference's set for this stand (D-105): knowledge's `moduleSet.exclude` (a load stand
+ * never deploys them: MFA puts a code step into every password sign-in, the harness's included) and the project's
+ * `loadtest.stand.moduleSetExclude`, sorted, without repeats. Pure.
+ */
+export function moduleSetExclude(profile, virto) {
+  const own = profile?.loadtest?.stand?.moduleSetExclude;
+  return [...new Set([...(virto?.moduleSet?.exclude || []), ...(Array.isArray(own) ? own : [])])].filter((x) => typeof x === "string" && x).sort();
+}
+
+/** The reference stand's vc-package.json (D-105), read over public HTTPS: { link, manifest }. Throws when unreadable. */
+export async function readReference(link, { getText = fetchText } = {}) {
+  const where = parseManifestUrl(link);
+  if (!where?.raw) throw new Error(`the reference module set ${link} is not a public GitHub link this plugin reads`);
+  return { link, manifest: JSON.parse(await getText(where.raw)) };
 }
 
 /** The newest module releases (from `registries`), every release's requirements, and the newest platform release. */
@@ -91,14 +126,30 @@ export async function checkVersions(stand, profile, { get = fetchJson, getText =
     return unknown(e.message);
   }
   // D-100: a standing plan's target is what the stand must reach; releases after the plan wait for the next plan.
-  const target = standingTarget(plan, profile?.loadtest?.stand?.deployManifest || null, now);
+  // D-105: a plan that did not align the module set to this reference (made before 0.8.4, or for another reference)
+  // does not stand: the stand is compared with the newest releases and the set, so step 2a plans again.
+  const refLink = moduleSetLink(profile, virto);
+  const exclude = moduleSetExclude(profile, virto);
+  const sameSet = plan?.moduleSet?.from === refLink && JSON.stringify(plan?.moduleSet?.exclude || []) === JSON.stringify(exclude);
+  const target = refLink && !sameSet ? null : standingTarget(plan, profile?.loadtest?.stand?.deployManifest || null, now);
+  // The module set — a standing plan aligned it, so its target is the set (its kept requirements included); else the
+  // reference stand's own list. A reference that cannot be read is a note, never a NO-GO.
+  let setIds = null;
+  if (refLink) {
+    if (target) setIds = Object.keys(target.modules || {});
+    else {
+      try { setIds = manifestModuleIds((await readReference(refLink, { getText })).manifest).filter((id) => !exclude.includes(id)); }
+      catch (e) { notes.push(`the reference module set could not be read (${e.message}) — the stand's module set was not compared`); }
+    }
+  }
+  const set = setIds ? { from: refLink, ...standAgainstModuleSet(stand.platform, setIds, nr.latest, nr.index) } : null;
   if (target) {
     const cmp = standAgainstTarget(stand.platform, target, nr.latest, nr.platformLatest);
     if (cmp.newer.length) notes.push(`released after the plan of ${plan.at} (not required now — the next plan takes them): ${cmp.newer.map((x) => `${x.id.replace(/^VirtoCommerce\./, "")} ${x.target} → ${x.latest}`).join(", ")}`);
-    return { versions: { checked: true, registries, manifest: manifestFrom, against: "plan", planAt: plan.at, platform: cmp.platform, behind: cmp.behind, unknown: cmp.unknown, newer: cmp.newer }, reason: outdatedReason(cmp, plan.at), notes };
+    return { versions: { checked: true, registries, manifest: manifestFrom, against: "plan", planAt: plan.at, platform: cmp.platform, behind: cmp.behind, unknown: cmp.unknown, newer: cmp.newer, ...(set ? { set } : {}) }, reason: outdatedReason({ ...cmp, set }, plan.at), notes };
   }
   const cmp = standAgainstReleases(stand.platform, nr.latest, nr.platformLatest);
-  return { versions: { checked: true, registries, manifest: manifestFrom, against: "newest", platform: cmp.platform, behind: cmp.behind, unknown: cmp.unknown }, reason: outdatedReason(cmp), notes };
+  return { versions: { checked: true, registries, manifest: manifestFrom, against: "newest", platform: cmp.platform, behind: cmp.behind, unknown: cmp.unknown, ...(set ? { set } : {}) }, reason: outdatedReason({ ...cmp, set }), notes };
 }
 
 /** The standing plan of this folder (.vc-loadtest/stand-update/plan.json), or null. */
@@ -148,22 +199,85 @@ export function insertModuleText(text, { id, version, after }) {
   return `${text.slice(0, at)},\n${outer}${entry}${text.slice(at)}`;
 }
 
+/**
+ * Remove a module's entry from the manifest's text with the comma that joins it to its neighbour, leaving every other
+ * line as it is. Returns the new text, or null when the entry is not found exactly once.
+ */
+export function removeModuleText(text, id) {
+  const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(`\\{\\s*"Id"\\s*:\\s*"${esc(id)}"\\s*,\\s*"Version"\\s*:\\s*"[^"]*"\\s*\\}`, "g");
+  const found = [...text.matchAll(re)];
+  if (found.length !== 1) return null;
+  const start = found[0].index;
+  const end = start + found[0][0].length;
+  const pre = /,\s*$/.exec(text.slice(0, start));
+  if (pre) return text.slice(0, pre.index) + text.slice(end);
+  const post = /^\s*,\s*/.exec(text.slice(end));
+  if (post) return text.slice(0, start) + text.slice(end + post[0].length);
+  return text.slice(0, start) + text.slice(end);
+}
+
 /** The table of changes, as the person reads it and as a PR description can carry it. Pure. */
-export function changesTable({ changes, added = [], where }) {
+export function changesTable({ changes, added = [], removed = [], skipped = [], exclude = [], where, reference = null }) {
+  const short = (link) => { const w = parseManifestUrl(link); return w ? `\`${w.path}\` on \`${w.branch}\` of \`${w.repo}\`` : link; };
   const rows = [
     ...changes.map((c) => `| ${c.id === "platform" ? "**platform**" : c.id} | ${c.from} | ${c.to} |`),
-    ...added.map((a) => `| ${a.id} | — (added: required by ${a.requiredBy}) | ${a.version} |`),
+    ...added.map((a) => `| ${a.id} | — (added: ${a.requiredBy ? `required by ${a.requiredBy}` : "in the reference stand's module set"}) | ${a.version} |`),
+    ...removed.map((r) => `| ${r.id} | ${r.version} | — (removed: not in the reference stand's module set) |`),
   ].join("\n");
   const dest = where ? `\`${where.path}\` on branch \`${where.branch}\` of \`${where.repo}\`` : "the stand's vc-package.json";
-  const shape = added.length
-    ? `Versions change, and ${added.length} module(s) the new versions require are added (their requirement is named in the table); nothing is removed.`
-    : "Only versions change; no module is added or removed.";
-  return `The stand's deploy manifest moved to the newest releases (vc-loadtest \`/loadtest-data\`, D-097): the platform's newest release and every module's newest release in the manifest's module registries, with every module they require (checked against the registries). ${shape} Replace ${dest} with \`vc-package.json\` from this folder; after it is merged, the stand's CD deploys it, then \`/loadtest-data\` checks the stand against this plan (D-100: a release published after it waits for the next plan).
+  const bySet = added.filter((a) => !a.requiredBy).length;
+  const byReq = added.length - bySet;
+  const shape = [
+    added.length || removed.length ? "Versions change" : "Only versions change",
+    ...(bySet ? [`${bySet} module(s) of the reference stand's module set are added`] : []),
+    ...(byReq ? [`${byReq} module(s) the new versions require are added (their requirement is named in the table)`] : []),
+    ...(removed.length ? [`${removed.length} module(s) not in the reference stand's module set (or taken out of it) are removed`] : []),
+  ].join("; ") + (added.length || removed.length ? "." : "; no module is added or removed.");
+  const setLine = reference ? ` The module set is the reference stand's (D-105: ${short(reference)}); a module only this stand has that no registry knows stays.${exclude.length ? ` Taken out of the set for this stand: ${exclude.join(", ")}.` : ""}${skipped.length ? ` Not added — the reference lists them, this stand's registries do not know them: ${skipped.join(", ")}.` : ""}` : "";
+  return `The stand's deploy manifest moved to the newest releases (vc-loadtest \`/loadtest-data\`, D-097): the platform's newest release and every module's newest release in the manifest's module registries, with every module they require (checked against the registries).${setLine} ${shape} Replace ${dest} with \`vc-package.json\` from this folder; after it is merged, the stand's CD deploys it, then \`/loadtest-data\` checks the stand against this plan (D-100: a release published after it waits for the next plan).
 
 | Component | Now | Newest release |
 |---|---|---|
 ${rows}
 `;
+}
+
+/**
+ * The planned manifest, text and object (PURE apart from Stop): versions to the newest releases (D-097), the module set
+ * made the reference's when one is given (D-105), the requirements closed (D-101), then the same edits made in the
+ * manifest's own text so the diff a person commits is those lines only. A removed module that a kept one still requires
+ * stays (`keep`, followed until nothing changes). `nr` is newestReleases' result. Returns { edited, manifest, changes,
+ * added, removed, skipped }; throws Stop when the result would not deploy or the text cannot be edited one to one.
+ */
+export function buildPlan({ text, manifest, nr, reference = null, exclude = [] }) {
+  const up = updatedManifest(manifest, nr.latest, nr.platformLatest);
+  const align = (keep) => (reference ? alignModuleSet(up.manifest, reference, nr.latest, { keep, exclude }) : { manifest: up.manifest, added: [], removed: [], skipped: [], problems: [] });
+  let keep = [];
+  let set = align(keep);
+  // Every module the new versions require must be in the manifest, or the deploy fails at start (a module that needs a
+  // module the stand lacks is not loaded): added at its newest release, or the plan stops naming what cannot be met.
+  let dep = closeDependencies(set.manifest, nr.index, nr.latest);
+  for (let round = 0; round < 20; round++) {
+    const more = dep.added.filter((a) => set.removed.some((r) => r.id === a.id) && !keep.includes(a.id)).map((a) => a.id);
+    if (!more.length) break;
+    keep = [...keep, ...more];
+    set = align(keep);
+    dep = closeDependencies(set.manifest, nr.index, nr.latest);
+  }
+  const problems = [...set.problems, ...dep.problems];
+  if (problems.length) throw new Stop(`the updated manifest would not deploy — nothing written: ${problems.join("; ")}`, 3);
+  const empty = set.added.find((a) => !a.after);
+  if (empty) throw new Stop(`${empty.id} would go into a source with no modules, which this plugin does not write — nothing written; add it to the manifest by hand`, 3);
+  const gone = new Set(set.removed.map((r) => r.id));
+  const changes = mergeChanges(up.changes, dep.raised).filter((c) => !gone.has(c.id));
+  let edited = changes.length ? editManifestText(text, changes) : text;
+  for (const r of set.removed) edited = edited === null ? null : removeModuleText(edited, r.id);
+  for (const a of set.added) edited = edited === null ? null : insertModuleText(edited, { id: a.id, version: a.version, after: a.after });
+  for (const a of dep.added) edited = edited === null ? null : insertModuleText(edited, { id: a.id, version: a.version, after: a.requiredBy });
+  if (edited === null || JSON.stringify(canonical(parseOrNull(edited))) !== JSON.stringify(canonical(dep.manifest))) throw new Stop("the manifest's text does not match its versions one to one — nothing written; update it by hand", 3);
+  const added = [...set.added.map(({ after, ...a }) => a), ...dep.added];
+  return { edited, manifest: dep.manifest, changes, added, removed: set.removed, skipped: set.skipped };
 }
 
 async function plan(root, flags, { canOpen = prPossible } = {}) {
@@ -173,30 +287,28 @@ async function plan(root, flags, { canOpen = prPossible } = {}) {
   const registries = manifestRegistries(m.manifest);
   const virto = virtoReleases();
   const nr = await newestReleases(registries.length ? registries : [virto.moduleRegistry], { virto });
-  const up = updatedManifest(m.manifest, nr.latest, nr.platformLatest);
-  // Every module the new versions require must be in the manifest, or the deploy fails at start (a module that needs a
-  // module the stand lacks is not loaded): added at its newest release, or the plan stops naming what cannot be met.
-  const dep = closeDependencies(up.manifest, nr.index, nr.latest);
-  if (dep.problems.length) throw new Stop(`the updated manifest would not deploy — nothing written: ${dep.problems.join("; ")}`, 3);
-  const changes = mergeChanges(up.changes, dep.raised);
-  let edited = changes.length ? editManifestText(m.text, changes) : m.text;
-  for (const a of dep.added) edited = edited === null ? null : insertModuleText(edited, { id: a.id, version: a.version, after: a.requiredBy });
-  if (edited === null || JSON.stringify(canonical(parseOrNull(edited))) !== JSON.stringify(canonical(dep.manifest))) throw new Stop("the manifest's text does not match its versions one to one — nothing written; update it by hand", 3);
+  const refLink = moduleSetLink(profile, virto);
+  const exclude = refLink ? moduleSetExclude(profile, virto) : [];
+  const ref = refLink ? await readReference(refLink) : null;
+  const { edited, manifest: planned, changes, added, removed, skipped } = buildPlan({ text: m.text, manifest: m.manifest, nr, reference: ref?.manifest ?? null, exclude });
+  const set = { removed };
   const dir = updateDir(root);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "vc-package.json"), edited);
-  writeFileSync(join(dir, "changes.md"), changesTable({ changes, added: dep.added, where: m.where }));
-  const any = changes.length + dep.added.length;
+  writeFileSync(join(dir, "changes.md"), changesTable({ changes, added, removed: set.removed, skipped, exclude, where: m.where, reference: refLink }));
+  const any = changes.length + added.length + set.removed.length;
   const pr = any ? canOpen(m.where, root) : { possible: false, why: "nothing to change" };
   writeJson(join(dir, "plan.json"), {
     schemaVersion: 2, kind: "vc-loadtest-stand-update", at: new Date().toISOString(), from: m.from, where: m.where, registries,
-    sourceSha256: sha256(m.text), changes, added: dep.added,
+    sourceSha256: sha256(m.text), changes, added, removed: set.removed,
+    // D-105: the module set the plan aligned to; the check then takes the target's modules as the set.
+    moduleSet: refLink ? { from: refLink, exclude } : null,
     // D-100: the stand must reach this; a release published later waits for the next plan.
-    target: planTarget(dep.manifest), pr: null,
+    target: planTarget(planned), pr: null,
   });
   return {
-    status: "ok", from: m.from, changes: changes.length, added: dep.added.length, files: [".vc-loadtest/stand-update/vc-package.json", ".vc-loadtest/stand-update/changes.md"],
-    table: [...changes.map((c) => `${c.id === "platform" ? "platform" : c.id.replace(/^VirtoCommerce\./, "")} ${c.from} → ${c.to}`), ...dep.added.map((a) => `${a.id.replace(/^VirtoCommerce\./, "")} added ${a.version} (required by ${a.requiredBy.replace(/^VirtoCommerce\./, "")})`)],
+    status: "ok", from: m.from, moduleSet: refLink, changes: changes.length, added: added.length, removed: set.removed.length, ...(skipped.length ? { skipped } : {}), files: [".vc-loadtest/stand-update/vc-package.json", ".vc-loadtest/stand-update/changes.md"],
+    table: [...changes.map((c) => `${c.id === "platform" ? "platform" : c.id.replace(/^VirtoCommerce\./, "")} ${c.from} → ${c.to}`), ...added.map((a) => `${a.id.replace(/^VirtoCommerce\./, "")} added ${a.version} (${a.requiredBy ? `required by ${a.requiredBy.replace(/^VirtoCommerce\./, "")}` : "reference module set"})`), ...set.removed.map((r) => `${r.id.replace(/^VirtoCommerce\./, "")} ${r.version} removed (not in the reference module set)`), ...skipped.map((id) => `${id} not added: the reference lists it, the registries do not know it`)],
     pr,
     next: any
       ? (pr.possible ? `offer the operator to open the pull request into ${m.where.branch} of ${m.where.repo} (stand-versions.mjs pr, only after their yes); a person merges it; after the deploy, /loadtest-data again` : `a person replaces ${m.where ? `${m.where.path} on ${m.where.branch} of ${m.where.repo}` : "the stand's vc-package.json"} with the file (changes.md is the PR description); after the deploy, /loadtest-data again`)
@@ -255,7 +367,7 @@ function git(dir, args, opts = {}) {
 async function openPr(root, { gh = (args) => ghJson(args, root), run = (args) => vcRun(args, { cwd: root }) } = {}) {
   const dir = updateDir(root);
   const p = readJson(join(dir, "plan.json"), null);
-  if (!p?.where || !(p.changes?.length || p.added?.length)) throw new Stop("no plan with changes: run stand-versions.mjs plan first", 3);
+  if (!p?.where || !(p.changes?.length || p.added?.length || p.removed?.length)) throw new Stop("no plan with changes: run stand-versions.mjs plan first", 3);
   if (p.pr?.url) return { status: "ok", already: true, url: p.pr.url, branch: p.pr.branch };
   const can = prPossible(p.where, root, gh);
   if (!can.possible) throw new Stop(`the pull request cannot be opened: ${can.why} — a person puts the file in place`, 2);
@@ -272,7 +384,7 @@ async function openPr(root, { gh = (args) => ghJson(args, root), run = (args) =>
   git(g, ["read-tree", base], { env });
   git(g, ["update-index", "--cacheinfo", `100644,${blob},${p.where.path}`], { env });
   const tree = git(g, ["write-tree"], { env });
-  const title = `${p.where.branch}: move the platform and modules to the newest releases`;
+  const title = `${p.where.branch}: move the platform and modules to the newest releases${p.moduleSet?.from ? ", module set from the reference stand" : ""}`;
   const commit = git(g, ["commit-tree", tree, "-p", base, "-m", `${title}\n\nPrepared by vc-loadtest /loadtest-data (stand-versions.mjs plan of ${p.at}).`]);
   const branch = prBranch(p.at);
   const push = run(["git-gh", "-C", g, "push", "-q", url, `${commit}:refs/heads/${branch}`]);
