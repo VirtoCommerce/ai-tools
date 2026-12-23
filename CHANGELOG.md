@@ -8,6 +8,347 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The guard closes the copy that runs, not checkouts, and reads shell commands — `vc-secrets` `0.5.0` — 2026-12-19
+
+### Changed
+
+- **Agents may edit a checkout of `vc-secrets`; the installed copy is closed whole.** The guard used to match the
+  package's files by name, anywhere on the machine. That refused an edit in a checkout, where nothing runs, and a
+  same-named file in an unrelated repository, while a file the package does not ship (a new hook, a command) could
+  be added to the installed copy. It now matches by place: the plugin cache, the marketplace clone and its catalog
+  (Codex's and Cursor's too), Cursor's local install, and the folder the hook runs from. Declarations, the trust file and the installed shim
+  are refused everywhere, as before. **This is a relaxation:** for a checkout, the PR review is now the only check.
+- **The guard reads shell commands** (`hooks/shell-targets.mjs`): `cp`, `rm`, `sed -i`, a redirect and other writes
+  to a declaration, the trust file, the shim or the running copy are refused in Bash, PowerShell and Claude Code's
+  Monitor, and so is removing a folder that holds the running copy; reading them is not. The hook now also runs on
+  every shell command, one Node process each time.
+- **Codex: trust the hook again after this update.** Codex drops its trust in a plugin's hook whenever the plugin's
+  files change, and does not run the hook until then.
+- README: the Codex route installs from GitHub. A checkout as the source is for developing the plugin: Codex takes a
+  new version from it by itself, with no PR in between.
+
+### Fixed
+
+- **A token endpoint answer whose `error` is not a string no longer asks for a new sign-in.** Entra's `error` is a
+  code string, but any non-empty value was read as its refusal, so a gateway answering
+  `{"error":{"code":"Forbidden"}}` got `[object Object] -- run "vc-secrets login <name>"`: advice that cannot help,
+  and the HTTP status lost. The message is now `HTTP 403 with an unrecognised body`, with no sign-in advice. A
+  string `error` is handled as before, a code the launcher has never seen included.
+- **Only a code a sign-in fixes advises one.** A refused renewal said `run "vc-secrets login <name>"` for every
+  Entra code. Now only `invalid_grant`, `interaction_required` and `consent_required` do, the codes Microsoft's
+  token-endpoint documentation answers with a new sign-in; `invalid_client`, `invalid_scope` and the other
+  registration and request codes, `temporarily_unavailable`, and any code not yet documented print the code and
+  its AADSTS number with no advice.
+- **A signal that reaches the launcher just as it starts a server no longer leaves the server running.** The
+  launcher started the server, in a process group of its own, before it installed its signal handlers, so a
+  SIGTERM or SIGINT in between ended the launcher by the default action and the server, with the secrets in its
+  environment, stayed up. The handlers are now in place before the server starts.
+
+## `/loadtest-script` continues where it stopped — `vc-loadtest` `0.5.7` — 2026-12-19
+
+Found by the from-scratch client test (F-49): run again in a new session after a plugin update, `/loadtest-script 99-02`
+walked the storefront again (two more real orders) and started its smoke attempts from 1 of 3, although the sprint
+was at its smoke. Every `begin` opened a new check. D-085.
+
+### Changed
+
+- `script-check.mjs begin` continues the sprint's open check (`"status": "resumed"`, its `phase` and `next`): the walks
+  still missing (`walksMissing`), this check's smoke attempts (`attempts`, a `running` one waited for, never launched
+  again), or «nothing left» with the PR. A new check — fresh walks, three new smoke attempts — only with `begin --new`,
+  or when the branch moved since the check, was cut anew, or the check's HARs are gone while a step still reads them (`newCheckBecause`).
+  The decision is `scripts/script-check/resume.mjs` `openCheck`. A resumed walk gets its HAR folder back, and the
+  step marks of a walk cut off before its HAR was saved are removed (`staleRemoved`), so the walk done again is not read
+  against the old walk's steps.
+- `commands/loadtest-script.md` §0 and the README say what the agent does with a resumed check.
+
+### Added
+
+- Reference cases for `openCheck`: every phase, `--new`, a moved or re-cut branch, lost HARs, a running attempt.
+
+## A renamed or removed operation does not fail the smoke — `vc-loadtest` `0.5.6` — 2026-12-18
+
+Found by the from-scratch client test: after a sprint branch renamed an operation, the smoke demanded the old name be
+called. `fix.mjs` `opsOfFiles` no longer counts a deleted document; `judgeSmoke` requires only operations the script
+still sends (`requestMap`, variants as `<op>_<variant>`).
+
+## The shared account pool — `vc-loadtest` `0.5.5` — 2026-12-18
+
+The harness (VirtoCommerce/vc-loadtests, "harness: one shared account pool, striped across all groups") moves the
+account ranges out of the groups into ONE top-level pool, `model.json` `accounts: { prefix, domain, ranges }`, that
+every group draws from: VU `v` on its `k`-th iteration takes pool index `(v − 1) + N × (k mod floor(S / N))`
+(N = the test's VUs, S = the pool size). D-084. This release reads it; merge the harness PR first.
+
+### Changed
+
+- `scripts/lib/pool.mjs` `poolOf(model, group)` (and `walkAccount`, moved here from `script-check.mjs`) — the one reader of the pool, in both shapes: the top-level shared
+  pool, or a group's own `groups.<G>.accounts` in a harness from before D-084. `walkAccount` (the walk's login),
+  `poolUser` (the sign-in check of `/loadtest-init` and `whoami`) and `whoami`'s message use it; on the new shape the
+  walk account is the pool's first account.
+- The sprint-zone allowlist bans the property name `pool` too (the harness's field is `#pool` now; `pools` stays).
+- `knowledge/harness-rules.md`: `accounts` in "Rest of the model" names both shapes — a sprint branch changing either
+  is refused (it already was: `classifyModel` refuses every key outside the free ones; reference cases now prove it).
+
+### Added
+
+- Reference cases for `poolOf` (both shapes, a gap between ranges, a malformed pool), `walkAccount`/`poolUser` on
+  both shapes, and the branch rule for the top-level `accounts` and for `groups.<G>.accounts`.
+
+## Review nits — `vc-loadtest` `0.5.4` — 2026-12-18
+
+Rows #20–#57 of the review rounds of 0.5.x (plugin and docs), each fixed minimally; #38 is left for a decision. D-083.
+
+### Fixed — the sprint-zone allowlist (`sprint-grammar.mjs`)
+
+- #37 An operation's `super()` literal check follows `import { GraphQLOperation as Op }` and a class of the file that
+  extends the base; `extends` a `const` holding a class is refused.
+- #39 `<!--` and `-->` outside a string or a comment are refused.
+- #40 No number but 0 and 1 in a loop's header in every zone, not only `journeys/` (D-083).
+- #41 `undefined = 1`, `NaN++` are refused.
+- #42 `using` and `await using` are refused (TypeScript flags `await using` Const).
+- #43 A class field or parameter property named after the core's configuration (`config = …`) is refused.
+- #44 `return <value>` in a constructor is refused.
+- #45 `export { "a" as b }` is refused with a readable reason instead of crashing the check.
+
+### Fixed — fix, triage, dry-run, smoke
+
+- #20 `zoneFiles` and the commit's own diff read `git diff --no-renames`: a file moved out of a zone shows both paths.
+- #22 A commit refused before it is made puts the fix's files and the journal back and unstages them.
+- #25 A walk call before the first step mark is given no step (it was the first step's).
+- #26 An operation's `open()` path is resolved against its class file's folder.
+- #27 A form's string escapes decode as in TypeScript (`'\n'` was `n`).
+- #28 An operation's base is its class's `super()` name, never its full name cut at the first `_` (script calls, the
+  diff, fix's default document).
+- #29 A carried-over replaceable variant is dropped on F1 by a prefix of its name, not by its name cut at `_`.
+- #30 A variant a share-0 group calls is never replaceable (that group is never walked).
+- #31 An attempt stopped as `blocked-secret` does not raise the next attempt's number.
+- #32 `supersededPass` keeps every pass `smoke --again` superseded (a list).
+- #33 A refused sign-in whose error line names no group counts in every group that ran.
+- #34 `checkOracle` matches exact class+operation entries first, so a sibling's renamed operation is not a removal.
+- #35 The dry-run's uncommitted-changes check covers the whole `load-tests/` folder (the report folder aside).
+- #36 The dry-run child awaits the group function.
+- #48 A rename keeps the old document when any class, a plain one of another operation included, still opens it.
+- #49 `runTriage`'s and `runDryRun`'s JSDoc sit on their functions again.
+- #50 A re-triage keeps a reason only for the SAME entry to the last field (bin, kind, group, step, operation, message with its counts, the whole difference): any change starts open, so an old reason never lands on another change (four review rounds each found a looser key matching two changes). The journal keeps the difference itself as `differenceKey` (before, it was never written, so the key fell back to the message), and a `different-documents` or wiring `selection-set-changed` difference names the page's documents (hashed): two pairs of documents under one name no longer share a reason (review round 5).
+- #51 A rename whose model.json part failed says so on its applied journal entry.
+- #52 A dry-run's own "listed in the step map only" reason is replaced once the entry is no longer named.
+- #53 A rename moves a threshold key whose value is a number or null.
+
+### Fixed — run, dispatch, rules
+
+- #21 The dispatch tool reads `operations/` through `contentAt` (path encoded; a file the contents API cannot return
+  whole is refused, never read as empty).
+- #23 The index a run wrote to labels it before the launch record; a disagreement is refused (D-083).
+- #24 A run whose artifact downloaded without `run.json` says so instead of "download failed".
+- #46 `declaresInput` reads the `inputs:` of `workflow_dispatch:` only, never a `workflow_call:` block's.
+- #47 The other-host check is documented as a hint (an address built from parts passes it; only the core sends).
+- #54 Reference z49 passes `{ replaced }`, so it is refused by the sibling rule it names.
+
+### Docs
+
+- #55 0.5.2's "never replaceable" note: a carried-over entry is dropped only when its operation is F1 again.
+- #56 D-081 names `forms.replaceable` where it wrote `forms.unseen`.
+- #57 The drill's marker filter skips only the `---`/`+++` headers, and M7's markers are unique to the mutation.
+
+### Not fixed
+
+- #38 Dispatch checking that the merge-base contains the hardened core needs a decision on where that minimum is
+  recorded: a harness commit written into the plugin would be a transcribed constant, and wrong for every other
+  client's harness.
+
+Reference: 136 cases (z53 the grammar nits, z54, r25, s51–s54; s46 and s47 updated).
+
+---
+
+## The script's own changes are followed; a smoke that tested nothing does not pass — `vc-loadtest` `0.5.3` — 2026-12-18
+
+Found by the stale-script drill (`docs/superpowers/plans/vc-loadtest/drill/`: 3 of 7 on 0.5.2, 7 of 7 now) and by
+the live run of sprint 26-26. D-082.
+
+### Fixed
+
+- **A storefront finding no longer holds the script's change of the same operation.** S1 (one action repeats a call)
+  and S2 (a call storm against the script) say how OFTEN the storefront calls an operation, not what it sends: they no
+  longer keep a changed document, changed variables or a rename from being followed (`triage.mjs` `COUNT_ONLY`). Before,
+  `GetMenu`'s 12 calls per walk kept its changed document out, and `GetShortCart`'s repeat in Group4 kept a dropped
+  variable in every group. They still hold a change of the calls themselves (added, removed).
+- **A rename is complete.** `fix` renames every step-map entry and `thresholds.<profile>.operations` key, records
+  `_carriedOver`, and removes the old graphql file when no other class opens it (`renameInModel`). Before, only
+  `super()` and the new document changed, and the dry-run failed in every group. `_base` / `_headroom` keep the old
+  key: a sprint branch may not change them (`harness-rules.md`).
+- **A step-map entry no code sends is named.** The dry-run's `stepMapOnly` lists the step-map entries neither the
+  walks nor the script send in their step; the journal says so on the `removed` entry, and `/loadtest-script` §3a
+  tells the agent to read the page's code and remove the entry or keep it with the reason (a later dry-run never
+  overwrites that reason). Not automatic: no HAR proves
+  the page has no such call (a configurable product's calls look the same).
+- **A smoke that tested nothing does not pass.** A group whose journeys stopped at a refused sign-in (a `Token`
+  error line of that group) with none `completed`, or a smoke in which no group completed a journey, fails; then the
+  wrong-secret check runs as well. A journey skipped for a reason a user also hits (empty search, cart not filled) and a
+  group with share 0 (its outcomes are written with count 0) do not fail it. Before, every sign-in refused with `invalid_grant` and every journey skipped at
+  sign-in was judged `passed` (sprints 26-25 and 26-26).
+- **The smoke reads harness v2's error lines in CI.** The workflow's `##[error]` annotation keeps a `LOADTEST_ERROR`
+  JSON escaped once with no `msg="…"` around it, and none of them was read: the error classes and the wrong-secret
+  check saw nothing (`lib/log-lines.mjs`). On 26-26's hollow smoke the new verdict reads four refused sign-ins and
+  answers `blocked-secret`.
+- **`smoke --again`** runs a new attempt at the same head although one passed, and keeps the earlier pass as
+  superseded. Before, a hollow pass could only be left behind with a new commit.
+- **A triage again keeps the journal's reasons.** A follow left open takes the earlier journal's `applied:false` and
+  reason for the same entry (`keepDecided`). Before, a re-triage wiped 17 of 33 "not wired, and why".
+
+---
+
+## A new variant replaces the ones the storefront merged — `vc-loadtest` `0.5.2` — 2026-12-18
+
+### Changed
+
+- **Replaced variants are deleted** (D-081). When the storefront merges several calls of one operation into one
+  (`AddOrUpdateCartPayment_UpdateMethod` + `_UpdateAddress` → `_UpdateMethodAndAddress`), `/loadtest-script` wires the
+  new variant and deletes every sibling no walk sends any more and whose work the new one does: its page call,
+  `requestMap` entries, class, index entry, own graphql file and thresholds — the old ones live in git history, the
+  script stays current. Before, the procedure said nothing and a literal agent kept the old calls (three requests where
+  the storefront sends one). `commands/loadtest-script.md` §A new variant step 4, `knowledge/harness-rules.md`.
+- **`checkOracle` follows a deleted variant's checks to its replacement**: an entry of a variant whose class is gone
+  is kept when the NEW variant carries it — same operation (read from `super()`), a class and name the base did not
+  have; several may land on one entry. A sibling that already existed never carries another's check, an entry
+  dropped from a class that stays is still refused, and the move needs the deleted variant in the sprint's
+  `forms.replaceable` (`decisions.json`: unseen although every walk performed the steps that call it; read by `fix`
+  and the dispatch tool) and sent by no class of the branch — a variant the walks still send, or did not reach, keeps
+  its check. Never made replaceable: a variant an ambiguous (F2) call matched, a variant of an operation whose forms
+  cannot be read or overlap, one whose group was walked without step marks. An entry carried over from an earlier
+  triage (its variant already deleted) is dropped only when its operation is F1 again. `fix` reads the journal as the commit
+  carries it, as the dispatch tool does. Reference z48–z51.
+
+---
+
+## The sprint-zone gate is an allowlist; a run executes exactly the checked commit — `vc-loadtest` `0.5.1` — 2026-12-18
+
+**Requires:** VirtoCommerce/vc-loadtests `main` with [vc-loadtests#232](https://github.com/VirtoCommerce/vc-loadtests/pull/232)
+(the workflow input `sha`; the core keeps a session's secrets out of every serialisation and freezes its config). Until
+the harness has it, `loadtest-dispatch` refuses every dispatch.
+
+Ten rounds of `/code-review high` in fresh sessions on 0.5.0 ([#806](https://github.com/VirtoCommerce/ai-tools/pull/806)); only blockers were fixed.
+
+### Security
+
+- **The sprint-zone code gate is an AST allowlist** (`scripts/lib/sprint-grammar.mjs`), replacing the word denylist
+  `sprintCodeRefusals`, which review rounds 3–5 kept getting past (template `${…}`, `eval`/`Function`/`constructor`,
+  `globalThis` aliases, `Reflect`, computed keys, `\u` escapes, regex literals, non-code imports). Every changed
+  `.ts`/`.js` file of `operations/`, `domain/`, `pages/`, `journeys/` is parsed with the pinned `typescript` and its
+  whole tree walked: only listed shapes, names resolved in lexical scope, no computed access but `x[<integer>]`, no
+  path to the Function constructor, prototypes, the core's sender, `storefrontUrl` or a session's secrets; `core/`
+  gives the zone types and `Journey` only; no writes into a global; no call/new type arguments; no `.mts`/`.cts`; a
+  function without a body binds no name. Fail closed: a parse error, an unlisted kind or no `typescript` is a refusal
+  naming `file:line`. All 22 sprint-zone files of vc-loadtests `main` pass unchanged.
+- **A dispatched run executes exactly the checked commit.** The gate checked `--sha` but the workflow ran the branch
+  head, so a push in between ran unchecked code with the CI secrets. `loadtest-dispatch` now sends `-f sha=<sha>`,
+  refuses a workflow without that input, and requires the started run to report that `head_sha`.
+
+### Fixed
+
+- `checkOracle` skipped a `checks()` typed like the base class (an `=>` in its return type), and refused `fix`'s own
+  mechanical rename as a removed check.
+- `fix` (`removeVarKey`) left `{ , }` when it removed the only key of a returned object.
+
+---
+
+## Harness v2 and one pull request per sprint, checked by meaning — `vc-loadtest` `0.5.0` — 2026-12-17
+
+**Requires:** harness v2 in VirtoCommerce/vc-loadtests ([vc-loadtests#230](https://github.com/VirtoCommerce/vc-loadtests/pull/230), branch `feat/harness-v2`, VCST-7363 — the TypeScript script in
+layers, every load lever in `model.json` `methodology`); on the old script `fix` stops with «harness is not v2».
+
+### Changed
+
+- **D-063 replaces D-051: the script and the configuration it needs change in ONE pull request per sprint**, and
+  **D-071 maps the zones onto harness v2.** `knowledge/harness-rules.md` is the one normative list — what a sprint
+  branch may change, how each change is classified, what follows. Free (`script`): `graphql/`, `operations/` (but
+  `GraphQLOperation.ts`), `domain/`. `critical: comparability`: `pages/`, `journeys/` (only when the storefront
+  changed the user's path), the step map (`model.json` `groups.*.requestMap`, `steps`). `critical: load`: a NEW
+  `methodology.think` entry (an existing one never changes; it moves `modelVersion`). `critical: thresholds`: a renamed
+  threshold carried over (`thresholds.<profile>._carriedOver`) or one of a dropped operation removed; a number is never
+  written. Refused: the rest of `methodology`, the rest of the model, `core/`, `lib/`, `main.ts`, the tooling, the old
+  script's files and infrastructure.
+- **`scripts/lib/branch-rules.mjs` checks meaning, not paths.** `classifyBranchDiff(baseFiles, branchFiles)` returns
+  every change with its zone and class and the refusals: `model.json` compared as JSON (a key path outside the free
+  keys is refused, `methodology.think` may only gain entries); the code rules of the sprint zone on the added lines
+  (`sprintCodeRefusals`: relative imports only, into the zones and `core/`; no `k6` module, URL, package, `require` or
+  dynamic import; no new `http.`, `sleep(`, `__ENV`, `__VU`, `__ITER`; `open()` only of `../graphql/<Name>.graphql`;
+  `think.pause()` names a `methodology.think` entry, `rng.chance()` takes a `methodology.chance` value; no number but
+  0 and 1 in `journeys/`); in every zone no new host but the storefront's; a base model without `methodology` is «harness
+  is not v2»; `modelVersion` / `profileVersion` before and after with the harness's own `lib/model.js`
+  (`modelVersionInput`: groups, methodology and data — "new history line"). The oracle is every entry of every
+  `checks()` in `operations/*.ts` (`checkOracle`). `fix` runs it before every push and journals the classes; the bridge
+  tool `loadtest-dispatch` runs the same rules over the contents API before every dispatch (no repository code runs
+  there). The `conf.delay` literal parser and the `k6.config.js` / `lib/utils.js` rules are gone with the old script.
+- **The script side is read from harness v2's files**: the variables' shape from the object each operation class's
+  `variables()` returns (`operations/*.ts`, the class found by its `super('<Name>'[, '<sub>'])`), the core's REST calls
+  (Token, Logout) from `core/AuthClient.ts`. `fix` renames `super('Old')` in the operation class and removes a variable
+  from its `variables()` object; a removed call sits in `pages/` and is wired by hand.
+- **`modelVersion` is the harness's `modelVersionInput`** (`scripts/lib/core.mjs`), so a methodology change starts a
+  new history line in the plugin exactly as in the harness.
+- **The before/after page is in colour**: a legend (added green, changed blue, removed grey struck through, a red frame
+  and `CRITICAL: <type>`); the critical changes first after the verdict (versions, pages and journeys, thresholds
+  before → after, new pauses, what the owner decides); the step map before and after per group; every operation with
+  its HAR evidence; findings; dry-run (with each group's journey outcomes and the steps it did not reach) and smoke
+  (attempts, sha, whether every changed operation was called, the journeys' outcomes, the index); the full diff with
+  critical files marked. Classes come from `classifyBranchDiff`.
+
+### Added
+
+- **`script-check.mjs pr`** — the sprint's one pull request from `loadtest/sprint-<NN-NN>` into the default branch,
+  through the bridge's `gh` (`pr create`, or `pr edit` when it is open). Its description: smoke verdict and
+  `passedSha`, the page, "Critical — owner approval needed", then the rest. The plugin never merges it.
+- **`script-check.mjs dry-run`** (D-076) — every group once in Node on this sprint's HAR: harness v2's TypeScript
+  transpiled on load by a `load` hook with `typescript`'s `transpileModule` (no Node flag), stub k6 modules, no stand,
+  no password, nothing in Elasticsearch. It fails on exceptions, a journey whose `journey_outcome` is `failed` (or
+  `skipped` at sign-in), `console.error`, think names `methodology` lacks, requests without an answer, loops (over 500
+  requests in one iteration, recorded before the throw), failing checks, and the ACTUAL step map against
+  `requestMap` (`StepTracker` wrapped): an operation in an undeclared step, a request outside every `step()`, a step
+  that sent none of its operations; an unreached step is listed as not covered. `smoke` refuses until it passed at
+  the branch head.
+- **Operation variants** (harness Rule 5, D-078 – D-080; `scripts/script-check/forms.mjs`). A variant declares its
+  input form in its operation class (`readonly form: InputForm = { filled, empty }`; `filter:<term>` names a term of a
+  search-filter expression), a document variant its graphql file. The comparison pairs each walk call with the
+  script's calls of ITS variant — by form, never by order — and compares a variant's document with its own file; a
+  value the page inlines where the script sends a variable is no difference and is never hard-coded by `fix` (which
+  now writes and reads each variant's own graphql file). `triage`: `F1` (no form takes a call) carries the form that
+  sets it apart from every declared variant — the agent names the suffix by Rule 5 and wires it
+  (`commands/loadtest-script.md` §A new variant, `newVariants` in the output); `F2` (two forms) is reported. The
+  dry-run fails a variant whose `variables()` sends another form. On a sprint branch a variant added, removed or
+  re-formed is `critical: comparability` (zone `variants`). Fixed on the way: a spread in `variables()` (`...command(s)`)
+  no longer reads as variables the script lacks.
+- **The smoke's journey outcomes** (`journeyOutcomes`): `journey_outcome` per group and result from `summary.json`
+  (when the harness breaks it down) and the «journey failed» lines of the log, reported with every attempt and on the
+  page. A FAILED journey fails the smoke: harness v2 catches a script exception inside the journey, so the old gate
+  «k6 logged no exception» now reads the outcomes; a skipped journey is information only.
+- **`typescript` `5.9.3`** — a pinned runtime dependency (the harness's own version), installed by `/loadtest-init`
+  through vc-init's install-deps; the dry-run refuses another version.
+- **Debug mode** (`harness-rules.md` §Debug mode): every run but the official one goes to the `debug__` index with no
+  statistics — `run.mjs start --debug`, sent on its own for a smoke, a diagnostic run or a branch without a passed
+  smoke; `loadtest-dispatch --debug` → `-f debugMode=true`, a run without it only from a sprint branch for a profile
+  without `debug: true`. `labelRun`: `official = !debug && profile !== "smoke" && factor === 1`; a debug run whose
+  `esIndex` lacks `debug__` is refused. A full profile needs the harness workflow's `debugMode` input; until a
+  harness has it a smoke runs as before.
+- vc-init `0.15.0`, now the minimum (the bridge passes `--debug`).
+- Catalog `0.19.0`: the vc-loadtest description.
+
+### Fixed
+
+- **Smoke on an old sha**: an attempt still running at another sha than the branch head is discarded (state and
+  journal) and never reused; the next attempt runs at the head (0.4.4 took a run of `02f77b0` while the head was
+  `c6df7b9`).
+- **A transient artifact download failure** (a TLS handshake timeout) is retried four times, 15/30/60/60 s apart,
+  inside the same smoke attempt, before "register again".
+- **A wrong CI secret no longer burns attempts**: no Token passed and all failed with `invalid_grant` while
+  `loadtest-stand whoami` signs the pool account in (the refusal record respected) ⇒ `blocked-secret`, not counted,
+  and the operator gets `gh secret set LOADTEST_ACCOUNT_PASSWORD -R <repo>` (the plugin never sees the value).
+
+## `loadtest-dispatch --debug` through the bridge — `vc-init` `0.15.0` — 2026-12-16
+
+### Added
+
+- The bridge's allowlist accepts the boolean flag `--debug` on `loadtest-dispatch run` (vc-loadtest 0.5.0 sends every
+  unofficial run to the debug index). It takes no value and names no target; when a run may go without it is the
+  tool's decision. Two cases in the committed `bridge/loadtest.test.mjs`.
+
 ## /loadtest-init: two terminal rounds and a browser check — `vc-loadtest` `0.4.4` — 2026-12-16
 
 ### Changed

@@ -4,7 +4,8 @@
 // bridge/har-scrub.mjs masks the sign-in passwords first), and the command saves it as
 // test-results/<checkId>/har/<Group>.har. This module reads one such file and returns the GraphQL calls the
 // frontend made, in the order the browser started them:
-//   { seq, operationName, query, variables (SHAPE only — never values), headers (no authorization / cookie) }
+//   { seq, operationName, query, variables (SHAPE only — never values), filled (the NAMES of the filled variable paths,
+//   for the variant forms of forms.mjs — never values), headers (no authorization / cookie) }
 // A POST body may be one operation or an array (batched); a GET carries the operation in the query string.
 // What the harness does not reproduce is listed as "outside the script": WebSocket traffic and GraphQL
 // subscriptions seen in the HAR, plus the two channels that never reach a HAR at all (the frontend's GraphQL
@@ -13,6 +14,7 @@
 import { readFileSync, renameSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { parse } from "graphql";
+import { filledPaths } from "./forms.mjs";
 
 /** Headers never carried into a comparison or a report: credentials, and HTTP/2 pseudo-headers. */
 export const DROP_HEADERS = Object.freeze(["authorization", "cookie", "set-cookie"]);
@@ -130,8 +132,10 @@ export function harRequests(har, { group = null } = {}) {
         operationName,
         query: String(body.query),
         variables: shapeOf(body.variables || {}),
+        filled: filledPaths(body.variables || {}),
         headers: cleanHeaders(req.headers),
         status: e.response ? e.response.status : null,
+        at: e.startedDateTime || null,
       });
     }
   }

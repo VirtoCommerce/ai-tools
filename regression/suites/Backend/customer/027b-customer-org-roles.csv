@@ -699,9 +699,9 @@ Body: {""id"": ""{{ORG_ID}}"", ""name"": ""{{ORG_NAME}}"", ""memberType"": ""Org
 [REST-EXEC put_non_whitelisted]
 [REST-OP verify_org]
 GET {{BACK_URL}}/api/organizations/{{ORG_ID}}
-[REST-EXEC verify_org]","[STATUS label=put_non_whitelisted] 400
+[REST-EXEC verify_org]","[STATUS label=put_non_whitelisted] 400 {OBSERVED} (REG-2026-12-16-2359)
 [ERRORS label=put_non_whitelisted] HTTP 400 {OBSERVED}
-[COUNT label=verify_org] body.roles[*?roleId=org-manager].length = 0","[API] Whitelisted role assignment still succeeds via the same PUT path -- see ORGROLE-011 (no-over-blocking twin)","put_non_whitelisted returns 2xx (no server-side check); verify_org shows the excluded role persisted in the organization's roles array despite the assignment attempt being non-whitelisted","[AUTH role=ADMIN_DEFAULT]
+[COUNT label=verify_org] body.roles[*?roleId=org-manager].length = 0 {OBSERVED} (REG-2026-12-16-2359)","[API] Whitelisted role assignment still succeeds via the same PUT path -- see ORGROLE-011 (no-over-blocking twin)","put_non_whitelisted returns 2xx (no server-side check); verify_org shows the excluded role persisted in the organization's roles array despite the assignment attempt being non-whitelisted","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_ID}}]
 [REST POST /api/platform/settings]
 [{""name"": ""Customer.OrganizationRolesWhitelist"", ""value"": null, ""allowedValues"": {{ORG_WL_BEFORE}}, ""isDictionary"": true}]
@@ -752,12 +752,12 @@ Body: {""id"": ""{{MEMBERSHIP_ID}}"", ""userId"": ""{{USER_ID}}"", ""organizatio
 POST {{BACK_URL}}/api/customer/organization-memberships/search
 Content-Type: application/json
 Body: {""userId"": ""{{USER_ID}}""}
-[REST-EXEC verify_unchanged]","[STATUS label=create_org] 200
+[REST-EXEC verify_unchanged]","[STATUS label=create_org] 200 {OBSERVED} (REG-2026-12-17-1128)
 [ERRORS label=create_org] HTTP 200 {OBSERVED}
-[STATUS label=put_non_whitelisted_role] 400
+[STATUS label=put_non_whitelisted_role] 400 {OBSERVED} (REG-2026-12-17-1128)
 [ERRORS label=put_non_whitelisted_role] HTTP 400 {OBSERVED}
-[COUNT label=verify_unchanged] body.results[?organizationId={{ORG_ID}}].roles[*?roleId=org-manager].length = 0
-[DATA label=verify_unchanged] body.results[?organizationId={{ORG_ID}}].roles[0].roleId = org-employee","[API] Whitelisted role assignment via the same REST path still succeeds -- see ORGROLE-011","put_non_whitelisted_role returns 2xx with the role persisted (no whitelist check on this write path); verify_unchanged shows roleId=org-manager persisted despite the non-whitelisted attempt","[AUTH role=ADMIN_DEFAULT]
+[COUNT label=verify_unchanged] body.results[?organizationId={{ORG_ID}}].roles[*?roleId=org-manager].length = 0 {OBSERVED} (REG-2026-12-17-1128)
+[DATA label=verify_unchanged] body.results[?organizationId={{ORG_ID}}].roles[0].roleId = org-employee {OBSERVED} (REG-2026-12-17-1128)","[API] Whitelisted role assignment via the same REST path still succeeds -- see ORGROLE-011","put_non_whitelisted_role returns 2xx with the role persisted (no whitelist check on this write path); verify_unchanged shows roleId=org-manager persisted despite the non-whitelisted attempt","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/platform/security/users?names=AGENT-TEST-orgrole010@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}}]
@@ -818,11 +818,11 @@ Body: {""id"": ""{{MEMBERSHIP_ID}}"", ""userId"": ""{{USER_ID}}"", ""organizatio
 POST {{BACK_URL}}/api/customer/organization-memberships/search
 Content-Type: application/json
 Body: {""userId"": ""{{USER_ID}}""}
-[REST-EXEC verify_changed]","[STATUS label=create_org] 200
+[REST-EXEC verify_changed]","[STATUS label=create_org] 200 {OBSERVED} (REG-2026-12-16-2359)
 [ERRORS label=create_org] HTTP 200 {OBSERVED}
-[STATUS label=whitelisted_membership_put] 2xx (204 No Content)
+[STATUS label=whitelisted_membership_put] 2xx (204 No Content) {OBSERVED} (REG-2026-12-16-2359)
 [ERRORS label=whitelisted_membership_put] HTTP 200 {OBSERVED}
-[DATA label=verify_changed] body.results[?organizationId={{ORG_ID}}].roles[0].roleId = {{ROLE_ID_MAINTAINER}}","[API] The same {{MEMBERSHIP_ID}} round-trips via GET {{BACK_URL}}/api/customer/organization-memberships/search -- confirms whitelisted_membership_put's 200 reflects a real persisted write, not a false-positive status code","whitelisted_membership_put returns non-2xx for a WHITELISTED role (over-blocking regression of the server-side whitelist check); role not persisted despite a 200 response","[AUTH role=ADMIN_DEFAULT]
+[DATA label=verify_changed] body.results[?organizationId={{ORG_ID}}].roles[0].roleId = {{ROLE_ID_MAINTAINER}} {OBSERVED} (REG-2026-12-16-2359)","[API] The same {{MEMBERSHIP_ID}} round-trips via GET {{BACK_URL}}/api/customer/organization-memberships/search -- confirms whitelisted_membership_put's 200 reflects a real persisted write, not a false-positive status code","whitelisted_membership_put returns non-2xx for a WHITELISTED role (over-blocking regression of the server-side whitelist check); role not persisted despite a 200 response","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_ID}}]
 [REST DELETE /api/platform/security/users?names=AGENT-TEST-orgrole011@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_ID}}]
@@ -877,10 +877,10 @@ Body: {""id"": ""{{ORG_B_ID}}"", ""name"": ""{{ORG_B_NAME}}"", ""memberType"": "
 [REST-EXEC reassign_role_org_b]
 [REST-OP verify_org_b]
 GET {{BACK_URL}}/api/organizations/{{ORG_B_ID}}
-[REST-EXEC verify_org_b]","[COUNT label=verify_not_purged] body.roles[*?roleId=org-manager].length = 1
-[STATUS label=reassign_role_org_b] 400
+[REST-EXEC verify_org_b]","[COUNT label=verify_not_purged] body.roles[*?roleId=org-manager].length = 1 {OBSERVED} (REG-2026-12-16-2359)
+[STATUS label=reassign_role_org_b] 400 {OBSERVED} (REG-2026-12-16-2359)
 [ERRORS label=reassign_role_org_b] HTTP 400 {OBSERVED}
-[COUNT label=verify_org_b] body.roles[*?roleId=org-manager].length = 0","","verify_not_purged shows the pre-existing role silently stripped when the whitelist tightened (a retroactive-purge regression, worse than the acceptance criterion); reassign_role_org_b is accepted (2xx) for the fresh assignment on org B after the whitelist was tightened","[AUTH role=ADMIN_DEFAULT]
+[COUNT label=verify_org_b] body.roles[*?roleId=org-manager].length = 0 {OBSERVED} (REG-2026-12-16-2359)","","verify_not_purged shows the pre-existing role silently stripped when the whitelist tightened (a retroactive-purge regression, worse than the acceptance criterion); reassign_role_org_b is accepted (2xx) for the fresh assignment on org B after the whitelist was tightened","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/members?ids={{ORG_A_ID}}]
 [REST DELETE /api/members?ids={{ORG_B_ID}}]
 [REST POST /api/platform/settings]

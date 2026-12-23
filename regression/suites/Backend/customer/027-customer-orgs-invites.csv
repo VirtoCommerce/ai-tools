@@ -1332,7 +1332,7 @@ Body: {""query"": ""query($id: String!) { organization(id: $id) { contacts(first
 [DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_L_ID}}].lastName = Inv176Locked{{TIMESTAMP}} {OBSERVED}
 [DATA label=contacts] body.data.organization.contacts.items[?id={{MEMBER_L_ID}}].birthDate = 1990-02-03 {OBSERVED}
 [COUNT label=contacts] body.data.organization.contacts.items[?id={{MEMBER_L_ID}}].phones.length = 1 {OBSERVED}
-[NULL label=contacts] body.errors","[API] the lock is on the membership only: GET /api/platform/security/users/{L}/locked returns locked false","an Approved or locked member shown as an invitation row (blank name); isLockedInOrganization false for L","[AUTH role=ADMIN_DEFAULT]
+[NULL label=contacts] body.errors {OBSERVED} (REG-2026-12-17-1128)","[API] the lock is on the membership only: GET /api/platform/security/users/{L}/locked returns locked false","an Approved or locked member shown as an invitation row (blank name); isLockedInOrganization false for L","[AUTH role=ADMIN_DEFAULT]
 [REST DELETE /api/customer/organization-memberships?ids={{MEMBERSHIP_M_ID}}]
 [REST DELETE /api/platform/security/users?names=agent-test-7307-inv176m-{{TIMESTAMP}}@yopmail.com]
 [REST DELETE /api/members?ids={{MEMBER_M_ID}}]

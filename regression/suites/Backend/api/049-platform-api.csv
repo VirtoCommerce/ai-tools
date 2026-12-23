@@ -281,16 +281,19 @@ API-027,Pagination Edge Case - Page Zero Request,API > Pagination,High,PROPOSED-
 [STATE] Negative skip value returns 400 validation error or defaults to 0 — not 500
 [STATE] Baseline request with skip=0 take=10 returns valid product list for comparison
 [FORMAT] totalCount field is accurate in all responses",[API] No 500 errors for edge case pagination values; [NETWORK] Response time under 5000ms for all pagination requests (aligned with the Failure_Signals threshold below — a 1000ms bar false-failed on a live 1292ms baseline skip=0/take=10 request); [CONSOLE] No unhandled exceptions in server logs,500 Internal Server Error for skip=0 take=0; stack trace in response for negative skip; unhandled exception for edge case pagination; response time over 5000ms for edge case params,none,"Platform API; smoke-baseline; Corrected: relaxed the 1000ms network-latency bar to 5000ms — too strict against observed baseline latency, would keep the case red independent of the pagination product bug (2026-08-25)",Draft
-API-028,Pagination Edge Case - Beyond Total Pages,API > Pagination,High,PROPOSED-BL-API-002,ECL-3.1,Admin credentials available; products exist in catalog,admin_email={{ADMIN_EMAIL}}; admin_password={{ADMIN_PASSWORD}},"[AUTH] POST {{BACK_URL}}/connect/token with admin credentials to obtain Bearer token
+API-028,Pagination Edge Case - Beyond Total Pages and the Search Results Window,API > Pagination,High,PROPOSED-BL-API-002,ECL-3.1,"Admin credentials available; products exist in catalog
+Platform >= 3.1112 with the Production configuration (VCST-7158): the results window (skip + take) is capped, 10000 on qa1; the cap is read from the 400 message, never hardcoded. A stand without the cap (Development mode) answers 200 for the over-window request, so no window can be read: the case FAILs there (an uncapped stand). Record the Platform version.",admin_email={{ADMIN_EMAIL}}; admin_password={{ADMIN_PASSWORD}},"[AUTH] POST {{BACK_URL}}/connect/token with admin credentials to obtain Bearer token
 [HTTP] POST {{BACK_URL}}/api/catalog/search/products with admin Bearer token, body {""skip"":0,""take"":10}
 [CAPTURE] Record totalCount from response
-[HTTP] POST {{BACK_URL}}/api/catalog/search/products with body {""skip"":999999,""take"":10}
-[ASSERT] Verify response for skip far beyond total count
-[HTTP] POST {{BACK_URL}}/api/order/customerOrders/search with body {""skip"":999999,""take"":10}","[STATE] Request with skip beyond total returns 200 with empty results array — not an error
-[FORMAT] Response contains empty products/orders array (not null)
-[MATH] totalCount = actual total product count (unaffected by skip value)
-[FORMAT] Response structure identical to normal paginated response
-[STATE] Orders endpoint behaves consistently with catalog endpoint for beyond-range skip",[API] HTTP 200 for all beyond-range requests; [NETWORK] Response time under 1000ms — no expensive full-scan; [CONSOLE] No server errors or warnings for beyond-range pagination,404 or 500 for skip beyond total; null instead of empty array; totalCount changes based on skip value; response time over 5000ms indicating full table scan; inconsistent behavior across endpoints,none,Platform API; smoke-baseline,Draft
+[HTTP] POST {{BACK_URL}}/api/catalog/search/products with body {""skip"":999999,""take"":10} -> over
+[CAPTURE] W = the number after ""maximum allowed value"" in over.message (the stand's results window)
+[HTTP] POST {{BACK_URL}}/api/catalog/search/products with body {""skip"":W-10,""take"":10} -> edge (window = W)
+[HTTP] POST {{BACK_URL}}/api/order/customerOrders/search with body {""skip"":999999,""take"":10} -> overO
+[HTTP] POST {{BACK_URL}}/api/order/customerOrders/search with body {""skip"":W-10,""take"":10} -> edgeO","[STATUS] edge is 200, its items array is not null (empty when the first totalCount is at most W-10, otherwise at most 10 items), totalCount equals the totalCount captured from the first request {SPEC} (VCST-7158: the search results window is capped on Production stands) {OBSERVED} (vcptcore_qa1 2026-12-22)
+[STATUS] over is 400 and its message matches /Results window \d+ exceeds maximum allowed value \d+/ {OBSERVED} (vcptcore_qa1 2026-12-22)
+[SHAPE] over carries no stack trace, no search-index name and is not 5xx {SPEC} (VCST-7158)
+[STATUS] overO is 400 with the same message shape and edgeO is 200 with a results array that is not null (the order search names its array 'results', not 'items'; empty when edgeO.totalCount is at most W-10, otherwise at most 10 items) and edgeO.totalCount is a number {OBSERVED} (vcptcore_qa1 2026-12-22)
+[FORMAT] edge has the same keys as the first catalog response (totalCount, items, aggregations) and edgeO the same keys as a normal order search (totalCount, results) {OBSERVED} (vcptcore_qa1 2026-12-22)","[API] 200 for requests inside the window, 400 beyond it; never 5xx; [NETWORK] Response time under 5000ms — no expensive full-scan",500 or 404 for skip beyond the window; a 400 body that names the search index or a stack trace; null instead of empty array inside the window; totalCount changes based on skip value; response time over 5000ms indicating full table scan; catalog and orders endpoints disagreeing on the window,none,Platform API; smoke-baseline | Synced: VCST-7333 (2026-12-22) - restated for the current build | Promoted: REG-2026-12-22-1243 (2026-12-22),Automated
 API-029,Pagination Edge Case - Negative Skip and Take Values,API > Pagination,High,PROPOSED-BL-API-002,ECL-3.1,Admin credentials available,admin_email={{ADMIN_EMAIL}}; admin_password={{ADMIN_PASSWORD}},"[AUTH] POST {{BACK_URL}}/connect/token with admin credentials to obtain Bearer token
 [HTTP] POST {{BACK_URL}}/api/catalog/search/products with admin Bearer token, body {""skip"":-10,""take"":10}
 [ASSERT] Verify server handles negative skip gracefully
@@ -825,7 +828,47 @@ GET {{BACK_URL}}/api/task-management/contact/icon/{{MEMBER_ID}}
 [REL] for each of the two endpoints the anonymous status differs from the admin status: the divergent pair, so the refusal is the gate and not a missing route {SPEC} (VCST-7039 AC)","[HEADER] each anonymous 401 is a direct status: no Location header and no login-page HTML in the body {BL} (BL-AUTH-014)
 [NETWORK] the only 4xx in the case are the two anonymous 401s (and a 404 from admin_icon for a member without an icon, which is not a failure); no 5xx on any request
 [API] the anonymous icon call must not cause the server to fetch the member's IconUrl (outbound request not observable from REST: noted for the exploratory charter EXP-01, not asserted)",200 on an anonymous request; a body with task types on the anonymous types call; 302 with a Location to the login page instead of a 401; the admin control returns 401 or 403 (the gate also blocks the signed-in app: regression); 5xx on any request,none - read-only,"VCST-7039 · Archetype:EXPOSE · Technique:SEC · Catches:VCST-7039 (report 1, the two sibling actions with no permission check) · PR VirtoCommerce/vc-module-task-management#38 · Draft: route /api/task-management/contact/icon/{id} taken from the ticket text, unobserved on the stand - live --verify required before Reviewed · Probe:SEC-AUTHZ",Draft
-"API-087","Platform export - two exports started back to back get different file names of the form export_<timestamp>_<32 hex characters>, and the owner can download both","Platform API > Export > File Names","High","","ECL-8.1","Runner-native. Export module 3.1010.0-pr-125 (vc-module-export#125): the random part of an export file name is now 32 hex characters, so a name cannot be guessed from its timestamp (breaking change for anything that built the name from the timestamp alone). ADMIN_DEFAULT only. Exported object = one existing price list assignment, discovered live (GET /api/pricing/assignments, first result; never a hard-coded id); the export type name and the JSON provider name are read from GET /api/export/knowntypes (the entry whose exportDataQueryType is PricelistAssignmentExportDataQuery) and GET /api/export/providers (the non-tabular provider), never typed. dataQuery carries exportTypeName = the discovered exportDataQueryType (without it the platform reads the query as a product export and the run fails with ""Unsupported export query type: ProductExportDataQuery""). The two exports are located as the two newest PlatformExportPushNotification entries after a fixed 10 s wait (the runner polls only GraphQL operations). Do NOT put skip/take in dataQuery: it pins paging and the job never finishes (observed).","back_url={{BACK_URL}}; exported type and JSON provider live-discovered from the export module; assignment id live-discovered; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
+API-087,"Content REST API - a content type that does not exist is refused with 404 on every action (never 5xx, never a write); a known type with a missing file is also 404",API > Content > Error contract,Medium,,,"Admin credentials with content permissions. The Content module (VirtoCommerce.Content) is installed: GET {{BACK_URL}}/api/platform/modules lists it. Record the Platform and Content versions. The content type {{unknown_type}} has no content folder by construction; no AGENT-TEST data is needed or created. Build requirement: the Content build that rejects an unknown type (vc-module-content#235); on a build without it the case FAILs, not BLOCKED.",admin_email={{ADMIN_EMAIL}}; admin_password={{ADMIN_PASSWORD}}; back_url={{BACK_URL}}; store_id={{STORE_ID}}; unknown_type=agent-test-no-such-type; known_type=pages,"[AUTH] POST {{BACK_URL}}/connect/token (password grant) as {{ADMIN_EMAIL}} to obtain adminTok; send it on every request below
+[HTTP] GET {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}?relativeUrl=agent-test-none.md with the admin Bearer token -> r1
+[HTTP] GET {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}?relativeUrl=agent-test-none.md&draft=true -> r2
+[HTTP] GET {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}/search?folderUrl=agent-test-none -> r3
+[HTTP] GET {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}/publish-status?relativeUrl=agent-test-none.md -> r4
+[HTTP] POST {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}/publishing?relativeUrl=agent-test-none.md&publish=true -> r5
+[HTTP] DELETE {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}?urls=agent-test-none.md -> r6
+[HTTP] POST {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}/folder, JSON body {""name"":""agent-test-none"",""parentUrl"":""""} -> r7
+[HTTP] GET {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}/move?oldUrl=agent-test-a.md&newUrl=agent-test-b.md -> r8
+[HTTP] POST {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}/copy-file?srcFile=agent-test-a.md&destFile=agent-test-b.md -> r9
+[HTTP] GET {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}/unpack?archivePath=agent-test-a.zip&destPath=agent-test-none -> r10
+[HTTP] POST {{BACK_URL}}/api/content/{{unknown_type}}/{{store_id}}?folderUrl=agent-test-none, multipart/form-data with one small text file named agent-test-none.txt -> r11
+[HTTP] GET {{BACK_URL}}/api/content/{{known_type}}/{{store_id}}?relativeUrl=agent-test-none.md -> r12 (control: a type that exists, a file that does not)","[STATUS] r1 (read) is 404 {SPEC} (VCST-7333 AC: an unknown content type is a client error; vc-module-content#235 README: a content type without a folder is rejected) {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
+[BODY] r1 body is JSON whose message names the rejected type: ""Unknown content type '{{unknown_type}}'."" {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
+[STATUS] r2 (read with draft=true), r3 (search), r4 (publish-status), r5 (publishing), r6 (delete), r8 (move), r9 (copy-file), r10 (unpack) and r11 (upload) are each 404 with the same message; none is 5xx and none is 405 {SPEC} (VCST-7333 AC) {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
+[STATUS] r7 (create folder with a valid name) is 404 with the same message {SPEC} (VCST-7333 AC) {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
+[SHAPE] no response in r1..r11 carries a stackTrace value or a file-system path {SPEC} (error responses never expose internals) {OBSERVED} (vcptcore_qa1 2026-12-21, Platform 3.1119.0-pr-3217-e141, Content 3.1011.0-pr-235-8313)
+[STATUS] r12 (known type, missing file) is 404 {OBSERVED} (vcptcore_qa1 2026-12-21)",[API] no request in the case is answered 5xx; [API] r11 writes nothing: GET {{BACK_URL}}/api/content/{{known_type}}/{{store_id}}/search?keyword=agent-test-none returns no file named agent-test-none.txt,"any 5xx for the unknown type (the rejection is not mapped to a client error); 405 on upload instead of 404; 2xx on any action; a stack trace or an absolute path in a body","None expected. Safety net: if r11 answered 2xx (the defect), DELETE the file it reports through the same path ({{BACK_URL}}/api/content/<type of the returned url>/{{store_id}}?urls=<file>) and record it.",VCST-7333; Catches:VCST-7333; Archetype:FALLBACK; Technique:EP; Probe:SEC-INPUT; kb: none held the status (2026-12-22) | Promoted: REG-2026-12-22-0901 (2026-12-22),Automated
+"API-088","Platform export download - a user without the export permission and an anonymous caller are refused (403 and 401); the file is not reachable through the public asset paths","Platform API > Export > Download Access","High","","ECL-10.2","Runner-native. Reuses the export sequence of API-089 once to obtain a real file name FILE. A back-office user DENY_USER with customer:access, customer:read, customer:update and without export or platform:export permissions is created in Steps and removed in Cleanup (AGENT-TEST- prefix). Observed 2026-12-16 on vcptcore.","back_url={{BACK_URL}}; FILE from one export run; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
+[SETUP] run one export as in API-089; capture the download path -> FILE_PATH and its last path segment -> FILE_NAME
+[SETUP] create DENY_ROLE and DENY_USER over REST as in ORGROLE-021 (POST /api/platform/security/roles, POST /api/platform/security/users/create) and resolve the role id (GET /api/platform/security/roles/AGENT-TEST-7307-deny-{{TIMESTAMP}}, capture .id -> DENY_ROLE_ID) and sign in DENY_USER via /connect/token -> DENY_TOKEN
+[REST-OP download_deny]
+GET {{BACK_URL}}{{FILE_PATH}}
+Authorization: Bearer {{DENY_TOKEN}}
+[REST-EXEC download_deny]
+[AUTH role=ANONYMOUS]
+[REST-OP download_anon]
+GET {{BACK_URL}}{{FILE_PATH}}
+[REST-EXEC download_anon]
+[REST-OP public_assets]
+GET {{BACK_URL}}/assets/export/{{FILE_NAME}}
+[REST-EXEC public_assets]
+[REST-OP public_cms]
+GET {{BACK_URL}}/cms-content/assets/export/{{FILE_NAME}}
+[REST-EXEC public_cms]","[STATUS label=download_deny] 403 and an empty body {OBSERVED}
+[STATUS label=download_anon] 401 {OBSERVED}
+[STATUS label=public_assets] 404 and the response is not the export file {OBSERVED}
+[STATUS label=public_cms] 404 and the response is not the export file {OBSERVED}","[API] the owner's download of the same FILE_PATH still returns 200 after the refused attempts","a 200 with the export content for the user without permission, for the anonymous caller or on a public path","[AUTH role=ADMIN_DEFAULT]
+[REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
+[REST DELETE /api/platform/security/roles?ids={{DENY_ROLE_ID}}]",VCST-7307; checklist A26; vc-module-export#125 README; Archetype:SCOPE Technique:DT Catches:export-file-readable-without-permission | Promoted: REG-2026-12-17-1530 (2026-12-18),Automated
+"API-089","Platform export - two exports started back to back get different file names of the form export_<timestamp>_<32 hex characters>, and the owner can download both","Platform API > Export > File Names","High","","ECL-8.1","Runner-native. Export module 3.1010.0-pr-125 (vc-module-export#125): the random part of an export file name is now 32 hex characters, so a name cannot be guessed from its timestamp (breaking change for anything that built the name from the timestamp alone). ADMIN_DEFAULT only. Exported object = one existing price list assignment, discovered live (GET /api/pricing/assignments, first result; never a hard-coded id); the export type name and the JSON provider name are read from GET /api/export/knowntypes (the entry whose exportDataQueryType is PricelistAssignmentExportDataQuery) and GET /api/export/providers (the non-tabular provider), never typed. dataQuery carries exportTypeName = the discovered exportDataQueryType (without it the platform reads the query as a product export and the run fails with ""Unsupported export query type: ProductExportDataQuery""). The two exports are located as the two newest PlatformExportPushNotification entries after a fixed 10 s wait (the runner polls only GraphQL operations). Do NOT put skip/take in dataQuery: it pins paging and the job never finishes (observed).","back_url={{BACK_URL}}; exported type and JSON provider live-discovered from the export module; assignment id live-discovered; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
 [REST-OP find_assignment]
 GET {{BACK_URL}}/api/pricing/assignments
 [REST-EXEC find_assignment]
@@ -879,25 +922,3 @@ GET {{BACK_URL}}{{URL_2}}
 [ERRORS label=download_2] HTTP 200 {OBSERVED}
 [COUNT label=download_1] body.length > 0 {OBSERVED}
 [COUNT label=download_2] body.length > 0 {OBSERVED}","[API] the two files hold the same record but are separate stored files (both retrievable)","a name with a short or purely numeric tail; identical names; one file overwritten; download refused for the owner","none - exported files expire under Export.FileRetention (not changed here)","VCST-7307; checklist A25; vc-module-export#125 README; Archetype:SESSION Technique:FLOW Catches:guessable-export-file-name | Promoted: REG-2026-12-16-2359 (2026-12-17)","Automated"
-"API-088","Platform export download - a user without the export permission and an anonymous caller are refused (403 and 401); the file is not reachable through the public asset paths","Platform API > Export > Download Access","High","","ECL-10.2","Runner-native. Reuses the export sequence of API-087 once to obtain a real file name FILE. A back-office user DENY_USER with customer:access, customer:read, customer:update and without export or platform:export permissions is created in Steps and removed in Cleanup (AGENT-TEST- prefix). Observed 2026-12-16 on vcptcore.","back_url={{BACK_URL}}; FILE from one export run; timestamp={{TIMESTAMP}}; default_password={{DEFAULT_TEST_PASSWORD}}","[AUTH role=ADMIN_DEFAULT]
-[SETUP] run one export as in API-087; capture the download path -> FILE_PATH and its last path segment -> FILE_NAME
-[SETUP] create DENY_ROLE and DENY_USER over REST as in ORGROLE-021 (POST /api/platform/security/roles, POST /api/platform/security/users/create) and resolve the role id (GET /api/platform/security/roles/AGENT-TEST-7307-deny-{{TIMESTAMP}}, capture .id -> DENY_ROLE_ID) and sign in DENY_USER via /connect/token -> DENY_TOKEN
-[REST-OP download_deny]
-GET {{BACK_URL}}{{FILE_PATH}}
-Authorization: Bearer {{DENY_TOKEN}}
-[REST-EXEC download_deny]
-[AUTH role=ANONYMOUS]
-[REST-OP download_anon]
-GET {{BACK_URL}}{{FILE_PATH}}
-[REST-EXEC download_anon]
-[REST-OP public_assets]
-GET {{BACK_URL}}/assets/export/{{FILE_NAME}}
-[REST-EXEC public_assets]
-[REST-OP public_cms]
-GET {{BACK_URL}}/cms-content/assets/export/{{FILE_NAME}}
-[REST-EXEC public_cms]","[STATUS label=download_deny] 403 and an empty body {OBSERVED}
-[STATUS label=download_anon] 401 {OBSERVED}
-[STATUS label=public_assets] 404 and the response is not the export file {OBSERVED}
-[STATUS label=public_cms] 404 and the response is not the export file {OBSERVED}","[API] the owner's download of the same FILE_PATH still returns 200 after the refused attempts","a 200 with the export content for the user without permission, for the anonymous caller or on a public path","[AUTH role=ADMIN_DEFAULT]
-[REST DELETE /api/platform/security/users?names=agent-test-7307-deny-{{TIMESTAMP}}]
-[REST DELETE /api/platform/security/roles?ids={{DENY_ROLE_ID}}]",VCST-7307; checklist A26; vc-module-export#125 README; Archetype:SCOPE Technique:DT Catches:export-file-readable-without-permission | Promoted: REG-2026-12-17-1530 (2026-12-18),Automated

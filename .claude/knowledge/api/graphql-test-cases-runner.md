@@ -265,6 +265,17 @@ Body: {"name": "AGENT-TEST-{{TIMESTAMP}}"}
 [REST-CAPTURE rest_create_org.body.id → ORG_ID]
 ```
 
+To send one request as another user, give the op its own `Authorization:` line. It replaces the case's `[AUTH]` token for that op only:
+```text
+[REST-OP deny_put]
+PUT {{BACK_URL}}/api/organizations
+Authorization: Bearer {{DENY_TOKEN}}
+Content-Type: application/json
+Body: {"id": "{{ORG_ID}}", "roles": []}
+[REST-EXEC deny_put]
+```
+The value must resolve: a `{{VAR}}` the run never captured, or a bare `Bearer`, fails the op loudly instead of falling back to the case token. Capture the other user's token first (`[REST-CAPTURE login.body.access_token → DENY_TOKEN]`). Never write a prose placeholder such as `Bearer <session token>`: the runner sends it as is and reads the 401 as the product's answer.
+
 After `[REST-EXEC]`, the response is also exposed under the GraphQL response map so `[ERRORS label=rest_upload]` and `[DATA label=rest_upload] body.[0].url is non-null` work just like for GQL ops. The `<label>.body.…` prefix is allowed in path expressions for readability — the runner strips it.
 
 ### 3.8 Canonical step ordering
