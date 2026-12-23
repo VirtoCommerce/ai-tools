@@ -8,6 +8,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The loadtest stand deploys VirtoStart's module set — `vc-loadtest` `0.8.4` — 2026-12-23
+
+### Changed
+
+- **`/loadtest-data` takes the stand's module set from VirtoStart (D-105).** The stand had run API-only since platform
+  3.1092 moved the admin UI into `VirtoCommerce.AdminAngularJs`: its hand-kept manifest never got the module.
+  `stand-versions.mjs plan` now adds the modules VirtoStart's `backend/packages.json` lists and the stand lacks (at their
+  newest releases), and removes registry modules VirtoStart does not list, unless a kept module requires them. A module no
+  registry knows stays. Versions still come from the newest releases. Applies to stands whose manifest is in
+  `VirtoCommerce/vc-deploy-dev` (knowledge `moduleSet`); a project sets its own reference with `loadtest.stand.moduleSet`
+  (a link, or `false`). The stand check reports a missing or extra module as `STAND_OUTDATED`, and the plan's table and
+  PR description list what is added and removed by the set. A VirtoStart module no registry of the stand knows is named
+  and skipped, not a stop; a plan made before 0.8.4 does not stand, so `/loadtest-data` plans again. `VirtoCommerce.MFA` is taken
+  out of the set for every load stand (it put a code step into every password sign-in); a project adds its own exclusions
+  with `loadtest.stand.moduleSetExclude`.
+
 ## A test mailbox password is not a stand account — `vc-fix` `0.21.3`, `vc-init` `0.15.1`, `vc-test` `0.22.2` — 2026-12-23
 
 ### Fixed

@@ -91,11 +91,22 @@ node "$pluginRoot/scripts/stand-versions.mjs" plan [--manifest <local copy>]
 It reads the manifest (public HTTPS, no token; a private repository or Azure Repos: give a local copy with
 `--manifest`) and the newest releases, raises every version, and **closes the requirements**: a module the new
 versions require and the manifest lacks is added at its newest release, next to the module that needs it (`added`).
+**The module set is the reference stand's (D-105)**: for a stand whose manifest is in `VirtoCommerce/vc-deploy-dev`,
+VirtoStart's `backend/packages.json` (knowledge/virto-releases.json `moduleSet`; a project overrides it with
+`loadtest.stand.moduleSet` — a link, or `false`). A module VirtoStart lists and the stand lacks is added at its newest
+release; a registry module VirtoStart does not list is removed (`removed`) unless a kept module requires it; a module no
+registry knows is the stand's own and stays; a module taken out of the set (knowledge `moduleSet.exclude`: MFA, which
+puts a code step into every password sign-in, the harness's included; plus the project's `loadtest.stand.moduleSetExclude`)
+is removed and never added; a VirtoStart module no registry of this stand knows is not added and is
+named (`skipped`). Versions still come from the newest releases, never from VirtoStart. The check compares the set
+too: a module missing or extra is `STAND_OUTDATED`; a plan made before the set was taken (no `moduleSet` in
+`plan.json`) does not stand, so this step plans again.
 What cannot be met — a module the registry does not know, a platform too old — stops the plan with nothing written:
 relay `error`. It writes `.vc-loadtest/stand-update/vc-package.json`, `changes.md` (the table, the PR description) and
 `plan.json`, whose **target** is what `/loadtest-data` checks the stand against from now on (D-100).
 
-Show the operator the `table` as a short list (an added module with what requires it), then:
+Show the operator the `table` as a short list (an added module with what requires it or "reference module set", a
+removed one), then:
 
 - **`pr.possible: true`** — offer it, one AskUserQuestion: «Open the pull request into `<pr.base>` of `<pr.repo>`?»,
   options **Open the PR** and **I'll do it myself**. Only after **Open the PR** in this chat:
