@@ -39,6 +39,7 @@ import { readScriptDocuments } from "./script-check/script-files.mjs";
 import { MAX_ATTEMPTS, runSmoke } from "./script-check/smoke.mjs";
 import { openCheck } from "./script-check/resume.mjs";
 import { walkAccount } from "./lib/pool.mjs";
+import { COVERAGE_GROUP, COVERAGE_HINTS, COVERAGE_STEPS } from "./script-check/coverage.mjs";
 
 /** The lane the walk runs on (vc-loadtest D-060: vc-init's playwright-chrome.loadtest), its HAR and the password NAME. */
 export const LANE = Object.freeze({ name: "playwright-chrome", har: join("test-results", "chrome", "har", "session.har"), passwordName: "LOADTEST_ACCOUNT_PASSWORD" });
@@ -64,7 +65,7 @@ async function begin(root, flags) {
   }
   const open = openCheck({
     prev, sprint: flags.sprint, branch: b, fresh: !!flags.new,
-    harDir: Boolean(dir && existsSync(dir)), saved: dir && existsSync(dir) ? readdirSync(dir) : [], groups, maxAttempts: MAX_ATTEMPTS,
+    harDir: Boolean(dir && existsSync(dir)), saved: dir && existsSync(dir) ? readdirSync(dir) : [], groups, extraWalks: groups.length ? [`${COVERAGE_GROUP}.walk1`] : [], maxAttempts: MAX_ATTEMPTS,
   });
   if (open.resume) {
     // A resumed walk writes its marks and HARs into the check's folder: it is there, without the marks of a cut-off walk.
@@ -109,6 +110,13 @@ async function walkPlan(root, flags) {
     afterEachWalk: "browser_close (the lane writes session.har only when the context closes), then save-har --group <G> --walk <N>",
     sideEffect: "the walk of the order-creating group places an order on the stand",
     groups,
+    // §1a: the coverage walk — one, after the groups' walks; data only, no group's path (coverage.mjs).
+    ...(flags.group ? {} : { coverage: {
+      group: COVERAGE_GROUP,
+      steps: COVERAGE_STEPS.map((step) => ({ step, ...(COVERAGE_HINTS[step] ? { what: COVERAGE_HINTS[step] } : {}) })),
+      saveAs: s.checkId ? [`test-results/${s.checkId}/har/${COVERAGE_GROUP}.walk1.har`] : null,
+      rule: "one walk; mark a product kind the catalogue does not have --missing; it feeds the forms and the hard-coded values only, never a group's steps",
+    } }),
   };
 }
 
@@ -151,7 +159,7 @@ async function triageVerb(root) {
     follow: d.entries.filter((e) => e.bin === "follow").map((e) => `${e.id} ${e.kind || e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}`),
     findings: d.entries.filter((e) => e.bin === "finding" && !e.stopsJourney).map((e) => `${e.id} ${e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}`),
     // F1 seen in two walks: a new variant to name (Rule 5) and wire on the branch — commands/loadtest-script.md §3a.
-    newVariants: d.entries.filter((e) => e.detector === "F1" && e.proposal).map((e) => ({ id: e.id, group: e.group, step: e.step, operationName: e.op, walks: e.evidence.walks, wire: e.evidence.walks.length >= 2, ...e.proposal })),
+    newVariants: d.entries.filter((e) => e.detector === "F1" && e.proposal).map((e) => ({ id: e.id, group: e.group, step: e.step, operationName: e.op, walks: e.evidence.walks, wire: e.evidence.walks.length >= 2 || e.group === COVERAGE_GROUP, ...e.proposal })),
     next: r.triage.stops ? "no run: a finding stops a user action the run needs — write the report (report) and stop" : "fix, then smoke",
   };
 }
@@ -208,7 +216,8 @@ async function reportVerb(root) {
 async function dryRunVerb(root) {
   const s = check(root);
   const dir = harDir(root, s);
-  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.har$/i.test(f)) : [];
+  // The coverage walk is no group's path: the dry-run answers each group from the groups' walks only.
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.har$/i.test(f) && !f.startsWith(`${COVERAGE_GROUP}.`)) : [];
   if (!files.length) throw new Stop(`no HAR in ${dir} — the dry-run answers from this check's walks: walk first`, 2);
   const git = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
   const sha = git(["rev-parse", "HEAD"]).stdout.trim();

@@ -74,6 +74,20 @@ one walk at a time on `playwright-chrome`:
 
 The order-creating group completes a real checkout (it places an order on the stand); the others do not order.
 
+## 1a. The coverage walk — once, after the groups
+
+`walk-plan` prints `coverage`: its steps (`COVERAGE_STEPS`, each product kind with what to do) and the HAR it saves
+(`Coverage.walk1.har`). It is a walk of the data, not of a group (`knowledge/harness-rules.md` §The coverage walk,
+D-104): open every kind of product the catalogue has — simple, with variations (pick one that is not the default),
+configurable (a non-default option in each section), sold in packs, with a minimum quantity — and add each to the
+cart **with the page's own quantity control** (never type a quantity), then open the cart, check out and place the
+order, sign out. Find the products through the search or the categories as a shopper would; a kind the catalogue does
+not have is marked `--missing` and nothing is improvised for it. Mark, close and save exactly as a group's walk:
+`mark --group Coverage --walk 1 --step "<step>"`, `browser_close`, `save-har --group Coverage --walk 1`.
+
+The triage reads it for the forms and the hard-coded values only: it never adds a step, a call or a path to a group,
+and the dry-run does not use it.
+
 ## 2. Triage
 
 ```bash
@@ -89,6 +103,14 @@ object `variables()` returns in the operation classes of `operations/`), runs th
 | `mechanical` | a changed selection set or variable definitions, a variable the page no longer sends, a renamed operation | `fix` applies it |
 | `wiring` | a new operation, a variable the page sends that the script lacks, two documents under one name, a call the page no longer makes (in `pages/`) | you wire it in `operations/` / `pages/` (§3), else it stays journaled as not applied, with the reason |
 | `note` | order, call count | reported, never changed |
+
+**H1 — a hard-coded value** (`knowledge/harness-rules.md` §Values from answers, D-103): a constant in a `variables()`
+where the page sent another value, in any walk — the coverage walk's data included. `source` names the earlier
+answer's field the page's value equals: wire it — the operation that answers it returns the field in `parse()`, the
+page carries it to the call (for the quantity: the product's `packSize` / `minQuantity` by the storefront's rule of the
+quantity control). `changed`: follow the new constant. `varies`: find where the page takes it (VirtoOZ, the
+storefront's source) before you wire it. Never decide an H1 with «the walk picked other data»: that is the case it
+exists for.
 
 Variants (harness Rule 5, `harness-rules.md` §Variants): every call of an operation with variants is compared with
 its own variant. `F1` — a form no variant declares: `newVariants` in the output carries the form that sets it apart
@@ -131,7 +153,9 @@ journal, the page and the PR, never into a commit by hand.
 
 ### A new variant (`newVariants`, F1)
 
-Wire it only when `wire` is true (both walks sent it); else it stays a finding. For each entry:
+Wire it only when `wire` is true (both walks sent it, or the coverage walk did — a variant of data no group's walk
+picked: wire it in the page that sends the operation, in the branch for that data, never as a new step); else it stays
+a finding. For each entry:
 
 1. **Name the suffix** by Rule 5 (`harness-rules.md` §Variants): `type` mutation — a verb and what the call sets
    (`Init`, `Update<What>`, `Update<A>And<B>`); query — a noun for what it returns. In the storefront's terms, not

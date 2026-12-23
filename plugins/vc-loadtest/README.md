@@ -124,14 +124,20 @@ On the sprint branch `loadtest/sprint-<NN-NN>` (made from the harness's default 
 
 1. **Two browser walks per VU group** on the lane above, signed in as the first account of the shared pool
    (`model.json` `accounts`, D-084; in an older harness, of the order-creating group's range) — the login typed as text, the password by its NAME `LOADTEST_ACCOUNT_PASSWORD`; each step marked before it
-   starts; the HAR saved per walk.
+   starts; the HAR saved per walk. Then **one coverage walk** of no group (D-104): every kind of product the
+   catalogue has — simple, with variations, configurable, sold in packs, with a minimum quantity — added to the cart
+   with the page's own controls, then the checkout; its HAR feeds the forms and the hard-coded values only and never
+   changes a group's steps, path or dry-run.
 2. **Triage** against the script's **files** (no request dump, D-046): the calls of each group from `model.json`
    (`steps` × `requestMap`), the documents from `graphql/`, the variables' shape from the object `variables()` returns
    in the operation class of `operations/` that sends each operation (`super('<Name>'[, '<sub>'])`). Every
    difference and every misbehaviour goes into one bin — follow, finding, noise — by rule; nobody is asked (D-052).
    Only the steps a walk performed are compared (a step marked missing — no control, no password — is left out),
    and a step whose calls the previous step's action already sent is not a stop. A finding that stops a user action
-   the run needs blocks the run.
+   the run needs blocks the run. **H1** holds every constant of every `variables()` against what the page sent in
+   every walk, the coverage walk included, and names the earlier answer's field the page took the value from — the
+   script takes such a value from that answer, never as a constant (D-103; sprint 26-27 lost 21 % of its orders to a
+   hard-coded `quantity: 1`).
 3. **Fix** on the branch: the mechanical follows are applied (documents, variables, renames in `operations/`); the
    agent wires the rest — an operation class, its call in a page, and the step map, a carried-over threshold, a new
    pause in `methodology.think` or a journey when the storefront's path needs it. The base must be harness v2, else

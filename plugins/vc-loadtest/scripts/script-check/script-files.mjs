@@ -97,6 +97,57 @@ export function literalShape(text) {
   return "null";
 }
 
+/** A constant written in the code: a number, a quoted string (no `${…}`), true / false; else undefined. Pure. */
+export function constantOf(text) {
+  const t = String(text || "").trim();
+  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  if (t === "true" || t === "false") return t === "true";
+  const m = /^(?:"([^"\\]*)"|'([^'\\]*)'|`([^`$\\]*)`)$/.exec(t);
+  return m ? (m[1] ?? m[2] ?? m[3]) : undefined;
+}
+
+/**
+ * The constants an object literal sends: { "command.items[].quantity": 1, … } — every leaf written as a number, a
+ * string or true/false (an expression, a variable, a spread is not a constant and is left out). The hard-coded values
+ * H1 (coverage.mjs) holds against what the storefront sends. Pure.
+ */
+export function literalConstants(text, prefix = "", out = {}) {
+  const t = String(text || "").trim();
+  if (t.startsWith("{")) {
+    const body = balancedFrom(t, 0);
+    if (!body) return out;
+    for (const part of topLevelParts(body.slice(1, -1))) {
+      if (part.startsWith("...")) continue;
+      const m = /^(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))\s*:/.exec(part);
+      if (!m) continue;
+      literalConstants(part.slice(m[0].length), prefix ? `${prefix}.${m[1] ?? m[2] ?? m[3]}` : (m[1] ?? m[2] ?? m[3]), out);
+    }
+    return out;
+  }
+  if (t.startsWith("[")) {
+    const body = balancedFrom(t, 0);
+    if (!body) return out;
+    for (const part of topLevelParts(body.slice(1, -1))) literalConstants(part, `${prefix}[]`, out);
+    return out;
+  }
+  const v = constantOf(t);
+  if (v !== undefined && prefix) out[prefix] = v;
+  return out;
+}
+
+/** The constants each operation class's variables() sends: full name → { path: value } (only classes that have some). */
+export function classConstants(loadTestsDir, classes = operationClasses(loadTestsDir)) {
+  const out = {};
+  for (const [op, at] of classes) {
+    const c = tsClasses(readFileSync(at.file, "utf8")).find((x) => x.name === at.className);
+    const m = c && methodOf(c.body, "variables");
+    const r = m && returnedObject(m.text);
+    const k = r ? literalConstants(r.text) : {};
+    if (Object.keys(k).length) out[op] = { operationName: at.operationName || baseOperation(op), file: at.file, constants: k };
+  }
+  return out;
+}
+
 /** Every operation class of the harness: full name → { file, className, operationName } (operations/**\/*.ts, the base
  * class aside); operationName is the class's super() first argument. */
 export function operationClasses(loadTestsDir) {
