@@ -8,6 +8,58 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A new VirtoCloud environment through the portal API, and its deploy branch — `vc-start` `0.2.0` — 2026-12-16
+
+### Added
+
+- **`/vc-start:cloud`** (VCST-7318): plan a new VirtoCloud environment, create it on the user's explicit yes,
+  and follow it to Healthy, through the stdio MCP server `vc-start-cloud` (`cloud/portal-mcp.mjs`, Node
+  built-ins only) with six tools: `portal_whoami`, `portal_environments`, `portal_boot_image`, `portal_plan`,
+  `portal_create` (the only write: a single-use code from a plan of the same server process, at most
+  30 minutes old; re-checks name and `can-create`, never retried) and `portal_status` (portal status, the
+  platform's `/health`, the storefront host).
+- **The create request carries `appProjectId` and `clusterName`**, which the portal requires since
+  2026-12-17 (400 without them). The cluster is the project's own (`client-settings` `availableRegions`);
+  when it offers several, the plan asks for `cluster`. The name is checked by the portal's own
+  `validate-name` (letters and digits only, no dashes; unique across environments the key's user cannot
+  see).
+- **A non-admin key sees only the environments its user was given.** `portal_status` and the check after a
+  create also read the environment by name, and check its hosts even when the portal shows the user
+  nothing: `visibleInPortal: false` and `exists: null` instead of a wrong "does not exist".
+- **The boot image comes from the registry's tag list in the portal:** a tag named explicitly, else the first
+  tag carrying a task code the request names (a pull request's build), else the release-shaped tag
+  `x.y.z-<7 hex>` of the highest platform version (the first of its builds in list order; the list's head is
+  the most recently pushed build, not the highest version). The create request never leaves the tag empty — the portal's default
+  `3.832.0-stable` is not in the registry and the platform never starts.
+- **The portal key lives in vc-secrets:** `cloud/init.mjs --write` installs a stable shim
+  (`~/.claude/plugins/data/vc-start-ai-tools/portal-mcp.mjs`, one per server) and adds the secret `virtocloud-portal-key` and
+  the server `vc-start-cloud` to the user declaration (never overwriting a different entry), asks
+  `vc-secrets has` whether the key is stored, and prints `vc-secrets set` and `claude mcp add-json` for the
+  person to run. The key is sent only to `portal.virtocommerce.cloud`.
+- **The deploy repository `VirtoCommerce/vc-deploy-dev`**, through a second stdio MCP server
+  `vc-start-deploy` (`cloud/deploy-mcp.mjs`) — separate so that a missing secret of one never stops the
+  other: `deploy_env_status`; `deploy_new_env_plan` / `deploy_new_env_create` (a NEW environment's branch: the
+  base branch's tree plus one commit to `infra/environments.yml`, `theme/artifact.json`,
+  `backend/packages.json`, the base's released modules bumped to the boot image's platform with
+  prerelease-container pins kept, the Xapi hold for AIDocumentProcessing and the MFA exclusion applied,
+  dependency minima and every package URL checked; created only if absent and once the environment is
+  Healthy; `modulesFrom` takes the module set from any other branch of the repository, another project's too,
+  read only, while the infra file still comes from the base); `deploy_change_plan` / `deploy_change_pr` (add, set or remove released modules, or the theme, on an
+  EXISTING branch, delivered as a pull request a person merges). Reads use a read-only token from vc-secrets
+  (`vc-deploy-dev-read-token`); writes go through `gh` on the person's own login with `GITHUB_TOKEN`/`GH_TOKEN`
+  removed, as `/qa-env-upgrade` does, after checking that login has write. Nothing merges, pushes to an
+  existing environment branch, or deletes a ref. `cloud/init.mjs [portal|deploy]` sets up either server.
+- **Optional write token for the deploy writes**, for where `gh` cannot write: `cloud/init.mjs deploy-write`
+  declares `vc-deploy-dev-write-token` and the vc-secrets task `vc-start-deploy-write`
+  (`cloud/deploy-write.mjs`). The server tries `gh` first and otherwise runs the task per write, sending the
+  operation on its stdin; the task alone holds the token and performs only the two writes (a new environment
+  branch, a pull request into an environment branch) on the three environment files.
+- **`vc-start` now depends on `vc-secrets` `>=0.4.0`.** Catalog `0.20.0`: the listing's description changed.
+
+### Verified
+
+- See the pull request.
+
 ## /loadtest-init: two terminal rounds and a browser check — `vc-loadtest` `0.4.4` — 2026-12-16
 
 ### Changed
