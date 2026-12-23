@@ -262,5 +262,6 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   writeJson(out.compare, compare);
   out.triage = join(dir, "triage.json");
   writeJson(out.triage, { schemaVersion: 1, kind: "vc-loadtest-triage", ...t, entries: t.entries.map(({ difference, fix, ...e }) => e) });
-  return { triage: t, decisions, compare, files: out };
+  // Whether the coverage walk was read (D-104: one per check): without it the data only that walk reaches is unseen.
+  return { triage: t, decisions, compare, files: out, coverageWalk: coverageWalks.length > 0 };
 }

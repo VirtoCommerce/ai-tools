@@ -160,7 +160,10 @@ async function triageVerb(root) {
     findings: d.entries.filter((e) => e.bin === "finding" && !e.stopsJourney).map((e) => `${e.id} ${e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}`),
     // F1 seen in two walks: a new variant to name (Rule 5) and wire on the branch — commands/loadtest-script.md §3a.
     newVariants: d.entries.filter((e) => e.detector === "F1" && e.proposal).map((e) => ({ id: e.id, group: e.group, step: e.step, operationName: e.op, walks: e.evidence.walks, wire: e.evidence.walks.length >= 2 || e.group === COVERAGE_GROUP, ...e.proposal })),
-    next: r.triage.stops ? "no run: a finding stops a user action the run needs — write the report (report) and stop" : "fix, then smoke",
+    coverageWalk: r.coverageWalk,
+    next: r.triage.stops ? "no run: a finding stops a user action the run needs — write the report (report) and stop"
+      : r.coverageWalk ? "fix, then smoke"
+      : `no coverage walk was read (${COVERAGE_GROUP}.walk1.har, walk-plan → coverage): walk it, then triage again — without it the forms and values only other products send stay unseen`,
   };
 }
 

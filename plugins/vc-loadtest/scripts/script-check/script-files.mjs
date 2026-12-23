@@ -97,9 +97,21 @@ export function literalShape(text) {
   return "null";
 }
 
+/** A piece of code without the comments before it and after it (line and block comments; a comment is never a value). */
+const stripLeadingComments = (text) => {
+  let t = String(text || "").trim();
+  for (let prev = null; prev !== t;) {
+    prev = t;
+    t = t.replace(/^\/\/[^\n]*(\n|$)/, "").replace(/^\/\*[\s\S]*?\*\//, "").trim();
+    t = t.replace(/\s*\/\/[^\n'"`]*$/, "").replace(/\s*\/\*[^'"`]*?\*\/$/, "").trim();
+  }
+  return t;
+};
+
 /** A constant written in the code: a number, a quoted string (no `${…}`), true / false; else undefined. Pure. */
 export function constantOf(text) {
-  const t = String(text || "").trim();
+  // A trailing TS cast (`1 as number`, `'x' as const`) does not change the constant.
+  const t = String(text || "").trim().replace(/\s+as\s+[A-Za-z_$][\w$.<>\[\]]*$/, "");
   if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
   if (t === "true" || t === "false") return t === "true";
   const m = /^(?:"([^"\\]*)"|'([^'\\]*)'|`([^`$\\]*)`)$/.exec(t);
@@ -112,11 +124,13 @@ export function constantOf(text) {
  * H1 (coverage.mjs) holds against what the storefront sends. Pure.
  */
 export function literalConstants(text, prefix = "", out = {}) {
-  const t = String(text || "").trim();
+  const t = stripLeadingComments(text);
   if (t.startsWith("{")) {
     const body = balancedFrom(t, 0);
     if (!body) return out;
-    for (const part of topLevelParts(body.slice(1, -1))) {
+    for (const raw of topLevelParts(body.slice(1, -1))) {
+      // A comment above a key stays in its part (topLevelParts keeps comments): it is not the key.
+      const part = stripLeadingComments(raw);
       if (part.startsWith("...")) continue;
       const m = /^(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))\s*:/.exec(part);
       if (!m) continue;
