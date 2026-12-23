@@ -37,7 +37,7 @@
  * CLI: scripts/email/read-email.mjs (`npm run email -- code|link|body|record ...`).
  */
 
-import { openImap } from './imap-mailbox.mjs';
+import { imapSession } from './imap-mailbox.mjs';
 
 export const EMAIL_SOURCES = Object.freeze(['journal', 'mailbox']);
 /** A journal row's Body/Message after VCST-7087. */
@@ -179,12 +179,9 @@ export function emailSourceOf(env = process.env) {
  * search({ to, subject }) → [{ id, to: [address], subject, receivedAt }]   (the sink may over-match; we filter)
  * fetch(id)              → { from: address, to: [address], subject, html, text }
  * recent({ to, last })   → the newest `last` messages (to `to` when given), newest first, search's shape
+ * close()                → optional: release a held connection (imap); the process exits without it
  * Add a sink = add an entry here. Never build a case or a caller around one sink's fields.
  */
-const withImap = async (env, fn) => {
-  const box = await openImap({ url: env.MAILBOX_URL, user: env.MAILBOX_USER, password: env.MAILBOX_PASSWORD });
-  try { return await fn(box); } finally { box.close(); }
-};
 export const MAILBOX_ADAPTERS = Object.freeze({
   /** Mailpit REST API v1 (https://mailpit.axllent.org/docs/api-v1/). */
   mailpit: ({ get, env }) => {
@@ -204,11 +201,15 @@ export const MAILBOX_ADAPTERS = Object.freeze({
     };
   },
   /** Any IMAP mailbox over TLS (Ethereal, a team inbox): MAILBOX_URL=imaps://host[:993][/folder], MAILBOX_USER, MAILBOX_PASSWORD. */
-  imap: ({ env }) => ({
-    search: ({ to, subject }) => withImap(env, (b) => b.search({ to, subject })),
-    fetch: (id) => withImap(env, (b) => b.fetch(id)),
-    recent: ({ to = null, last = 10 } = {}) => withImap(env, (b) => b.search({ to, last })),
-  }),
+  imap: ({ env }) => {
+    const box = imapSession({ url: env.MAILBOX_URL, user: env.MAILBOX_USER, password: env.MAILBOX_PASSWORD });
+    return {
+      search: ({ to }) => box.search({ to }),
+      fetch: (id) => box.fetch(id),
+      recent: ({ to = null, last = 10 } = {}) => box.search({ to, last }),
+      close: () => box.close(),
+    };
+  },
 });
 export const MAILBOX_KINDS = Object.freeze(Object.keys(MAILBOX_ADAPTERS));
 

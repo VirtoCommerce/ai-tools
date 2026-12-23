@@ -5,16 +5,25 @@
  * Env (per env, never hardcoded here): MAILBOX_URL=imaps://<host>[:993][/<folder>] in .env.<env>,
  * MAILBOX_USER (the mailbox login) in .env.<env>, MAILBOX_PASSWORD in .env.local or vc-secrets.
  *
- *   openImap({ url, user, password }) → { search({ to, subject, last }), fetch(uid), close() }
- *   parseMessage(raw: Buffer)          → { from, to: [address], subject, date, html, text }
+ *   imapSession({ url, user, password }) → { search({ to, subject, last }), fetch(uid), close() }
+ *   parseMessage(raw: Buffer)             → { from, to: [address], subject, date, html, text }
  *
- * One connection per call to the adapter: a poll is a handful of round-trips, and a connection never outlives
- * the call that opened it, so a crashed run leaves no session behind.
+ * ONE login per session, reused by every call: a 90-s poll would otherwise log in ~60 times and meet the provider's
+ * login limit. The connection opens on the first call; a dropped one (BYE, close, error) is re-opened once on the
+ * next call before the error is passed on. The socket holds the process open only while a command is in flight,
+ * so a caller that never calls close() still exits.
  */
 import tls from 'node:tls';
 
 const CRLF = Buffer.from('\r\n');
-const quote = (s) => `"${String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+/** An IMAP quoted string. CR/LF/NUL would end the command line, and a quoted string is 7-bit: both are refused. */
+export function quote(s) {
+  const v = String(s);
+  if (/[\r\n\0]/.test(v)) throw new Error('IMAP: a value with CR, LF or NUL cannot be sent');
+  if (/[^\x20-\x7e]/.test(v)) throw new Error('IMAP: a non-ASCII value cannot be sent as a quoted string');
+  return `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+const isAscii = (s) => /^[\x20-\x7e]*$/.test(String(s));
 
 /** imaps://host[:port][/folder] → { host, port, folder }. A plain imap:// is refused: the password would travel in clear. */
 export function parseImapUrl(url) {
@@ -33,12 +42,20 @@ function connect({ host, port }) {
     let buf = Buffer.alloc(0);
     const waiters = [];
     let greeted = false;
-    const fail = (e) => { while (waiters.length) waiters.shift().reject(e); };
-    sock.setTimeout(30000, () => { const e = new Error(`IMAP ${host}: timed out`); fail(e); sock.destroy(e); });
-    sock.on('error', (e) => { if (!greeted) reject(e); fail(e); });
+    let dead = null;
+    const die = (e) => {
+      if (dead) return;
+      dead = e;
+      if (!greeted) reject(e);
+      while (waiters.length) waiters.shift().reject(e);
+      sock.destroy();
+    };
+    sock.setTimeout(30000, () => { if (waiters.length || !greeted) die(new Error(`IMAP ${host}: timed out`)); });
+    sock.on('error', (e) => die(e));
+    sock.on('end', () => die(new Error(`IMAP ${host}: the server closed the connection`)));
+    sock.on('close', () => die(new Error(`IMAP ${host}: connection closed`)));
 
-    /** Parse whole responses off the buffer: each = { parts: [string|Buffer], line } — literals kept as bytes. */
-    const responses = [];
+    /** Whole responses off the buffer, each = [string|Buffer] — a literal kept as its bytes. */
     function drain() {
       for (;;) {
         const parts = [];
@@ -57,37 +74,45 @@ function connect({ host, port }) {
         }
         if (!done) return;
         buf = buf.subarray(pos);
-        responses.push(parts);
-        dispatch();
+        dispatch(parts);
       }
     }
-    function dispatch() {
-      while (responses.length) {
-        const r = responses.shift();
-        if (!greeted) { greeted = true; resolve(api); continue; }
-        const w = waiters[0];
-        if (!w) continue;
-        w.untagged.push(r);
-        const head = typeof r[0] === 'string' ? r[0] : '';
-        if (head.startsWith(`${w.tag} `)) {
-          waiters.shift();
-          if (/^\S+ OK/i.test(head)) w.resolve(w.untagged.slice(0, -1));
-          else w.reject(new Error(`IMAP ${w.label}: ${head.replace(/^\S+ /, '')}`));
-        }
+    function dispatch(r) {
+      const head = typeof r[0] === 'string' ? r[0] : '';
+      if (!greeted) {
+        greeted = true;
+        if (!/^\* (OK|PREAUTH)/i.test(head)) return die(new Error(`IMAP ${host}: ${head}`));
+        sock.unref();
+        return resolve(api);
       }
+      if (/^\* BYE/i.test(head) && !waiters.some((w) => w.label === 'LOGOUT')) return die(new Error(`IMAP ${host}: ${head.slice(2)}`));
+      const w = waiters[0];
+      if (!w) return;
+      w.untagged.push(r);
+      if (!head.startsWith(`${w.tag} `)) return;
+      waiters.shift();
+      if (!waiters.length) sock.unref();
+      if (/^\S+ OK/i.test(head)) w.resolve(w.untagged.slice(0, -1));
+      else w.reject(new Error(`IMAP ${w.label}: ${head.replace(/^\S+ /, '')}`));
     }
     sock.on('data', (d) => { buf = Buffer.concat([buf, d]); drain(); });
 
     let n = 0;
     const api = {
+      get dead() { return dead; },
       cmd(text, label = text.split(' ')[0]) {
+        if (dead) return Promise.reject(dead);
         const tag = `t${++n}`;
         return new Promise((res, rej) => {
           waiters.push({ tag, label, untagged: [], resolve: res, reject: rej });
+          sock.ref();
           sock.write(`${tag} ${text}\r\n`);
         });
       },
-      close() { try { sock.write(`t${++n} LOGOUT\r\n`); } catch { /* already gone */ } sock.end(); },
+      close() {
+        if (dead) return;
+        api.cmd('LOGOUT', 'LOGOUT').catch(() => {}).finally(() => sock.end());
+      },
     };
   });
 }
@@ -109,37 +134,67 @@ export function imapDate(s) {
   return new Date(`${m[3]}-${String(mon).padStart(2, '0')}-${m[1].padStart(2, '0')}T${m[4]}${m[5]}:${m[6]}`).toISOString();
 }
 
-export async function openImap({ url, user, password }) {
+export function imapSession({ url, user, password }) {
   if (!user || !password) throw new Error('MAILBOX_KIND=imap needs MAILBOX_USER (.env.<env>) and MAILBOX_PASSWORD (.env.local or vc-secrets)');
   const { host, port, folder } = parseImapUrl(url);
-  const c = await connect({ host, port });
-  try {
-    await c.cmd(`LOGIN ${quote(user)} ${quote(password)}`, 'LOGIN');
-    await c.cmd(`EXAMINE ${quote(folder)}`, 'EXAMINE'); // read-only: reading never marks a message seen
-  } catch (e) { c.close(); throw e; }
+  const login = `LOGIN ${quote(user)} ${quote(password)}`; // refuses a value IMAP cannot carry before any connection
+  let conn = null;
+
+  async function open() {
+    if (conn) {
+      const c = await conn.catch(() => null);
+      if (c && !c.dead) return c;
+    }
+    const p = (async () => {
+      const c = await connect({ host, port });
+      try {
+        await c.cmd(login, 'LOGIN');
+        await c.cmd(`EXAMINE ${quote(folder)}`, 'EXAMINE'); // read-only: reading never marks a message seen
+      } catch (e) { c.close(); throw e; }
+      return c;
+    })();
+    conn = p;
+    p.catch(() => { if (conn === p) conn = null; });
+    return p;
+  }
+  /** One command on the session; a dropped connection is re-opened once before the error is passed on. */
+  async function run(text, label) {
+    for (let attempt = 0; ; attempt++) {
+      const c = await open();
+      try { return await c.cmd(text, label); } catch (e) {
+        if (!c.dead || attempt > 0) throw e;
+        conn = null;
+      }
+    }
+  }
 
   return {
-    /** The newest `last` messages (to / subject narrowing it when given), newest first: { id, to, subject, receivedAt }. */
-    async search({ to = null, subject = null, last = 50 } = {}) {
-      const crit = [to ? `TO ${quote(to)}` : '', subject ? `SUBJECT ${quote(String(subject).replace(/\s+/g, ' ').trim())}` : ''].filter(Boolean).join(' ') || 'ALL';
-      const found = await c.cmd(`UID SEARCH CHARSET UTF-8 ${crit}`, 'SEARCH').catch(() => c.cmd(`UID SEARCH ${crit}`, 'SEARCH'));
+    /**
+     * The newest `last` messages, newest first: { id, to, subject, receivedAt }. Narrowed on the server by TO only;
+     * the subject is the caller's to match (a localized subject is not 7-bit, and the server would refuse it).
+     */
+    async search({ to = null, last = 50 } = {}) {
+      // TO on the server narrows the fetch when it can be sent; the recipient is matched exactly below either way.
+      const crit = to && isAscii(to) ? `TO ${quote(to)}` : 'ALL';
+      const want = to ? String(to).trim().toLowerCase() : null;
+      const found = await run(`UID SEARCH ${crit}`, 'SEARCH');
       const uids = found.flatMap((r) => (/^\* SEARCH\b(.*)$/i.exec(String(r[0]))?.[1] || '').trim().split(/\s+/).filter(Boolean)).map(Number);
       const pick = uids.sort((a, b) => a - b).slice(-last);
       if (!pick.length) return [];
-      const rows = await c.cmd(`UID FETCH ${pick.join(',')} (UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (TO SUBJECT)])`, 'FETCH');
+      const rows = await run(`UID FETCH ${pick.join(',')} (UID INTERNALDATE BODY.PEEK[HEADER.FIELDS (TO SUBJECT)])`, 'FETCH');
       return rows.map(fetchParts).filter((p) => p.uid).map((p) => {
         const h = parseHeaders(p.literals[0] || Buffer.alloc(0));
         return { id: p.uid, to: addresses(h.to), subject: decodeWords(h.subject || ''), receivedAt: imapDate(p.internal) };
-      }).sort((a, b) => Number(b.id) - Number(a.id));
+      }).filter((m) => !want || m.to.some((a) => a.toLowerCase() === want)).sort((a, b) => Number(b.id) - Number(a.id));
     },
     /** One message by UID: { from, to, subject, date, html, text, receivedAt }. */
     async fetch(uid) {
-      const rows = await c.cmd(`UID FETCH ${Number(uid)} (UID INTERNALDATE BODY.PEEK[])`, 'FETCH');
+      const rows = await run(`UID FETCH ${Number(uid)} (UID INTERNALDATE BODY.PEEK[])`, 'FETCH');
       const p = rows.map(fetchParts).find((x) => x.uid === String(uid));
       if (!p?.literals[0]) throw new Error(`IMAP: no message with UID ${uid}`);
       return { ...parseMessage(p.literals[0]), receivedAt: imapDate(p.internal) };
     },
-    close: () => c.close(),
+    async close() { const c = conn && (await conn.catch(() => null)); conn = null; c?.close(); },
   };
 }
 
