@@ -12,7 +12,7 @@
 
 > **⚠ The stand was restored on 2026-12-23.** On 2026-12-21 12:09 UTC a regression script deleted every category and product on vcst. The platform now runs on a restored database (vc-deploy-dev#7369 removed the `dbName` override); the Product and Category indexes were rebuilt on 2026-12-23 (5,307 products, 646 categories). Before W0: confirm the seeded fixtures each wave needs still exist (`npm run models:check -- --plan <profile>`), and re-seed what the restore point lost.
 
-> **Build under test (2026-12-23, `/preflight` READY, no drift):** **Platform 3.1119.0**, theme **`2.66.0-alpha.2763`**. A later deploy is recorded by the wave that sees it and re-pinned with `--update`.
+> **Build under test (re-pinned 2026-12-23):** **Platform 3.1120.0**, theme **`2.66.0-alpha.2764`**, deployed by [vc-deploy-dev#7370](https://github.com/VirtoCommerce/vc-deploy-dev/pull/7370). The stand ran 3.1119.0 / alpha.2763 at planning time, without VCST-5508 (vc-platform#3119, #3218) and VCST-7415 (vc-frontend#2816). A later deploy is recorded by the wave that sees it and re-pinned with `--update`.
 
 ---
 
@@ -155,8 +155,8 @@ behaviour? — before it is filed.
 
 ### 4.2 Testing Approach by Priority
 
-**Step zero for every verdict: read the build, then the data.** The stand runs Platform 3.1119.0 and theme
-`2.66.0-alpha.2763` on a database restored on 2026-12-23. Each wave's `report.md` records the build; a missing
+**Step zero for every verdict: read the build, then the data.** The stand runs Platform 3.1120.0 and theme
+`2.66.0-alpha.2764` on a database restored on 2026-12-23. Each wave's `report.md` records the build; a missing
 fixture is a data gap to re-seed, not a FAIL.
 
 1. **Storefront shell (25): sweep, do not sample.** 042, the shell and a11y suites over the whole storefront: product card in grid and list, catalog toolbar by breakpoint, mobile header and menu, sign-in and sign-up, home, empty states, dark theme. Selectors re-synced first (`selectors:sync`), because #2805 and #2809 rename classes.
@@ -380,7 +380,7 @@ fixture is a data gap to re-seed, not a FAIL.
 
 ### 7.1 Entry Criteria
 
-1. **The build is still the pinned one.** `/preflight` shows no drift and the stand answers Platform 3.1119.0 / theme `2.66.0-alpha.2763`, as `release.json` `env` records (met 2026-12-23). A later deploy is recorded and re-pinned with `--update`.
+1. **The build is still the pinned one.** `/preflight` shows no drift and the stand answers Platform 3.1120.0 / theme `2.66.0-alpha.2764`, as `release.json` `env` records (pending vc-deploy-dev#7370). A later deploy is recorded and re-pinned with `--update`.
 2. **The restored data is whole.** Product and Category indexes rebuilt (met 2026-12-23: 5,307 / 646); `npm run models:check -- --plan <profile>` green for every profile in §8; what the restore point lost is re-seeded **before W0**, never during a wave.
 3. **W0 green** on that build: `042` passes. A red W0 stops every wave.
 4. **Selectors re-synced** (`npm run selectors:sync`) before W0: #2805 / #2809 moved the kit styles into the app and renamed classes.

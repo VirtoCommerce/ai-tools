@@ -10,9 +10,9 @@
  },
  "env": {
   "testEnv": "vcst",
-  "platform": "3.1119.0",
-  "theme": "2.66.0-alpha.2763",
-  "note": "Pinned 2026-12-23 (preflight READY, no drift). The stand runs on a database restored 2026-12-23 (vc-deploy-dev#7369) after the 2026-12-21 catalog deletion; Product and Category indexes rebuilt the same day"
+  "platform": "3.1120.0",
+  "theme": "2.66.0-alpha.2764",
+  "note": "Re-pinned 2026-12-23 to the build vc-deploy-dev#7370 deploys (Platform 3.1119.0 -> 3.1120.0 for VCST-5508, theme alpha.2763 -> alpha.2764 for VCST-7415); waves run after it lands, and the first W0 run (REG-2026-12-23-1836-W0, on 3.1119.0 / alpha.2763) is repeated. The stand runs on a database restored 2026-12-23 (vc-deploy-dev#7369) after the 2026-12-21 catalog deletion; Product and Category indexes rebuilt the same day"
  },
  "waves": [
   {

@@ -1,13 +1,21 @@
 # Sprint 26-25 regression — waves
 
 The plan, scope, risk and test approach: [`docs/Sprint plans/sprint-26-25-test-plan.md`](../../../docs/Sprint%20plans/sprint-26-25-test-plan.md).
-This file only says how the run is split. Regression ticket: VCST-7302. Build pinned 2026-12-23 (`/preflight` READY, no drift): **Platform 3.1119.0**, theme **`2.66.0-alpha.2763`**. A later deploy is re-pinned with `/qa-test-plan 26-25 --update`.
+This file only says how the run is split. Regression ticket: VCST-7302. Build pinned 2026-12-23: **Platform 3.1120.0**, theme **`2.66.0-alpha.2764`**, deployed by [vc-deploy-dev#7370](https://github.com/VirtoCommerce/vc-deploy-dev/pull/7370) (the stand ran 3.1119.0 / alpha.2763 before it). No wave runs before it lands; W0 is repeated on it. A later deploy is re-pinned with `/qa-test-plan 26-25 --update`.
 
 **The stand was restored on 2026-12-23.** On 2026-12-21 a regression script deleted every category and product on vcst; the platform now runs on a restored database (vc-deploy-dev#7369), and the Product and Category indexes were rebuilt (5,307 / 646). Fixtures created after the restore point are gone: check and re-seed before W0 (§Prerequisites).
 
 ## Not delivered
 
-**Not checked yet.** `npm run release:delivery -- sprint-26-25 --write` could not run when the plan was written: it reads `JIRA_API_TOKEN` from the environment, and on this machine the Jira token lives in vc-secrets. The W0 owner runs it before W0 (`waves.md` Step 0 item 4) and puts any `PARTIAL`, `NOT_DELIVERED` or `INCOMPLETE` ticket here. A `PARTIAL` means no wave may start.
+Checked 2026-12-23 against Platform 3.1119.0 / theme alpha.2763 (`delivery.json`; run from the main checkout, where the `vc-qa-scripts` vc-secrets task supplies the Jira token): 44 delivered, 30 no code, 3 flagged, no `PARTIAL`.
+
+| Ticket | Flag | Finding | Resolution |
+|---|---|---|---|
+| VCST-7415 | NOT_DELIVERED | vc-frontend#2816 merged 2026-12-23 12:51 UTC, after alpha.2763 | in theme alpha.2764 (vc-deploy-dev#7370) |
+| VCST-5508 | NOT_DELIVERED | vc-platform#3119, #3218 not in 3.1119.0 (#3120 is not going to be merged) | in Platform 3.1120.0 (vc-deploy-dev#7370) |
+| VCST-6244 | INCOMPLETE | false flag: #2793 was merged into `feat/VCST-6244-mobile-menu`, which reached `dev` with #2792 — its code is in alpha.2763 | delivered; nothing to do |
+
+Re-run `release:delivery` after #7370 lands; VCST-7415 and VCST-5508 should then read DELIVERED.
 
 Known from the plan: VCST-7287 / 7288 were reverted by vc-frontend#2781 (no net change); VCST-7324, 7175, 7113, 7272, 6666, 6382, 6958, 6299, 5591 have no PR in the sprint window (code path unverified).
 
