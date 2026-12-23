@@ -22,7 +22,8 @@
     "042"
    ],
    "personaSet": "S1",
-   "note": "Runs first and alone; a red W0 stops every wave. Before it: fixtures re-seeded after the 2026-12-23 restore, selectors synced, persona clones seeded (npm run seed:wave-personas -- --fixtures)"
+   "note": "Runs first and alone; a red W0 stops every wave. Before it: fixtures re-seeded after the 2026-12-23 restore, selectors synced, persona clones seeded (npm run seed:wave-personas -- --fixtures)",
+   "subtask": "VCST-7424"
   },
   {
    "id": "WS",
@@ -38,7 +39,8 @@
     "W0"
    ],
    "personaSet": "S1",
-   "note": "Full testing of the eight AI Factory stories, one /qa-test run each: VCST-7320, 7321, 7322, 7323, 7324, 7362 (new account Orders area), 7308 (configurator), 7290 (focus zone) — every AC, desktop and 375 px, light and dark, keyboard and contrast, the xAPI half of 7320/7321. Scope decisions of 2026-12-22 apply: no status chips in Items, no price chart in the history, the cart part of 7290 moved to VCST-7049. Then the suites: 014/014b/120 rows written against the removed orders table are repaired via /qa-test-lifecycle or recorded stale, never filed. Its buyer needs many orders that repeat products"
+   "note": "Full testing of the eight AI Factory stories, one /qa-test run each: VCST-7320, 7321, 7322, 7323, 7324, 7362 (new account Orders area), 7308 (configurator), 7290 (focus zone) — every AC, desktop and 375 px, light and dark, keyboard and contrast, the xAPI half of 7320/7321. Scope decisions of 2026-12-22 apply: no status chips in Items, no price chart in the history, the cart part of 7290 moved to VCST-7049. Then the suites: 014/014b/120 rows written against the removed orders table are repaired via /qa-test-lifecycle or recorded stale, never filed. Its buyer needs many orders that repeat products",
+   "subtask": "VCST-7425"
   },
   {
    "id": "W1",
@@ -56,7 +58,8 @@
     "W0"
    ],
    "personaSet": "S2",
-   "note": "Passkey fixes 7410 and 7175 (login on behalf with a passkey, store-scoped operator), session revoke on lock (7365, 7374), xAPI null command / unknown store (7351), client-supplied payment price (7113). MFA settings stay at defaults"
+   "note": "Passkey fixes 7410 and 7175 (login on behalf with a passkey, store-scoped operator), session revoke on lock (7365, 7374), xAPI null command / unknown store (7351), client-supplied payment price (7113). MFA settings stay at defaults",
+   "subtask": "VCST-7426"
   },
   {
    "id": "W2",
@@ -72,7 +75,8 @@
     "W0"
    ],
    "personaSet": "S3",
-   "note": "Rounding once from the exact unit price (6824): assert cart line, cart total and order total, not only the rendered price. Selected cart line edge (6958)"
+   "note": "Rounding once from the exact unit price (6824): assert cart line, cart total and order total, not only the rendered price. Selected cart line edge (6958)",
+   "subtask": "VCST-7427"
   },
   {
    "id": "W3",
@@ -87,7 +91,8 @@
     "W0"
    ],
    "personaSet": "S4",
-   "note": "Soft product card, catalog grid, filters toolbar, sort rail (6246, 6299): CAT-064..067 were written for the sort dropdown — read a FAIL there as stale first"
+   "note": "Soft product card, catalog grid, filters toolbar, sort rail (6246, 6299): CAT-064..067 were written for the sort dropdown — read a FAIL there as stale first",
+   "subtask": "VCST-7428"
   },
   {
    "id": "W4",
@@ -103,7 +108,8 @@
     "W0"
    ],
    "personaSet": "S5",
-   "note": "The rest of the configurable suites against the new configurator (7308); 072e conditional sections and 072c optionsPrice. WS owns 009 and 072 and the story run"
+   "note": "The rest of the configurable suites against the new configurator (7308); 072e conditional sections and 072c optionsPrice. WS owns 009 and 072 and the story run",
+   "subtask": "VCST-7429"
   },
   {
    "id": "W5",
@@ -115,7 +121,8 @@
    "dependsOn": [
     "W0"
    ],
-   "note": "No personaSet: the organization domain runs on the originals. All / My orders moved into the account menu (7362)"
+   "note": "No personaSet: the organization domain runs on the originals. All / My orders moved into the account menu (7362)",
+   "subtask": "VCST-7430"
   },
   {
    "id": "W6",
@@ -132,7 +139,8 @@
     "W0"
    ],
    "personaSet": "S6",
-   "note": "Whole-storefront sweep: soft fields and auth pages, mobile header, empty states, dark theme, ui-kit styles moved into the app (#2805, #2809), demo home and logo by surface"
+   "note": "Whole-storefront sweep: soft fields and auth pages, mobile header, empty states, dark theme, ui-kit styles moved into the app (#2805, #2809), demo home and logo by surface",
+   "subtask": "VCST-7431"
   },
   {
    "id": "WX",
@@ -152,7 +160,8 @@
    "exclusive": [
     "111"
    ],
-   "note": "Whole suite 111 (MultiFactorAuthentication; default MFA mode 7225, code lifetime 7167). Plus the 38 [EXCLUSIVE] cases the domain waves skip, in 002, 004 (W3), 029 (W2), 031 (W1), 070, 071 (W6): npm run regression:plan -- <the WS, W1–W6 suites> --exclusive. One owner, alone, every setting restored in Cleanup"
+   "note": "Whole suite 111 (MultiFactorAuthentication; default MFA mode 7225, code lifetime 7167). Plus the 38 [EXCLUSIVE] cases the domain waves skip, in 002, 004 (W3), 029 (W2), 031 (W1), 070, 071 (W6): npm run regression:plan -- <the WS, W1–W6 suites> --exclusive. One owner, alone, every setting restored in Cleanup",
+   "subtask": "VCST-7432"
   }
  ]
 }
