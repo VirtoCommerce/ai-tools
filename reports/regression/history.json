@@ -8380,5 +8380,21 @@
     "pass_rate": 0,
     "duration_minutes": 5.5,
     "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-23-1939-W0",
+    "date": "2026-12-23",
+    "suiteId": "042",
+    "suiteName": "Smoke Tests",
+    "environment": "vcst",
+    "browser": "playwright-chrome",
+    "total": 34,
+    "passed": 27,
+    "failed": 2,
+    "blocked": 0,
+    "skipped": 5,
+    "pass_rate": 93.1,
+    "duration_minutes": 76.11,
+    "mode": "interactive"
   }
 ]

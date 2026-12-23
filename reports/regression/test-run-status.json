@@ -1,55 +1,23 @@
 {
-  "runId": "REG-2026-12-10-W6-0836",
+  "runId": "REG-2026-12-23-1939-W0",
   "status": "completed",
-  "startedAt": "2026-12-10T05:40:08.341Z",
-  "selection": "045,046,048c,070,071 (Sprint 26-24 W6, playwright-edge only)",
   "env": "vcst",
+  "release": "sprint-26-25",
+  "wave": "W0",
+  "selection": "042 (Sprint 26-25 W0, persona set S1, Platform 3.1120.0 / theme alpha.2764)",
+  "startedAt": "2026-12-23T19:41:03.000Z",
   "suites": {
-    "070": {
+    "042": {
       "status": "done",
       "lane": "browser",
-      "cases": 57,
-      "browser": "playwright-edge",
-      "pass": 29,
-      "fail": 1,
-      "blocked": 9
-    },
-    "046": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 41,
-      "browser": "playwright-edge",
-      "pass": 8,
-      "fail": 1,
-      "blocked": 6
-    },
-    "045": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 32,
-      "browser": "playwright-edge",
-      "pass": 2,
+      "cases": 34,
+      "browser": "playwright-chrome",
+      "dispatchedAt": "2026-12-23T19:41:03.000Z",
+      "pass": 0,
       "fail": 0,
-      "blocked": 8
-    },
-    "071": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 18,
-      "browser": "playwright-edge",
-      "pass": 11,
-      "fail": 0,
-      "blocked": 5
-    },
-    "048c": {
-      "status": "done",
-      "lane": "deterministic",
-      "cases": 49,
-      "browser": null,
-      "pass": 36,
-      "fail": 8,
-      "blocked": 3
+      "blocked": 0,
+      "finishedAt": "2026-12-23T20:59:31.230Z"
     }
   },
-  "finishedAt": "2026-12-10T07:00:51.060Z"
+  "finishedAt": "2026-12-23T20:59:37.227Z"
 }
