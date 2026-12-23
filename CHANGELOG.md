@@ -8,6 +8,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## A test mailbox password is not a stand account — `vc-fix` `0.21.3`, `vc-init` `0.15.1`, `vc-test` `0.22.2` — 2026-12-23
+
+### Fixed
+
+- **`MAILBOX_USER` / `MAILBOX_PASSWORD` stay where they are put.** The env loader (`scripts/lib/test-accounts.mjs`,
+  copied into each plugin) took `MAILBOX_PASSWORD` in `.env.local` for a test-account credential left behind: every
+  load warned, and `creds:migrate` would have moved the inbox password into the store of stand accounts. A test
+  mailbox's login now counts with the tracker and code-host logins as a credential that is not a stand account.
+
+### Added (repo toolset, not in a plugin)
+
+- **`MAILBOX_KIND=imap`** — any IMAP inbox over TLS as the test mailbox `npm run email` reads (one reused session,
+  read-only), and **`npm run mail:read`** to list the inbox itself. vcptcore reads its mail from the Ethereal
+  inbox its SMTP now sends to.
+
 ## The guard closes the copy that runs, not checkouts, and reads shell commands — `vc-secrets` `0.5.0` — 2026-12-19
 
 ### Changed
