@@ -351,7 +351,7 @@ export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = []
   // comes from (harness-rules.md §Values from answers), or decided with the reason it stays.
   for (const h of hardcoded || []) {
     const at = (h.callers || [])[0] || {};
-    entries.push({ bin: "follow", detector: "H1", kind: "hardcoded-value", fixability: "wiring", group: at.group || h.groups[0] || null, step: at.step || null, op: h.op, message: hardcodedMessage(h), evidence: h.evidence, walksSeen: h.groups, stopsJourney: false });
+    entries.push({ bin: "follow", detector: "H1", kind: "hardcoded-value", fixability: "wiring", group: at.group || h.groups[0] || null, step: at.step || null, op: h.op, message: hardcodedMessage(h), evidence: h.evidence, walksSeen: h.walks || h.groups, stopsJourney: false });
   }
   // 4. highlights (§4.1a: not findings): heavier followed operations, slow calls.
   const highlights = [];

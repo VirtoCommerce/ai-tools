@@ -67,6 +67,14 @@ export function answerLeaves(data, prefix = "", out = [], depth = 0) {
   return out;
 }
 
+/** The leaves of an answer, read once per answer (every constant path of every later call asks again). */
+const LEAVES = new WeakMap();
+const leavesOf = (data) => {
+  if (!data || typeof data !== "object") return [];
+  if (!LEAVES.has(data)) LEAVES.set(data, answerLeaves(data));
+  return LEAVES.get(data);
+};
+
 /**
  * H1 — the constants the script writes against the values the page sends.
  *
@@ -81,7 +89,7 @@ export function answerLeaves(data, prefix = "", out = [], depth = 0) {
  * A path the page never sends is not judged here (the comparison of shapes, diff.mjs, owns it).
  *
  * @param {{ constants: Record<string, {operationName, constants: Record<string, any>}>, walks: Array<{group, walk, calls}>, variantOf: (call) => string|null }} input
- * @returns {Array<{ op, operationName, path, constant, sent: number, differ: number, kind: "source"|"changed"|"varies", source: string|null, alternatives: string[], groups: string[], evidence: string[] }>}
+ * @returns {Array<{ op, operationName, path, constant, sent: number, differ: number, kind: "source"|"changed"|"varies", source: string|null, alternatives: string[], groups: string[], walks: string[], evidence: string[] }>}
  */
 export function detectHardcoded({ constants, walks, variantOf }) {
   const out = [];
@@ -93,7 +101,7 @@ export function detectHardcoded({ constants, walks, variantOf }) {
       const op = (variantOf && variantOf(c)) || c.operationName;
       if (!op || !constants[op]) return;
       if (!byOp.has(op)) byOp.set(op, []);
-      byOp.get(op).push({ call: c, before: calls.slice(0, i), group: w.group });
+      byOp.get(op).push({ call: c, before: calls.slice(0, i), group: w.group, walk: w.walk });
     });
   }
   for (const [op, def] of Object.entries(constants)) {
@@ -104,31 +112,39 @@ export function detectHardcoded({ constants, walks, variantOf }) {
       if (!sent.length) continue;
       const differ = sent.filter((s) => s.call.values[path].some((v) => !same(v, constant)));
       if (!differ.length) continue;
-      // Candidate sources: fields of earlier answers (in the same walk) equal to every value the differing call sent.
+      // Candidate sources: fields of earlier answers (in the same walk). On a differing call a field must hold EVERY
+      // value that differs from the constant (one leaf per array item, under the same path), none of them trivial; on
+      // a call that sent the constant it must hold the constant (agreement, for the ranking only).
       const score = new Map();
       const leafKey = String(path).replace(/\[\]/g, "").split(".").pop();
       const consider = (s, wantDiffer) => {
-        const values = s.call.values[path];
+        const all = s.call.values[path];
+        const values = wantDiffer ? all.filter((v) => !same(v, constant)) : all;
+        if (wantDiffer && values.some(TRIVIAL)) return;
         const found = new Map();
         s.before.forEach((b, bi) => {
-          for (const l of answerLeaves(b.data)) {
+          for (const l of leavesOf(b.data)) {
             if (!values.some((v) => same(v, l.value))) continue;
             const k = `${b.operationName}.${l.path}`;
             const near = s.before.length - bi;
-            if (!found.has(k) || found.get(k).near > near) found.set(k, { near, key: l.key, trivial: values.every(TRIVIAL) });
+            const f = found.get(k) || { near, key: l.key, hit: new Set() };
+            if (near < f.near) f.near = near;
+            for (const v of values) if (same(v, l.value)) f.hit.add(String(v));
+            found.set(k, f);
           }
         });
         for (const [k, f] of found) {
-          const e = score.get(k) || { agree: 0, differ: 0, near: 0, sameKey: f.key === leafKey, trivialOnly: true };
+          if (!values.every((v) => f.hit.has(String(v)))) continue;
+          const e = score.get(k) || { agree: 0, differ: 0, near: 0, sameKey: f.key === leafKey };
           e.agree++;
-          if (wantDiffer) { e.differ++; if (!f.trivial) e.trivialOnly = false; }
+          if (wantDiffer) e.differ++;
           e.near += f.near;
           score.set(k, e);
         }
       };
       for (const s of sent) consider(s, differ.includes(s));
       const ranked = [...score.entries()]
-        .filter(([, e]) => e.differ === differ.length && !e.trivialOnly)
+        .filter(([, e]) => e.differ === differ.length)
         .sort(([, a], [, b]) => b.agree - a.agree || Number(b.sameKey) - Number(a.sameKey) || a.near - b.near)
         .map(([k]) => k);
       const otherValues = new Set(differ.flatMap((s) => s.call.values[path].filter((v) => !same(v, constant)).map(String)));
@@ -137,6 +153,7 @@ export function detectHardcoded({ constants, walks, variantOf }) {
         op, operationName: def.operationName, path, constant: typeof constant, sent: sent.length, differ: differ.length, kind,
         source: ranked[0] || null, alternatives: ranked.slice(1, 4),
         groups: [...new Set(differ.map((s) => s.group))].sort(),
+        walks: [...new Set(differ.map((s) => `${s.group}.walk${s.walk}`))].sort(),
         evidence: differ.map((s) => s.call.id).slice(0, 20),
       });
     }
