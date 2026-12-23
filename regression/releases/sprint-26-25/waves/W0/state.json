@@ -1,7 +1,8 @@
 {
   "wave": "W0",
-  "owner": null,
-  "status": "NOT_STARTED",
+  "owner": "Elena Kutasina",
+  "status": "CLAIMED",
   "runIds": [],
-  "updatedAt": "2026-12-23"
+  "updatedAt": "2026-12-23",
+  "personas": "S1 (persona:use -- S1 --release sprint-26-25 --wave W0); W0 runs alone"
 }
