@@ -97,16 +97,24 @@ export function literalShape(text) {
   return "null";
 }
 
-/** A piece of code without the comments before it and after it (line and block comments; a comment is never a value). */
-const stripLeadingComments = (text) => {
-  let t = String(text || "").trim();
-  for (let prev = null; prev !== t;) {
-    prev = t;
-    t = t.replace(/^\/\/[^\n]*(\n|$)/, "").replace(/^\/\*[\s\S]*?\*\//, "").trim();
-    t = t.replace(/\s*\/\/[^\n'"`]*$/, "").replace(/\s*\/\*[^'"`]*?\*\/$/, "").trim();
+/** Code without its comments (line and block), strings kept as written: a comment is never a key or a value. Pure. */
+export function withoutComments(src) {
+  const t = String(src || "");
+  let out = "";
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === "/" && t[i + 1] === "/") { const e = t.indexOf("\n", i); if (e === -1) break; i = e - 1; continue; }
+    if (c === "/" && t[i + 1] === "*") { const e = t.indexOf("*/", i + 2); if (e === -1) break; out += " "; i = e + 1; continue; }
+    if (c === '"' || c === "'" || c === "`") {
+      const start = i;
+      for (i++; i < t.length && t[i] !== c; i++) if (t[i] === "\\") i++;
+      out += t.slice(start, i + 1);
+      continue;
+    }
+    out += c;
   }
-  return t;
-};
+  return out;
+}
 
 /** A constant written in the code: a number, a quoted string (no `${…}`), true / false; else undefined. Pure. */
 export function constantOf(text) {
@@ -124,13 +132,12 @@ export function constantOf(text) {
  * H1 (coverage.mjs) holds against what the storefront sends. Pure.
  */
 export function literalConstants(text, prefix = "", out = {}) {
-  const t = stripLeadingComments(text);
+  // The comments go first: topLevelParts reads an apostrophe in a comment as a string and would swallow the keys after it.
+  const t = (prefix ? String(text || "") : withoutComments(text)).trim();
   if (t.startsWith("{")) {
     const body = balancedFrom(t, 0);
     if (!body) return out;
-    for (const raw of topLevelParts(body.slice(1, -1))) {
-      // A comment above a key stays in its part (topLevelParts keeps comments): it is not the key.
-      const part = stripLeadingComments(raw);
+    for (const part of topLevelParts(body.slice(1, -1))) {
       if (part.startsWith("...")) continue;
       const m = /^(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))\s*:/.exec(part);
       if (!m) continue;
