@@ -54,11 +54,182 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   (`cloud/deploy-write.mjs`). The server tries `gh` first and otherwise runs the task per write, sending the
   operation on its stdin; the task alone holds the token and performs only the two writes (a new environment
   branch, a pull request into an environment branch) on the three environment files.
-- **`vc-start` now depends on `vc-secrets` `>=0.4.0`.** Catalog `0.18.0`: the listing's description changed.
+- **`vc-start` now depends on `vc-secrets` `>=0.4.0`.** Catalog `0.20.0`: the listing's description changed.
 
 ### Verified
 
 - See the pull request.
+
+## /loadtest-init: two terminal rounds and a browser check — `vc-loadtest` `0.4.4` — 2026-12-16
+
+### Changed
+
+- **A first setup takes two terminal rounds instead of five.** Round one: `trust` and `set` of the repository token
+  together, in a folder with no vc-secrets declarations yet (nothing can be stored there; any other untrusted folder
+  gets `trust` alone, since it may already hold the token). Round two,
+  after the clone: `trust` of the pins it read together with `set` of the stand's two passwords, declared by the same
+  write. Every round's commands go out in one message, each in its own block.
+
+### Added
+
+- **Browser lane in the live checks** (`browser`): init starts the script update's lane through vc-secrets, as Claude
+  Code would, and checks that it received the pool password and that its browser opens the storefront
+  (`scripts/lib/lane-check.mjs`). No sign-in is made in the browser: the pool password is proven by the API sign-in,
+  and every extra attempt counts toward a shared account's lockout.
+
+## /loadtest-init proves the setup with real sign-ins — `vc-loadtest` `0.4.3` — 2026-12-16
+
+### Added
+
+- **Live checks at the end of `/loadtest-init`**, shown as a table: this folder writes `test-results/`; the repository
+  holds every secret the run workflow reads (names only); the stand's admin signs in; the first pool account signs in
+  with the store; the storefront answers. The sign-ins run in the new bridge tool **`loadtest-stand whoami`**
+  (`scripts/tools/stand.mjs`): the passwords arrive from vc-secrets and stay there, only the pinned stand host is
+  called, and each sign-in is tried once. Each check is printed as soon as it is known, and a refusal (`invalid_grant`)
+  is written to `.vc-loadtest/sign-in-refused.json` by the tool at once, per host and user name; a sign-in whose
+  answer never came counts the same. The tool reads that record before every sign-in, whoever calls it, so neither a
+  timeout nor a re-run nor a direct call sends the same wrong password again until the operator stores the right one
+  and runs init with `--retry-sign-in <admin|pool>`, which lifts that account only (five failures lock a shared
+  account). User names and hosts match case-blind; an unreadable record counts as a refusal for every account; a
+  connect timeout or refused connection (nothing sent) is not recorded. The platform's `code` decides: only
+  `login_failed` (or no code) is recorded — a wrong password, or on a Production stand also a locked account, which
+  the operator is told to check first; `two_factor_required` (the password accepted, MFA on), a lock the stand names,
+  a store that does not admit the user and the like are shown with the stand's reason, when it gives one, and not
+  recorded.
+  No refresh token is asked for.
+- The repository-secrets check also reads the organization's secrets, compares names case-blind, skips commented-out
+  lines and reads `secrets['X']`; a name found in neither list is "not checked", since it may be an environment secret.
+- **The form offers what the folder already holds**: `init.mjs --suggest` reads the repository URL, stand URL and
+  admin login from `project-profile.json`; each becomes an option next to «Other».
+
+### Fixed
+
+- **A clone an earlier run left part way** was taken as finished, and init answered `no-harness`. The next run now
+  finishes it: with the branch checked out, the tracked files missing from the folder are written back from HEAD
+  (literal paths, the index rebuilt first if it is gone, nothing else touched); with HEAD not yet moved, the untracked
+  files that are the branch's own (byte for byte, or the leading part of one, as a cut-short write leaves it) are
+  removed and the checkout runs again (compared after git's end-of-line filters); a leftover `.git/index.lock` is
+  named. Only the folder's own repository counts: a folder inside another work tree is never taken for a clone. A full re-fetch happens only
+  when git reports a file the filtered fetch left out.
+- **A declaration such a run wrote was never trusted**, and init did not ask for `trust`, because it asks only when it
+  changes the file. The stand task now runs first; vc-secrets refusing it as untrusted or changed makes it a `trust` step, before any
+  sign-in.
+- vc-secrets' note on which install it uses no longer hides the real error in init's messages.
+- A loopback stand is `http://localhost:<port>` only: the pin carries no scheme, and the stand tool calls loopback over
+  http, so an `https://localhost` answer is refused up front instead of failing as a wrong password.
+
+## /loadtest-init clones the harness without its big history files — `vc-loadtest` `0.4.2` — 2026-12-16
+
+### Fixed
+
+- **`/loadtest-init` clone**: the fetch leaves out history files over 1 MB (`--filter=blob:limit=1m`). On
+  `VirtoCommerce/vc-loadtests` that is 24 MB instead of 1.4 GB of old JMeter results and archives; every commit is still
+  fetched, so the script update's merge-base check works. If the default branch itself holds a bigger file, the
+  checkout cannot fetch it without the token, so init fetches everything (`--refetch`) and checks out again. Later
+  fetches keep the filter.
+
+## /loadtest-init shows terminal commands with a Run button — `vc-loadtest` `0.4.1` — 2026-12-16
+
+### Fixed
+
+- **`/loadtest-init` terminal steps** (`trust`, `set <name>`): each command is now a one-line `bash` block in the
+  message, and the session waits for "done" in the chat. Before, the command also went into a question form; while the
+  form is open the app shows only the form, so the operator saw the command as inline text without the Run button
+  (found in the stage-1 acceptance run).
+
+## Stage 1: the script update and the CI run — `vc-loadtest` `0.4.0` — 2026-12-15
+
+### Added
+
+- **`/loadtest-script <NN-NN>`** — brings the k6 script in step with the live storefront on the sprint branch
+  `loadtest/sprint-<NN-NN>`: two browser walks per VU group with a HAR, triage against the script's **files**
+  (`model.json` steps × requestMap, `graphql/`, `getVars()` in `requests/` — no request dump), the mechanical fixes
+  applied and the rest wired by the agent, a diff check before every push (only `graphql/`, `requests/`, `scenarios/`,
+  `reports/<NN-NN>/`; no `check()` / `assertions()` removed or changed), a short CI smoke (≤ 3 attempts, judged on
+  k6's exit, exceptions and `LOADTEST_ERROR` classes), and one self-contained **before/after HTML page** from the one
+  journal `reports/<NN-NN>/decisions.json`. Nobody is asked; product defects are findings, never script changes.
+- **`/loadtest-run [sprint|smoke]`** — dispatch through the pinned `loadtest-dispatch` tool (pins `repo`, `workflow`,
+  `base`; the tool checks that `--sha` is the head of `--ref` and that a sprint branch stays in the allowed paths),
+  wait (resumable), register: the artifact (`run.json`, `summary.json`, `report.html`) and the job log in
+  `test-results/<runId>/`. An official run starts only from the sprint branch at the sha its smoke passed.
+- **`/loadtest <NN-NN>`** — the script update, then the run, resumable. The report comes with stage 2.
+- `/loadtest-init` also sets up the **browser lane** of the script update: the lane config with `recordHar`, the
+  `.mcp.json` entry `vc-secrets run playwright-chrome.loadtest` (vc-init `0.14.0`, now the minimum, declares it bound to
+  `loadtest-account-password`), and runs vc-init's install-deps (`graphql`).
+- Offline reference cases: `scripts/reference-check.mjs` on `fixtures/reference/`.
+- Catalog `0.18.0`: the vc-loadtest description.
+
+## vc-loadtest's browser lane, bound to the pool's own password — `vc-init` `0.14.0` — 2026-12-15
+
+### Added
+
+- **`write-secrets-decl --loadtest …` also declares the vc-secrets server `playwright-chrome.loadtest`**: the
+  template's chrome lane, run in-process with `--vc-env loadtest` and one password, the existing
+  `loadtest-account-password` as `LOADTEST_ACCOUNT_PASSWORD`. vc-loadtest's script update walks the storefront on it
+  (the agent types the NAME, the lane types the value). No new secret and no per-env copy of the pool password
+  (vc-loadtest D-032, D-060). Built with the project's own `config/mcp-playwright-chrome.config.json` when it has one
+  (vc-loadtest writes it with `recordHar`); kept on a re-run without `--loadtest`, dropped with `--loadtest none` or
+  with the stand task. A project that keeps passwords for an env named `loadtest` keeps that env's lane under the same
+  name; vc-loadtest's is then not declared, and the writer says so. The bridge itself is unchanged: a `--vc-env` lane
+  already holds any `*PASSWORD` it is given.
+
+## `/loadtest-init` sets up everything the later commands need — `vc-loadtest` `0.3.0` — 2026-12-15
+
+### Changed
+
+- **One `/loadtest-init`, re-run after every operator step, now covers what the later vc-loadtest commands need**:
+  `vc-secrets trust` and the repository token → the harness is **cloned** into the folder (its default branch,
+  through the vc-init bridge; vc-init's ignore lines go to `.git/info/exclude`) → the workflow that runs the load, the
+  default branch (a run starts from it or from a sprint branch), the stand name (`model.json` `environment.name`) and
+  the stand host are read from the clone (the workflow is asked only when the clone does not tell) → vc-init declares vc-loadtest's tasks with them as pins (`--loadtest`,
+  vc-init `0.13.0`, now the minimum) → `trust` again → the stand's `loadtest-admin-password` and
+  `loadtest-account-password` → a readiness check (model.json thresholds; the token's push right, the run workflow
+  active) — reported, never written. No ES export workflow and no ruleset (vc-loadtest D-046). An empty repository or one
+  without a harness stops after the clone (generating a harness is not built yet); Azure Repos too (Azure Pipelines
+  is not built yet).
+- **Every secret goes one way**: stored ⇒ one question, use it or overwrite it; missing ⇒ the `set` command. The
+  command now writes each terminal step as a code block **and** inside the question that waits for it (followup
+  F-36: the operator was asked to run `trust` without being shown it).
+- New statuses: `needs-trust`, `needs-secrets`, `needs-workflow`, `no-harness`, `ready`, `incomplete`; `secrets`
+  and `setCommands` replace `token` and `replaceSteps`.
+- **A clone stopped half-way is finished by the next run** (a failed fetch no longer leaves the folder reported as
+  "no harness"); `--run-workflow` naming a file the clone does not have is refused with the files it does have.
+- Catalog `0.17.0`: the vc-loadtest description.
+
+## vc-init declares vc-loadtest's tasks and the stand's passwords — `vc-init` `0.13.0` — 2026-12-15
+
+### Added
+
+- **`write-secrets-decl --loadtest '{"repo":…,"workflow":…,"base":…,"host":…}'`** declares
+  vc-loadtest's three tasks — `vc-init-loadtest-dispatch` (the stored `github-pat` again), `vc-init-loadtest` (the
+  stand's `loadtest-admin-password` and `loadtest-account-password`, new `local` secrets) and
+  `vc-init-loadtest-publish` (the stored `jira-token` again, only while Jira is a PAT axis) — with their **pins**:
+  the harness repository, the workflow that runs the load, the harness's default branch (`base`, read from the
+  clone), the stand host. `--loadtest none` removes them, absent
+  keeps them; `--loadtest-golden on|off` binds the golden ZIP's password to the stand task once the ZIP exists.
+  A run starts only from that default branch or a sprint branch `loadtest/sprint-<NN-NN>` (checked on the inner
+  side against the pin), so a client whose default branch is not `main` works too.
+- **The `$VC_RUN` bridge runs vc-loadtest's tools** `loadtest-dispatch` (`run` only: no ES export, no request
+  dumps — vc-loadtest D-046), `loadtest-stand`, `loadtest-publish` —
+  only through their tasks (no session route), each verb and flag shape-checked, no repository, workflow, host or
+  URL on the command line, files only under `test-results/` or `.vc-loadtest/`; the pins reach the script as
+  `VC_LOADTEST_PINS`; a run-folder argument is resolved from the project root through symlinks before the tool
+  starts (which then runs in that root) and must stay under its `test-results/` or `.vc-loadtest/` — a link to a
+  missing target and a file with a second hard link are refused, and a directory value (`--state-dir`) is walked for
+  the same. Ported from the vc-loadtest MVP branch; `/loadtest-init` uses it
+  from vc-loadtest 0.3.0.
+
+### Fixed
+
+- **A `.gitignore` entry that `/loadtest-init` moved into `.git/info/exclude` counts as present** (`lib/gitignore.mjs`):
+  only the lines below the `# vc-loadtest (local, untracked)` marker (`LOADTEST_EXCLUDE_MARKER`) count, so a harness
+  clone is no longer dirtied on every re-run (an entry still missing there is appended below the marker too, and
+  the log line names `.git/info/exclude`, not `.gitignore`), while
+  an operator's own exclude line never stands in for the shared `.gitignore` (found for a worktree or a submodule
+  too, whose `.git` is a file).
+- **A vc-loadtest task in an older shape is dropped on the next declaration write**, with a line saying to run
+  `/loadtest-init` again; a branch name the bridge accepts is never `HEAD`, a `refs/` path or a `.`/`.lock`
+  component nor ends in `.`; on a host-governed project vc-loadtest's tools are refused by name.
 
 ## `/loadtest-init` offers to keep a token the project already holds — `vc-loadtest` `0.2.0` — 2026-12-15
 
@@ -98,7 +269,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
   `skills/remote/cloud-routines.md` lists what a routine can and can't do. The cloud environment loads
   it through `CLAUDE_CODE_PLUGIN_DIRS` (README §Install). start-local 2.0 is unreleased, so the skill installs
   `VirtoCommerce/start-local` PR #9 (`refs/pull/9/head`) until its release tag exists.
-- **Catalog `0.17.0`:** the listing gained `vc-start`.
+- **Catalog `0.19.0`:** the listing gained `vc-start`.
 
 ### Verified
 

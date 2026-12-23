@@ -12,6 +12,9 @@
  *   node "$VC_RUN" deliver --confirm < struct.json              # vc-fix vc-self-check/deliver.mjs
  *   node "$VC_RUN" onboard verify-access                         # vc-init's own onboarding scripts
  *   node "$VC_RUN" playwright chrome                             # a Playwright MCP lane (.mcp.json, option B)
+ *   node "$VC_RUN" loadtest-dispatch run --profile smoke …       # vc-loadtest scripts/tools/*.mjs, with the
+ *   node "$VC_RUN" loadtest-stand check --profile sprint-closed  #   pins of their trusted task (VCST-6073) and
+ *   node "$VC_RUN" loadtest-publish comment --key ABC-1 …        #   no session fallback
  *
  * Two sides, one file:
  *
@@ -40,11 +43,11 @@
  * (project-profile.json governance — the host plugin's MCP servers do this job; nothing runs here).
  */
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { GROUPS, checkArgv, checkPlaywright, groupOf, toolInGroup } from "./allowlist.mjs";
+import { GROUPS, LOADTEST_GROUPS, RUN_DIRS, checkArgv, checkPinnedRef, checkPlaywright, groupOf, parsePins, runPathValues, toolInGroup } from "./allowlist.mjs";
 import { createRedactor } from "./redact.mjs";
 import { resolvePluginFile, resolvePluginRoot, selfRoot } from "./resolve-plugin.mjs";
 import { vcSecretsShim } from "./vc-secrets-path.mjs";
@@ -106,6 +109,8 @@ export function findProfile(start = process.cwd(), { useEnv = true, walk = true 
  */
 export function hostRefusal(tool, governance) {
   if (!governance || (governance.secrets !== "host" && !governance.host)) return null;
+  // vc-loadtest needs its own bridge tools (pinned dispatch, the stand's passwords): no host server stands in for them.
+  if (LOADTEST_GROUPS.includes(groupOf(tool))) return `host-governed project: vc-loadtest does not run here — its ${tool} tool needs vc-init's own bridge task, and the host plugin's servers replace that bridge`;
   const role = HOST_ROLE[tool] || "tracker";
   const server = governance.servers?.[role] || "(none mapped)";
   return `host-governed project: use the ${server} MCP server from ${governance.host || "the host plugin"} (see project-profile.json governance.servers) — ${tool} does not run through $VC_RUN here`;
@@ -124,6 +129,25 @@ export const GROUP_SECRETS = Object.freeze({
   onboard: ["GITHUB_FIX_BUGS_TOKEN", "GITHUB_TOKEN", "ADO_PAT", "JIRA_API_TOKEN"],
   // Test-user passwords only, never a token (B10): buildInnerEnv takes them by name.
   runner: [],
+  // vc-loadtest (VCST-6073): dispatch and publish re-bind the stored github-pat / jira-token; the stand task
+  // holds the stand's admin password, the load accounts' password and the golden Inventory ZIP's password
+  // (optional: only a restore of an encrypted golden needs it), and nothing else.
+  "loadtest-dispatch": ["GITHUB_FIX_BUGS_TOKEN", "GITHUB_TOKEN"],
+  loadtest: ["LOADTEST_ADMIN_PASSWORD", "LOADTEST_ACCOUNT_PASSWORD", "LOADTEST_GOLDEN_PASSWORD"],
+  "loadtest-publish": ["JIRA_API_TOKEN"],
+});
+
+/** The stand task's secrets it cannot start without; the golden password is needed only by a restore. */
+export const LOADTEST_REQUIRED = Object.freeze(["LOADTEST_ADMIN_PASSWORD", "LOADTEST_ACCOUNT_PASSWORD"]);
+
+/** The env var through which the inner side hands a loadtest script the pins of its trusted task. */
+export const PINS_ENV = "VC_LOADTEST_PINS";
+
+/** The vc-loadtest script each loadtest tool runs (resolved from the vc-loadtest install). */
+export const LOADTEST_SCRIPTS = Object.freeze({
+  "loadtest-dispatch": "scripts/tools/dispatch.mjs",
+  "loadtest-stand": "scripts/tools/stand.mjs",
+  "loadtest-publish": "scripts/tools/publish.mjs",
 });
 
 /** The vc-secrets task name for a group. */
@@ -201,6 +225,92 @@ export function buildInnerEnv(source, group, { nodePath = process.execPath, help
   if (ghConfigDir) env.GH_CONFIG_DIR = ghConfigDir;
   if (gitGlobalConfig) env.GIT_CONFIG_GLOBAL = gitGlobalConfig;
   return { env, secrets };
+}
+
+/**
+ * Whether a run-folder argument of a loadtest command leaves the project's run folders: null when every one stays
+ * inside, else the refusal. isRunPath judged the strings; this judges where they lead. Each value is resolved against
+ * the project root — the tool runs there too (inner side), so the file checked is the file the tool opens. The deepest
+ * existing ancestor goes through realpath (a file `--out` is about to create need not exist), and the result must lie
+ * under `<root>/test-results` or `<root>/.vc-loadtest`, the run folders themselves taken as they are, never followed.
+ * Refused as well: a symlink whose target is missing (writing through it would create the target outside), an
+ * existing file with more than one hard link (its other name may be `.env.local`), and — for a value that is an
+ * existing directory (`--state-dir`), whose files the tool opens itself — any symlink or such file inside it.
+ *
+ * Not closed: a link swapped in between this check and the tool's open by a process running alongside (a loop of
+ * `ln -sfn`). The check stops a link planted by one command before the call; a concurrent swap is the race README
+ * §Scope leaves to the operating system's own boundary.
+ */
+export const RUN_DIR_SCAN_LIMIT = 5000;
+
+export function runPathEscape(values, root, { realpath = realpathSync.native, lstat = lstatSync, readdir = readdirSync, scanLimit = RUN_DIR_SCAN_LIMIT } = {}) {
+  const missing = (e) => e?.code === "ENOENT" || e?.code === "ENOTDIR";
+  const real = (p) => {
+    try {
+      return realpath(p);
+    } catch (e) {
+      if (missing(e)) return null;
+      throw e;
+    }
+  };
+  const linkHere = (p) => {
+    try {
+      return lstat(p).isSymbolicLink();
+    } catch (e) {
+      if (missing(e)) return false;
+      throw e;
+    }
+  };
+  const rootReal = realpath(root);
+  const allowed = RUN_DIRS.map((d) => join(rootReal, d.replace(/[\\/]+$/, "")));
+  for (const value of values) {
+    let probe = resolve(rootReal, value);
+    const tail = [];
+    let found = real(probe);
+    while (found === null) {
+      if (linkHere(probe)) return `${value}: ${probe} is a link to a missing target — writing through it would create the target elsewhere`;
+      tail.unshift(basename(probe));
+      const up = dirname(probe);
+      if (up === probe) return `${value}: no part of the path exists`;
+      probe = up;
+      found = real(probe);
+    }
+    const full = join(found, ...tail);
+    if (!allowed.some((d) => full.startsWith(d + sep))) return `${value} leads to ${full}, outside the project's ${RUN_DIRS.join(" and ")} — a link out of a run folder is refused`;
+    if (tail.length === 0) {
+      const st = lstat(full);
+      if (st.isFile() && st.nlink > 1) return `${value} has ${st.nlink} hard links — another name of the same file may be outside the run folders`;
+      if (st.isDirectory()) {
+        // The tool opens the files inside by itself: none may be a link, nor a file with another name.
+        const stack = [full];
+        let seen = 0;
+        while (stack.length) {
+          const dir = stack.pop();
+          for (const name of readdir(dir)) {
+            if (++seen > scanLimit) return `${value} holds more than ${scanLimit} entries — too many to check; use a fresh run folder`;
+            const p = join(dir, name);
+            const e = lstat(p);
+            if (e.isSymbolicLink()) return `${value} contains a link, ${p} — a run folder a tool reads or writes holds no links`;
+            if (e.isFile() && e.nlink > 1) return `${value} contains ${p} with ${e.nlink} hard links — another name of the same file may be outside the run folders`;
+            if (e.isDirectory()) stack.push(p);
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * The inner child's environment for a group whose trusted task gave `pins` (parsePins; null for a non-loadtest
+ * group): buildInnerEnv, then the pins as VC_LOADTEST_PINS — set by the bridge AFTER buildInnerEnv dropped every
+ * caller key outside ENV_KEEP, so a pin the caller exported never reaches the script.
+ */
+export function innerEnv(source, group, pins, opts = {}) {
+  const built = buildInnerEnv(source, group, opts);
+  delete built.env[PINS_ENV];
+  if (pins) built.env[PINS_ENV] = JSON.stringify(pins);
+  return built;
 }
 
 /**
@@ -322,6 +432,12 @@ export function commandFor(tool, args, { trustedOnly = false } = {}) {
     case "ado": return vcFix("skills/qa-fix-routing/ado.mjs");
     case "jira": return vcFix("skills/qa-fix-routing/jira.mjs");
     case "deliver": return vcFix("skills/vc-self-check/deliver.mjs");
+    case "loadtest-dispatch":
+    case "loadtest-stand":
+    case "loadtest-publish": {
+      const file = resolvePluginFile("vc-loadtest", LOADTEST_SCRIPTS[tool], { trustedOnly });
+      return file ? { command: node, args: [file, ...args] } : { error: `no vc-loadtest install has ${LOADTEST_SCRIPTS[tool]} — install vc-loadtest (/plugin install vc-loadtest@ai-tools) or update it to a version that ships ${tool}` };
+    }
     case "onboard": {
       const [script, ...rest] = args;
       const file = join(selfRoot(), "skills", "project-init", `${script}.mjs`);
@@ -400,6 +516,9 @@ const USAGE = `usage: node "$VC_RUN" <tool> [args…]
   deliver …              vc-fix vc-self-check/deliver.mjs
   onboard <script> …     vc-init /project-init scripts (verify-access, discover-repos, discover-tracker, derive-context)
   playwright <lane>      a Playwright MCP lane with the current env's passwords from vc-secrets (.mcp.json runs this)
+  loadtest-dispatch run …               vc-loadtest: workflow_dispatch to the pinned repository and workflow
+  loadtest-stand <check|cleanup|…> …    vc-loadtest: the pinned stand's platform API
+  loadtest-publish <find-issue|comment|attach> …   vc-loadtest: the Jira comment and attachment
   runner playwright <spec…> | runner node <script> [args…] | runner plugin <name> [args…]
                          vc-test's checks with the env's test-user passwords, never a token (profile test block)
   --where                print what the bridge resolves (plugins, vc-secrets, the project's declared tasks)`;
@@ -445,6 +564,11 @@ async function outer(argv) {
   const route = group === "onboard"
     ? onboardRoute(decls, currentEnv(decls ? decls.root : process.cwd(), passwordEnvs(decls)))
     : { task: taskDeclared(decls, group) ? taskName(group) : null, env: null };
+  // A loadtest tool has no session route: its pins exist only in its trusted task declaration.
+  if (!route.task && LOADTEST_GROUPS.includes(group)) {
+    say(`${tool} runs only through its vc-secrets task ${taskName(group)}, which this project does not declare — run /loadtest-init (it writes the task with its pins through vc-init), then "vc-secrets trust"`);
+    return EX_UNAVAILABLE;
+  }
   if (route.task) {
     const { path: shim, present, source } = vcSecretsShim();
     if (!present) {
@@ -578,12 +702,22 @@ async function runnerOuter(args) {
   return runChild(runner.cmd.command, runner.cmd.args, { env, secrets: [...Object.values(secrets), ...runnerFilePasswords(runner.projectRoot)], cwd: runner.projectRoot });
 }
 
-/** INNER side — runs inside `vc-secrets task vc-init-<group>`, with that group's secrets in its env. */
-async function inner(group) {
+/**
+ * INNER side — runs inside `vc-secrets task vc-init-<group>`, with that group's secrets in its env.
+ * `taskArgs` is the rest of the TRUSTED declaration's argv after `--inner <group>`: the loadtest groups' pins
+ * (allowlist.mjs parsePins), nothing for any other group. The caller cannot reach it.
+ */
+async function inner(group, taskArgs = []) {
   if (!GROUPS.includes(group)) {
     say(`refused — unknown group ${JSON.stringify(group)}`);
     return EX_REFUSED;
   }
+  const pinned = parsePins(group, taskArgs);
+  if (!pinned.ok) {
+    say(`refused — ${pinned.reason}`);
+    return EX_REFUSED;
+  }
+  // A loadtest task must carry its pins (parsePins refuses one without); any other task carries none.
   let argv;
   try {
     argv = JSON.parse(process.env.VC_RUN_ARGV || "null");
@@ -617,13 +751,33 @@ async function inner(group) {
     say(`refused — ${check.reason}`);
     return EX_REFUSED;
   }
+  // A run-folder argument must stay in the project's run folders after symlinks are followed (runPathEscape).
+  if (LOADTEST_GROUPS.includes(group)) {
+    // A run starts only from the harness's default branch (the task's base pin) or a sprint branch.
+    const refCheck = checkPinnedRef(tool, args, pinned.pins);
+    if (!refCheck.ok) {
+      say(`refused — ${refCheck.reason}`);
+      return EX_REFUSED;
+    }
+    const escape = runPathEscape(runPathValues(tool, args), decls.root);
+    if (escape) {
+      say(`refused — ${escape}`);
+      return EX_REFUSED;
+    }
+  }
   // The runner's checks are repeated here against the declared project's own profile (useEnv:false).
   const runner = tool === "runner" ? prepareRunner(args, decls, findProfile(decls.root, { useEnv: false, walk: false }), { trustedOnly: true }) : null;
   if (runner?.code) {
     say(runner.message);
     return runner.code;
   }
-  const { env, secrets } = buildInnerEnv(process.env, group, { projectRoot: decls.root });
+  const { env, secrets } = innerEnv(process.env, group, pinned.pins, { projectRoot: decls.root });
+  // The stand task needs both of its passwords: one missing would surface only mid-cleanup as a failed sign-in.
+  const missing = group === "loadtest" ? LOADTEST_REQUIRED.filter((n) => !secrets[n]) : [];
+  if (missing.length) {
+    say(`vc-secrets started the loadtest task without ${missing.join(", ")} — store it in a terminal with vc-secrets set (${missing.map((n) => n.toLowerCase().replace(/_/g, "-")).join(", ")})`);
+    return EX_UNAVAILABLE;
+  }
   if (group !== "onboard" && Object.keys(secrets).length === 0) {
     const expected = GROUP_SECRETS[group].length ? GROUP_SECRETS[group].join(", ") : "the env's test-user passwords, *_PASSWORD";
     say(`vc-secrets started the ${group} task without its secret (${expected}) — check the declaration with "node \\"$VC_SECRETS\\" doctor"`);
@@ -642,6 +796,8 @@ async function inner(group) {
       secrets: [...Object.values(secrets), ...(runner ? runnerFilePasswords(runner.projectRoot) : [])],
       emails: [process.env.JIRA_EMAIL, process.env.JIRA_USER].filter(Boolean),
       ...(runner ? { cwd: runner.projectRoot } : {}),
+      // A loadtest tool runs in the project root: its run-folder paths were checked against the root (runPathEscape).
+      ...(LOADTEST_GROUPS.includes(group) ? { cwd: decls.root } : {}),
     });
   } finally {
     own.cleanup();
@@ -694,7 +850,7 @@ export async function runBridge(argv, { shimContract } = {}) {
       code = await runPlaywrightMcp(argv.slice(1));
       if (code === undefined) return undefined;
     } else {
-      code = argv[0] === "--inner" ? await inner(argv[1]) : await outer(argv);
+      code = argv[0] === "--inner" ? await inner(argv[1], argv.slice(2)) : await outer(argv);
     }
   } catch (e) {
     say(`internal error: ${e?.message || e}`);

@@ -56,10 +56,10 @@ mirror and the network below.
   **Chromium** (`/opt/pw-browsers/chromium`).
 - **Serena MCP** (`serena-agent` through uv), started by a repository's `.mcp.json`.
 - **Claude Code plugins** through `CLAUDE_CODE_PLUGIN_DIRS` (below):
-  - superpowers and andrej-karpathy-skills;
-  - from claude-plugins-official: pr-review-toolkit, commit-commands, feature-dev, code-modernization, claude-security;
-  - from knowledge-work-plugins: engineering, product-management;
-  - every ai-tools plugin. vc-secrets, vc-perf, vc-test and vc-frontend are switched on in the user settings,
+  - **superpowers** and **andrej-karpathy-skills**;
+  - from claude-plugins-official: **pr-review-toolkit**, **commit-commands**, **feature-dev**, **code-modernization**, **claude-security**;
+  - from knowledge-work-plugins: **engineering**, **product-management**;
+  - **every ai-tools plugin**. vc-secrets, vc-perf, vc-test and vc-frontend are switched on in the user settings,
     and the npm packages of vc-fix, vc-init and vc-test are in the snapshot.
 - **Network:** Limited, *Allow package managers* checked, plus these Allowed domains:
 

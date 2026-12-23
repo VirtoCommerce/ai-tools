@@ -3,8 +3,8 @@
   "_meta": {
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
-    "generated": "2026-12-14",
-    "totalSuites": 193,
+    "generated": "2026-12-16",
+    "totalSuites": 194,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
       "purchase-flow",
@@ -2478,6 +2478,29 @@
       ],
       "requiresModules": [
         "assets"
+      ],
+      "envRiskGate": "staging",
+      "customerApplicability": "reference"
+    },
+    {
+      "id": "062a",
+      "name": "Assets — Azure Blob folders",
+      "file": "regression/suites/Backend/assets/062a-assets-azure-blob-folders.csv",
+      "domain": "content-cms",
+      "layer": "backend",
+      "concern": "admin",
+      "priority": "P1",
+      "testCount": 3,
+      "estimatedMinutes": 6,
+      "agent": "qa-backend-expert",
+      "tags": [
+        "assets",
+        "blob-storage",
+        "azure-blob"
+      ],
+      "requiresModules": [
+        "assets",
+        "azure-blob-assets"
       ],
       "envRiskGate": "staging",
       "customerApplicability": "reference"
