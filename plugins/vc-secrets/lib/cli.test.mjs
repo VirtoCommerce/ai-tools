@@ -406,3 +406,102 @@ test("set: a repository's secret is asked for and written only in a checkout tru
     assert.equal(trusted.seen.specs.length, 1);
     assert.match(trusted.seen.commands[0], /-s "vc-secrets:proj-x:pat" -w "a-value"\n$/);
 });
+
+// --- has: the presence question never carries the value ---------------------------------------------
+test("has: the keychain and Credential Manager queries ask for presence and can print no value", () => {
+    const key = "vc-secrets:proj-x:pat";
+    const keychain = m.buildLocalPresence("keychain", key, { USER: "u" });
+    assert.equal(keychain.cmd, "security");
+    assert.deepEqual(keychain.args, ["find-generic-password", "-a", "u", "-s", key]);
+    assert.ok(!keychain.args.includes("-w") && !keychain.args.includes("-g"), "-w and -g are the flags that print the password");
+    assert.equal(keychain.captureStdout, true, "the attributes it prints must not reach the JSON line");
+
+    const wcm = m.buildLocalPresence("wcm", key, {});
+    assert.equal(wcm.extraEnv.VC_SECRETS_NAME, key);
+    assert.doesNotMatch(m.PS_CRED_EXISTS, /\[Console\]::Out|Write-Output|Write-Host|CredentialBlob/,
+        "the script writes nothing to stdout and never touches the blob");
+    assert.match(m.PS_CRED_EXISTS, /CredFree\(\$ptr\)/);
+    assert.match(m.PS_CRED_EXISTS, /if\(\$e -eq 1168\)\{ exit 3 \}/);
+
+    assert.throws(() => m.buildLocalPresence("gpg", key, {}), /a gpg entry is a file/);
+    assert.throws(() => m.buildLocalPresence("keychain", "not a key", { USER: "u" }));
+});
+
+test("has: only the backend's own 'not found' is absence; any other failure of the store is 'unknown'", async () => {
+    const failing = (toolExitCode) => async () => {
+        throw Object.assign(new m.VcSecretsError(`tool exited ${toolExitCode}`), { toolExitCode });
+    };
+    const key = "vc-secrets:user:tok";
+    assert.equal(await m.entryPresent("keychain", key, { env: { USER: "u" }, run: async () => "" }), true);
+    assert.equal(await m.entryPresent("keychain", key, { env: { USER: "u" }, run: failing(44) }), false);
+    assert.equal(await m.entryPresent("wcm", key, { env: {}, run: failing(3) }), false);
+    await assert.rejects(() => m.entryPresent("keychain", key, { env: { USER: "u" }, run: failing(51) }), /exited 51/);
+    await assert.rejects(() => m.entryPresent("wcm", key, { env: {}, run: failing(1) }), /exited 1/);
+
+    const cfg = userSecretCfg();
+    for (const [run, present, exitCode, reason] of [[failing(51), "unknown", 2, "store"], [failing(44), false, 1], [async () => "", true, 0]]) {
+        const err = [];
+        const outcome = await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" },
+            () => m.cmdHas("tok", cfg, { run, write: (s) => err.push(s) }));
+        assert.deepEqual(outcome, { result: { name: "tok", scope: "user", present, ...(reason ? { reason } : {}) }, exitCode });
+        assert.equal(err.length, present === "unknown" ? 1 : 0, err.join(""));
+    }
+});
+
+test("has: in an untrusted checkout the repository's secret is 'unknown' before the store is asked", async () => {
+    const cfg = namespaceCfg({ projectId: "proj-x" });
+    const asked = [];
+    const run = async (spec) => { asked.push(spec); };
+    const err = [];
+    const refused = await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" },
+        () => m.cmdHas("pat", cfg, { trustState: NO_TRUST, run, write: (s) => err.push(s) }));
+    assert.deepEqual(refused, { result: { name: "pat", scope: "project", present: "unknown", reason: "untrusted" }, exitCode: 2 });
+    assert.deepEqual(asked, [], "no keystore call for a namespace this checkout has not earned");
+    assert.match(err.join(""), /this checkout is not trusted -- /);
+
+    const trusted = await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" },
+        () => m.cmdHas("pat", cfg, { trustState: trustedStateFor(cfg), run, write: () => {} }));
+    assert.equal(trusted.exitCode, 0);
+    assert.equal(asked.length, 1);
+    assert.ok(asked[0].args.includes("vc-secrets:proj-x:pat"));
+});
+
+test("has: on gpg an entry file that cannot be examined is 'unknown', never 'absent'", async (t) => {
+    const cfg = userSecretCfg();
+    const env = launcherEnv();
+    await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "gpg", HOME: env.HOME, USERPROFILE: env.USERPROFILE, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME }, async () => {
+        denyFs(t, "statSync", m.keyToPath("vc-secrets:user:tok", process.env));
+        const err = [];
+        const outcome = await m.cmdHas("tok", cfg, { write: (s) => err.push(s) });
+        assert.deepEqual(outcome, { result: { name: "tok", scope: "user", present: "unknown", reason: "store" }, exitCode: 2 });
+        assert.match(err.join(""), /could not be examined \(EACCES\)/);
+    });
+});
+
+test("has: a misconfigured backend is a refusal with exit 2 and no JSON line, not an 'unknown' answer", async (t) => {
+    const cfg = userSecretCfg();
+    const out = [];
+    const real = fs.writeSync;
+    t.mock.method(fs, "writeSync", (fd, ...rest) => (fd === 1 ? out.push(rest[0]) : real(fd, ...rest)));
+    await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "bogus" }, async () => {
+        await assert.rejects(() => m.cmdHas("tok", cfg, { run: async () => "", write: () => {} }), /VC_SECRETS_LOCAL_BACKEND="bogus"/);
+        await assert.rejects(() => m.mainHas("tok", { cfg, run: async () => "", write: () => {} }),
+            (e) => e instanceof m.VcSecretsError && e.exitCode === 2);
+    });
+    assert.deepEqual(out, [], "nothing on stdout");
+});
+
+test("has: a stdout that cannot be written exits 2, never 1 -- 1 is the answer 'not stored'", async (t) => {
+    const cfg = userSecretCfg();
+    const real = fs.writeSync;
+    t.mock.method(fs, "writeSync", (fd, ...rest) => {
+        if (fd === 1) {
+            throw Object.assign(new Error("EPIPE: broken pipe, write"), { code: "EPIPE" });
+        }
+
+        return real(fd, ...rest);
+    });
+    await withProcessEnv({ VC_SECRETS_LOCAL_BACKEND: "keychain", USER: "u" }, () => assert.rejects(
+        () => m.mainHas("tok", { cfg, run: async () => "", write: () => {} }),
+        (e) => e instanceof m.VcSecretsError && e.exitCode === 2 && /EPIPE/.test(e.message)));
+});

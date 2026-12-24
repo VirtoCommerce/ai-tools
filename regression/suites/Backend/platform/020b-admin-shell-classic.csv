@@ -463,3 +463,45 @@ PLAT-142,"Role name with {{ }} text - the duplicate-role error dialog shows the 
 [REL] toolbar_labels contain ""Save"" and no raw key of the form platform.* - paired control: a real localized label is still translated {SPEC}
 [REL] delete_dialog_text contains ""WARNING: This change is permanent"" and ""1 role(s)"" - the dialog names a count, not the role; a real key with a {{count}} param still interpolates {OBSERVED} (vcptcore_stable 2026-12-02, REG-2026-12-02-1110)","[API] GET /api/platform/security/roles/{role_name} returns the name exactly as typed (200), and the second PUT /api/platform/security/roles answers 200 with {""succeeded"":false,""errors"":[""Role name '<role_name>' is already taken.""]} - the server text is verbatim, so only the browser can turn it into 2 x {OBSERVED} (vcptcore_qa1 2026-12-02, REG-2026-12-02-1127)
 [CONSOLE] no Angular $parse / Lexical Error / Syntax Error message while the dialog opens","Error dialog shows ""2 x"" or loses the quoted x in the name; Angular parse error in the console on opening the dialog; wizard rejects braces in the name (BLOCKED on the name rule - report the server message, do not strip the braces); first Create fails so no duplicate exists (BLOCKED)","Close the second New role wizard; delete the AGENT-TEST- role created in Steps (Security > Roles, tick the row, click ""Delete"", type yes in the dialog field, click ""Confirm""); none if the role was never created","VCST-7142 · PR VirtoCommerce/vc-platform#3190 (prior #3187) · Archetype:RENDER · Technique:EP · Technique:EG · Catches: mechanism - a revert or missing $translate.instant decorator makes the duplicate-role error dialog render the user-entered name {{1+1}} {{'x'}} as 2 x; rule {SPEC} (PR body: confirmation and error dialogs, breaking-change note); author proof 2026-12-02: vcptcore_qa1 (3.1107.0, decorator absent) dialog shows 'AGENT-TEST-q7k2 2 x' is already taken (negative proof), vcptcore_stable (3.1039.24) shows the name as typed (positive proof); blade title, strip and grid render as typed on both, so they are controls only | Ran as PLAT-128 in REG-2026-12-02-1110 and REG-2026-12-02-1127, renumbered to PLAT-142 (main took PLAT-128 in #730) | Promoted: REG-2026-12-02-1110 (2026-12-02)",Automated
+PLAT-173,"Blade spine label and tooltip - a role named with a template expression is shown as typed, not evaluated; a plain braces-and-quotes name stays unchanged",Platform > Admin Shell (Classic) > Blade Title Rendering,High,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:ADMIN]
+The stand serves the blade-title fix: vc-module-admin-angular-js 3.1100.0 or later, or a support line at Platform 3.1076.21 / 3.1039.23 / 3.1007.31 or later (VCST-7048 release comment 2026-11-30); served bundle checked (VC-DEPLOY-003). A stand below these is BLOCKED (build not delivered), never FAIL
+Admin language English, Classic look, window 1920x1080
+The two roles are created in Steps over REST (AGENT-TEST- prefix, random suffix); the Admin UI is only read
+Spine caveat: the blade template on Stable 15 and Stable 14 shows the title only in the header and has no collapsed-blade (spine) title (VCST-7048 comment 2026-11-30). There the spine and tooltip assertions are NOT_APPLICABLE, and the header read of PLAT-142 covers that line. If no spine renders on any other line after the step below, the spine assertions are NOT_APPLICABLE with the reason recorded, never PASS","back_url={{BACK_URL}}, probe_name = AGENT-TEST-<random-data 6, lowercase letters only> {{7*191}} (typed literally, braces included; the brace group is not a {{VAR}} token and reaches the role name unchanged; the evaluated form of the expression would be 1337, a value that appears nowhere else in the name), control_name = AGENT-TEST-<random-data 6, lowercase letters only> {one} ""two"" 'three' (typed literally: single braces, a double quote and a single quote)","[AUTH] obtain an admin Bearer token for the signed-in Admin lane account (POST {{BACK_URL}}/connect/token; the credentials come from the lane, never typed here)
+[SETUP] PUT {{BACK_URL}}/api/platform/security/roles with body {name: probe_name, permissions: []}; if the server rejects the name, the case is BLOCKED on the name rule (report the server message, never strip the braces)
+[SETUP] PUT {{BACK_URL}}/api/platform/security/roles with body {name: control_name, permissions: []}; the same BLOCKED rule applies to the quotes
+[HTTP] GET {{BACK_URL}}/api/platform/security/roles/<probe_name, URL-encoded> - capture the returned name as stored_probe and the id as probe_id
+[HTTP] GET {{BACK_URL}}/api/platform/security/roles/<control_name, URL-encoded> - capture the returned name as stored_control and the id as control_id
+[NAV] open {{BACK_URL}} in the browser context the preflight signed in (1920x1080, English UI, Classic look)
+[WAIT] the Admin SPA shell renders
+[NAV] open Security > Roles
+[WAIT] the Roles blade renders its grid
+[CAPTURE] the title text of the Roles list blade as list_title
+[GRID] find the probe role's row (use the blade's search with the random suffix if the grid is paged); capture its name cell text as probe_grid
+[ACT] click the probe role's row
+[WAIT] the role blade opens
+[CAPTURE] the title text of the role blade header as probe_header
+[ACT] open a child blade from the role blade (one of the widgets in its widget column)
+[WAIT] the child blade opens and the role blade collapses into a narrow vertical strip (the spine); if no strip appears, narrow the window to 1280 px and open one more child blade; if still none, record NO_SPINE and continue
+[CAPTURE] the text of the role blade's spine label as probe_spine_label
+[ACT] hover the spine strip labelled with probe_name
+[CAPTURE] the tooltip text (the title attribute) shown for that strip in the page snapshot as probe_spine_tooltip
+[ACT] close the child blade
+[ACT] close the role blade
+[GRID] find the control role's row; capture its name cell text as control_grid
+[ACT] click the control role's row
+[WAIT] the role blade opens
+[CAPTURE] the title text of the role blade header as control_header
+[ACT] open the same child blade as for the probe role
+[WAIT] the child blade opens and the role blade collapses into a strip, or NO_SPINE as above
+[CAPTURE] the spine label text as control_spine_label
+[ACT] hover the spine strip labelled with control_name
+[CAPTURE] the tooltip text (the title attribute) shown for that strip in the page snapshot as control_spine_tooltip
+[HTTP] GET {{BACK_URL}}/api/platform/security/roles/<probe_name, URL-encoded> again - capture the name as stored_probe_after","[REL] probe_header, probe_grid, probe_spine_label and probe_spine_tooltip each equal stored_probe, byte for byte; where a strip truncates with an ellipsis the visible part is a prefix of stored_probe {SPEC} (VCST-7048 comment 2026-11-30: a blade title that is not a translation key is shown as plain text in the header, the collapsed blade and its tooltip)
+[REL] the substring 1337 occurs in none of probe_header, probe_spine_label and probe_spine_tooltip, and the typed text {{7*191}} occurs in each {SPEC} (VCST-7039 AC: a contact named {{7*7}} shows as {{7*7}} in the blade header and the spine, not as 49)
+[REL] control_header, control_grid, control_spine_label and control_spine_tooltip each equal stored_control, with the single braces, the double quote and the single quote intact {SPEC} (VCST-7048 comment: titles that are not translation keys are shown as stored; this is the positive control that the display path works for ordinary text)
+[REL] list_title is non-empty and does not match /^[a-z0-9-]+(\.[a-z0-9-]+){2,}$/ (it is a localized phrase, not a raw dotted translation key) {SPEC} (VCST-7048 comment: translated titles are unchanged)
+[REL] stored_probe_after equals stored_probe {SPEC} (VCST-7048: the fix changes only what is rendered, nothing in the Admin rewrote the stored name)","[CONSOLE] no Angular $parse / Lexical Error / Syntax Error message while the role blade opens, collapses or while the tooltip shows
+[NETWORK] no 4xx/5xx on the Admin API calls these blades issue
+[API] GET /api/platform/security/roles/<name> returns each role with the name exactly as created (200)","A header, strip or tooltip reading 1337 in place of the typed expression; Angular parse error in the console on opening the role blade; role creation rejected for the braces or the quotes (BLOCKED, report the server message); no spine renders at either width (spine assertions NOT_APPLICABLE, never PASS); the strip or tooltip is empty",Delete the two AGENT-TEST- roles created in Steps via REST (DELETE /api/platform/security/roles?ids=<id>); none if neither was created,"VCST-7048 VCST-7039 · Archetype:INJECT · Technique:EG · Catches:VCST-7048 · complements PLAT-142 (reads the header only; this row reads the collapsed strip and tooltip, the two other places the VCST-7048 diff changed) · PR VirtoCommerce/vc-module-admin-angular-js#8, vc-platform#3187/#3188/#3189 · Draft: spine step unobserved - live --verify required before Reviewed",Draft

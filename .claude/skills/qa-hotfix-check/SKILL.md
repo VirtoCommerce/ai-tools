@@ -276,7 +276,7 @@ silent degradation is surfaced instead of read as success. For each stage, emit 
 State the DEGRADED items as explicit follow-ups (e.g. "Azure behavioural proof still owed on an
 Azure-backed env"), never bury them. For a deeper, plugin-wide self-diagnosis (reads session telemetry +
 the skill-expectations oracle, writes a local `DIAG-*.md`, sends nothing externally), defer to the
-[`/vc-self-check`](../vc-self-check/SKILL.md) skill — this Step 7 is the lightweight in-skill version of that discipline.
+`/vc-fix:vc-self-check` skill — this Step 7 is the lightweight in-skill version of that discipline.
 
 ## Hard rules (STOP/BAIL is a success)
 

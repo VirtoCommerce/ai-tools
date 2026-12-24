@@ -48,6 +48,10 @@ The mental model, in more detail: [`docs/using-commands-and-skills.md`](../../..
   ([`../../rules/test-data.md`](../../rules/test-data.md) GOLDEN RULE).
 - Enforced by `npm run context:check`.
 
+**Changing the harness itself** — a hook, a gate, an always-loaded rule, a duplicated file, a
+doer/reviewer pair, the collector or the `kb` wiring — is held to
+[`harness-requirements.md`](harness-requirements.md) and checked by `npm run harness:check`.
+
 ## 4. Mandatory content — cite each rule the component touches
 
 | If the component… | It must carry (as a citation) |

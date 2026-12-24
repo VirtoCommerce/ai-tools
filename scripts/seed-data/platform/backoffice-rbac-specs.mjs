@@ -75,16 +75,22 @@ export function roleBody(role = RESTRICTED_ROLE, { envStoreId = '' } = {}) {
     id: role.role_id,
     name: role.role_name,
     description: role.description,
-    permissions: role.permissions.map((name) => permissionBody(name, scopes[name] || [])),
+    // A scope's TYPE is per permission: StoreSelectedScope unless role.scopeTypes names another (orders: OrderSelectedStoreScope).
+    permissions: role.permissions.map((name) => permissionBody(name, scopes[name] || [], role.scopeTypes?.[name])),
   };
 }
 
-/** `{permission → store ids}` of a role's storeScopes, STORE_TOKEN resolved ({} = unscoped). Throws on a token with no store. */
+/**
+ * `{permission → store ids}` of a role's storeScopes, STORE_TOKEN resolved ({} = unscoped). A scope names
+ * either STORE_TOKEN or a dedicated store THIS seeder owns (FIXTURE_STORE_IDS — a business key it creates
+ * on every env). Throws on any other literal, and on STORE_TOKEN with no store.
+ */
 export function resolveRoleScopes(role, envStoreId) {
   const out = {};
   for (const [perm, tokens] of Object.entries(role?.storeScopes || {})) {
     out[perm] = tokens.map((t) => {
-      if (t !== STORE_TOKEN) throw new Error(`${role.role_name}.storeScopes.${perm}: "${t}" is not ${STORE_TOKEN} — no store literal in a spec`);
+      if (FIXTURE_STORE_IDS.includes(t)) return t;
+      if (t !== STORE_TOKEN) throw new Error(`${role.role_name}.storeScopes.${perm}: "${t}" is neither ${STORE_TOKEN} nor a store this seeder owns — no store literal in a spec`);
       if (!envStoreId) throw new Error(`${role.role_name}.storeScopes.${perm}: STORE_ID is not set on this env`);
       return envStoreId;
     });
@@ -858,6 +864,296 @@ export function assertTaskReadOnlyRolePermissions(permissions = TASK_READONLY_RO
     label: 'task management read-only (085 TASK-016)',
   });
 }
+
+// ============================================================================
+// STANDING back-office fixtures (sprint 26-24): ORD_READONLY_USER (VCST-7115 ORDA-126) and
+// STORE_SCOPED_ADMIN (VCST-7106 STORE-076..078)
+// ============================================================================
+//
+// STANDING, not per-run: no AGENT-TEST- prefix, so an AGENT-TEST sweep (`/qa-regression --teardown`)
+// never removes them. Names follow the role registry's standing convention (scripts/lib/user-roles.mjs
+// keys; test-data/b2b/roles.csv kebab role ids + sentence-case names), with a `qa-` / `QA ` marker so a
+// person reading the stand's role list sees they are test-owned. Only `npm run seed:rbac:teardown`
+// (optionally `--only <alias>`) deletes them. Permission universe read live on vcst 2026-12-09
+// (VirtoCommerce.Orders 3.1025.0-pr-516, VirtoCommerce.Store 3.1019.0) from GET
+// /api/platform/security/permissions: order:read/update/delete take OnlyOrderResponsibleScope /
+// OrderSelectedStoreScope; store:read/update/delete take StoreSelectedScope; store:access none.
+
+export const STANDING_MARKER = 'qa-';
+
+// ORD_READONLY_USER — the minimum to sign in (Manager account type) and read orders: order:read, GLOBAL
+// (unscoped) so the reader sees any order's payments. Holds NOTHING else. ORDA-126 asserts 403 on
+// DELETE api/order/payments?ids=…; any permission below would let that case pass vacuously (or let a
+// broken gate delete the payment), so the role is exactly [order:read] and every one is checked absent.
+export const ORD_READONLY_REQUIRED_PERMISSIONS = ['order:read'];
+export const ORD_READONLY_EXCLUDED_PERMISSIONS = [
+  'order:delete', 'order:update', 'order:create', 'order:update_shipments', 'order:capture_payment',
+  'order:refund', 'order:payment:execute_callback', 'paymentplan:manage',
+  'order-management:create', 'order-management:update', 'order-management:delete',
+  'payment:update',
+];
+export const ORD_READONLY_EXCLUDED_PERMISSION = 'order:delete';
+export const ORD_READONLY_ROLE = {
+  role_id: 'qa-order-reader',
+  role_name: 'QA Order reader',
+  description: 'STANDING QA back-office role (VCST-7115 ORDA-126): order:read only (global), NO order/payment create, update or delete of any kind. Seeded by seed:rbac; removed only by seed:rbac:teardown.',
+  permissions: [...ORD_READONLY_REQUIRED_PERMISSIONS],
+  exactPermissions: true,
+};
+export const ORD_READONLY_ACCOUNT = {
+  aliasName: 'ORD_READONLY_USER',
+  email: 'qa-order-reader@test.virtocommerce.com',
+  userType: 'Manager',
+  isAdministrator: false,
+  passwordVar: 'ORD_READONLY_USER_PASSWORD',
+  standing: true,
+};
+export const ORDER_SEARCH_ENDPOINT = '/api/order/customerOrders/search';
+export const ORDER_PAYMENTS_DELETE_ENDPOINT = (id) => `/api/order/payments?ids=${encodeURIComponent(id)}`;
+
+export function assertOrdReadOnlyRolePermissions(permissions = ORD_READONLY_ROLE.permissions) {
+  assertPermissionSet(permissions, {
+    required: ORD_READONLY_REQUIRED_PERMISSIONS,
+    excluded: ORD_READONLY_EXCLUDED_PERMISSIONS,
+    label: 'order reader (ORDA-126)',
+  });
+  const extra = permissions.filter((p) => !ORD_READONLY_REQUIRED_PERMISSIONS.includes(p));
+  if (extra.length) throw new Error(`order reader (ORDA-126) role must hold exactly ${ORD_READONLY_REQUIRED_PERMISSIONS.join(', ')} — extra: ${extra.join(', ')}`);
+}
+
+// STORE_SCOPED_ADMIN — store:read + store:update, BOTH scoped (StoreSelectedScope) to ONE dedicated
+// store. SECOND RULE: own vs foreign must be a real divergent pair, and a broken gate must never
+// overwrite a shared store — so BOTH stores are dedicated fixtures this seeder owns (the cases patch
+// them and restore a harmless field). They copy the env's {{STORE_ID}} store's catalog, language and
+// currency at seed time (read only), and answer to a non-live URL so domain-based store resolution of
+// the live storefront is never taken over (same rule as the barcode store).
+export const SCOPED_ADMIN_OWN_STORE = {
+  aliasField: 'own_store_id',
+  id: 'QA-SCOPED-ADMIN-OWN',
+  name: 'QA Scoped Admin - own store',
+  url: 'https://qa-scoped-admin-own.example.com',
+};
+export const SCOPED_ADMIN_FOREIGN_STORE = {
+  aliasField: 'foreign_store_id',
+  id: 'QA-SCOPED-ADMIN-FOREIGN',
+  name: 'QA Scoped Admin - foreign store',
+  url: 'https://qa-scoped-admin-foreign.example.com',
+};
+export const FIXTURE_STORES = [SCOPED_ADMIN_OWN_STORE, SCOPED_ADMIN_FOREIGN_STORE];
+
+export const STORE_SCOPED_ADMIN_REQUIRED_PERMISSIONS = ['store:read', 'store:update'];
+export const STORE_SCOPED_ADMIN_EXCLUDED_PERMISSIONS = ['store:create', 'store:delete'];
+export const STORE_SCOPED_ADMIN_EXCLUDED_PERMISSION = 'store:delete';
+export const STORE_SCOPED_ADMIN_ROLE = {
+  role_id: 'qa-store-scoped-admin',
+  role_name: 'QA Store-scoped admin',
+  description: `STANDING QA back-office role (VCST-7106 STORE-076..078): store:read + store:update, both scoped (StoreSelectedScope) to ${SCOPED_ADMIN_OWN_STORE.id} only; no store:create / store:delete. Seeded by seed:rbac; removed only by seed:rbac:teardown.`,
+  permissions: [...STORE_SCOPED_ADMIN_REQUIRED_PERMISSIONS],
+  storeScopes: { 'store:read': [SCOPED_ADMIN_OWN_STORE.id], 'store:update': [SCOPED_ADMIN_OWN_STORE.id] },
+  exactPermissions: true,
+};
+export const STORE_SCOPED_ADMIN_ACCOUNT = {
+  aliasName: 'STORE_SCOPED_ADMIN',
+  email: 'qa-store-scoped-admin@test.virtocommerce.com',
+  userType: 'Manager',
+  isAdministrator: false,
+  passwordVar: 'STORE_SCOPED_ADMIN_PASSWORD',
+  storeId: SCOPED_ADMIN_OWN_STORE.id,
+  stores: FIXTURE_STORES,
+  standing: true,
+};
+export const STORE_BY_ID_ENDPOINT = (id) => `/api/stores/${encodeURIComponent(id)}`;
+
+/** POST /api/stores body for a dedicated fixture store, copying the env store's resolution roots. Pure. */
+export function buildFixtureStoreBody(store, source) {
+  if (!source?.catalog) throw new Error('buildFixtureStoreBody: source store has no catalog');
+  if (!source.defaultLanguage || !source.defaultCurrency) throw new Error('buildFixtureStoreBody: source store has a null default language/currency');
+  return {
+    id: store.id, name: store.name, storeState: 'Open',
+    catalog: source.catalog,
+    defaultLanguage: source.defaultLanguage, languages: [source.defaultLanguage],
+    defaultCurrency: source.defaultCurrency, currencies: [source.defaultCurrency],
+    url: store.url, email: source.email || 'noreply@example.com',
+    timeZone: source.timeZone ?? null,
+    mainFulfillmentCenterId: source.mainFulfillmentCenterId ?? null,
+  };
+}
+
+/** The decidability contract of STORE_SCOPED_ADMIN (SECOND RULE). [] = the pair still decides. Pure. */
+export function storeScopedAdminProblems(role = STORE_SCOPED_ADMIN_ROLE, account = STORE_SCOPED_ADMIN_ACCOUNT) {
+  const p = [];
+  try { assertPermissionSet(role.permissions, { required: STORE_SCOPED_ADMIN_REQUIRED_PERMISSIONS, excluded: STORE_SCOPED_ADMIN_EXCLUDED_PERMISSIONS, label: 'store-scoped admin (STORE-076..078)' }); }
+  catch (e) { p.push(e.message); }
+  const extra = role.permissions.filter((x) => !STORE_SCOPED_ADMIN_REQUIRED_PERMISSIONS.includes(x));
+  if (extra.length) p.push(`store-scoped admin role must hold exactly ${STORE_SCOPED_ADMIN_REQUIRED_PERMISSIONS.join(', ')} — extra: ${extra.join(', ')}`);
+  const own = SCOPED_ADMIN_OWN_STORE.id; const foreign = SCOPED_ADMIN_FOREIGN_STORE.id;
+  if (own === foreign) p.push('own and foreign store are the same store — the pair decides nothing');
+  for (const perm of STORE_SCOPED_ADMIN_REQUIRED_PERMISSIONS) {
+    const scoped = role.storeScopes?.[perm] || [];
+    if (scoped.length !== 1 || scoped[0] !== own) p.push(`${perm} must be scoped to exactly [${own}], got [${scoped.join(', ')}] — an unscoped grant reaches every store`);
+    if (scoped.includes(foreign)) p.push(`${perm} is scoped to the foreign store ${foreign}`);
+  }
+  if (account.storeId !== own) p.push(`account storeId must be the own store ${own}`);
+  if (account.isAdministrator !== false) p.push('isAdministrator must be false (an administrator bypasses the scope)');
+  return p;
+}
+
+// ORD_MANAGER_USER / ORD_MANAGER_SCOPED_USER (VCST-7107, 050c ORD-GQL: xAPI changeOrderStatus). Not reused
+// from the stand: its built-in "Order Manager" also holds order:create + order:delete with order:read scoped to
+// one store, and "B2B Order Manager" scopes order:update to {{STORE_ID}} among a dozen other permissions — neither
+// is the exact grant, and seed:rbac had no order-manager role. Both roles hold exactly order:read (global) +
+// order:update; the scoped one restricts order:update with OrderSelectedStoreScope to ONE dedicated store.
+//
+// ACCESS comes first. changeOrderStatus authorises in two steps (vc-module-x-order, VCST-7107 PR #60, in
+// release 3.1020.0): CanAccessOrder — an Administrator reaches any order, anyone else only an order whose
+// customerId is their own user id or whose organization they belong to (order:read / order:update do NOT
+// widen that) — then CanChangeOrderStatus — an Administrator or a GLOBAL order:update may set any Order.Status
+// value; everyone else, a store-scoped order:update included, gets the storefront transitions only
+// (New/Pending -> Cancelled). So each fixture order is OWNED by the manager that probes it: ownership opens the
+// door and grants nothing more (an owner without global order:update is the storefront case).
+//
+// SECOND RULE — what decides by default: the SAME transition (New -> Processing) on an order each manager
+// can reach: global changes it, scoped is refused with a ValidationError; the scoped manager's Cancelled control
+// proves the refusal is the transition rule, not a missing access. What does NOT decide by default: in-scope
+// vs out-of-scope store. x-order honours no store scope unless a solution overrides
+// CanChangeOrderStatusAuthorizationHandler.CanChangeAnyStatusAsync, so ORD_SCOPE_ORDER_IN and _OUT behave the
+// same; the pair is kept for that override and the case must not expect IN to change on a stock build.
+// The cases change the status; a re-seed resets every fixture order to start_status (FIFTH RULE: nothing but
+// the cases moves these orders, so a seeded fixture plus a Cleanup that restores start_status is sound).
+export const ORDER_MANAGER_REQUIRED_PERMISSIONS = ['order:read', 'order:update'];
+export const ORDER_MANAGER_EXCLUDED_PERMISSIONS = [
+  'order:delete', 'order:create', 'order:update_shipments', 'order:capture_payment', 'order:refund',
+  'order:payment:execute_callback', 'paymentplan:manage',
+  'order-management:create', 'order-management:update', 'order-management:delete', 'payment:update',
+];
+export const ORDER_MANAGER_EXCLUDED_PERMISSION = 'order:delete';
+export const ORDER_SCOPE_IN_STORE = { aliasField: 'in_scope_store_id', id: 'QA-ORDER-SCOPE-IN', name: 'QA Order scope - in-scope store', url: 'https://qa-order-scope-in.example.com' };
+export const ORDER_SCOPE_OUT_STORE = { aliasField: 'out_of_scope_store_id', id: 'QA-ORDER-SCOPE-OUT', name: 'QA Order scope - out-of-scope store', url: 'https://qa-order-scope-out.example.com' };
+export const ORDER_SCOPE_STORES = [ORDER_SCOPE_IN_STORE, ORDER_SCOPE_OUT_STORE];
+export const ORDER_FIXTURE_START_STATUS = 'New';
+/** The status a --verify probe sets and then restores: an Order.Status key outside the storefront transitions. */
+export const ORDER_FIXTURE_PROBE_STATUS = 'Processing';
+/** The one storefront transition (New/Pending -> Cancelled) every caller who can reach the order may make. */
+export const ORDER_FIXTURE_STOREFRONT_STATUS = 'Cancelled';
+export const ORDER_STOREFRONT_FROM = ['New', 'Pending'];
+/** Release of vc-module-x-order that carries VCST-7107 (PR #60, merged before the 3.1020.0 tag). */
+export const XORDER_VCST7107_RELEASE = '3.1020.0';
+export const XORDER_VCST7107_PR = 60;
+// expect: the verdict of the New -> Processing probe on a stock VCST-7107 build ('changed' | 'refused').
+export const ORDER_MANAGER_ORDERS = [
+  { aliasName: 'ORD_MANAGER_ORDER', number: 'QA-ORDMGR-001', store: ORDER_SCOPE_OUT_STORE, expect: 'changed' },
+];
+export const ORDER_SCOPE_ORDERS = [
+  { aliasName: 'ORD_SCOPE_ORDER_IN', number: 'QA-ORDSCOPE-IN-001', store: ORDER_SCOPE_IN_STORE, expect: 'refused', storefrontControl: true },
+  { aliasName: 'ORD_SCOPE_ORDER_OUT', number: 'QA-ORDSCOPE-OUT-001', store: ORDER_SCOPE_OUT_STORE, expect: 'refused' },
+];
+
+/** True / false when the deployed XOrder version decides it, null when it cannot (a PR build of another PR). Pure. */
+export function xorderHasVcst7107(version) {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-(.+))?$/.exec(String(version || '').trim());
+  if (!m) return null;
+  const pr = m[4] ? /(?:^|-)pr-(\d+)(?:-|$)/.exec(m[4]) : null;
+  if (pr && Number(pr[1]) === XORDER_VCST7107_PR) return true;
+  const [a, b, c] = m.slice(1, 4).map(Number);
+  const [ra, rb, rc] = XORDER_VCST7107_RELEASE.split('.').map(Number);
+  const atLeast = a !== ra ? a > ra : b !== rb ? b > rb : c >= rc;
+  if (!m[4]) return atLeast;
+  // A pre-release built from another branch: older than the release ⇒ certainly without; otherwise unknown.
+  return atLeast ? null : false;
+}
+
+export const ORDER_MANAGER_ROLE = {
+  role_id: 'qa-order-manager',
+  role_name: 'QA Order manager',
+  description: 'STANDING QA back-office role (VCST-7107): order:read + order:update, both GLOBAL; no order create/delete, no payment write. Seeded by seed:rbac; removed only by seed:rbac:teardown.',
+  permissions: [...ORDER_MANAGER_REQUIRED_PERMISSIONS],
+  exactPermissions: true,
+};
+export const ORDER_MANAGER_ACCOUNT = {
+  aliasName: 'ORD_MANAGER_USER',
+  email: 'qa-order-manager@test.virtocommerce.com',
+  userType: 'Manager',
+  isAdministrator: false,
+  passwordVar: 'ORD_MANAGER_USER_PASSWORD',
+  orders: ORDER_MANAGER_ORDERS,
+  standing: true,
+};
+export const ORDER_MANAGER_SCOPED_ROLE = {
+  role_id: 'qa-order-manager-scoped',
+  role_name: 'QA Order manager (store-scoped)',
+  description: `STANDING QA back-office role (VCST-7107): order:read GLOBAL + order:update scoped (OrderSelectedStoreScope) to ${ORDER_SCOPE_IN_STORE.id} only; no order create/delete, no payment write. Seeded by seed:rbac; removed only by seed:rbac:teardown.`,
+  permissions: [...ORDER_MANAGER_REQUIRED_PERMISSIONS],
+  storeScopes: { 'order:update': [ORDER_SCOPE_IN_STORE.id] },
+  scopeTypes: { 'order:update': 'OrderSelectedStoreScope' },
+  exactPermissions: true,
+};
+export const ORDER_MANAGER_SCOPED_ACCOUNT = {
+  aliasName: 'ORD_MANAGER_SCOPED_USER',
+  email: 'qa-order-manager-scoped@test.virtocommerce.com',
+  userType: 'Manager',
+  isAdministrator: false,
+  passwordVar: 'ORD_MANAGER_SCOPED_USER_PASSWORD',
+  stores: ORDER_SCOPE_STORES,
+  orders: ORDER_SCOPE_ORDERS,
+  standing: true,
+};
+/** The xAPI mutation as suite 050c writes it (inline command). JSON.stringify quotes and escapes both values. */
+export const changeOrderStatusMutation = (orderId, status) =>
+  `mutation { changeOrderStatus(command: { orderId: ${JSON.stringify(orderId)}, status: ${JSON.stringify(status)} }) }`;
+
+/** POST /api/order/customerOrders body for a dedicated status fixture: owned by the probing manager, no line. Pure. */
+export function buildFixtureOrderBody(order, { currency, ownerId, ownerName }) {
+  if (!ownerId) throw new Error(`order ${order.number}: an owner user id is required (CanAccessOrder reaches only an own order)`);
+  return {
+    number: order.number, storeId: order.store.id, storeName: order.store.name,
+    customerId: ownerId, customerName: ownerName,
+    currency, status: ORDER_FIXTURE_START_STATUS, organizationId: null, isPrototype: false, items: [],
+  };
+}
+
+/** The decidability contract of the two order-manager fixtures (SECOND RULE). [] = still decides. Pure. */
+export function orderManagerProblems() {
+  const p = [];
+  for (const [role, label] of [[ORDER_MANAGER_ROLE, 'global'], [ORDER_MANAGER_SCOPED_ROLE, 'scoped']]) {
+    try { assertPermissionSet(role.permissions, { required: ORDER_MANAGER_REQUIRED_PERMISSIONS, excluded: ORDER_MANAGER_EXCLUDED_PERMISSIONS, label: `order manager (${label})` }); }
+    catch (e) { p.push(e.message); }
+    const extra = role.permissions.filter((x) => !ORDER_MANAGER_REQUIRED_PERMISSIONS.includes(x));
+    if (extra.length) p.push(`order manager (${label}) must hold exactly ${ORDER_MANAGER_REQUIRED_PERMISSIONS.join(', ')} — extra: ${extra.join(', ')}`);
+  }
+  if (Object.keys(ORDER_MANAGER_ROLE.storeScopes || {}).length) p.push('the global order manager must carry no scope');
+  const sc = ORDER_MANAGER_SCOPED_ROLE.storeScopes || {};
+  if (Object.keys(sc).join() !== 'order:update') p.push(`the scoped order manager must scope order:update only (order:read stays global), got [${Object.keys(sc)}]`);
+  if ((sc['order:update'] || []).join() !== ORDER_SCOPE_IN_STORE.id) p.push(`order:update must be scoped to exactly [${ORDER_SCOPE_IN_STORE.id}], got [${sc['order:update'] || []}]`);
+  if (ORDER_MANAGER_SCOPED_ROLE.scopeTypes?.['order:update'] !== 'OrderSelectedStoreScope') p.push('order:update scope type must be OrderSelectedStoreScope');
+  const [inO, outO] = ORDER_SCOPE_ORDERS;
+  if (inO.store.id !== ORDER_SCOPE_IN_STORE.id || outO.store.id !== ORDER_SCOPE_OUT_STORE.id) p.push('ORD_SCOPE_ORDER_IN / _OUT must sit in the in-scope / out-of-scope store');
+  if (ORDER_SCOPE_IN_STORE.id === ORDER_SCOPE_OUT_STORE.id) p.push('in-scope and out-of-scope store are the same — the pair decides nothing');
+  const all = [...ORDER_MANAGER_ORDERS, ...ORDER_SCOPE_ORDERS];
+  if (new Set(all.map((o) => o.number)).size !== all.length) p.push('two fixture orders share a number');
+  if (new Set(all.map((o) => o.aliasName)).size !== all.length) p.push('two fixture orders share an alias');
+  if (ORDER_FIXTURE_PROBE_STATUS === ORDER_FIXTURE_START_STATUS) p.push('probe status equals start status — a status change would be unobservable');
+  if (!ORDER_STOREFRONT_FROM.includes(ORDER_FIXTURE_START_STATUS)) p.push(`start status ${ORDER_FIXTURE_START_STATUS} is not a storefront "from" status — the Cancelled control would be refused for the wrong reason`);
+  if (ORDER_FIXTURE_PROBE_STATUS === ORDER_FIXTURE_STOREFRONT_STATUS) p.push('probe status is the storefront transition — the scoped manager would legitimately make it and the pair would agree');
+  // The discriminating pair: one manager's order changes, the other's is refused, on the SAME transition.
+  if (!ORDER_MANAGER_ORDERS.some((o) => o.expect === 'changed')) p.push('the global manager owns no order expected to change — global vs scoped decides nothing');
+  if (!ORDER_SCOPE_ORDERS.length || ORDER_SCOPE_ORDERS.some((o) => o.expect !== 'refused')) p.push('every scoped-manager order must expect "refused" on a stock VCST-7107 build (x-order honours no store scope by default)');
+  if (!ORDER_SCOPE_ORDERS.some((o) => o.storefrontControl)) p.push('no scoped-manager order carries the Cancelled control — a refusal could be a missing access');
+  if (ORDER_MANAGER_ACCOUNT.orders !== ORDER_MANAGER_ORDERS || ORDER_MANAGER_SCOPED_ACCOUNT.orders !== ORDER_SCOPE_ORDERS) p.push('each manager must own exactly its own fixture orders (CanAccessOrder reaches an own order only)');
+  return p;
+}
+
+/** A standing fixture must not carry the AGENT-TEST- prefix an AGENT-TEST sweep deletes. Pure. */
+export function standingNameProblems(role, account) {
+  const p = [];
+  for (const [what, v] of [['email', account.email], ['role_id', role.role_id], ['role_name', role.role_name], ...((account.stores || []).flatMap((s) => [['store id', s.id], ['store name', s.name]]))]) {
+    if (String(v).toUpperCase().startsWith(AGENT_PREFIX)) p.push(`${account.aliasName} ${what} "${v}" carries ${AGENT_PREFIX} — a standing fixture would be swept`);
+  }
+  if (!String(account.email).startsWith(STANDING_MARKER)) p.push(`${account.aliasName} email must start with ${STANDING_MARKER}`);
+  return p;
+}
+
+/** Every dedicated store this seeder owns — the only store literals a role scope may name. */
+export const FIXTURE_STORE_IDS = [...FIXTURE_STORES, ...ORDER_SCOPE_STORES].map((s) => s.id);
 
 const GUID_RE = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 /** Scan text for a runtime platform GUID that must never be committed to a spec/fixture. */

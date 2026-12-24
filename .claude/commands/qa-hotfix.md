@@ -101,7 +101,7 @@ anything (the operator names them — e.g. "v12 and v14").
    — use the release's real `assets[]` URL when a
    bundle pin must be updated.
 8. **Offer self-diagnostics (consent-gated).** At the very end of the run — released, STOPPED, or
-   BAILed — ask a single Yes/No to run [`/vc-self-check`](../skills/vc-self-check/SKILL.md) on this
+   BAILed — ask a single Yes/No to run [`/vc-self-check`](../../plugins/vc-fix/skills/vc-self-check/SKILL.md) on this
    session (local `DIAG-*.md` only, nothing sent externally). Run it **only** on an explicit Yes;
    never auto-trigger. Skip the offer silently if the end-of-session prompt already offered it
    (`selfCheckSeen`) or telemetry wasn't collected. See the skill's [`self-check-offer.md`](../skills/qa-hotfix/self-check-offer.md).

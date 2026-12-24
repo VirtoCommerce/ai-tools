@@ -16,21 +16,25 @@
 
 export const LOGIN_ON_BEHALF = 'platform:security:loginOnBehalf';
 export const STORE_SCOPE_TYPE = 'StoreSelectedScope';
+/** The Orders module's store scope (order:read / order:update / order:delete) — the same {type, scope, storeId, label} shape. */
+export const ORDER_STORE_SCOPE_TYPE = 'OrderSelectedStoreScope';
+/** Every scope type that names a store. */
+export const STORE_SCOPE_TYPES = [STORE_SCOPE_TYPE, ORDER_STORE_SCOPE_TYPE];
 
-/** One StoreSelectedScope entry — the shape the Admin SPA role editor saves. */
-export const storeScope = (storeId) => ({ type: STORE_SCOPE_TYPE, scope: storeId, storeId, label: storeId });
+/** One store scope entry — the shape the Admin SPA role editor saves. `type` defaults to StoreSelectedScope. */
+export const storeScope = (storeId, type = STORE_SCOPE_TYPE) => ({ type, scope: storeId, storeId, label: storeId });
 
 /** A role permission body: `{ name }`, or `{ name, assignedScopes }` when store ids are given. */
-export function permissionBody(name, storeIds = []) {
+export function permissionBody(name, storeIds = [], type = STORE_SCOPE_TYPE) {
   const ids = [...new Set((storeIds || []).filter(Boolean))];
-  return ids.length ? { name, assignedScopes: ids.map(storeScope) } : { name };
+  return ids.length ? { name, assignedScopes: ids.map((id) => storeScope(id, type)) } : { name };
 }
 
-/** The store ids a role's `permName` is scoped to, as read back ([] = unscoped or absent). */
-export function scopedStoresOf(role, permName) {
+/** The store ids a role's `permName` is scoped to, as read back ([] = unscoped or absent). `types`: which scope types count. */
+export function scopedStoresOf(role, permName, types = STORE_SCOPE_TYPES) {
   const p = (role?.permissions || []).find((x) => (x?.name || x?.id) === permName);
   return (p?.assignedScopes || [])
-    .filter((s) => s?.type === STORE_SCOPE_TYPE)
+    .filter((s) => types.includes(s?.type))
     .map((s) => s.storeId || s.scope)
     .filter(Boolean);
 }
@@ -81,9 +85,9 @@ export async function putScopedRole(api, body, getByName, { dryRun = false, expe
 }
 
 /** Fail loud when the stand does not offer StoreSelectedScope for `permName` (a build without store#201). */
-export function assertScopeAvailable(permissionsList, permName = LOGIN_ON_BEHALF) {
+export function assertScopeAvailable(permissionsList, permName = LOGIN_ON_BEHALF, type = STORE_SCOPE_TYPE) {
   const p = (Array.isArray(permissionsList) ? permissionsList : []).find((x) => (x?.name || x?.id) === permName);
   if (!p) throw new Error(`the stand registers no permission ${permName}`);
   const types = (p.availableScopes || []).map((s) => s?.type).filter(Boolean);
-  if (!types.includes(STORE_SCOPE_TYPE)) throw new Error(`${permName} offers no ${STORE_SCOPE_TYPE} on this stand (available: [${types.join(', ')}]) — is vc-module-store with #201 installed?`);
+  if (!types.includes(type)) throw new Error(`${permName} offers no ${type} on this stand (available: [${types.join(', ')}]) — is vc-module-store with #201 installed?`);
 }

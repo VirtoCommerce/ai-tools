@@ -1,0 +1,2 @@
+smoke	Run test	2026-12-04T12:00:03.5000000Z LOADTEST_ERROR {"kind":"graphql","op":"AddItem","group":"Group1","status":200,"transportError":null,"phase":"plateau","payload":"{}","body":"{}","codes":["PRODUCT_FFC_QTY"],"messages":["Product quantity is not available in the fulfillment center"]}
+smoke	Run test	2026-12-04T12:00:04.0000000Z k6 exit code: 0

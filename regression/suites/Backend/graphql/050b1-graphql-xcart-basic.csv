@@ -171,7 +171,7 @@ CRB-GQL-010,"xCart — addCoupon Applies Valid and Rejects Invalid","GraphQL > x
 [ERRORS label=apply_invalid] errors[] empty
 [DATA label=apply_invalid] data.addCoupon.coupons is non-null","[EVIDENCE] apply_valid: at least one entry in coupons[] has isAppliedSuccessfully=true (verify exact code matches alias); discountTotal.amount > 0 means coupon produced a real discount.
 [EVIDENCE] apply_invalid: xAPI contract — invalid codes ARE returned in coupons[] with isAppliedSuccessfully=false rather than via top-level errors[] (see CRI-GQL-091 pattern). Silent no-op via empty errors[] is acceptable here; assertion verifies the response shape is structured.","HTTP 500 on coupon apply; stack trace in errors[].message; valid coupon rejected (discountTotal=0); invalid coupon silently accepted as applied (would inflate discountTotal); add_item failed (check product_id in Test_Data)",none — clearCart at end,xAPI; graphql-schema.md — Mutation.addCoupon; BUYABLE_PRICED_PRODUCT (Canon MF232W 08c33cfc),Automated
-CRB-GQL-017,"xCart — Full Checkout Flow via GraphQL","GraphQL > xCart",Critical,BL-GQL-001; BL-GQL-002; BL-GQL-003; BL-GQL-004,ECL-10.2; ECL-2.1,"Runner-native but CREATES A REAL ORDER — no easy teardown via runner. Sequence: addItem → addOrUpdateCartShipment (FixedRate w/ price) → addOrUpdateCartPayment (DefaultManualPaymentMethod) → createOrderFromCart. Uses deterministic priced fixture BUYABLE_PRICED_PRODUCT (Canon MF232W id=@td(BUYABLE_PRICED_PRODUCT.id), USD 99.99). See order-creation-matrix.md § GraphQL xAPI Checkout Flow for required price-match on shipment. When @td(BUYABLE_PRICED_PRODUCT.id) alias is added to aliases.json, update Test_Data to use it.","product_id=@td(BUYABLE_PRICED_PRODUCT.id)","[AUTH role=ORG_USER]
+CRB-GQL-017,"xCart — Full Checkout Flow via GraphQL","GraphQL > xCart",Critical,BL-GQL-001; BL-GQL-002; BL-GQL-003; BL-GQL-004,ECL-10.2; ECL-2.1,"Runner-native but CREATES A REAL ORDER — no easy teardown via runner. Sequence: addItem → addOrUpdateCartShipment (FixedRate w/ price) → addOrUpdateCartPayment (DefaultManualPaymentMethod) → createOrderFromCart. Uses deterministic priced fixture BUYABLE_PRICED_PRODUCT (Canon MF232W id=@td(BUYABLE_PRICED_PRODUCT.id), USD 99.99). See order-creation-matrix.md § GraphQL xAPI Checkout Flow for required price-match on shipment. When @td(BUYABLE_PRICED_PRODUCT.id) alias is added to aliases.json, update Test_Data to use it. Shipment price is the store rate the case reads itself from availableShippingMethods (FixedRate / Ground) after the line is added, so the call is valid under XCart:ClientAmountPolicy Ignore and Accept (observed on vcptcore-qa1 2026-12-09, VCST-7207: Ignore replaces any client price by the rate, Accept keeps a price equal to the rate and refuses a different one or a currency without a price); under Reject every client price is refused (extensions.code VALIDATION) and the case ends BLOCKED:CONFIG_NOT_MET, never FAIL.","product_id=@td(BUYABLE_PRICED_PRODUCT.id)","[AUTH role=ORG_USER]
 [GQL-OP setup_me]
   query { me { id } }
 [GQL-EXEC setup_me]
@@ -183,12 +183,16 @@ CRB-GQL-017,"xCart — Full Checkout Flow via GraphQL","GraphQL > xCart",Critica
   mutation { addItem(command: { cartName: ""default""  storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" productId: ""{{product_id}}"" quantity: 1 }) { id validationErrors { errorCode errorMessage objectType } } }
 [GQL-EXEC add_item]
 [GQL-CAPTURE add_item.data.addItem.id → CART_ID]
+[GQL-OP rates]
+  query { cart(cartName: ""default"" storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}"" currencyCode: ""USD"") { availableShippingMethods { code optionName price { amount } } } }
+[GQL-EXEC rates]
+[GQL-CAPTURE rates.data.cart.availableShippingMethods[?optionName=Ground].price.amount → RATE_PRICE]
 [GQL-OP set_shipment]
   mutation {
     addOrUpdateCartShipment(command: { cartName: ""default"" 
       storeId: ""{{STORE_ID}}"" userId: ""{{USER_ID}}""
       shipment: {
-        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: 150
+        shipmentMethodCode: ""FixedRate"" shipmentMethodOption: ""Ground"" price: {{RATE_PRICE}}
         deliveryAddress: {
           city: ""New York"" countryCode: ""USA"" countryName: ""United States""
           firstName: ""Test"" lastName: ""User""

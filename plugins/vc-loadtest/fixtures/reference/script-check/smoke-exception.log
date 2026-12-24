@@ -1,0 +1,3 @@
+smoke	Run test	2026-12-04T12:00:03.5000000Z LOADTEST_ERROR {"kind":"graphql","op":"AddItem","group":"Group1","status":200,"transportError":null,"phase":"plateau","payload":"{}","body":"{}","codes":["PRODUCT_FFC_QTY"],"messages":["Product quantity is not available in the fulfillment center"]}
+smoke	Run test	2026-12-04T12:00:03.8000000Z time="2026-12-04T12:00:03Z" level=error msg="TypeError: Cannot read property 'id' of undefined\n\tat extractVariables (file:///load-tests/requests/AddItem.js:20:40(12))\n\tat Group1 (file:///load-tests/main.js:50:9(30))\n" executor=per-vu-iterations scenario=Group1 source=stacktrace
+smoke	Run test	2026-12-04T12:00:04.0000000Z k6 exit code: 0

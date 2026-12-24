@@ -53,6 +53,8 @@
  *   npm run selectors:sync -- --from ../vc-frontend
  *   npm run selectors:check                 # CI drift gate
  *   --ref <ref>   git ref to read (default: dev)
+ *   --no-plugins  vc-frontend only; skip the module storefront plugins of
+ *                 config/storefront-plugin-sources.json (always cloned from GitHub at their own ref)
  *
  * EXIT CODES
  *   0  in sync (check) / written (sync)
@@ -91,6 +93,34 @@ const FROM = argValue("--from");
 // Source loading
 // ---------------------------------------------------------------------------
 
+/**
+ * Module storefront plugins render markup vc-frontend no longer holds (the sales-rep list-sharing
+ * picker, product compare, the passkey widgets). Without them a live id read "removed upstream"
+ * when it had only moved repositories. Declared in config, read here — never transcribed.
+ */
+const PLUGIN_SOURCES_FILE = join(REPO_ROOT, "config", "storefront-plugin-sources.json");
+function pluginSources() {
+  if (args.includes("--no-plugins")) return [];
+  return JSON.parse(readFileSync(PLUGIN_SOURCES_FILE, "utf8")).sources;
+}
+
+/** Shallow + blobless + sparse clone of one subtree. @returns {{root, commit, cleanup}} */
+function cloneSubtree(repo, ref, subtree) {
+  const dir = mkdtempSync(join(tmpdir(), `${repo.split("/")[1]}-`));
+  try {
+    execFileSync("git", ["clone", "--depth", "1", "--filter=blob:none", "--no-checkout", "--branch", ref,
+      `https://github.com/${repo}.git`, dir], { stdio: "pipe" });
+    execFileSync("git", ["-C", dir, "sparse-checkout", "init", "--cone"], { stdio: "pipe" });
+    execFileSync("git", ["-C", dir, "sparse-checkout", "set", subtree], { stdio: "pipe" });
+    execFileSync("git", ["-C", dir, "checkout"], { stdio: "pipe" });
+  } catch (err) {
+    rmSync(dir, { recursive: true, force: true });
+    throw new Error(`clone ${repo}@${ref} failed: ${String(err.stderr || err.message).trim().split("\n").pop()}`);
+  }
+  const commit = execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+  return { root: dir, commit, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
 /** @returns {{root: string, commit: string, cleanup: () => void}} */
 function loadSource() {
   if (FROM) {
@@ -107,15 +137,25 @@ function loadSource() {
     return { root, commit, cleanup: () => {} };
   }
 
-  const dir = mkdtempSync(join(tmpdir(), "vc-frontend-"));
   // Shallow + blobless + sparse: the tree is what we need, not the history or every blob.
-  execFileSync("git", ["clone", "--depth", "1", "--filter=blob:none", "--no-checkout", "--branch", REF,
-    `https://github.com/${REPO}.git`, dir], { stdio: "pipe" });
-  execFileSync("git", ["-C", dir, "sparse-checkout", "init", "--cone"], { stdio: "pipe" });
-  execFileSync("git", ["-C", dir, "sparse-checkout", "set", SUBTREE], { stdio: "pipe" });
-  execFileSync("git", ["-C", dir, "checkout"], { stdio: "pipe" });
-  const commit = execFileSync("git", ["-C", dir, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
-  return { root: dir, commit, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  return cloneSubtree(REPO, REF, SUBTREE);
+}
+
+/** Merge per-source extractions; the first source to declare a name or prefix keeps it. */
+function mergeExtractions(parts) {
+  const staticNames = new Map();
+  const patterns = new Map();
+  const unresolved = [];
+  for (const p of parts) {
+    for (const s of p.staticNames) if (!staticNames.has(s.name)) staticNames.set(s.name, s);
+    for (const t of p.patterns) if (!patterns.has(t.prefix)) patterns.set(t.prefix, t);
+    unresolved.push(...p.unresolved);
+  }
+  return {
+    staticNames: [...staticNames.values()].sort((a, b) => a.name.localeCompare(b.name)),
+    patterns: [...patterns.values()].sort((a, b) => a.prefix.localeCompare(b.prefix)),
+    unresolved: unresolved.sort((a, b) => a.file.localeCompare(b.file) || a.expr.localeCompare(b.expr)),
+  };
 }
 
 function walk(dir, out = []) {
@@ -208,8 +248,9 @@ export function extractSelectors(files, readFile, rootForRel) {
 // Render
 // ---------------------------------------------------------------------------
 
-function render({ staticNames, patterns, unresolved, commit, sourcedFrom }) {
+function render({ staticNames, patterns, unresolved, commit, sourcedFrom, plugins = [] }) {
   const lit = (s) => JSON.stringify(s);
+  const pluginHeader = plugins.map((p) => ` * Plugin:      ${p.repo}@${p.ref} ${p.subtree}/ @ ${p.commit}`).join("\n");
   return `/**
  * AUTO-GENERATED — DO NOT EDIT BY HAND.
  *
@@ -222,7 +263,7 @@ function render({ staticNames, patterns, unresolved, commit, sourcedFrom }) {
  * Ref:         ${REF}
  * Commit:      ${commit}
  * Subtree:     ${SUBTREE}/
- * Regenerate:  npm run selectors:sync
+${pluginHeader ? `${pluginHeader}\n` : ""} * Regenerate:  npm run selectors:sync
  * Drift-guard: npm run selectors:check   (CI gate)
  */
 
@@ -276,6 +317,9 @@ export const SOURCE = {
   ref: ${lit(REF)},
   commit: ${lit(commit)},
   sourcedFrom: ${lit(sourcedFrom)},
+  plugins: [
+${plugins.map((p) => `    { repo: ${lit(p.repo)}, ref: ${lit(p.ref)}, subtree: ${lit(p.subtree)} },`).join("\n")}
+  ],
   staticCount: ${staticNames.length},
   patternCount: ${patterns.length},
   unresolvedCount: ${unresolved.length},
@@ -290,17 +334,36 @@ export const SOURCE = {
 function main() {
   const sourcedFrom = FROM ? `local checkout ${resolve(FROM)}` : `https://github.com/${REPO}@${REF}`;
   let extracted, commit, cleanup = () => {};
+  const plugins = [];
+  const cleanups = [];
   try {
     const src = loadSource();
     commit = src.commit;
-    cleanup = src.cleanup;
+    cleanups.push(src.cleanup);
     const root = join(src.root, SUBTREE);
     if (!existsSync(root) || !statSync(root).isDirectory()) throw new Error(`${root} is not a directory`);
     const files = walk(root);
     if (files.length === 0) throw new Error(`no .vue/.ts files under ${root}`);
-    extracted = extractSelectors(files, (f) => readFileSync(f, "utf8"), src.root);
+    const parts = [extractSelectors(files, (f) => readFileSync(f, "utf8"), src.root)];
+    for (const p of pluginSources()) {
+      const ps = cloneSubtree(p.repo, p.ref, p.subtree);
+      cleanups.push(ps.cleanup);
+      const proot = join(ps.root, p.subtree);
+      if (!existsSync(proot) || walk(proot).length === 0) {
+        throw new Error(`${p.repo}@${p.ref} has no .vue/.ts under ${p.subtree} — the plugin moved; update config/storefront-plugin-sources.json`);
+      }
+      const part = extractSelectors(walk(proot), (f) => readFileSync(f, "utf8"), ps.root);
+      const tag = (file) => `${p.repo.split("/")[1]}:${file}`;
+      part.staticNames.forEach((s) => (s.file = tag(s.file)));
+      part.patterns.forEach((t) => (t.file = tag(t.file)));
+      part.unresolved.forEach((u) => (u.file = tag(u.file)));
+      parts.push(part);
+      plugins.push({ ...p, commit: ps.commit });
+    }
+    extracted = mergeExtractions(parts);
+    cleanup = () => cleanups.forEach((c) => c());
   } catch (err) {
-    cleanup();
+    cleanups.forEach((c) => c());
     console.error(`[selectors:${MODE}] CANNOT REACH SOURCE — ${err.message}`);
     console.error(`[selectors:${MODE}] This is advisory, not a pass. Re-run with network, or`);
     console.error(`[selectors:${MODE}] point at a local checkout: --from ../vc-frontend`);
@@ -308,9 +371,10 @@ function main() {
   }
   cleanup();
 
-  const next = render({ ...extracted, commit, sourcedFrom });
+  const next = render({ ...extracted, commit, sourcedFrom, plugins });
 
   console.log(`[selectors:${MODE}] source     : ${sourcedFrom} @ ${commit.slice(0, 12)}`);
+  for (const p of plugins) console.log(`[selectors:${MODE}] plugin     : ${p.repo}@${p.ref} @ ${p.commit.slice(0, 12)}`);
   console.log(`[selectors:${MODE}] static     : ${extracted.staticNames.length}`);
   console.log(`[selectors:${MODE}] patterns   : ${extracted.patterns.length} (${extracted.patterns.map((p) => p.prefix).slice(0, 6).join(", ")}${extracted.patterns.length > 6 ? ", …" : ""})`);
   console.log(`[selectors:${MODE}] unresolved : ${extracted.unresolved.length} binding(s) — the surface is wider than the static list`);
@@ -321,6 +385,7 @@ function main() {
     (s ?? "")
       .replace(/\r\n/g, "\n")
       .replace(/^ \* (Ref|Commit|Source):.*$/gm, "")
+      .replace(/^( \* Plugin: .*) @ [0-9a-f]+$/gm, "$1")
       .replace(/^  (commit|ref|sourcedFrom): .*$/gm, "");
 
   if (MODE === "check") {

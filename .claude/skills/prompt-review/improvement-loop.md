@@ -10,7 +10,7 @@ evidence supports. Every edit here is `PROPOSE` (`healing-playbook.md`).
 |---|---|---|
 | Git history of the prompt | Steps that keep getting patched: fixed 3× is a design problem, not 3 typos | `git log -p --follow -- <file>`; look for repeated hunks and "fix"/"stop"/"never" subjects |
 | `docs/decisions/*.md` | Incidents already attributed to it | `grep -nw "<name>" docs/decisions/*.md` |
-| `/vc-self-check` | Flagged spans, struggle sub-signals, silent-suspect runs (vc-fix skills with telemetry on) | Run it for the session; it returns a finding struct in chat, oracle `.claude/knowledge/diagnostics/skill-expectations.md` |
+| `/vc-self-check` | Flagged spans, struggle sub-signals, silent-suspect runs (vc-fix skills with telemetry on) | Run it for the session; it returns a finding struct in chat, oracle `plugins/vc-fix/knowledge/diagnostics/skill-expectations.md` |
 | `/qa-triage-results` test-defect buckets | Prompts whose authored cases keep producing bad steps/assertions/stale data | Its summary for recent runs |
 | PR review threads | Corrections reviewers keep making to output this prompt produced | GitHub MCP `search_issues` (`is:pr`) then `get_pull_request_reviews` / `get_pull_request_comments` |
 | The user | The run that prompted this | Ask for the session and what went wrong |

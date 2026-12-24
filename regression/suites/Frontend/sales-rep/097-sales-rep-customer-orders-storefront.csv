@@ -179,7 +179,7 @@ SR-CO-013,Search input and status chips render localized labels and never execut
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]
 The store secondary language is DISCOVERED from the store configured languages at run time (never a hardcoded locale) -- if the store carries only one language, record SKIPPED with that reason rather than passing.","rep=@td(SR_REP_PRIMARY.email), culture={{CULTURE_NAME}}","[NAV] {{FRONT_URL}}/company/customer-orders
 [WAIT] the orders grid has rendered
-[ACT] open the language switcher
+[ACT] open the Preferences menu (header pill) > Language group
 [KEY] record every offered language
 [KEY] if only one language is offered, record SKIPPED with reason ""single-language store"" and stop
 [ACT] select a language other than the default
@@ -191,7 +191,7 @@ The store secondary language is DISCOVERED from the store configured languages a
 [DOM] the first row's Date cell and Total cell text use the selected locale's date and currency format (day/month order, decimal and thousands separators) rather than the default locale's format string {BL}
 [STATE] the markup-bearing search term never triggers a live script execution -- no new console error and no alert dialog appears after submission {BL}
 [DOM] after submitting a markup-bearing search term, the orders-grid region contains zero elements matching 'img[src*=onerror]' and zero matching 'script', its empty-state element carries a reset/clear-search control, no dialog is raised, and the console error count is unchanged from the pre-search baseline. The term is never echoed back, so there is no escaped sequence to assert on {OBSERVED}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5733 · Archetype:MONEY · Technique:EG | Promoted: REG-2026-09-02-2055 (2026-09-03) | Behavior:sr.localization.labels-localize,Automated
+[NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5733 · Archetype:MONEY · Technique:EG | Promoted: REG-2026-09-02-2055 (2026-09-03) | Behavior:sr.localization.labels-localize | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Automated
 SR-CO-014,Reopening a filtered and sorted order URL restores that view or degrades to a safe default,Sales Rep > Customer Orders > Storefront,High,PROPOSED-BL-SR-STATE,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]
 SR_REP_PRIMARY serves @td(ORG_TECHFLOW.platform_id).","rep=@td(SR_REP_PRIMARY.email), org=@td(ORG_TECHFLOW.platform_id)","[NAV] {{FRONT_URL}}/company/my-customers/@td(ORG_TECHFLOW.platform_id)/orders
@@ -478,10 +478,10 @@ SR_REP_PRIMARY serves @td(ORG_TECHFLOW.platform_id), which has orders in at leas
 [NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5733 · Archetype:SILENT · Technique:DT | Promoted: REG-2026-09-04-1015 (2026-09-04) | Behavior:sr.customer-orders.status-and-search,Automated
 SR-CO-032,"Zero-match status chip keeps its localized label under a non-English culture, never the raw machine term",Storefront > Sales Rep > Customer Orders > Active filter chips,High,BL-SR-013,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]
-SR_REP_PRIMARY serves @td(ORG_TECHFLOW.platform_id). The storefront offers German (de-DE) as a selectable language -- verify via the language switcher before proceeding; if German is not offered, record SKIPPED with reason ""store does not offer de-DE"" and stop. en-US CANNOT be used for this case: every status term equals its own label under en-US (probed: New/New, Processing/Processing), so only a non-English culture makes a raw-term regression observable. A search term that matches none of this customer's orders is available (a random alphanumeric string), and a future created-date window (2030) that also matches none of this customer's orders is available.","rep={{SALES_REP_EMAIL}}, pwd={{TEST_USER_PASSWORD}}, front={{FRONT_URL}}, org=@td(ORG_TECHFLOW.platform_id)","--- BLOCK: no-match SEARCH TERM with an active status filter ---
+SR_REP_PRIMARY serves @td(ORG_TECHFLOW.platform_id). The storefront offers German (de-DE) as a selectable language -- verify via the Preferences menu (header pill) > Language group before proceeding; if German is not offered, record SKIPPED with reason ""store does not offer de-DE"" and stop. en-US CANNOT be used for this case: every status term equals its own label under en-US (probed: New/New, Processing/Processing), so only a non-English culture makes a raw-term regression observable. A search term that matches none of this customer's orders is available (a random alphanumeric string), and a future created-date window (2030) that also matches none of this customer's orders is available.","rep={{SALES_REP_EMAIL}}, pwd={{TEST_USER_PASSWORD}}, front={{FRONT_URL}}, org=@td(ORG_TECHFLOW.platform_id)","--- BLOCK: no-match SEARCH TERM with an active status filter ---
 [NAV] {{FRONT_URL}}/company/my-customers/@td(ORG_TECHFLOW.platform_id)/orders
 [WAIT] the orders grid has rendered at least one row
-[ACT] open the language switcher
+[ACT] open the Preferences menu (header pill) > Language group
 [KEY] record every offered language; if German (de) is not among them, record SKIPPED with reason ""store does not offer de-DE"" and stop
 [ACT] select German (Deutsch / de) from the language list
 [WAIT] the page reloads under de-DE
@@ -507,7 +507,7 @@ SR_REP_PRIMARY serves @td(ORG_TECHFLOW.platform_id). The storefront offers Germa
 [REL] CHIP_LABEL_ZEROMATCH equals CHIP_LABEL_BEFORE -- the status chip keeps its de-DE localized label when the result set is empty and never renders the raw English machine term (e.g. ""Processing""). BL-SR-013 requires the localized label and names a raw enum key in the UI as its violation signal; an empty facet-derived statusOptions lookup is not licence to surface one {BL}
 [REL] CHIP_LABEL_RESTORED equals CHIP_LABEL_BEFORE -- restoring a non-empty result set leaves the chip label unchanged; taken with the previous assertion the label is invariant across empty and non-empty result sets, so it cannot track totalCount at all {BL}
 [REL] CHIP_LABEL_DATERANGE_ZEROMATCH also equals CHIP_LABEL_BEFORE -- a zero-match reached via the created-date range localizes identically to one reached via search, and DATE_CHIPS_ZEROMATCH render in the de-DE date format (e.g. ""Beginn: 1.1.2030""), so both zero-match routes agree and localization holds page-wide {BL}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","CHIP_LABEL_ZEROMATCH renders the raw English machine term (e.g. Processing) instead of the de-DE label -- this is BL-SR-013's violation signal and the OPEN defect this case guards, CHIP_LABEL_DATERANGE_ZEROMATCH raw while the date chips stay localized, Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5733 · Archetype:FALLBACK · Technique:EG · BL-SR-013 · EXPECTED-RED until the raw-status-label defect is fixed · re-based 2026-09-04 because the row previously ASSERTED the violation and so certified the defect | Behavior:sr.localization.labels-localize,Draft
+[NETWORK] no 4xx/5xx on /graphql","CHIP_LABEL_ZEROMATCH renders the raw English machine term (e.g. Processing) instead of the de-DE label -- this is BL-SR-013's violation signal and the OPEN defect this case guards, CHIP_LABEL_DATERANGE_ZEROMATCH raw while the date chips stay localized, Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5733 · Archetype:FALLBACK · Technique:EG · BL-SR-013 · EXPECTED-RED until the raw-status-label defect is fixed · re-based 2026-09-04 because the row previously ASSERTED the violation and so certified the defect | Behavior:sr.localization.labels-localize | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Draft
 SR-CO-033,"A zero-match filter is disclosed as a closable chip; its close control clears only that term, and Reset filters restores the list",Storefront > Sales Rep > Customer Orders > Active filter chips,High,BL-SR-012,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]
 SR_REP_PRIMARY serves @td(ORG_TECHFLOW.platform_id). A created-date window that matches none of this customer's orders is available (live-discover a window before the earliest order or after the latest). en-US is sufficient -- this case is about disclosure and control presence, not label text. NOTE (BY DESIGN, confirmed by the assignee 2026-09-03): the drawer's Status and ""Kunde auswaehlen"" checkbox groups are hidden when the facet response returns zero terms (v-if=""statuses.length""). This case does NOT assert those drawer groups stay visible -- it asserts only that the active status remains disclosed as a chip outside the drawer, and that the chip's close control clears the term and restores the list.","rep={{SALES_REP_EMAIL}}, pwd={{TEST_USER_PASSWORD}}, front={{FRONT_URL}}, org=@td(ORG_TECHFLOW.platform_id)","[NAV] {{FRONT_URL}}/company/my-customers/@td(ORG_TECHFLOW.platform_id)/orders
@@ -919,10 +919,10 @@ The customer scope argument disappears from the request after Apply
 Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-6001 · Archetype:PARITY · Technique:EP · Behavior:sr.customer-orders.date-range,Draft
 SR-CO-050,Under a non-English culture the Date range label and Remove filter names are translated and chips use that locale input format,Sales Rep > Customer Orders > Storefront,Medium,BL-SR-013,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]
-The store secondary language is DISCOVERED at run time from the language switcher, never hardcoded. If the store offers only one language, record SKIPPED with reason 'single-language store' and stop. The chosen language MUST differ from English, otherwise raw-key and untranslated strings are indistinguishable from correct ones. Viewport 1920.",rep=@td(SR_REP_PRIMARY.email),"[VIEWPORT] 1920x1080
+The store secondary language is DISCOVERED at run time from the Preferences menu (header pill) > Language group, never hardcoded. If the store offers only one language, record SKIPPED with reason 'single-language store' and stop. The chosen language MUST differ from English, otherwise raw-key and untranslated strings are indistinguishable from correct ones. Viewport 1920.",rep=@td(SR_REP_PRIMARY.email),"[VIEWPORT] 1920x1080
 [NAV] {{FRONT_URL}}/company/customer-orders
 [WAIT] the orders grid has rendered
-[ACT] open the language switcher
+[ACT] open the Preferences menu (header pill) > Language group
 [KEY] record every offered language; if only one is offered record SKIPPED with reason 'single-language store' and stop
 [ACT] select a language other than English
 [WAIT] the page reloads under the selected locale
@@ -939,7 +939,7 @@ The store secondary language is DISCOVERED at run time from the language switche
 [NETWORK] no 4xx/5xx on /graphql","A raw key such as ui_kit.accessibility.open_calendar_for is spoken or shown
 Chip date in US format while the inputs use the locale format
 Two chip close buttons share a name
-Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-6001 · Archetype:FALLBACK · Technique:EP · Behavior:sr.customer-orders.filter-chips,Draft
+Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-6001 · Archetype:FALLBACK · Technique:EP · Behavior:sr.customer-orders.filter-chips | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Draft
 SR-CO-051,"The date range can be set, applied and cleared by keyboard alone with focus returning to the trigger",Sales Rep > Customer Orders > Storefront,Medium,BL-A11Y-001,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:SR_REP_PRIMARY]
 Viewport 1920 (split layout). No filter applied. Keyboard only: NO pointer clicks after the page has loaded. The calendar is teleported out of the drawer's DOM, so focus order and focus return are the risk. KB_START and KB_END are two day cells chosen with the arrow keys (any valid ordered pair).",rep=@td(SR_REP_PRIMARY.email),"[VIEWPORT] 1920x1080

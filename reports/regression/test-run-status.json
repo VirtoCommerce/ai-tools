@@ -1,35 +1,19 @@
 {
-  "runId": "REG-2026-12-03-1651",
+  "runId": "REG-2026-12-24-1433",
   "status": "completed",
-  "startedAt": "2026-12-03T15:51:42.358Z",
-  "selection": "110a,111 --ids MFASF-024,MFASF-025,MFASF-026,MFASF-028,MFA-082 --no-promote (qa-test-lifecycle VCST-6985 5a, window W3 CustomerChoice)",
   "env": "vcst",
-  "windowStart": "2026-12-03T15:51:42.358Z",
+  "ticket": "VCST-7308",
+  "selection": "072f --ids (6 cases, PR #816 review fixes)",
+  "startedAt": "2026-12-24T11:34:01.319Z",
   "suites": {
-    "111": {
+    "072f": {
       "status": "done",
       "lane": "browser",
-      "cases": 4,
-      "description": "Auth MFA Sign-In (storefront)",
       "browser": "playwright-chrome",
-      "startedAt": "2026-12-03T15:52:38.146Z",
-      "pass": 2,
-      "fail": 2,
-      "blocked": 0,
-      "finishedAt": "2026-12-03T16:01:03.657Z"
-    },
-    "110a": {
-      "status": "done",
-      "lane": "browser",
-      "cases": 1,
-      "description": "MFA modes: REST, xAPI and Backoffice",
-      "browser": "playwright-chrome",
-      "startedAt": "2026-12-03T16:01:03.658Z",
-      "pass": 1,
+      "pass": 6,
       "fail": 0,
-      "blocked": 0,
-      "finishedAt": "2026-12-03T16:03:24.128Z"
+      "blocked": 0
     }
   },
-  "finishedAt": "2026-12-03T16:03:45.367Z"
+  "finishedAt": "2026-12-24T11:51:16.345Z"
 }

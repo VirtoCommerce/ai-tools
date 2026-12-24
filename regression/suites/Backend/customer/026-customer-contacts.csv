@@ -614,3 +614,46 @@ The case is vacuous if every visible row shares one Modified Date, or if the rel
 [REL] the Modified Dates in ORDER_AFTER_SEARCH are in non-decreasing order, and the header still shows the ascending indicator {SPEC} (VCST-4884)
 [NETWORK] the next header click sends sort = 'modifiedDate:desc' and the one after sends 'modifiedDate:asc' — the sort field is never empty on any of the three requests {SPEC} (VCST-4884)
 [REL] ORDER_DESC is in non-increasing order and ORDER_ASC_AGAIN is in non-decreasing order {SPEC} (VCST-4884)",[CONSOLE] no error during the sort/search sequence; [NETWORK] no 4xx/5xx on /api/members/search,sort field empty on the search request; rows not ordered by Modified Date after the keyword; sort cycle asc → empty → desc → empty,Clear the search field and restore the default sort; hide the 'Modified Date' column if it was enabled by this case,VCST-4884 · Archetype:PARITY · Technique:ST · Catches:VCST-4884 · Admin SPA Contacts grid; POST /api/members/search; relates VP-9053,Draft
+CUST-174,Contact name with a template expression - the Companies and contacts grid and the contact blade (header and collapsed spine) show it as stored; a plain braces-and-quotes name stays unchanged,Customer > Contact Management > Name Rendering,Critical,,,"[PRE:CLEAR_SESSION]
+[PRE:SIGNIN_AS:ADMIN]
+The stand serves the blade-title fix: vc-module-admin-angular-js 3.1100.0 or later, or a support line at Platform 3.1076.21 / 3.1039.23 / 3.1007.31 or later (VCST-7048 release comment 2026-11-30); served bundle checked (VC-DEPLOY-003). A stand below these is BLOCKED (build not delivered), never FAIL
+Admin language English, Classic look, window 1920x1080; the search index is healthy (the two contacts are polled into the member index in Steps)
+Both contacts are created in Steps over REST with the name set directly on the member record. The storefront path is not used: XProfile 3.1030.0 / 3.1020.7 and later check name, full name and middle name with NameValidationPattern (vc-module-profile-experience-api#167), so contacts already stored before that check - and names written through REST - are the exposure that remains, and the Admin fix is what protects them
+Spine caveat: the blade template on Stable 15 and Stable 14 shows the title only in the header and has no collapsed-blade (spine) title (VCST-7048 comment 2026-11-30). There the spine and tooltip assertions are NOT_APPLICABLE, and the blade header read in suite 020b covers that line. If no spine renders on any other line after the step below, the spine assertions are NOT_APPLICABLE with the reason recorded, never PASS","back_url={{BACK_URL}}, probe_name = AGENT-TEST-<random-data 6, lowercase letters only> {{7*191}} (typed literally, braces included; not a {{VAR}} token; evaluated form would be 1337), control_name = AGENT-TEST-<random-data 6, lowercase letters only> {one} ""two"" 'three' (single braces, double and single quote), contact_email = <random-data unique email with the AGENT-TEST- prefix>, one per contact","[AUTH] obtain an admin Bearer token for the signed-in Admin lane account (POST {{BACK_URL}}/connect/token; the credentials come from the lane, never typed here)
+[SETUP] POST {{BACK_URL}}/api/members with body {""memberType"":""Contact"",""firstName"":<random-data name>,""lastName"":<random-data name>,""fullName"":probe_name,""name"":probe_name,""emails"":[contact_email],""status"":""Approved""}; capture probe_id; if the server rejects the name, BLOCKED on the name rule (report the server message, never strip the braces)
+[SETUP] POST {{BACK_URL}}/api/members with the same body shape for control_name; capture control_id
+[HTTP] GET {{BACK_URL}}/api/members/probe_id - capture name as stored_probe (the server's own copy is the oracle)
+[HTTP] GET {{BACK_URL}}/api/members/control_id - capture name as stored_control
+[WAIT] poll POST {{BACK_URL}}/api/members/search with body {""keyword"":<the random suffix shared by both names>,""take"":20} every 5 s until both ids are returned; not within 120 s is BLOCKED (index lag), never FAIL
+[NAV] open {{BACK_URL}} in the browser context the preflight signed in (1920x1080, English UI, Classic look)
+[WAIT] the Admin SPA shell renders
+[NAV] open the 'Companies and contacts' blade from the 'Contacts' menu
+[WAIT] the members grid renders
+[ACT] fill 'Search': the random suffix shared by both names
+[KEY] press Enter
+[WAIT] the grid reloads and shows two rows, one per contact
+[CAPTURE] the member name cell text of the probe row as probe_grid and of the control row as control_grid
+[ACT] click the probe contact's row
+[WAIT] the contact blade opens
+[CAPTURE] the title text of the contact blade header as probe_header
+[ACT] open a child blade from the contact blade (one of the widgets in its widget column)
+[WAIT] the child blade opens and the contact blade collapses into a narrow vertical strip (the spine); if none appears, narrow the window to 1280 px and open one more child blade; if still none, record NO_SPINE
+[CAPTURE] the text of the contact blade's spine label as probe_spine_label
+[ACT] hover the spine strip labelled with probe_name
+[CAPTURE] the tooltip text (the title attribute) shown for that strip in the page snapshot as probe_spine_tooltip
+[ACT] close the child blade
+[ACT] close the contact blade
+[ACT] click the control contact's row
+[WAIT] the contact blade opens
+[CAPTURE] the title text of the contact blade header as control_header
+[ACT] open the same child blade as for the probe contact
+[WAIT] the contact blade collapses into a strip, or NO_SPINE as above
+[CAPTURE] the spine label text as control_spine_label
+[ACT] hover the spine strip labelled with control_name
+[CAPTURE] the tooltip text (the title attribute) shown for that strip in the page snapshot as control_spine_tooltip
+[HTTP] GET {{BACK_URL}}/api/members/probe_id again - capture name as stored_probe_after","[REL] probe_grid, probe_header, probe_spine_label and probe_spine_tooltip each equal stored_probe, byte for byte; where a strip or cell truncates with an ellipsis the visible part is a prefix of stored_probe {SPEC} (VCST-7048 comment 2026-11-30: contact blades show their titles as stored)
+[REL] the substring 1337 occurs in none of probe_grid, probe_header, probe_spine_label and probe_spine_tooltip, and the typed text {{7*191}} occurs in each {SPEC} (VCST-7039 AC: a contact named {{7*7}} shows as {{7*7}} in the blade header and the spine, not as 49)
+[REL] control_grid, control_header, control_spine_label and control_spine_tooltip each equal stored_control, with the single braces and both quote marks intact {SPEC} (VCST-7048 comment: titles that are not translation keys are shown as plain text; positive control for ordinary text)
+[REL] stored_probe equals the probe_name that was sent and stored_probe_after equals stored_probe {SPEC} (VCST-7048: the fix is in the rendering; neither the server nor the Admin rewrote the name)","[CONSOLE] no Angular $parse / Lexical Error / Syntax Error message while the grid renders and the contact blade opens or collapses
+[NETWORK] no 4xx/5xx on the Admin API calls (POST /api/members/search, GET /api/members/<id>) these blades issue
+[API] GET /api/members/<id> returns each contact with the name exactly as created (200)","A grid cell, header, strip or tooltip reading 1337 in place of the typed expression; Angular parse error in the console on opening the contact blade; POST /api/members rejects the braces or quotes (BLOCKED on the name rule); the contacts never reach the member index within 120 s (BLOCKED); no spine renders at either width (spine assertions NOT_APPLICABLE, never PASS)",Delete the two AGENT-TEST- contacts created in Steps (DELETE /api/members?ids=<id>&ids=<id>); none if neither was created,"VCST-7039 VCST-7048 · Archetype:INJECT · Technique:EG · Catches:VCST-7039 · customer-name half of VCST-7039 report 4 and VCST-7048 · PR VirtoCommerce/vc-module-admin-angular-js#8, vc-module-profile-experience-api#167 · Draft: spine step and grid cell text unobserved - live --verify required before Reviewed",Draft

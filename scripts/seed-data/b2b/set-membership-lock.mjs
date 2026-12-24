@@ -110,7 +110,20 @@ async function resolveLane(lane) {
   });
 
   const activeOrgId = await resolveActiveOrg(alias, aliases, legs);
-  return { lane, alias, userId, legs, activeOrgId, allowedIds: legs.map((l) => l.membershipId) };
+  const v6 = await resolveV6(aliases);
+  return { lane, alias, userId, legs, activeOrgId, allowedIds: legs.map((l) => l.membershipId), readOnlyIds: v6.memberships.map((m) => m.id) };
+}
+
+/**
+ * The read-only V6 account, resolved LIVE like a lane: userId from the per-env overlay, its memberships
+ * from the platform. Nothing transcribed — a re-seed gives it new ids, and a stale id would make the
+ * named refusal silent and `--verify` report a healthy V6 as unlocked.
+ */
+async function resolveV6(aliases = loadLayeredAliases()) {
+  const userId = String(aliases?.[V6_IS_READ_ONLY.alias]?.userId || '').trim();
+  if (!userId) return { userId: null, memberships: [] };
+  const found = await api('POST', '/api/customer/organization-memberships/search', { userId, take: 50 }, { expectStatus: [200, 201] });
+  return { userId, memberships: found?.results || found?.items || [] };
 }
 
 /**
@@ -151,7 +164,7 @@ const getMembership = (id) => api('GET', `/api/customer/organization-memberships
  * 404. A run that trusted the status code would report success over having done nothing.
  */
 async function applyLeg(ctx, leg) {
-  assertWritable(leg.membershipId, ctx.allowedIds, { lane: ctx.lane });
+  assertWritable(leg.membershipId, ctx.allowedIds, { lane: ctx.lane, readOnlyIds: ctx.readOnlyIds });
 
   const before = await getMembership(leg.membershipId);
   if (!before?.id) throw new Error(`membership ${leg.membershipId} does not exist on ${TEST_ENV}`);
@@ -260,7 +273,7 @@ async function applyState(lane, stateName) {
   if (oth) verbose(`the ${oth} lane (${LANES[oth]}) is untouched by this run`);
 
   const plan = planState(stateName, ctx.legs, ctx.activeOrgId, { offsetMs: EXPIRES_IN });
-  for (const leg of plan) assertWritable(leg.membershipId, ctx.allowedIds, { lane });
+  for (const leg of plan) assertWritable(leg.membershipId, ctx.allowedIds, { lane, readOnlyIds: ctx.readOnlyIds });
 
   if (!tokenSurvivesState(stateName) && !DRY_RUN) {
     log('  NOTE: this state lands IsCurrentlyLocked=true, so ALL of this user\'s sessions are terminated');
@@ -342,11 +355,18 @@ async function main() {
   if (VERIFY) {
     let residue = 0; let mismatch = 0;
     for (const l of lanes) { const r = await verifyLane(l); residue += r.residue; mismatch += r.mismatch; }
-    log(`\nread-only V6 reference (NEVER written by this script): ${V6_IS_READ_ONLY.alias} membership ${V6_IS_READ_ONLY.membershipId}`);
-    const v6 = await getMembership(V6_IS_READ_ONLY.membershipId);
-    log(`  ${describeMembership(v6)}  <- must stay locked for ${V6_IS_READ_ONLY.dependedOnBy}`);
-    if (!isCurrentlyLocked(v6)) { log('  ✗ V6 IS NO LONGER LOCKED — suite 082 depends on it; restore it before running anything'); process.exitCode = 1; }
+    const v6 = await resolveV6();
+    log(`\nread-only V6 reference (NEVER written by this script): ${V6_IS_READ_ONLY.alias} (userId ${v6.userId || 'unresolved'})`);
+    let v6Broken = false;
+    if (!v6.userId) { log(`  ✗ @td(${V6_IS_READ_ONLY.alias}.userId) is empty on ${TEST_ENV} — cannot check V6`); v6Broken = true; }
+    else if (!v6.memberships.length) { log(`  ✗ ${V6_IS_READ_ONLY.alias} has no membership on ${TEST_ENV}`); v6Broken = true; }
+    for (const m of v6.memberships) {
+      log(`  ${m.id}: ${describeMembership(m)}  <- must stay locked for ${V6_IS_READ_ONLY.dependedOnBy}`);
+      if (!isCurrentlyLocked(m)) { log('  ✗ V6 IS NO LONGER LOCKED — suite 082 depends on it; restore it before running anything'); v6Broken = true; }
+    }
+    if (v6Broken) process.exitCode = 1;
     if (residue || mismatch) { log(`\nVERIFY FAILED: ${residue} locked leg(s), ${mismatch} predicate disagreement(s)`); process.exitCode = 1; }
+    else if (v6Broken) log('\nVERIFY FAILED: every lane leg is at rest, but V6 is not intact');
     else log('\nVERIFY OK — every lane leg is at the resting state and V6 is intact');
     return;
   }

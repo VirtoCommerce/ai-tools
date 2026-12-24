@@ -38,7 +38,7 @@ Store @td(MSN_STORE_SETTINGS.store_id) has @td(MSN_STORE_SETTINGS.setting_name)=
 [WAIT] authentication completes and the browser settles on its post-login route","[NAV] the post-login route is {{FRONT_URL}}/account/missions rather than the generic account dashboard {BL}
 [DOM] the mission card grid is visible after the redirect, with no second manual navigation {SPEC}
 [STATE] the session is authenticated as the account bound to {{USER_EMAIL}} {BL}","[API] loyaltyMissionProgress fires after authentication and returns a non-empty items collection with an empty errors[]
-[CONSOLE] no unhandled JS errors during the redirect",Post-login lands on the account dashboard and discards returnUrl; the missions page renders its empty state because the query fired before the token was attached; the returnUrl is dropped on a validation retry,Sign out through the account-menu popup in the top header,VCST-5346 | Promoted: REG-2026-09-07-1342 (2026-09-07),Automated
+[CONSOLE] no unhandled JS errors during the redirect",Post-login lands on the account dashboard and discards returnUrl; the missions page renders its empty state because the query fired before the token was attached; the returnUrl is dropped on a validation retry,Sign out through the account menu in the bottom header,VCST-5346 | Promoted: REG-2026-09-07-1342 (2026-09-07) | Synced: vc-frontend#2701 VCST-6236 (2026-12-08),Automated
 MSNF-004,Missions feature flag off removes the sidebar entry and the route renders no missions,Loyalty > Missions > Access & Routing,Critical,BL-CROSS-006,,"[EXCLUSIVE:store setting Loyalty.Missions.Enable] [PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 REQUIRES AN ADMIN TOGGLE. Before execution, set @td(MSN_STORE_SETTINGS.setting_name) to false for store @td(MSN_STORE_SETTINGS.store_id) in the Admin store settings under the @td(MSN_STORE_SETTINGS.setting_group) group, leaving @td(MSN_STORE_SETTINGS.base_setting_name) true. The observed live value of the flag is @td(MSN_STORE_SETTINGS.missions_enabled), and the platform default is @td(MSN_STORE_SETTINGS.platform_default). The toggle MUST be restored in Cleanup or every other case in this suite is invalidated.",front_url={{FRONT_URL}}; store_id=@td(MSN_STORE_SETTINGS.store_id); missions_flag=@td(MSN_STORE_SETTINGS.setting_name); platform_default=@td(MSN_STORE_SETTINGS.platform_default),"[PRE:CLEAR_SESSION]
@@ -810,7 +810,7 @@ The localized fixture is seeded with a name and a description in both the defaul
 [NAV] {{FRONT_URL}}/account/missions
 [WAIT] the mission card grid has rendered at least one card and no loading skeleton is visible
 [ACT] read the card title for the localized fixture in the default storefront language
-[ACT] switch the storefront language to the alternate locale using the language selector
+[ACT] switch the storefront language to the alternate locale using the Preferences menu (header pill) > Language group
 [WAIT] the missions page has re-rendered in the alternate language
 [ACT] read the card title for the same mission
 [ACT] click the open-mission control on that card
@@ -820,7 +820,7 @@ The localized fixture is seeded with a name and a description in both the defaul
 [DOM] in the alternate language the modal description @td(MSN_LOCALIZED.description_alternate) is visible {OBSERVED}
 [DOM] missions with no translation for the alternate locale fall back to their stored default name, and a blank title is absent {BL}
 [DOM] the surrounding chrome — type labels, chips, controls and empty-state copy — is also translated, and default-language copy is absent from it {OBSERVED}","[API] the localizedName and description fields returned change with the requested culture, and errors[] is empty
-[CONSOLE] no missing-translation warnings for the missions namespace in the alternate locale",The card title stays in the default language after the switch; untranslated missions render blank instead of falling back; only mission names translate while every label stays in the default language,Switch the storefront language back to the default locale,VCST-5346 | Promoted: VCST-5346 (2026-08-27),Automated
+[CONSOLE] no missing-translation warnings for the missions namespace in the alternate locale",The card title stays in the default language after the switch; untranslated missions render blank instead of falling back; only mission names translate while every label stays in the default language,Switch the storefront language back to the default locale,VCST-5346 | Promoted: VCST-5346 (2026-08-27) | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Automated
 MSNF-053,"Days-left label pluralises correctly — merged BVA pair: plural (more than 1 day) and the singular boundary (exactly 1 day) in one case, replacing the separately-filed MSNF-070",Loyalty > Missions > Internationalisation,Medium,,,"State from MSNF-017 (danger-badge case) — @td(MSN_ENDING_SOON.name) card visible (5 days, plural branch). A second read on a mission ending in exactly 1 day (singular boundary) — same fixture family as MSNF-056's ends-today case, one day further out. Merge of the prior MSNF-053 (plural) and MSNF-070 (singular=1): both tested the SAME pluralisation rule at two points on the same rendering path; kept as one case with the boundary as the discriminating value, per the coordinator's redistribution review 2026-08-28.",front_url={{FRONT_URL}},"[NAV] {{FRONT_URL}}/account/missions
 [WAIT] the mission card grid has rendered at least one card and no loading skeleton is visible
 [ACT] read the days-left label on the card for @td(MSN_ENDING_SOON.name)
@@ -1236,9 +1236,9 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [ACT] record the total-units figure in the summary block
 [ACT] click the modal's Close control
 [WAIT] the modal has been dismissed
-[ACT] record the active currency code of the header currency selector as CURRENCY_DEFAULT
-[ACT] click the header currency selector (data-test-id 'currency-selector-button')
-[WAIT] the currency list has rendered its options
+[ACT] record the active currency code of the Preferences menu (header pill) > Currency group as CURRENCY_DEFAULT
+[ACT] click the Preferences pill (data-test-id 'preferences-menu-button') to open its Currency group
+[WAIT] the Currency group (data-test-id 'preferences-menu-currencies') has rendered its options
 [ACT] click the currency option whose code is @td(MSN_E2E_PRODUCT_A.currency_secondary)
 [WAIT] the storefront has re-rendered under the newly selected currency
 [NAV] {{FRONT_URL}}/account/missions
@@ -1251,8 +1251,8 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [ACT] record the cart subtotal amount with its currency code as SUBTOTAL_SECONDARY
 [ACT] click the modal's Close control
 [WAIT] the modal has been dismissed
-[ACT] click the header currency selector (data-test-id 'currency-selector-button')
-[WAIT] the currency list has rendered its options
+[ACT] click the Preferences pill (data-test-id 'preferences-menu-button') to open its Currency group
+[WAIT] the Currency group (data-test-id 'preferences-menu-currencies') has rendered its options
 [ACT] click the currency option whose code is CURRENCY_DEFAULT
 [WAIT] the storefront has re-rendered under the restored currency","[MATH] with only the row for @td(MSN_E2E_PRODUCT_B.sku) at a non-zero quantity, the cart subtotal = that row unit price × its stepper quantity, to two decimal places {BL}
 [MATH] with both rows at a non-zero quantity, the cart subtotal = the sum over rows of unit price × stepper quantity, to two decimal places {BL}
@@ -1261,7 +1261,7 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [REL] the total-units figure == the sum of the stepper values across the rows {SPEC}
 [FORMAT] exactly one currency code appears across the rows and the subtotal of a single modal, so no modal renders a sum of amounts denominated differently {BL}
 [REL] DECIDABILITY GATE - if @td(MSN_E2E_PRODUCT_A.currency) equals @td(MSN_E2E_PRODUCT_A.currency_secondary), or the selector does not offer the secondary currency, or the active code did not change after the switch, the control arm is BLOCKED:PRECONDITION_UNMET and never PASS: a single-currency session cannot distinguish a row-derived label from a constant {DOC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5346 · Archetype:MONEY · Technique:BVA | Promoted: REG-2026-09-07-1342 (2026-09-07) | re-based after PR #2524 (REG-2026-10-01-1243) to the redesigned SKU modal,Automated
+[NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5346 · Archetype:MONEY · Technique:BVA | Promoted: REG-2026-09-07-1342 (2026-09-07) | re-based after PR #2524 (REG-2026-10-01-1243) to the redesigned SKU modal | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Automated
 MSNF-079,Mission card and its featured-SKU modal report the same targets-met count on an unchanged cart,Loyalty > Missions > Display Link (L6),Medium,,,"[PRE:CLEAR_SESSION]
 Store @td(MSN_STORE_SETTINGS.store_id) has @td(MSN_STORE_SETTINGS.setting_name)=true and @td(MSN_STORE_SETTINGS.base_setting_name)=true.
 The missions-e2e fixture set minted for run @td(MSN_E2E_RUN.run_id) is seeded and its drift guard is green, so the account @td(MSN_E2E_USER_003.email) resolves the public missions @td(MSN_E2E_ORDERVALUE.name), @td(MSN_E2E_PERSKU.name) and @td(MSN_E2E_PERSKU_PTS.name) through loyaltyMissionProgress — all three are Published, public and carry AnyUserGroupCondition, so they are visible to any signed-in account.
@@ -1330,7 +1330,7 @@ Store @td(MSN_STORE_SETTINGS.store_id) has @td(MSN_STORE_SETTINGS.setting_name)=
 The missions-e2e fixture set minted for run @td(MSN_E2E_RUN.run_id) is seeded and its drift guard is green, so the account @td(MSN_E2E_USER_003.email) resolves the public mission @td(MSN_E2E_PERSKU.name) through loyaltyMissionProgress — it is Published, public and carries AnyUserGroupCondition, so it is visible to any signed-in account.
 WHAT THIS CASE DISCRIMINATES, AND WHY THE FIXTURE HAS TO BE SHAPED THIS WAY. The rendered product price is AllPrices.FirstOrDefault and the resolver-context currencyCode is consumed ONLY for the empty-price fallback, so on a SINGLE-priced product the currency argument is structurally unobservable: one price row means FirstOrDefault and a currency-aware selection return the same row, and in a second currency both fall to the same empty-price fallback. A modal-versus-product-detail comparison cannot see it either, because a wrong price is wrong on BOTH surfaces. The discriminating reading therefore has to be taken on a DUAL-PRICED row. @td(MSN_E2E_PRODUCT_A.sku) carries a price in @td(MSN_E2E_PRODUCT_A.currency) AND a different price in @td(MSN_E2E_PRODUCT_A.currency_secondary); @td(MSN_E2E_PRODUCT_B.sku) is priced in @td(MSN_E2E_PRODUCT_B.currency) only and is the in-modal control. Both are goal items of @td(MSN_E2E_PERSKU.name), so both rows arrive in the same modal response and neither reading can be blamed on a different request.
 THE TWO AMOUNTS DIFFER ON PURPOSE. Every currency on this environment is registered at exchangeRate 1, so equal amounts would make a CONVERTING implementation indistinguishable from a correctly SELECTING one. With @td(MSN_E2E_PRODUCT_A.list_price) and @td(MSN_E2E_PRODUCT_A.list_price_secondary) a single reading pair separates three outcomes — (i) correct selection: each session shows that session own fixture amount under that session own currency code; (ii) 1:1 exchange-rate conversion: the default-currency AMOUNT appears under the secondary currency CODE; (iii) AllPrices.FirstOrDefault: the default-currency amount appears under the DEFAULT currency code in both sessions, i.e. the same row served twice.
-DECIDABILITY GATE — evaluate BEFORE any modal price is read, and never from a modal reading. (a) @td(MSN_E2E_PRODUCT_A.list_price) and @td(MSN_E2E_PRODUCT_A.list_price_secondary) must both be non-zero and must differ from one another, and @td(MSN_E2E_PRODUCT_A.currency) must differ from @td(MSN_E2E_PRODUCT_A.currency_secondary); (b) the storefront currency selector must offer @td(MSN_E2E_PRODUCT_A.currency_secondary). If either fails, the discriminating arm is BLOCKED:PRECONDITION_UNMET and never PASS — a single-currency environment, or a fixture that has collapsed back to one price, makes the prices looking right indistinguishable from a currencyCode argument that changed nothing. Read the direction of this gate carefully: it is a gate on the FIXTURE and on the SELECTOR. A modal reading that fails to differ across the two sessions is a FAIL of this case, never a BLOCKED.
+DECIDABILITY GATE — evaluate BEFORE any modal price is read, and never from a modal reading. (a) @td(MSN_E2E_PRODUCT_A.list_price) and @td(MSN_E2E_PRODUCT_A.list_price_secondary) must both be non-zero and must differ from one another, and @td(MSN_E2E_PRODUCT_A.currency) must differ from @td(MSN_E2E_PRODUCT_A.currency_secondary); (b) the Preferences menu (header pill) > Currency group must offer @td(MSN_E2E_PRODUCT_A.currency_secondary). If either fails, the discriminating arm is BLOCKED:PRECONDITION_UNMET and never PASS — a single-currency environment, or a fixture that has collapsed back to one price, makes the prices looking right indistinguishable from a currencyCode argument that changed nothing. Read the direction of this gate carefully: it is a gate on the FIXTURE and on the SELECTOR. A modal reading that fails to differ across the two sessions is a FAIL of this case, never a BLOCKED.
 KNOWN OPEN DIVERGENCE, asserted not inverted: @td(MSN_E2E_PRODUCT_B.sku) has no price list in @td(MSN_E2E_PRODUCT_A.currency_secondary), and BL-PRICE-005 requires a product with no price list in the selected currency to present as unavailable rather than to carry a price. This build renders it as a zero amount instead. The assertion that states the rule is therefore expected RED on this build; it is scored on its own line and the currency-selection verdict is read independently of it. Do not weaken it to match what the build does.
 DISPOSABLE FIXTURE, TERMINAL ONCE COMPLETED: mission progress is monotonic with no reset path, and a sibling suite placing real orders on these accounts can consume them between seed and execution. Read the mission status chip as the FIRST observation; if @td(MSN_E2E_PERSKU.name) already reads as completed, stop and record BLOCKED:PRECONDITION_UNMET — never a PASS and never a FAIL. A completed featured-SKU mission opens a read-only modal with no product rows to price, so the status read is also what keeps this case decidable.
 Build under test: vc-frontend PR #2396 (the loyalty routes are registered at bootstrap regardless of authentication state) against VirtoCommerce.Loyalty PR#14. Assertions about that build are grounded on the source read at the deployed SHA, not on product documentation — no VirtoOZ documentation exists for Missions.","@td(MSN_E2E_PERSKU.name), @td(MSN_E2E_PRODUCT_UNIT.sku)","[PRE:CLEAR_SESSION]
@@ -1344,11 +1344,11 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [ACT] GATE STEP 1b — record @td(MSN_E2E_PRODUCT_A.list_price_secondary) as resolved for this environment
 [ACT] GATE STEP 1c — record @td(MSN_E2E_PRODUCT_A.currency) as resolved for this environment
 [ACT] GATE STEP 1d — record @td(MSN_E2E_PRODUCT_A.currency_secondary) as resolved for this environment. These four fixture declarations are what the discriminating arm rests on, read before any storefront price
-[ACT] click the header currency selector (data-test-id 'currency-selector-button')
-[WAIT] the currency list has rendered its options
+[ACT] click the Preferences pill (data-test-id 'preferences-menu-button') to open its Currency group
+[WAIT] the Currency group (data-test-id 'preferences-menu-currencies') has rendered its options
 [ACT] GATE STEP 2a — record every currency option the selector offers
 [ACT] GATE STEP 2b — record the currency code currently active
-[ACT] dismiss the currency list without changing the selection
+[ACT] close the Preferences menu with Escape without changing the selection
 [NAV] {{FRONT_URL}}/account/missions
 [WAIT] the mission card grid has rendered at least one card, no loading skeleton is visible
 [ACT] read the status chip on the card for @td(MSN_E2E_PERSKU.name)
@@ -1368,8 +1368,8 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [NAV] {{FRONT_URL}}@td(MSN_E2E_PRODUCT_UNIT.url)
 [WAIT] the product detail page has rendered its price
 [ACT] record the independent control price amount with its currency code
-[ACT] click the header currency selector (data-test-id 'currency-selector-button')
-[WAIT] the currency list has rendered its options
+[ACT] click the Preferences pill (data-test-id 'preferences-menu-button') to open its Currency group
+[WAIT] the Currency group (data-test-id 'preferences-menu-currencies') has rendered its options
 [ACT] click the currency option whose code is @td(MSN_E2E_PRODUCT_A.currency_secondary) — the switch targets that currency specifically, because it is the only currency the dual-priced fixture can discriminate in
 [WAIT] the storefront has re-rendered under the newly selected currency
 [NAV] {{FRONT_URL}}@td(MSN_E2E_PRODUCT_UNIT.url)
@@ -1392,10 +1392,10 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [ACT] record every distinct currency code appearing across the modal product rows a second time
 [ACT] click the modal's Close control
 [WAIT] the modal has been dismissed
-[ACT] click the header currency selector (data-test-id 'currency-selector-button')
-[WAIT] the currency list has rendered its options
+[ACT] click the Preferences pill (data-test-id 'preferences-menu-button') to open its Currency group
+[WAIT] the Currency group (data-test-id 'preferences-menu-currencies') has rendered its options
 [ACT] click the option carrying the currency code recorded at GATE STEP 2
-[WAIT] the storefront has re-rendered under the restored currency","[STATE] DECIDABILITY GATE, evaluated from the fixture and the selector before any modal price is read: @td(MSN_E2E_PRODUCT_A.list_price) and @td(MSN_E2E_PRODUCT_A.list_price_secondary) are both non-zero and differ from each other, @td(MSN_E2E_PRODUCT_A.currency) differs from @td(MSN_E2E_PRODUCT_A.currency_secondary), and the currency selector offers @td(MSN_E2E_PRODUCT_A.currency_secondary). If any part of this is not satisfied the discriminating arm is BLOCKED:PRECONDITION_UNMET and never PASS; a modal reading that merely fails to differ is a FAIL of this case, not a BLOCKED {OBSERVED}
+[WAIT] the storefront has re-rendered under the restored currency","[STATE] DECIDABILITY GATE, evaluated from the fixture and the selector before any modal price is read: @td(MSN_E2E_PRODUCT_A.list_price) and @td(MSN_E2E_PRODUCT_A.list_price_secondary) are both non-zero and differ from each other, @td(MSN_E2E_PRODUCT_A.currency) differs from @td(MSN_E2E_PRODUCT_A.currency_secondary), and the Preferences menu (header pill) > Currency group offers @td(MSN_E2E_PRODUCT_A.currency_secondary). If any part of this is not satisfied the discriminating arm is BLOCKED:PRECONDITION_UNMET and never PASS; a modal reading that merely fails to differ is a FAIL of this case, not a BLOCKED {OBSERVED}
 [REL] POSITIVE CONTROL that the switch itself took effect — the independent control product @td(MSN_E2E_PRODUCT_UNIT.sku), which no mission modal renders, reports a currency code on its product detail page after the switch that differs from the one it reported before it and equals @td(MSN_E2E_PRODUCT_A.currency_secondary). A control that does not move proves the session currency never changed, so every arm downstream is BLOCKED:PRECONDITION_UNMET rather than PASS {OBSERVED}
 [MATH] DISCRIMINATOR, amount — modal row amount for @td(MSN_E2E_PRODUCT_A.sku) under session currency @td(MSN_E2E_PRODUCT_A.currency_secondary) = @td(MSN_E2E_PRODUCT_A.list_price_secondary). Neither hypothesised broken reading can satisfy this: AllPrices.FirstOrDefault serves the same row it served in the default session, while a 1:1 exchange-rate conversion carries the default-currency amount across, so both render @td(MSN_E2E_PRODUCT_A.list_price) here {BL}
 [MATH] BASELINE, amount — modal row amount for @td(MSN_E2E_PRODUCT_A.sku) under the store default session currency = @td(MSN_E2E_PRODUCT_A.list_price), carrying the currency code @td(MSN_E2E_PRODUCT_A.currency), so the discriminator above is read against a baseline that is known good rather than against an assumption {BL}
@@ -1406,14 +1406,14 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [REL] under the store default session currency the modal row prices for @td(MSN_E2E_PRODUCT_A.sku) and @td(MSN_E2E_PRODUCT_B.sku) each equal, in amount and currency code, the price the same SKU product detail page renders in that same session {BL}
 [COUNT] in each of the two readings, exactly one distinct currency code appears across all product rows of the modal, so a mixed-currency row set is absent from a surface whose subtotal labels itself from a single row {BL}
 [FORMAT] every modal row price renders with a currency symbol and exactly two digits after the decimal separator {BL}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5346 · Archetype:MONEY · Technique:EG | Promoted: REG-2026-09-07-1342 (2026-09-07),Automated
+[NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5346 · Archetype:MONEY · Technique:EG | Promoted: REG-2026-09-07-1342 (2026-09-07) | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Automated
 MSNF-075,Goal amount and progress amount on one mission card are denominated in the same currency,Loyalty > Missions > Display Link (L6),High,BL-PRICE-005,,"[PRE:CLEAR_SESSION]
 Store @td(MSN_STORE_SETTINGS.store_id) has @td(MSN_STORE_SETTINGS.setting_name)=true and @td(MSN_STORE_SETTINGS.base_setting_name)=true.
 The missions-e2e fixture set minted for run @td(MSN_E2E_RUN.run_id) is seeded and its drift guard is green, so the account @td(MSN_E2E_USER_003.email) resolves the public missions @td(MSN_E2E_ORDERVALUE.name) and @td(MSN_E2E_PERSKU.name) through loyaltyMissionProgress — both are Published, public and carry AnyUserGroupCondition, so they are visible to any signed-in account.
 The order-value mission @td(MSN_E2E_ORDERVALUE.name) carries its own stored goal currency @td(MSN_E2E_ORDERVALUE.goal_currency) and a target of @td(MSN_E2E_ORDERVALUE.goal_target).
 THE CELL THIS CASE EXISTS FOR IS culture x currency, NOT currency ALONE. Top-level mission money is formatted from CultureName by AfterMediatorSend while product money resolves off currencyCode, so the mismatch only becomes reachable when CULTURE is the thing that moves. Varying the session currency alone leaves CultureName pinned and compares two fields that both travel the AfterMediatorSend path — they agree by construction, and a green there says nothing about the mechanism. This case therefore runs TWO arms and reports them separately: ARM 1 varies the session currency at fixed culture and is scored on goal-denomination invariance, because a stored goal must not follow the session; ARM 2 varies the CULTURE at fixed session currency and compares a TOP-LEVEL money field against a PRODUCT money field, which is the only pair on this feature whose two members travel different formatting inputs.
 ARM 2 needs a product money field and the order-value card has none. The primary reading is a product row in the featured-SKU modal opened from @td(MSN_E2E_PERSKU.name) in the SAME page session, so both members of the compared pair come from one route under one culture. That mission is disposable and may already be completed, in which case its modal opens read-only with no product rows — so a corroborating product money reading is ALWAYS taken from the product detail page of @td(MSN_E2E_PRODUCT_UNIT.sku) under the same session currency, and the case records which surface supplied the reading it scored. Taking the second reading unconditionally is deliberate: a conditional step that never fires is indistinguishable from one that fired and found nothing.
-DECIDABILITY GATE, ARM 2 — the storefront language selector must offer at least one locale whose code differs from the one active at sign-in, AND selecting it must be independently confirmed to have taken effect by a NON-MONEY observation: the document root lang attribute must change. If the selector offers only one locale, or the root lang does not move, ARM 2 is BLOCKED:PRECONDITION_UNMET and never PASS — an unconfirmed locale switch makes two fields agreeing a statement about a page that never changed culture. ARM 1 still reports its own verdict in that case. The Test Model cell names de-DE; where the store offers a different second locale that locale serves the same purpose, because the arm needs a culture CHANGE and not one specific culture.
+DECIDABILITY GATE, ARM 2 — the Preferences menu (header pill) > Language group must offer at least one locale whose code differs from the one active at sign-in, AND selecting it must be independently confirmed to have taken effect by a NON-MONEY observation: the document root lang attribute must change. If the selector offers only one locale, or the root lang does not move, ARM 2 is BLOCKED:PRECONDITION_UNMET and never PASS — an unconfirmed locale switch makes two fields agreeing a statement about a page that never changed culture. ARM 1 still reports its own verdict in that case. The Test Model cell names de-DE; where the store offers a different second locale that locale serves the same purpose, because the arm needs a culture CHANGE and not one specific culture.
 DECIDABILITY GATE, ARM 1 — the store must offer at least one selectable session currency besides its default; where it does not, ARM 1 is BLOCKED:PRECONDITION_UNMET and ARM 2 still runs.
 Where the card renders no goal target of its own, the goal reading is taken from the order-goal modal opened from that same card, and the case records which surface each of the two readings came from. A comparison built from one reading only is recorded NOT-DECIDABLE, never PASS.
 DISPOSABLE FIXTURE, TERMINAL ONCE COMPLETED: mission progress is monotonic with no reset path, and a sibling suite placing real orders on these accounts can consume them between seed and execution. Read the status chip on the card for @td(MSN_E2E_ORDERVALUE.name) as the FIRST observation; if it already reads as completed, stop and record BLOCKED:PRECONDITION_UNMET — never a PASS and never a FAIL.
@@ -1423,7 +1423,7 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [ACT] type @td(MSN_E2E_USER_003.password) into the sign-in password input
 [ACT] click 'Sign in'
 [WAIT] authentication completes, the browser settles on its post-login route
-[ACT] record the currency code shown in the header currency selector
+[ACT] record the currency code shown in the Preferences menu (header pill) > Currency group
 [ACT] record the document root lang attribute
 [NAV] {{FRONT_URL}}/account/missions
 [WAIT] the mission card grid has rendered at least one card, no loading skeleton is visible
@@ -1437,8 +1437,8 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [ACT] record the progress-so-far amount with its currency code in the modal
 [ACT] click the modal's Close control
 [WAIT] the modal has been dismissed
-[ACT] --- ARM 1, session currency varies at fixed culture --- click the header currency selector (data-test-id 'currency-selector-button')
-[WAIT] the currency list has rendered its options
+[ACT] --- ARM 1, session currency varies at fixed culture --- click the Preferences pill (data-test-id 'preferences-menu-button') to open its Currency group
+[WAIT] the Currency group (data-test-id 'preferences-menu-currencies') has rendered its options
 [ACT] record every currency option the selector offers
 [ACT] click the first currency option whose code differs from the recorded session currency
 [WAIT] the missions page has re-rendered under the newly selected currency
@@ -1448,14 +1448,14 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [ACT] record the goal target amount with its currency code a second time
 [ACT] click the modal's Close control
 [WAIT] the modal has been dismissed
-[ACT] click the header currency selector (data-test-id 'currency-selector-button')
-[WAIT] the currency list has rendered its options
+[ACT] click the Preferences pill (data-test-id 'preferences-menu-button') to open its Currency group
+[WAIT] the Currency group (data-test-id 'preferences-menu-currencies') has rendered its options
 [ACT] click the option carrying the originally recorded session currency code
 [WAIT] the missions page has re-rendered under the restored currency
-[ACT] --- ARM 2, culture varies at fixed session currency --- record the currency code shown in the header currency selector a third time. It must still be the code recorded at sign-in, so that nothing ARM 2 observes is attributable to a currency change
-[ACT] open the storefront language selector
+[ACT] --- ARM 2, culture varies at fixed session currency --- record the currency code shown in the Preferences menu (header pill) > Currency group a third time. It must still be the code recorded at sign-in, so that nothing ARM 2 observes is attributable to a currency change
+[ACT] open the Preferences menu (header pill) > Language group
 [WAIT] the locale list has rendered its options
-[ACT] record every locale option the storefront language selector offers. Where only the active locale is offered, ARM 2 is BLOCKED:PRECONDITION_UNMET per the gate in Preconditions
+[ACT] record every locale option the Preferences menu (header pill) > Language group offers. Where only the active locale is offered, ARM 2 is BLOCKED:PRECONDITION_UNMET per the gate in Preconditions
 [ACT] click the locale option whose code differs from the one recorded at sign-in
 [WAIT] the storefront has re-rendered under the newly selected locale
 [ACT] record the document root lang attribute a second time
@@ -1476,7 +1476,7 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [NAV] {{FRONT_URL}}@td(MSN_E2E_PRODUCT_UNIT.url)
 [WAIT] the product detail page has rendered its price
 [ACT] PRODUCT MONEY READ, corroborating — record the price amount with its currency code on the product detail page. This second product money reading is what carries ARM 2 where the featured-SKU modal rendered no rows
-[ACT] open the storefront language selector
+[ACT] open the Preferences menu (header pill) > Language group
 [WAIT] the locale list has rendered its options
 [ACT] click the option carrying the locale code recorded at sign-in
 [WAIT] the storefront has re-rendered under the restored locale","[REL] ARM 1 — for the one mission @td(MSN_E2E_ORDERVALUE.name), the currency code rendered against the progress-so-far amount == the currency code rendered against its goal target, so the two numbers a customer is asked to compare are denominated alike {BL}
@@ -1484,14 +1484,14 @@ Build under test: vc-frontend PR #2396 (the loyalty routes are registered at boo
 [MATH] the goal target amount rendered = @td(MSN_E2E_ORDERVALUE.goal_target), so the target figure is the mission stored value rather than a session-converted one {OBSERVED}
 [REL] ARM 1 — after the session currency is switched, the two money fields for that one mission still agree with each other in currency code {BL}
 [REL] ARM 1 DISCRIMINATOR — the goal target reading after the currency switch == the goal target reading before it, in both amount and currency code, because a goal is denominated by the mission and never by the session. A build that re-denominates the stored goal to the session currency fails here on the currency code, and a build that converts it at the registered exchange rate fails here on the amount {BL}
-[STATE] ARM 2 DECIDABILITY GATE, evaluated from the selector and a NON-MONEY observation before any ARM 2 money field is compared: the language selector offered a locale other than the one active at sign-in, that locale was selected, and the document root lang attribute after the switch differs from the one recorded at sign-in. If either is not satisfied ARM 2 is BLOCKED:PRECONDITION_UNMET and never PASS, and ARM 1 still reports its own verdict {OBSERVED}
-[REL] ARM 2 CONTROL — the currency code shown in the header currency selector after the locale switch == the code recorded at sign-in, so nothing ARM 2 observes is attributable to a session-currency change {OBSERVED}
+[STATE] ARM 2 DECIDABILITY GATE, evaluated from the selector and a NON-MONEY observation before any ARM 2 money field is compared: the Preferences menu (header pill) > Language group offered a locale other than the one active at sign-in, that locale was selected, and the document root lang attribute after the switch differs from the one recorded at sign-in. If either is not satisfied ARM 2 is BLOCKED:PRECONDITION_UNMET and never PASS, and ARM 1 still reports its own verdict {OBSERVED}
+[REL] ARM 2 CONTROL — the currency code shown in the Preferences menu (header pill) > Currency group after the locale switch == the code recorded at sign-in, so nothing ARM 2 observes is attributable to a session-currency change {OBSERVED}
 [REL] ARM 2 DISCRIMINATOR — under the switched locale at unchanged session currency, the currency code rendered against a TOP-LEVEL mission money field on the card or order-goal modal for @td(MSN_E2E_ORDERVALUE.name) == the currency code rendered against a PRODUCT money field, taken from the featured-SKU modal row where that modal rendered rows and otherwise from the corroborating product detail page reading. Top-level mission money is formatted from CultureName by AfterMediatorSend while product money resolves off currencyCode, so this is the only pair on this feature whose two members travel different inputs. A build that lets the locale drive denomination renders the two under different currency codes and fails here, while the ARM 1 pair — two top-level fields that both travel AfterMediatorSend — would still agree {BL}
 [REL] ARM 2 — the currency code rendered against the top-level mission money under the switched locale == the currency code the same field rendered under the original locale, because a culture governs how a number is written and never which currency it is in {BL}
 [MATH] ARM 2 — under the switched locale the goal target amount rendered = @td(MSN_E2E_ORDERVALUE.goal_target), so a locale change alters the presentation of the number and never the number {BL}
 [FORMAT] in every reading both money fields render with a currency symbol and exactly two digits after the decimal separator of the locale then active, so a locale that uses a different decimal separator changes the separator and never the count of fractional digits {BL}
 [REL] the case records which surface supplied each of the two readings in each arm; where only one of a compared pair is rendered anywhere, that comparison is NOT-DECIDABLE and is reported as such rather than as a PASS {SPEC}","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5346 · Archetype:MONEY · Technique:DT,Draft
+[NETWORK] no 4xx/5xx on /graphql","Spinner visible >5s, console.error with TypeError, 4xx/5xx on /graphql",none,VCST-5346 · Archetype:MONEY · Technique:DT | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Draft
 MSNF-081,Add-to-cart notification from a featured-SKU mission modal dismisses itself with no user interaction,Loyalty > Missions > Featured SKU Modal,High,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
@@ -1980,9 +1980,9 @@ The account is @td(LOY_PERSONAL_NOORG.email); progress is per user, so it must b
 MSNF-098,"Missions page in de, fi and ja — chip labels, day-count plurals and the subtotal hint are translated, no raw keys, no clipping",Loyalty > Missions > Redesign (VCST-5957),Medium,,ECL-7.2,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:LOY_PERSONAL_NOORG]
 Store @td(MSN_STORE_SETTINGS.store_id) has @td(MSN_STORE_SETTINGS.setting_name)=true and @td(MSN_STORE_SETTINGS.base_setting_name)=true.
-The account is @td(LOY_PERSONAL_NOORG.email); progress is per user, so it must be this account. The storefront language selector offers de, fi and ja. Run the three locales as three passes of the same steps. 14 locale files were edited by hand in the PR; the observables here are the strings it added or changed, so no mission fixture with a particular deadline is needed: the live list carries missions with more than 30 days left.","account=@td(LOY_PERSONAL_NOORG.email), sku_mission=@td(MSN_PERSKU_ALL.name), ov=@td(MSN_ORDERVALUE.name), oc=@td(MSN_ORDERCOUNT.name)","[PRE:CLEAR_SESSION]
+The account is @td(LOY_PERSONAL_NOORG.email); progress is per user, so it must be this account. the Preferences menu (header pill) > Language group offers de, fi and ja. Run the three locales as three passes of the same steps. 14 locale files were edited by hand in the PR; the observables here are the strings it added or changed, so no mission fixture with a particular deadline is needed: the live list carries missions with more than 30 days left.","account=@td(LOY_PERSONAL_NOORG.email), sku_mission=@td(MSN_PERSKU_ALL.name), ov=@td(MSN_ORDERVALUE.name), oc=@td(MSN_ORDERCOUNT.name)","[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:LOY_PERSONAL_NOORG]
-[ACT] select the first locale (de) in the storefront language selector
+[ACT] select the first locale (de) in the Preferences menu (header pill) > Language group
 [WAIT] the document root lang attribute has changed to the selected locale
 [NAV] {{FRONT_URL}}/account/missions
 [WAIT] the mission card grid has rendered at least one card, no loading skeleton is visible
@@ -2001,7 +2001,7 @@ The account is @td(LOY_PERSONAL_NOORG.email); progress is per user, so it must b
 [DOM] the day-count label carries the numeric daysRemaining and a localized unit in the form the locale's plural rules require {SPEC} (VCST-5957 PR #2524: 14 locale files)
 [DOM] the estimate alert equals the locale's sku_modal.subtotal_hint text from the PR, not the English text {SPEC} (VCST-5957 PR #2524)
 [REL] no chip or badge clips its text in de, fi or ja (scrollWidth <= clientWidth for each) {BL} (BL-UI-004)","[CONSOLE] no missing-translation warning
-[NETWORK] no 4xx/5xx on /graphql","English text in a de, fi or ja session, a raw key such as pages.account.missions.sku_modal.subtotal_hint on screen, a clipped chip label",Select the storefront default language again.,VCST-5957 · Archetype:RENDER · Technique:EP · Probe:VC-UI-007 · Purpose:FUNC,Draft
+[NETWORK] no 4xx/5xx on /graphql","English text in a de, fi or ja session, a raw key such as pages.account.missions.sku_modal.subtotal_hint on screen, a clipped chip label",Select the storefront default language again.,VCST-5957 · Archetype:RENDER · Technique:EP · Probe:VC-UI-007 · Purpose:FUNC | Synced: vc-frontend#2701 VCST-6235 (2026-12-08),Draft
 MSNF-099,"SKU mission modal — a target whose product was deleted renders a readable placeholder, not a raw GUID title with a 404 link",Loyalty > Missions > Redesign (VCST-5957),Medium,,,"[PRE:CLEAR_SESSION]
 [PRE:SIGNIN_AS:LOY_PERSONAL_NOORG]
 Store @td(MSN_STORE_SETTINGS.store_id) has @td(MSN_STORE_SETTINGS.setting_name)=true and @td(MSN_STORE_SETTINGS.base_setting_name)=true.

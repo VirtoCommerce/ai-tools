@@ -452,7 +452,7 @@ async function reportRender(id) {
   }
   if (v.thumbnails.length) {
     console.log(`\n    ⚠ rendered as a thumbnail, not the house form: ${v.thumbnails.join(", ")}`);
-    console.log(`      Legibility is judged at |width=700! (reports-policy.md §5.1a) — amend the embed to !name.png|width=700!.`);
+    console.log(`      Legibility is judged at the embed width (reports-policy.md §5.1a) — amend the embed to !name.png|width=N! (N = image width, max 700).`);
   }
   if (renderFailed(v)) {
     console.log(`\n    ✗ media did NOT render. Do not post a corrected copy — amend this one.`);

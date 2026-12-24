@@ -53,7 +53,7 @@ import { resolveOutPath, outputRoot } from "./lib/paths.mjs";
 // Protect BEFORE creating. gen-mcp's .gitignore block only ran at §7, so every file created
 // earlier in the flow existed un-ignored until then (VCST-5774 review #4). Idempotent — the four
 // writers all call it, and only the first one actually appends.
-import { ensureProjectIgnores } from "./lib/gitignore.mjs";
+import { ensureProjectIgnores, ignoreFile } from "./lib/gitignore.mjs";
 import { isHostGoverned } from "./lib/governance.mjs";
 import { describeSelector, ensureTestEnvSelector } from "./lib/test-env-selector.mjs";
 import { LOCAL_FILE, LOCAL_HEADER, LOCAL_HEADER_HOST, LOCAL_SECTION, envHeader, describeMove, envSuffixesIn, keyComment, keySuffixes, moveProjectKeys, readKey, serializeValue } from "./lib/project-env.mjs";
@@ -141,7 +141,7 @@ function main() {
   const outPath = resolveOutPath(args.out, `.env.${env}`);
   const localPath = join(dirname(outPath), LOCAL_FILE);
   const ignored = ensureProjectIgnores(outputRoot());
-  if (ignored.length) console.log(`[scaffold-env] .gitignore += ${ignored.join(", ")}`);
+  if (ignored.length) console.log(`[scaffold-env] ${ignoreFile(outputRoot())} += ${ignored.join(", ")}`);
 
   // A project onboarded before the split keeps its tracker connection in every .env.<env>: move it first,
   // so the checks below see where it lives now and nothing is emitted twice.

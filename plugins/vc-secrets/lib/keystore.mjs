@@ -186,7 +186,7 @@ function legacyKeyToPath(name, env = process.env) {
 // PowerShell 5.1 P/Invoke for Credential Manager (no built-in cmdlets exist).
 // Passed via -EncodedCommand: immune to Windows argv re-quoting; -ExecutionPolicy Bypass
 // covers restricted policies; if Constrained Language Mode blocks Add-Type, set
-// VC_SECRETS_POWERSHELL=pwsh — record it in README.md when hit.
+// VC_SECRETS_POWERSHELL=pwsh.
 // The keystore key arrives via env var VC_SECRETS_NAME; the value (write path) arrives on stdin.
 //
 // 1168 is ERROR_NOT_FOUND, and on this path too it is the ONLY code that may read as "no such
@@ -474,6 +474,31 @@ if(-not [CredManDel]::CredDelete("$env:VC_SECRETS_NAME",1,0)){
 }
 `;
 
+// `has` (cmdHas): whether an entry exists, asked so the value never reaches this process. CredRead is the
+// only call that answers for one target, and it does copy the blob into the PowerShell process -- what keeps
+// it there is that the script frees it and writes nothing to stdout. 1168 (ERROR_NOT_FOUND) is the only code
+// that reads as absence, by the rule PS_CRED_READ states.
+const PS_CRED_EXISTS = `
+$ErrorActionPreference='Stop'
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class CredManHas {
+  [DllImport("advapi32", CharSet=CharSet.Unicode, SetLastError=true)]
+  public static extern bool CredRead(string target, int type, int flags, out IntPtr cred);
+  [DllImport("advapi32")]
+  public static extern void CredFree(IntPtr cred);
+}
+'@
+$ptr=[IntPtr]::Zero
+if(-not [CredManHas]::CredRead("$env:VC_SECRETS_NAME",1,0,[ref]$ptr)){
+  $e=[System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+  if($e -eq 1168){ exit 3 }
+  [Console]::Error.Write("CredRead failed win32err=$e"); exit 1
+}
+[CredManHas]::CredFree($ptr)
+exit 0
+`;
+
 // No TrimEnd on the value, and that is the opposite of what runTool does when it READS. The two are
 // not inconsistent: `security -w` and the PowerShell reader append a line ending of their own, so
 // stripping one on the way out removes the tool's artifact. Nothing appends anything on the way in
@@ -649,6 +674,42 @@ function buildLocalRead(backend, key, env = process.env) {
     // builds its own args without this flag — that is the only place pinentry may appear.
     return { cmd: "gpg", args: ["--quiet", "--batch", "--pinentry-mode", "cancel", "--decrypt", keyToPath(key, env)],
         timeoutMs: TIMEOUT_LOCAL_MS, captureStdout: true, keepTrailingNewline: true };
+}
+
+// The presence question `has` asks, built so the value cannot reach this process: security(1) without -w
+// prints the item's attributes and never its password (captured and discarded, so they do not land on the
+// JSON line either), and PS_CRED_EXISTS prints nothing. gpg has no builder: its entry is a file, and
+// gpgEntryPresent answers without decrypting it.
+function buildLocalPresence(backend, key, env = process.env) {
+    assertKeyShape(key);
+    if (backend === "wcm") {
+        return { cmd: psCommand(env), args: psArgs(PS_CRED_EXISTS),
+            extraEnv: { VC_SECRETS_NAME: key }, timeoutMs: TIMEOUT_LOCAL_MS, captureStdout: true };
+    }
+    if (backend === "keychain") {
+        return { cmd: "security", args: ["find-generic-password", "-a", keychainAccount(env), "-s", key],
+            timeoutMs: TIMEOUT_LOCAL_MS, captureStdout: true };
+    }
+    throw new VcSecretsError(`no presence query for backend "${backend}" -- a gpg entry is a file, see gpgEntryPresent`);
+}
+
+// true, false, or a throw for a store that could not be asked: absence is only what isAbsentEntry says it is,
+// for the reason newKeyPresent gives. Unlike newKeyPresent this never reads the value. `run`: the seam for a
+// test, so the machine's own keystore tool is not reached.
+async function entryPresent(backend, key, { env = process.env, run = runTool } = {}) {
+    if (backend === "gpg") {
+        return gpgEntryPresent(key, env);
+    }
+    try {
+        await run(buildLocalPresence(backend, key, env));
+
+        return true;
+    } catch (e) {
+        if (isAbsentEntry(backend, e)) {
+            return false;
+        }
+        throw e;
+    }
 }
 
 // The launch's one PowerShell call (PS_CRED_READ_MANY): the keys to read, possibly none, and the pid to
@@ -1386,8 +1447,9 @@ export {
     LOCAL_BACKENDS, SECURITY_LINE_LIMIT, WCM_BLOB_LIMIT, quoteForSecurityInteractive, detectLocalBackend,
     oauthBackend, OAUTH_BACKENDS, secretsDir, keyToPath, dpapiKeyToPath, readDpapiFile, renameWithRetry, removeFileWithRetry,
     RENAME_ATTEMPTS, gpgEntryPresent, legacyKeyToPath, PS_CRED_READ, PS_CRED_READ_MANY, PS_CRED_DELETE,
-    PS_CRED_WRITE, CS_DPAPI, PS_DPAPI_PROTECT, PS_DPAPI_UNPROTECT_MANY, buildDpapiProtect, unprotectManyIo,
+    PS_CRED_WRITE, PS_CRED_EXISTS, CS_DPAPI, PS_DPAPI_PROTECT, PS_DPAPI_UNPROTECT_MANY, buildDpapiProtect, unprotectManyIo,
     psEncode, psCommand, decodeCredBlobHex, isAbsentEntry, buildLocalRead, buildCredReadMany, credReadManyIo,
+    buildLocalPresence, entryPresent,
     batchedReadError, buildLocalWrite, buildLocalDelete, deleteEntryIo, writeLocalValue, writeSecretValue,
     buildKeyvaultRead, mapResolveError, makeSecretResolver, readLegacyLocalValue, newKeyPresent, cmdMigrate,
 };

@@ -1,0 +1,1 @@
+{"key":"EVAL-601","summary":"Bulk add to cart from a CSV file","type":"Story","status":"Done","comments":[{"id":"10701","author":"QA engineer","created":"2026-12-04T10:00:00Z","body":"h2. QA result — EVAL-601\nVerdict: FAIL. Only the first CSV line reaches the cart (bug EVAL-602)."}]}

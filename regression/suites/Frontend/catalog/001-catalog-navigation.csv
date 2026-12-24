@@ -266,28 +266,29 @@
 [STATE] .vc-radio-button--checked moves to the clicked option AND [data-test-id=""sidebar""] .product-price-block .price__actual changes from its pre-click recorded value","[NETWORK] POST /graphql (productConfiguration) returns HTTP 200
 [NETWORK] All image requests return HTTP 200
 [CONSOLE] no TypeError or JS errors","Configuration sections not rendering; price showing $0; required sections not marked; options not loading; clicking .vc-radio-button does not move .vc-radio-button--checked or change .price__actual (if the documented control also no-ops, file as REAL_BUG/P1, not a test-defect); console TypeError","none","E2E-CAT-005, GAP-CS-05 | Promoted: REG-2026-08-25-1128 (2026-08-26) | Corrected: explicit click target [data-test-id=""product-option""] .vc-radio-button added per REG-2026-09-19-1035 triage (runner previously tried the option <img>, outer card div, and hidden native input[type=radio] - none is the documented control)","Automated"
-"CAT-045","Configurable Product - Variation Selection Updates Price and SKU","Catalog > Configurable Product","High","BL-CAT-006",,"[PRE:SIGNIN_AS:USER_DEFAULT]
+"CAT-045",Configurable Product - Option Selection Updates the Configured Price,"Catalog > Configurable Product","High","BL-CAT-006",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-A configurable product with a Variation section exists in the B2B virtual catalog; the product has at least 2 variation options; resolve the product slug at runtime via xAPI products query with filter='productType:Configurable' and hasVariations:true","url={{FRONT_URL}}","[NAV] Resolve a configurable product with variations at runtime: query xAPI products(storeId,filter='productType:Configurable') — pick a result that has hasVariations=true; navigate to its PDP on {{FRONT_URL}}
-[WAIT] Wait for PDP and configuration sections to load
-[ASSERT] Verify the variation configuration section is present (e.g., a section listing variant options)
-[ACT] Select the first variation option from the section
-[WAIT] Wait for price and details to update
-[ASSERT] Verify price updates to reflect the selected variation's price (price > 0)
-[ASSERT] Verify SKU or variant identifier updates to a non-empty value
-[ACT] Select a second different variation option
-[WAIT] Wait for price and details to update
-[ASSERT] Verify price changes (or stays the same if variations share a price — both valid; assert price > 0)
-[ASSERT] Verify SKU updates to the second variation's identifier
+@td(CFG_LAPTOP.name) (alias CFG_LAPTOP): a configurable product with two REQUIRED Product sections, 'RAM' and 'Storage', each with three differently priced options (test-data/products/configurable-products.csv section_details), and NO Variation section - a Variation section is persisted with options [] and renders an empty radiogroup, so it can never offer a selectable option (KB-3DDFBA81). The configured price is the base price @td(CFG_LAPTOP.price) plus the selected options' prices (an option's extended price: unit x its fixed quantity, KB-4B47D094), which is what lets two selections tell themselves apart by VALUE. The configurable aliases expose no .sku field, so the case navigates by url.","url={{FRONT_URL}},cfgUrl=@td(CFG_LAPTOP.url),cfgBase=@td(CFG_LAPTOP.price)","[NAV] Navigate to {{FRONT_URL}}@td(CFG_LAPTOP.url) (the configurable product with required 'RAM' and 'Storage' sections)
+[WAIT] Wait for PDP and both configuration sections to load
+[ASSERT] Verify the 'RAM' and 'Storage' sections are present and each lists its options
+[ACT] Record the listed price of every option in the 'RAM' section and in the 'Storage' section
+[ACT] Select the lowest-priced option in each section
+[WAIT] Wait for the configured price to update
+[ACT] Record the configured price shown on the product page as PRICE_LOW
+[ASSERT] Verify PRICE_LOW equals @td(CFG_LAPTOP.price) plus the two selected options' prices (price > 0)
+[ACT] Select the highest-priced option in each section
+[WAIT] Wait for the configured price to update
+[ACT] Record the configured price shown on the product page as PRICE_HIGH
+[ASSERT] Verify PRICE_HIGH equals @td(CFG_LAPTOP.price) plus the two newly selected options' prices and is greater than PRICE_LOW
 [ACT] Click 'Add to cart' button (configurable PDP uses explicit Add to cart, not the qty stepper)
 [WAIT] Wait for cart confirmation
-[ASSERT] Verify cart shows the configured product with a non-empty variation identifier and price > 0","[DOM] Variation section displays available options from the product's variations
-[STATE] Selecting a variation updates the displayed price (price > 0 matching /^\$[0-9,]+\.[0-9]{2}$/)
-[STATE] SKU or variant label changes on selection (non-empty value)
-[DOM] Cart line item shows configured product with non-empty variation details
-[STATE] Cart total > 0 and reflects the configured product's price","[NETWORK] POST /graphql (productConfiguration) returns correct variation data
+[ASSERT] Verify cart shows the configured product with the selected 'RAM' and 'Storage' options and a line price equal to PRICE_HIGH","[DOM] The 'RAM' and 'Storage' sections each display their available options
+[STATE] Selecting an option updates the displayed configured price to @td(CFG_LAPTOP.price) plus the selected options' prices (price matching /^$[0-9,]+.[0-9]{2}$/)
+[STATE] PRICE_HIGH (highest option in each section) is greater than PRICE_LOW (lowest option in each section)
+[DOM] Cart line item shows the configured product with the selected 'RAM' and 'Storage' options
+[STATE] Cart line price equals PRICE_HIGH and cart total > 0","[NETWORK] POST /graphql (productConfiguration) returns correct variation data
 [NETWORK] POST add-to-cart returns HTTP 200
-[CONSOLE] no TypeError or JS errors","Variation section not showing options; price not updating on selection (stays at $0); wrong or empty SKU displayed; cart showing base product instead of configured variant; console TypeError","Remove configured product from cart after test","E2E-CAT-005, VCST-4765, GAP-CS-05 | Promoted: REG-2026-08-25-1128 (2026-08-26)",Automated
+[CONSOLE] no TypeError or JS errors","a section not showing its options; price not updating on selection (stays at the base price or $0); PRICE_HIGH not above PRICE_LOW; cart showing the base product instead of the configured one, or a line price different from PRICE_HIGH; console TypeError","Remove configured product from cart after test","E2E-CAT-005, VCST-4765, GAP-CS-05 | Promoted: REG-2026-08-25-1128 (2026-08-26) | Synced: Sprint 26-24 W4 triage (2026-12-09): rebound from a configurable product with a required Variation section (the hat: that section's options are [] by platform design, KB-3DDFBA81, so the case could never select one) to CFG_LAPTOP, which has no Variation section; the premise ""variation options update the SKU"" is replaced by ""selected options change the configured price"", the part of the premise that holds for a configurable product. Option-selection price rule per KB-4B47D094",Automated
 "CAT-064","Sort Reorder in Admin → Storefront Dropdown Order + DEFAULT Badge Shifts (VCST-5177)","Catalog > Sorting > Admin Cross-Layer","High","BL-CAT-005","ECL-2.1","[ADMIN_BROWSER_BLOCKED: Admin SPA storageState gap — automation blocked; run as Manual. API verification via GraphQL remains automated.] Admin access to Stores > Search configuration > Sorting blade for {{STORE_ID}}. At least 2 visible sort options configured. Storefront uses vc-frontend 2.52+ theme. xCatalog VCST-5177 build deployed.","store_id={{STORE_ID}}; back_url={{BACK_URL}}; front_url={{FRONT_URL}}","--- LAYER: Admin (Manual — storageState blocked) ---
 [MANUAL] Sign in to {{BACK_URL}}/ui as admin
 [MANUAL] Navigate to Stores > {{STORE_ID}} > Search configuration > Sorting

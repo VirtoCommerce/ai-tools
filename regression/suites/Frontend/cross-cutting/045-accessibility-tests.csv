@@ -219,7 +219,7 @@
 [ASSERT] Verify all other column headers have aria-sort=""none"" or no aria-sort attribute","[DOM] aria-sort=""ascending"" is present on the clicked column header after first click
 [DOM] All other column headers do NOT have aria-sort=""ascending"" or ""descending"" — only one active sort indicator at a time
 [STATE] Column header cursor is ""pointer"" on hover, indicating interactivity
-[STATE] WCAG 4.1.2: The sort state change is programmatically determinable","[CONSOLE] no axe aria-sort violations after sort interaction","aria-sort attribute remains unchanged after click (not wired — VCST-4992 regression); multiple headers show aria-sort=""ascending"" simultaneously; cursor remains ""default"" on header hover; aria-sort absent on all headers (attribute not rendered)","Close address popup; no address changes were made","VCST-4992; VCST-6606 (open: first click sets descending — this case fails until it is fixed); WCAG 4.1.2 (Name, Role, Value)","Reviewed"
+[STATE] WCAG 4.1.2: The sort state change is programmatically determinable","[CONSOLE] no axe aria-sort violations after sort interaction","aria-sort attribute remains unchanged after click (not wired — VCST-4992 regression); multiple headers show aria-sort=""ascending"" simultaneously; cursor remains ""default"" on header hover; aria-sort absent on all headers (attribute not rendered)","Close address popup; no address changes were made","VCST-4992; VCST-6606 (fixed 2026-11-30: the first click set descending; a red on a build that carries the fix is a regression, not a known defect); WCAG 4.1.2 (Name, Role, Value)","Reviewed"
 "A11Y-SORT-002","Address Popup Column Sort - aria-sort Descending Transition","ARIA > Sort","Critical","BL-A11Y-004","","[PRE:SIGNIN_AS:USER_DEFAULT]
 - User has at least 2 saved addresses
 - Cart holds at least 1 item, so the Shipping section is shown on /cart","store={{FRONT_URL}}","[NAV] {{FRONT_URL}}/cart, in the Shipping section change the shipping address to open the Select address popup (the storefront has one-page checkout: the popup opens from the cart page, not a separate checkout step)
@@ -231,7 +231,7 @@
 [ASSERT] Verify all other column headers still have aria-sort=""none"" or no aria-sort","[DOM] aria-sort=""descending"" is set on the column header after second click
 [DOM] aria-sort transitions: none → ascending → descending (correct ARIA 1.2 cycle)
 [DOM] Only one column header has an active aria-sort value at any point
-[STATE] Sort direction visually reflected in the table row order (rows reorder accordingly)","[CONSOLE] no axe aria-sort violations; [NETWORK] no 4xx/5xx on address re-fetch after sort","aria-sort stays ""ascending"" after second click (toggle not implemented); aria-sort flips to ""none"" instead of ""descending""; table rows do not reorder on second click; multiple headers become active simultaneously","Close address popup; no address changes were made","VCST-4992; VCST-6606 (open: the cycle runs descending then ascending — this case fails until it is fixed); WCAG 4.1.2 (Name, Role, Value); ARIA 1.2 §6.27 aria-sort","Reviewed"
+[STATE] Sort direction visually reflected in the table row order (rows reorder accordingly)","[CONSOLE] no axe aria-sort violations; [NETWORK] no 4xx/5xx on address re-fetch after sort","aria-sort stays ""ascending"" after second click (toggle not implemented); aria-sort flips to ""none"" instead of ""descending""; table rows do not reorder on second click; multiple headers become active simultaneously","Close address popup; no address changes were made","VCST-4992; VCST-6606 (fixed 2026-11-30: the cycle ran descending then ascending; a red on a build that carries the fix is a regression, not a known defect); WCAG 4.1.2 (Name, Role, Value); ARIA 1.2 §6.27 aria-sort","Reviewed"
 "A11Y-SORT-003","Address Popup Column Sort - Unsorted Columns aria-sort=none","ARIA > Sort","Critical","BL-A11Y-004","","[PRE:SIGNIN_AS:USER_DEFAULT]
 - User has at least 2 saved addresses
 - Cart holds at least 1 item, so the Shipping section is shown on /cart","store={{FRONT_URL}}","[NAV] {{FRONT_URL}}/cart, in the Shipping section change the shipping address to open the Select address popup (the storefront has one-page checkout: the popup opens from the cart page, not a separate checkout step)
@@ -242,7 +242,7 @@
 [ASSERT] Verify non-sortable headers (if any) have no aria-sort attribute at all","[DOM] Only the active sort column has aria-sort set to ""ascending"" or ""descending""
 [DOM] All non-active sortable columns have aria-sort=""none"" explicitly
 [DOM] Non-sortable headers do not carry an aria-sort attribute
-[STATE] WCAG 4.1.2 compliance: each column sort state uniquely and correctly conveyed to assistive technologies","[CONSOLE] no axe aria-allowed-attr violations on column headers","multiple headers simultaneously show aria-sort=""ascending"" (single-active-indicator rule broken); unsorted columns have no aria-sort attribute when they should have aria-sort=""none""; aria-sort present on non-sortable header","Close address popup; no address changes were made","VCST-4992; VCST-6606 (open: non-sortable headers carry aria-sort=none — this case fails until it is fixed); WCAG 4.1.2 (Name, Role, Value); ARIA 1.2 §6.27 aria-sort","Reviewed"
+[STATE] WCAG 4.1.2 compliance: each column sort state uniquely and correctly conveyed to assistive technologies","[CONSOLE] no axe aria-allowed-attr violations on column headers","multiple headers simultaneously show aria-sort=""ascending"" (single-active-indicator rule broken); unsorted columns have no aria-sort attribute when they should have aria-sort=""none""; aria-sort present on non-sortable header","Close address popup; no address changes were made","VCST-4992; VCST-6606 (fixed 2026-11-30: non-sortable headers carried aria-sort=none; a red on a build that carries the fix is a regression, not a known defect); WCAG 4.1.2 (Name, Role, Value); ARIA 1.2 §6.27 aria-sort","Reviewed"
 "A11Y-CPN-001","Coupon Sidebar — Invalid-Coupon Error Element Has role=""alert"" (WCAG 3.3.1 / 4.1.3)","Accessibility > Cart > Coupon Sidebar > Error Announcement","High","BL-A11Y-004","ECL-15.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 - At least 1 product added to cart.
@@ -337,3 +337,71 @@ A11Y-KB-007,"Pager Tab order follows the visual order (Previous before the page 
 [ASSERT] Write down the sequence in which the enabled pager controls held focus","[STATE] The order in which the enabled pager controls received focus equals their on-screen left-to-right order (ascending left edge) {BL} (BL-A11Y-001) {DOC} (WCAG 2.4.3 Focus Order)
 [STATE] 'Previous' received focus before every page-number button, and 'Next' (when enabled) after every page-number button {SPEC} (VCST-6292 AC-11) {BL} (BL-A11Y-001)
 [STATE] Number of enabled pager controls that received focus = number of enabled pager controls read on screen (no control skipped, none visited twice) {BL} (BL-A11Y-001)",[CONSOLE] no new JS errors raised by the Tab walk (errors already present before the first Tab press are not counted),focus visits a page-number button before 'Previous' although 'Previous' is drawn to its left; focus visits 'Next' before a page-number button; focus order differs from the left-to-right order of the same controls,"none - read-only; the list stays on the page the case chose, no state changed","VCST-6292 AC-11 · Archetype:RENDER · Technique:EG · Purpose:FUNC · WCAG 2.4.3 · Catches:VCST-6929 · mechanism: the pager's DOM puts the Previous/Next container after the page-numbers container and CSS order draws it first, so keyboard order differs from visual order · Observed: vcst 2026-11-18 theme 2.63.0-pr-2617-a143 (/account/orders page 2: Tab visits '1' then 'Previous', drawn 'Previous' then '1'; same DOM on the dev base build)",Draft
+A11Y-CC-005,"Dark mode - the empty-state icon stays visible on its plate (search no-results at 390px, at least 3:1)",Color Contrast > Dark mode,High,BL-A11Y-003,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme 2.66.0 or later, the first release with VCST-6531 (Mercury dark theme, vc-frontend#2606, merged to dev 2026-12-18); until 2.66.0 ships, a dev build made after that merge; written for vc-frontend, never re-based to vc-frontend-next. On an older build record BLOCKED for the build, never FAIL (the 2.66.0-pr-2606-bda2 build fails this case by design: it is the round-2 defect).
+Guest on a classic-design store whose active preset has a dark counterpart (the Appearance group of the Preferences menu is rendered); if it is absent record BLOCKED for the store, not FAIL. Only the Default (Mercury) preset is reachable on a store with WhiteLabeling.WhiteLabelingEnabled off; the other presets are Storybook-only and out of scope here.
+Dark mode is switched on by this case itself through Preferences > Appearance > Dark. The case waits for html.dark before it measures.
+Colours: getComputedStyle returns colours in rgb() or color(srgb r g b) syntax depending on the property; convert both to relative luminance before computing the WCAG ratio.
+Viewport 390x844 for the measurement (the empty view renders its icon-on-plate variant at this width and hides the drawing).","front_url={{FRONT_URL}}, search_term=random-data single token of 12 random lowercase letters, no prefix and no hyphen, so no word of it matches a seeded AGENT-TEST- product (creates nothing, never asserted on)","[VIEWPORT] 1280x900
+[NAV] {{FRONT_URL}}
+[ACT] click the pill (data-test-id=""preferences-menu-button"")
+[WAIT] the panel (data-test-id=""preferences-menu-panel"") is visible
+[ACT] click Dark (data-test-id=""preferences-menu-color-mode-dark"" > button)
+[WAIT] html has the class 'dark'
+[KEY] Escape
+[VIEWPORT] 390x844
+[NAV] {{FRONT_URL}}/search?q=<search_term>
+[WAIT] networkidle
+[WAIT] html has the class 'dark' and .vc-empty-view is visible
+[ASSERT] record getComputedStyle(.vc-empty-view .vc-empty-view__icon).color, getComputedStyle(.vc-empty-view .vc-empty-view__plate).backgroundColor, the plate size, and the WCAG contrast ratio of the pair (RECORDED here, asserted below)","[CONTRAST] .vc-empty-view__icon colour against the .vc-empty-view__plate background is at least 3:1 (WCAG 1.4.11 non-text) {SPEC} (VCST-6531 AC-3 / PR vc-frontend#2606) {BL} BL-A11Y-003 {OBSERVED} (vcst_dev, theme 2.66.0-pr-2606-30c0-30c03566, 2026-12-18: icon #bec8d3 on plate #2d343d = 7.46:1; round-2 build bda2: 1.01:1)
+[STATE] the plate is rendered (48x48 box, display flex) and the icon colour differs from the plate colour {OBSERVED} (vcst_dev, 2026-12-18)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps","icon colour within 1.5:1 of the plate (the round-2 shape: icon #2a343d on plate #2d343d = 1.01:1)
+the plate renders but .vc-empty-view__icon is missing or has zero size","Select System in Appearance (data-test-id=""preferences-menu-color-mode-system"" > button) and press Escape",VCST-6531 · PR vc-frontend#2606 · Archetype:RENDER · Technique:BVA · Catches:VCST-6531 round 2 F-1 (dark empty-state icon token mixes toward a colour the PR turned black: the icon vanishes on its plate on every preset) | Synced: vc-frontend#2606 VCST-6531 (2026-12-18) | Promoted: REG-2026-12-18-1434 (2026-12-18),Automated
+A11Y-CC-006,"Dark mode - the hovered tab-switch option keeps readable text (catalog Grid/List and Sort, at least 4.5:1)",Color Contrast > Dark mode,Medium,BL-A11Y-003,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme 2.66.0 or later, the first release with VCST-6531 (Mercury dark theme, vc-frontend#2606, merged to dev 2026-12-18); until 2.66.0 ships, a dev build made after that merge; written for vc-frontend, never re-based to vc-frontend-next. On an older build record BLOCKED for the build, never FAIL (the 2.66.0-pr-2606-bda2 build fails this case by design: it is the round-2 defect).
+Guest on a classic-design store whose active preset has a dark counterpart (the Appearance group of the Preferences menu is rendered); if it is absent record BLOCKED for the store, not FAIL. Only the Default (Mercury) preset is reachable on a store with WhiteLabeling.WhiteLabelingEnabled off; the other presets are Storybook-only and out of scope here.
+Dark mode is switched on by this case itself through Preferences > Appearance > Dark. The case waits for html.dark before it measures.
+Colours: getComputedStyle returns colours in rgb() or color(srgb r g b) syntax depending on the property; convert both to relative luminance before computing the WCAG ratio.
+Viewport 1440x900. Hover is a pointer state: the case hovers with the pointer, never by forcing a class.",front_url={{FRONT_URL}},"[VIEWPORT] 1280x900
+[NAV] {{FRONT_URL}}
+[ACT] click the pill (data-test-id=""preferences-menu-button"")
+[WAIT] the panel (data-test-id=""preferences-menu-panel"") is visible
+[ACT] click Dark (data-test-id=""preferences-menu-color-mode-dark"" > button)
+[WAIT] html has the class 'dark'
+[KEY] Escape
+[VIEWPORT] 1440x900
+[NAV] {{FRONT_URL}}/catalog
+[WAIT] networkidle
+[ASSERT] record the colour of .category__view-mode label.vc-tab-switch:not(.vc-tab-switch--checked) (the unchecked 'List' option) > .vc-tab-switch__button at rest, and the page background (getComputedStyle(body).backgroundColor)
+[ACT] hover the unchecked 'List' option (.category__view-mode label.vc-tab-switch:not(.vc-tab-switch--checked))
+[WAIT] 250 ms for the hover transition and the label matches :hover
+[ASSERT] record the colour of that option's .vc-tab-switch__button and the WCAG ratio against the page background (the label element itself keeps its rest colour: measure the button)
+[ACT] move the pointer away from the Grid/List switch
+[ACT] hover the first unchecked option of the Sort switch (e.g. 'Newest', .category__sort-tabs label.vc-tab-switch:not(.vc-tab-switch--checked))
+[WAIT] 250 ms for the hover transition and the label matches :hover
+[ASSERT] record the colour of that option's .vc-tab-switch__button and the WCAG ratio against the page background; when the page offers no Sort switch record SKIPPED for that part","[CONTRAST] the hovered option's .vc-tab-switch__button text against the page background is at least 4.5:1 for Grid/List and for Sort {SPEC} (VCST-6531 PR vc-frontend#2606: dark hover token accent-700) {BL} BL-A11Y-003 {OBSERVED} (vcst_dev, theme 2.66.0-pr-2606-30c0-30c03566, 2026-12-18: #ccebf6 on #121317 = 14.83:1; round-2 build 3.34-3.72:1)
+[REL] the hovered colour is lighter than the same option's colour at rest (hover must not reduce legibility) {OBSERVED} (vcst_dev, 2026-12-18: rest #9ba0ac, hover #ccebf6)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps","hover text near accent-500 (#1b789b) on #121317, about 3.3-3.7:1, darker than rest
+the Sort switch hover differs from the Grid/List switch (one of them sets its own hover colour)","Select System in Appearance (data-test-id=""preferences-menu-color-mode-system"" > button) and press Escape","VCST-6531 · PR vc-frontend#2606 · Archetype:RENDER · Technique:ST · Catches:VCST-6531 round 2 (dark hover token stays accent-500: 3.3-3.7:1, darker than rest; KB-A28F1C64) | Synced: vc-frontend#2606 VCST-6531 (2026-12-18) | Promoted: REG-2026-12-18-1434 (2026-12-18)",Automated
+A11Y-CC-007,"Dark mode - the 404 and empty-cart drawings keep their light parts light (none black, light parts at least 3:1 against the page)",Color Contrast > Dark mode,Medium,BL-A11Y-003,,"[PRE:CLEAR_SESSION]
+Build under test: vc-frontend theme 2.66.0 or later, the first release with VCST-6531 (Mercury dark theme, vc-frontend#2606, merged to dev 2026-12-18); until 2.66.0 ships, a dev build made after that merge; written for vc-frontend, never re-based to vc-frontend-next. On an older build record BLOCKED for the build, never FAIL (the 2.66.0-pr-2606-bda2 build fails this case by design: it is the round-2 defect).
+Guest on a classic-design store whose active preset has a dark counterpart (the Appearance group of the Preferences menu is rendered); if it is absent record BLOCKED for the store, not FAIL. Only the Default (Mercury) preset is reachable on a store with WhiteLabeling.WhiteLabelingEnabled off; the other presets are Storybook-only and out of scope here.
+Dark mode is switched on by this case itself through Preferences > Appearance > Dark. The case waits for html.dark before it measures.
+Colours: getComputedStyle returns colours in rgb() or color(srgb r g b) syntax depending on the property; convert both to relative luminance before computing the WCAG ratio.
+Viewport 1440x900; guest session with an empty cart.","front_url={{FRONT_URL}}, missing_path=a random-data path segment with the AGENT-TEST- prefix that resolves to no route (never asserted on)","[VIEWPORT] 1280x900
+[NAV] {{FRONT_URL}}
+[ACT] click the pill (data-test-id=""preferences-menu-button"")
+[WAIT] the panel (data-test-id=""preferences-menu-panel"") is visible
+[ACT] click Dark (data-test-id=""preferences-menu-color-mode-dark"" > button)
+[WAIT] html has the class 'dark'
+[KEY] Escape
+[VIEWPORT] 1440x900
+[NAV] {{FRONT_URL}}/<missing_path>
+[WAIT] the 404 page is shown and .vc-empty-view--size--xl .vc-empty-view__picture svg is visible
+[ASSERT] record the page background, every distinct solid fill of the drawing's elements and every <stop> colour of its linearGradients (gradient fills resolve through url(#paint…): read the stops), with the WCAG ratio of each against the page
+[NAV] {{FRONT_URL}}/cart
+[WAIT] the empty-cart view is shown and .vc-empty-view--size--xl .vc-empty-view__picture svg is visible
+[ASSERT] record the same fills, stops and ratios for the empty-cart drawing","[CONTRAST] on each drawing the lightest solid fill (the paper) is at least 3:1 against the page, and at least three distinct paints (fills or gradient stops) are at least 3:1 {SPEC} (VCST-6531 PR vc-frontend#2606: drawing tokens mix toward neutral-950) {BL} BL-A11Y-003 {OBSERVED} (vcst_dev, theme 2.66.0-pr-2606-30c0-30c03566, 2026-12-18: paper #f7f8fa 17.47:1; empty cart also #fadbaf 13.98:1 and #f99e24 8.79:1; 404 gradient stops 4.58 to 13.98:1)
+[REL] no paint is within 1.3:1 of the page, i.e. none rendered black or merged into the page; the drawing's deliberate dark ink parts measure 1.75-2.37:1 and are allowed {OBSERVED} (vcst_dev, 2026-12-18)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
+[NETWORK] no 4xx/5xx on the storefront API calls made by the steps (the 404 of the missing path itself is expected)","a drawing whose paper or highlights render black on the dark page (the round-2 shape: tokens mixed toward additional-950 once it turned black)
+only dark paints are left (no paint at least 3:1) or the svg is missing","Select System in Appearance (data-test-id=""preferences-menu-color-mode-system"" > button) and press Escape","VCST-6531 · PR vc-frontend#2606 · Archetype:RENDER · Technique:EP · Catches:VCST-6531 round 2 (drawing tokens mix toward additional-950, black in dark: xl drawings lose their light parts) | Synced: vc-frontend#2606 VCST-6531 (2026-12-18) | Promoted: REG-2026-12-18-1434 (2026-12-18)",Automated

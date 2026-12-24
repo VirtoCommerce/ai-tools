@@ -59,7 +59,7 @@ import { readFileSync, writeFileSync, existsSync } from "fs";
 import { resolve } from "path";
 import { PROFILE_DEFAULTS, PROFILE_SCHEMA_VERSION } from "../../scripts/lib/project-profile.mjs";
 import { outputRoot, resolveOutPath } from "./lib/paths.mjs";
-import { ensureGitignoreEntries, ensureProjectIgnores, removeGitignoreBlock } from "./lib/gitignore.mjs";
+import { ensureGitignoreEntries, ensureProjectIgnores, ignoreFile, removeGitignoreBlock } from "./lib/gitignore.mjs";
 
 /** The .gitignore block a host-governed project gets for its env files (removed when it stops being one). */
 const HOST_ENV_IGNORE = "vc-init (/project-init) — host-governed: env files are local";
@@ -205,6 +205,7 @@ async function main() {
     base = { ...PROFILE_DEFAULTS };
     if (existing.perf && typeof existing.perf === "object") base.perf = existing.perf;
     if (existing.test && typeof existing.test === "object") base.test = existing.test; // vc-test's, like perf
+    if (existing.loadtest && typeof existing.loadtest === "object") base.loadtest = existing.loadtest; // vc-loadtest's, like perf
     if (existing.governance && typeof existing.governance === "object") base = deepMerge(base, { governance: existing.governance });
   }
   if (args.governance !== undefined && args.governance !== "none" && !resolveHostId(args.governance)) {
@@ -497,6 +498,16 @@ async function main() {
     for (const l of declared.lines) console.log(`[gen-profile] ${l}`);
   }
 
+  // Only the interview's authoritative write completes a SHORT profile (profile-minimal.mjs, onboarding.complete
+  // false): step 6's --repos-json from the scan, or a host-governed project's write (--governance <host>, which may
+  // have no scan at all — code access none). Any earlier write — step 0b's self-diagnostics stub — keeps it short
+  // and keeps its code host and token axis, so an interview stopped half-way leaves every consumer stopping, never
+  // running on the defaults.
+  const short = existing?.onboarding?.complete === false;
+  const authoritative = args["repos-json"] !== undefined || (args.governance !== undefined && args.governance !== "none");
+  if (!short || authoritative) profile.onboarding = { complete: true, by: "" };
+  else profile = deepMerge(profile, { vcs: existing.vcs || {}, auth: existing.auth || {}, onboarding: existing.onboarding });
+
   const withMeta = {
     _meta: {
       version: "1.0.0",
@@ -524,7 +535,7 @@ async function main() {
     const dropped = removeGitignoreBlock(outputRoot(), HOST_ENV_IGNORE);
     if (dropped.length) console.log(`[gen-profile] .gitignore -= ${dropped.join(", ")} (not host-governed any more)`);
   }
-  if (ignored.length) console.log(`[gen-profile] .gitignore += ${ignored.join(", ")}`);
+  if (ignored.length) console.log(`[gen-profile] ${ignoreFile(outputRoot())} += ${ignored.join(", ")}`);
   writeFileSync(outPath, JSON.stringify(withMeta, null, 2) + "\n");
   console.log(`[gen-profile] wrote ${outPath}`);
   const g = profile.governance;

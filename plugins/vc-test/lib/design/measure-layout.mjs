@@ -191,6 +191,26 @@ function contentAuditSnippet(scope = "body") {
   };
   const where = (el) => (el.tagName || '').toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '');
   const push = (list, text, el) => { if (list.length < 25) list.push({ text: String(text).slice(0, 120), where: where(el) }); };
+  // A list of codes ("A15/A24/A33") may wrap at a slash that starts a letter-led code: each code stays whole.
+  // A date, fraction, unit price or measure ("12/10/2026", "USD12.50/pc", "1kg/pc") split at its slash is still a mid-value wrap.
+  const codeBreak = (value, k) => {
+    const s = value[k] === '/' ? k : value[k - 1] === '/' ? k - 1 : -1;
+    if (s < 0) return false;
+    const before = value.slice(value.lastIndexOf('/', s - 1) + 1, s);
+    return /^[A-Za-z]/.test(before) && !/[.,]\\d/.test(before) && /[A-Za-z]/.test(value[s + 1] || '');
+  };
+  const breaksOnlyAtSlash = (node, start, value) => {
+    let prev = null;
+    for (let k = 0; k < value.length; k++) {
+      const r = document.createRange(); r.setStart(node, start + k); r.setEnd(node, start + k + 1);
+      const rect = Array.from(r.getClientRects()).find((x) => x.width > 0);
+      if (!rect) continue;
+      const top = Math.round(rect.top);
+      if (prev !== null && top !== prev && !codeBreak(value, k)) return false;
+      prev = top;
+    }
+    return true;
+  };
   const keysIn = (text, el) => {
     for (const m of text.matchAll(KEY)) if (!NOT_KEY.test(m[2])) push(out.rawKeys, m[2], el);
   };
@@ -209,7 +229,7 @@ function contentAuditSnippet(scope = "body") {
       const range = document.createRange();
       range.setStart(n, m.index); range.setEnd(n, m.index + m[0].length);
       const tops = new Set(Array.from(range.getClientRects()).filter((r) => r.width > 0).map((r) => Math.round(r.top)));
-      if (tops.size > 1) push(out.midWrap, m[0], el);
+      if (tops.size > 1 && !breaksOnlyAtSlash(n, m.index, m[0])) push(out.midWrap, m[0], el);
     }
   }
   for (const el of root.querySelectorAll('[aria-label],[title],[placeholder],img[alt]')) {
