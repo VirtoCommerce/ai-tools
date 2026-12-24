@@ -4352,5 +4352,15 @@
   "ORD_MANAGER_ORDER": {
     "_inline": true,
     "id": "6bc82fae-c8d0-4508-88d2-793858f2df7a"
+  },
+  "CFG_LONG_LIST": {
+    "productId": "18333dbf-383b-4c21-8bfa-5c7283079f08",
+    "configurationId": "27727e31-82cf-43ca-865f-6fce900472b0",
+    "sections": {
+      "TYR": "f53ccd7b-6aca-4cab-add4-e0502fa0f838",
+      "VLV": "909530a6-19aa-41b3-8ae6-0d1c34c73bc1"
+    },
+    "tyreSectionId": "f53ccd7b-6aca-4cab-add4-e0502fa0f838",
+    "chosenOptionId": "1f447b97-f941-4132-a806-e80a1e646c67"
   }
 }
