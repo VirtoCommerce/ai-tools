@@ -8,6 +8,100 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The loadtest stand deploys VirtoStart's module set — `vc-loadtest` `0.8.4` — 2026-12-23
+
+### Changed
+
+- **`/loadtest-data` takes the stand's module set from VirtoStart (D-105).** The stand had run API-only since platform
+  3.1092 moved the admin UI into `VirtoCommerce.AdminAngularJs`: its hand-kept manifest never got the module.
+  `stand-versions.mjs plan` now adds the modules VirtoStart's `backend/packages.json` lists and the stand lacks (at their
+  newest releases), and removes registry modules VirtoStart does not list, unless a kept module requires them. A module no
+  registry knows stays. Versions still come from the newest releases. Applies to stands whose manifest is in
+  `VirtoCommerce/vc-deploy-dev` (knowledge `moduleSet`); a project sets its own reference with `loadtest.stand.moduleSet`
+  (a link, or `false`). The stand check reports a missing or extra module as `STAND_OUTDATED`, and the plan's table and
+  PR description list what is added and removed by the set. A VirtoStart module no registry of the stand knows is named
+  and skipped, not a stop; a plan made before 0.8.4 does not stand, so `/loadtest-data` plans again. `VirtoCommerce.MFA` is taken
+  out of the set for every load stand (it put a code step into every password sign-in); a project adds its own exclusions
+  with `loadtest.stand.moduleSetExclude`.
+
+## A test mailbox password is not a stand account — `vc-fix` `0.21.3`, `vc-init` `0.15.1`, `vc-test` `0.22.2` — 2026-12-23
+
+### Fixed
+
+- **`MAILBOX_USER` / `MAILBOX_PASSWORD` stay where they are put.** The env loader (`scripts/lib/test-accounts.mjs`,
+  copied into each plugin) took `MAILBOX_PASSWORD` in `.env.local` for a test-account credential left behind: every
+  load warned, and `creds:migrate` would have moved the inbox password into the store of stand accounts. A test
+  mailbox's login now counts with the tracker and code-host logins as a credential that is not a stand account.
+
+### Added (repo toolset, not in a plugin)
+
+- **`MAILBOX_KIND=imap`** — any IMAP inbox over TLS as the test mailbox `npm run email` reads (one reused session,
+  read-only), and **`npm run mail:read`** to list the inbox itself. vcptcore reads its mail from the Ethereal
+  inbox its SMTP now sends to.
+
+## The guard closes the copy that runs, not checkouts, and reads shell commands — `vc-secrets` `0.5.0` — 2026-12-19
+
+### Changed
+
+- **Agents may edit a checkout of `vc-secrets`; the installed copy is closed whole.** The guard used to match the
+  package's files by name, anywhere on the machine. That refused an edit in a checkout, where nothing runs, and a
+  same-named file in an unrelated repository, while a file the package does not ship (a new hook, a command) could
+  be added to the installed copy. It now matches by place: the plugin cache, the marketplace clone and its catalog
+  (Codex's and Cursor's too), Cursor's local install, and the folder the hook runs from. Declarations, the trust file and the installed shim
+  are refused everywhere, as before. **This is a relaxation:** for a checkout, the PR review is now the only check.
+- **The guard reads shell commands** (`hooks/shell-targets.mjs`): `cp`, `rm`, `sed -i`, a redirect and other writes
+  to a declaration, the trust file, the shim or the running copy are refused in Bash, PowerShell and Claude Code's
+  Monitor, and so is removing a folder that holds the running copy; reading them is not. The hook now also runs on
+  every shell command, one Node process each time.
+- **Codex: trust the hook again after this update.** Codex drops its trust in a plugin's hook whenever the plugin's
+  files change, and does not run the hook until then.
+- README: the Codex route installs from GitHub. A checkout as the source is for developing the plugin: Codex takes a
+  new version from it by itself, with no PR in between.
+
+### Fixed
+
+- **A token endpoint answer whose `error` is not a string no longer asks for a new sign-in.** Entra's `error` is a
+  code string, but any non-empty value was read as its refusal, so a gateway answering
+  `{"error":{"code":"Forbidden"}}` got `[object Object] -- run "vc-secrets login <name>"`: advice that cannot help,
+  and the HTTP status lost. The message is now `HTTP 403 with an unrecognised body`, with no sign-in advice. A
+  string `error` is handled as before, a code the launcher has never seen included.
+- **Only a code a sign-in fixes advises one.** A refused renewal said `run "vc-secrets login <name>"` for every
+  Entra code. Now only `invalid_grant`, `interaction_required` and `consent_required` do, the codes Microsoft's
+  token-endpoint documentation answers with a new sign-in; `invalid_client`, `invalid_scope` and the other
+  registration and request codes, `temporarily_unavailable`, and any code not yet documented print the code and
+  its AADSTS number with no advice.
+- **A signal that reaches the launcher just as it starts a server no longer leaves the server running.** The
+  launcher started the server, in a process group of its own, before it installed its signal handlers, so a
+  SIGTERM or SIGINT in between ended the launcher by the default action and the server, with the secrets in its
+  environment, stayed up. The handlers are now in place before the server starts.
+
+## `/loadtest-script` continues where it stopped — `vc-loadtest` `0.5.7` — 2026-12-19
+
+Found by the from-scratch client test (F-49): run again in a new session after a plugin update, `/loadtest-script 99-02`
+walked the storefront again (two more real orders) and started its smoke attempts from 1 of 3, although the sprint
+was at its smoke. Every `begin` opened a new check. D-085.
+
+### Changed
+
+- `script-check.mjs begin` continues the sprint's open check (`"status": "resumed"`, its `phase` and `next`): the walks
+  still missing (`walksMissing`), this check's smoke attempts (`attempts`, a `running` one waited for, never launched
+  again), or «nothing left» with the PR. A new check — fresh walks, three new smoke attempts — only with `begin --new`,
+  or when the branch moved since the check, was cut anew, or the check's HARs are gone while a step still reads them (`newCheckBecause`).
+  The decision is `scripts/script-check/resume.mjs` `openCheck`. A resumed walk gets its HAR folder back, and the
+  step marks of a walk cut off before its HAR was saved are removed (`staleRemoved`), so the walk done again is not read
+  against the old walk's steps.
+- `commands/loadtest-script.md` §0 and the README say what the agent does with a resumed check.
+
+### Added
+
+- Reference cases for `openCheck`: every phase, `--new`, a moved or re-cut branch, lost HARs, a running attempt.
+
+## A renamed or removed operation does not fail the smoke — `vc-loadtest` `0.5.6` — 2026-12-18
+
+Found by the from-scratch client test: after a sprint branch renamed an operation, the smoke demanded the old name be
+called. `fix.mjs` `opsOfFiles` no longer counts a deleted document; `judgeSmoke` requires only operations the script
+still sends (`requestMap`, variants as `<op>_<variant>`).
+
 ## The shared account pool — `vc-loadtest` `0.5.5` — 2026-12-18
 
 The harness (VirtoCommerce/vc-loadtests, "harness: one shared account pool, striped across all groups") moves the

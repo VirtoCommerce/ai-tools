@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /loadtest-run
 
-Write to the operator in the language they write in. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
+Write to the operator in the language they write in. Present results as [`knowledge/presenting.md`](../knowledge/presenting.md) says. Resolve `$pluginRoot` (`$pluginRoot/knowledge/plugin-root.md`)
 and run every script **from the harness clone** (the folder `/loadtest-init` set up). `sprint` = `model.json` →
 `sprint` (today `sprint-closed`).
 
@@ -75,7 +75,7 @@ node "$pluginRoot/scripts/run.mjs" register
 
 Downloads the `loadtest-<runId>` artifact (a transient failure — a TLS handshake timeout — is retried four times,
 15/30/60/60 s apart, before it stops with "register again") (`run.json`, `summary.json`, `report.html`) and the job log into
-`test-results/<runId>/`, adds `resetId: "unknown"` (the stand is prepared by hand), `debug` and `official`, checks `run.json`
+`test-results/<runId>/`, copies the stand check taken before the run (`.vc-loadtest/stand.json`, `/loadtest-data`) into the folder and takes its `resetId` (`"unknown"` when the stand was prepared by hand), adds `debug` and `official`, checks `run.json`
 (schemaVersion; a debug run whose `esIndex` does not start with `debug__` is refused; missing engine fields become
 caveats) and counts the `LOADTEST_ERROR` lines.
 
@@ -84,4 +84,4 @@ caveats) and counts the `LOADTEST_ERROR` lines.
 - Exit code 99 (thresholds breached) is a result, not a failure: the run is registered.
 
 Show the operator one short table: run id, profile, branch and sha, k6 exit code, `LOADTEST_ERROR` lines, the run
-folder and the GitHub link. The verdict and the report come with the next stage of the plugin.
+folder and the GitHub link. The verdict and its page: `/loadtest-report <runId>`.

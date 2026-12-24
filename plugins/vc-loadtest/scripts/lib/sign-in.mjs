@@ -82,3 +82,13 @@ export function markSignIn(root, { id, host, user, refused, unknown = false, rea
   const rest = r.list.filter((e) => !(e.id === id && same(e.host, host) && same(e.user, user)));
   write(root, refused ? [...rest, { id, host, user: String(user).toLowerCase(), at: new Date().toISOString(), ...(unknown ? { outcome: "unknown" } : {}), ...(typeof reason === "string" && reason ? { reason: reason.slice(0, 200) } : {}) }] : rest);
 }
+
+/**
+ * Any refusal on record for this kind of sign-in (`id`: admin / pool) on this host, whichever account: the pool's
+ * accounts share one password, so one refused pool account stops every pool sign-in until the operator's retry.
+ */
+export function anyRefused(root, host, id) {
+  const r = read(root);
+  if (r.broken) return { id, host, user: "*", at: `record unreadable: ${r.broken}`, outcome: "unknown" };
+  return r.list.find((e) => e.id === id && same(e.host, host)) || null;
+}
