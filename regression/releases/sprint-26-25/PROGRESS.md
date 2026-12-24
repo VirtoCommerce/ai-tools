@@ -39,8 +39,6 @@ Ticket: VCST-7302 · Sprint: Sprint26-25 2026-12-14 – 2026-12-28 · Baseline: 
 | WS | ORD-075 | Filters popover keeps typed but unapplied dates after closing | no |  |
 | WS | ORD-081 | Applied date filter is lost after opening an order and going Back | unknown | (search Jira first) |
 | WS | ORD-102 | One focus ring per date segment (pass); ring colour about 1.8:1 on white, below 3:1 | no |  |
-| W1 | IMP-012 | Session handling after Back to operator does not match the case; details kept out of the public record until filed | unknown |  |
-| W1 | IMP-046 | Same session-handling finding as IMP-012 | unknown | same defect as IMP-012, file once |
 | W1 | IMP-049 | Impersonating a locked target: grant 400 user_is_temporary_locked_out (correct), but the storefront shows the generic server-is-experiencin… | unknown |  |
 | W1 | OBS-AUTH-080 | On /account/profile the Last name field and the disabled Email field show the placeholder Enter your first name | unknown |  |
 | W2 | CPN-062 | A coupon stored in lowercase (agenttestlc062) is shown as AGENTTESTLC062 on /account/coupons and the copy button copies the uppercased code | no |  |
