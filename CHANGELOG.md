@@ -8,6 +8,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The loadtest stand deploys VirtoStart's module set — `vc-loadtest` `0.8.4` — 2026-12-23
+
+### Changed
+
+- **`/loadtest-data` takes the stand's module set from VirtoStart (D-105).** The stand had run API-only since platform
+  3.1092 moved the admin UI into `VirtoCommerce.AdminAngularJs`: its hand-kept manifest never got the module.
+  `stand-versions.mjs plan` now adds the modules VirtoStart's `backend/packages.json` lists and the stand lacks (at their
+  newest releases), and removes registry modules VirtoStart does not list, unless a kept module requires them. A module no
+  registry knows stays. Versions still come from the newest releases. Applies to stands whose manifest is in
+  `VirtoCommerce/vc-deploy-dev` (knowledge `moduleSet`); a project sets its own reference with `loadtest.stand.moduleSet`
+  (a link, or `false`). The stand check reports a missing or extra module as `STAND_OUTDATED`, and the plan's table and
+  PR description list what is added and removed by the set. A VirtoStart module no registry of the stand knows is named
+  and skipped, not a stop; a plan made before 0.8.4 does not stand, so `/loadtest-data` plans again. `VirtoCommerce.MFA` is taken
+  out of the set for every load stand (it put a code step into every password sign-in); a project adds its own exclusions
+  with `loadtest.stand.moduleSetExclude`.
+
+## A test mailbox password is not a stand account — `vc-fix` `0.21.3`, `vc-init` `0.15.1`, `vc-test` `0.22.2` — 2026-12-23
+
+### Fixed
+
+- **`MAILBOX_USER` / `MAILBOX_PASSWORD` stay where they are put.** The env loader (`scripts/lib/test-accounts.mjs`,
+  copied into each plugin) took `MAILBOX_PASSWORD` in `.env.local` for a test-account credential left behind: every
+  load warned, and `creds:migrate` would have moved the inbox password into the store of stand accounts. A test
+  mailbox's login now counts with the tracker and code-host logins as a credential that is not a stand account.
+
+### Added (repo toolset, not in a plugin)
+
+- **`MAILBOX_KIND=imap`** — any IMAP inbox over TLS as the test mailbox `npm run email` reads (one reused session,
+  read-only), and **`npm run mail:read`** to list the inbox itself. vcptcore reads its mail from the Ethereal
+  inbox its SMTP now sends to.
+
 ## The guard closes the copy that runs, not checkouts, and reads shell commands — `vc-secrets` `0.5.0` — 2026-12-19
 
 ### Changed

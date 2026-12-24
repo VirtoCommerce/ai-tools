@@ -124,6 +124,81 @@ export function closeDependencies(manifest, index, latest) {
   return { manifest: next, added, raised, problems: [...new Set(problems)].sort() };
 }
 
+/** The module ids a vc-package.json lists, across its sources, in order. Pure. */
+export function manifestModuleIds(manifest) {
+  const out = [];
+  for (const s of manifest?.Sources || []) for (const m of s.Modules || []) if (m?.Id && !out.includes(m.Id)) out.push(m.Id);
+  return out;
+}
+
+/**
+ * The module set of a reference stand (D-105): which modules a stand deploys is taken from the reference stand's own
+ * vc-package.json (for Virto's stands, VirtoStart's — knowledge/virto-releases.json `moduleSet`), the versions still
+ * from the newest releases. A module the reference lists and the manifest lacks is ADDED at its newest release into
+ * the manifest's registry source (the one naming `ModuleSources`, else the last source with modules); a module the
+ * manifest lists, the registry knows and the reference does not is REMOVED. A module the registry does not know is the
+ * stand's own and stays. A reference module the registry does not know is `skipped` (named, never added). Requirements
+ * are closed afterwards (closeDependencies); a removed module some kept one still needs is passed back in `keep` and
+ * stays. Each added module names the entry it is written after (`after`: the source's last module before it).
+ * `exclude` takes modules out of the reference's set (moduleSetExclude).
+ * Returns { manifest, added: [{ id, version, requiredBy: null, after }], removed: [{ id, version }], skipped: [id],
+ * problems }. Pure.
+ */
+export function alignModuleSet(manifest, reference, latest, { keep = [], exclude = [] } = {}) {
+  const next = JSON.parse(JSON.stringify(manifest));
+  // An excluded module (a load stand's own choice, e.g. MFA, which would put a code step into every sign-in) is not
+  // part of the set: never added, and removed like any module the reference lacks.
+  const want = new Set(manifestModuleIds(reference).filter((id) => !exclude.includes(id)));
+  const removed = [];
+  for (const s of next.Sources || []) {
+    s.Modules = (s.Modules || []).filter((m) => {
+      const drop = m?.Id && !want.has(m.Id) && latest.has(m.Id) && !keep.includes(m.Id);
+      if (drop) removed.push({ id: m.Id, version: m.Version });
+      return !drop;
+    });
+  }
+  const sources = next.Sources || [];
+  const target = sources.find((s) => (s.ModuleSources || []).length) || [...sources].reverse().find((s) => (s.Modules || []).length) || sources[0];
+  const have = new Set(manifestModuleIds(next));
+  const added = [];
+  const skipped = [];
+  const problems = [];
+  for (const id of want) {
+    if (have.has(id)) continue;
+    const newest = latest.get(id);
+    // The reference's own module (another registry, a blob source): not this stand's to add — named, never a stop.
+    if (!newest) { skipped.push(id); continue; }
+    if (!target) { problems.push(`the manifest has no source to add ${id} to`); continue; }
+    target.Modules = target.Modules || [];
+    const after = target.Modules.length ? target.Modules[target.Modules.length - 1].Id : null;
+    target.Modules.push({ Id: id, Version: newest });
+    added.push({ id, version: newest, requiredBy: null, after });
+  }
+  return { manifest: next, added, removed, skipped, problems };
+}
+
+/**
+ * The stand's modules against a module set (D-105): `missing` — in the set, not on the stand; `extra` — on the stand,
+ * known to the registry, not in the set (a module the registry does not know is the stand's own, and one a module of
+ * the set requires is kept: never extra). Pure.
+ */
+export function standAgainstModuleSet(stand, setIds, latest, index = new Map()) {
+  const version = new Map((stand?.modules || []).map((m) => [m.id, m.version]));
+  const set = new Set(setIds || []);
+  // A module outside the set that a module of the set requires — directly or through another kept one — is kept by
+  // the plan (D-101): not extra. A stand version the index lacks (an alpha) is read as its newest release.
+  const deps = (id) => (index.get(id)?.get(version.get(id)) ?? index.get(id)?.get(latest.get(id)))?.deps || [];
+  const required = new Set();
+  const queue = [...set].filter((id) => version.has(id));
+  while (queue.length) for (const d of deps(queue.shift())) if (!set.has(d.id) && !required.has(d.id)) { required.add(d.id); if (version.has(d.id)) queue.push(d.id); }
+  const on = new Set(version.keys());
+  return {
+    // A set module no registry knows cannot be planned (alignModuleSet skips it): not missing.
+    missing: [...set].filter((id) => !on.has(id) && latest.has(id)).sort(),
+    extra: [...on].filter((id) => !set.has(id) && latest.has(id) && !required.has(id)).sort(),
+  };
+}
+
 /** The versions a plan moves the stand to (D-100): { platform, modules: { id: version } } of a planned manifest. Pure. */
 export function planTarget(manifest) {
   const modules = {};
@@ -220,13 +295,22 @@ export function updatedManifest(manifest, latest, platformLatest) {
  * update is planned, its deploy has not landed) — or null.
  */
 export function outdatedReason(cmp, planAt = null) {
+  const short = (id) => id.replace(/^VirtoCommerce\./, "");
+  const missing = cmp.set?.missing || [];
+  const extra = cmp.set?.extra || [];
   const n = cmp.behind.length + (cmp.platform.behind ? 1 : 0);
-  if (!n) return null;
-  const list = [...(cmp.platform.behind ? [`platform ${cmp.platform.stand} → ${cmp.platform.latest}`] : []), ...cmp.behind.slice(0, 6).map((b) => `${b.id.replace(/^VirtoCommerce\./, "")} ${b.stand} → ${b.latest}`)];
+  if (!n && !missing.length && !extra.length) return null;
+  const list = [...(cmp.platform.behind ? [`platform ${cmp.platform.stand} → ${cmp.platform.latest}`] : []), ...cmp.behind.slice(0, 6).map((b) => `${short(b.id)} ${b.stand} → ${b.latest}`)];
   const more = `${list.join(", ")}${n > list.length ? ", …" : ""}`;
+  // D-105: the module set differs from the reference stand's.
+  const setText = [
+    ...(missing.length ? [`${missing.length} module(s) of the reference stand missing (${missing.map(short).join(", ")})`] : []),
+    ...(extra.length ? [`${extra.length} not in it (${extra.map(short).join(", ")})`] : []),
+  ].join("; ");
+  const parts = [...(n ? [`${n} ${planAt ? "below it" : "behind"} (${more})`] : []), ...(setText ? [setText] : [])].join("; ");
   return planAt
-    ? { code: "STAND_OUTDATED", message: `the stand is not yet on the target of the plan made ${planAt}: ${n} below it (${more}) — the update is not deployed yet: merge its pull request and wait for the deploy`, fixable: false }
-    : { code: "STAND_OUTDATED", message: `the stand is not on the newest releases: ${n} behind (${more}) — update it through its vc-package.json (stand-versions.mjs plan)`, fixable: false };
+    ? { code: "STAND_OUTDATED", message: `the stand is not yet on the target of the plan made ${planAt}: ${parts} — the update is not deployed yet: merge its pull request and wait for the deploy`, fixable: false }
+    : { code: "STAND_OUTDATED", message: `the stand is not on the newest releases${setText ? " and the reference stand's module set" : ""}: ${parts} — update it through its vc-package.json (stand-versions.mjs plan)`, fixable: false };
 }
 
 /**

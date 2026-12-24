@@ -1,0 +1,21 @@
+{
+  "wave": "W2",
+  "owner": "Elena Kutasina",
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-23-2133-W2"
+  ],
+  "updatedAt": "2026-12-24",
+  "personas": "S3 (persona:use -- S3 --release sprint-26-25 --wave W2)",
+  "totals": {
+    "planned": 233,
+    "executed": 233,
+    "pass": 141,
+    "fail": 30,
+    "blocked": 16,
+    "skipped": 46,
+    "ambiguous": 0
+  },
+  "untriaged": 0,
+  "note": "Triaged overnight 2026-12-24; verdicts, DRAFT bugs (CPN-062, OBS-CHK-008) and the wave report post await the owner review."
+}
