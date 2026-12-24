@@ -1,60 +1,82 @@
-# vc-loadtest — где мы сейчас (2026-12-16) и как продолжить
+# vc-loadtest — где мы сейчас (2026-12-24) и как продолжить
 
-Точка возобновления после сжатия контекста. Работай на русском, коротко; принцип владельца — максимально просто.
-Полная история: [progress.md](progress.md), решения: [decisions.md](decisions.md) (D-043…D-061), отложенное:
-[followups.md](followups.md) (F-03, F-47, F-48 открыты), приёмка: [stage1-acceptance.md](stage1-acceptance.md).
+Точка возобновления работы над плагином. Работай на русском, коротко; принцип владельца — максимально просто.
+Полная история: [progress.md](progress.md), решения: [decisions.md](decisions.md) (последнее — D-105), отложенное:
+[followups.md](followups.md), этапы: [stages.md](stages.md).
 
-## Состояние этапа 1
+## Состояние
 
-**Все PR слиты.**
+**Этапы 0–3 закрыты, плагин vc-loadtest 0.8.4 в main.**
 
-| Репо | PR | Что | Коммит в main |
+| Версия | PR в ai-tools | Что | Тег |
 |---|---|---|---|
-| vc-loadtests | #223 | безопасность (пароль из секрета через env контейнера, без токена в логах, inputs через env) | 8e6b682 |
-| vc-loadtests | #224 → **#226** | контракт: model.json, run.json, summary.json, LOADTEST_ERROR, входы profile/runId/thresholdFactor. #224 слился в ветку #223 (GitHub не успел перенацелить), поэтому в main его довёл #226 | f5ef9e4 |
-| vc-loadtests | #225 | пароли-литералы убраны из старых JMeter/k6-файлов (zip в `Prof_Serv/` оставлены, D-061) | 47e3726 |
-| ai-tools | #794 | vc-init 0.14.0: линия `playwright-chrome.loadtest` с тем же `loadtest-account-password` (D-060); **тег `vc-init--v0.14.0`** на ac92cc81 | ac92cc81 |
-| ai-tools | #795 | vc-loadtest 0.4.0: `/loadtest-script`, `/loadtest-run`, `/loadtest`; init пишет линию обхода и ставит зависимости | ddc1cd49 |
+| 0.8.2 | #827 | правки после первой живой проверки спринта 26-27 | — |
+| 0.8.3 | #828 | значения из ответов (H1), обход покрытия (coverage walk) | `vc-loadtest--v0.8.3` |
+| 0.8.4 | #831 | набор модулей стенда берётся из VirtoStart, MFA исключён (D-105) | `vc-loadtest--v0.8.4` |
 
-Каждый PR прошёл `/code-review high` в цикле (отдельные сессии) до чистого прохода. Офлайн-кейсы vc-loadtest 39/39.
-Живая проверка скила обновления была одна: песочница, витрина `vcptcore-loadtest`, два **анонимных** обхода Group1
-(begin → обход → triage → report работают; 3 бага найдены и исправлены). **Не проверено живьём:** обход со входом,
-`fix` на реальной ветке, смоук в CI, полный прогон.
+**Живая проверка спринта 26-27** прошла всю цепочку. Скрипт лежит в PR vc-loadtests #242 (ветка
+`loadtest/sprint-26-27`, **открыт, не слит**). Официальный прогон `lt-sprint-closed-20261222-144133Z-eecb` получил **FAIL**:
+по p95 провалены GetProductRecommendations, GetFullCart, Token, ClearCart, GetOrders; 21 % CreateOrderFromCart упали.
 
-## Что ждёт владельца
+**Почему FAIL (лаборатория 2026-12-23/24).** Скрипты, отчёт и слайды лежат в vc-loadtests, ветка `lab/ab`, папка `lab/`
+(что где — в `lab/README.md`).
+- Харнес ни при чём. Тормозит новая рекомендация витрины `bought-together` (x-recommend
+  `GetBoughtTogetherProductIdsAsync`). На каждый вызов идут два некешированных запроса к `HistoricalEvents`: COUNT
+  (p50 1,4–2,2 с) и JOIN по `SessionId` без индекса (p50 4,4–7 с). Они забирают около 60 % БД, и все прочие SQL
+  замедляются с 1,5 до 44–69 мс.
+- Без этого вызова новый харнес укладывается во все пороги p95 `sprint-closed`, медианы в 3–8 раз ниже. Подтверждено
+  CI-прогоном 51521292460 (ветка `loadtest/new-no-bought-together`, не для мержа).
+- Заведён баг **VCST-7437** (x-recommend, Draft). Слайды: https://claude.ai/artifact/2FHxX9bUsqGaBus3n22NUg.
+- Остаток для этапа 2 исследования: GetFullCart делает около 80 SQL на вызов против 30 в архиве (48 запросов к ценам
+  против 16), GetMe — 24,6 SQL против 11. Промпт: `lab/NEXT-SESSION.md`.
+- 21 % упавших заказов — дефект скрипта, а не стенда: `operations/cart.ts` шлёт `quantity: 1`, и товары с `packSize` 2
+  получают `PRODUCT_PACK_SIZE_LIMIT` (F-62).
 
-1. **F-03:** сменить пароль пула на стенде → `gh secret set LOADTEST_ACCOUNT_PASSWORD -R VirtoCommerce/vc-loadtests` →
-   `vc-secrets set loadtest-account-password` (в папке харнеса). Значение видит только оператор.
-2. **Приёмка (D-054)** по [stage1-acceptance.md](stage1-acceptance.md): обновить плагины → `/loadtest-init` на
-   `VirtoCommerce/vc-loadtests` → перезапуск Claude Code → `/loadtest-script <NN-NN>` (HTML «до / после») → стенд
-   руками → `/loadtest-run sprint` (полный `sprint-closed`).
-3. **F-48:** пароли старых стендов из JMeter-скриптов (OPUS, утилиты) — сменить; кто владеет — решает владелец.
+**Стенд vcptcore-loadtest.**
+- Набор модулей VirtoStart без MFA (vc-deploy-dev #7362, #7363).
+- App Insights снова пишет (vc-deploy-dev #7368): модуль ApplicationInsights ≥ 3.1007 (SDK 3.x) читает только
+  `APPLICATIONINSIGHTS_CONNECTION_STRING` (секрет Key Vault `vcptcore` `appinsights-connectionstring-vcptcore-loadtest`).
+  С 2026-12-22 09:47 до 2026-12-23 16:21 телеметрии не было.
+- Старые PR стенда vc-deploy-dev #7348 и #7349 открыты и устарели: их можно закрыть (по «да» владельца).
 
-## Что делает сессия, когда владелец пришлёт run id полного прогона
+## Что дальше по плагину (по порядку)
 
-1. Проверить `test-results/<runId>/run.json` (`status: complete`, `schemaVersion: 1`) и `summary.json` (или скачать
-   артефакт `loadtest-<runId>` через `gh run download`).
-2. Закрыть этап 1: `progress.md`, `stages.md` (этап 1 — закрыт), страница хода работы (`page/data.json`: копия в
-   scratchpad → `publish_files`, slug `5a225296-6ed4-432c-b259-9366f35d690e`, `base_version` из `get_artifact`;
-   перед публикацией сверить sha256 опубликованного data.json с локальным), Jira VCST-7216 — правка единственного
-   статус-комментария **113908** (текст сначала показать владельцу, править по «да»).
-3. Если приёмка нашла баги — чинить в vc-loadtest 0.4.x (patch на PR, D-050), ревью high перед PR.
-4. Потом этап 2 — отчёт (vc-loadtest 0.5.0, VCST-6061). Перед стартом два решения владельца (stages.md §Этап 2):
-   публикация (Jira-комментарий или только report.html), первый полный прогон — база сравнения автоматически?
+1. **F-62, quantity в скрипте.** Следующий `/loadtest-script` должен брать количество из `packSize` / `minQuantity`
+   ответа GetProduct (H1 указывает место). Затем довести PR #242: слить его может только владелец.
+2. **F-66, решение владельца по bought-together, пока открыт VCST-7437.** Витрина этот вызов делает, поэтому скрипт его
+   оставляет, и официальные прогоны будут FAIL. Варианты: (а) оставить как есть, отчёт называет причину; (б)
+   временно убрать вызов из скрипта с пометкой в отчёте. Порогов не трогаем.
+3. **F-63, App Insights в проверке стенда.** `/loadtest-data` даёт NO-GO, если App Insights стенда молчит. Иначе
+   причину не доказать по БД, как это и случилось 22–23 декабря.
+4. **F-64, разрез отчёта.** GetProductRecommendations по `model` (тег запроса), SQL на вызов по операциям из App
+   Insights (вместе с VCST-6071, Post-MVP). Именно p95 по операции без этих разрезов и скрыл причину.
+5. **F-65, рост HistoricalEvents.** Каждый прогон добавляет строки, и bought-together дорожает от прогона к прогону.
+   `/loadtest-data` хотя бы показывает число строк; чистить ли события пула после нулевой точки — решает владелец.
+6. **F-47 (дополнено), локальный прогон.** Рецепт проверен в лаборатории (`lab/lab-run.sh`): образ
+   `k6-elasticsearch:local`, сеть `vc-loadtests-local_default`, имя индекса только строчными, профиль не короче
+   15 мин разгона + 40 мин плато (корзина в 40 строк набирается около 20 мин, на коротком профиле заказов нет).
+7. После 1–2: `/loadtest-data` → новый официальный прогон 26-27 (запускает владелец) → `/loadtest-report`.
 
 ## Правила, которые действуют
 
-- Пуш / открытие PR — без вопросов до конца этапа 1 (D-059); слияние, теги, закрытие PR, Jira — только по «да».
-- Секреты только через vc-secrets; значения не читать и не печатать. Пароль пула совпадает с логином первого
-  аккаунта (`JmeterAccount1`) — при любых заменах логины не трогать.
-- Браузер — только Playwright-линии проекта; если gpg-агент заблокирован, линии падают:
-  `node ~/.claude/plugins/data/vc-secrets-ai-tools/vc-secrets-shim.mjs unlock`.
-- Харнес: стековые PR сливать по одному и ждать перенацеливания (урок #224); сливать merge-коммитом.
-- Локальный клон харнеса `/home/danil/_VIRTO/vc-loadtests` настроен на fetch не всех веток — состояние ветки на
-  GitHub проверять `git ls-remote` или `gh pr view`.
+- Нагрузку в CI запускает владелец сам. Локальная нагрузка только из docker на vcptcore-loadtest, строго по одной.
+- Слияние PR, теги, закрытие PR, Jira — только по «да» владельца. Плагин PR не сливает никогда.
+- Секреты только через vc-secrets; значения не читать и не печатать. Если gpg-агент заблокирован —
+  `vc-secrets unlock`.
+- Каждый PR плагина — `/code-review high` в цикле до чистого прохода.
+- App Insights: `az login` (при истёкшем MFA — `az login --use-device-code --tenant bc03e660-5e3a-45c4-bf5c-b75489f78923`),
+  app id `558ca102-6b96-4509-823d-d3f0dd25081f`. В KQL `last` и `kind` — зарезервированные слова. COUNT отличать
+  от JOIN по `startswith 'SELECT COUNT(*)'`: у JOIN тоже есть `ORDER BY COUNT(*)`.
+- Локальная Grafana (:3000) монтирует provisioning из папки, откуда её подняли. Если нет datasource — пересоздать её
+  из `~/_VIRTO/vc-loadtests/K6_Platform/local`: `docker compose -p vc-loadtests-local up -d --no-deps --force-recreate grafana`.
 
-## Рабочие папки (можно убрать после приёмки)
+## Где что лежит
 
-ai-tools: `ai-tools-vc-loadtest-plan` (ветка плана `feat/vc-loadtest-plan`, держим), `ai-tools-vc-loadtest-04`,
-`ai-tools-vc-init-014` (слиты). Харнес: `vc-loadtests-security`, `-contract`, `-legacy` (слиты), `-plugin`, `-v1`
-(архив MVP), `.claude/worktrees/review-*` (сессии ревью). Песочница живой проверки: scratchpad `live/` (временная).
+| Что | Где |
+|---|---|
+| Плагин | ai-tools `main`, `plugins/vc-loadtest/` |
+| Состояние проекта нагрузки (без секретов), отчёты 26-27, память Claude, общий RESUME | vc-loadtests, ветка `backup/2026-12-23-loadtest-workspace` |
+| Лаборатория: скрипты, отчёт этапа 1, промпт этапа 2, исходник слайдов, сводки прогонов | vc-loadtests, ветка `lab/ab`, папка `lab/` |
+| Харнесы лаборатории | vc-loadtests: `lab/old-12.26` (архив), `lab/ab` (архив с новыми запросами), `lab/new` (новый, профиль `lab`), `loadtest/new-no-bought-together` |
+| A/B-прогон 23.12 | vc-loadtests, ветка `loadtest/legacy-ab-26-27` |
+| Governance (VCST-7135) | ai-tools: `feat/VCST-7135-agent-governance`, `governance/pr1…pr3`; `docs/superpowers/plans/vc-governance-p0/RESUME.md` в `governance/pr3-vc-governance` |
