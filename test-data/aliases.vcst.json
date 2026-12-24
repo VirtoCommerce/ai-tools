@@ -945,12 +945,12 @@
     "contactId": "089afd9f-fefc-43cb-9219-8f42b45047c0"
   },
   "SR_ORDER_ACME_WIN_NEW": {
-    "id": "c944f6e3-cc7c-4971-8015-a652b10006a5",
-    "createdDate": "2026-12-16T08:58:42.2289424Z"
+    "id": "8fe33fce-9ae7-4c31-bae7-dc8830464fe6",
+    "createdDate": "2026-12-24T04:57:32.0224731Z"
   },
   "SR_ORDER_ACME_WIN_PROC": {
-    "id": "5206169c-46cf-41b7-b1c7-1a346030df86",
-    "createdDate": "2026-12-16T08:58:59.4220547Z"
+    "id": "d167ef12-794b-41b8-858a-0beeccc5aa9e",
+    "createdDate": "2026-12-24T04:57:58.2388095Z"
   },
   "CAT_EMPTY": {
     "id": "ccb46dbd-c966-4159-8093-9c5a2f264603",
@@ -967,8 +967,8 @@
     "url": "/seed-test-fixtures/agent-test-seo-configured-product"
   },
   "SR_ORDER_ACME_ELEC": {
-    "id": "01c3d553-c364-403d-b921-aeed1bd0f38e",
-    "createdDate": "2026-12-16T08:59:36.5014807Z"
+    "id": "b0abe6b5-0997-4f78-bb21-2993fa14d9b7",
+    "createdDate": "2026-12-24T04:58:20.3812434Z"
   },
   "MSN_ORDERVALUE": {
     "id": "74e4f6b5-7d81-4b94-a799-7623a022d653",
@@ -4352,5 +4352,18 @@
   "ORD_MANAGER_ORDER": {
     "_inline": true,
     "id": "6bc82fae-c8d0-4508-88d2-793858f2df7a"
+  },
+  "CFG_LONG_LIST": {
+    "productId": "18333dbf-383b-4c21-8bfa-5c7283079f08",
+    "configurationId": "27727e31-82cf-43ca-865f-6fce900472b0",
+    "sections": {
+      "TYR": "f53ccd7b-6aca-4cab-add4-e0502fa0f838",
+      "VLV": "909530a6-19aa-41b3-8ae6-0d1c34c73bc1"
+    },
+    "tyreSectionId": "f53ccd7b-6aca-4cab-add4-e0502fa0f838",
+    "chosenOptionId": "1f447b97-f941-4132-a806-e80a1e646c67"
+  },
+  "VARIANT_PICKER_MASTER": {
+    "id": "f274d5b0-8763-45cb-a5a7-d076847e72b6"
   }
 }

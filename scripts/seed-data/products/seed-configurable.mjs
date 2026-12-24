@@ -3,7 +3,7 @@
  * scripts/seed-data/seed-configurable.mjs
  *
  * SINGLE consolidated seeder for EVERY script-created configurable product in
- * test-data/products/configurable-products.csv (CFG-012..CFG-034 + CFG-FILE).
+ * test-data/products/configurable-products.csv (CFG-012..CFG-035 + CFG-FILE).
  * Replaces the four legacy per-family scripts that were ~90% duplicated:
  *   - seed-configurable-products.mjs        (base: 012–021,017,019,FILE)
  *   - seed-conditional-sections-extended.mjs (conditional cascades: 022–029)
@@ -27,7 +27,7 @@
  *     --dry-run                reads only, no writes
  *     --verbose                log every call
  *     --only CFG-013           seed/teardown a single CSV id
- *     --group base|conditional|default|bike|checklist|standin   seed/teardown one family
+ *     --group base|conditional|default|bike|checklist|longlist|standin   seed/teardown one family
  *                              (standin is OPT-IN: a run without --group/--only skips it —
  *                              see the stand-in block in configurable-specs.mjs)
  *     --teardown               remove seeded products (see teardown notes below)
@@ -110,6 +110,11 @@ const FAMILY = {
   // product code is length-limited while the long option name is not.
   checklist:   { catalogGroup: 'main',   childNaming: 'chk',   slugFromCode: false },
   standin:     { catalogGroup: 'main',   childNaming: 'keyed', slugFromCode: true },
+  // VCST-7308 (CFG-035): option products are named AGENT-TEST-<option> (the table shows and searches
+  // the name) and carry Brand/Rim/Size values bound to category-scoped Product properties of their own
+  // options category — the storefront builds its filter groups and columns from those properties.
+  longlist:    { catalogGroup: 'main',   childNaming: 'list',  slugFromCode: false,
+                 optionCategory: ['Configurable Long-List Options', 'AGENT-TEST-SEED-CFG-LL-OPTS'] },
 };
 
 // ── Catalog groups (original names preserved for idempotency) ─────────────────
@@ -138,7 +143,7 @@ const GROUPS = {
 // Source of truth: test-data/products/configurable-products.csv (section_details).
 // Section `key` is intra-spec (dependsOn wiring + config create/update mapping).
 // `dependsOn` references another section's key; null/absent = root section.
-import { SPECS, OPT_IN_FAMILIES } from './configurable-specs.mjs';
+import { SPECS, OPT_IN_FAMILIES, longListOptionName } from './configurable-specs.mjs';
 
 // ── Spec selection ───────────────────────────────────────────────────────────
 // A plain run skips the opt-in families (they write alias overlays that would shadow an env's
@@ -373,6 +378,11 @@ function childIdentity(spec, section, opt, idx) {
     const slug = opt.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toUpperCase().slice(0, 20);
     return { code: `${spec.code}-${section.key}${idx}-${slug}`, name: `AGENT-TEST-CHK-${opt.name}` };
   }
+  if (naming === 'list') {
+    // No option index in the code: a re-ordered spec must reuse, not duplicate, its option products.
+    const slug = opt.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toUpperCase();
+    return { code: `${spec.code}-${section.key}-${slug}`, name: longListOptionName(opt) };
+  }
   if (naming === 'bike') {
     const slug = opt.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toUpperCase().slice(0, 20);
     return { code: `${spec.code}-${section.key}${idx}-${slug}`, name: opt.name };
@@ -461,6 +471,58 @@ async function createOrUpdateConfiguration(productId, sections) {
   return last;
 }
 
+// ── Option-product properties (long-list family) ─────────────────────────────
+// Category-scoped Product/ShortText definitions — the same shape the storefront reads as the option
+// table's columns and filter groups (vc-frontend configurationOptions.ts: visible PropertyType.Product
+// properties of option.product). ShortText on purpose: an Integer/Number "Size" in this catalog would
+// clash with a same-named text property elsewhere in the shared search index, and the storefront
+// already sorts numeric-looking text numerically.
+async function ensureOptionPropertyDefs(catalogId, categoryId, names) {
+  if (DRY_RUN || String(categoryId).startsWith('dry-')) return Object.fromEntries(names.map((n) => [n, { id: `dry-${n}`, name: n }]));
+  const read = async () => ((await api('GET', `/api/catalog/categories/${categoryId}`, null, { expectStatus: [200] }))?.properties || [])
+    .filter((p) => p.categoryId === categoryId && p.type === 'Product');
+  let own = await read();
+  for (const name of names) {
+    if (own.some((p) => p.name === name)) { verbose(`↻ property ${name}`); continue; }
+    await api('POST', '/api/catalog/properties', {
+      isNew: true, name, catalogId, categoryId, type: 'Product', valueType: 'ShortText',
+      required: false, dictionary: false, multivalue: false, multilanguage: false, hidden: false,
+    }, { expectStatus: [200, 201, 204] });
+    log(`✓ Product property "${name}" on the long-list options category`);
+  }
+  own = await read();
+  const defs = Object.fromEntries(names.map((n) => [n, own.find((p) => p.name === n)]));
+  for (const [n, d] of Object.entries(defs)) if (!d?.id) throw new Error(`property "${n}" not readable back on category ${categoryId}`);
+  return defs;
+}
+const propertyValue = (def, value) => ({
+  id: def.id, name: def.name, catalogId: def.catalogId, categoryId: def.categoryId, type: 'Product', valueType: 'ShortText',
+  multivalue: false, multilanguage: false, dictionary: false,
+  values: [{ propertyId: def.id, propertyName: def.name, valueType: 'ShortText', value: String(value) }],
+});
+/** Find-or-update: each named property carries exactly the spec value (read back from the full product). */
+async function ensureOptionPropertyValues(productId, defs, props) {
+  if (DRY_RUN || String(productId).startsWith('dry-')) return;
+  const p = await api('GET', `/api/catalog/products/${productId}?respGroup=Full`, null, { expectStatus: [200] });
+  p.properties ??= [];
+  let changed = false;
+  for (const [name, value] of Object.entries(props || {})) {
+    const def = defs[name];
+    const i = p.properties.findIndex((x) => x.id === def.id || (x.name === name && x.type === 'Product'));
+    const cur = i >= 0 ? (p.properties[i].values || []).map((v) => String(v.value)) : [];
+    if (cur.length === 1 && cur[0] === String(value)) continue;
+    if (i >= 0) p.properties[i] = { ...p.properties[i], ...propertyValue(def, value) }; else p.properties.push(propertyValue(def, value));
+    changed = true;
+  }
+  if (!changed) return;
+  await api('POST', '/api/catalog/products', p, { expectStatus: [200, 201, 204] });
+  const back = await api('GET', `/api/catalog/products/${productId}?respGroup=Full`, null, { expectStatus: [200] });
+  for (const [name, value] of Object.entries(props || {})) {
+    const got = (back?.properties || []).find((x) => x.id === defs[name].id)?.values?.map((v) => String(v.value)) || [];
+    if (got.length !== 1 || got[0] !== String(value)) throw new Error(`option ${productId}: property ${name} read back ${JSON.stringify(got)}, spec "${value}"`);
+  }
+}
+
 // ── Per-spec seed ────────────────────────────────────────────────────────────
 async function seedSpec(spec, ctx, ffcId) {
   console.log(`\n=== ${spec.csvId}: ${spec.name} ===`);
@@ -470,11 +532,18 @@ async function seedSpec(spec, ctx, ffcId) {
   // 1. child option products
   for (const section of spec.sections) {
     if (section.type !== 'Product') continue;
+    // A section whose options carry properties gets its own options category + property definitions.
+    let optCat = childCat, defs = null;
+    if (section.optionProperties?.length) {
+      const [catName, catCode] = FAMILY[spec.family].optionCategory || ['Configurable Options', 'AGENT-TEST-SEED-CFG-OPTS'];
+      optCat = await ensureCategory(catalog.id, catName, catCode);
+      defs = await ensureOptionPropertyDefs(catalog.id, optCat.id, section.optionProperties);
+    }
     let idx = 0;
     for (const opt of section.options) {
       idx += 1;
       const { code, name } = childIdentity(spec, section, opt, idx);
-      const child = await ensureProduct(catalog.id, childCat.id, {
+      const child = await ensureProduct(catalog.id, optCat.id, {
         name, code, productType: 'Physical', vendor: 'QA', isActive: true, isBuyable: true, trackInventory: true,
         seoInfos: [buildStoreSeo({ semanticUrl: cfgSlug(code), pageTitle: name })],
       });
@@ -483,6 +552,8 @@ async function seedSpec(spec, ctx, ffcId) {
         if (opt.price != null) await ensurePrice(priceList.id, child.id, opt.price, opt.salePrice ?? null);
         await ensureInventory(ffcId, child.id, opt.stock ?? 100);
         await enrich(child.id, code); // images + descriptions (idempotent)
+        // After enrich (which re-POSTs the product): bind the option's property values, read back.
+        if (defs) await ensureOptionPropertyValues(child.id, defs, opt.props);
       }
     }
   }
