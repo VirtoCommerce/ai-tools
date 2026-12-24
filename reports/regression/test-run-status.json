@@ -1,19 +1,19 @@
 {
-  "runId": "REG-2026-12-24-1239",
+  "runId": "REG-2026-12-24-1433",
   "status": "completed",
   "env": "vcst",
-  "ticket": "VCST-6531",
-  "selection": "045 --ids (3 cases, PR #815 review fixes)",
-  "startedAt": "2026-12-24T09:38:17.535Z",
+  "ticket": "VCST-7308",
+  "selection": "072f --ids (6 cases, PR #816 review fixes)",
+  "startedAt": "2026-12-24T11:34:01.319Z",
   "suites": {
-    "045": {
+    "072f": {
       "status": "done",
       "lane": "browser",
-      "browser": "playwright-edge",
-      "pass": 3,
+      "browser": "playwright-chrome",
+      "pass": 6,
       "fail": 0,
       "blocked": 0
     }
   },
-  "finishedAt": "2026-12-24T09:43:20.691Z"
+  "finishedAt": "2026-12-24T11:51:16.345Z"
 }

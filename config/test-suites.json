@@ -2786,7 +2786,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 44,
+      "testCount": 42,
       "estimatedMinutes": 14,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2807,7 +2807,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 76,
+      "testCount": 77,
       "estimatedMinutes": 40,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2827,7 +2827,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 30,
+      "testCount": 29,
       "estimatedMinutes": 16,
       "agent": "qa-testing-expert",
       "tags": [
@@ -2848,7 +2848,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 38,
+      "testCount": 36,
       "estimatedMinutes": 15,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2869,7 +2869,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 56,
+      "testCount": 57,
       "estimatedMinutes": 27,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2891,7 +2891,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 41,
+      "testCount": 54,
       "estimatedMinutes": 13,
       "agent": "qa-frontend-expert",
       "tags": [

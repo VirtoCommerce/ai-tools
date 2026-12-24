@@ -8404,5 +8404,21 @@
     "pass_rate": 100,
     "duration_minutes": 3,
     "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-24-1433",
+    "date": "2026-12-24",
+    "suiteId": "072f",
+    "suiteName": "Configurable Products UI — Promotions",
+    "environment": "vcst",
+    "browser": "playwright-chrome",
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "pass_rate": 100,
+    "duration_minutes": 15.12,
+    "mode": "interactive"
   }
 ]
