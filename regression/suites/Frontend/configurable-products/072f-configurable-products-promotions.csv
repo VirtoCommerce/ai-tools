@@ -725,9 +725,9 @@ Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.pro
 [ASSERT] Read the rows
 [ACT] Clear the search box
 [WAIT] Page settles
-[ASSERT] Read the rows and the Total","[COUNT] Search by name matches @td(CFG_LONG_LIST.facts.search.byName.count) rows: @td(CFG_LONG_LIST.facts.search.byName.rows); the chosen row is listed in addition because it does not match {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
-[COUNT] Search by brand matches @td(CFG_LONG_LIST.facts.search.byBrand.count) rows: @td(CFG_LONG_LIST.facts.search.byBrand.rows); the chosen row is among them, so no extra row appears {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
-[COUNT] Search by size matches @td(CFG_LONG_LIST.facts.search.bySize.count) rows: @td(CFG_LONG_LIST.facts.search.bySize.rows); the chosen row is listed in addition {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[ASSERT] Read the rows and the Total","[COUNT] Search by name matches @td(CFG_LONG_LIST.facts.search.byName.count) rows: @td(CFG_LONG_LIST.facts.search.byName.rows); @td(CFG_LONG_LIST.facts.search.byName.visibleRows) rows are shown in total: the chosen row is added when it does not match (chosenMatches @td(CFG_LONG_LIST.facts.search.byName.chosenMatches)) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] Search by brand matches @td(CFG_LONG_LIST.facts.search.byBrand.count) rows: @td(CFG_LONG_LIST.facts.search.byBrand.rows); @td(CFG_LONG_LIST.facts.search.byBrand.visibleRows) rows are shown in total: the chosen row is added only when it does not match (chosenMatches @td(CFG_LONG_LIST.facts.search.byBrand.chosenMatches)) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] Search by size matches @td(CFG_LONG_LIST.facts.search.bySize.count) rows: @td(CFG_LONG_LIST.facts.search.bySize.rows); @td(CFG_LONG_LIST.facts.search.bySize.visibleRows) rows are shown in total: the chosen row is added when it does not match (chosenMatches @td(CFG_LONG_LIST.facts.search.bySize.chosenMatches)) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [STATE] The chosen row keeps the selected state and the Total never changes while searching {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [COUNT] Clearing the search lists all @td(CFG_LONG_LIST.facts.optionCount) rows again with the chosen row selected {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql",A matching row missing; a non-matching row other than the chosen one listed; the chosen row dropped by a search that excludes it; selection or Total lost after clearing the search,none,VCST-7308 · Archetype:BOUNDARY · Technique:EP · Behavior:cat.cfg.pdp · Catches: search drops the chosen option so the buyer cannot see what is selected | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
@@ -737,8 +737,7 @@ Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.pro
 [ACT] Click ""Filters""
 [WAIT] The Filters dialog opens
 [ASSERT] Read the groups, their values and the count next to each value
-[ACT] Tick Maxxis in Brand
-[ACT] Tick 29 in Rim
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.narrowCombo.filters) in its group (Group=Value pairs joined by +)
 [ACT] Click ""Apply""
 [WAIT] Page settles
 [ASSERT] Read the chips, the ""Reset filters"" chip, the count on the ""Filters"" button and the rows
@@ -746,8 +745,7 @@ Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.pro
 [WAIT] Page settles
 [ACT] Click ""Filters""
 [WAIT] The Filters dialog opens
-[ACT] Tick Pirelli in Brand
-[ACT] Tick 26 in Rim
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.zeroCombo.filters) in its group (Group=Value pairs joined by +)
 [ACT] Click ""Apply""
 [WAIT] Page settles
 [ASSERT] Read the rows and the empty-state message
@@ -756,9 +754,9 @@ Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.pro
 [SHAPE] Rim values with counts read: @td(CFG_LONG_LIST.facts.filterDialog.Rim) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [SHAPE] Size values with counts read: @td(CFG_LONG_LIST.facts.filterDialog.Size) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [COUNT] The Price group lists Included and Extra cost with the counts @td(CFG_LONG_LIST.facts.filterDialog.Price) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
-[COUNT] Maxxis + 29 shows @td(CFG_LONG_LIST.facts.narrowCombo.count) matching rows (@td(CFG_LONG_LIST.facts.narrowCombo.rows)) and @td(CFG_LONG_LIST.facts.narrowCombo.visibleRows) rows in total, the chosen row being pinned {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] @td(CFG_LONG_LIST.facts.narrowCombo.filters) shows @td(CFG_LONG_LIST.facts.narrowCombo.count) matching rows (@td(CFG_LONG_LIST.facts.narrowCombo.rows)) and @td(CFG_LONG_LIST.facts.narrowCombo.visibleRows) rows in total, the chosen row being pinned {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [DOM] One chip per applied value labelled with a ""Remove filter: <value>"" action, plus a ""Reset filters"" chip, and the Filters button shows the count of applied values {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
-[COUNT] Pirelli + 26 matches @td(CFG_LONG_LIST.facts.zeroCombo.count) options and shows @td(CFG_LONG_LIST.facts.zeroCombo.visibleRows) row: only the chosen row {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] @td(CFG_LONG_LIST.facts.zeroCombo.filters) matches @td(CFG_LONG_LIST.facts.zeroCombo.count) options and shows @td(CFG_LONG_LIST.facts.zeroCombo.visibleRows) row: only the chosen row {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [DOM] The zero combination also shows the message ""No options match your search or filters."" with a ""Reset filters"" button {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [NEG] No unfiltered row other than the chosen one remains in the zero combination {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql",A dialog count differs from the rows the value yields; the narrowing combination shows another row count; the zero combination lists rows other than the chosen one; no chip for an applied value; Filters button without a count,none,VCST-7308 · Archetype:BOUNDARY · Technique:DT · Behavior:cat.cfg.pdp · Catches: facet count and row count disagree; a filter that excludes the chosen option hides it | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
@@ -783,7 +781,7 @@ Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.pro
 [WAIT] Page settles
 [ACT] Click ""Filters""
 [WAIT] The Filters dialog opens
-[ACT] Tick 27.5 in Rim
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.searchThenFilter.filters) in its group
 [ACT] Click ""Apply""
 [WAIT] Page settles
 [ASSERT] A chip and the ""Reset filters"" chip are shown
@@ -810,15 +808,14 @@ Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.pro
 [ASSERT] Read the first two rows
 [ACT] Click ""Filters""
 [WAIT] The Filters dialog opens
-[ACT] Tick Maxxis in Brand
-[ACT] Tick 29 in Rim
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.narrowCombo.filters) in its group (Group=Value pairs joined by +)
 [ACT] Click ""Apply""
 [WAIT] Page settles
 [ASSERT] Read the rows with the Name sort still descending","[SHAPE] Price ascending: the first row with a price above $0 is @td(CFG_LONG_LIST.facts.priceSort.ascFirstPriced) at @td(CFG_LONG_LIST.facts.priceSort.ascFirstPricedPrice), and the last row is @td(CFG_LONG_LIST.facts.priceSort.ascLast); the @td(CFG_LONG_LIST.facts.priceSort.includedCount) Included rows come first in no asserted order {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309) (KB-A1498A0F: option order inside a tie is not controllable)
 [SHAPE] Price descending: the first row is @td(CFG_LONG_LIST.facts.priceSort.descFirst) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [SHAPE] Name ascending: the first row is @td(CFG_LONG_LIST.facts.nameSort.ascFirst) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [SHAPE] Name descending: the first two rows are @td(CFG_LONG_LIST.facts.nameSort.descFirst) then @td(CFG_LONG_LIST.facts.nameSort.descSecond) (natural order: 10 before 9) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
-[COUNT] With Maxxis + 29 applied and Name descending the rows are the @td(CFG_LONG_LIST.facts.narrowCombo.count) matches plus the pinned chosen row, in descending name order {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] With @td(CFG_LONG_LIST.facts.narrowCombo.filters) applied and Name descending the rows are the @td(CFG_LONG_LIST.facts.narrowCombo.count) matches plus the pinned chosen row, in descending name order {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [STATE] The sort direction is exposed as aria-sort on the active header {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql",Price sorted as text; names 10 and 9 in text order; the filter dropped when the sort changes; aria-sort not following the active header,none,VCST-7308 · Archetype:BOUNDARY · Technique:EP · Behavior:cat.cfg.pdp · Catches: numeric and natural sort implemented as text sort; sort resets the filter | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
 CFG-PDP-058,"Mobile 375 px: Filters opens as a panel covering the viewport with the same counts, the page behind does not scroll and an applied filter persists",Configurable Products > PDP > Long option list,High,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
@@ -830,8 +827,7 @@ Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.pro
 [WAIT] The panel opens
 [ASSERT] The panel covers the viewport (close icon, Reset and Apply buttons) and the groups and counts are read
 [ASSERT] Try to scroll the page behind the panel
-[ACT] Tick Maxxis in Brand
-[ACT] Tick 29 in Rim
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.narrowCombo.filters) in its group (Group=Value pairs joined by +)
 [ACT] Tap ""Apply""
 [WAIT] Page settles
 [ASSERT] Read the chips, the count on the ""Filters"" button and the rows
@@ -839,7 +835,7 @@ Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.pro
 [WAIT] Page settles
 [ASSERT] The panel is closed and the applied filters persist","[SHAPE] Brand counts read @td(CFG_LONG_LIST.facts.filterDialog.Brand) in the mobile panel as on desktop {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [STATE] The page behind the panel does not scroll while it is open {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
-[COUNT] Maxxis + 29 shows @td(CFG_LONG_LIST.facts.narrowCombo.visibleRows) rows including the pinned chosen row {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] @td(CFG_LONG_LIST.facts.narrowCombo.filters) shows @td(CFG_LONG_LIST.facts.narrowCombo.visibleRows) rows including the pinned chosen row {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [STATE] Escape closes the panel, focus returns to the ""Filters"" button and the applied filters persist {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
 [STATE] scrollWidth <= clientWidth at 375 px {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql",Counts differ from desktop; the page scrolls behind the panel; filters lost on close; horizontal scroll at 375 px,none,VCST-7308 · Archetype:RENDER · Technique:EP · Behavior:cat.cfg.pdp · Catches: mobile filter panel diverges from the desktop dialog | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated

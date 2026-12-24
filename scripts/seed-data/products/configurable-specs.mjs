@@ -279,6 +279,8 @@ export const SPECS = [
       search: { byName: 'Gravel', byBrand: 'Vittoria', bySize: '2.25' },
       narrowCombo: { Brand: ['Maxxis'], Rim: ['29'] },
       zeroCombo: { Brand: ['Pirelli'], Rim: ['26'] },
+      // A filter applied on top of a search (Reset filters keeps the search): it must narrow, not empty.
+      searchThenFilter: { search: 'byBrand', filters: { Rim: ['27.5'] } },
       naturalPair: ['Trail Grip 9', 'Trail Grip 10'],
     } },
   // ---------- stand-in family (2026-10-13, OPT-IN: `--group standin`) ----------
@@ -448,8 +450,12 @@ export function longListFacts(spec) {
   const search = {};
   for (const [k, term] of Object.entries(ll.search)) {
     const rows = opts.filter((o) => matchesSearch(o, term));
-    search[k] = { term, count: rows.length, rows: names(rows).sort(naturalCompare), chosenMatches: !!chosen && rows.includes(chosen) };
+    const chosenMatches = !!chosen && rows.includes(chosen);
+    search[k] = { term, count: rows.length, rows: names(rows).sort(naturalCompare), chosenMatches, visibleRows: rows.length + (chosen && !chosenMatches ? 1 : 0) };
   }
+  const stf = ll.searchThenFilter;
+  const stfRows = stf ? opts.filter((o) => matchesSearch(o, ll.search[stf.search]) && matchesFilters(o, stf.filters)) : [];
+  const searchThenFilter = stf ? { term: ll.search[stf.search], searchCount: search[stf.search].count, filters: stf.filters, count: stfRows.length } : null;
   const priced = opts.filter((o) => !isIncluded(o)).sort((a, b) => a.price - b.price);
   const byName = names(opts).sort(naturalCompare);
   return {
@@ -464,6 +470,7 @@ export function longListFacts(spec) {
     narrowCombo: combo(ll.narrowCombo),
     zeroCombo: combo(ll.zeroCombo),
     search,
+    searchThenFilter,
     priceSort: {
       includedCount: opts.length - priced.length,
       ascFirstPriced: longListOptionName(priced[0]), ascFirstPricedPrice: priced[0].price,
@@ -521,6 +528,10 @@ export function longListContractProblems(spec, c = LONG_LIST_CONTRACT) {
   if (Object.values(f.search).some((s) => s.count < 2)) out.push('a search term matches fewer than 2 rows');
   if (new Set(sets).size !== sets.length) out.push('two search terms hit the same row set — the field is not decidable');
   if (f.search.byName.chosenMatches) out.push('the name search matches the chosen option — its pin is not observable');
+  if (!Object.values(f.search).some((s) => s.chosenMatches)) out.push('no search term matches the chosen option — the "no extra row" branch is never observed');
+  if (f.search.byName.rows.includes(f.priceSort.ascFirstPriced)) out.push('the first priced option matches the name search — "stays listed although it does not match" is vacuous');
+  if (!f.searchThenFilter) out.push('searchThenFilter missing');
+  else if (!(f.searchThenFilter.count > 0 && f.searchThenFilter.count < f.searchThenFilter.searchCount)) out.push(`searchThenFilter gives ${f.searchThenFilter.count} of ${f.searchThenFilter.searchCount} rows — it must narrow the search without emptying it`);
   const tiles = spec.sections.filter((s) => s.key !== ll.section && s.type === 'Product');
   if (tiles.some((s) => s.options.length > c.maxTileOptions)) out.push(`a short section has > ${c.maxTileOptions} options — it would not render as tiles`);
   return out;
@@ -546,7 +557,8 @@ export function longListAliasFacts(spec) {
     filterDialog: Object.fromEntries(Object.entries(f.filterValueOrder).map(([g, vals]) => [g, join(vals.map((v) => `${v} (${f.filterCounts[g][v]})`))])),
     narrowCombo: combo(f.narrowCombo),
     zeroCombo: combo(f.zeroCombo),
-    search: Object.fromEntries(Object.entries(f.search).map(([k, s]) => [k, { term: s.term, count: s.count, rows: join(s.rows), chosenMatches: s.chosenMatches }])),
+    search: Object.fromEntries(Object.entries(f.search).map(([k, s]) => [k, { term: s.term, count: s.count, rows: join(s.rows), chosenMatches: s.chosenMatches, visibleRows: s.visibleRows }])),
+    searchThenFilter: f.searchThenFilter ? { term: f.searchThenFilter.term, filters: filters(f.searchThenFilter.filters), count: f.searchThenFilter.count } : null,
     priceSort: { ...f.priceSort },
     nameSort: { ...f.nameSort },
     tileSectionName: f.tileSection?.name ?? null,

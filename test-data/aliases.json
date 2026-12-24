@@ -8917,20 +8917,28 @@
           "term": "Gravel",
           "count": 3,
           "rows": "AGENT-TEST-Gravel Dash | AGENT-TEST-Gravel Dash Pro | AGENT-TEST-Gravel King Lite",
-          "chosenMatches": false
+          "chosenMatches": false,
+          "visibleRows": 4
         },
         "byBrand": {
           "term": "Vittoria",
           "count": 3,
           "rows": "AGENT-TEST-Desert Fox | AGENT-TEST-Sand Rider | AGENT-TEST-Sand Rider XC",
-          "chosenMatches": true
+          "chosenMatches": true,
+          "visibleRows": 3
         },
         "bySize": {
           "term": "2.25",
           "count": 3,
           "rows": "AGENT-TEST-Fast Line | AGENT-TEST-Gravel Dash | AGENT-TEST-Storm Edge",
-          "chosenMatches": false
+          "chosenMatches": false,
+          "visibleRows": 4
         }
+      },
+      "searchThenFilter": {
+        "term": "Vittoria",
+        "filters": "Rim=27.5",
+        "count": 2
       },
       "priceSort": {
         "includedCount": 4,
