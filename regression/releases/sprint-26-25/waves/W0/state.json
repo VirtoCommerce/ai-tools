@@ -1,20 +1,27 @@
 {
-  "wave": "W0",
-  "owner": "Elena Kutasina",
-  "status": "TRIAGED",
-  "runIds": [
-    "REG-2026-12-23-1939-W0"
-  ],
-  "updatedAt": "2026-12-24",
-  "personas": "S1 (persona:use -- S1 --release sprint-26-25 --wave W0); W0 runs alone",
-  "totals": {
-    "planned": 34,
-    "executed": 34,
-    "pass": 27,
-    "fail": 2,
-    "blocked": 0,
-    "skipped": 5,
-    "ambiguous": 0
-  },
-  "untriaged": 0
+ "wave": "W0",
+ "owner": "Elena Kutasina",
+ "status": "DONE",
+ "runIds": [
+  "REG-2026-12-23-1939-W0"
+ ],
+ "updatedAt": "2026-12-24",
+ "personas": "S1 (persona:use -- S1 --release sprint-26-25 --wave W0); W0 runs alone",
+ "totals": {
+  "planned": 34,
+  "executed": 34,
+  "pass": 27,
+  "fail": 2,
+  "blocked": 0,
+  "skipped": 5,
+  "ambiguous": 0
+ },
+ "untriaged": 0,
+ "note": "DONE on the owner's decision (2026-12-24): case repairs SMK-007/011/017/023/032/033, the AGENT-TEST cleanup and the svc-qa-automation rights are deferred, listed in report.md; the themeSnapshot ENV_CONFIG waits for the frontend team",
+ "reports": {
+  "W0": {
+   "subtask": "114476",
+   "release": "114477"
+  }
+ }
 }

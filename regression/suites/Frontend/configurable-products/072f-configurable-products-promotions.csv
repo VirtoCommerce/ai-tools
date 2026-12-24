@@ -2,21 +2,37 @@
 "CFG-PROMO-004","Cart Total with Multiple Configured Products and Coupon","Configurable Products > Promotions > Multi-Item Cart","High","BL-PRICE-001","ECL-7.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in. Configurable Hat ($15 base) and Custom T-shirt ($12 base) available. Valid coupon code. Cart empty.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] Navigate to Configurable Hat PDP; [ACT] Select an option; note configured total A; [ACT] Click Add to cart; [NAV] Navigate to Custom T-shirt PDP at {{FRONT_URL}}/search?q=@td(CFG_TSHIRT.name); [ACT] Select an option; note configured total B; [ACT] Click Add to cart; [NAV] Navigate to cart; [ASSERT] Two line items with correct configured totals; [ACT] Enter coupon code; click Apply; [WAIT] Coupon applied","[MATH] Cart subtotal = configured total A + configured total B; [MATH] Coupon discount applied correctly across both configured items; [MATH] Final total = subtotal - discount; [STATE] Both line items retain their configuration details after coupon apply","[API] applyCoupon errors[] empty; [API] Cart shows correct subtotal and discount; [CONSOLE] No JS errors; [NETWORK] No 4xx/5xx","Subtotal incorrect; coupon only applying to one item; configuration details lost after coupon apply; cart total math error","Remove coupon and cart items after test","GAP-CFG-003","Manual"
-"CFG-MOB-001","Configuration Widget Renders Correctly on 375px Mobile Viewport","Configurable Products > Mobile > Widget Rendering","High","BL-CAT-006","ECL-7.1","Storefront accessible. @td(CFG_BIKE.name) product exists.","front_url={{FRONT_URL}}, viewport=375x812","[NAV] Resize viewport to 375x812 (iPhone SE/13 mini); [NAV] Navigate to {{FRONT_URL}}@td(CFG_BIKE.url); [WAIT] Configure widget visible; [ASSERT] Widget renders without horizontal overflow; [ASSERT] All radio options visible and readable; [ASSERT] Price display not truncated; [SCROLL] Scroll through all options","[DOM] Configuration widget fits within 375px viewport without horizontal scrollbar; [DOM] All radio option labels fully visible (no text clipping); [DOM] Price values not truncated or overlapping; [DOM] Touch targets for radio buttons >= 24x24px; [FORMAT] Font size >= 16px to prevent iOS auto-zoom","[CONSOLE] No JS errors on mobile viewport; [NETWORK] No layout-shift related issues (CLS)","Horizontal scrollbar appearing; text overlapping; radio buttons too small to tap; prices truncated; font < 16px causing auto-zoom","none","GAP-CFG-004","Manual"
-"CFG-MOB-002","Accordion Expand/Collapse on Mobile Touch","Configurable Products > Mobile > Accordion Interaction","Medium","BL-CAT-006","ECL-7.1","Mobile viewport (375px). Configurable product PDP with multiple sections loaded.","front_url={{FRONT_URL}}, viewport=375x812","[NAV] Resize viewport to 375x812; [NAV] Navigate to a configurable product with multiple sections; [WAIT] Widget visible; [ACT] Tap accordion header for first section; [WAIT] Section collapses or expands; [ACT] Tap accordion header for second section; [WAIT] Second section responds; [SCROLL] Scroll to verify all sections accessible","[DOM] Accordion headers respond to touch tap; [STATE] Sections expand and collapse on tap; [DOM] Expanded section content fully visible within viewport; [DOM] No content hidden behind fixed headers/footers on mobile","[CONSOLE] No JS errors on accordion interaction; [NETWORK] No failed requests","Accordion not responding to touch; content clipped by viewport; scroll not reaching bottom sections; tap target too small","none","GAP-CFG-004","Manual"
+"CFG-MOB-001","Configurator Sections Render Correctly on 375px Mobile Viewport","Configurable Products > Mobile > Widget Rendering","High","BL-CAT-006","ECL-7.1","Storefront accessible. @td(CFG_BIKE.name) product exists.","front_url={{FRONT_URL}}, viewport=375x812","[NAV] Resize viewport to 375x812 (iPhone SE/13 mini)
+[NAV] Navigate to {{FRONT_URL}}@td(CFG_BIKE.url)
+[WAIT] Numbered configurator sections visible
+[ASSERT] Sections render without horizontal overflow
+[ASSERT] All option tiles visible and readable
+[ASSERT] Price display not truncated
+[SCROLL] Scroll through all options","[DOM] Configurator sections fit within 375px viewport without horizontal scrollbar
+[DOM] All option tile labels fully visible (no text clipping)
+[DOM] Price values not truncated or overlapping
+[DOM] Touch targets for option tiles >= 24x24px
+[FORMAT] Font size of every text input is >= 16px to prevent iOS auto-zoom (option tile labels and prices are not inputs and are not covered)","[CONSOLE] No JS errors on mobile viewport; [NETWORK] No layout-shift related issues (CLS)","Horizontal scrollbar appearing; text overlapping; option tiles too small to tap; prices truncated; a text input with font < 16px causing auto-zoom","none","GAP-CFG-004 | Synced: VCST-7308 (2026-12-18); Corrected: VCST-7308 (2026-12-18)","Manual"
 "CFG-MOB-003","Price Display and Add-to-Cart Flow on Mobile","Configurable Products > Mobile > Purchase Flow","High","BL-CAT-006","ECL-7.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Mobile viewport (375px). User logged in. Configurable product loaded. Cart empty.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, viewport=375x812","[NAV] Resize viewport to 375x812; [NAV] Navigate to Configurable Hat PDP; [WAIT] Widget visible; [ACT] Tap a radio option; [WAIT] Price updates; [ASSERT] Updated total price visible without scrolling away from widget; [ACT] Tap Add to cart button; [WAIT] Success notification; [NAV] Navigate to cart; [ASSERT] Configured line item visible on mobile cart","[DOM] Total price visible and correctly updated after option selection on mobile; [DOM] Add to Cart button fully visible and tappable on mobile; [STATE] Item successfully added to cart from mobile PDP; [DOM] Cart page renders configured line item correctly on 375px; [MATH] Cart total matches PDP total","[CONSOLE] No JS errors during mobile purchase flow; [NETWORK] addItem mutation returns 200 with empty errors[]","Price hidden below fold after option select; Add to Cart button not reachable; success notification not visible on mobile; cart page broken on mobile","Remove cart item after test","GAP-CFG-004","Manual"
-"CFG-A11Y-001","Keyboard Tab Navigation Through Configuration Sections","Configurable Products > Accessibility > Keyboard Navigation","Medium",,"ECL-7.1","Desktop viewport. Configurable product PDP with multiple sections loaded.","front_url={{FRONT_URL}}","[NAV] Navigate to @td(CFG_BIKE.name) PDP; [WAIT] Configure widget visible; [KEY] Press Tab repeatedly to navigate through configuration widget; [ASSERT] Focus moves logically through: accordion header > radio options within section > next accordion header; [KEY] Continue Tab through all interactive elements","[DOM] All interactive elements (accordion headers; radio buttons; quantity stepper; Add to Cart) reachable via Tab key; [DOM] Visible focus indicator (outline or ring) on each focused element; [STATE] Tab order follows visual layout (top to bottom; left to right); [DOM] No focus trapped within a section (Tab eventually moves past widget)","[CONSOLE] No JS errors during keyboard navigation","Focus indicator not visible; Tab skipping interactive elements; focus trap within accordion; Tab order not matching visual order; keyboard-inaccessible elements","none","GAP-CFG-005","Manual"
+Mobile viewport (375px). User logged in. Configurable product loaded. Cart empty.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, viewport=375x812","[NAV] Resize viewport to 375x812; [NAV] Navigate to Configurable Hat PDP; [WAIT] Widget visible; [ACT] Tap an option tile; [WAIT] Price updates; [ASSERT] Updated total price visible without scrolling away from widget; [ACT] Tap Add to cart button; [WAIT] Success notification; [NAV] Navigate to cart; [ASSERT] Configured line item visible on mobile cart","[DOM] Total price visible and correctly updated after option selection on mobile; [DOM] Add to Cart button fully visible and tappable on mobile; [STATE] Item successfully added to cart from mobile PDP; [DOM] Cart page renders configured line item correctly on 375px; [MATH] Cart total matches PDP total","[CONSOLE] No JS errors during mobile purchase flow; [NETWORK] addItem mutation returns 200 with empty errors[]","Price hidden below fold after option select; Add to Cart button not reachable; success notification not visible on mobile; cart page broken on mobile","Remove cart item after test","GAP-CFG-004 | Synced: VCST-7308 (2026-12-18)","Manual"
+"CFG-A11Y-001","Keyboard Tab Navigation Through Configuration Sections","Configurable Products > Accessibility > Keyboard Navigation","Medium","","ECL-7.1","Desktop viewport. Configurable product PDP with multiple sections loaded.","front_url={{FRONT_URL}}","[NAV] Navigate to @td(CFG_BIKE.name) PDP
+[WAIT] Numbered configurator sections visible
+[KEY] Press Tab repeatedly to navigate through the configurator sections
+[ASSERT] Focus moves logically through: section option tiles > next section > the price block and Add to cart
+[KEY] Continue Tab through all interactive elements","[DOM] All interactive elements (option tiles; Add to Cart) reachable via Tab key
+[DOM] Visible focus indicator (outline or ring) on each focused element
+[STATE] Tab order follows visual layout (top to bottom; left to right)
+[DOM] No focus trapped within a section (Tab eventually moves past the sections)","[CONSOLE] No JS errors during keyboard navigation","Focus indicator not visible; Tab skipping interactive elements; focus trap within a section; Tab order not matching visual order; keyboard-inaccessible elements","none","GAP-CFG-005 | Synced: VCST-7308 (2026-12-18)","Manual"
 "CFG-B2B-001","Configured Product Add-to-Cart as Organization User","Configurable Products > B2B Context > Org Add to Cart","High","BL-B2B-001","ECL-7.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Organization user logged in at {{FRONT_URL}}. Configurable Hat product available. User has org context active.","org_user={{ORG_USER_EMAIL}}, org_pass={{ORG_USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] Sign in as {{ORG_USER_EMAIL}} at {{FRONT_URL}}; [ASSERT] Org context active (org name visible in header); [NAV] Navigate to {{FRONT_URL}}/search?q=@td(CFG_HAT.name); [WAIT] Configure widget visible; [ACT] Select a Product section option; [WAIT] Price updates; [ASSERT] Note configured total price; [ACT] Click Add to cart; [WAIT] Success notification; [NAV] Navigate to cart; [ASSERT] Configured line item visible in org cart","[STATE] Configurable product successfully added to cart in B2B org context; [DOM] Configuration details (selected option; section name) visible in cart line item; [MATH] Configured total correct (base + option); [STATE] Cart badge updated","[API] addItem mutation errors[] empty; [API] Cart context includes org-specific data; [CONSOLE] No JS errors; [NETWORK] No 4xx/5xx","Add to Cart failing in org context; configuration lost in org cart; pricing wrong in org context; errors[] non-empty","Remove cart item after test","GAP-CFG-007","Manual"
 "CFG-B2B-002","B2B Checkout with Configured Product — PO Number Flow","Configurable Products > B2B Context > B2B Checkout","Critical","BL-B2B-001; BL-PRICE-001","ECL-7.1; ECL-14.1","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Organization user logged in. Configured product in org cart. B2B checkout with PO number enabled.","org_user={{ORG_USER_EMAIL}}, org_pass={{ORG_USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] Sign in as {{ORG_USER_EMAIL}}; [NAV] Navigate to configurable product PDP; [ACT] Select option; click Add to cart; [NAV] Navigate to cart; [ASSERT] Configured line item visible; [ACT] Click Proceed to Checkout; [WAIT] Checkout page; [ASSERT] PO number field visible (B2B checkout); [ACT] Enter PO number; [ACT] Fill shipping address; select shipping method; [ACT] Proceed to payment; [ACT] Complete payment and Place Order; [WAIT] Order confirmation","[DOM] Configuration details visible in checkout order summary; [STATE] PO number field available in B2B checkout; [MATH] Order total includes configured product surcharge; [NAV] Order confirmation page reached; [STATE] Order placed successfully with configured product in B2B context","[API] createOrder errors[] empty; [API] Order contains configurationItems[] and PO number; [CONSOLE] No JS errors during B2B checkout; [NETWORK] No 4xx/5xx","Checkout failing for configured product in B2B; PO number not available; configuration lost at checkout; order total incorrect; Place Order errors","Cancel order via admin after test","GAP-CFG-007","Manual"
-"CFG-TEXT-010","Text Section with Predefined Dictionary Values (Select from List)","Configurable Products > Text Section > Predefined Values","Medium",,"ECL-7.1; ECL-14.5","[PRE:SIGNIN_AS:USER_DEFAULT]
+"CFG-TEXT-010","Text Section with Predefined Dictionary Values (Select from List)","Configurable Products > Text Section > Predefined Values","Medium","","ECL-7.1; ECL-14.5","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Storefront accessible. A configurable product with a Text section that has predefined dictionary values (propertyDictItems) exists.","front_url={{FRONT_URL}}","[NAV] Navigate to a configurable product PDP that has a Text section with predefined values; [WAIT] Configure widget visible; [ASSERT] Locate the Text section in the widget; [ASSERT] Verify it renders as a dropdown/select or radio list of predefined values (not a free text input); [ACT] Select one of the predefined values; [WAIT] Price updates if applicable; [ASSERT] Selected value shown as active; [ACT] Click Add to cart; [NAV] Navigate to cart; [ASSERT] Selected predefined text value shown in cart line item configuration","[DOM] Text section renders predefined values as selectable options (dropdown or radio); [STATE] Selected value persists after Add to Cart; [DOM] Cart line item shows the selected predefined text value; [STATE] User cannot type arbitrary text if section is predefined-only","[API] addItem configurationItems includes selected text value; [CONSOLE] No JS errors; [NETWORK] No 4xx/5xx","Text section rendering as freetext input instead of predefined list; selected value lost in cart; freetext accepted when only predefined allowed","Remove cart item after test","GAP-CFG-008","Manual"
+Storefront accessible. A configurable product with a Text section that has predefined dictionary values (propertyDictItems) exists.","front_url={{FRONT_URL}}","[NAV] Navigate to a configurable product PDP that has a Text section with predefined values; [WAIT] configurator sections visible; [ASSERT] Locate the Text section in the widget; [ASSERT] Verify it renders as a dropdown/select or tile list of predefined values (not a free text input); [ACT] Select one of the predefined values; [WAIT] Price updates if applicable; [ASSERT] Selected value shown as active; [ACT] Click Add to cart; [NAV] Navigate to cart; [ASSERT] Selected predefined text value shown in cart line item configuration","[DOM] Text section renders predefined values as selectable options (dropdown or tile); [STATE] Selected value persists after Add to Cart; [DOM] Cart line item shows the selected predefined text value; [STATE] User cannot type arbitrary text if section is predefined-only","[API] addItem configurationItems includes selected text value; [CONSOLE] No JS errors; [NETWORK] No 4xx/5xx","Text section rendering as freetext input instead of predefined list; selected value lost in cart; freetext accepted when only predefined allowed","Remove cart item after test","GAP-CFG-008 | Synced: VCST-7308 (2026-12-18)","Manual"
 "CFG-TEXT-011","Mixed: Freetext + Predefined Text Sections on Same Product","Configurable Products > Text Section > Mixed Text Types","Medium",,"ECL-7.1; ECL-14.5","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 A configurable product with both a freetext Text section and a predefined-values Text section exists.","front_url={{FRONT_URL}}","[NAV] Navigate to the configurable product PDP with mixed text sections; [WAIT] Configure widget visible; [ASSERT] One section renders as free text input; [ASSERT] Other section renders as dropdown/select of predefined values; [ACT] Type custom text in freetext section; [ACT] Select a predefined value in the other section; [ACT] Click Add to cart; [NAV] Navigate to cart; [ASSERT] Both text values shown in cart line item","[DOM] Freetext section renders as text input field; [DOM] Predefined section renders as select/dropdown; [STATE] Both values persisted in cart; [DOM] Cart shows custom text for freetext and selected value for predefined","[API] Cart configurationItems contains both text section values; [CONSOLE] No JS errors; [NETWORK] No 4xx/5xx","Both sections rendering identically (both freetext or both dropdown); one value lost in cart; sections interfering with each other","Remove cart item after test","GAP-CFG-008","Manual"
@@ -31,238 +47,222 @@ User logged in. Configurable product with Text section in cart (text value A ent
 User logged in. Hoodie Base (File optional) product with File section in cart (file A uploaded).","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, product_url=@td(CFG_FILE_UPLOAD.url)","[NAV] Sign in; navigate to Hoodie Base PDP; [ACT] Upload file A in File section; [ACT] Click Add to cart button (qty added automatically); [NAV] Navigate to cart; [ASSERT] Line item shows File section with file A reference; [ACT] Click Edit configuration on the line item; [WAIT] Edit UI opens — PDP loads with lineItemId in URL; [ASSERT] Verify button text reads Update cart; [ASSERT] Current uploaded file A shown or referenced; [ACT] Replace with file B (click change/replace and upload new file); [ACT] Click Update cart button; [WAIT] Cart updates via changeCartConfiguredItem; [ASSERT] Line item now shows file B reference","[STATE] Edit UI shows current file A reference; [DOM] Button text reads Update cart in edit context; [DOM] File replace/change control available; [STATE] File B replaces file A after save; [STATE] No duplicate line item created; [DOM] File section on line item reflects new file B","[API] changeCartConfiguredItem errors[] empty; [CONSOLE] No JS errors during file replace; [NETWORK] File upload returns 200","Button showing Add to cart instead of Update cart; edit UI not showing current file; replace control missing; file A still shown after save; upload failing; duplicate line item","none","GAP-CFG-009; Synced: VCST-4205 (2026-05-19) — VALID; edit-configuration flow verified PASS by VCST-4205 Case 3 (frontend-execution-report.md)","Manual"
 "CFG-PDP-017","""Create New Configuration"" Link — Visibility and Reset Behavior (VCST-3902)","Configurable Products > PDP Buttons","High","BL-CAT-006","ECL-7.1; VCST-3902","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Storefront accessible at {{FRONT_URL}}. @td(CFG_BIKE.name) PDP loaded. User authenticated. A configured item already in cart (lineItemId in URL — user is in edit-from-cart context).","front_url={{FRONT_URL}}, bike_url=@td(CFG_BIKE.url), user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] Sign in at {{FRONT_URL}}; navigate to @td(CFG_BIKE.name) PDP; [ACT] Select Seat option; click Add to cart; [WAIT] Success — button changes to Update cart; lineItemId appears in URL; [ASSERT] Locate Create new configuration link in the price block area (below price; icon cube-transparent); [ASSERT] Verify link text reads Create new configuration (not old Create your own configuration); [ACT] Click Create new configuration link; [WAIT] Page updates; [ASSERT] Observe lineItemId removed from URL query params; [ASSERT] Observe configuration widget resets to default state (None selected); [ASSERT] Observe button text changes from Update cart back to Add to cart; [ASSERT] Observe CountInCart badge disappears (no lineItemId = no badge)","[DOM] Create new configuration link visible in price block when lineItemId is in URL (edit context); [DOM] Link has cube-transparent icon and text Create new configuration; [STATE] Clicking link removes lineItemId from URL query; [STATE] Configuration sections reset to default values (None selected); [STATE] Button reverts from Update cart (solid) to Add to cart (outline); [STATE] CountInCart badge hidden after lineItemId cleared; [DOM] Link NOT visible on fresh PDP load (no lineItemId in URL)","[CONSOLE] No JavaScript errors on link click; [NETWORK] fetchProductConfiguration fires after lineItemId cleared (fresh config fetch); [NETWORK] No unexpected cart mutations on link click","Link showing old text Create your own configuration; link visible on fresh PDP (no lineItemId); config not resetting after click; button still showing Update cart after reset; lineItemId still in URL after click; CountInCart badge persisting after reset","none","TC-CF-010 VCST-3902","Manual"
-CFG-CHK-001,[JOURNEY] Configuration checklist — every required row filled via its link unlocks Add to cart and the cart line matches the green rows,Configurable Products > PDP > Configuration checklist,Critical,BL-CAT-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront accessible at {{FRONT_URL}}. @td(CFG_BIKE.name) PDP loaded. User authenticated. A configured item already in cart (lineItemId in URL — user is in edit-from-cart context).","front_url={{FRONT_URL}}, bike_url=@td(CFG_BIKE.url), user={{USER_EMAIL}}, password={{USER_PASSWORD}}","[NAV] Sign in at {{FRONT_URL}}; navigate to @td(CFG_BIKE.name) PDP
+[ACT] In the optional section choose any option tile other than None; click Add to cart
+[WAIT] Success — button changes to Update cart; lineItemId appears in URL
+[ASSERT] Locate the Create new configuration link in the price block area
+[ASSERT] Verify the link text reads Create new configuration (not the old Create your own configuration)
+[ACT] Click the Create new configuration link
+[WAIT] Page updates
+[ASSERT] Observe lineItemId removed from URL query params
+[ASSERT] Observe the optional section on its None tile and every required root section on its default or first option (not None)
+[ASSERT] Observe the button text change from Update cart back to Add to cart
+[ASSERT] Observe the CountInCart badge disappears (no lineItemId = no badge)","[DOM] Create new configuration link visible in the price block when lineItemId is in URL (edit context)
+[DOM] Link has the text Create new configuration
+[STATE] Clicking the link removes lineItemId from the URL query
+[STATE] Optional sections are on None; each required root section holds its default or first option (not None)
+[DOM] Button reverts from Update cart to Add to cart
+[STATE] CountInCart badge hidden after lineItemId cleared
+[DOM] Link NOT visible on fresh PDP load (no lineItemId in URL)","[CONSOLE] No JavaScript errors on link click; [NETWORK] fetchProductConfiguration fires after lineItemId cleared (fresh config fetch); [NETWORK] No unexpected cart mutations on link click","Link showing old text Create your own configuration; link visible on fresh PDP (no lineItemId); config not resetting after click; button still showing Update cart after reset; lineItemId still in URL after click; CountInCart badge persisting after reset","none","TC-CF-010 VCST-3902 | Synced: VCST-7308 (2026-12-18) | Audited: 2026-12-18 (TCA-2026-12-18); Source: VirtoCommerce/vc-frontend@8da7f2bf client-app/shared/catalog/components/configuration/product-configuration-checklist.vue; Docs: N/A — NEW unreleased UX","Manual"
+CFG-CHK-001,"[JOURNEY] Before you add to cart — every unset required section is listed, each link leads to it, and the cart line matches the chosen values",Configurable Products > PDP > Configuration checklist,Critical,BL-CAT-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_CHECKLIST_ALLTYPES.name) is active and published with its 8 sections (Layers, Text, Photo, Filling, Icing, Decoration, Message, and a long-named optional File section). Cart empty.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_CHECKLIST_ALLTYPES.url), product_name=@td(CFG_CHECKLIST_ALLTYPES.name), text_value=@td(CFG_TEXT_INPUTS.customValue), file=@td(CFG_TEST_FILES.validPdf.path)","--- SCREEN: PDP load — read the checklist ---
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_CHECKLIST_ALLTYPES.name) is active and published with its 8 sections (Layers, Text, Photo, Filling, Icing, Decoration, Message, and a long-named optional File section). Cart empty.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_CHECKLIST_ALLTYPES.url), product_name=@td(CFG_CHECKLIST_ALLTYPES.name), text_value=@td(CFG_TEXT_INPUTS.customValue), file=@td(CFG_TEST_FILES.validPdf.path)","--- SCREEN: PDP load — read the list ---
 [NAV] Open {{FRONT_URL}}@td(CFG_CHECKLIST_ALLTYPES.url)
-[WAIT] The Price and delivery block shows the ""Configuration checklist"" list (data-test-id configuration-checklist) below the Add to cart button; wait until the list and the section accordion are both rendered
-[ASSERT] List the checklist rows in order (data-test-id configuration-checklist-item): each row names one visible section, in the same order as the sections in the accordion
-[ASSERT] The Text row and the Photo row are red (required) and carry the links ""Fill it in"" and ""Upload a file""
-[ASSERT] Every red row has a link; every optional row (Icing, Decoration, Message, the long-named File section) carries ""Review""; rows for sections hidden by dependsOnSectionId are absent
-[ASSERT] While at least one row is red, the ""Add to cart"" button is disabled
---- SCREEN: PDP — fill each required section through its link ---
+[WAIT] The sections are open and numbered; wait until the sections and the price block are rendered
+[ASSERT] Read the rows of the list ""Before you add to cart:"" (data-test-id configuration-checklist-item): each row names one VISIBLE REQUIRED section whose value is unset, in the same order as the sections on the page
+[ASSERT] The Text row and the Photo row are listed (required, unset) with the links ""Fill it in"" and ""Upload a file""; no row exists for an optional section (Icing, Decoration, Message, the long-named File section) and none for a section that already holds a value
+[ASSERT] While at least one row is listed, the ""Add to cart"" button is disabled
+--- SCREEN: PDP — set each listed section through its link ---
 [ACT] Click the ""Fill it in"" link on the Text row
-[WAIT] The Text section expands and scrolls into view; the page URL is unchanged
+[WAIT] The page scrolls to the Text section; the page URL is unchanged
 [ACT] Type @td(CFG_TEXT_INPUTS.customValue) into the Text section input
-[ASSERT] The Text row turns done (green, ""(completed)"" for screen readers) and no longer shows a link
+[ASSERT] The Text row is gone from the list (it is not shown as done)
 [ACT] Click the ""Upload a file"" link on the Photo row
 [WAIT] Page settles (UI and network idle)
 [ACT] upload @td(CFG_TEST_FILES.validPdf.path) in the Photo section
 [WAIT] Upload finishes (file chip visible in the section)
-[ASSERT] The Photo row turns done
-[ACT] If the Filling row is red, click its ""Check it out"" link
+[ASSERT] The Photo row is gone from the list
+[ACT] If the Filling row is listed, click its ""Check it out"" link
 [WAIT] Page settles (UI and network idle)
 [ACT] Choose any option in the Filling section
-[ASSERT] The Filling row turns done and reads ""Filling — <chosen option name>""
+[ASSERT] The Filling row is gone; when no row is left the list is absent altogether
 [WAIT] Up to 20 s for the ""Add to cart"" button to become enabled; note how long it took
-[ASSERT] With no red row left, the ""Add to cart"" button is enabled
---- SCREEN: cart — the line carries what the green rows said ---
+[ASSERT] With the list absent, the ""Add to cart"" button is enabled
+--- SCREEN: cart — the line carries what was chosen ---
 [ACT] Click ""Add to cart""
 [WAIT] Page settles (UI and network idle)
 [NAV] Open the cart
-[ASSERT] The cart line for @td(CFG_CHECKLIST_ALLTYPES.name) lists, per configured component, the section name and chosen value shown by the green rows (Layers option, Text value, Photo file, Filling option)
-[ASSERT] No section that had a red or hidden row is listed with a value it never showed","[DOM] Rows are one per visible section, in accordion order, with Text and Photo red and each red row carrying exactly one of ""Fill it in"" / ""Upload a file"" / ""Check it out"" {SPEC} VCST-6027 AC-1, AC-2.1, AC-2.2
-[STATE] ""Add to cart"" is disabled while any row is red and enabled when none is red {BL} BL-CAT-006
-[STATE] Each link expands its section and moves the buyer to it without changing the URL {SPEC} VCST-6027 AC-2
-[DOM] Filling a section turns its row done and removes its link; a done Product row reads ""<section> — <option>"" {SPEC} VCST-6027 AC-1
-[DOM] Every optional row keeps its own ""Review"" link and never reads as a blocker {SPEC} VCST-6027 AC-3
-[DOM] The cart line lists, per component, the section name and chosen value shown by the green rows; every listed component is visible and none is missing or extra {BL} BL-CAT-006
-[STATE] The purchase button becomes enabled after the last red row turns green (no manual reload needed) {SPEC} VCST-6027 statement","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Mid-journey: Add to cart still disabled after the last red row turned green and 20 s have passed; a row stays red after a valid fill; a link lands on a different section or changes the URL; Photo/Text row green but the cart line lacks that value; Filling row missing after Layers has a value,Open the cart and remove the configured line created by this journey; leave the cart empty,VCST-6027 · Archetype:PARITY · Technique:FLOW · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-002,Configuration checklist — hidden dependent sections have no row and rows follow the configuration order,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[ASSERT] The cart line for @td(CFG_CHECKLIST_ALLTYPES.name) lists, per configured component, the section name and the chosen value (Layers option, Text value, Photo file, Filling option)
+[ASSERT] No section that was never set is listed with a value","[DOM] The list holds one row per visible required section whose value is unset, in page order; Text and Photo are listed with ""Fill it in"" / ""Upload a file"" {SPEC} VCST-7308 AC-9
+[DOM] No row exists for an optional section or for a section that holds a value {SPEC} VCST-7308 AC-9
+[STATE] ""Add to cart"" is disabled while the list is present and enabled when it is absent {BL} BL-CAT-006
+[STATE] Each link scrolls to its section without changing the URL {OBSERVED} VCST-7308 run, testing-checklist A10
+[DOM] Setting a section removes its row (it never turns green) {OBSERVED} VCST-7308 run, KB-0A6D8B91
+[DOM] The cart line lists, per component, the section name and the chosen value; every listed component was chosen and none is missing or extra {BL} BL-CAT-006
+[STATE] The purchase button becomes enabled after the last row disappears (no manual reload needed) {SPEC} VCST-6027 statement","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Mid-journey: Add to cart still disabled after the list disappeared and 20 s have passed; a row stays after a valid value; a link lands on a different section or changes the URL; an optional or set section is listed; the cart line lacks a chosen value,Open the cart and remove the configured line created by this journey; leave the cart empty,VCST-6027 · Archetype:PARITY · Technique:FLOW · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-002,"Before you add to cart — a hidden dependent section has no row; revealing an optional section adds no row and revealing a required one adds a ""required"" row in page order",Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_DEEP_CHAIN.name) is a 5-level dependency chain (sections A to E, each dependent on the previous). Nothing configured yet in this session.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_DEEP_CHAIN.url)","[NAV] Open {{FRONT_URL}}@td(CFG_DEEP_CHAIN.url)
-[WAIT] Checklist and section accordion rendered
-[ASSERT] Record the visible section titles in the accordion and the checklist row names in the same order
-[ASSERT] The checklist has no row for any section that is hidden in the accordion (the deep levels of the chain)
+[WAIT] Sections and price block rendered
+[ASSERT] Record the visible section titles in page order and the rows of the list ""Before you add to cart:"" (absent when nothing required is unset)
+[ASSERT] There is no row for any section that is hidden by dependsOnSectionId (the deep levels of the chain)
 [ACT] Choose a value in the deepest currently visible section that has a dependent section
-[WAIT] A new section appears in the accordion
-[ASSERT] The checklist gains exactly one new row for that section, placed after its parent and in the same position as the section in the accordion
+[WAIT] A new section appears on the page with the next number
+[ASSERT] Revealing an OPTIONAL section adds no row; revealing a REQUIRED section adds exactly one row ""<name> — required"", placed in page order
 [ACT] Repeat the previous two steps until all five levels are visible
-[ASSERT] At every level the number of rows equals the number of visible accordion sections and the row order equals the accordion order","[DOM] No checklist row exists for a section hidden by dependsOnSectionId {SPEC} VCST-6027 AC-1 (rows follow what the buyer can configure)
-[DOM] Visible rows appear in the Admin-defined section order, the same order as the accordion {DOC} platform user guide: Manage Product Configurations (drag order = storefront order)
-[STATE] Each reveal adds exactly one row and no row is duplicated {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Row visible for a hidden level; row order differs from the accordion order; two rows for one section after a reveal; row count differs from accordion section count at any level,none,VCST-6027 · Archetype:FALLBACK · Technique:ST · Behavior:cat.cfg.pdp.conditional-reveal | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-003,Configuration checklist — empty required Text section shows red name-required row with Fill it in,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[ASSERT] At every level the rows equal the visible REQUIRED sections whose value is unset, and their order equals the page order","[DOM] No row exists for a section hidden by dependsOnSectionId {SPEC} VCST-7308 AC-9
+[DOM] Rows appear only for visible required sections whose value is unset, in the Admin-defined section order {DOC} platform user guide: Manage Product Configurations (drag order = storefront order)
+[STATE] Each reveal of a required section adds exactly one row and no row is duplicated {BL} BL-CAT-006
+[DOM] A revealed optional section never adds a row {OBSERVED} VCST-7308 run, KB-0A6D8B91","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Row visible for a hidden level; row for an optional section; row order differs from the page order; two rows for one section after a reveal,none,VCST-6027 · Archetype:FALLBACK · Technique:ST · Behavior:cat.cfg.pdp.conditional-reveal | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-003,"Before you add to cart — an empty required Text section is listed as ""required"" with the link Fill it in",Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_TEXT_DRIVEN_COND.name): the root section ""Engraving Line 1"" is a REQUIRED Text section. Text empty.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)","[NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
-[WAIT] Checklist rendered
-[ASSERT] Find the checklist row for the ""Engraving Line 1"" section (data-test-id configuration-checklist-item)
-[ASSERT] Read its label (configuration-checklist-label), its status styling (red / required) and its link text (configuration-checklist-link)
-[ASSERT] The ""Add to cart"" button state","[DOM] The row reads ""Engraving Line 1 — required"" {SPEC} VCST-6027 AC-2.1
+[WAIT] Sections and price block rendered
+[ASSERT] Find the row for the ""Engraving Line 1"" section under ""Before you add to cart:"" (data-test-id configuration-checklist-item)
+[ASSERT] Read its label (configuration-checklist-label) and its link text (configuration-checklist-link)
+[ASSERT] The ""Add to cart"" button state","[DOM] The row reads ""Engraving Line 1 — required"" {OBSERVED} VCST-7308 run, KB-0A6D8B91
 [DOM] The row's link reads ""Fill it in"", not ""Check it out"" and not ""Upload a file"" {SPEC} VCST-6027 AC-2.1
-[STATE] The row has the required (red) status, not optional or done {SPEC} VCST-6027 AC-2.1
 [STATE] ""Add to cart"" is disabled while the required Text is empty {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Text row shows 'Check it out'; row not marked required; Text row missing; Add to cart enabled with empty required Text,none,VCST-6027 · Archetype:PARITY · Technique:EP · Behavior:cat.cfg.required-gate.one-missing | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-004,Configuration checklist — empty required File section shows red name-required row with Upload a file,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[NETWORK] no 4xx/5xx on /graphql",Text row shows 'Check it out'; Text row missing; Add to cart enabled with empty required Text,none,VCST-6027 · Archetype:PARITY · Technique:EP · Behavior:cat.cfg.required-gate.one-missing | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-004,"Before you add to cart — an empty required File section is listed as ""required"" with the link Upload a file",Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_REQUIRED_FILE_CHILD.name): root Product section ""Service Plan"" (required) and the dependent section ""ID Proof"", a REQUIRED File section.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url)","[NAV] Open {{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url)
-[WAIT] Checklist rendered
-[ACT] If the ""Service Plan"" row is red, choose any Service Plan option so that the dependent ""ID Proof"" section becomes visible
-[ASSERT] Find the checklist row for ""ID Proof"": label, status styling and link text
-[ASSERT] The ""Add to cart"" button state","[DOM] The row reads ""ID Proof — required"" {SPEC} VCST-6027 AC-2.2
+[WAIT] Sections and price block rendered
+[ACT] If a row for the ""Service Plan"" section is listed, choose any Service Plan option so that the dependent ""ID Proof"" section is visible
+[WAIT] Page settles (UI and network idle)
+[ASSERT] Find the row for ""ID Proof"": label and link text
+[ASSERT] The ""Add to cart"" button state","[DOM] The row reads ""ID Proof — required"" {OBSERVED} VCST-7308 run, KB-0A6D8B91
 [DOM] The row's link reads ""Upload a file"" {SPEC} VCST-6027 AC-2.2
-[STATE] The row has the required (red) status {SPEC} VCST-6027 AC-2.2
 [STATE] ""Add to cart"" is disabled while the required File section has no file {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",File row offers 'Check it out' or 'Fill it in'; no required marker for the File section; Add to cart enabled with no file,none,VCST-6027 · Archetype:PARITY · Technique:EP · Behavior:cat.cfg.required-gate.one-missing | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-005,Configuration checklist — a required Product section revealed by its parent shows Check it out until an option is chosen,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[NETWORK] no 4xx/5xx on /graphql",File row offers 'Check it out' or 'Fill it in'; File section not listed; Add to cart enabled with no file,none,VCST-6027 · Archetype:PARITY · Technique:EP · Behavior:cat.cfg.required-gate.one-missing | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-005,"Before you add to cart — a required Product section revealed by its parent comes unselected, takes the next number and is listed with Check it out",Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixtures: @td(CFG_REQ_CHILD_OPT_PARENT.name) (optional parent section that reveals a REQUIRED Product child ""Extra Type"") and @td(CFG_TWO_REQ_SIBLINGS.name) (optional parent revealing two REQUIRED Product siblings Size and Color).","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url), product2={{FRONT_URL}}@td(CFG_TWO_REQ_SIBLINGS.url)","--- SCREEN: one required child ---
 [NAV] Open {{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url)
-[WAIT] Checklist rendered
-[ASSERT] The parent row is optional (parent is on None) and there is no ""Extra Type"" row; ""Add to cart"" is enabled
+[WAIT] Sections and price block rendered
+[ASSERT] The parent is on None, there is no ""Extra Type"" section and no row; the list is absent and ""Add to cart"" is enabled
 [ACT] In the parent section choose a real (non-None) value
-[WAIT] The ""Extra Type"" section appears in the accordion
-[ASSERT] A new row ""Extra Type — required"" appears with the link ""Check it out""; no option of Extra Type is selected; ""Add to cart"" is disabled
+[WAIT] The ""Extra Type"" section appears with the next number
+[ASSERT] One row ""Extra Type — required"" with the link ""Check it out"" is listed; no option of Extra Type is selected; ""Add to cart"" is disabled
 [ACT] Click ""Check it out"" on the ""Extra Type"" row
 [WAIT] Page settles (UI and network idle)
 [ACT] choose an Extra Type option
-[ASSERT] The row becomes done and reads ""Extra Type — <chosen option>""; ""Add to cart"" becomes enabled
+[ASSERT] The row is gone and the list is absent; ""Add to cart"" becomes enabled
 --- SCREEN: two required siblings ---
 [NAV] Open {{FRONT_URL}}@td(CFG_TWO_REQ_SIBLINGS.url)
+[WAIT] Page settles
 [ACT] In the parent section choose a value that reveals the dependent sections
-[ASSERT] Both the Size row and the Color row appear red with ""Check it out"" and neither has an option preselected","[DOM] A required Product section revealed by its parent shows ""<name> — required"" with the link ""Check it out"" until an option is chosen {SPEC} VCST-6027 AC-2.3
-[STATE] Revealing does not auto-select an option for the required child, so the row cannot be green on reveal {DOC} platform user guide: Manage Product Configurations (a required section must be selected by the buyer)
+[WAIT] Page settles
+[ASSERT] Both the Size row and the Color row are listed with ""Check it out"" and neither section has an option preselected","[DOM] A required Product section revealed by its parent is listed as ""<name> — required"" with the link ""Check it out"" until an option is chosen {OBSERVED} VCST-7308 run, KB-0A6D8B91
+[STATE] Revealing does not auto-select an option for the required child {DOC} platform user guide: Manage Product Configurations (a required section must be selected by the buyer)
 [STATE] ""Add to cart"" is disabled from the moment the required child is revealed until it has a value {BL} BL-CAT-006
-[DOM] Both the ""Size"" row and the ""Color"" row are visible as separate red rows {SPEC} VCST-6027 AC-2.3
-[STATE] Number of selected options in the revealed required section = 0 at the moment it is revealed {DOC} platform user guide: Manage Product Configurations (required sections are not auto-selected)","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Required child revealed but its row is green with no value; 'Check it out' never shown; Add to cart enabled while a revealed required child is empty; only one of the two siblings listed,none,VCST-6027 · Archetype:FALLBACK · Technique:ST · Behavior:cat.cfg.pdp.conditional-reveal | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-006,Configuration checklist — a required Product section with a default option is green on load with the default value,Configurable Products > PDP > Configuration checklist,Medium,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[DOM] Both the ""Size"" row and the ""Color"" row are listed as separate rows {SPEC} VCST-6027 AC-2.3
+[STATE] Number of selected options in the revealed required section = 0 at the moment it is revealed {DOC} platform user guide: Manage Product Configurations (required sections are not auto-selected)
+[STATE] With the parent on None no row exists and ""Add to cart"" is enabled {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Required child revealed with an option preselected; 'Check it out' never shown; Add to cart enabled while a revealed required child is empty; only one of the two siblings listed; a row for the parent while it is on None,none,VCST-6027 · Archetype:FALLBACK · Technique:ST · Behavior:cat.cfg.pdp.conditional-reveal | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18) | Audited: 2026-12-18 (TCA-2026-12-18); Source: VirtoCommerce/vc-frontend@8da7f2bf client-app/shared/catalog/components/configuration/product-configuration-checklist.vue; Docs: N/A — NEW unreleased UX,Automated
+CFG-CHK-006,"Before you add to cart — a required Product section with a default option is selected on load, so no row is listed",Configurable Products > PDP > Configuration checklist,Medium,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_WITH_DEFAULT.name): one required Product section whose default option is @td(CFG_WITH_DEFAULT.default_option_name).","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_WITH_DEFAULT.url), default=@td(CFG_WITH_DEFAULT.default_option_name)","[NAV] Open {{FRONT_URL}}@td(CFG_WITH_DEFAULT.url)
-[WAIT] Checklist and accordion rendered; wait until the default option is shown selected
-[ASSERT] The accordion shows @td(CFG_WITH_DEFAULT.default_option_name) selected in the required section
-[ASSERT] Read the checklist row for that section: status, label, presence of a link
-[ASSERT] The ""Add to cart"" button becomes enabled","[DOM] The row is done (green) and reads ""<section> — @td(CFG_WITH_DEFAULT.default_option_name)"" {SPEC} VCST-6027 AC-1
-[DOM] The done row has no ""Check it out"" / ""Fill it in"" / ""Review"" link {SPEC} VCST-6027 AC-1
-[STATE] The row is not marked required while a default option is preselected {DOC} platform user guide: Manage Product Configurations (default option is preselected)
+[WAIT] Sections and price block rendered; wait until the default option is shown selected
+[ASSERT] The required section shows @td(CFG_WITH_DEFAULT.default_option_name) selected
+[ASSERT] The list ""Before you add to cart:"" is absent (no row for that section)
+[ASSERT] The ""Add to cart"" button is enabled","[DOM] The default option @td(CFG_WITH_DEFAULT.default_option_name) is selected on load {OBSERVED} VCST-7308 run, KB-0A6D8B91 (isDefault ?? first option)
+[STATE] No row exists for a section that holds a value, and the list is absent {SPEC} VCST-7308 AC-9
 [STATE] ""Add to cart"" is enabled once the page has settled {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Preselected default rendered as '— required' with 'Check it out'; green row without the option name; Add to cart disabled with a preselected default,none,VCST-6027 · Archetype:FALLBACK · Technique:EP · Behavior:cat.cfg.pdp.default-preselected | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-007,Configuration checklist — Add to cart is enabled exactly when no row is red (required x optional decision table),Configurable Products > PDP > Configuration checklist,Critical,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[NETWORK] no 4xx/5xx on /graphql",Preselected default listed as '— required'; list present with a preselected default; Add to cart disabled with a preselected default,none,VCST-6027 · Archetype:FALLBACK · Technique:EP · Behavior:cat.cfg.pdp.default-preselected | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-007,Before you add to cart — Add to cart is enabled exactly when the list is absent (required x optional decision table),Configurable Products > PDP > Configuration checklist,Critical,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_TWO_REQ_SIBLINGS.name): optional parent (can be None) revealing two REQUIRED Product siblings Size and Color. Cart is not modified by this case.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_TWO_REQ_SIBLINGS.url)","[NAV] Open {{FRONT_URL}}@td(CFG_TWO_REQ_SIBLINGS.url)
-[WAIT] Checklist and accordion rendered; let the page settle (the ""Add to cart"" state unchanged for 3 s)
-[ASSERT] Decision cell 1: parent on None, no required section visible. Count red rows and read the ""Add to cart"" state
+[WAIT] Sections and price block rendered; let the page settle (the ""Add to cart"" state unchanged for 3 s)
+[ASSERT] Decision cell 1: parent on None, no required section visible. Count the rows and read the ""Add to cart"" state
 [ACT] Choose a real value in the parent section
 [WAIT] Page settles (3 s with no change)
-[ASSERT] Decision cell 2: Size and Color red, optional parent set. Count red rows and read the ""Add to cart"" state
+[ASSERT] Decision cell 2: Size and Color listed, optional parent set. Count the rows and read the ""Add to cart"" state
 [ACT] Choose a Size option only
 [WAIT] Page settles
-[ASSERT] Decision cell 3: Size done, Color red. Count red rows and read the ""Add to cart"" state
+[ASSERT] Decision cell 3: Size row gone, Color row listed. Count the rows and read the ""Add to cart"" state
 [ACT] Choose a Color option
 [WAIT] Page settles
-[ASSERT] Decision cell 4: all required done, optional parent set. Count red rows and read the ""Add to cart"" state
+[ASSERT] Decision cell 4: all required set, optional parent set. The list is absent; read the ""Add to cart"" state
 [ACT] Set the parent back to None
 [WAIT] Page settles
-[ASSERT] Decision cell 5: required rows gone, optional parent unset. Count red rows and read the ""Add to cart"" state","[STATE] In every settled cell, ""Add to cart"" is enabled exactly when zero rows are red {BL} BL-CAT-006
-[STATE] Cells 1 and 5 (no red row, optional unset): button enabled {BL} BL-CAT-006
-[STATE] Cells 2 and 3 (at least one red row): button disabled {BL} BL-CAT-006
-[STATE] Cell 4 (all required done, optional set): button enabled; an optional row never disables the button {SPEC} VCST-6027 AC-3
-[DOM] Optional rows stay visible with ""Review"" and are never red {SPEC} VCST-6027 AC-3","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Button enabled while a red row exists; button disabled in a settled state with no red row; optional row styled as required,none,VCST-6027 · Archetype:PARITY · Technique:DT · Behavior:cat.cfg.required-gate | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-008,Configuration checklist — during first paint and slow network the rows never contradict a disabled Add to cart,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Storefront at {{FRONT_URL}}. Fixture @td(CFG_WEDDING_CAKE_CONDITIONAL.name) (CFG-023). Browser can throttle the network (DevTools network conditions or the lane's equivalent). Case does not add to cart. Measurement method: in-page observer, never agent snapshots (round-trips of 1-2 s). Measured baseline for the PO: window of about 500-550 ms on every load (6/6, CFG-030 and CFG-023, un-throttled, single session).","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url)","[ACT] Register an init script (evaluate step, runs before page scripts) that installs a MutationObserver recording performance.now() at every change of: the ""Add to cart"" disabled state, the number of red (required) checklist rows, the number of checklist rows
+[ASSERT] Decision cell 5: required sections hidden, optional parent unset. The list is absent; read the ""Add to cart"" state","[STATE] In every settled cell, ""Add to cart"" is enabled exactly when the list is absent {BL} BL-CAT-006
+[STATE] Cells 1 and 5 (no required section visible): list absent, button enabled {BL} BL-CAT-006
+[STATE] Cells 2 and 3 (at least one row): button disabled {BL} BL-CAT-006
+[STATE] Cell 4 (all required set, optional parent set): list absent, button enabled; an optional section never adds a row {SPEC} VCST-7308 AC-9
+[COUNT] Rows listed in cells 1 to 5 = 0, 2, 1, 0, 0 {OBSERVED} VCST-7308 run, KB-0A6D8B91","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Button enabled while a row is listed; button disabled in a settled state with no row; a row for an optional section,none,VCST-6027 · Archetype:PARITY · Technique:DT · Behavior:cat.cfg.required-gate | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-008,Before you add to cart — during first paint and slow network the list never contradicts the Add to cart state,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}. Fixture @td(CFG_WEDDING_CAKE_CONDITIONAL.name) (CFG-023). Browser can throttle the network (DevTools network conditions or the lane's equivalent). Case does not add to cart. Measurement method: in-page observer, never agent snapshots (round-trips of 1-2 s). Measured baseline for the PO: window of about 500-550 ms on every load (6/6, CFG-030 and CFG-023, un-throttled, single session).","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url)","[ACT] Register an init script (evaluate step, runs before page scripts) that installs a MutationObserver recording performance.now() at every change of: the ""Add to cart"" disabled state, the presence of the list ""Before you add to cart:"", the number of its rows
 [WAIT] Page settles (UI and network idle)
 [NAV] Open {{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url) with no throttling (first paint)
 [WAIT] 20 s sampling window
-[ASSERT] From the in-page records: the total time in which at least one row is rendered, zero rows are red, the button is disabled
+[ASSERT] From the in-page records: the total time in which the list is absent while the button is disabled, and the total time in which the list has rows while the button is enabled
 [ACT] Set the network to a slow profile (Slow 4G or slower)
 [NAV] Hard-reload the page
 [WAIT] 20 s sampling window
 [ASSERT] Same check on the throttled-load records
 [NAV] Reload the page again (refresh)
 [WAIT] 20 s sampling window
-[ASSERT] Same check on the refresh records","[STATE] In no recorded interval is ""Add to cart"" disabled while the checklist shows rows and none of them is red {SPEC} VCST-6027 statement (the checklist explains why Add to cart is disabled)
-[STATE] A disabled button with a rendered, all-green checklist is a contradiction at first paint, on a slow network and after refresh {BL} BL-CAT-006
-[DOM] Once the page has settled the visible rows and the button state agree {SPEC} VCST-6027 statement
-[STATE] Duration of the in-page window (rows rendered, zero red rows, button disabled) = 0 ms on every load {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql","A sample with button disabled, rows rendered and zero red rows (all-green or optional-only list next to a disabled button); the window reopens after refresh or on slow network",Restore normal network conditions in the browser,VCST-6027 · Archetype:RACE · Technique:EG · Behavior:cat.cfg.required-gate.all-filled,Draft
-CFG-CHK-009,"Configuration checklist — each link expands a collapsed section, scrolls to it and focuses it without changing the URL",Configurable Products > PDP > Configuration checklist,High,BL-UI-003,ECL-15.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[ASSERT] Same check on the refresh records","[STATE] After the configuration has loaded, in no recorded interval is ""Add to cart"" disabled while the list is absent {SPEC} VCST-6027 statement (the list explains why Add to cart is disabled); {SPEC} VCST-7308 AC-9
+[STATE] In no recorded interval is ""Add to cart"" enabled while the list has rows {BL} BL-CAT-006
+[STATE] Once the page has settled the list and the button state agree {SPEC} VCST-7308 AC-9
+[STATE] During initial load the window (list absent, button disabled) lasts at most 2 s on every load (first paint, slow 4G, refresh) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql","A sample with the button disabled and the list absent after the configuration has loaded, or for longer than 2 s during initial load; a sample with rows listed and the button enabled; the window exceeds 2 s on refresh or on a slow network",Restore normal network conditions in the browser,VCST-6027 · Archetype:RACE · Technique:EG · Behavior:cat.cfg.required-gate.all-filled | Synced: VCST-7308 (2026-12-18); Corrected: VCST-7308 (2026-12-18),Draft
+CFG-CHK-009,"Before you add to cart — each link scrolls to its section, focuses it and highlights it for about 2 seconds without changing the URL",Configurable Products > PDP > Configuration checklist,High,BL-UI-003,ECL-15.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_FILE_DRIVEN_COND.name) (CFG-025): root File section ""Design Upload"" (required), then optional Product ""Finish Type"", then optional Text ""Notes"".","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_FILE_DRIVEN_COND.url), file=@td(CFG_TEST_FILES.validPdf.path)","[NAV] Open {{FRONT_URL}}@td(CFG_FILE_DRIVEN_COND.url)
-[WAIT] Checklist and accordion rendered; remember the page URL
-[ACT] Collapse the ""Design Upload"" section by clicking its header
-[ASSERT] The section body is hidden
+[WAIT] Sections and price block rendered; remember the page URL
+[ASSERT] The row for the required File section ""Design Upload"" is listed with the link ""Upload a file""
+[ACT] Scroll the page so that the ""Design Upload"" section is outside the viewport
 [ACT] Click the ""Upload a file"" link on the ""Design Upload"" row
 [WAIT] Smooth scroll finishes
-[ASSERT] The ""Design Upload"" section is expanded, inside the viewport, and keyboard focus is inside that section
+[ASSERT] The ""Design Upload"" section is inside the viewport (not hidden under the sticky header) and keyboard focus is inside that section
+[ASSERT] The section carries a temporary highlight that is gone after about 2 seconds
 [ASSERT] The page URL is identical to the remembered URL (no hash added, no navigation)
-[ACT] Upload @td(CFG_TEST_FILES.validPdf.path) so that ""Finish Type"" becomes visible
-[ACT] collapse ""Finish Type"" by clicking its header
-[ACT] Click the ""Review"" link on the ""Finish Type"" row
+[ACT] Scroll the page away again
+[ACT] Click the ""Upload a file"" link a second time
 [WAIT] Page settles (UI and network idle)
-[ASSERT] ""Finish Type"" expands, scrolls into view, receives focus; URL unchanged
-[ACT] Collapse ""Finish Type"" again
-[ACT] Click the ""Review"" link a second time
-[WAIT] Page settles (UI and network idle)
-[ASSERT] It re-opens (the link works every time, not only the first)","[STATE] Clicking a row link expands the target section even if the buyer collapsed it manually {SPEC} VCST-6027 AC-2.1 (link leads to the option)
-[STATE] The target section scrolls into view and takes keyboard focus {SPEC} VCST-6027 AC-2.1
-[STATE] The page URL does not change and gains no hash {OBSERVED} 3x SBTM-VCST-6027 (links are click handlers, not hash links)
-[STATE] The link works repeatedly after the section is collapsed again {SPEC} VCST-6027 AC-2
-[DOM] Only the targeted section is expanded and visible; sibling sections keep their own state {BL} BL-UI-003
-[STATE] The page URL after each link click equals the remembered URL {OBSERVED} 3x SBTM-VCST-6027","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Section stays collapsed after the click; wrong section scrolled; URL hash appears; focus remains on the link; second click does nothing,none,VCST-6027 · Archetype:RENDER · Technique:ST · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-010,Configuration checklist — links on an edited configured cart line do not trigger the unsaved-changes prompt,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[ASSERT] The section is scrolled to and highlighted again (the link works every time, not only the first)","[STATE] Clicking a row link scrolls the target section into view and takes keyboard focus {OBSERVED} VCST-7308 run, exploratory F10
+[DOM] The target section carries a temporary highlight class for about 2 s {OBSERVED} VCST-7308 run, KB-0A6D8B91
+[STATE] The page URL does not change and gains no hash {OBSERVED} VCST-7308 run, testing-checklist A10
+[STATE] The link works repeatedly {SPEC} VCST-6027 AC-2
+[COUNT] Number of sections that are highlighted after one click = 1 {SPEC} VCST-7308 AC-9","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Section not scrolled to; wrong section scrolled; section hidden under the sticky header; URL hash appears; focus remains on the link; second click does nothing,none,VCST-6027 · Archetype:RENDER · Technique:ST · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-010,Before you add to cart — links on an edited configured cart line do not trigger the unsaved-changes prompt,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Storefront at {{FRONT_URL}}, signed in as {{USER_EMAIL}}, cart empty. Fixture @td(CFG_TEXT_DRIVEN_COND.name): REQUIRED Text ""Engraving Line 1"" then optional Product ""Style Pack"". The configured cart line this case needs is created by the case itself (steps 2-4) and removed in Cleanup.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url), user={{USER_EMAIL}}, text_value=@td(CFG_TEXT_INPUTS.customValue)","[NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
 [ACT] Type @td(CFG_TEXT_INPUTS.customValue) into ""Engraving Line 1""
 [WAIT] ""Add to cart"" becomes enabled
 [ACT] Click ""Add to cart""
 [WAIT] The URL gains lineItemId (edit mode); the main button now reads ""Update cart""; remember the full URL
-[ASSERT] The checklist is prefilled from the line: the Engraving row is done
+[ASSERT] The list ""Before you add to cart:"" is absent (the saved values are set)
 [ACT] Clear the ""Engraving Line 1"" input (now dirty)
-[ASSERT] The Engraving row is red with ""Fill it in"" and the main button is disabled
+[WAIT] Page settles
+[ASSERT] The row ""Engraving Line 1 — required"" is listed with ""Fill it in"" and the main button ""Update cart"" is disabled
 [ACT] Click the ""Fill it in"" link
-[WAIT] Section receives focus
+[WAIT] The page scrolls to the section and focuses it
 [ASSERT] No ""Save changes"" modal opened and the URL still equals the remembered URL (lineItemId kept)
 [ACT] Click the ""Create new configuration"" link (control case: this link leaves the edited line)
 [WAIT] Page settles (UI and network idle)
 [ASSERT] The ""Save changes"" modal opens because the form is dirty
 [ACT] Dismiss the modal without saving
+[WAIT] Page settles
 [NAV] Open the cart
-[ACT] Remove the configured line from the cart","[STATE] A checklist link never raises the unsaved-changes prompt while editing a configured cart line {OBSERVED} 3x SBTM-VCST-6027 (the guard exists: ""Create new configuration"" raises it)
+[ACT] Remove the configured line from the cart
+[WAIT] Page settles","[STATE] A list link never raises the unsaved-changes prompt while editing a configured cart line {OBSERVED} 3x SBTM-VCST-6027 (the guard exists: ""Create new configuration"" raises it)
 [STATE] The URL (including lineItemId) is unchanged after a link click {OBSERVED} 3x SBTM-VCST-6027
-[DOM] In edit mode the checklist is visible and prefilled from the saved line, and turns red when the value is cleared {SPEC} VCST-6027 AC-1
-[STATE] The main button reads ""Update cart"" and is disabled while a required row is red {BL} BL-CAT-006
-[STATE] The save-changes guard still fires for ""Create new configuration"" (links bypass it, navigation does not) {OBSERVED} 3x SBTM-VCST-6027","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Save changes modal opens on a checklist link; lineItemId dropped from the URL; checklist empty in edit mode; Update cart enabled while the Engraving row is red,Open the cart and delete the configured line created by this case; confirm the cart is empty,VCST-6027 · Archetype:LIFECYCLE · Technique:EG · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-011,Configuration checklist — done label rule per section type and required flag,Configurable Products > PDP > Configuration checklist,Medium,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Storefront at {{FRONT_URL}}. Fixtures: @td(CFG_TEXT_DRIVEN_COND.name) (REQUIRED Text ""Engraving Line 1""), @td(CFG_FILE_DRIVEN_COND.name) (REQUIRED File ""Design Upload"", optional Text ""Notes""), @td(CFG_WEDDING_CAKE_CONDITIONAL.name) (required Product ""Base"", optional File ""Image"" revealed by ""Message"").","front={{FRONT_URL}}, text={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url), file={{FRONT_URL}}@td(CFG_FILE_DRIVEN_COND.url), product={{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url), text_value=@td(CFG_TEXT_INPUTS.customValue), upload=@td(CFG_TEST_FILES.validPdf.path)","[NAV] Open {{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url)
-[ASSERT] Cell Product / required: the ""Base"" row is done; read its full label
-[ACT] Choose values so that ""Image"" (optional File) is visible, upload @td(CFG_TEST_FILES.validPdf.path) in ""Image""
-[ASSERT] Cell File / optional: read the ""Image"" row label after the upload
-[NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
-[ACT] Type @td(CFG_TEXT_INPUTS.customValue) into ""Engraving Line 1""
-[ASSERT] Cell Text / required: read the ""Engraving Line 1"" row label
-[NAV] Open {{FRONT_URL}}@td(CFG_FILE_DRIVEN_COND.url)
-[ACT] Upload @td(CFG_TEST_FILES.validPdf.path) in ""Design Upload""
-[ASSERT] Cell File / required: read the ""Design Upload"" row label
-[ACT] Choose a ""Finish Type"" value so that the optional Text ""Notes"" is visible
-[ACT] Type @td(CFG_TEXT_INPUTS.customValue) into ""Notes""
-[ASSERT] Cell Text / optional: read the ""Notes"" row label","[FORMAT] Product rows read ""<section> — <option name>"" with an em dash {SPEC} VCST-6027 AC-1
-[FORMAT] A done required Text row shows the section name and the entered value (<section> - <value>) {SPEC} VCST-6027 AC-1
-[FORMAT] A done required File row shows the section name and the uploaded file name {SPEC} VCST-6027 AC-1
-[FORMAT] A done optional Text and optional File row show the section name and its value, same rule as required {SPEC} VCST-6027 AC-3.1
-[STATE] Every done row has the done status and no link regardless of type {SPEC} VCST-6027 AC-1","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Done Text or File row shows only the section name with no value; separator differs between types; done row keeps a link; optional done row stays in optional state,none,VCST-6027 · Archetype:PARITY · Technique:DT · Behavior:cat.cfg.pdp,Draft
-CFG-CHK-012,Configuration checklist — optional Product row returns to optional when None is chosen,Configurable Products > PDP > Configuration checklist,Medium,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Storefront at {{FRONT_URL}}. Fixture @td(CFG_TEXT_DRIVEN_COND.name): REQUIRED Text ""Engraving Line 1"" reveals the optional Product ""Style Pack"" (which has a None option).","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url), text_value=@td(CFG_TEXT_INPUTS.customValue)","[NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
-[ACT] Type @td(CFG_TEXT_INPUTS.customValue) into ""Engraving Line 1"" so that ""Style Pack"" appears
-[ASSERT] The ""Style Pack"" row is optional with ""Review""
-[ACT] In ""Style Pack"" choose a real (non-None) option
-[ASSERT] Read the ""Style Pack"" row
-[ACT] In ""Style Pack"" choose None
-[ASSERT] Read the ""Style Pack"" row and which radio is checked","[DOM] After a real option is chosen the row is done and reads ""Style Pack — <option name>"" {SPEC} VCST-6027 AC-3.1
-[DOM] After None is chosen the row returns to ""Style Pack — optional"" with the ""Review"" link {SPEC} VCST-6027 AC-3
-[STATE] The row never keeps the earlier option's name after None {BL} BL-CAT-006
-[STATE] ""Add to cart"" is enabled in both states (optional never gates) {SPEC} VCST-6027 AC-3","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Row stays green after None; row shows the stale option name; Review link missing after None; Add to cart disabled by an optional row,none,VCST-6027 · Archetype:LIFECYCLE · Technique:ST · Behavior:cat.cfg.pdp.none-option | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-013,Configuration checklist — clearing a required Text value turns the row red and disables Add to cart again,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[DOM] In edit mode the list is absent while the saved values are set and lists ""Engraving Line 1 — required"" once the value is cleared {OBSERVED} VCST-7308 run, KB-0A6D8B91 (edit mode shows no list until a required value is cleared)
+[STATE] The main button reads ""Update cart"" and is disabled while a row is listed {BL} BL-CAT-006
+[STATE] The save-changes guard still fires for ""Create new configuration"" when the form is dirty {OBSERVED} 3x SBTM-VCST-6027","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Save changes modal opens on a list link; lineItemId dropped from the URL; list shown in edit mode before anything is cleared; Update cart enabled while the Engraving row is listed,Open the cart and delete the configured line created by this case; confirm the cart is empty,VCST-6027 · Archetype:LIFECYCLE · Technique:EG · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-013,Before you add to cart — clearing a required Text value lists the row again and disables Add to cart,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_TEXT_DRIVEN_COND.name): REQUIRED Text ""Engraving Line 1"". Not modified in the cart.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url), text_value=@td(CFG_TEXT_INPUTS.customValue)","[NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
 [ACT] Type @td(CFG_TEXT_INPUTS.customValue) into ""Engraving Line 1""
 [WAIT] The page settles (3 s with no change)
-[ASSERT] The Engraving row is done and ""Add to cart"" is enabled
+[ASSERT] No Engraving row is listed and ""Add to cart"" is enabled
 [ACT] Delete the whole text in the input
 [WAIT] The page settles
-[ASSERT] Read the Engraving row, its link, the dependent ""Style Pack"" row and the ""Add to cart"" button","[DOM] After clearing, the row is red again: ""Engraving Line 1 — required"" with ""Fill it in"" {SPEC} VCST-6027 AC-2.1
+[ASSERT] Read the Engraving row, its link, the dependent optional ""Style Pack"" section and the ""Add to cart"" button","[DOM] After clearing, the row ""Engraving Line 1 — required"" with ""Fill it in"" is listed {SPEC} VCST-7308 AC-9
 [STATE] ""Add to cart"" is disabled again {BL} BL-CAT-006
-[DOM] The dependent ""Style Pack"" row disappears with its section {OBSERVED} 3x SBTM-VCST-6027
-[STATE] No row remains green for the cleared value {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Row stays green after clearing; button stays enabled after clearing; Style Pack row lingers,none,VCST-6027 · Archetype:LIFECYCLE · Technique:ST · Behavior:cat.cfg.required-gate.one-missing | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
+[DOM] The dependent optional ""Style Pack"" section is hidden and has no row {OBSERVED} 3x SBTM-VCST-6027
+[STATE] While the value is set no row exists for it {OBSERVED} VCST-7308 run, KB-0A6D8B91","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Row missing after clearing; button stays enabled after clearing; Style Pack section lingers,none,VCST-6027 · Archetype:LIFECYCLE · Technique:ST · Behavior:cat.cfg.required-gate.one-missing | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
 CFG-CHK-014,Configuration checklist — whitespace-only text never counts as filled,Configurable Products > PDP > Configuration checklist,Medium,BL-CAT-006,ECL-7.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixtures: @td(CFG_TEXT_DRIVEN_COND.name) (REQUIRED Text ""Engraving Line 1"") and @td(CFG_FILE_DRIVEN_COND.name) (optional Text ""Notes"", reachable after ""Design Upload"" and ""Finish Type"" are set).","front={{FRONT_URL}}, req={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url), opt={{FRONT_URL}}@td(CFG_FILE_DRIVEN_COND.url), upload=@td(CFG_TEST_FILES.validPdf.path)","--- SCREEN: required Text ---
 [NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
@@ -278,19 +278,20 @@ Storefront at {{FRONT_URL}}. Fixtures: @td(CFG_TEXT_DRIVEN_COND.name) (REQUIRED 
 [STATE] ""Add to cart"" stays disabled with whitespace-only required text {BL} BL-CAT-006
 [DOM] Whitespace in the optional Text does not turn its row done: it stays ""Notes — optional"" with ""Review"" {HYPOTHESIS} blank is not a value; PO to confirm (ticket silent)","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql",Whitespace shows the row green; Add to cart enabled with whitespace in a required Text; optional Notes row done on whitespace,none,VCST-6027 · Archetype:BOUNDARY · Technique:BVA · Behavior:cat.cfg.required-gate.one-missing,Draft
-CFG-CHK-015,Configuration checklist — Text over maxLength keeps the row red,Configurable Products > PDP > Configuration checklist,Medium,BL-CAT-006,ECL-7.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
+CFG-CHK-015,Before you add to cart — Text over maxLength is truncated to maxLength and never leaves a row listed,Configurable Products > PDP > Configuration checklist,Medium,BL-CAT-006,ECL-7.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_TEXT_DRIVEN_COND.name): REQUIRED Text ""Engraving Line 1"" with a maxLength configured in Admin (read it live from the input's maxlength attribute or the counter; do not assume a number).","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)","[NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
 [ASSERT] Read maxLength N for ""Engraving Line 1"" (input maxlength attribute / ""0 / N"" counter)
 [ACT] Type exactly N characters (letters only)
-[ASSERT] Read the Engraving row and the ""Add to cart"" button
+[WAIT] Page settles
+[ASSERT] Read the list and the ""Add to cart"" button
 [ACT] Clear the input
 [ACT] paste N+1 characters from the clipboard in one action
 [WAIT] The page settles
-[ASSERT] Read the input value length, any error message under the field, the Engraving row and the ""Add to cart"" button","[STATE] At exactly N characters the row is done and ""Add to cart"" is enabled {SPEC} VCST-6027 AC-1
-[STATE] A value above N is either truncated to N or rejected with a visible error; it is never accepted silently {BL} BL-CAT-006 (VC-CFG-001: the add is rejected above maxLength)
-[DOM] While an over-length error is shown the row is not green and ""Add to cart"" is disabled {BL} BL-CAT-006
-[STATE] The row and the button agree in every state read above {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Row green with a value longer than maxLength; error shown while the button is enabled; row green and the add is rejected by the server,none,VCST-6027 · Archetype:BOUNDARY · Technique:BVA · Behavior:cat.cfg.required-gate.one-missing | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
+[ASSERT] Read the input value length, the counter, the list and the ""Add to cart"" button","[STATE] At exactly N characters no row is listed and ""Add to cart"" is enabled {SPEC} VCST-7308 AC-9
+[STATE] A value above N is truncated to N characters (the counter reads ""N / N""); it is never accepted silently above N {OBSERVED} VCST-7308 run, testing-checklist X13
+[DOM] After the truncation no row is listed and ""Add to cart"" is enabled {BL} BL-CAT-006
+[COUNT] Input value length after pasting N+1 characters = N {OBSERVED} VCST-7308 run, testing-checklist X13","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",A row listed with a value of N characters; value longer than maxLength kept; button state disagrees with the list,none,VCST-6027 · Archetype:BOUNDARY · Technique:BVA · Behavior:cat.cfg.required-gate.one-missing | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18) | Audited: 2026-12-18 (TCA-2026-12-18); Source: VirtoCommerce/vc-frontend@8da7f2bf client-app/shared/catalog/components/configuration/product-configuration-checklist.vue; Docs: N/A — NEW unreleased UX,Automated
 CFG-CHK-016,Configuration checklist — removing or failing a required file upload keeps the row red,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixtures: @td(CFG_REQUIRED_FILE_CHILD.name) (REQUIRED File ""ID Proof"") and @td(CFG_WEDDING_CAKE_CONDITIONAL.name) (optional File ""Image"" revealed by ""Message""). A valid PDF is available at @td(CFG_TEST_FILES.validPdf.path); the rejected-type case uses a copy of it whose extension is outside the section's allowed list.","front={{FRONT_URL}}, req={{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url), opt={{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url), upload=@td(CFG_TEST_FILES.validPdf.path)","--- SCREEN: required file ---
 [NAV] Open {{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url)
@@ -314,102 +315,90 @@ Storefront at {{FRONT_URL}}. Fixtures: @td(CFG_REQUIRED_FILE_CHILD.name) (REQUIR
 [DOM] A rejected file type shows an error and leaves the row red and the button disabled {DOC} map cat.cfg.file.rejected-type (unlisted type rejected, Add to cart stays disabled)
 [DOM] After the optional file is removed its row returns to ""Image — optional"" with ""Review"" {OBSERVED} 3x SBTM-VCST-6027 charter 1a","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql",Row stays green after the file is removed; row green after a rejected upload; Add to cart enabled after removal; optional row stays done after Remove,none,VCST-6027 · Archetype:LIFECYCLE · Technique:ST · Behavior:cat.cfg.file.rejected-type | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-017,Configuration checklist — a required child revealed and hidden by its parent adds and removes its red row and flips Add to cart,Configurable Products > PDP > Configuration checklist,Critical,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+CFG-CHK-017,Before you add to cart — a required child revealed and hidden by its parent adds and removes its row and flips Add to cart,Configurable Products > PDP > Configuration checklist,Critical,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_WEDDING_CAKE_CONDITIONAL.name) (CFG-023): required Product ""Base"" (root) -> optional ""Creme"" -> optional ""Message"" -> required Text ""Custom text required"" and optional File ""Image"" (both dependent on Message). Cart is not modified.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url), text_value=@td(CFG_TEXT_INPUTS.customValue)","[NAV] Open {{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url)
-[WAIT] Page settles; ""Base"" is done
-[ASSERT] Baseline: record the rows and the ""Add to cart"" state
+[WAIT] Page settles; ""Base"" holds a value
+[ASSERT] Baseline: record the rows (the list is absent when nothing required is unset) and the ""Add to cart"" state
 [ACT] In ""Creme"" choose a real option
-[ASSERT] A ""Message"" row appears
+[WAIT] Page settles
+[ASSERT] A ""Message"" section appears and, being optional, adds no row
 [ACT] In ""Message"" choose a real option
 [WAIT] Page settles
-[ASSERT] Rows ""Custom text required — required"" (with ""Fill it in"") and the optional ""Image"" row appear; ""Add to cart"" is disabled
+[ASSERT] One row ""Custom text required — required"" (with ""Fill it in"") is listed; there is NO row for the optional ""Image"" section; ""Add to cart"" is disabled
 [ACT] Click ""Fill it in"" on the just-revealed ""Custom text required"" row
 [WAIT] Page settles (UI and network idle)
-[ASSERT] The section expands and takes focus (the link of a freshly revealed row works)
+[ASSERT] The page scrolls to the section and focuses it (the link of a freshly revealed row works)
 [ACT] Type @td(CFG_TEXT_INPUTS.customValue)
 [WAIT] Page settles
-[ASSERT] The row is done and ""Add to cart"" is enabled
+[ASSERT] The row is gone, the list is absent and ""Add to cart"" is enabled
 [ACT] Set ""Creme"" to None
 [WAIT] Page settles
-[ASSERT] Read the rows and ""Add to cart""","[DOM] Revealing ""Message"" adds the required ""Custom text required"" row and the optional ""Image"" row {SPEC} VCST-6027 AC-2
+[ASSERT] Read the sections, the rows and ""Add to cart""","[DOM] Revealing ""Message"" adds the required ""Custom text required"" row and no row for the optional ""Image"" {OBSERVED} VCST-7308 run, KB-0A6D8B91
 [STATE] ""Add to cart"" is disabled as soon as the required child is revealed and enabled once it is filled {BL} BL-CAT-006
-[STATE] Link of a just-revealed row works {OBSERVED} 3x SBTM-VCST-6027 charter 1b
-[DOM] After ""Creme"" is set to None the rows for Message, Custom text required and Image are gone {OBSERVED} 3x SBTM-VCST-6027 charter 2
-[STATE] After the parent is cleared ""Add to cart"" is enabled again; a hidden required row never blocks purchase {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Required child row not added on reveal; button stays enabled with the new red row; hidden child rows linger after the parent is cleared; button stays disabled for a hidden required child,none,VCST-6027 · Archetype:PARITY · Technique:ST · Behavior:cat.cfg.pdp.conditional-reveal | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-018,"Configuration checklist — optional sections are listed one row each with their own Review link, never grouped",Configurable Products > PDP > Configuration checklist,Medium,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Storefront at {{FRONT_URL}}. Fixture @td(CFG_WEDDING_CAKE_CONDITIONAL.name) (CFG-023) with several optional sections (""Creme"", ""Message"" and, once Message has a value, ""Image"").","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url)","[NAV] Open {{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url)
-[ACT] Choose a real option in ""Creme""
-[ACT] Choose a real option in ""Message""
-[ASSERT] The optional ""Image"" row is visible and unset
-[ASSERT] Count the rows whose status is optional and count the ""Review"" links
-[ACT] Click the ""Review"" link of the ""Image"" row
-[WAIT] Page settles (UI and network idle)
-[ASSERT] The ""Image"" section is the one that expands and takes focus
-[ACT] Click the ""Review"" link of another optional row
-[WAIT] Page settles (UI and network idle)
-[ASSERT] That row's own section is the one that expands","[DOM] Each unset optional section has its own row ""<name> — optional"" {SPEC} VCST-6027 AC-3 (NOT grouped)
-[DOM] The number of ""Review"" links equals the number of optional rows {SPEC} VCST-6027 AC-3
-[DOM] No single row summarises several optional sections (for example ""3 optional options not set"") {SPEC} VCST-6027 AC-3 (the description overrides the stale mockup)
-[STATE] Each ""Review"" link opens its own section {SPEC} VCST-6027 AC-3","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",One grouped optional row; one Review link for several sections; a Review link opens a different section,none,VCST-6027 · Archetype:PARITY · Technique:EP · Behavior:cat.cfg.required-gate.optional-empty | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-019,Configuration checklist — two sections with the same name keep separate rows and links,Configurable Products > PDP > Configuration checklist,Medium,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[STATE] The link of a just-revealed row works {OBSERVED} 3x SBTM-VCST-6027 charter 1b
+[DOM] After ""Creme"" is set to None the sections Message, Custom text required and Image are hidden and no row remains {OBSERVED} 3x SBTM-VCST-6027 charter 2
+[STATE] After the parent is cleared ""Add to cart"" is enabled again; a hidden required section never blocks purchase {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Required child row not added on reveal; row for the optional Image; button stays enabled with a row listed; hidden child rows linger after the parent is cleared; button stays disabled for a hidden required child,none,VCST-6027 · Archetype:PARITY · Technique:ST · Behavior:cat.cfg.pdp.conditional-reveal | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18) | Audited: 2026-12-18 (TCA-2026-12-18); Source: VirtoCommerce/vc-frontend@8da7f2bf client-app/shared/catalog/components/configuration/product-configuration-checklist.vue; Docs: N/A — NEW unreleased UX,Automated
+CFG-CHK-019,Before you add to cart — two required sections with the same name keep separate rows and links,Configurable Products > PDP > Configuration checklist,Medium,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_DUPLABEL.name): TWO sections share the display name ""Finish"" but have different option sets and prices.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_DUPLABEL.url)","[NAV] Open {{FRONT_URL}}@td(CFG_DUPLABEL.url)
-[WAIT] Checklist and accordion rendered
-[ASSERT] Count the rows labelled ""Finish"" and the ""Finish"" sections in the accordion
-[ACT] Choose an option in the first ""Finish"" section only
-[ASSERT] Which row changed state; the second row's state
-[ACT] Click the link of the second ""Finish"" row (if it has one)
+[WAIT] Sections and price block rendered
+[ASSERT] Count the ""Finish"" rows in the list and the ""Finish"" sections on the page (an optional section has no row; a section holding a value has none either)
+[ACT] Choose an option in the first ""Finish"" section only (if it is required and unset)
+[WAIT] Page settles
+[ASSERT] Which row disappeared; the second same-named row is unaffected
+[ACT] Click the link of the second ""Finish"" row (if it is listed)
 [WAIT] Page settles (UI and network idle)
-[ASSERT] Which accordion section expanded (the second one in accordion order)
+[ASSERT] Which section was scrolled to (the second one in page order)
 [ACT] Choose an option in the second ""Finish"" section
-[ASSERT] Both rows now show their own selected option name","[DOM] Two ""Finish"" rows are visible, one per section, although the names are identical {SPEC} VCST-6027 AC-1 (one row per option)
-[STATE] Filling one ""Finish"" section changes only its own row {SPEC} VCST-6027 AC-1
-[STATE] Each row's link expands its own section and not the same-named one {SPEC} VCST-6027 AC-2
-[DOM] Each done ""Finish"" row is visible and shows its own option name {SPEC} VCST-6027 AC-1
+[WAIT] Page settles
+[ASSERT] Neither ""Finish"" row is listed","[DOM] Each REQUIRED unset section named ""Finish"" has its own row although the names are identical {SPEC} VCST-6027 AC-1 (one row per section)
+[STATE] Setting one ""Finish"" section removes only its own row {SPEC} VCST-6027 AC-1
+[STATE] Each row's link scrolls to its own section and not the same-named one {SPEC} VCST-6027 AC-2
 [STATE] ""Add to cart"" reflects both sections independently {BL} BL-CAT-006
-[STATE] Number of ""Finish"" rows = number of ""Finish"" accordion sections = 2 {SPEC} VCST-6027 AC-1","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",One merged row for two sections; filling one flips both; link opens the wrong same-named section; both rows show the same option name,none,VCST-6027 · Archetype:PARITY · Technique:EG · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-020,Configuration checklist — labels longer than two lines are clamped inside the widget with the full text available,Configurable Products > PDP > Configuration checklist,Medium,BL-UI-004,ECL-8.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[COUNT] Rows named ""Finish"" = number of required unset ""Finish"" sections {SPEC} VCST-7308 AC-9","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",One merged row for two sections; setting one removes both rows; link scrolls to the wrong same-named section,none,VCST-6027 · Archetype:PARITY · Technique:EG · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-020,Before you add to cart — a label longer than two lines is clamped inside the price block with the full text available,Configurable Products > PDP > Configuration checklist,Medium,BL-UI-004,ECL-8.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_CHECKLIST_ALLTYPES.name): ""Layers"" options are longer than 90 characters, and one optional File section has a 73-character name. Desktop viewport (at least 1280 px wide).","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_CHECKLIST_ALLTYPES.url)","[NAV] Open {{FRONT_URL}}@td(CFG_CHECKLIST_ALLTYPES.url)
-[WAIT] Checklist rendered; Layers shows its auto-selected long option (select one in Layers if it is red)
-[ASSERT] For the Layers row and for the long-named optional File row read: the label element's rendered height vs two line heights, its scrollWidth vs clientWidth, the title attribute, and whether the row's link is still fully visible
-[ASSERT] Read the checklist container's scrollWidth vs clientWidth and the position of the Add to cart button relative to the checklist (checklist below)","[DOM] Each visible label is clamped to at most two lines {SPEC} VCST-6027 AC-1.1
-[DOM] The full label text stays visible through the title attribute (the whole text) {SPEC} VCST-6027 AC-1.1
-[STATE] The widget has no horizontal overflow and the row link stays visible {BL} BL-UI-004
-[DOM] The checklist renders below the ""Add to cart"" button {SPEC} VCST-6027 mockup
+[WAIT] Sections and price block rendered
+[ASSERT] For the longest-named listed row read: the label element's rendered height vs two line heights, its scrollWidth vs clientWidth, the title attribute, and whether the row's link is still fully visible
+[ASSERT] Read the list container's scrollWidth vs clientWidth and the position of the ""Add to cart"" button relative to the list","[DOM] Each visible label is clamped to at most two lines {SPEC} VCST-6027 AC-1.1
+[DOM] The full label text stays available through the title attribute {SPEC} VCST-6027 AC-1.1
+[STATE] The price block has no horizontal overflow and the row link stays visible {BL} BL-UI-004
 [STATE] Rendered label height <= 2 x line-height for every row {SPEC} VCST-6027 AC-1.1","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Label wider than the widget or wrapping past two lines; text cut with no way to read it; horizontal scrollbar in the price block; link pushed out of the row,none,VCST-6027 · Archetype:BOUNDARY · Technique:BVA · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-021,"Configuration checklist — on mobile the checklist is shown, links scroll to sections and agree with the sticky Add to cart",Configurable Products > PDP > Configuration checklist,Medium,BL-UI-006,ECL-7.4,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[NETWORK] no 4xx/5xx on /graphql",Label wider than the block or wrapping past two lines; text cut with no way to read it; horizontal scrollbar in the price block; link pushed out of the row,none,VCST-6027 · Archetype:BOUNDARY · Technique:BVA · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-021,"Before you add to cart — on mobile the list and the floating bar agree, links scroll to sections",Configurable Products > PDP > Configuration checklist,Medium,BL-UI-006,ECL-7.4,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}, browser viewport 375x812 (mobile). Fixture @td(CFG_TEXT_DRIVEN_COND.name).","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)","[ACT] Resize the viewport to 375x812
 [NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
 [WAIT] Page settles
-[ASSERT] The checklist is present (inside the ""Share & Actions"" widget below the configurator); read the sticky bottom purchase bar state
-[ASSERT] Measure the rendered size of the ""Fill it in"" link
+[ASSERT] Read the floating bottom bar: its status (""N required options left"" / ""Ready"") and its ""Add to cart"" state
+[ACT] Tap ""Details"" in the bar
+[WAIT] The bar unfolds
+[ASSERT] The unfolded bar lists the unset required sections with the link ""Fill it in""; measure the rendered size of that link
 [ACT] Tap the ""Fill it in"" link
-[ASSERT] The Engraving section expands, scrolls into view and takes focus
+[WAIT] Page settles
+[ASSERT] The page scrolls to the Engraving section and focuses it
 [ACT] Type a value into ""Engraving Line 1"" (@td(CFG_TEXT_INPUTS.customValue))
 [WAIT] Page settles
-[ASSERT] The row is done and the sticky ""Add to cart"" bar is enabled","[DOM] The checklist is visible on mobile with the same rows as desktop {SPEC} VCST-6027 AC-1
-[STATE] Tapping a link expands, scrolls to and focuses its section {SPEC} VCST-6027 AC-2
-[STATE] The sticky purchase button and the rows agree: disabled while red, enabled when none is red {BL} BL-CAT-006
+[ASSERT] The row is gone, the bar status reads ""Ready"" and its ""Add to cart"" is enabled","[DOM] The bar status counts the unset required sections (""1 required option left"") and reads ""Ready"" when none is left {OBSERVED} VCST-7308 run, testing-checklist B3
+[STATE] Tapping a link scrolls to and focuses its section {SPEC} VCST-6027 AC-2
+[STATE] The bar's ""Add to cart"" is disabled while rows are listed and enabled when none is {BL} BL-CAT-006
 [DOM] Each visible link target measures at least 24 by 24 CSS px, or is spaced so that the 24 px circle does not overlap neighbours {BL} BL-UI-006 (WCAG 2.5.8 Target Size)
 [STATE] Link target width >= 24 and height >= 24 CSS px (or spacing exemption) {BL} BL-UI-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Checklist missing on mobile; tap on a link does nothing; sticky bar enabled while a row is red; link hit area smaller than 24 px with no spacing,Restore the viewport to 1920x1080,VCST-6027 · Archetype:RENDER · Technique:EP · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-022,Configuration checklist — status and links are accessible without colour,Configurable Products > PDP > Configuration checklist,Medium,BL-A11Y-001,ECL-15.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[NETWORK] no 4xx/5xx on /graphql",Bar says Ready with a required section unset; tap on a link does nothing; bar enabled while a row is listed; link hit area smaller than 24 px with no spacing,Restore the viewport to 1920x1080,VCST-6027 · Archetype:RENDER · Technique:EP · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-022,Before you add to cart — status and links are accessible without colour,Configurable Products > PDP > Configuration checklist,Medium,BL-A11Y-001,ECL-15.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_FILE_DRIVEN_COND.name). Accessibility tree readable (browser_snapshot) and keyboard available.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_FILE_DRIVEN_COND.url), upload=@td(CFG_TEST_FILES.validPdf.path)","[NAV] Open {{FRONT_URL}}@td(CFG_FILE_DRIVEN_COND.url)
-[ASSERT] Take an accessibility snapshot of the checklist: the list name, each row's text and each link's accessible name and description
+[WAIT] Sections and price block rendered
+[ASSERT] Take an accessibility snapshot of the list: its name, each row's text and each link's accessible name and description
 [ACT] Using only the keyboard (Tab) move to the ""Upload a file"" link
 [ASSERT] The link shows a visible focus indicator
 [ACT] Press Enter
-[ASSERT] The target section expands and the focus indicator is visible on the focused element
-[ACT] Upload @td(CFG_TEST_FILES.validPdf.path) so the row becomes done
-[ASSERT] Read the done row's accessible text","[DOM] The list has an accessible name ""Configuration checklist"" {SPEC} VCST-6027 (aria-label on the list)
-[DOM] Status is conveyed by text, not colour alone: ""— required"", ""— optional"" and a ""(completed)"" label for done rows {BL} BL-A11Y-001
+[WAIT] Page settles
+[ASSERT] The page scrolls to the target section and a visible focus indicator is on the focused element","[DOM] The list has an accessible name taken from the heading ""Before you add to cart:"" {OBSERVED} VCST-7308 run, KB-0A6D8B91
+[DOM] Status is conveyed by text, not colour alone: each row reads ""<name> — required"" {OBSERVED} VCST-7308 run, KB-0A6D8B91
 [DOM] Each link's accessible description references its row label so the section is identifiable {OBSERVED} 3x SBTM-VCST-6027 (aria-describedby)
 [STATE] Links are reachable and operable by keyboard with a visible focus indicator {BL} BL-A11Y-002
 [STATE] After navigation the focused element has a visible focus indicator {BL} BL-A11Y-002","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Status shown by colour only; link accessible name is only 'Upload a file' with no way to know which section; no visible focus; link not reachable by Tab,none,VCST-6027 · Archetype:RENDER · Technique:EG · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
+[NETWORK] no 4xx/5xx on /graphql",Status shown by colour only; link accessible name is only 'Upload a file' with no way to know which section; no visible focus; link not reachable by Tab,none,VCST-6027 · Archetype:RENDER · Technique:EG · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
 CFG-CHK-023,Configuration checklist — absent on a non-configurable product and price block unchanged,Configurable Products > PDP > Configuration checklist,Medium,BL-UI-003,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. A simple product (@td(PROD_DEFAULT.sku)) and a variations product (@td(PROD_CMP_VARIATIONS.name)) exist; neither is configurable.","front={{FRONT_URL}}, simple_sku=@td(PROD_DEFAULT.sku), variations={{FRONT_URL}}@td(PROD_CMP_VARIATIONS.url)","[NAV] Search the storefront for @td(PROD_DEFAULT.sku)
 [ACT] Open the product from the results
@@ -423,55 +412,55 @@ Storefront at {{FRONT_URL}}. A simple product (@td(PROD_DEFAULT.sku)) and a vari
 [STATE] ""Add to cart"" is enabled on both products {BL} BL-CAT-006
 [STATE] Number of elements with data-test-id configuration-checklist = 0 on both pages {SPEC} VCST-6027","[CONSOLE] no TypeError or JS error on the page under test
 [NETWORK] no 4xx/5xx on /graphql",Empty checklist box on a simple product; checklist on a variations product; extra margin above the price block,none,VCST-6027 · Archetype:CONFIG · Technique:EP · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-024,Configuration checklist — strings are translated in a non-English locale,Configurable Products > PDP > Configuration checklist,Low,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+CFG-CHK-024,Before you add to cart — strings are translated in a non-English locale,Configurable Products > PDP > Configuration checklist,Low,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}, language switchable to German. Fixture @td(CFG_TEXT_DRIVEN_COND.name).","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url), text_value=@td(CFG_TEXT_INPUTS.customValue)","[NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
 [ACT] Switch the storefront language to German (Deutsch)
 [WAIT] Page reloads in German
-[ASSERT] Read the checklist's accessible name, the red Engraving row text and its link, then the optional rows' text and link
+[ASSERT] Read the heading of the list, the Engraving row text and its link
 [ACT] Type @td(CFG_TEXT_INPUTS.customValue) into the Engraving input
-[ASSERT] Read the done row's screen-reader suffix
-[ASSERT] Look for any visible text starting with ""shared.catalog"" or any English checklist string","[DOM] The list is named ""Konfigurations-Checkliste"" {OBSERVED} 3x SBTM-VCST-6027 (locales/de.json)
-[DOM] Rows read ""<name> — erforderlich"" / ""<name> — optional""; links read ""Ausfüllen"" and ""Überprüfen""; done suffix ""(abgeschlossen)"" {OBSERVED} 3x SBTM-VCST-6027 (locales/de.json)
-[DOM] No raw i18n key and no English checklist string is visible {SPEC} PR #2527 (13 locales)","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Raw i18n key shown; English text in the German storefront; label with a literal {name} placeholder,Switch the storefront language back to English,VCST-6027 · Archetype:MONEY · Technique:EP · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-025,Configuration checklist — navigating between configurable products shows the new product sections only,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[WAIT] Page settles
+[ASSERT] The row is gone and no English fragment of the list remains
+[ASSERT] Look for any visible text starting with ""shared.catalog"" or any English list string","[DOM] The heading and the row text are German (the German heading replaces ""Before you add to cart:""); row reads ""<name> — erforderlich"" and its link ""Ausfüllen"" {OBSERVED} 3x SBTM-VCST-6027 (locales/de.json; the heading and row wording are to be re-read on the redesigned build)
+[DOM] No raw i18n key and no English list string is visible {SPEC} PR #2527 (13 locales)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Raw i18n key shown; English text in the German storefront; label with a literal {name} placeholder,Switch the storefront language back to English,VCST-6027 · Archetype:MONEY · Technique:EP · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-025,Before you add to cart — navigating between configurable products shows the new product sections only,Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixtures @td(CFG_TEXT_DRIVEN_COND.name) (A) and @td(CFG_FILE_DRIVEN_COND.name) (B), reachable by in-app navigation (search results or catalog listing links), not by typing the URL.","front={{FRONT_URL}}, a={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url), b={{FRONT_URL}}@td(CFG_FILE_DRIVEN_COND.url), text_value=@td(CFG_TEXT_INPUTS.customValue)","[NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
 [ACT] Type @td(CFG_TEXT_INPUTS.customValue) into ""Engraving Line 1""
-[ACT] Expand another section by clicking its header
+[WAIT] Page settles
 [ACT] Search @td(CFG_FILE_DRIVEN_COND.name) in the header search (no URL typing)
 [ACT] Click the matching result (client-side navigation, no full reload)
-[WAIT] Checklist and accordion rendered for the new product
-[ASSERT] Row names, accordion sections and which section is expanded
+[WAIT] Sections and price block rendered for the new product
+[ASSERT] Section names, the rows of the list and the typed values
 [ACT] Use the browser Back button to return to the first product
-[WAIT] Checklist rendered
-[ASSERT] Row names and states for the first product","[DOM] After the in-app hop the rows are exactly the second product's sections (""Design Upload"", ...), none of the first product's {SPEC} VCST-6027 AC-1 (rows = this product's options)
-[STATE] Collapse state and typed values are not carried over to the second product {BL} BL-CAT-006
+[WAIT] Sections and price block rendered
+[ASSERT] Section names, rows and values for the first product","[DOM] After the in-app hop the rows are exactly the second product's unset required sections (""Design Upload"", ...), none of the first product's {SPEC} VCST-6027 AC-1 (rows = this product's options)
+[STATE] Typed values are not carried over to the second product {BL} BL-CAT-006
 [DOM] After Back the first product shows its own initial state, not the second product's rows {SPEC} VCST-6027 AC-1
-[STATE] ""Add to cart"" matches the visible rows on each page {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",First product's rows shown on the second PDP; row from the previous product persists; collapse state carried over; button state from the previous product,none,VCST-6027 · Archetype:STALE · Technique:EG · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15),Automated
-CFG-CHK-026,Configuration checklist — other product actions are consistent with the checklist while a section is required,Configurable Products > PDP > Configuration checklist,Low,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[STATE] ""Add to cart"" matches the rows on each page {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",First product's rows shown on the second PDP; row from the previous product persists; typed value carried over; button state from the previous product,none,VCST-6027 · Archetype:STALE · Technique:EG · Behavior:cat.cfg.pdp | Promoted: REG-2026-10-15-1115 (2026-10-15) | Synced: VCST-7308 (2026-12-18),Automated
+CFG-CHK-026,Before you add to cart — other product actions are consistent with the list while a required section is unset,Configurable Products > PDP > Configuration checklist,Low,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}, signed in as {{USER_EMAIL}}. Fixture @td(CFG_REQUIRED_FILE_CHILD.name) with the required ""ID Proof"" empty (red row). Case performs no write: no list item, no cart line is created.","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url), user={{USER_EMAIL}}","[NAV] Open {{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url)
-[ACT] If ""Service Plan"" is red, choose any option so that ""ID Proof"" is visible
+[ACT] If a ""Service Plan"" row is listed, choose any option so that ""ID Proof"" is visible
 [WAIT] Page settles
-[ASSERT] Read the red row and the ""Add to cart"" button
+[ASSERT] Read the ""ID Proof — required"" row and the ""Add to cart"" button
 [ASSERT] Read the enabled/disabled state of every other product action in the block (Add to list, Compare, Share, Print) without activating Add to list
-[ASSERT] Read the console for errors while hovering and focusing each of those actions","[STATE] ""Add to cart"" is disabled and a red row names the missing required section {BL} BL-CAT-006
-[STATE] The checklist is the only explanation for the disabled state: no second blocking message other than the section's own prompt {SPEC} VCST-6027 statement
+[ASSERT] Read the console for errors while hovering and focusing each of those actions","[STATE] ""Add to cart"" is disabled and a row names the missing required section {BL} BL-CAT-006
+[STATE] The list is the only explanation for the disabled state: no second blocking message other than the section's own prompt {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358)
 [STATE] No JS error while the other actions are hovered or focused {BL} BL-CAT-006
-[DOM] The other actions' states are recorded for the PO; the ticket says ""or any other btn"" without defining it {HYPOTHESIS} PO to define; not a pass/fail on the action states","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",JS error on hover or focus of another action; Add to cart enabled while ID Proof is red,none,VCST-6027 · Archetype:PARITY · Technique:EG · Behavior:cat.cfg.required-gate.one-missing,Draft
-CFG-CHK-027,Configuration checklist — once every row is green the purchase button enables within 2 seconds (new and edit mode),Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[DOM] The other actions' states are recorded for the PO; the ticket says ""or any other btn"" without defining it {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358) PO to define; not a pass/fail on the action states","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",JS error on hover or focus of another action; Add to cart enabled while ID Proof is listed,none,VCST-6027 · Archetype:PARITY · Technique:EG · Behavior:cat.cfg.required-gate.one-missing | Synced: VCST-7308 (2026-12-18) | Promoted: REG-2026-12-18-1358 (2026-12-18),Automated
+CFG-CHK-027,Before you add to cart — once the last row disappears the purchase button enables within 2 seconds (new and edit mode),Configurable Products > PDP > Configuration checklist,High,BL-CAT-006,ECL-7.3,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Storefront at {{FRONT_URL}}, signed in as {{USER_EMAIL}}, cart empty. Fixtures @td(CFG_WEDDING_CAKE_CONDITIONAL.name) (new mode) and @td(CFG_TEXT_DRIVEN_COND.name) (edit mode, line created in step 7 and removed in Cleanup).","front={{FRONT_URL}}, new={{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url), edit={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url), user={{USER_EMAIL}}, text_value=@td(CFG_TEXT_INPUTS.customValue)","--- SCREEN: new mode ---
 [NAV] Open {{FRONT_URL}}@td(CFG_WEDDING_CAKE_CONDITIONAL.url)
-[ACT] Run an in-page evaluate step that installs a MutationObserver recording performance.now() for two events: the last red checklist row turns done, the ""Add to cart"" button loses its disabled attribute (timing is taken in the page, never from agent snapshots, whose round-trips take 1-2 s)
+[ACT] Run an in-page evaluate step that installs a MutationObserver recording performance.now() for two events: the last row leaves the list (the list disappears), the ""Add to cart"" button loses its disabled attribute (timing is taken in the page, never from agent snapshots, whose round-trips take 1-2 s)
 [WAIT] Page settles (UI and network idle)
 [ACT] Choose a real option in ""Creme""
-[ACT] Choose a real option in ""Message"" so ""Custom text required"" appears
-[ACT] Type @td(CFG_TEXT_INPUTS.customValue) into ""Custom text required"" (the last red row)
+[ACT] Choose a real option in ""Message"" so ""Custom text required"" is listed
+[ACT] Type @td(CFG_TEXT_INPUTS.customValue) into ""Custom text required"" (the last row)
 [WAIT] Up to 20 s for the button to become enabled
-[ASSERT] Read the two in-page timestamps and compute the delay (button enabled minus last red row done)
-[ACT] Make one more forward edit that keeps every required row done (choose another option in ""Creme"")
+[ASSERT] Read the two in-page timestamps and compute the delay (button enabled minus last row gone)
+[ACT] Make one more forward edit that keeps every required section set (choose another option in ""Creme"")
 [WAIT] Up to 20 s
 [ASSERT] Read the in-page timestamps again and compute the delay
 --- SCREEN: edit mode ---
@@ -483,25 +472,407 @@ Storefront at {{FRONT_URL}}, signed in as {{USER_EMAIL}}, cart empty. Fixtures @
 [ACT] Install the in-page MutationObserver again (evaluate step)
 [ACT] Type @td(CFG_TEXT_INPUTS.customValue) into ""Engraving Line 1"" again
 [WAIT] Up to 20 s for ""Update cart"" to become enabled
-[ASSERT] Read the in-page timestamps and compute the delay between the row turning done and ""Update cart"" becoming enabled
+[ASSERT] Read the in-page timestamps and compute the delay between the row leaving the list and ""Update cart"" becoming enabled
 [NAV] Open the cart
-[ACT] Delete the configured line from the cart","[STATE] ""Add to cart"" is enabled once the last red row turns green, in new mode {SPEC} VCST-6027 statement; the 2 s bound is a QA tolerance {HYPOTHESIS - PO to ratify}
-[STATE] The same holds after a further forward edit: the button follows the last red row turning green {SPEC} VCST-6027 statement; 2 s tolerance {HYPOTHESIS - PO to ratify}
-[STATE] ""Update cart"" is enabled once the last red row turns green, in edit mode {SPEC} VCST-6027 statement; 2 s tolerance {HYPOTHESIS - PO to ratify}
-[STATE] In-page delay (button enabled minus last red row done) <= 2 s in new mode, after a further edit and in edit mode {HYPOTHESIS} QA tolerance, PO to ratify
-[STATE] The button never stays disabled while every row is done and optional {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",All rows green while the button stays disabled beyond the 2 s QA tolerance (button lags the rows by seconds); lag grows after repeated edits; edit-mode Update cart lags the rows,Open the cart and delete the configured line created by this case; confirm the cart is empty,VCST-6027 · Archetype:RACE · Technique:ST · Behavior:cat.cfg.required-gate.all-filled,Draft
-CFG-CHK-028,Configuration checklist — a whitespace-only required parent text does not reveal its dependent section,Configurable Products > PDP > Configuration checklist,Medium,BL-CAT-006,ECL-7.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[ACT] Delete the configured line from the cart","[STATE] ""Add to cart"" is enabled once the last row leaves the list, in new mode {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358); the 2 s bound is a QA tolerance
+[STATE] The same holds after a further forward edit: the button follows the last row leaving the list {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358); 2 s tolerance
+[STATE] ""Update cart"" is enabled once the last row leaves the list, in edit mode {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358); 2 s tolerance
+[STATE] In-page delay (button enabled minus last row gone) <= 2 s in new mode, after a further edit and in edit mode {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358) QA tolerance, PO to ratify
+[STATE] The button never stays disabled while the list is absent {BL} BL-CAT-006","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",The list is gone while the button stays disabled beyond the 2 s QA tolerance; lag grows after repeated edits; edit-mode Update cart lags the list,Open the cart and delete the configured line created by this case; confirm the cart is empty,VCST-6027 · Archetype:RACE · Technique:ST · Behavior:cat.cfg.required-gate.all-filled | Synced: VCST-7308 (2026-12-18) | Promoted: REG-2026-12-18-1358 (2026-12-18),Automated
+CFG-CHK-028,Before you add to cart — a whitespace-only required parent text does not reveal its dependent section and sends no customText,Configurable Products > PDP > Configuration checklist,Medium,BL-CAT-006,ECL-7.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Storefront at {{FRONT_URL}}. Fixture @td(CFG_TEXT_DRIVEN_COND.name): REQUIRED Text ""Engraving Line 1"" is the parent of the optional Product ""Style Pack"".","front={{FRONT_URL}}, product={{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url), text_value=@td(CFG_TEXT_INPUTS.customValue)","[NAV] Open {{FRONT_URL}}@td(CFG_TEXT_DRIVEN_COND.url)
-[ASSERT] Baseline: no ""Style Pack"" section and no ""Style Pack"" row
-[ACT] Type three spaces into ""Engraving Line 1""
+[ASSERT] Baseline: no ""Style Pack"" section
+[ACT] Type three spaces into ""Engraving Line 1"" while recording the createConfiguredLineItem requests
 [WAIT] Page settles
-[ASSERT] Read the Engraving row, the accordion sections, the checklist rows and ""Add to cart""
+[ASSERT] Read the Engraving row, the sections on the page, the rows of the list and ""Add to cart""
+[ASSERT] No createConfiguredLineItem request carries a customText made of spaces
 [ACT] Replace the spaces with @td(CFG_TEXT_INPUTS.customValue)
-[ASSERT] ""Style Pack"" now appears in the accordion and in the checklist
+[WAIT] Page settles
+[ASSERT] ""Style Pack"" now appears on the page (optional, so it adds no row)
 [ACT] Clear the input
-[ASSERT] ""Style Pack"" disappears from both again","[STATE] With only whitespace in the parent Text the dependent ""Style Pack"" section and row stay hidden {HYPOTHESIS} blank is not a selection; ticket and BL-CAT-006 silent, PO to confirm
-[DOM] The Engraving row stays red (""Engraving Line 1 — required"") and ""Add to cart"" stays disabled {BL} BL-CAT-006
-[DOM] A real value reveals ""Style Pack"" in both accordion and checklist {SPEC} VCST-6027 AC-2
-[STATE] Clearing the parent hides both again {SPEC} VCST-6027 AC-2","[CONSOLE] no TypeError or JS error on the page under test
-[NETWORK] no 4xx/5xx on /graphql",Style Pack revealed by whitespace-only text; checklist row visible for a section the accordion does not show; row stays after the parent is cleared,none,VCST-6027 · Archetype:BOUNDARY · Technique:BVA · Behavior:cat.cfg.pdp.conditional-reveal,Draft
+[WAIT] Page settles
+[ASSERT] ""Style Pack"" disappears again","[STATE] With only whitespace in the parent Text the dependent ""Style Pack"" section stays hidden {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358) blank is not a selection; ticket and BL-CAT-006 silent, PO to confirm (source: a whitespace-only text is treated as empty)
+[DOM] The row ""Engraving Line 1 — required"" stays listed and ""Add to cart"" stays disabled {BL} BL-CAT-006
+[NEG] No createConfiguredLineItem request carries a customText of spaces {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358) (spaces-only text is treated as empty)
+[DOM] A real value reveals ""Style Pack"" and the row for the Engraving section disappears {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358)
+[STATE] Clearing the parent hides ""Style Pack"" again {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1358)","[API] errors[] is empty in every createConfiguredLineItem response
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Style Pack revealed by whitespace-only text; a spaces-only customText sent; row for the Engraving section missing while the text is blank; Style Pack lingers after the parent is cleared,none,VCST-6027 · Archetype:BOUNDARY · Technique:BVA · Behavior:cat.cfg.pdp.conditional-reveal | Synced: VCST-7308 (2026-12-18) | Promoted: REG-2026-12-18-1358 (2026-12-18),Automated
+CFG-PDP-045,"Every section is open and numbered 1..n, a dependent section takes the next number and later sections renumber",Configurable Products > PDP > Layout,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Storefront at {{FRONT_URL}}. Fixtures @td(CFG_LAPTOP.name) (two required Product sections RAM and Storage) and @td(CFG_REQ_CHILD_OPT_PARENT.name) (optional root 'Add Extras', required dependent 'Extra Type').","laptop={{FRONT_URL}}@td(CFG_LAPTOP.url), dep_product={{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url)","[NAV] Open {{FRONT_URL}}@td(CFG_LAPTOP.url)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] RAM and Storage are both open, each with a section number 1 and 2 in page order
+[ASSERT] The static widget title ""Configure the parameters"" is plain text (not a button), no section header carries a collapse control (no aria-expanded) and no ""Create your own configuration"" button exists on the page
+[NAV] Open {{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url)
+[WAIT] Page settles
+[ASSERT] Only 'Add Extras' is shown, numbered 1; 'Extra Type' is not shown
+[ACT] In 'Add Extras' choose Extra A
+[WAIT] Page settles (UI and network idle)
+[ASSERT] 'Extra Type' appears open and numbered 2
+[ACT] In 'Add Extras' choose the None tile
+[WAIT] Page settles (UI and network idle)
+[ASSERT] 'Extra Type' disappears and numbering returns to 1 only","[DOM] Each section header shows its number badge (1, 2) and its option tiles are visible without a click {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] The old collapsible widget and its entry button are absent {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] 'Extra Type' header shows badge 2 when 'Add Extras' has Extra A and is not in the DOM after None {BL} BL-CAT-006
+[COUNT] The section numbers read 1,2 on the laptop and 1 on the dependent product before the parent is set, with no gap and no repeat {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[NEG] No ""Create your own configuration"" button and no element with aria-expanded inside the configuration widget exist on either page; the widget title ""Configure the parameters"" remains as plain text {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[API] errors[] is empty in every GraphQL mutation this flow issues
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",A section is collapsed on load; numbers skip or repeat after a dependent section hides; a section header with a collapse control or the 'Create your own configuration' button is still rendered,none,VCST-7308 · Archetype:PARITY · Technique:ST · Behavior:cat.cfg.pdp · Catches: stale numbering after a dependent section toggles; leftover collapsible markup | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-046,Before you add to cart lists only unset required sections and each Check it out link scrolls to and highlights its section,Configurable Products > PDP > Required sections list,Critical,BL-CAT-006,ECL-14.5,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Storefront at {{FRONT_URL}}. Fixture @td(CFG_TWO_REQ_SIBLINGS.name): optional parent 'Bundle Choice' (None available) revealing two required Product siblings Size and Color.",product={{FRONT_URL}}@td(CFG_TWO_REQ_SIBLINGS.url),"[NAV] Open {{FRONT_URL}}@td(CFG_TWO_REQ_SIBLINGS.url)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] Parent on None: no ""Before you add to cart"" list is shown and ""Add to cart"" is enabled
+[ACT] In the parent section choose a real option
+[WAIT] Size and Color appear
+[ASSERT] ""Before you add to cart"" lists exactly two rows, Size and Color, each reading ""<name> — required"" with a ""Check it out"" link; ""Add to cart"" is disabled
+[ACT] Click ""Check it out"" on the Color row
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The page scrolls to the Color section, focus moves into it and it carries a temporary highlight that is removed again within 2 seconds
+[ACT] In Size choose any option
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The Size row is gone from the list (it is not shown as done); Color remains; ""Add to cart"" is still disabled
+[ACT] In Color choose any option
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The list disappears and ""Add to cart"" is enabled
+[ACT] Set the parent back to None
+[WAIT] Page settles (UI and network idle)
+[ASSERT] No list, ""Add to cart"" enabled","[DOM] The list rows equal the set {Size, Color} minus the sections already set, each row text '<name> — required' {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] ""Add to cart"" is disabled exactly while the list is non-empty {BL} BL-CAT-006
+[DOM] ""Check it out"" scrolls to, focuses and highlights its section {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] A hidden required section never blocks ""Add to cart"" {BL} BL-CAT-006","[API] errors[] is empty in every GraphQL mutation this flow issues
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",A set or optional section is listed; the button is enabled with a row left; a link lands on another section or does not scroll; a hidden required section still blocks Add to cart,none,VCST-7308 · Archetype:PARITY · Technique:DT · Behavior:cat.cfg.required-gate · Catches: list and gate disagree; link jumps to the wrong section | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-047,"Base price, Options and Total rows: a fixed-quantity option counts at its extended price",Configurable Products > PDP > Price block,High,BL-PRICE-001,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Storefront at {{FRONT_URL}}. Fixture @td(CFG_BIKE.name): base price @td(CFG_BIKE.price); optional section 'Select one' with Rear wheel (fixed quantity 2), Engine, Seat and Pedals options.","product={{FRONT_URL}}@td(CFG_BIKE.url), base=@td(CFG_BIKE.price)","[NAV] Open {{FRONT_URL}}@td(CFG_BIKE.url)
+[WAIT] Page settles (UI and network idle)
+[WAIT] The Base price, Options and Total rows are visible
+[ASSERT] With the None tile selected the price block reads Base price, Options, Total, and Options is zero
+[ACT] In 'Select one' choose the Rear wheel tile (shown with ""· 2 pcs"")
+[WAIT] Page settles
+[ASSERT] Options equals 2 times the unit price of Rear wheel (its extended price), not the unit price
+[ASSERT] Base price plus Options equals Total, to the cent
+[ACT] Choose the Seat tile
+[WAIT] Page settles (UI and network idle)
+[ASSERT] Options equals the Seat price; Base price plus Options equals Total
+[ACT] Record the createConfiguredLineItem response in the network log
+[WAIT] Page settles (UI and network idle)
+[ASSERT] Its optionsPrice equals the Options amount on screen","[MATH] Options is the sum of the chosen options' EXTENDED prices; Base price + Options = Total {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[MATH] on-screen Options = createConfiguredLineItem.optionsPrice {OBSERVED} KB-E1026515
+[DOM] The fixed-quantity option shows ""· 2 pcs"" {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[FORMAT] Amounts use the store currency format {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[API] createConfiguredLineItem returns no errors[] and optionsPrice
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Options shows the unit price of a quantity-2 option; Base + Options differs from Total; optionsPrice differs from the screen,none,VCST-7308 · VCST-7308 PR vc-module-x-cart#162 · Archetype:MONEY · Technique:EP · Behavior:cat.cfg.price.extended-not-unit · Catches: Options built from unit instead of extended price; screen and server optionsPrice diverge | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-048,"Text section shows an N / max counter, no None choice, and a cleared or whitespace-only text is not sent and leaves no empty component",Configurable Products > PDP > Text section,High,BL-CART-007,ECL-14.5,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Storefront at {{FRONT_URL}}. Fixture @td(CFG_GIFTBOX.name): single optional Text section, maxLength 100. Cart empty.","product={{FRONT_URL}}@td(CFG_GIFTBOX.url), text=@td(CFG_TEXT_INPUTS.customValue), max=100","[NAV] Open {{FRONT_URL}}@td(CFG_GIFTBOX.url)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The Text section is a text box with a counter ""0 / 100"" and no None radio
+[ACT] Type @td(CFG_TEXT_INPUTS.customValue)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The counter shows the typed length over 100
+[ACT] Clear the text box
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The counter shows ""0 / 100""
+[ACT] Type three spaces
+[WAIT] Page settles (UI and network idle)
+[ACT] Click ""Add to cart"" while recording the addItem request
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The request carries no text value for the section
+[NAV] Open the cart
+[ASSERT] The line has no component row for the Text section (no row with an empty value)","[DOM] The Text section has an ""N / max"" counter and no None radio {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] A cleared text and a whitespace-only text are treated as empty: not sent {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309) (KB-6123031B disputed)
+[DOM] The cart line's Components list has no row labelled with the Text section name followed by an empty value {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] The counter always equals the length of the typed text {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[API] errors[] is empty in addItem; the request has no empty text section
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",An empty or spaces-only text is sent and stored; an empty 'Name:' component row on the cart line; counter out of step with the text,Open the cart and remove the configured line created by this case; leave the cart empty,VCST-7308 · Archetype:SILENT · Technique:EG · Behavior:cat.cfg.cart-line.text-maxlength · Catches: empty text stored as a blank cart component | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-049,"Mobile: floating bar shows required options left or Ready, and Details unfolds checklist, base price, options and total",Configurable Products > PDP > Mobile,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Storefront at {{FRONT_URL}}, browser viewport 375x812 (mobile). Fixture @td(CFG_REQ_CHILD_OPT_PARENT.name).","product={{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url), base=@td(CFG_REQ_CHILD_OPT_PARENT.price)","[ACT] Resize the viewport to 375x812
+[WAIT] Page settles (UI and network idle)
+[NAV] Open {{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url)
+[WAIT] Page settles
+[ASSERT] The floating bottom bar shows status ""Ready · all required options set"", the price and an enabled ""Add to cart""; the page has no horizontal scroll
+[ACT] In 'Add Extras' choose Extra A
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The bar status reads ""1 required option left"" and its ""Add to cart"" is disabled
+[ACT] Tap ""Details""
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The bar unfolds: the checklist (completed sections marked ""(completed)"", unset required ones with ""Check it out""), Base price, Options and Total
+[ACT] Tap the ""Check it out"" link in Details
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The page scrolls to 'Extra Type'
+[ACT] Choose Standard in 'Extra Type'
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The status reads ""Ready"" and ""Add to cart"" is enabled","[DOM] The bar status follows the unset required sections: ""N required options left"" / ""Ready"" {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] The bar's ""Add to cart"" is disabled exactly while options are left {BL} BL-CAT-006
+[DOM] Details lists the 'Extra Type — required' row and the labels Base price, Options and Total {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[MATH] Base price + Options = Total in Details {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] No horizontal scroll at 375 px {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[API] errors[] is empty in every GraphQL mutation this flow issues
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Bar says Ready with a required section unset; Add to cart enabled while options are left; Details figures differ from the price block; horizontal scroll,none,VCST-7308 · Archetype:PARITY · Technique:ST · Behavior:cat.cfg.pdp · Catches: mobile bar and the desktop gate disagree | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-050,Edit mode: unsetting the parent and pressing Update cart drops the dependent section and reprices the line,Configurable Products > PDP > Edit mode,High,BL-CART-007,ECL-14.5,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Storefront at {{FRONT_URL}}. Fixture @td(CFG_REQ_CHILD_OPT_PARENT.name). Cart empty.","product={{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url), base=@td(CFG_REQ_CHILD_OPT_PARENT.price)","[NAV] Open {{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url)
+[ACT] In 'Add Extras' choose Extra A
+[WAIT] 'Extra Type' appears
+[ACT] In 'Extra Type' choose Premium
+[WAIT] Page settles (UI and network idle)
+[ACT] Click ""Add to cart""
+[WAIT] The button reads ""Update cart"" and the URL gains ?lineItemId=
+[NAV] Open the cart
+[ASSERT] Read the line price and note it
+[ACT] Open the line's configuration edit link (back to the PDP with ?lineItemId)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] No ""Before you add to cart"" list is shown before anything is cleared
+[ACT] In 'Add Extras' choose the None tile
+[WAIT] 'Extra Type' disappears
+[ACT] Click ""Update cart"" while recording the changeCartConfiguredItem request
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The request carries neither 'Add Extras' nor 'Extra Type'
+[NAV] Open the cart
+[ASSERT] The line has no components and its price equals the base price","[STATE] In edit mode the list is absent until a required value is cleared {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] The update request omits the unset parent and its hidden dependent {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[MATH] line price after update = base price {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] The cart still holds one line for the product {BL} BL-CART-007
+[MATH] line price after update = @td(CFG_REQ_CHILD_OPT_PARENT.price) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[API] changeCartConfiguredItem returns no errors[]
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",The dependent section stays in the update payload; the line keeps the old price; a second line is created instead of updating,Open the cart and remove the configured line created by this case; leave the cart empty,VCST-7308 · Archetype:LIFECYCLE · Technique:ST · Behavior:cat.cfg.cart-line.reconfigure · Catches: update keeps a hidden dependent section and stale price | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-051,"Product options are tiles: None is the last tile of an optional section, a fixed quantity reads ""· N pcs"", a zero-cost option reads Included",Configurable Products > PDP > Option tiles,Medium,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Storefront at {{FRONT_URL}}. Fixture @td(CFG_BIKE.name): optional section 'Select one' with a fixed-quantity option (Rear wheel, quantity 2).",product={{FRONT_URL}}@td(CFG_BIKE.url),"[NAV] Open {{FRONT_URL}}@td(CFG_BIKE.url)
+[WAIT] Page settles
+[ASSERT] The section's options render as tiles (radio role) each with name and ""+<price>""; the last tile is None and it is selected
+[ASSERT] The Rear wheel tile shows ""· 2 pcs""
+[ACT] Press Tab to focus the tiles
+[ACT] Press the right arrow key
+[ACT] Press Space on a tile
+[WAIT] Page settles (UI and network idle)
+[ASSERT] Exactly one tile is selected at a time and the Total follows","[DOM] Each option is a role=radio tile with its name and '+<price>'; the tile named None is the last radio of 'Select one' {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] A fixed quantity shows ""· N pcs"" next to the price {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] Exactly one tile is selected per section and the tile count is the option count plus the None tile {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[MATH] Total after = Total before + price of the selected tile - price of the previously selected tile {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[API] errors[] is empty in every GraphQL mutation this flow issues
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",None is first or missing; two tiles selected; quantity label absent for a fixed-quantity option,none,VCST-7308 · Archetype:PARITY · Technique:EP · Behavior:cat.cfg.pdp.option-qty-fixed | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-CHK-029,"[JOURNEY] Configure with a dependent required section: numbered sections, the Before you add to cart list, the price block and the cart line agree, then Update cart",Configurable Products > PDP > Required sections list,Critical,BL-CAT-006,ECL-14.5,"[PRE:SIGNIN_AS:USER_DEFAULT]
+[PRE:RESET_CART]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_REQ_CHILD_OPT_PARENT.name): base price @td(CFG_REQ_CHILD_OPT_PARENT.price); optional 'Add Extras' (Extra A, Extra B, None), required 'Extra Type' (Standard, Premium) dependent on it. Cart empty.","product={{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url), product_name=@td(CFG_REQ_CHILD_OPT_PARENT.name), base=@td(CFG_REQ_CHILD_OPT_PARENT.price)","--- SCREEN: PDP load ---
+[NAV] Open {{FRONT_URL}}@td(CFG_REQ_CHILD_OPT_PARENT.url)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] Only 'Add Extras' is shown, numbered 1, None selected; the price block reads Base price, Options (zero), Total; no list; ""Add to cart"" enabled
+--- SCREEN: PDP configure ---
+[ACT] In 'Add Extras' choose Extra A
+[WAIT] 'Extra Type' appears numbered 2, unselected
+[ASSERT] ""Before you add to cart"" shows one row ""Extra Type — required"" and ""Add to cart"" is disabled
+[ACT] Click ""Check it out""
+[WAIT] Page settles (UI and network idle)
+[ASSERT] 'Extra Type' is scrolled to, focused and highlighted
+[ACT] Choose Premium
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The list is gone; Options equals Extra A plus Premium; Base price plus Options equals Total; ""Add to cart"" enabled
+--- SCREEN: cart ---
+[ACT] Click ""Add to cart""
+[WAIT] The button reads ""Update cart""; the URL gains ?lineItemId=
+[NAV] Open the cart
+[ASSERT] One line; its configuration lists Extra A and Premium; its price equals the PDP Total
+--- SCREEN: PDP edit ---
+[ACT] Open the line's configuration edit link
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The PDP shows the saved choices and no list
+[ACT] Choose Standard in 'Extra Type'
+[WAIT] Page settles
+[ACT] Click ""Update cart""
+[WAIT] Page settles (UI and network idle)
+[NAV] Open the cart
+[ASSERT] Still one line; it lists Extra A and Standard; its price equals base plus Extra A","[DOM] 'Add Extras' header shows badge 1 and 'Extra Type' header shows badge 2 once Extra A is chosen {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] The list holds only unset required sections and gates ""Add to cart"" {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309); {BL} BL-CAT-006
+[MATH] Base price + Options = Total and the cart line price equals the PDP Total {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] Components rows read 'Add Extras: Extra A' and 'Extra Type: Premium' and there are exactly 2 rows {BL} BL-CAT-006
+[COUNT] Update cart changes the existing line instead of adding one {BL} BL-CART-007","[API] createConfiguredLineItem optionsPrice equals Options on screen; changeCartConfiguredItem returns no errors[]
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Mid-journey: the list still shows after Premium is chosen; the cart line price differs from the PDP Total; the cart line lacks Extra A or Premium; Update cart adds a second line,Open the cart and remove the configured line created by this case; leave the cart empty,"VCST-7308 · Archetype:PARITY · Technique:FLOW · Behavior:cat.cfg.pdp · Catches: price, list and cart line diverge along the redesigned configure flow | Promoted: REG-2026-12-18-1309 (2026-12-18)",Automated
+CFG-PDP-052,"A section with 10 or more options renders as a table with search, Filters and sortable headers; a 2-option section stays tiles",Configurable Products > PDP > Long option list,Critical,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.productName): required Product section @td(CFG_LONG_LIST.facts.sectionName) with @td(CFG_LONG_LIST.facts.optionCount) options (columns @td(CFG_LONG_LIST.facts.propertyNames) and Price), the option @td(CFG_LONG_LIST.facts.chosen) chosen on load, and an optional section @td(CFG_LONG_LIST.facts.tileSectionName) with @td(CFG_LONG_LIST.facts.tileSectionOptions) options. The case does not add to the cart.","product={{FRONT_URL}}@td(CFG_LONG_LIST.url), product_name=@td(CFG_LONG_LIST.productName), section=@td(CFG_LONG_LIST.facts.sectionName), chosen=@td(CFG_LONG_LIST.facts.chosen)","[NAV] Open {{FRONT_URL}}@td(CFG_LONG_LIST.url)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] Read the section @td(CFG_LONG_LIST.facts.sectionName): it is a table, not tiles
+[ASSERT] The search box has the placeholder ""Search by name, brand or size"" and a ""Filters"" button is shown
+[ASSERT] The column headers read Name, Brand, Rim, Size, Price and each is sortable (aria-sort on activation)
+[ASSERT] Count the option rows
+[ASSERT] The row of @td(CFG_LONG_LIST.facts.chosen) is selected
+[ASSERT] Read the section @td(CFG_LONG_LIST.facts.tileSectionName): its options render as tiles, with no table, search or Filters button","[COUNT] The table lists exactly @td(CFG_LONG_LIST.facts.optionCount) option rows {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] The Tyre section shows the search box with placeholder ""Search by name, brand or size"", the ""Filters"" button and the headers Name, Brand, Rim, Size, Price {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] The row whose Name cell reads @td(CFG_LONG_LIST.facts.chosen) has aria-selected=""true"" or a checked radio {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] The @td(CFG_LONG_LIST.facts.tileSectionName) section shows @td(CFG_LONG_LIST.facts.tileSectionOptions) tiles plus the None tile and no table {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[NEG] No search box and no Filters button appear in the @td(CFG_LONG_LIST.facts.tileSectionName) section {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",A 20-option section rendered as tiles; table without search or Filters; fewer or more rows than the seeded option count; the 2-option section rendered as a table,none,VCST-7308 · Archetype:PARITY · Technique:EP · Behavior:cat.cfg.pdp · Catches: the 10-option threshold renders the wrong control for a long or a short list | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-053,"Search by name, brand or size narrows the rows and the chosen row stays listed in its own position even when it does not match",Configurable Products > PDP > Long option list,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.productName): required Product section @td(CFG_LONG_LIST.facts.sectionName) with @td(CFG_LONG_LIST.facts.optionCount) options (columns @td(CFG_LONG_LIST.facts.propertyNames) and Price), the option @td(CFG_LONG_LIST.facts.chosen) chosen on load, and an optional section @td(CFG_LONG_LIST.facts.tileSectionName) with @td(CFG_LONG_LIST.facts.tileSectionOptions) options. The case does not add to the cart.","product={{FRONT_URL}}@td(CFG_LONG_LIST.url), product_name=@td(CFG_LONG_LIST.productName), section=@td(CFG_LONG_LIST.facts.sectionName), chosen=@td(CFG_LONG_LIST.facts.chosen), name_term=@td(CFG_LONG_LIST.facts.search.byName.term), brand_term=@td(CFG_LONG_LIST.facts.search.byBrand.term), size_term=@td(CFG_LONG_LIST.facts.search.bySize.term)","[NAV] Open {{FRONT_URL}}@td(CFG_LONG_LIST.url)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] Record the position of the chosen row among the rows
+[ACT] Type @td(CFG_LONG_LIST.facts.search.byName.term) in ""Search by name, brand or size""
+[WAIT] Page settles
+[ASSERT] Read the rows
+[ACT] Clear the search box
+[ACT] Type @td(CFG_LONG_LIST.facts.search.byBrand.term) in ""Search by name, brand or size""
+[WAIT] Page settles
+[ASSERT] Read the rows
+[ACT] Clear the search box
+[ACT] Type @td(CFG_LONG_LIST.facts.search.bySize.term) in ""Search by name, brand or size""
+[WAIT] Page settles
+[ASSERT] Read the rows
+[ACT] Clear the search box
+[WAIT] Page settles
+[ASSERT] Read the rows and the Total","[COUNT] Search by name matches @td(CFG_LONG_LIST.facts.search.byName.count) rows: @td(CFG_LONG_LIST.facts.search.byName.rows); @td(CFG_LONG_LIST.facts.search.byName.visibleRows) rows are shown in total: the chosen row is added when it does not match (chosenMatches @td(CFG_LONG_LIST.facts.search.byName.chosenMatches)) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] Search by brand matches @td(CFG_LONG_LIST.facts.search.byBrand.count) rows: @td(CFG_LONG_LIST.facts.search.byBrand.rows); @td(CFG_LONG_LIST.facts.search.byBrand.visibleRows) rows are shown in total: the chosen row is added only when it does not match (chosenMatches @td(CFG_LONG_LIST.facts.search.byBrand.chosenMatches)) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] Search by size matches @td(CFG_LONG_LIST.facts.search.bySize.count) rows: @td(CFG_LONG_LIST.facts.search.bySize.rows); @td(CFG_LONG_LIST.facts.search.bySize.visibleRows) rows are shown in total: the chosen row is added when it does not match (chosenMatches @td(CFG_LONG_LIST.facts.search.bySize.chosenMatches)) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] The chosen row keeps the selected state and the Total never changes while searching {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] Clearing the search lists all @td(CFG_LONG_LIST.facts.optionCount) rows again with the chosen row selected {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",A matching row missing; a non-matching row other than the chosen one listed; the chosen row dropped by a search that excludes it; selection or Total lost after clearing the search,none,VCST-7308 · Archetype:BOUNDARY · Technique:EP · Behavior:cat.cfg.pdp · Catches: search drops the chosen option so the buyer cannot see what is selected | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-054,"Filters dialog: value counts equal the seeded facts, and filtering with the narrowing or the zero combination shows the matching rows plus only the pinned chosen row",Configurable Products > PDP > Long option list,High,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.productName): required Product section @td(CFG_LONG_LIST.facts.sectionName) with @td(CFG_LONG_LIST.facts.optionCount) options (columns @td(CFG_LONG_LIST.facts.propertyNames) and Price), the option @td(CFG_LONG_LIST.facts.chosen) chosen on load, and an optional section @td(CFG_LONG_LIST.facts.tileSectionName) with @td(CFG_LONG_LIST.facts.tileSectionOptions) options. The case does not add to the cart.","product={{FRONT_URL}}@td(CFG_LONG_LIST.url), product_name=@td(CFG_LONG_LIST.productName), section=@td(CFG_LONG_LIST.facts.sectionName), chosen=@td(CFG_LONG_LIST.facts.chosen), narrow=@td(CFG_LONG_LIST.facts.narrowCombo.filters), zero=@td(CFG_LONG_LIST.facts.zeroCombo.filters)","[NAV] Open {{FRONT_URL}}@td(CFG_LONG_LIST.url)
+[WAIT] Page settles (UI and network idle)
+[ACT] Click ""Filters""
+[WAIT] The Filters dialog opens
+[ASSERT] Read the groups, their values and the count next to each value
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.narrowCombo.filters) in its group (Group=Value pairs joined by +)
+[ACT] Click ""Apply""
+[WAIT] Page settles
+[ASSERT] Read the chips, the ""Reset filters"" chip, the count on the ""Filters"" button and the rows
+[ACT] Click ""Reset filters""
+[WAIT] Page settles
+[ACT] Click ""Filters""
+[WAIT] The Filters dialog opens
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.zeroCombo.filters) in its group (Group=Value pairs joined by +)
+[ACT] Click ""Apply""
+[WAIT] Page settles
+[ASSERT] Read the rows and the empty-state message
+[ACT] Click ""Reset filters""
+[WAIT] Page settles","[SHAPE] Brand values with counts read: @td(CFG_LONG_LIST.facts.filterDialog.Brand) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[SHAPE] Rim values with counts read: @td(CFG_LONG_LIST.facts.filterDialog.Rim) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[SHAPE] Size values with counts read: @td(CFG_LONG_LIST.facts.filterDialog.Size) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] The Price group lists Included and Extra cost with the counts @td(CFG_LONG_LIST.facts.filterDialog.Price) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] @td(CFG_LONG_LIST.facts.narrowCombo.filters) shows @td(CFG_LONG_LIST.facts.narrowCombo.count) matching rows (@td(CFG_LONG_LIST.facts.narrowCombo.rows)) and @td(CFG_LONG_LIST.facts.narrowCombo.visibleRows) rows in total, the chosen row being pinned {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] One chip per applied value labelled with a ""Remove filter: <value>"" action, plus a ""Reset filters"" chip, and the Filters button shows the count of applied values {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] @td(CFG_LONG_LIST.facts.zeroCombo.filters) matches @td(CFG_LONG_LIST.facts.zeroCombo.count) options and shows @td(CFG_LONG_LIST.facts.zeroCombo.visibleRows) row: only the chosen row {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] The zero combination also shows the message ""No options match your search or filters."" with a ""Reset filters"" button {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[NEG] No unfiltered row other than the chosen one remains in the zero combination {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",A dialog count differs from the rows the value yields; the narrowing combination shows another row count; the zero combination lists rows other than the chosen one; no chip for an applied value; Filters button without a count,none,VCST-7308 · Archetype:BOUNDARY · Technique:DT · Behavior:cat.cfg.pdp · Catches: facet count and row count disagree; a filter that excludes the chosen option hides it | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-055,Filters dialog counts follow the current search,Configurable Products > PDP > Long option list,Medium,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.productName): required Product section @td(CFG_LONG_LIST.facts.sectionName) with @td(CFG_LONG_LIST.facts.optionCount) options (columns @td(CFG_LONG_LIST.facts.propertyNames) and Price), the option @td(CFG_LONG_LIST.facts.chosen) chosen on load, and an optional section @td(CFG_LONG_LIST.facts.tileSectionName) with @td(CFG_LONG_LIST.facts.tileSectionOptions) options. The case does not add to the cart.","product={{FRONT_URL}}@td(CFG_LONG_LIST.url), product_name=@td(CFG_LONG_LIST.productName), section=@td(CFG_LONG_LIST.facts.sectionName), chosen=@td(CFG_LONG_LIST.facts.chosen), term=@td(CFG_LONG_LIST.facts.search.byBrand.term)","[NAV] Open {{FRONT_URL}}@td(CFG_LONG_LIST.url)
+[WAIT] Page settles (UI and network idle)
+[ACT] Type @td(CFG_LONG_LIST.facts.search.byBrand.term) in ""Search by name, brand or size""
+[WAIT] Page settles
+[ACT] Click ""Filters""
+[WAIT] The Filters dialog opens
+[ASSERT] Read the Brand values with counts
+[ASSERT] Read the Rim values with counts
+[ACT] Close the dialog
+[WAIT] Page settles","[SHAPE] With the search active, the Brand group shows @td(CFG_LONG_LIST.facts.search.byBrand.term) with a count equal to @td(CFG_LONG_LIST.facts.search.byBrand.count) and every other brand with the count 0 {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309) (counts follow the current search)
+[COUNT] The sum of the counts of the Rim values equals @td(CFG_LONG_LIST.facts.search.byBrand.count) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[NEG] No brand other than @td(CFG_LONG_LIST.facts.search.byBrand.term) has a count above 0 while the search is active {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Counts in the dialog ignore the search; a brand with zero matches still shown with its full count,none,VCST-7308 · Archetype:STALE · Technique:EP · Behavior:cat.cfg.pdp · Catches: facet counts computed over the full list instead of the searched one | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-056,"Reset filters clears the filters and chips but keeps the search text (current behaviour, product-owner question open)",Configurable Products > PDP > Long option list,Medium,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.productName): required Product section @td(CFG_LONG_LIST.facts.sectionName) with @td(CFG_LONG_LIST.facts.optionCount) options (columns @td(CFG_LONG_LIST.facts.propertyNames) and Price), the option @td(CFG_LONG_LIST.facts.chosen) chosen on load, and an optional section @td(CFG_LONG_LIST.facts.tileSectionName) with @td(CFG_LONG_LIST.facts.tileSectionOptions) options. The case does not add to the cart.","product={{FRONT_URL}}@td(CFG_LONG_LIST.url), product_name=@td(CFG_LONG_LIST.productName), section=@td(CFG_LONG_LIST.facts.sectionName), chosen=@td(CFG_LONG_LIST.facts.chosen), term=@td(CFG_LONG_LIST.facts.search.byBrand.term)","[NAV] Open {{FRONT_URL}}@td(CFG_LONG_LIST.url)
+[WAIT] Page settles (UI and network idle)
+[ACT] Type @td(CFG_LONG_LIST.facts.search.byBrand.term) in ""Search by name, brand or size""
+[WAIT] Page settles
+[ACT] Click ""Filters""
+[WAIT] The Filters dialog opens
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.searchThenFilter.filters) in its group
+[ACT] Click ""Apply""
+[WAIT] Page settles
+[ASSERT] A chip and the ""Reset filters"" chip are shown
+[ACT] Click ""Reset filters""
+[WAIT] Page settles
+[ASSERT] Read the chips, the search box value and the rows","[NEG] After ""Reset filters"" no filter chip and no ""Reset filters"" chip remain {OBSERVED} VCST-7308 run, KB-665AEFB6
+[STATE] The search box still holds @td(CFG_LONG_LIST.facts.search.byBrand.term) and the rows are still narrowed by it {OBSERVED} VCST-7308 run, KB-665AEFB6 (current behaviour; the empty-state Reset clears the search, so the intent is an open product-owner question, not a requirement)
+[COUNT] The rows after the reset equal @td(CFG_LONG_LIST.facts.search.byBrand.count) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql","A chip remains after Reset filters; the filters stay applied; this case documents current behaviour, so a change of the search text is a product decision to confirm, not a defect by itself",none,"VCST-7308 · Archetype:PARITY · Technique:ST · Behavior:cat.cfg.pdp · Open product-owner question: should Reset filters also clear the search (exploratory A5, KB-665AEFB6) | Promoted: REG-2026-12-18-1309 (2026-12-18)",Automated
+CFG-PDP-057,"Sorting by Price and by Name: ascending and descending order of the assertable rows, and sorting keeps the active filter",Configurable Products > PDP > Long option list,High,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.productName): required Product section @td(CFG_LONG_LIST.facts.sectionName) with @td(CFG_LONG_LIST.facts.optionCount) options (columns @td(CFG_LONG_LIST.facts.propertyNames) and Price), the option @td(CFG_LONG_LIST.facts.chosen) chosen on load, and an optional section @td(CFG_LONG_LIST.facts.tileSectionName) with @td(CFG_LONG_LIST.facts.tileSectionOptions) options. The case does not add to the cart.","product={{FRONT_URL}}@td(CFG_LONG_LIST.url), product_name=@td(CFG_LONG_LIST.productName), section=@td(CFG_LONG_LIST.facts.sectionName), chosen=@td(CFG_LONG_LIST.facts.chosen)","[NAV] Open {{FRONT_URL}}@td(CFG_LONG_LIST.url)
+[WAIT] Page settles (UI and network idle)
+[ACT] Click the ""Price"" header once
+[WAIT] Page settles
+[ASSERT] Read the first priced row and the last row
+[ACT] Click the ""Price"" header again
+[WAIT] Page settles
+[ASSERT] Read the first row
+[ACT] Click the ""Name"" header once
+[WAIT] Page settles
+[ASSERT] Read the first row
+[ACT] Click the ""Name"" header again
+[WAIT] Page settles
+[ASSERT] Read the first two rows
+[ACT] Click ""Filters""
+[WAIT] The Filters dialog opens
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.narrowCombo.filters) in its group (Group=Value pairs joined by +)
+[ACT] Click ""Apply""
+[WAIT] Page settles
+[ASSERT] Read the rows with the Name sort still descending","[SHAPE] Price ascending: the first row with a price above $0 is @td(CFG_LONG_LIST.facts.priceSort.ascFirstPriced) at @td(CFG_LONG_LIST.facts.priceSort.ascFirstPricedPrice), and the last row is @td(CFG_LONG_LIST.facts.priceSort.ascLast); the @td(CFG_LONG_LIST.facts.priceSort.includedCount) Included rows come first in no asserted order {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309) (KB-A1498A0F: option order inside a tie is not controllable)
+[SHAPE] Price descending: the first row is @td(CFG_LONG_LIST.facts.priceSort.descFirst) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[SHAPE] Name ascending: the first row is @td(CFG_LONG_LIST.facts.nameSort.ascFirst) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[SHAPE] Name descending: the first two rows are @td(CFG_LONG_LIST.facts.nameSort.descFirst) then @td(CFG_LONG_LIST.facts.nameSort.descSecond) (natural order: 10 before 9) {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] With @td(CFG_LONG_LIST.facts.narrowCombo.filters) applied and Name descending the rows are the @td(CFG_LONG_LIST.facts.narrowCombo.count) matches plus the pinned chosen row, in descending name order {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] The sort direction is exposed as aria-sort on the active header {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Price sorted as text; names 10 and 9 in text order; the filter dropped when the sort changes; aria-sort not following the active header,none,VCST-7308 · Archetype:BOUNDARY · Technique:EP · Behavior:cat.cfg.pdp · Catches: numeric and natural sort implemented as text sort; sort resets the filter | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-058,"Mobile 375 px: Filters opens as a panel covering the viewport with the same counts, the page behind does not scroll and an applied filter persists",Configurable Products > PDP > Long option list,High,,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.productName): required Product section @td(CFG_LONG_LIST.facts.sectionName) with @td(CFG_LONG_LIST.facts.optionCount) options (columns @td(CFG_LONG_LIST.facts.propertyNames) and Price), the option @td(CFG_LONG_LIST.facts.chosen) chosen on load, and an optional section @td(CFG_LONG_LIST.facts.tileSectionName) with @td(CFG_LONG_LIST.facts.tileSectionOptions) options. Browser viewport 375x812 (mobile). The case does not add to the cart.","product={{FRONT_URL}}@td(CFG_LONG_LIST.url), product_name=@td(CFG_LONG_LIST.productName), section=@td(CFG_LONG_LIST.facts.sectionName), chosen=@td(CFG_LONG_LIST.facts.chosen)","[ACT] Resize the viewport to 375x812
+[NAV] Open {{FRONT_URL}}@td(CFG_LONG_LIST.url)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The page has no horizontal scroll
+[ACT] Tap ""Filters""
+[WAIT] The panel opens
+[ASSERT] The panel covers the viewport (close icon, Reset and Apply buttons) and the groups and counts are read
+[ASSERT] Try to scroll the page behind the panel
+[ACT] Tick every value of @td(CFG_LONG_LIST.facts.narrowCombo.filters) in its group (Group=Value pairs joined by +)
+[ACT] Tap ""Apply""
+[WAIT] Page settles
+[ASSERT] Read the chips, the count on the ""Filters"" button and the rows
+[ACT] Press Escape after reopening ""Filters""
+[WAIT] Page settles
+[ASSERT] The panel is closed and the applied filters persist","[SHAPE] Brand counts read @td(CFG_LONG_LIST.facts.filterDialog.Brand) in the mobile panel as on desktop {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] The page behind the panel does not scroll while it is open {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[COUNT] @td(CFG_LONG_LIST.facts.narrowCombo.filters) shows @td(CFG_LONG_LIST.facts.narrowCombo.visibleRows) rows including the pinned chosen row {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] Escape closes the panel, focus returns to the ""Filters"" button and the applied filters persist {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] scrollWidth <= clientWidth at 375 px {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Counts differ from desktop; the page scrolls behind the panel; filters lost on close; horizontal scroll at 375 px,none,VCST-7308 · Archetype:RENDER · Technique:EP · Behavior:cat.cfg.pdp · Catches: mobile filter panel diverges from the desktop dialog | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-PDP-059,"A sale option tile shows the struck list price and a discount badge, and the Total uses the sale price",Configurable Products > PDP > Long option list,High,BL-PRICE-001,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_SALE_OPTIONS.name): optional Product section Handlebars with options Standard (list 50, sale 40) and Drop Bar (list 100, sale 80). The case does not add to the cart.","product={{FRONT_URL}}@td(CFG_SALE_OPTIONS.url), base=@td(CFG_SALE_OPTIONS.salePrice)","[NAV] Open {{FRONT_URL}}@td(CFG_SALE_OPTIONS.url)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] Read the Standard and the Drop Bar tiles: the price shown, the struck price and the discount badge
+[ACT] Choose the Drop Bar tile
+[WAIT] Page settles
+[ASSERT] Read the Base price, Options and Total rows","[DOM] Each tile [data-test-id=""product-option""][role=""radio""] has text reading ""<option name> + $<sale price> $<list price> -<n>%"", where the $<list price> element has computed text-decoration-line line-through, $<sale price> is lower than $<list price> and the badge text ends with % {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[MATH] The badge on each tile = round((list price - sale price) / list price x 100) percent, read from the tile's own two amounts {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[MATH] Options row = the sale price shown on the chosen Drop Bar tile, not its struck list price {BL} BL-PRICE-001
+[MATH] Total actual price = Base price + Options with Base price = @td(CFG_SALE_OPTIONS.salePrice); the struck list total beside it = @td(CFG_SALE_OPTIONS.price) + the option list price {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[NEG] The list price of the option is not used in the Total {BL} BL-PRICE-001","[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Options built from the list price; no struck price or badge on a discounted tile; Total differs from Base + Options,none,VCST-7308 · Archetype:MONEY · Technique:EP · Behavior:cat.cfg.price.discount-basis · Catches: sale option priced at list price or shown without its discount | Promoted: REG-2026-12-18-1309 (2026-12-18),Automated
+CFG-CHK-030,"[JOURNEY] Pick a tyre from the long list by search and filter: the Options row, the Total and the cart line agree",Configurable Products > PDP > Long option list,Critical,BL-CAT-006,,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Storefront at {{FRONT_URL}}, B2B store, signed in. Fixture @td(CFG_LONG_LIST.productName): required Product section @td(CFG_LONG_LIST.facts.sectionName) with @td(CFG_LONG_LIST.facts.optionCount) options (columns @td(CFG_LONG_LIST.facts.propertyNames) and Price), the option @td(CFG_LONG_LIST.facts.chosen) chosen on load, and an optional section @td(CFG_LONG_LIST.facts.tileSectionName) with @td(CFG_LONG_LIST.facts.tileSectionOptions) options. Cart empty.","product={{FRONT_URL}}@td(CFG_LONG_LIST.url), product_name=@td(CFG_LONG_LIST.productName), section=@td(CFG_LONG_LIST.facts.sectionName), chosen=@td(CFG_LONG_LIST.facts.chosen), base=@td(CFG_LONG_LIST.basePrice), tyre=@td(CFG_LONG_LIST.facts.priceSort.ascFirstPriced), tyre_price=@td(CFG_LONG_LIST.facts.priceSort.ascFirstPricedPrice)","--- SCREEN: PDP load ---
+[NAV] Open {{FRONT_URL}}@td(CFG_LONG_LIST.url)
+[WAIT] Page settles (UI and network idle)
+[ASSERT] The Tyre section is a table; @td(CFG_LONG_LIST.facts.chosen) is selected; the price block reads Base price, Options, Total with Base price = @td(CFG_LONG_LIST.basePrice)
+--- SCREEN: PDP pick through search and filter ---
+[ACT] Click the ""Price"" header once
+[WAIT] Page settles
+[ACT] Click the first row with a price above $0
+[WAIT] Page settles
+[ASSERT] That row is @td(CFG_LONG_LIST.facts.priceSort.ascFirstPriced); it is selected and the Options row reads its price
+[ACT] Type @td(CFG_LONG_LIST.facts.search.byName.term) in ""Search by name, brand or size""
+[WAIT] Page settles
+[ASSERT] The chosen tyre stays listed although it does not match the search
+--- SCREEN: cart ---
+[ACT] Click ""Add to cart""
+[WAIT] Page settles (UI and network idle)
+[NAV] Open the cart
+[ASSERT] One line for @td(CFG_LONG_LIST.productName) whose configuration lists the section @td(CFG_LONG_LIST.facts.sectionName) with the chosen tyre and whose price equals the PDP Total","[MATH] Options = @td(CFG_LONG_LIST.facts.priceSort.ascFirstPricedPrice) and Total = @td(CFG_LONG_LIST.basePrice) + Options {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[STATE] The chosen tyre stays listed and selected under a search that excludes it {OBSERVED} (vcst_aifactoryilya 2026-12-18, REG-2026-12-18-1309)
+[DOM] The cart line's component list contains a row labelled Tyre whose text equals the chosen tyre name {BL} BL-CAT-006
+[MATH] Cart line price = PDP Total read before the click {BL} BL-CAT-006
+[COUNT] Exactly one cart line is created {BL} BL-CART-007","[API] errors[] is empty in every GraphQL mutation this flow issues
+[CONSOLE] no TypeError or JS error on the page under test
+[NETWORK] no 4xx/5xx on /graphql",Mid-journey: the Options row differs from the picked row price; the chosen tyre disappears under the search; the cart line holds another tyre or a price that differs from the PDP Total,Open the cart and remove the configured line created by this case; leave the cart empty,"VCST-7308 · Archetype:PARITY · Technique:FLOW · Behavior:cat.cfg.pdp · Catches: the long-list pick, the price block and the cart line diverge | Promoted: REG-2026-12-18-1309 (2026-12-18)",Automated

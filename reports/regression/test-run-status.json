@@ -1,23 +1,19 @@
 {
-  "runId": "REG-2026-12-23-1939-W0",
+  "runId": "REG-2026-12-24-1433",
   "status": "completed",
   "env": "vcst",
-  "release": "sprint-26-25",
-  "wave": "W0",
-  "selection": "042 (Sprint 26-25 W0, persona set S1, Platform 3.1120.0 / theme alpha.2764)",
-  "startedAt": "2026-12-23T19:41:03.000Z",
+  "ticket": "VCST-7308",
+  "selection": "072f --ids (6 cases, PR #816 review fixes)",
+  "startedAt": "2026-12-24T11:34:01.319Z",
   "suites": {
-    "042": {
+    "072f": {
       "status": "done",
       "lane": "browser",
-      "cases": 34,
       "browser": "playwright-chrome",
-      "dispatchedAt": "2026-12-23T19:41:03.000Z",
-      "pass": 0,
+      "pass": 6,
       "fail": 0,
-      "blocked": 0,
-      "finishedAt": "2026-12-23T20:59:31.230Z"
+      "blocked": 0
     }
   },
-  "finishedAt": "2026-12-23T20:59:37.227Z"
+  "finishedAt": "2026-12-24T11:51:16.345Z"
 }
