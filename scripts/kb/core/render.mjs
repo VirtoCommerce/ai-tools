@@ -290,11 +290,6 @@ function invalidCaptureLines(r, { prefix, card }) {
   return lines;
 }
 
-/** Where a queued write goes from here: the next push, or the operator (core/hold.mjs). */
-const shipsLine = (r) => (r.logWrite?.held
-  ? `  ⚠ HELD — ${r.logWrite.held}`
-  : '  nothing has been sent; it ships with the next push.');
-
 function captureBody(r, { prefix = 'kb capture', card = false } = {}) {
   if (r.state === 'invalid') return invalidCaptureLines(r, { prefix, card });
   if (r.state === 'refused') {
@@ -331,7 +326,7 @@ function captureBody(r, { prefix = 'kb capture', card = false } = {}) {
     ...droppedLines(r.dropped),
     ...suggestedLines(r.suggested),
     `  ${r.queuedTo}`,
-    shipsLine(r),
+    '  nothing has been sent; it ships with the next push.',
     ...readLines(r.read),
     ...neighbourLines(r.alsoHere),
     ...relatedLines(r.related),
@@ -414,7 +409,7 @@ function evidenceBody(verb, r) {
     ...(r.item?.defect === 'none' ? ['  defect marker: withdrawn -- the claim is unchanged; readers no longer see a defect marker'] : []),
     ...((r.item?.defect && r.item.defect !== 'none') || r.item?.fixedIn ? [`  defect marker: ${r.item.defect ?? 'unchanged'}${r.item.fixedIn ? `, fixed in ${r.item.fixedIn}` : ''} -- the claim is unchanged; readers see the marker beside the trust label`] : []),
     `  ${r.queuedTo}`,
-    shipsLine(r),
+    '  nothing has been sent; it ships with the next push.',
   ];
 }
 
