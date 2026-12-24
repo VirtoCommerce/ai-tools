@@ -690,7 +690,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 25,
+      "testCount": 31,
       "estimatedMinutes": 18,
       "agent": "qa-backend-expert",
       "tags": [
