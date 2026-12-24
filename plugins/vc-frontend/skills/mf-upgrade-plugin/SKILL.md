@@ -73,7 +73,8 @@ Then collect, without changing anything:
 5. **Shared libraries on a new major** (Vue, Apollo, vue-router, vue-i18n…): compare the plugin's
    `devDependencies` with `$FRONTEND/package.json`.
 6. **The plugin's MSBuild file:** compare `StorefrontApp/storefront-plugin.targets` with what the checkout
-   generates: `node --input-type=module -e 'import("<FRONTEND>/client-app/core-api/plugin-module.mjs").then(m => process.stdout.write(m.STOREFRONT_PLUGIN_TARGETS))'`.
+   generates: `node --input-type=module -e 'import("node:url").then(u => import(u.pathToFileURL("<FRONTEND>/client-app/core-api/plugin-module.mjs").href)).then(m => process.stdout.write(m.STOREFRONT_PLUGIN_TARGETS))'`
+   (a file URL, since an absolute `C:/…` path is not an import specifier on Windows).
    No command upgrades it. A module whose `.csproj` builds the plugin with inline targets has no such file (the
    check warns about it): list what the inline targets lack compared with the generated file, and report it as a
    separate change. Replacing them edits the `.csproj`, which is `mf-new-plugin`'s step 3, not this skill's.

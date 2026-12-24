@@ -26,8 +26,8 @@ node "<skill dir>/plan.mjs" --frontend "$FRONTEND" --discover [--repo <owner/nam
   which modules they expect, and add the missing ones with `--repo`.
 - Exit 2: show its message and stop.
 
-Show the table verbatim. `⬆` behind, `✓` current, `⚠` ahead (a newer facade or bundler than the target: the
-upgrade would lower it), `✗` unreadable (with the reason). Only `⬆` rows are offered. A `(breaking)` facade step means the module and the storefront must
+Show the table verbatim. `⬆` behind, `✓` current, `⚠` ahead (a facade newer than the target, which the
+upgrade would lower; or, with nothing else to move, a bundler newer than the storefront's, which stays), `✗` unreadable (with the reason). Only `⬆` rows are offered. A `(breaking)` facade step means the module and the storefront must
 reach an environment together.
 
 **`--outdated`:** stop here. The table is the whole answer; nothing is cloned or asked.

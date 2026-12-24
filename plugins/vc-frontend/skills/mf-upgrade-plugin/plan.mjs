@@ -185,14 +185,16 @@ function describe(source, pkgText, viteText, targets) {
 
   let status = "current";
   if (reason) status = "unreadable";
-  // Never offered: the upgrade would lower a version (the pin past the newest stable facade, or a newer bundler).
-  else if (facadeStep < 0 || compare(facade, targets.latestFacade) > 0) {
+  // Never offered: the upgrade would lower the facade (past the asked version, or by default past the newest stable).
+  else if (facadeStep < 0 || (!targets.facade && compare(facade, targets.latestFacade) > 0)) {
     status = "ahead";
     reason = `pins facade ${facade}, newer than the target`;
-  } else if (compare(bundler, hostBundler) > 0) {
+  } else if (facadeStep > 0 || bundlerStep > 0) status = "behind";
+  // A newer bundler is never lowered (bundlerTarget keeps it), so it blocks nothing; it only marks a row with no move.
+  else if (compare(bundler, hostBundler) > 0) {
     status = "ahead";
     reason = `bundler ${bundler} is newer than the storefront's`;
-  } else if (facadeStep > 0 || bundlerStep > 0) status = "behind";
+  }
   const breaking = facadeStep > 0 && lineOf(facade) !== lineOf(facadeTo);
   return {
     ...source,
