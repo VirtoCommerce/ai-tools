@@ -8388,5 +8388,21 @@
     "pass_rate": 100,
     "duration_minutes": 34.57,
     "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-24-1239",
+    "date": "2026-12-24",
+    "suiteId": "045",
+    "suiteName": "Accessibility Tests (A11Y-CC-005..007 only)",
+    "environment": "vcst",
+    "browser": "playwright-edge",
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "pass_rate": 100,
+    "duration_minutes": 3,
+    "mode": "interactive"
   }
 ]
