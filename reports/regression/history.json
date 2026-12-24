@@ -8403,5 +8403,63 @@
     "pass_rate": 100,
     "duration_minutes": 0.15,
     "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-24-1546",
+    "date": "2026-12-24",
+    "suiteId": "027b",
+    "suiteName": "Customer Org-Scoped Roles (whitelists, org-level inheritance, enforcement)",
+    "environment": "vcptcore",
+    "total": 12,
+    "passed": 9,
+    "failed": 3,
+    "blocked": 0,
+    "skipped": 0,
+    "pass_rate": 75,
+    "duration_minutes": 36.31,
+    "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-24-1546",
+    "date": "2026-12-24",
+    "suiteId": "049",
+    "suiteName": "Platform API",
+    "environment": "vcptcore",
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "pass_rate": 100,
+    "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-24-1546",
+    "date": "2026-12-24",
+    "suiteId": "050d",
+    "suiteName": "GraphQL xProfile",
+    "environment": "vcptcore",
+    "total": 2,
+    "passed": 2,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "pass_rate": 100,
+    "duration_minutes": 0.37,
+    "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-24-1546",
+    "date": "2026-12-24",
+    "suiteId": "058",
+    "suiteName": "Notifications Triggers",
+    "environment": "vcptcore",
+    "total": 1,
+    "passed": 0,
+    "failed": 0,
+    "blocked": 1,
+    "skipped": 0,
+    "pass_rate": 0,
+    "mode": "interactive"
   }
 ]

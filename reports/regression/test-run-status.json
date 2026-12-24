@@ -1,17 +1,42 @@
 {
-  "runId": "REG-2026-12-22-2007",
+  "runId": "REG-2026-12-24-1546",
   "status": "completed",
-  "env": "vcptcore",
-  "selection": "050d --ids PRF-GQL-116",
-  "startedAt": "2026-12-22T17:09:55.000Z",
+  "startedAt": "2026-12-24T12:47:19.363Z",
+  "selection": "027b,050d,058,049 --ids (PR #805)",
   "suites": {
+    "027b": {
+      "status": "done",
+      "lane": "browser",
+      "browser": "playwright-edge",
+      "pass": 9,
+      "fail": 3,
+      "blocked": 0
+    },
     "050d": {
       "status": "done",
       "lane": "fastpath",
+      "pass": 2,
+      "fail": 0,
+      "blocked": 0
+    },
+    "058": {
+      "status": "done",
+      "lane": "browser",
+      "browser": "playwright-edge",
+      "pass": 0,
+      "fail": 0,
+      "blocked": 1
+    },
+    "049": {
+      "status": "done",
+      "lane": "browser",
+      "browser": "playwright-edge",
       "pass": 1,
       "fail": 0,
       "blocked": 0
     }
   },
-  "finishedAt": "2026-12-22T17:10:07.157Z"
+  "env": "vcptcore",
+  "ticket": "VCST-7307",
+  "finishedAt": "2026-12-24T13:28:29.775Z"
 }
