@@ -249,7 +249,9 @@ function tokenCounts(text, re, code) {
 const grown = (before, after, re, code) => { const b = tokenCounts(before, re, code); return [...tokenCounts(after, re, code)].filter(([k, n]) => n > (b.get(k) || 0)).map(([k]) => k); };
 const URL_HOST = /\b(?:https?|wss?):\/\/([A-Za-z0-9.-]+)/gi;
 
-/** An address on another host than the storefront's, gained by any file of the branch (counted per host). */
+/** An address on another host than the storefront's, gained by any file of the branch (counted per host). A hint, not
+ * a wall: an address built from parts ('https:/' + '/host') is not seen; what stops a send is that only the core sends
+ * (knowledge/harness-rules.md §No way out for a secret). */
 export function secretRefusals(path, before, after, storefrontHost) {
   const own = String(storefrontHost || "").toLowerCase();
   return grown(before, after, URL_HOST, isCode(path))
@@ -513,9 +515,12 @@ export function classifyBranchDiff(baseFiles = {}, branchFiles = {}, { sprint = 
       try {
         const before = versionsOf(m.base);
         const after = versionsOf(m.branch);
-        result.versions = { before, after, newHistoryLine: before.modelVersion !== after.modelVersion };
+        // D-088: a new history line is a change of the load (loadVersion) or of a profile — not of steps or requests.
+        const profileMoved = Object.keys(after.profiles || {}).some((p) => before.profiles?.[p] !== after.profiles[p]);
+        result.versions = { before, after, newHistoryLine: (before.loadVersion ?? before.modelVersion) !== (after.loadVersion ?? after.modelVersion) || profileMoved };
         for (const p of Object.keys(after.profiles || {})) if (before.profiles?.[p] !== after.profiles[p]) changes.unshift({ zone: "model", path: `model.json#profileVersion.${p}`, kind: "changed", class: "critical", critical: "comparability", detail: `profileVersion ${p} ${before.profiles?.[p]} → ${after.profiles[p]}` });
-        if (before.modelVersion !== after.modelVersion) changes.unshift({ zone: "model", path: "model.json#modelVersion", kind: "changed", class: "critical", critical: "comparability", detail: `modelVersion ${before.modelVersion} → ${after.modelVersion}: new history line` });
+        if (before.loadVersion !== undefined && before.loadVersion !== after.loadVersion) changes.unshift({ zone: "model", path: "model.json#loadVersion", kind: "changed", class: "critical", critical: "comparability", detail: `loadVersion ${before.loadVersion} → ${after.loadVersion}: the load itself changed — new history line` });
+        if (before.modelVersion !== after.modelVersion) changes.unshift({ zone: "model", path: "model.json#modelVersion", kind: "changed", class: "critical", critical: "comparability", detail: `modelVersion ${before.modelVersion} → ${after.modelVersion}${before.loadVersion !== undefined && before.loadVersion === after.loadVersion ? ": steps or requests changed — the history line continues (D-088)" : ": new history line"}` });
       } catch (e) {
         refusals.push(`model.json: its versions could not be computed with the harness's lib/model.js (${e.message})`);
       }
@@ -590,7 +595,16 @@ export function checkOracle(baseSources, headSources, { replaced = [] } = {}) {
   const replacedOps = new Set(Array.isArray(replaced) ? replaced : []);
   const used = new Set();
   const lost = [];
-  for (const b of all(baseSources)) {
+  const base = all(baseSources);
+  // Exact matches (same class AND same operation) first: a greedy class-or-operation match could take the entry another
+  // base entry needs exactly, and refuse a branch that removed nothing.
+  const exact = new Set();
+  base.forEach((b, j) => {
+    const k = head.findIndex((h, i) => !used.has(i) && h.entry === b.entry && h.className === b.className && h.operation === b.operation);
+    if (k !== -1) { used.add(k); exact.add(j); }
+  });
+  for (const [j, b] of base.entries()) {
+    if (exact.has(j)) continue;
     const moved = (h) => replacedOps.has(b.operation) && !headOps.has(b.operation) && !headClasses.has(b.className) && b.sub && h.sub && h.opName === b.opName && !baseNames.has(h.className) && !baseOps.has(h.operation);
     const k = head.findIndex((h, i) => !used.has(i) && h.entry === b.entry && (h.className === b.className || (b.operation && h.operation === b.operation)));
     if (k !== -1) { used.add(k); continue; }

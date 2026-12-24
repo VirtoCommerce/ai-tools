@@ -29,11 +29,11 @@
 // so the reference cases run with fakes.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { checkOracle, classifyBranchDiff, MAIN_TS, MODEL_JSON, notV2Reason, OPERATION_BASE, OPERATIONS_DIR, oracleSources, reportsPrefix, returnedObject, sprintBranch, SPRINT_RE, topLevelParts, tsClasses, methodOf, zonePaths } from "../lib/branch-rules.mjs";
 import { baseBranch, harness, harnessVersions, outputRoot, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
-import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
-import { readForms } from "./forms.mjs";
+import { readDecisions, sprintDir, writeDecisions } from "../lib/decisions.mjs";
+import { readForms, readOperationClasses } from "./forms.mjs";
 import { baseOperation, operationClass } from "./script-files.mjs";
 
 export const branchFor = sprintBranch;
@@ -140,15 +140,19 @@ export function renameInModel(text, from, to) {
   // (knowledge/harness-rules.md): `_base` and `_headroom` keep the old name — _carriedOver says where it went.
   const profiles = Object.entries(model.thresholds || {}).filter(([k, v]) => !k.startsWith("_") && v && v.operations && from in v.operations).map(([k]) => k);
   const esc = from.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  let out = text
-    .replace(new RegExp(`([\\[,]\\s*)"${esc}"(?=\\s*[,\\]])`, "g"), `$1${q(to)}`) // an item of a step-map list
-    .replace(new RegExp(`"${esc}"(\\s*:\\s*\\{)`, "g"), `${q(to)}$1`); // a key whose value is an object (thresholds.*.operations)
-  if (out === text) return null;
+  let out = text.replace(new RegExp(`([\\[,]\\s*)"${esc}"(?=\\s*[,\\]])`, "g"), `$1${q(to)}`); // an item of a step-map list
   const th = out.indexOf('"thresholds"');
   for (const p of profiles) {
     const at = out.indexOf(`${q(p)}: {`, th);
     if (at === -1) return null;
     const open = out.indexOf("{", at);
+    // The key in thresholds.<profile>.operations, whatever its value (an object, a number or null).
+    const ops = out.indexOf('"operations"', open);
+    const oOpen = ops === -1 ? -1 : out.indexOf("{", ops);
+    const oClose = oOpen === -1 ? -1 : jsonClose(out, oOpen);
+    if (oClose === -1 || oClose > jsonClose(out, open)) return null;
+    const renamed = out.slice(oOpen, oClose).replace(new RegExp(`"${esc}"(\\s*:)`), `${q(to)}$1`);
+    out = `${out.slice(0, oOpen)}${renamed}${out.slice(oClose)}`;
     const close = jsonClose(out, open);
     const body = out.slice(open, close + 1);
     const co = body.indexOf('"_carriedOver": {');
@@ -162,7 +166,11 @@ export function renameInModel(text, from, to) {
       out = `${out.slice(0, open + 1)}\n${indent}"_carriedOver": { ${q(to)}: ${q(from)} },${out.slice(open + 1)}`;
     }
   }
-  try { JSON.parse(out); } catch { return null; }
+  if (out === text) return null;
+  let after;
+  try { after = JSON.parse(out); } catch { return null; }
+  // Every profile's key moved (a nested `"<from>":` deeper in an entry must not have been taken for it).
+  if (profiles.some((p) => from in after.thresholds[p].operations || !(to in after.thresholds[p].operations))) return null;
   return out;
 }
 
@@ -196,7 +204,7 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
   // The graphql file each operation reads (Rule 5: a variant may have its own, GetCategory_Tree.graphql, or share its
   // operation's, SearchProducts.graphql); a document change and a variable's removal go through that file.
   const variantFiles = new Map(Object.values(readForms(loadTests).byOp).flat().map((v) => [v.name, String(v.documentFile).split(/[\\/]/).pop()]));
-  const docFileOf = (op, fix = null) => (fix && fix.file) || variantFiles.get(op) || `${baseOperation(op)}.graphql`;
+  const docFileOf = (op, fix = null) => (fix && fix.file) || variantFiles.get(op) || `${classOf(op)?.operationName || baseOperation(op)}.graphql`;
   const refuse = (d, op, reason) => notApplied.push({ op, kind: d.kind, group: d.group, reason });
   for (const d of mech) {
     const opName = d.fix.operationName || d.op;
@@ -241,7 +249,8 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
       const touched = [path, docPath];
       // The old document goes when no other class opens it (a variant's own file stays with its class).
       const oldDoc = join(loadTests, "graphql", `${d.fix.from}.graphql`);
-      const opensOld = Object.values(readForms(loadTests).byOp).flat().some((v) => v.name !== d.fix.from && String(v.documentFile).endsWith(`${d.fix.from}.graphql`));
+      // Every class, a plain one of another operation included (readForms keeps only operations with variants).
+      const opensOld = readOperationClasses(loadTests).some((v) => v.name !== d.fix.from && basename(String(v.documentFile)) === `${d.fix.from}.graphql`);
       if (deps.exists(oldDoc) && oldDoc !== docPath && !opensOld) {
         const od = fileOf(oldDoc);
         od.after = null;
@@ -254,8 +263,10 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
       const modelPath = join(loadTests, "model.json");
       const mf = fileOf(modelPath);
       const renamedModel = renameInModel(mf.after, d.fix.from, d.fix.operationName);
+      let modelReason = null;
       if (renamedModel === null) {
-        notApplied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, reason: `model.json: ${d.fix.from} is not there, or ${d.fix.operationName} already is — the step map and the thresholds are renamed by hand` });
+        modelReason = `model.json: ${d.fix.from} is not there, or ${d.fix.operationName} already is — the step map and the thresholds are renamed by hand`;
+        notApplied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, reason: modelReason });
       } else {
         mf.after = renamedModel;
         mf.ops.add(d.fix.operationName);
@@ -263,7 +274,8 @@ export function planFix(compare, { root = outputRoot(), deps = defaultFixDeps(ro
         files.set(modelPath, mf);
         touched.push(modelPath);
       }
-      applied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, from: d.fix.from, groups: [d.group], files: touched });
+      // The class and the document were renamed; when model.json was not, the journal says so on the applied entry.
+      applied.push({ op: d.fix.operationName, kind: d.kind, group: d.group, from: d.fix.from, groups: [d.group], files: touched, ...(modelReason ? { reason: modelReason } : {}) });
     } else if (d.fix.type === "remove-variables") {
       const path = classOf(d.fix.op)?.file;
       if (!path) { notApplied.push({ op: d.fix.op, kind: d.kind, group: d.group, reason: `no class in operations/ sends ${d.fix.op}` }); continue; }
@@ -317,7 +329,7 @@ export function opsOfFiles(names, textOf = null, baseTextOf = null) {
   const classes = (t) => new Map(tsClasses(t || "").filter((c) => c.operation).map((c) => [c.operation, c.body.replace(/\s+/g, " ")]));
   for (const n of names) {
     const g = /load-tests\/graphql\/(.+)\.graphql$/.exec(n);
-    if (g) { ops.add(g[1]); continue; }
+    if (g) { if (!textOf || textOf(n) !== null) ops.add(g[1]); continue; } // a deleted document names no operation
     if (!n.startsWith(OPERATIONS_DIR) || !n.endsWith(".ts") || !textOf) continue;
     const after = classes(textOf(n));
     const before = classes(baseTextOf ? baseTextOf(n) : "");
@@ -332,12 +344,14 @@ export function opsOfFiles(names, textOf = null, baseTextOf = null) {
  */
 export function journalFix(decisions, plan, root) {
   if (!decisions) return decisions;
-  const match = (e, x) => e.bin === "follow" && e.op === x.op && (!e.group || (x.groups ? x.groups.includes(e.group) : !x.group || e.group === x.group));
+  // H1 (a hard-coded value, coverage.mjs) is no difference fix.mjs applies: only `decide` closes it, never a change
+  // of the same operation's class.
+  const match = (e, x) => e.bin === "follow" && e.detector !== "H1" && e.op === x.op && (!e.group || (x.groups ? x.groups.includes(e.group) : !x.group || e.group === x.group));
   const lines = new Map(plan.edits.map((e) => [e.path, changedLines(e.before, e.after)]));
   for (const x of plan.applied || []) {
     for (const e of decisions.entries.filter((en) => match(en, x))) {
       e.applied = true;
-      e.change = { files: x.files.map((p) => ({ path: toRel(root, p), lines: lines.get(p) || [] })) };
+      e.change = { files: x.files.map((p) => ({ path: toRel(root, p), lines: lines.get(p) || [] })), ...(x.reason ? { reason: x.reason } : {}) };
     }
   }
   for (const x of plan.notApplied || []) {
@@ -415,7 +429,7 @@ function operationsAt(deps, treeish) {
  * index, "HEAD", a sha); model.json always (its storefront host is the only one the branch may call).
  */
 export function zoneFiles(deps, base, treeish) {
-  const names = must(deps.git(treeish === "" ? ["diff", "--cached", "--name-only", base] : ["diff", "--name-only", base, treeish]), "git diff").split("\n").filter(Boolean);
+  const names = must(deps.git(treeish === "" ? ["diff", "--cached", "--no-renames", "--name-only", base] : ["diff", "--no-renames", "--name-only", base, treeish]), "git diff").split("\n").filter(Boolean);
   const show = (rev, n) => { const r = deps.git(["show", `${rev}:${n}`]); return r.code === 0 ? r.stdout : null; };
   const baseFiles = {};
   const branchFiles = {};
@@ -529,6 +543,10 @@ export async function runFix({ sprint, compare = null, commitOnly = false, messa
   assertV2(deps);
   const loadTests = harness.loadTests(deps.root);
   let plan = { edits: [], notApplied: [], applied: [], changedOps: [] };
+  // What the fix overwrites, to put back when the commit is refused: a refused push must not leave the edits in the tree
+  // and the journal saying they were applied.
+  const journalPath = join(sprintDir(loadTests, sprint), "decisions.json");
+  const journalBefore = deps.exists(journalPath) ? deps.readFile(journalPath) : null;
   if (!commitOnly) {
     plan = planFix(compare, { root: deps.root, deps }); // on the branch's own files
     for (const e of plan.edits) { if (e.after === null) deps.removeFile(e.path); else deps.writeFile(e.path, e.after); }
@@ -537,9 +555,22 @@ export async function runFix({ sprint, compare = null, commitOnly = false, messa
   }
   const msg = message || `loadtest ${sprint}: ${plan.edits.length} change(s) followed from the browser walk\n\n${plan.edits.map((e) => `- ${e.rel}: ${e.kinds.join(", ")} (${e.ops.join(", ")})`).join("\n")}${plan.notApplied.length ? `\n\nNot applied (journaled in reports/${sprint}/decisions.json):\n${plan.notApplied.map((n) => `- ${n.op}: ${n.reason}`).join("\n")}` : ""}`;
   const headBefore = must(deps.git(["rev-parse", "HEAD"]), "git rev-parse HEAD");
-  const pushed = await commitAndPush(sprint, msg, deps, { allowEmpty: true });
+  let pushed;
+  try {
+    pushed = await commitAndPush(sprint, msg, deps, { allowEmpty: true });
+  } catch (err) {
+    // Refused before the commit (HEAD did not move): the files and the journal go back to what they were, unstaged.
+    const head = deps.git(["rev-parse", "HEAD"]);
+    if (!commitOnly && head.code === 0 && head.stdout.trim() === headBefore) {
+      for (const e of plan.edits) { if (e.before === null) deps.removeFile(e.path); else deps.writeFile(e.path, e.before); }
+      if (journalBefore === null) deps.removeFile(journalPath); else deps.writeFile(journalPath, journalBefore);
+      const paths = [...plan.edits.map((e) => e.path), journalPath].map((p) => relative(deps.root, p).split(sep).join("/"));
+      deps.git(["reset", "-q", "--", ...paths]);
+    }
+    throw err;
+  }
   // A commit that touches only reports/<NN-NN>/ (the journal, the before/after page) leaves the smoked script as it was.
-  const since = headBefore === pushed.sha ? [] : must(deps.git(["diff", "--name-only", headBefore, pushed.sha]), "git diff").split("\n").filter(Boolean);
+  const since = headBefore === pushed.sha ? [] : must(deps.git(["diff", "--no-renames", "--name-only", headBefore, pushed.sha]), "git diff").split("\n").filter(Boolean);
   const reportsOnly = since.every((n) => n.startsWith(reportsPrefix(sprint)));
   updateState((s) => {
     const prev = s.script || {};

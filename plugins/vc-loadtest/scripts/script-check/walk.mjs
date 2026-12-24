@@ -51,6 +51,18 @@ function allStrings(v, out) {
   return out;
 }
 
+/**
+ * Every scalar leaf of a value by its path, arrays as `[]`: { "command.items[].quantity": [2] } — in memory only, for
+ * H1 (coverage.mjs: a value the script hard-codes against what the page sends and where the page took it from); a
+ * value is never written to a file. Pure.
+ */
+export function leafValues(v, prefix = "", out = {}) {
+  if (Array.isArray(v)) { for (const x of v) leafValues(x, `${prefix}[]`, out); return out; }
+  if (v && typeof v === "object") { for (const [k, x] of Object.entries(v)) leafValues(x, prefix ? `${prefix}.${k}` : k, out); return out; }
+  if (prefix && (typeof v === "number" || typeof v === "string" || typeof v === "boolean")) (out[prefix] = out[prefix] || []).push(v);
+  return out;
+}
+
 /** The root fields an operation's document selects (aliases resolved), and its type. */
 export function rootFieldsOf(query) {
   try {
@@ -123,8 +135,10 @@ export function readWalkCalls({ har, marks = [], console: consoleErrors = [], fi
   const steps = [...marks].sort((a, b) => String(a.at).localeCompare(String(b.at)));
   const stepAt = (t) => {
     let idx = 0;
-    // A step marked missing (its control was not on the page) owns no call: they stay with the step before it.
-    for (let k = 0; k < steps.length; k++) if (!steps[k].missing && String(steps[k].at) <= String(t)) idx = k;
+    // A step marked missing (its control was not on the page) owns the calls made while looking for it — opening the
+    // cart to find it empty loads the cart page; those calls are the missing step's, never the step before it (0.8.2:
+    // 17 cart-page calls landed in "sign-in" as new operations). Its calls are not compared (performedSteps).
+    for (let k = 0; k < steps.length; k++) if (String(steps[k].at) <= String(t)) idx = k;
     return steps.length ? idx : -1;
   };
   const noise = {};
@@ -170,7 +184,7 @@ export function readWalkCalls({ har, marks = [], console: consoleErrors = [], fi
       const facts = answerFacts(answers[k] ?? answers[0] ?? "", roots);
       calls.push({
         ...base, id: bodies.length > 1 ? `${base.id}.${k}` : base.id, graphql: true, operationName: b.operationName || null, opType: type,
-        query: b.query || null, variables: shapeOf(b.variables || {}), filled: filledPaths(b.variables || {}), varsHash: hashOf(b.variables || {}),
+        query: b.query || null, variables: shapeOf(b.variables || {}), values: leafValues(b.variables || {}), filled: filledPaths(b.variables || {}), varsHash: hashOf(b.variables || {}),
         idsUsed: [...idValues(b.variables || {})], idsAnswered: [...allStrings(facts.data, new Set())], ...facts,
       });
     });

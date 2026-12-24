@@ -10,7 +10,7 @@
 //   1. settings: the code host is read from the repository URL by vc-init (GitHub or Azure Repos); no
 //      project-profile.json yet ⇒ vc-init writes a SHORT one; vc-loadtest's block goes through vc-init's
 //      profile-set.mjs (vc-init is the only writer of the profile); the code token is declared in vc-secrets;
-//   2. trust + the code token (needs-trust, needs-secrets) — the clone needs the token;
+//   2. trust (needs-trust), then the code token only when `has` says it is not stored (needs-secrets) — the clone needs it;
 //   3. the clone: the harness repository's default branch into this folder through the bridge (git-gh / git-ado);
 //      an empty repository or one without a harness stops here (generating a harness is not built yet), and so does
 //      Azure Repos (running the load on Azure Pipelines is not built yet);
@@ -29,6 +29,7 @@
 // Exit 0 with a report; 1 = stopped on what the repository holds (no harness, Azure Repos); 2 = cannot go on —
 // relay and stop (a dependency missing or too old, an unreadable profile, a session-login axis, a failed write);
 // 3 = an answer is refused (a bad repository URL, stand URL, login or workflow) — ask it again. Node built-ins only.
+import { parseManifestUrl } from "./lib/stand-versions.mjs";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -483,7 +484,7 @@ function suggest() {
     lt = null;
   }
   const str = (v) => (typeof v === "string" && v ? v : null);
-  emit({ status: "suggest", repoUrl: str(lt?.repo?.url), standUrl: str(lt?.stand?.url), adminLogin: str(lt?.stand?.adminLogin) });
+  emit({ status: "suggest", repoUrl: str(lt?.repo?.url), standUrl: str(lt?.stand?.url), adminLogin: str(lt?.stand?.adminLogin), deployManifest: str(lt?.stand?.deployManifest) });
 }
 
 /**
@@ -567,6 +568,13 @@ async function main() {
   if (!stand) throw new Stop("the stand URL must be https://<host> (a DNS name, no port, no path), or http://localhost:<port> for a local copy of a stand");
   const adminLogin = validLogin(f["admin-login"]);
   if (!adminLogin) throw new Stop("the admin login must be a user name or an e-mail, without spaces or quotes");
+  // Optional (D-098): the link to the stand's vc-package.json, for the stand check's versions and the updated manifest.
+  // Not given ⇒ the stored link is kept; «none» ⇒ cleared ("" — profile-set's --merge is a deep merge, so a left-out key
+  // would keep the old link).
+  const manifestGiven = f["deploy-manifest"] !== undefined;
+  const manifestArg = !manifestGiven || f["deploy-manifest"] === "none" ? null : String(f["deploy-manifest"]);
+  if (manifestArg && !parseManifestUrl(manifestArg)) throw new Stop("the stand's deploy manifest must be a link to its vc-package.json: https://github.com/<owner>/<repo>/blob/<branch>/<path>, or https://dev.azure.com/<org>/<project>/_git/<repo>?path=<path>&version=GB<branch> — or none");
+  const standBlock = { url: null, adminLogin, ...(manifestGiven ? { deployManifest: manifestArg || "" } : {}) };
 
   const bridge = bridgePath();
   const w = where(bridge);
@@ -579,9 +587,9 @@ async function main() {
   const deps = spawnSync(process.execPath, [join(w.vcInit, "skills", "project-init", "install-deps.mjs")], { cwd: root, encoding: "utf8", timeout: 600_000 });
   if (deps.status !== 0) throw new Stop(`installing the plugins' npm dependencies failed: ${(deps.stderr || deps.stdout || "").trim().split("\n").pop()} — check the network and npm, then /loadtest-init again`, 2);
 
-  // Nothing can be stored for this folder yet when it holds no vc-secrets declarations: then an untrusted first run
-  // may ask for the token together with trust. Any other untrusted folder (moved, renamed, onboarded by /project-init)
-  // may already hold the token — it gets trust alone, and the stored token its own «use or overwrite» question.
+  // Nothing can be stored for this folder yet when it holds no vc-secrets declarations (its namespace is new). Every
+  // untrusted run gets trust alone; the next run asks `has`, and a token already stored gets its own «use or
+  // overwrite» question — `set` is never given for a token nobody checked.
   const firstSetup = !existsSync(join(root, ".claude", "vc-secrets.local.json"));
   // 1. Settings: the code host and the short profile (vc-init decides both), vc-loadtest's block, the code token.
   const min = vcInit(w.vcInit, "profile-minimal.mjs", ["--for", "loadtest", "--repo-url", f["repo-url"]]);
@@ -603,7 +611,8 @@ async function main() {
     const set = vcInit(w.vcInit, "profile-set.mjs", ["--merge", `loadtest=${JSON.stringify(block)}`]);
     if (set.code !== 0) throw new Stop(`vc-init did not write the settings: ${set.out?.error || set.text}`, 2);
   };
-  setBlock({ repo, stand: { url: stand, adminLogin } });
+  standBlock.url = stand;
+  setBlock({ repo, stand: standBlock });
   // vc-loadtest needs no GitHub MCP server, but a project onboarded by /project-init may declare one: keep that entry
   // exactly as it is ("none" would delete it). No --loadtest here: tasks declared by an earlier run are kept.
   const declare = (extra = []) => {
@@ -624,7 +633,7 @@ async function main() {
   const setCommand = (name) => `cd "${root}" && node "${shim}" set ${name}`;
   const base = {
     repo: { host: repo.host === "github" ? "GitHub" : "Azure Repos", url: repo.url },
-    stand: { url: stand, adminLogin },
+    stand: standBlock,
     profile: created
       ? "project-profile.json written: a short profile for vc-loadtest (other plugins ask for /project-init)"
       : "project-profile.json existed: only its loadtest block changed",
@@ -645,8 +654,10 @@ async function main() {
 
   // 2. trust, then the code token — the clone needs it.
   const [code] = secretStates(shim, [codeSecret]);
-  // Untrusted, vc-secrets cannot say whether the token is stored; on a first setup it is not, so `set` rides along.
-  if (code.stored === "unknown" && code.reason === "untrusted") return needs([code], firstSetup ? [trustStep, setCommand(code.name)] : [trustStep]);
+  // Untrusted, vc-secrets cannot say whether the token is stored: trust first, then the next run asks `has` and gives
+  // `set` only for a token that is not there. On a first setup the folder's namespace is new (each project folder keeps
+  // its own secrets), so the answer is known — `newFolder` lets the command say so instead of "could not check".
+  if (code.stored === "unknown" && code.reason === "untrusted") return needs([code], [trustStep], firstSetup ? { newFolder: true } : {});
   if (unreadable(code)) throw new Stop(`vc-secrets could not say whether ${code.name} is stored: ${code.why || "no answer"}`, 2);
   if (code.stored !== true) return needs([code], [...(declared.trustNeeded ? [trustStep] : []), setCommand(code.name)]);
 
@@ -745,6 +756,7 @@ async function main() {
     problems,
     live,
     restart: "restart Claude Code once, so its sessions see the bridge and the declarations",
+    next: problems.length ? null : "/loadtest <NN-NN>",
   });
 }
 

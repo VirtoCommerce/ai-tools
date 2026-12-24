@@ -25,6 +25,8 @@
 //   F1 a call of an operation with variants matches no declared form (harness Rule 5, D-078; forms.mjs) — a new
 //      variant or a value the declaration is too strict for: never merged into an existing series; it carries the
 //      proposal (forms.mjs proposeVariant: the form that sets it apart) the agent names and wires as a critical change
+//   H1 a constant variables() writes where the page sends another value (coverage.mjs) — followed, wiring: taken
+//      from the earlier answer it equals, or decided with a reason
 //   F2 a call matches two declared variants (one variant too many, or a form too loose); a declaration the plugin
 //      cannot read is F2 too
 // Observations (D-027, D-028) — reported with their context, never stop anything, never bar "follow":
@@ -40,6 +42,8 @@
 // (not in `optionalOps`), or S3, S4, S5, S7, S8. A finding listed in model.json `script.accepted` (a person's) is
 // followed instead and never stops. Highlighted, not a finding: a followed operation whose selection set grew by more
 // than half (heavier), a call over `slowFactor`× its line's p95 and over `slowMinMs` in the one-user walk.
+
+import { hardcodedMessage } from "./coverage.mjs";
 
 export const DEFAULT_FINDING_LIMITS = Object.freeze({
   stormFactor: 2,
@@ -175,7 +179,12 @@ export function detectWalk(walk, { model, limits, firstPartyHosts, scriptCounts 
       let prev = i - 1;
       while (prev >= 0 && walk.steps[prev] && walk.steps[prev].missing) prev--;
       const prevOps = new Set((byStep.get(prev) || []).filter((c) => c.graphql).map((c) => baseOf(c.operationName)));
-      const merged = prev >= 0 && expected.some((op) => prevOps.has(baseOf(op)));
+      // …nor when the NEXT performed step sent them: a mark set a moment before the page's first call (init and home
+      // are one page load; the call left after the home mark) — the same action, not a step that sent nothing.
+      let next = i + 1;
+      while (next < walk.steps.length && walk.steps[next] && walk.steps[next].missing) next++;
+      const nextOps = new Set((byStep.get(next) || []).filter((c) => c.graphql).map((c) => baseOf(c.operationName)));
+      const merged = (prev >= 0 && expected.some((op) => prevOps.has(baseOf(op)))) || (next < walk.steps.length && expected.some((op) => nextOps.has(baseOf(op))));
       if (expected.length && !merged) add("S8", step, null, `${step}: the step was done in the UI but sent no GraphQL call (the script sends ${expected.length})`);
     }
     const inSession = signOutAt < 0 || i < signOutAt;
@@ -272,7 +281,7 @@ function stepsOfOp(walks, op) {
  *           baselineP95?: Record<string, number>, scriptSelections?: Record<string, number>, walkSelections?: Record<string, number> }} input
  * @returns {{ entries: object[], stops: boolean, noise: Record<string, number>, independence: Record<string,string> }}
  */
-export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = [], forms = null, firstPartyHosts, orderFound = {}, baselineP95 = {}, scriptSelections = {}, walkSelections = {} }) {
+export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = [], forms = null, firstPartyHosts, orderFound = {}, baselineP95 = {}, scriptSelections = {}, walkSelections = {}, hardcoded = [] }) {
   const limits = findingLimits(model);
   const entries = [];
   const noise = {};
@@ -337,6 +346,12 @@ export function triage({ model, walks, diffs, scriptCounts = {}, schemaWalk = []
     const acc = acceptedBy(model, f);
     if (acc) entries.push({ bin: "follow", detector: f.detector, accepted: true, group: f.group, step: f.step, op: f.op, message: `accepted in model.json (${acc.reason || "by a person"}): ${f.message}`, evidence: f.evidence, walksSeen: f.walks, stopsJourney: false });
     else entries.push({ bin: "finding", detector: f.detector, group: f.group, step: f.step, op: f.op, message: f.message, evidence: f.evidence, walksSeen: f.walks, stopsJourney: stopsJourney(f, limits), ...(f.proposal ? { proposal: f.proposal } : {}) });
+  }
+  // 3a. H1 (coverage.mjs): a constant of variables() the page sends otherwise — followed: wired from the answer it
+  // comes from (harness-rules.md §Values from answers), or decided with the reason it stays.
+  for (const h of hardcoded || []) {
+    const at = (h.callers || [])[0] || {};
+    entries.push({ bin: "follow", detector: "H1", kind: "hardcoded-value", fixability: "wiring", group: at.group || h.groups[0] || null, step: at.step || null, op: h.op, message: hardcodedMessage(h), evidence: h.evidence, walksSeen: h.walks || h.groups, stopsJourney: false });
   }
   // 4. highlights (§4.1a: not findings): heavier followed operations, slow calls.
   const highlights = [];

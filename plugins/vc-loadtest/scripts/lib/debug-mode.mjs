@@ -2,14 +2,23 @@
 // mode). Pure: the bridge tool (tools/dispatch.mjs) reads the workflow and the model, this decides.
 
 /**
- * Whether a workflow file declares an input `name`: a key one level under `inputs:` (on.workflow_dispatch.inputs),
- * before the jobs. Indentation decides, so a key of the same name deeper (an input's own field) does not count. Pure.
+ * Whether a workflow file declares an input `name`: a key one level under the `inputs:` of `workflow_dispatch:`
+ * (on.workflow_dispatch.inputs — never a `workflow_call:` block's), before the jobs. Indentation decides, so a key of the
+ * same name deeper (an input's own field) does not count. Pure.
  */
 export function declaresInput(workflowText, name) {
   const lines = String(workflowText || "").split(/\njobs\s*:/)[0].split("\n");
-  const at = lines.findIndex((l) => /^\s+inputs\s*:\s*(#.*)?$/.test(l));
-  if (at === -1) return false;
   const indent = (l) => l.length - l.trimStart().length;
+  const wd = lines.findIndex((l) => /^\s+workflow_dispatch\s*:\s*(#.*)?$/.test(l));
+  if (wd === -1) return false;
+  let at = -1;
+  for (let i = wd + 1; i < lines.length; i++) {
+    const l = lines[i];
+    if (!l.trim() || /^\s*#/.test(l)) continue;
+    if (indent(l) <= indent(lines[wd])) break; // past workflow_dispatch's block
+    if (/^\s+inputs\s*:\s*(#.*)?$/.test(l)) { at = i; break; }
+  }
+  if (at === -1) return false;
   const own = indent(lines[at]);
   let child = null;
   for (const l of lines.slice(at + 1)) {

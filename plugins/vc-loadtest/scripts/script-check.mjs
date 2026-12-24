@@ -3,7 +3,8 @@
 // (D-046, D-052, D-053, D-063 — what the branch may change: knowledge/harness-rules.md). Run from the harness clone. Every verb prints one JSON report; a Stop becomes
 // { status: "stopped" } and its exit code.
 //
-//   begin --sprint NN-NN                         make or continue loadtest/sprint-<NN-NN> (on origin) and open a check
+//   begin --sprint NN-NN [--new]                 make or continue loadtest/sprint-<NN-NN> (on origin); continue the
+//                                                sprint's open check where it stopped (D-085), or open a new one
 //   walk-plan [--group <G>]                      per group: the steps and request classes to walk (twice), the lane,
 //                                                the walk account (a pool login + the password NAME), the HAR to save
 //   mark --group <G> --walk <N> --step <s> [--missing]   the user action that starts now in walk N (before each step)
@@ -17,22 +18,28 @@
 //                                                --again: a new attempt although one passed at this head
 //   report                                       the colour before/after page → reports/<NN-NN>/script-update.html
 //   pr                                           the sprint's ONE pull request into the default branch (open or update)
+//   decide --id <D#> (--wired --files <a,b> | --reason "<why>")   journal a followed change by hand (D-019)
+//   decide --finding --message "<what>" [--group <G>] [--step <s>] [--op <name>]   a finding no detector names (M1)
 //   grammar [--load-tests <dir>]                 every code file of the sprint zone on disk against the allowlist the
 //                                                bridge reads a branch with (after a harness change: the base must pass)
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { baseBranch, cli, emit, harness, loadModel, outputRoot, parseFlags, readJson, readSettings, readState, Stop, updateState, vcRun } from "./lib/core.mjs";
-import { sprintDir, readDecisions, writeDecisions } from "./lib/decisions.mjs";
+import { addManualFinding, decideEntry, pendingFollows, sprintDir, readDecisions, writeDecisions } from "./lib/decisions.mjs";
 import { changePaths, LOAD_TESTS, zoneGrammarRefusals } from "./lib/branch-rules.mjs";
 import { journalStepMapOnly, runDryRun, stepMapOnly } from "./script-check/dry-run.mjs";
 import { openOrUpdatePr, prBody } from "./script-check/pr.mjs";
 import { markStep, runTriage } from "./script-check/cycle.mjs";
 import { beginSprint, classifyAt, defaultFixDeps, runFix } from "./script-check/fix.mjs";
 import { renderReport } from "./script-check/report-html.mjs";
+import { readFlow } from "./script-check/report-flow.mjs";
 import { fetchIntrospection, validateDocuments } from "./script-check/schema.mjs";
 import { readScriptDocuments } from "./script-check/script-files.mjs";
-import { runSmoke } from "./script-check/smoke.mjs";
+import { MAX_ATTEMPTS, runSmoke } from "./script-check/smoke.mjs";
+import { openCheck } from "./script-check/resume.mjs";
+import { walkAccount } from "./lib/pool.mjs";
+import { COVERAGE_GROUP, COVERAGE_HINTS, COVERAGE_STEPS } from "./script-check/coverage.mjs";
 
 /** The lane the walk runs on (vc-loadtest D-060: vc-init's playwright-chrome.loadtest), its HAR and the password NAME. */
 export const LANE = Object.freeze({ name: "playwright-chrome", har: join("test-results", "chrome", "har", "session.har"), passwordName: "LOADTEST_ACCOUNT_PASSWORD" });
@@ -44,27 +51,40 @@ function check(root) {
 }
 const harDir = (root, s) => join(harness.runs(root), s.checkId, "har");
 
-/** The walk account: the first account of the order-creating group's pool (D-032: one of the pool, nowhere else). Pure. */
-export function walkAccount(model) {
-  const entry = Object.entries((model && model.groups) || {}).find(([, g]) => g.orders === "creates") || Object.entries((model && model.groups) || {})[0];
-  if (!entry) return null;
-  const a = entry[1].accounts || {};
-  if (!a.prefix || !a.domain || !Number.isInteger(a.from)) return null;
-  return { group: entry[0], login: `${a.prefix}${a.from}@${a.domain}`, pool: `${a.prefix}${a.from}–${a.to}@${a.domain}` };
-}
-
 async function begin(root, flags) {
   if (!flags.sprint) throw new Stop("begin needs --sprint NN-NN (the branch is loadtest/sprint-<NN-NN>)", 3);
+  const prev = readState(root).script || {};
   const b = beginSprint(flags.sprint, defaultFixDeps(root));
+  // D-085 (0.5.7): the sprint's open check goes on where it stopped — a new session does not walk again, nor get new
+  // smoke attempts; `--new` opens a new check.
+  const dir = prev.checkId ? harDir(root, prev) : null;
+  let groups = [];
+  if (prev.checkId && prev.phase === "walking" && !flags.new) {
+    const { model } = await loadModel(root);
+    groups = Object.entries(model.groups || {}).filter(([, g]) => g.share > 0).map(([name]) => name);
+  }
+  const open = openCheck({
+    prev, sprint: flags.sprint, branch: b, fresh: !!flags.new,
+    harDir: Boolean(dir && existsSync(dir)), saved: dir && existsSync(dir) ? readdirSync(dir) : [], groups, extraWalks: groups.length ? [`${COVERAGE_GROUP}.walk1`] : [], maxAttempts: MAX_ATTEMPTS,
+  });
+  if (open.resume) {
+    // A resumed walk writes its marks and HARs into the check's folder: it is there, without the marks of a cut-off walk.
+    if (open.phase === "walking") {
+      mkdirSync(harDir(root, prev), { recursive: true });
+      for (const f of open.staleRemoved || []) rmSync(join(harDir(root, prev), f), { force: true });
+    }
+    const { resume, ...rest } = open;
+    return { status: "resumed", sprint: flags.sprint, branch: b.branch, sha: b.sha, checkId: prev.checkId, ...rest };
+  }
   const checkId = `chk-${flags.sprint}-${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z")}`;
   updateState((s) => {
-    const prev = s.script || {};
-    const same = prev.branch === b.branch;
+    const was = s.script || {};
+    const same = was.branch === b.branch;
     // A new check on the same branch keeps its pushed sha; its attempts and its passed sha belong to the old check.
-    s.script = { sprint: flags.sprint, branch: b.branch, sha: b.sha, checkId, phase: "walking", returnTo: same ? prev.returnTo ?? b.returnTo : b.returnTo, openedAt: new Date().toISOString() };
+    s.script = { sprint: flags.sprint, branch: b.branch, sha: b.sha, checkId, phase: "walking", returnTo: same ? was.returnTo ?? b.returnTo : b.returnTo, openedAt: new Date().toISOString() };
   }, root);
   mkdirSync(join(harness.runs(root), checkId, "har"), { recursive: true });
-  return { status: "ok", sprint: flags.sprint, branch: b.branch, sha: b.sha, created: b.created, checkId, next: "walk-plan" };
+  return { status: "ok", sprint: flags.sprint, branch: b.branch, sha: b.sha, created: b.created, checkId, ...(open.reason ? { newCheckBecause: open.reason } : {}), next: "walk-plan" };
 }
 
 async function walkPlan(root, flags) {
@@ -86,10 +106,17 @@ async function walkPlan(root, flags) {
     storefrontUrl: model.environment && model.environment.storefrontUrl,
     lane: LANE.name,
     laneHar: LANE.har.replace(/\\/g, "/"),
-    account: acc ? { login: acc.login, pool: acc.pool, passwordName: LANE.passwordName, rule: "type the login as plain text and the password NAME into the password field — the lane types the value; never the value, never {{…}} or $…; one refused sign-in ⇒ stop" } : { missing: "model.json has no group with an account range" },
+    account: acc ? { login: acc.login, pool: acc.pool, passwordName: LANE.passwordName, rule: "type the login as plain text and the password NAME into the password field — the lane types the value; never the value, never {{…}} or $…; one refused sign-in ⇒ stop" } : { missing: "model.json names no account pool (accounts, or groups.*.accounts in an older harness)" },
     afterEachWalk: "browser_close (the lane writes session.har only when the context closes), then save-har --group <G> --walk <N>",
     sideEffect: "the walk of the order-creating group places an order on the stand",
     groups,
+    // §1a: the coverage walk — one, after the groups' walks; data only, no group's path (coverage.mjs).
+    ...(flags.group ? {} : { coverage: {
+      group: COVERAGE_GROUP,
+      steps: COVERAGE_STEPS.map((step) => ({ step, ...(COVERAGE_HINTS[step] ? { what: COVERAGE_HINTS[step] } : {}) })),
+      saveAs: s.checkId ? [`test-results/${s.checkId}/har/${COVERAGE_GROUP}.walk1.har`] : null,
+      rule: "one walk; mark a product kind the catalogue does not have --missing; it feeds the forms and the hard-coded values only, never a group's steps",
+    } }),
   };
 }
 
@@ -132,8 +159,11 @@ async function triageVerb(root) {
     follow: d.entries.filter((e) => e.bin === "follow").map((e) => `${e.id} ${e.kind || e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}`),
     findings: d.entries.filter((e) => e.bin === "finding" && !e.stopsJourney).map((e) => `${e.id} ${e.detector} ${e.group}/${e.step || "*"} ${e.op || ""}`),
     // F1 seen in two walks: a new variant to name (Rule 5) and wire on the branch — commands/loadtest-script.md §3a.
-    newVariants: d.entries.filter((e) => e.detector === "F1" && e.proposal).map((e) => ({ id: e.id, group: e.group, step: e.step, operationName: e.op, walks: e.evidence.walks, wire: e.evidence.walks.length >= 2, ...e.proposal })),
-    next: r.triage.stops ? "no run: a finding stops a user action the run needs — write the report (report) and stop" : "fix, then smoke",
+    newVariants: d.entries.filter((e) => e.detector === "F1" && e.proposal).map((e) => ({ id: e.id, group: e.group, step: e.step, operationName: e.op, walks: e.evidence.walks, wire: e.evidence.walks.length >= 2 || e.group === COVERAGE_GROUP, ...e.proposal })),
+    coverageWalk: r.coverageWalk,
+    next: r.triage.stops ? "no run: a finding stops a user action the run needs — write the report (report) and stop"
+      : r.coverageWalk ? "fix, then smoke"
+      : `no coverage walk was read (${COVERAGE_GROUP}.walk1.har, walk-plan → coverage): walk it, then triage again — without it the forms and values only other products send stay unseen`,
   };
 }
 
@@ -171,21 +201,32 @@ async function reportVerb(root) {
     diff = spawnSync("git", ["diff", mb, "HEAD", "--", ...changePaths()], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).stdout || "";
     classes = (await classifyAt(deps, mb, "HEAD", s.sprint)).result;
   }
-  const html = renderReport({ decisions: d, diff, classes: classes || d.branchDiff || null, base, repoUrl: settings.repo.url ? settings.repo.url.replace(/\.git$/, "") : null });
+  const cls = classes || d.branchDiff || null;
+  let flow = null;
+  let flowNote = null;
+  try {
+    flow = readFlow(loadTests, cls, d.entries || []);
+  } catch (e) {
+    flowNote = `the user-path map could not be built (${e.message}); the page has the details only`;
+  }
+  const html = renderReport({ decisions: d, diff, classes: cls, base, repoUrl: settings.repo.url ? settings.repo.url.replace(/\.git$/, "") : null, flow });
   const out = join(sprintDir(loadTests, s.sprint), "script-update.html");
   writeFileSync(out, html);
-  return { status: "ok", out, outcome: d.outcome, note: f.code === 0 ? null : "the base branch could not be fetched — the page has no before/after diff and takes the classes from the journal", next: "commit it with fix --commit-only --message \"report\", then pr" };
+  const notes = [f.code === 0 ? null : "the base branch could not be fetched — the page has no before/after diff and takes the classes from the journal", flowNote, ...(flow ? flow.groups.filter((g) => g.note).map((g) => `${g.id}: ${g.note}`) : [])].filter(Boolean);
+  return { status: "ok", out, outcome: d.outcome, note: notes.join("; ") || null, next: "commit it with fix --commit-only --message \"report\", then pr" };
 }
 
 async function dryRunVerb(root) {
   const s = check(root);
   const dir = harDir(root, s);
-  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.har$/i.test(f)) : [];
+  // The coverage walk is no group's path: the dry-run answers each group from the groups' walks only.
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /\.har$/i.test(f) && !f.startsWith(`${COVERAGE_GROUP}.`)) : [];
   if (!files.length) throw new Stop(`no HAR in ${dir} — the dry-run answers from this check's walks: walk first`, 2);
   const git = (args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
   const sha = git(["rev-parse", "HEAD"]).stdout.trim();
-  // Uncommitted changes in the zones: the dry-run would not judge the sha smoke runs at (the report folder aside).
-  const dirty = Boolean(git(["status", "--porcelain", "--", ...changePaths()]).stdout.trim());
+  // Uncommitted changes anywhere in load-tests/ (core/, main.ts and the tooling run too): the dry-run would not judge the
+  // sha smoke runs at (the report folder aside).
+  const dirty = Boolean(git(["status", "--porcelain", "--", LOAD_TESTS, `:(exclude)${LOAD_TESTS}reports/`]).stdout.trim());
   const r = runDryRun({ loadTests: harness.loadTests(root), hars: files.map((f) => JSON.parse(readFileSync(join(dir, f), "utf8"))) });
   const d = readDecisions(harness.loadTests(root), s.sprint);
   const only = stepMapOnly(r.groups, d && d.entries);
@@ -198,6 +239,29 @@ async function dryRunVerb(root) {
     writeDecisions(harness.loadTests(root), s.sprint, d);
   }
   return { status: r.pass && !dirty ? "passed" : "failed", sha, dirty, hars: files.length, groups: r.groups, ...(only.length ? { stepMapOnly: only } : {}), next: r.pass && !dirty ? "smoke" : dirty ? "commit the change (fix --commit-only), then dry-run again" : "fix what the groups report in graphql/, operations/, pages/ (or the step map, a new pause in methodology.think — harness-rules.md), fix --commit-only, then dry-run again" };
+}
+
+/**
+ * Journal by hand what no detector decides (D-019): a followed change wired (`--wired --files a,b`) or not applied with
+ * the agent's reason (`--reason "<why>"`), or a finding the agent saw itself (`--finding --message "<what>" [--group
+ * <G>] [--step <s>] [--op <name>]`). The journal is written only here, never edited as a file.
+ */
+function decideVerb(root, flags) {
+  const s = check(root);
+  const loadTests = harness.loadTests(root);
+  const d = readDecisions(loadTests, s.sprint);
+  if (!d) throw new Stop(`no reports/${s.sprint}/decisions.json — run triage first`, 2);
+  let e;
+  try {
+    e = flags.finding
+      ? addManualFinding(d, { group: flags.group || null, step: flags.step || null, op: flags.op || null, message: flags.message })
+      : decideEntry(d, { id: flags.id, wired: !!flags.wired, reason: flags.reason, files: String(flags.files || "").split(",").map((x) => x.trim()).filter(Boolean) });
+  } catch (err) {
+    throw new Stop(err.message, 3);
+  }
+  writeDecisions(loadTests, s.sprint, d);
+  const left = pendingFollows(d);
+  return { status: "ok", entry: { id: e.id, bin: e.bin, applied: e.applied, change: e.change, message: e.message }, pending: left.map((x) => x.id), next: left.length ? `decide the other ${left.length} followed change(s)` : "every followed change is decided — fix --commit-only if files changed, dry-run, then smoke" };
 }
 
 async function prVerb(root) {
@@ -243,7 +307,7 @@ function grammarVerb(root, flags) {
 
 cli(async () => {
   const [verb, ...rest] = process.argv.slice(2);
-  const flags = parseFlags(rest, { bool: ["once", "commit-only", "missing", "again"] });
+  const flags = parseFlags(rest, { bool: ["once", "commit-only", "missing", "again", "new", "wired", "finding"] });
   const root = outputRoot();
   switch (verb) {
     case "begin": return emit(await begin(root, flags));
@@ -270,6 +334,7 @@ cli(async () => {
       return emit(r, r.status === "passed" ? 0 : 1);
     }
     case "pr": return emit(await prVerb(root));
+    case "decide": return emit(decideVerb(root, flags));
     case "grammar": {
       const r = grammarVerb(root, flags);
       return emit(r, r.status === "ok" ? 0 : 3);

@@ -37,6 +37,8 @@
  * CLI: scripts/email/read-email.mjs (`npm run email -- code|link|body|record ...`).
  */
 
+import { imapSession } from './imap-mailbox.mjs';
+
 export const EMAIL_SOURCES = Object.freeze(['journal', 'mailbox']);
 /** A journal row's Body/Message after VCST-7087. */
 export const REDACTED_MARKER = '[REDACTED]';
@@ -176,22 +178,59 @@ export function emailSourceOf(env = process.env) {
 /* ── mailbox adapters: one per sink kind, all returning the same shape ────────────
  * search({ to, subject }) → [{ id, to: [address], subject, receivedAt }]   (the sink may over-match; we filter)
  * fetch(id)              → { from: address, to: [address], subject, html, text }
+ * recent({ to, last })   → the newest `last` messages (to `to` when given), newest first, search's shape
+ * close()                → optional: release a held connection (imap); the process exits without it
  * Add a sink = add an entry here. Never build a case or a caller around one sink's fields.
  */
 export const MAILBOX_ADAPTERS = Object.freeze({
   /** Mailpit REST API v1 (https://mailpit.axllent.org/docs/api-v1/). */
-  mailpit: ({ get, env }) => ({
-    async search({ to, subject }) {
-      const r = await get(`/api/v1/search?query=${encodeURIComponent(mailboxQuery({ to, subject, extra: env.MAILBOX_QUERY }))}&limit=50`);
-      return (r?.messages || r?.Messages || []).map((m) => ({ id: m.ID, to: (m.To || []).map((a) => a?.Address), subject: m.Subject, receivedAt: m.Created }));
-    },
-    async fetch(id) {
-      const m = await get(`/api/v1/message/${encodeURIComponent(id)}`);
-      return { from: m.From?.Address ?? null, to: (m.To || []).map((a) => a?.Address), subject: m.Subject, html: m.HTML || '', text: m.Text || '' };
-    },
-  }),
+  mailpit: ({ get, env }) => {
+    const rows = (r) => (r?.messages || r?.Messages || []).map((m) => ({ id: m.ID, to: (m.To || []).map((a) => a?.Address), subject: m.Subject, receivedAt: m.Created }));
+    return {
+      async search({ to, subject }) {
+        return rows(await get(`/api/v1/search?query=${encodeURIComponent(mailboxQuery({ to, subject, extra: env.MAILBOX_QUERY }))}&limit=50`));
+      },
+      async fetch(id) {
+        const m = await get(`/api/v1/message/${encodeURIComponent(id)}`);
+        return { from: m.From?.Address ?? null, to: (m.To || []).map((a) => a?.Address), subject: m.Subject, html: m.HTML || '', text: m.Text || '' };
+      },
+      async recent({ to = null, last = 10 } = {}) {
+        const q = [to ? mailboxQuery({ to }) : '', String(env.MAILBOX_QUERY || '').trim()].filter(Boolean).join(' ');
+        return rows(await get(q ? `/api/v1/search?query=${encodeURIComponent(q)}&limit=${last}` : `/api/v1/messages?limit=${last}`));
+      },
+    };
+  },
+  /** Any IMAP mailbox over TLS (Ethereal, a team inbox): MAILBOX_URL=imaps://host[:993][/folder], MAILBOX_USER, MAILBOX_PASSWORD. */
+  imap: ({ env }) => {
+    const box = imapSession({ url: env.MAILBOX_URL, user: env.MAILBOX_USER, password: env.MAILBOX_PASSWORD });
+    return {
+      search: ({ to }) => box.search({ to }),
+      fetch: (id) => box.fetch(id),
+      recent: ({ to = null, last = 10 } = {}) => box.search({ to, last }),
+      close: () => box.close(),
+    };
+  },
 });
 export const MAILBOX_KINDS = Object.freeze(Object.keys(MAILBOX_ADAPTERS));
+
+/**
+ * The env's test mailbox, whatever EMAIL_SOURCE says: { kind, url, search, fetch, recent }. For reading the inbox
+ * itself (`npm run mail:read`); a case reads one email through createEmailReader.
+ */
+export function openMailbox({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const kind = lc(env.MAILBOX_KIND);
+  const url = String(env.MAILBOX_URL || '').replace(/\/+$/, '');
+  if (!MAILBOX_KINDS.includes(kind)) throw new Error(`no test mailbox for this env: MAILBOX_KIND must be one of ${MAILBOX_KINDS.join(', ')} in .env.<env> (got "${env.MAILBOX_KIND ?? ''}")`);
+  if (!url) throw new Error('no test mailbox for this env: MAILBOX_URL is not set (.env.<env>)');
+  const headers = env.MAILBOX_USER && kind !== 'imap'
+    ? { Authorization: `Basic ${Buffer.from(`${env.MAILBOX_USER}:${env.MAILBOX_PASSWORD || ''}`).toString('base64')}` } : {};
+  const get = async (path) => {
+    const res = await fetchImpl(`${url}${path}`, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(30000) });
+    if (!res.ok) throw new Error(`mailbox GET ${path.split('?')[0]} → ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
+    return res.json();
+  };
+  return { kind, url, ...MAILBOX_ADAPTERS[kind]({ get, env }) };
+}
 
 /* ── the reader ───────────────────────────────────────────────────────────── */
 
@@ -199,15 +238,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export function createEmailReader({ api = null, env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const source = emailSourceOf(env);
-  const mailboxUrl = String(env.MAILBOX_URL || '').replace(/\/+$/, '');
-  const kind = lc(env.MAILBOX_KIND);
+  let mailbox = null;
   if (source === 'mailbox') {
-    if (!MAILBOX_KINDS.includes(kind)) throw new Error(`EMAIL_SOURCE=mailbox needs MAILBOX_KIND in .env.<env>, one of ${MAILBOX_KINDS.join(', ')} (got "${env.MAILBOX_KIND ?? ''}"); another sink = a new adapter in MAILBOX_ADAPTERS`);
-    if (!mailboxUrl) throw new Error('EMAIL_SOURCE=mailbox but MAILBOX_URL is not set for this env (.env.<env>)');
+    try { mailbox = openMailbox({ env, fetchImpl }); } catch (e) { throw new Error(`EMAIL_SOURCE=mailbox: ${e.message}; another sink = a new adapter in MAILBOX_ADAPTERS`); }
   }
-  const mailboxHeaders = env.MAILBOX_USER
-    ? { Authorization: `Basic ${Buffer.from(`${env.MAILBOX_USER}:${env.MAILBOX_PASSWORD || ''}`).toString('base64')}` }
-    : {};
 
   const needApi = (why) => { if (!api) throw new Error(`email reader: ${why} needs an admin-authenticated api`); };
 
@@ -216,13 +250,6 @@ export function createEmailReader({ api = null, env = process.env, fetchImpl = g
     const r = await api('POST', '/api/notifications/journal', { ...(type ? { notificationType: type } : {}), keyword: to, sort: 'createdDate:desc', take });
     return r?.results || [];
   }
-
-  async function mailboxGet(path) {
-    const res = await fetchImpl(`${mailboxUrl}${path}`, { headers: { Accept: 'application/json', ...mailboxHeaders }, signal: AbortSignal.timeout(30000) });
-    if (!res.ok) throw new Error(`mailbox GET ${path.split('?')[0]} → ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
-    return res.json();
-  }
-  const mailbox = source === 'mailbox' ? MAILBOX_ADAPTERS[kind]({ get: mailboxGet, env }) : null;
 
   const journalMeta = (row) => row && ({
     journalId: row.id, type: row.notificationType, status: row.status, from: row.from ?? null, to: row.to, subject: row.subject,

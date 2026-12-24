@@ -14,8 +14,9 @@
 // Where a run starts (D-043): the harness's default branch, or the sprint branch the script update made
 // (state.script.branch). An official run (any profile but smoke) starts only from the sprint branch, at the sha where
 // the update's smoke passed (state.script.passedSha): it measures exactly the script that was checked. A smoke starts
-// from the sprint branch when there is one, else from the default branch (`--on` chooses). The stand is prepared by
-// hand until stage 3, so every run carries resetId "unknown".
+// from the sprint branch when there is one, else from the default branch (`--on` chooses). The stand check that
+// /loadtest-data took before the run (.vc-loadtest/stand.json) goes into the run folder and names the run's resetId;
+// a run on a stand prepared by hand carries resetId "unknown".
 //
 // Debug (knowledge/harness-rules.md §Debug mode): every run but the official one is dispatched with --debug and lands
 // in the `debug__` index, without statistics; `--debug` makes any profile's run a debug run, which then needs no
@@ -84,11 +85,13 @@ export function preflight({ profile, on, script, base, sprintHead, busyRuns, mod
  * run.json as later stages may judge it. An unknown schemaVersion is refused outright; missing engine fields are
  * caveats a report shows. Pure.
  */
-export function checkRunJson(run) {
+export function checkRunJson(run, entry = null) {
   if (!run || run.kind !== "vc-loadtest-run") return { ok: false, refused: "not a vc-loadtest run.json" };
   if (run.schemaVersion !== RUN_SCHEMA) return { ok: false, refused: `run.json schemaVersion ${run.schemaVersion} is not one this plugin knows (${RUN_SCHEMA}) — update vc-loadtest` };
   // A debug run must never land in the shared statistics (harness-rules.md §Debug mode).
   if (run.debug === true && run.esIndex && !String(run.esIndex).startsWith("debug__")) return { ok: false, refused: `a debug run wrote to ${run.esIndex}, not to a debug__ index — its results are in the shared statistics; tell the harness's owner` };
+  // The launch record and the index the run wrote to must agree: either way round, the run is not what it was started as.
+  if (typeof entry?.debug === "boolean" && typeof run.esIndex === "string" && run.esIndex && entry.debug !== run.esIndex.startsWith("debug__")) return { ok: false, refused: `the run was launched ${entry.debug ? "in debug mode" : "as an official run"} but wrote to ${run.esIndex} — tell the harness's owner` };
   const missing = [];
   if (!run.k6?.version) missing.push("k6.version");
   if (!run.k6?.imageSha256) missing.push("k6.imageSha256");
@@ -98,23 +101,42 @@ export function checkRunJson(run) {
 }
 
 /**
- * Whether a run went to the debug index: run.json says so (the harness's `debug`), else what the launch recorded,
- * else its index name; a smoke is a debug run. Pure.
+ * Whether a run went to the debug index: run.json says so (the harness's `debug`), else its index name, else what the
+ * launch recorded; a smoke is a debug run. Pure.
  */
 export function isDebugRun(run, entry) {
   if (typeof run?.debug === "boolean") return run.debug;
-  if (typeof entry?.debug === "boolean") return entry.debug;
+  // The index the run actually wrote to before what the launch recorded (checkRunJson refuses a disagreement).
   if (typeof run?.esIndex === "string" && run.esIndex) return run.esIndex.startsWith("debug__");
+  if (typeof entry?.debug === "boolean") return entry.debug;
   return run?.profile === "smoke";
 }
 
+/**
+ * The stand check that prepared this run (/loadtest-data, .vc-loadtest/stand.json): taken before the run started
+ * (its dispatch when the run never wrote a start), with no other run dispatched in between — a run in between (the
+ * script step's smoke, an earlier sprint's run) used the stand after the check, so the check no longer describes it.
+ * null otherwise: the stand counts as prepared by hand and the report says so. `runs` = state.json runs. Pure.
+ */
+export function standForRun(stand, run, { runId = run?.runId, entry = null, runs = {} } = {}) {
+  if (!stand || stand.kind !== "vc-loadtest-stand" || !stand.checkedAt || !stand.decision) return null;
+  const checked = Date.parse(stand.checkedAt);
+  const start = Date.parse(run?.startedAt || entry?.dispatchedAt || "");
+  if (Number.isNaN(checked) || Number.isNaN(start) || checked > start) return null;
+  const mine = Date.parse(entry?.dispatchedAt || run?.startedAt);
+  const between = Object.values(runs || {}).some((r) => r && r.runId !== runId && r.status !== "discarded" && Date.parse(r.dispatchedAt) > checked && Date.parse(r.dispatchedAt) < mine);
+  return between ? null : stand;
+}
+
 /** The run.json the plugin keeps: the harness's, plus what the plugin knows. Pure. */
-export function labelRun(run, entry) {
+export function labelRun(run, entry, stand = null) {
   const debug = isDebugRun(run, entry);
   return {
     ...run,
     debug,
-    resetId: run.resetId && run.resetId !== "unknown" ? run.resetId : "unknown", // the stand is prepared by hand until stage 3
+    // How the stand was brought to its state (/loadtest-data's reset id); "unknown" when it was prepared by hand.
+    resetId: stand?.resetId || (run.resetId && run.resetId !== "unknown" ? run.resetId : "unknown"),
+    ...(stand ? { stand: { decision: stand.decision, checkedAt: stand.checkedAt } } : {}),
     sprint: entry?.sprint ?? null,
     // A debug run, a smoke, or a run with a threshold factor is never official and never a baseline.
     official: !debug && run.profile !== "smoke" && (run.k6?.thresholdFactor ?? 1) === 1,
@@ -279,11 +301,14 @@ export async function registerRun(runId, entry, root = outputRoot(), { sleep } =
   let run = readJson(join(dir, "run.json"));
   if (!run) {
     // The job died before it could write run.json (a runner failure): an aborted run with what is known.
-    run = { schemaVersion: RUN_SCHEMA, kind: "vc-loadtest-run", runId, status: "aborted", profile: entry.profile, github: { runId: String(entry.githubRunId), sha: entry.sha }, k6: {}, note: `no artifact (${dl.error || "download failed"})` };
+    run = { schemaVersion: RUN_SCHEMA, kind: "vc-loadtest-run", runId, status: "aborted", profile: entry.profile, github: { runId: String(entry.githubRunId), sha: entry.sha }, k6: {}, note: dl.ok ? "artifact without run.json" : `no artifact (${dl.error || "download failed"})` };
   }
-  const labelled = labelRun(run, entry);
+  // The stand check before the run goes into the run folder: the report judges it (a NO-GO ⇒ INCONCLUSIVE).
+  const stand = standForRun(readJson(join(harness.stateDir(root), "stand.json")), run, { runId, entry, runs: readState(root).runs });
+  if (stand) writeJson(join(dir, "stand.json"), stand);
+  const labelled = labelRun(run, entry, stand);
   writeJson(join(dir, "run.json"), labelled);
-  const check = checkRunJson(labelled);
+  const check = checkRunJson(labelled, entry);
   const status = labelled.status === "aborted" ? "aborted" : "registered";
   updateState((s) => {
     Object.assign(s.runs[runId], { status, registeredAt: new Date().toISOString(), k6Exit: labelled.k6?.exitCode ?? null, errorLines: errors ? errors.length : null });
@@ -297,7 +322,7 @@ async function register(flags) {
   const { runId, entry } = current(flags, root);
   if (!entry.githubRunId) throw new Stop(`run ${runId} has no GitHub run id yet — node run.mjs wait`, 2);
   const r = await registerRun(runId, entry, root);
-  emit({ ...r, status: "registered", next: r.runStatus === "aborted" ? "the run was aborted: prepare the stand again before a retry; never gh run rerun" : "the report comes with stage 2; the run folder is " + r.dir });
+  emit({ ...r, status: "registered", next: r.runStatus === "aborted" ? "the run was aborted: prepare the stand again before a retry; never gh run rerun" : `/loadtest-report ${runId}: the verdict and its page; the run folder is ${r.dir}` });
 }
 
 async function resume(flags) {

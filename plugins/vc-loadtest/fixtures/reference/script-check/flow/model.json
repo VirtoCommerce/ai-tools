@@ -1,0 +1,65 @@
+{
+  "methodology": {
+    "think": {
+      "login": [
+        1,
+        3
+      ],
+      "productPage": [
+        3,
+        5
+      ],
+      "searchSubmit": [
+        1,
+        2
+      ]
+    },
+    "chance": {
+      "openProductPage": 80,
+      "addProductToCart": 15
+    },
+    "search": {
+      "requestsPerJourney": 10
+    }
+  },
+  "groups": {
+    "Shop": {
+      "title": "Shop",
+      "share": 90,
+      "steps": [
+        "home",
+        "sign-in",
+        "keyword search",
+        "search results page",
+        "product page",
+        "add to cart",
+        "sign-out"
+      ],
+      "requestMap": {
+        "product page": [
+          "GetProduct",
+          "AddOrUpdateCartPayment_UpdateMethodAndAddress"
+        ],
+        "add to cart": [
+          "AddItem"
+        ],
+        "sign-in": [
+          "Token",
+          "<script>x</script>"
+        ]
+      }
+    },
+    "Odd": {
+      "title": "Odd",
+      "share": 10,
+      "steps": [
+        "home",
+        "sign-in",
+        "product page",
+        "add to cart",
+        "sign-out"
+      ],
+      "requestMap": {}
+    }
+  }
+}

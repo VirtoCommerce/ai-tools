@@ -41,6 +41,12 @@ export function seenSince(entry, earlier) {
 
 const short = (s) => createHash("sha256").update(String(s)).digest("hex").slice(0, 12);
 
+/** A value as JSON with its object keys sorted (the same value, the same text). Pure. */
+const stableJson = (v) => (Array.isArray(v) ? `[${v.map(stableJson).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stableJson(v[k])}`).join(",")}}` : JSON.stringify(v ?? null));
+
+/** The identity of a followed difference to its last field (keepDecided carries a reason only to the same one). Pure. */
+export const differenceKey = (d) => (d ? createHash("sha256").update(stableJson(d)).digest("hex") : null);
+
 /** The fingerprint of a call (§6.1a): operation name, selection-set hash, variables' shape. */
 export const fingerprint = (call, selection) => `${call.operationName}|${short(selection ?? call.query ?? "")}|${short(JSON.stringify(call.variables ?? {}))}`;
 
@@ -60,6 +66,8 @@ export function buildDecisions({ sprint, branch, checkId, triage, earlier = [], 
     step: e.step || null,
     op: e.op || null,
     message: e.message,
+    // The whole difference the entry follows, as a hash: the message alone does not name every change (0.5.4 review).
+    differenceKey: differenceKey(e.difference),
     stopsJourney: !!e.stopsJourney,
     accepted: !!e.accepted,
     evidence: { walks: e.walksSeen || [], harEntries: [...new Set(e.evidence || [])].slice(0, 20) },
@@ -103,6 +111,46 @@ export function summarize(entries, triage = {}) {
     stopping: n((e) => e.bin === "finding" && e.stopsJourney),
     noise: triage.noise ? Object.values(triage.noise).reduce((a, x) => a + x, 0) : undefined,
   };
+}
+
+/** The followed changes nobody decided yet: neither applied nor journaled as not applied with a reason. Pure. */
+export const pendingFollows = (d) => (d?.entries || []).filter((e) => e.bin === "follow" && e.applied === null);
+
+/**
+ * Decide one followed change by hand (D-019 — never silently): `wired` (the agent wired it in operations/ or pages/
+ * and committed it with `fix --commit-only`; `files` names what changed) or not applied, with the reason in the
+ * agent's own words — why the script does not follow it (already sent in another step, sent only for data the walk
+ * did not pick, a methodology question for the owner, …). A generic reason is refused. Returns the entry.
+ */
+export function decideEntry(d, { id, wired = false, reason = null, files = [] }) {
+  const e = (d?.entries || []).find((x) => x.id === id);
+  if (!e) throw new Error(`no journal entry ${id}`);
+  if (e.bin !== "follow") throw new Error(`${id} is a ${e.bin}, not a followed change`);
+  if (wired) {
+    if (!files.length) throw new Error("--wired needs --files <the files that changed>");
+    e.applied = true;
+    // The shape journalFix writes ({ path, lines }): the report and the PR read e.change.files[].path.
+    e.change = { files: files.map((path) => ({ path, lines: [] })), by: "hand" };
+    return e;
+  }
+  const why = String(reason || "").trim();
+  if (why.length < 20 || /^not (wired|applied)\b/i.test(why)) throw new Error("--reason must say why the script does not follow this change (at least a sentence), not only that it did not");
+  e.applied = false;
+  e.change = { reason: why, by: "hand" };
+  return e;
+}
+
+/**
+ * A finding the agent saw itself and no detector names (an accessibility gap, a control without a name, a page that
+ * misbehaves without an error): journaled as detector M1, never stopping a journey, kept in the report and the PR.
+ */
+export function addManualFinding(d, { group = null, step = null, op = null, message }) {
+  const text = String(message || "").trim();
+  if (text.length < 10) throw new Error("--message must describe the finding");
+  const n = (d.entries || []).reduce((m, e) => Math.max(m, Number(String(e.id).replace(/^D/, "")) || 0), 0) + 1;
+  const e = { id: `D${n}`, bin: "finding", detector: "M1", kind: null, fixability: null, group, step, op, message: text, differenceKey: null, stopsJourney: false, accepted: false, evidence: { walks: [], harEntries: [] }, applied: false, change: null, comparability: "unchanged", seenSince: null, manual: true };
+  d.entries = [...(d.entries || []), e];
+  return e;
 }
 
 /** Read / write the journal of a sprint. */

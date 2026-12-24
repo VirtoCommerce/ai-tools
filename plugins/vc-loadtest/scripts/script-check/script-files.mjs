@@ -97,14 +97,87 @@ export function literalShape(text) {
   return "null";
 }
 
-/** Every operation class of the harness: full name → { file, className } (operations/**\/*.ts, the base class aside). */
+/** Code without its comments (line and block), strings kept as written: a comment is never a key or a value. Pure. */
+export function withoutComments(src) {
+  const t = String(src || "");
+  let out = "";
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === "/" && t[i + 1] === "/") { const e = t.indexOf("\n", i); if (e === -1) break; i = e - 1; continue; }
+    if (c === "/" && t[i + 1] === "*") { const e = t.indexOf("*/", i + 2); if (e === -1) break; out += " "; i = e + 1; continue; }
+    if (c === '"' || c === "'" || c === "`") {
+      const start = i;
+      for (i++; i < t.length && t[i] !== c; i++) if (t[i] === "\\") i++;
+      out += t.slice(start, i + 1);
+      continue;
+    }
+    out += c;
+  }
+  return out;
+}
+
+/** A constant written in the code: a number, a quoted string (no `${…}`), true / false; else undefined. Pure. */
+export function constantOf(text) {
+  // A trailing TS cast (`1 as number`, `'x' as const`) does not change the constant.
+  const t = String(text || "").trim().replace(/\s+as\s+[A-Za-z_$][\w$.<>\[\]]*$/, "");
+  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  if (t === "true" || t === "false") return t === "true";
+  const m = /^(?:"([^"\\]*)"|'([^'\\]*)'|`([^`$\\]*)`)$/.exec(t);
+  return m ? (m[1] ?? m[2] ?? m[3]) : undefined;
+}
+
+/**
+ * The constants an object literal sends: { "command.items[].quantity": 1, … } — every leaf written as a number, a
+ * string or true/false (an expression, a variable, a spread is not a constant and is left out). The hard-coded values
+ * H1 (coverage.mjs) holds against what the storefront sends. Pure.
+ */
+export function literalConstants(text, prefix = "", out = {}) {
+  // The comments go first: topLevelParts reads an apostrophe in a comment as a string and would swallow the keys after it.
+  const t = (prefix ? String(text || "") : withoutComments(text)).trim();
+  if (t.startsWith("{")) {
+    const body = balancedFrom(t, 0);
+    if (!body) return out;
+    for (const part of topLevelParts(body.slice(1, -1))) {
+      if (part.startsWith("...")) continue;
+      const m = /^(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))\s*:/.exec(part);
+      if (!m) continue;
+      literalConstants(part.slice(m[0].length), prefix ? `${prefix}.${m[1] ?? m[2] ?? m[3]}` : (m[1] ?? m[2] ?? m[3]), out);
+    }
+    return out;
+  }
+  if (t.startsWith("[")) {
+    const body = balancedFrom(t, 0);
+    if (!body) return out;
+    for (const part of topLevelParts(body.slice(1, -1))) literalConstants(part, `${prefix}[]`, out);
+    return out;
+  }
+  const v = constantOf(t);
+  if (v !== undefined && prefix) out[prefix] = v;
+  return out;
+}
+
+/** The constants each operation class's variables() sends: full name → { path: value } (only classes that have some). */
+export function classConstants(loadTestsDir, classes = operationClasses(loadTestsDir)) {
+  const out = {};
+  for (const [op, at] of classes) {
+    const c = tsClasses(readFileSync(at.file, "utf8")).find((x) => x.name === at.className);
+    const m = c && methodOf(c.body, "variables");
+    const r = m && returnedObject(m.text);
+    const k = r ? literalConstants(r.text) : {};
+    if (Object.keys(k).length) out[op] = { operationName: at.operationName || baseOperation(op), file: at.file, constants: k };
+  }
+  return out;
+}
+
+/** Every operation class of the harness: full name → { file, className, operationName } (operations/**\/*.ts, the base
+ * class aside); operationName is the class's super() first argument. */
 export function operationClasses(loadTestsDir) {
   const out = new Map();
   const dir = join(loadTestsDir, "operations");
   if (!existsSync(dir)) return out;
   for (const f of readdirSync(dir, { recursive: true }).map(String).filter((x) => x.endsWith(".ts") && x !== "GraphQLOperation.ts").sort()) {
     const file = join(dir, f);
-    for (const c of tsClasses(readFileSync(file, "utf8"))) if (c.operation && !out.has(c.operation)) out.set(c.operation, { file, className: c.name });
+    for (const c of tsClasses(readFileSync(file, "utf8"))) if (c.operation && !out.has(c.operation)) out.set(c.operation, { file, className: c.name, operationName: c.opName });
   }
   return out;
 }
@@ -153,8 +226,9 @@ export function scriptCalls(model, loadTestsDir) {
     for (const step of def.steps || []) {
       for (const op of (def.requestMap || {})[step] || []) {
         if (rest.has(op)) continue; // Token, Logout: plain HTTP of the core's AuthClient
-        const operationName = baseOperation(op);
         if (!classes.has(op)) { notes.push(`${g}/${step}: requestMap names ${op}, but no class in operations/ sends it`); continue; }
+        // The class's own super() operation name, never the full name cut at a _ (an operation name may contain one).
+        const operationName = classes.get(op).operationName || baseOperation(op);
         if (!(operationName in docs) && !ownDocument(classes.get(op))) { notes.push(`${g}/${step}: operations/ sends ${op}, but graphql/${operationName}.graphql is missing`); continue; }
         if (!cache.has(op)) cache.set(op, classVariables(loadTestsDir, op, classes));
         list.push({ op, operationName, step, variables: cache.get(op), headers: {} });

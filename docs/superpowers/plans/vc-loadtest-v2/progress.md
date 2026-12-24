@@ -58,3 +58,34 @@ Harness: `/home/danil/_VIRTO/lt-v2`, branch `feat/harness-v2`. Plugin: this work
 - The error panels (Errors, Statistic [B]) were shown only by the mock's errors run; the stand returned no error.
 - The plugin's report page was not looked at in a browser.
 - The F1/F2 form check ran on the 26-25 HAR offline (every call matched one variant), not inside a real `/loadtest-script` cycle. `SearchProducts_Block`'s thresholds and `_base` still carry the old `SearchProducts` values (too loose since D-079) until a profile measures them.
+
+## 2026-12-18 — after harness v2: review loops, releases, the first live sprint
+
+- Review loops (/code-review high in fresh sessions until a round finds no blocker) on everything merged:
+  vc-loadtests #231, #232 (run pinned to the checked sha; core secrets private), #234 (19 nits); ai-tools #806 (AST
+  allowlist gate), #807 (0.5.1), #808 (0.5.2, D-081 replaced variants), #810 (0.5.3, D-082), #811 (0.5.4, 37 nits, D-083).
+  Tags: vc-loadtest--v0.5.1…v0.5.4.
+- First live `/loadtest-script` (sprint 26-26, plugin 0.5.2): walks, triage, dry-run, smoke in CI, report, PR #233
+  (journal + page only, merged). Found: the CI secret was wrong since 26-25 and the smoke still said "passed" (fixed in
+  0.5.3), CI error lines were never parsed (0.5.3).
+- Stale-script drill (`docs/superpowers/plans/vc-loadtest/drill/`): a harness aged on purpose (7 known mutations),
+  the plugin must restore it offline. 0.5.2: 3 of 7; 0.5.3/0.5.4: 7 of 7. The acceptance test for any change to the fix path.
+- Open: F-38…F-44 in `../vc-loadtest/followups.md` (Group4 pool, hardened-core check, loops in pages/, `.github/`
+  ruleset, 26-25 data, SearchProducts_Block thresholds, script from scratch + account skill). Next: a from-scratch
+  client test (clean Claude config, marketplace install, /loadtest-init, /loadtest-script on a throwaway sprint).
+
+
+## 2026-12-18 — from-scratch client test, vc-loadtest 0.5.6
+
+- Clean Claude config (`CLAUDE_CONFIG_DIR`), a fresh harness clone, marketplace install, `/vc-loadtest:loadtest-init`
+  (all green), then `/vc-loadtest:loadtest-script 99-02` on a throwaway branch carrying the drill's 7 mutations.
+- All 7 restored: the final branch equals the drill's pristine script except a trailing newline in three `.graphql`
+  files (F-53). M1–M4 by the fix step (M4's `_base`/`_headroom` keys restored by hand, F-57), M5 (named by the dry-run's
+  `stepMapOnly`) and M6 by the agent, M7 by the owner's decision in the first cycle.
+- Plugin bug found: a renamed or removed operation stayed among the branch's changed operations, so the smoke failed
+  on the old name after every rename. Fixed in 0.5.6 (ai-tools #814, tag vc-loadtest--v0.5.6); the smoke then passed.
+- The throwaway PR vc-loadtests #236 was closed and its branch deleted. The walks placed 4 real orders on the stand
+  (CO261218-00004, -00005, -00011, -00012); the owner decides whether to cancel them.
+- Confirmed again: the pool password is part of the JmeterAccount1 login (F-12, closed by F-03).
+- New follow-ups F-49…F-58 in `../vc-loadtest/followups.md` (resume after an update, report of a later cycle,
+  reasons for unfollowed diffs, plugin-root lookup, init/MCP onboarding, vc-secrets from zero, drill M4).

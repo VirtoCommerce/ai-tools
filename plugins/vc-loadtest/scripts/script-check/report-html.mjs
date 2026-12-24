@@ -9,15 +9,17 @@
 // the smoke attempts show the journeys' outcomes (journey_outcome: completed / skipped / failed and why) as
 // information next to their verdict.
 import { LOAD_TESTS } from "../lib/branch-rules.mjs";
+import { FLOW_CSS, FLOW_HTML, FLOW_JS, scriptJson } from "./report-flow.mjs";
 
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-export const NEW_HISTORY_LINE = "new history line: no comparison with the previous baseline until a new baseline is pinned";
+export const NEW_HISTORY_LINE = "new history line: the load itself changed, so the first clean run after it becomes the new base (D-087, D-088)";
+export const LINE_CONTINUES = "the load is unchanged: the history line continues; the run report marks the operations whose requests changed (D-088)";
 
-const CSS = `
+export const CSS = `
 :root{--bg:#f7f7f5;--card:#fff;--ink:#1f2328;--mute:#656d76;--line:#d8dee4;--ok:#1a7f37;--okbg:#dafbe1;--bad:#cf222e;--badbg:#ffebe9;--warn:#9a6700;--warnbg:#fff8c5;--info:#0969da;--infobg:#ddf4ff;--rem:#6e7781;--rembg:#eaeef2}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--ink:#e6edf3;--mute:#8d96a0;--line:#30363d;--ok:#3fb950;--okbg:#12261e;--bad:#f85149;--badbg:#2d1215;--warn:#d29922;--warnbg:#2e2310;--info:#4493f8;--infobg:#0c2d6b;--rem:#8d96a0;--rembg:#21262d}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-main{max-width:1160px;margin:0 auto;padding:32px 24px 64px}h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:36px 0 12px}h3{font-size:16px;margin:22px 0 8px}
+main.details{max-width:1160px;margin:0 auto;padding:24px 24px 64px}main.details h2{font-size:19px;margin:36px 0 12px}main.details h2.first{font-size:24px;margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}h3{font-size:16px;margin:22px 0 8px}
 .sub{color:var(--mute);margin:0 0 16px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}.card b{display:block;font-size:24px}
 .card span{color:var(--mute);font-size:13px}.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12.5px;font-weight:600;white-space:nowrap}
@@ -108,10 +110,11 @@ function stepMapTable(group, s, renamed) {
 const KIND_VIEW = Object.freeze({ added: ["add", "added"], renamed: ["chg", "renamed"], removed: ["rem", "removed"], "selection-set-changed": ["chg", "document changed"], "variables-changed": ["chg", "variables changed"], "different-documents": ["chg", "two documents"] });
 
 /**
- * @param {{ decisions: object, diff?: string, classes?: object|null, base?: string, repoUrl?: string|null, generatedAt?: string }} input
+ * @param {{ decisions: object, diff?: string, classes?: object|null, base?: string, repoUrl?: string|null, generatedAt?: string, flow?: object|null }} input
+ *   flow: the interactive map's data (report-flow.mjs flowData), drawn first when given
  * @returns {string} the HTML page
  */
-export function renderReport({ decisions: d, diff = "", classes = null, base = "main", repoUrl = null, generatedAt = new Date().toISOString() }) {
+export function renderReport({ decisions: d, diff = "", classes = null, base = "main", repoUrl = null, generatedAt = new Date().toISOString(), flow = null }) {
   const c = classes || { changes: [], thresholds: [], delays: [], newOps: [], steps: {}, versions: null };
   const entries = d.entries || [];
   const follow = entries.filter((e) => e.bin === "follow");
@@ -143,13 +146,13 @@ export function renderReport({ decisions: d, diff = "", classes = null, base = "
     (c.delays || []).some((p) => p.status === "new") && "Do the new pauses keep the run above <code>verdict.minOrdersPct</code> (completed orders)?",
     flowCrit.length && "Do the changed pages and journeys follow the storefront (the walks' HAR shows the new path)?",
     varCrit.length && "Do the changed operation variants (harness Rule 5) follow forms the walks' HAR shows — and is a new series wanted?",
-    v && v.newHistoryLine && "Pin a new baseline after the first official run of this history line?",
+    v && v.newHistoryLine && "The load changes: is a new base (no comparison with the earlier sprints) what you want?",
     crit("security").length && "Is the change to how the run takes its accounts and password needed?",
     (c.newOps || []).length && "The new operations have no threshold: derive one from a clean run.",
   ].filter(Boolean);
   const critical = critCount || (c.newOps || []).length ? `<section class="crit">
 <h2>Critical changes — owner approval needed</h2>
-${v ? `<p>${v.newHistoryLine ? `<b>${esc(NEW_HISTORY_LINE)}.</b>` : "The versions are unchanged: the history line continues."}</p><table><tr><th>Version</th><th>Before</th><th>After</th><th></th></tr>${versionRows}</table>` : stepCrit.length ? `<p><b>The step map changes: ${esc(NEW_HISTORY_LINE)}.</b> (The versions were not computed${c.versionsError ? `: ${esc(c.versionsError)}` : " here"}.)</p>` : ""}
+${v ? `<p>${v.newHistoryLine ? `<b>${esc(NEW_HISTORY_LINE)}.</b>` : `${esc(LINE_CONTINUES[0].toUpperCase() + LINE_CONTINUES.slice(1))}.`}</p><table><tr><th>Version</th><th>Before</th><th>After</th><th></th></tr>${versionRows}</table>` : stepCrit.length ? `<p><b>The step map changes</b> — steps and requests do not start a new history line; the run report marks the operations they touch. (The versions were not computed${c.versionsError ? `: ${esc(c.versionsError)}` : " here"}.)</p>` : ""}
 ${stepCrit.length ? `<h3>Step map ${tag("comparability")}</h3><ul>${stepCrit.map((x) => `<li>${esc(x.detail)}</li>`).join("")}</ul>` : ""}
 ${flowCrit.length ? `<h3>Pages and journeys ${tag("comparability")}</h3><ul>${flowCrit.map((x) => `<li><code>${esc(x.path)}</code> — ${esc(x.detail.replace(`${x.path} `, ""))}</li>`).join("")}</ul>` : ""}
 ${thRows ? `<h3>Thresholds</h3><table><tr><th>Profile</th><th>Operation</th><th>Before</th><th>After</th><th>Action</th></tr>${thRows}</table>` : ""}
@@ -190,11 +193,24 @@ ${decide.length ? `<h3>To decide</h3><ul class="decide">${decide.map((q) => `<li
   }).join("");
   const noise = d.noise ? `${d.noise.total} request(s) the script never makes (images, fonts, third-party hosts, CORS) — counted, not judged.` : "";
   const walks = Object.entries(d.walks || {}).map(([g, ws]) => `${esc(g)}: ${ws.map((w) => `walk ${esc(w.walk)} — ${esc(w.steps)} steps, ${esc(w.calls)} calls`).join("; ")}`).join("<br>");
+  const status = [
+    `<span>Verdict: <b>${esc(otext)}</b></span>`,
+    `<span>Dry-run without the stand: <b>${dr ? (dr.pass ? "passed" : "failed") : "not run"}</b></span>`,
+    `<span>Smoke on the stand: <b>${last ? (last.pass === true ? `passed at attempt ${attempts.length} of 3` : last.pass === false ? `failed (attempt ${attempts.length} of 3)` : "running") : "not run"}</b></span>`,
+    critCount ? `<span><b>${critCount}</b> critical ${critCount === 1 ? "change" : "changes"} to approve</span>` : "<span>No critical change</span>",
+  ].join("");
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Load-test script update — sprint ${esc(d.sprint)}</title><style>${CSS}</style></head>
-<body><main>
+<title>Load-test script update — sprint ${esc(d.sprint)}</title><style>${CSS}${FLOW_CSS}</style></head>
+<body>
+<header class="f-top"><div class="f-wrap">
 <h1>Load-test script update — sprint ${esc(d.sprint)}</h1>
+<p>The plugin walked the storefront like a real user, compared the requests it saw with the load script and updated the script. The map shows each kind of user's path through the storefront, where they choose and how often, and every request each step sends — coloured where this update changed it.</p>
+<div class="f-status">${status}</div>
+</div></header>
+${flow ? `${FLOW_HTML}\n<script type="application/json" id="f-data">${scriptJson(flow)}</script>\n<script>${FLOW_JS}</script>` : ""}
+<main class="details">
+<h2 class="first">Details for the reviewer</h2>
 <p class="sub">Branch <code>${esc(d.branch)}</code> against <code>${esc(base)}</code> · check <code>${esc(d.checkId || "—")}</code> · generated ${esc(generatedAt)}</p>
 <p class="verdict"><span class="pill ${ocls}">${esc(otext)}</span>${d.smokes?.passedSha ? ` — the official run goes at <code>${esc(String(d.smokes.passedSha).slice(0, 12))}</code>` : ""}${critCount ? ` · <span class="tag">${critCount} CRITICAL</span>` : ""}</p>
 <div class="legend"><span class="op add">added</span><span class="op chg">changed</span><span class="op rem">removed</span><span class="tag">CRITICAL: type</span><span>= changes comparability, load or thresholds — owner approval needed</span></div>

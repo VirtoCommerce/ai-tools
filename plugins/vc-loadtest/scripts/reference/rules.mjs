@@ -123,7 +123,7 @@ export function cases() {
   const INIT = "export class PayInit extends GraphQLOperation<void> {\n  constructor() { super('Pay', 'Init'); }\n  checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\n";
   const BARE = (n) => `export class C${n} extends GraphQLOperation<void> {\n  constructor() { super('Get_${n}'); }\n  checks() { return { 'ok': (d: any) => !!d }; }\n}\n`;
   out.push(row("z49", "a deleted variant's check on a sibling the base already had, a class and suffix renamed together without it, a non-variant name with an underscore: all refused", [true, true, true], [
-    typeof checkOracle({ [OPS]: INIT + PAIR }, { [OPS]: INIT + MERGED.replace("'has total': (d: any) => !!d?.total", "") }) === "string",
+    typeof checkOracle({ [OPS]: INIT + PAIR }, { [OPS]: INIT + MERGED.replace("'has total': (d: any) => !!d?.total", "") }, { replaced: GONE }) === "string",
     typeof checkOracle({ [OPS]: PAIR }, { [OPS]: PAIR.replace("class PayMethod", "class PayX").replace("'UpdateMethod'", "'UpdateX'").replace("checks() { return { 'has total': (d: any) => !!d?.total }; }\n}\nexport class PayAddress", "variables() { return {}; }\n}\nexport class PayAddress") }) === "string",
     typeof checkOracle({ [OPS]: BARE("Thing") + BARE("Other") }, { [OPS]: BARE("Other") }) === "string",
   ]));
@@ -257,10 +257,45 @@ export function cases() {
     /the name Function, which the file does not declare/.test(R("export function f() { function Function(): any; return Function('return 1')(); }")),
     R("export function n(a: string): string;\nexport function n(a: number): string;\nexport function n(a: unknown): string { return String(a); }\nexport const s = n(1);"),
   ]));
+  // Review nit #34 (0.5.4): exact class+operation matches first — class A renamed onto operation Z while class B keeps
+  // X: a greedy match gave B's entry to A and refused a branch that removed nothing.
+  const K = (c, op) => `export class ${c} extends GraphQLOperation<void> {\n  constructor() { super('${op}'); }\n  checks() { return { 'ok': (d: any) => !!d }; }\n}\n`;
+  out.push(row("z54", "an entry matched exactly (class and operation) first: renaming one class's operation next to a sibling with the same entry keeps the oracle", null, checkOracle({ [OPS]: K("A", "X") + K("B", "X") }, { [OPS]: K("B", "X") + K("A", "Z") })));
+  // Review nits #37, #39–#45 (0.5.4): shapes the allowlist let through. Each is refused, naming what it is; the shapes
+  // next to them that the harness uses (a <!-- in a string or a comment, a return in an arrow inside a constructor, a
+  // number outside a loop's header in pages/) are not.
+  const NITS = {
+    "<!-- outside a string or a comment": "export const a = 1;\nexport const c = a <!--a;",
+    "--> outside a string or a comment": "export let a = 1;\nexport function f() { a-->0; }",
+    "an assignment to the global undefined": "export function f() { undefined = 1; }",
+    "a var or using declaration": "export function f(x: any) { { await using y = x; } }",
+    "a class member named config": "export class A { config = 1; }",
+    "a parameter property named data": "export class A { constructor(readonly data: number) {} }",
+    "a return of a value in a constructor": "export class A { constructor() { return {}; } }",
+    "a string export name": "const a = 1;\nexport { \"a\" as b };",
+    "in a loop's header": "export function f(api: any) { for (let i = 0; i < 1000; i++) api.send(); }",
+    "an operation's super() takes string literals": "import { GraphQLOperation as Op } from '../operations/GraphQLOperation.ts';\nconst n = 'S';\nexport class S extends Op<void> { constructor() { super(n); } }",
+    "a declared or imported class name only": "import { GraphQLOperation } from '../operations/GraphQLOperation.ts';\nconst Op = GraphQLOperation;\nexport class S extends Op { constructor() { super('S'); } }",
+  };
+  out.push(row("z53", `the review nits' shapes (${Object.keys(NITS).length}) are refused, naming what they are; their harmless neighbours are not`, [[], ""], [
+    Object.entries(NITS).filter(([kind, src]) => !R(src).includes(kind)).map(([kind]) => kind),
+    R("// <!-- -->\nexport const s = '<!-- -->' + `-->${'a'}`;\nconst N = 8;\nexport class A { constructor() { const f = () => { return 1; }; f(); } }\nexport function g(api: any) { for (let i = 0; i < N; i++) api.send(i, 5); }"),
+  ]));
   out.push(row("z43", "a refusal names the file and the line; a removed file and a file that is not code are not judged", [true, [], []], [
     /^pages\/ProductPage\.ts:3: the name __ENV/.test(sprintCodeRefusals(PG, null, "export const a = 1;\n\nexport const e = __ENV.X;")[0] || ""),
     sprintCodeRefusals(PG, "export const e = __ENV.X;", null),
     sprintCodeRefusals(`${LOAD_TESTS}graphql/GetMe.graphql`, null, "query GetMe { me { id } }"),
   ]));
+  // D-084 (0.5.5): the account pool is the rest of the model at either path — the top-level shared pool and a group's
+  // own range in an older harness — so a sprint branch changing it is refused, naming the key.
+  out.push(row("z55", "a sprint branch changing the shared pool (top-level accounts) is refused, its _note too (the rest of the model)", { ranges: true, added: true, note: true }, (() => {
+    const pooled = mj(); for (const g of Object.values(pooled.groups)) delete g.accounts;
+    pooled.accounts = { prefix: "loadtest", domain: "example.invalid", ranges: [{ from: 1, to: 10 }] };
+    const on = (after, before = pooled) => classify(null, { extra: { [`${LOAD_TESTS}model.json`]: [JSON.stringify(before), JSON.stringify(after)] } });
+    const wider = structuredClone(pooled); wider.accounts.ranges.push({ from: 20, to: 30 });
+    const noted = structuredClone(pooled); noted.accounts._note = "a note";
+    return { ranges: refusedFor(on(wider), /model\.json accounts\.ranges changed/), added: refusedFor(on(pooled, mj()), /model\.json accounts changed/), note: refusedFor(on(noted), /model\.json accounts\._note changed/) };
+  })()));
+  out.push(row("z56", "a sprint branch changing a group's own range (an older harness) is refused", true, (() => { const m = mj(); m.groups.Group1.accounts.to = 11; return refusedFor(withModel(m), /model\.json groups\.Group1\.accounts\.to changed/); })()));
   return out;
 }
