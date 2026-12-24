@@ -8372,5 +8372,53 @@
     "pass_rate": 90.32,
     "duration_minutes": 170.07,
     "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-24-1236",
+    "date": "2026-12-24",
+    "suiteId": "023",
+    "suiteName": "Marketing Promotions",
+    "environment": "vcst",
+    "browser": "playwright-chrome",
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "pass_rate": 100,
+    "duration_minutes": 34.57,
+    "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-24-1239",
+    "date": "2026-12-24",
+    "suiteId": "045",
+    "suiteName": "Accessibility Tests (A11Y-CC-005..007 only)",
+    "environment": "vcst",
+    "browser": "playwright-edge",
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "pass_rate": 100,
+    "duration_minutes": 3,
+    "mode": "interactive"
+  },
+  {
+    "runId": "REG-2026-12-24-1433",
+    "date": "2026-12-24",
+    "suiteId": "072f",
+    "suiteName": "Configurable Products UI — Promotions",
+    "environment": "vcst",
+    "browser": "playwright-chrome",
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "blocked": 0,
+    "skipped": 0,
+    "pass_rate": 100,
+    "duration_minutes": 15.12,
+    "mode": "interactive"
   }
 ]

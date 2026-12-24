@@ -67,48 +67,28 @@ User logged in as {{USER_EMAIL}}. Configurable product with required File sectio
 [STATE] Valid file accepted after 0-byte rejection attempt","[CONSOLE] No unhandled server errors (5xx) for 0-byte upload attempt
 [NETWORK] Upload API returns 4xx for 0-byte file; 200 for valid file
 [API] addItem blocked before valid file; succeeds after valid file uploaded","0-byte file accepted without error; required section satisfied by 0-byte file; add-to-cart succeeds with 0-byte file; server 500 on 0-byte upload attempt","Remove item from cart after test","VCST-4827","Manual"
-"CFG-FILE-004","Cart Quantity Counter Does Not Increment When Required Section Is Unfilled","Configurable Products > File Section > Quantity Validation","High","BL-CAT-006; BL-CART-001","ECL-7.3","[PRE:SIGNIN_AS:USER_DEFAULT]
+"CFG-FILE-005","Add to Cart Is Disabled When a Required Section Is Unfilled","Configurable Products > File Section > Add-to-Cart Validation","High","BL-CAT-006","ECL-7.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in as {{USER_EMAIL}}. Configurable product with required File section at {{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url).","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, product_url=@td(CFG_REQUIRED_FILE_CHILD.url)","[NAV] {{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url)
-[WAIT] Product configuration widget visible
-[ASSERT] Required File section is unfilled (no file uploaded)
-[SCROLL] Scroll to quantity control
-[ASSERT] Record current quantity counter value (should be 1 or default)
-[ACT] Click '+' (increase quantity) button on the quantity spinbutton
-[WAIT] 500ms for any UI response
-[ASSERT] Quantity counter value has NOT changed from initial value
-[ACT] Click '+' button a second time
-[WAIT] 500ms
-[ASSERT] Quantity counter still unchanged (required section still unfilled)
-[ACT] Upload valid file: Logo1.png via file upload control
-[WAIT] File appears in upload list
-[ACT] Click '+' on quantity counter
-[WAIT] Quantity increments","[STATE] Quantity counter does not increment when required File section is unfilled
-[DOM] Quantity value unchanged after clicking '+' with no file uploaded
-[STATE] Quantity counter increments normally once required section is fulfilled","[CONSOLE] No JS errors when clicking '+' with unfilled required section
-[NETWORK] No add-to-cart API calls triggered by quantity increment alone","Quantity incrementing with unfilled required section; counter reaching 2 or higher before file uploaded; JS error on quantity click","Navigate away; no cart cleanup needed","VCST-4828","Manual"
-"CFG-FILE-005","Add-to-Cart Plus Button Disabled When Required Section Is Unfilled","Configurable Products > File Section > Add-to-Cart Validation","High","BL-CAT-006","ECL-7.3","[PRE:SIGNIN_AS:USER_DEFAULT]
-[PRE:RESET_CART]
-User logged in as {{USER_EMAIL}}. Configurable product with required File section at {{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url).","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, product_url=@td(CFG_REQUIRED_FILE_CHILD.url)","[NAV] {{FRONT_URL}}@td(CFG_REQUIRED_FILE_CHILD.url)
-[WAIT] Product configuration widget visible
-[ASSERT] Required File section is unfilled
-[SCROLL] Scroll to Add-to-Cart area
-[ASSERT] 'Add to Cart' '+' button (or add-to-cart control) is disabled or visually inactive
-[ACT] Attempt to click the 'Add to Cart' '+' button
+[WAIT] Numbered configurator sections visible
+[ASSERT] Required File section is unfilled and is listed under ""Before you add to cart:""
+[SCROLL] Scroll to the Add to cart area
+[ASSERT] The ""Add to cart"" button is disabled (no quantity stepper exists on the PDP)
+[ACT] Attempt to click the ""Add to cart"" button
 [WAIT] 300ms
 [ASSERT] No item added to cart — cart badge unchanged
-[ASSERT] Validation error or tooltip visible indicating required section must be filled
+[ASSERT] The row ""<section> — required"" is still listed
 [ACT] Upload valid file: Logo1.png via file upload control
 [WAIT] Logo1.png appears in uploaded files list
-[SCROLL] Scroll to Add-to-Cart area
-[ASSERT] 'Add to Cart' '+' button is now enabled
-[ACT] Click 'Add to Cart'
-[WAIT] Success notification visible OR cart badge increments","[DOM] 'Add to Cart' '+' button has disabled attribute or aria-disabled='true' when required section unfilled
-[STATE] No cart item created when disabled button clicked
-[DOM] Button becomes enabled after required File section is fulfilled
-[DOM] Success notification shown after clicking enabled button","[CONSOLE] No JS errors when clicking disabled button
+[SCROLL] Scroll to the Add to cart area
+[ASSERT] The ""Add to cart"" button is now enabled and the row is gone
+[ACT] Click ""Add to cart""
+[WAIT] Success notification visible OR cart badge increments","[DOM] ""Add to cart"" has the disabled attribute or aria-disabled='true' when the required section is unfilled
+[STATE] No cart item created when the disabled button is clicked
+[DOM] Button becomes enabled after the required File section is fulfilled
+[DOM] Success notification shown after clicking the enabled button","[CONSOLE] No JS errors when clicking disabled button
 [NETWORK] No addItem API call made when button is disabled
-[API] addItem mutation succeeds after file uploaded — errors[] is empty","Button clickable despite being visually disabled; cart badge incrementing with unfilled required section; button not becoming enabled after file upload","Remove item from cart after test","VCST-4829","Manual"
+[API] addItem mutation succeeds after file uploaded — errors[] is empty","Button clickable despite being visually disabled; cart badge incrementing with unfilled required section; button not becoming enabled after file upload","Remove item from cart after test","VCST-4829 | Synced: VCST-7308 (2026-12-18)","Manual"
 "CFG-FILE-006","File Section — Multiple Files Upload and Individual Remove","Configurable Products > File Section > Upload Management","Medium","BL-CAT-006","ECL-7.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 User logged in as {{USER_EMAIL}}. Configurable product with optional File section at {{FRONT_URL}}@td(CFG_FILE_UPLOAD.url).","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, product_url=@td(CFG_FILE_UPLOAD.url)","[NAV] {{FRONT_URL}}@td(CFG_FILE_UPLOAD.url)
 [WAIT] Configuration widget visible
@@ -256,9 +236,10 @@ User logged in as {{USER_EMAIL}}. Product AGENT-TEST-Config-Gift-Box-20260324 ha
 [NAV] Open cart
 [ASSERT] Cart line item shows 'Congratulations on your new home!'","[STATE] Empty optional text field does not block add-to-cart
 [STATE] Filled optional text field value preserved in cart
-[DOM] Cart shows text value when provided; no text shown when left empty","[CONSOLE] No errors for either scenario
+[DOM] Cart shows text value when provided; no text shown when left empty
+[DOM] A cleared or whitespace-only optional text is not sent and the cart line has no empty component row for it","[CONSOLE] No errors for either scenario
 [NETWORK] Both addItem calls return 200
-[API] addItem response errors[] empty for both empty and filled text","Optional text blocking add-to-cart when empty; text value missing from cart; wrong item added","Remove both cart items after test","VCST-4806; PR #107; PR #2235; Synced: VCST-4806 (2026-04-13)","Manual"
+[API] addItem response errors[] empty for both empty and filled text","Optional text blocking add-to-cart when empty; text value missing from cart; wrong item added","Remove both cart items after test","VCST-4806; PR #107; PR #2235; Synced: VCST-4806 (2026-04-13) | Synced: VCST-7308 (2026-12-18)","Manual"
 "CFG-TEXT-004","Text Section — Long Text at 100-Char Boundary Preserved in Cart and Order","Configurable Products > Text Section > Max Length E2E","Medium","BL-CAT-006","ECL-7.2","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in as {{USER_EMAIL}}. Product AGENT-TEST-Config-Gift-Box-20260324 has optional Text section with maxLength 100.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, product_slug=AGENT-TEST-Config-Gift-Box-20260324","[NAV] {{FRONT_URL}} — navigate to product AGENT-TEST-Config-Gift-Box-20260324
@@ -317,22 +298,6 @@ User logged in as {{USER_EMAIL}} with {{USER_PASSWORD}}. Product AGENT-TEST-RING
 [FORMAT] Text displayed accurately without truncation at all stages","[ADMIN] Admin order detail shows 'With Love Always' in line item configuration
 [API] Order creation POST returns 201; errors[] empty
 [CONSOLE] No errors across entire checkout flow","Text missing at any stage; text truncated; different text shown than entered; order creation failing","None (order placed for test verification)","VCST-4806; PR #107; PR #2235; Synced: VCST-4806 (2026-04-13)","Manual"
-"CFG-TEXT-007","Text Section — Required Text Quantity Counter Blocked When Field Empty (Parallel to VCST-4828)","Configurable Products > Text Section > Quantity Validation","High","BL-CAT-006; BL-CART-001","ECL-7.3","[PRE:SIGNIN_AS:USER_DEFAULT]
-User logged in as {{USER_EMAIL}}. Product AGENT-TEST-RING-TXT-CFG-20260327 has required Text section.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, product_slug=AGENT-TEST-RING-TXT-CFG-20260327","[NAV] {{FRONT_URL}} — navigate to product AGENT-TEST-RING-TXT-CFG-20260327
-[WAIT] Configuration widget visible
-[ASSERT] Required Text section field is empty
-[SCROLL] Scroll to quantity spinbutton
-[ASSERT] Record current quantity value (expect 1)
-[ACT] Click '+' on quantity counter
-[WAIT] 500ms
-[ASSERT] Quantity counter has NOT changed (remains at 1)
-[ACT] Type 'Engraved' into required text field
-[WAIT] Field updated
-[ACT] Click '+' on quantity counter
-[WAIT] Quantity increments","[STATE] Quantity '+' does not increment when required text section is empty
-[DOM] Quantity value unchanged after clicking '+' with empty required text
-[STATE] Quantity increments after required text section is filled","[CONSOLE] No JS errors when clicking '+' with empty required text
-[NETWORK] No addItem API calls triggered by quantity increment alone","Counter incrementing with empty required text; JS error on quantity click; counter not incrementing after text filled","Navigate away; no cart cleanup needed","VCST-4828","Manual"
 "CFG-TEXT-008","Text Section — Add-to-Cart Button Disabled When Required Text Is Empty (Parallel to VCST-4829)","Configurable Products > Text Section > Add-to-Cart Validation","High","BL-CAT-006","ECL-7.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 User logged in as {{USER_EMAIL}}. Product AGENT-TEST-RING-TXT-CFG-20260327 has required Text section.","user={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}, product_slug=AGENT-TEST-RING-TXT-CFG-20260327","[NAV] {{FRONT_URL}} — navigate to product AGENT-TEST-RING-TXT-CFG-20260327
