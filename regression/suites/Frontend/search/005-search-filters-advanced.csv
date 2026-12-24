@@ -77,31 +77,31 @@ Organizations with different attributes exist; user has org search access","url=
 "SRCH-NEW-012","Search Results - Show in Stock Checkbox Default and Toggle","Search > Filters > Checkboxes","High","BL-CAT-002","","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 Navigate to /search?q=hoodie","url={{FRONT_URL}}/search?q=hoodie","[NAV] Navigate to {{FRONT_URL}}/search?q=hoodie
 [WAIT] Wait for results page
-[ASSERT] Verify 'Show in stock' checkbox is checked by default
+[ASSERT] At a viewport 1024px or wider verify the 'In stock' toolbar switch is on by default
 [ASSERT] Verify corresponding chip is present in chip bar
-[ACT] Uncheck 'Show in stock'
+[ACT] Turn the 'In stock' switch off
 [WAIT] Wait for results to update
 [ASSERT] Verify chip removed from chip bar; result count may change
-[ACT] Re-check 'Show in stock'
+[ACT] Turn the 'In stock' switch on again
 [WAIT] Wait for results to restore
-[ASSERT] Verify chip returns and results restored","[STATE] 'Show in stock' is checked on page load by default
+[ASSERT] Verify chip returns and results restored","[STATE] The 'In stock' switch is on on page load by default
 [DOM] Chip for 'Show in stock' present in chip bar by default
-[STATE] Unchecking removes chip; result count may change to include out-of-stock
-[STATE] Re-checking restores chip and original result set","[NETWORK] no 4xx/5xx on checkbox toggle
-[CONSOLE] no TypeError or JS errors","Checkbox not checked by default; chip absent on page load; chip not appearing/disappearing on toggle; console TypeError","none","","Manual"
+[STATE] Turning it off removes chip; result count may change to include out-of-stock
+[STATE] Turning it on again restores chip and original result set","[NETWORK] no 4xx/5xx on checkbox toggle
+[CONSOLE] no TypeError or JS errors",Switch not on by default; chip absent on page load; chip not appearing/disappearing on toggle; console TypeError,"none",Synced: VCST-6246 (2026-12-24),"Manual"
 "SRCH-NEW-013","Search Results - Purchased Before Checkbox","Search > Filters > Checkboxes","Medium","BL-CAT-002","ECL-3.1","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 User authenticated with prior purchases; navigate to /search?q=hoodie","url={{FRONT_URL}}/search?q=hoodie; email=@td(USER_DEFAULT.email); password=@td(USER_DEFAULT.password)","[NAV] Log in and navigate to {{FRONT_URL}}/search?q=hoodie
 [WAIT] Wait for results
-[ASSERT] Verify 'Purchased before' is unchecked by default
-[ACT] Check 'Purchased before'
+[ASSERT] At a viewport 1024px or wider verify the 'Purchased before' toolbar switch is off by default
+[ACT] Turn the 'Purchased before' switch on
 [WAIT] Wait for results to filter
 [ASSERT] Verify chip appears; results filtered to prior purchases
-[ACT] Uncheck 'Purchased before'
+[ACT] Turn the 'Purchased before' switch off
 [WAIT] Wait for results to restore
-[ASSERT] Verify chip removed; full results return","[STATE] 'Purchased before' unchecked by default
-[STATE] Checking adds chip and filters to previously purchased products
-[STATE] Unchecking removes chip and restores all results","[NETWORK] no 4xx/5xx on checkbox toggle
-[CONSOLE] no TypeError or JS errors","'Purchased before' not available for authenticated user; chip not appearing on check; results not filtered to prior purchases; console TypeError","none","","Manual"
+[ASSERT] Verify chip removed; full results return","[STATE] The 'Purchased before' switch is off by default
+[STATE] Turning it on adds chip and filters to previously purchased products
+[STATE] Turning it off removes chip and restores all results","[NETWORK] no 4xx/5xx on checkbox toggle
+[CONSOLE] no TypeError or JS errors",'Purchased before' not available for authenticated user; chip not appearing when switched on; results not filtered to prior purchases; console TypeError,"none",Synced: VCST-6246 (2026-12-24),"Manual"
 "SRCH-NEW-014","Search Results - Sidebar Facet Filter","Search > Filters > Sidebar","High","BL-CAT-002, BL-SRCH-001","","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 Navigate to /search?q=hoodie; sidebar shows Color facet","url={{FRONT_URL}}/search?q=hoodie","[NAV] Navigate to {{FRONT_URL}}/search?q=hoodie
 [WAIT] Wait for results and sidebar
@@ -136,14 +136,14 @@ Navigate to /search?q=hoodie; apply sidebar facet filter","url={{FRONT_URL}}/sea
 Storefront is accessible","url={{FRONT_URL}}/search?q=xyzqwerty9876543","[NAV] Navigate to {{FRONT_URL}}/search?q=xyzqwerty9876543
 [WAIT] Wait for no-results page to load
 [ASSERT] Verify heading shows sorry message with query term bold
-[ASSERT] Verify 'There are no results found' message visible
+[ASSERT] Verify 'No products match your search or filters' message visible
 [ASSERT] Verify 'Reset search' button visible
 [ASSERT] Verify no product cards displayed
 [ASSERT] Verify no sidebar filters displayed","[DOM] h1 shows sorry/no-results message with the query term displayed (bold or highlighted)
-[DOM] 'There are no results found' message visible
+[DOM] 'No products match your search or filters' message visible
 [DOM] 'Reset search' button present
 [STATE] No product cards or sidebar filter panel shown","[NETWORK] POST /graphql (searchProducts) returns HTTP 200 (not 5xx)
-[CONSOLE] no TypeError or JS errors","Error page instead of no-results UI; product cards appearing for nonsense query; Reset search button absent; console TypeError","none","E2E-SEARCH-004, SRCH-003","Manual"
+[CONSOLE] no TypeError or JS errors","Error page instead of no-results UI; product cards appearing for nonsense query; Reset search button absent; console TypeError","none","E2E-SEARCH-004, SRCH-003 | Synced: VCST-7306 (2026-12-24)","Manual"
 "SRCH-NEW-017","Search - Reset Search Button Clears Query","Search > No Results","High","BL-SRCH-003","","[PRE:SIGNIN_AS:ORG_USER_DEFAULT]
 On no-results page /search?q=xyzqwerty9876543","url={{FRONT_URL}}/search?q=xyzqwerty9876543","[NAV] Navigate to {{FRONT_URL}}/search?q=xyzqwerty9876543
 [WAIT] Wait for no-results page

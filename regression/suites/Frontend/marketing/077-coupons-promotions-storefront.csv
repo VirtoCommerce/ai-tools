@@ -720,12 +720,12 @@ User is authenticated. Cart has at least one item. Coupon @td(COUPON_10PCT.code)
 [CONSOLE] no errors","@td(STORE_PRIMARY.id) promotion leaks into other store's promotionCoupons response (store isolation bug), Stores field absent from Admin blade","none","VCST-4590","Manual"
 "CPN-049","Frontend Endpoint Bug — Coupons Page Must Call /graphql Not /xapi/graphql","Coupons & Promotions > API Integration","Critical","BL-PRICE-001","ECL-14.1","User is authenticated. Bug identified 2026-03-17: storefront coupons page was calling /xapi/graphql (returns 404) instead of /graphql (returns 14 coupons). Fix must be verified in the deployed build (vc-frontend PR #2198).","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/account/coupons
 [WAIT] 'All coupons & promotions' heading visible
-[WAIT] page content fully loaded (no loading spinner)","[DOM] at least one coupon card is visible — page is NOT showing empty state 'You don't have any coupons or promotions'
+[WAIT] page content fully loaded (no loading spinner)","[DOM] at least one coupon card is visible — page is NOT showing empty state 'No coupons or promotions yet'
 [STATE] coupon cards rendered with totalCount > 0","[NETWORK] POST request to {{FRONT_URL}}/graphql (NOT /xapi/graphql) returns HTTP 200 during page load
 [NETWORK] no request to /xapi/graphql is made for the promotionCoupons query
 [NETWORK] no 404 response on the GraphQL request for coupons
 [API] response body from /graphql contains promotionCoupons.totalCount = 14 (or current live count)
-[CONSOLE] no 404-related errors or 'failed to fetch' messages","Request to /xapi/graphql visible in network tab (bug not fixed), 404 on GraphQL request, empty state 'You don't have any coupons or promotions' visible, totalCount = 0 in response","none","VCST-4590","Automated"
+[CONSOLE] no 404-related errors or 'failed to fetch' messages","Request to /xapi/graphql visible in network tab (bug not fixed), 404 on GraphQL request, empty state 'No coupons or promotions yet' visible, totalCount = 0 in response","none",VCST-4590 | Synced: VCST-7306 (2026-12-24),"Automated"
 "CPN-050","Coupons Page — Pagination: Next Page Loads Additional Coupons","Coupons & Promotions > Pagination","High","BL-PRICE-001","ECL-14.1","User is authenticated. More public coupons exist than one page holds (the live total is whatever the page's own promotionCoupons response reports — never pin it). Pagination feature deployed (vc-frontend commit 05c0047 — add pagination, 2eb875a — use page size constant). Page size constant determines how many coupons appear per page.","email={{USER_EMAIL}}, password={{USER_PASSWORD}}, front_url={{FRONT_URL}}","[NAV] {{FRONT_URL}}/account/coupons
 [WAIT] 'All coupons & promotions' heading visible
 [WAIT] first page of coupon cards visible (spinner gone)

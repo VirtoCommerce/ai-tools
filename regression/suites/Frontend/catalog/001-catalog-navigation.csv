@@ -643,3 +643,196 @@ CAT-090,"Sort Control Breakpoint - Select Below 768px, Tabs From 768px",Catalog 
 [DOM] at 768: the radiogroup 'Sort by' is visible and there is 0 visible sort select; the applied sorting is the checked tab {OBSERVED} (vcst 2026-12-24)
 [REL] at every width exactly one of the two controls is shown: never both, never neither {OBSERVED} (vcst 2026-12-24)
 [STATE] the select below 768 is the expected control (owner decision on VCST-6299, although the ticket AC says the rail scrolls) {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1212)",[CONSOLE] no TypeError or JS errors,Both controls or neither at a width; select not showing the applied sort; select missing a sorting,none — read-only,VCST-6299; Archetype:RENDER Technique:BVA; Source: VirtoCommerce/vc-frontend#2771 | Promoted: REG-2026-12-24-1212 (2026-12-24),Automated
+CAT-091,"Mobile catalog panel at 390px - Back returns to the main rows, View all navigates and closes, Escape still closes after drilling in and after Back",Catalog > Mobile menu > Catalog panel,High,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 390x844.",url={{FRONT_URL}},"[VIEWPORT] 390x844
+[ASSERT] window.innerWidth=390 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/
+[ACT] click 'Main menu'
+[WAIT] the main rows are shown
+[ACT] click the 'Catalog' row
+[WAIT] the catalog section panel is shown
+[ASSERT] record the panel heading and the 'Back' button
+[KEY] Escape
+[ASSERT] record whether the menu is still shown
+[ACT] if the menu is closed, click 'Main menu'
+[WAIT] the main rows are shown
+[ACT] if the panel is not shown, click the 'Catalog' row
+[WAIT] the catalog section panel is shown
+[ACT] click 'Back'
+[WAIT] the main rows are shown
+[KEY] Escape
+[ASSERT] record whether the menu is still shown
+[ACT] if the menu is closed, click 'Main menu'
+[WAIT] the main rows are shown
+[ACT] click the 'Catalog' row
+[WAIT] the catalog section panel is shown
+[ACT] click 'View all products in the category'
+[WAIT] the catalog page is rendered","[DOM] the catalog panel has a 'Catalog' heading and a 'Back' button {OBSERVED} (vcst 2026-12-24)
+[DOM] 'Back' shows the main rows again and the panel heading is gone {OBSERVED} (vcst 2026-12-24)
+[REL] as many mobile menus as before opening, 0, after Escape pressed right after drilling into the panel (no nested control is expanded) {SPEC}
+[REL] as many mobile menus as before opening, 0, after Escape pressed right after 'Back' {SPEC}
+[NAV] 'View all products in the category' lands on /catalog {OBSERVED} (vcst 2026-12-24)
+[COUNT] 0 mobile menus on the catalog page {OBSERVED} (vcst 2026-12-24)",[CONSOLE] no TypeError or JS errors,"Escape does nothing after drilling into the panel or after Back (focus was on the removed row and fell to the body, outside the menu); View all leaves the menu open",none -- read-only,"VCST-6244 | Archetype:LIFECYCLE · Technique:ST | Source: VirtoCommerce/vc-frontend#2792 (the key listener is on the menu root) | Catches: Escape dead once the focused row is removed. Proof 2026-12-24 (vcst, theme 2.66.0-alpha.2764): both Escape assertions FAIL, focus on body",Draft
+CAT-092,"Stock text in grid and list - 10 or fewer reads Low stock: N, 11 or more reads In stock: N (9999+ above 9999); a variations product has its own stock cell in list view",Catalog > Product card > Stock,High,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080. Live-discover: simple products with available quantity exactly 10, exactly 11 and above 9999 and, for the list view, a product with variations (observed on vcst 2026-12-24: 10 in Power Tools, 11 in Business Laptops, above 9999 in Printers, variations in Products with options). Guard BLOCKED:PRECONDITION_UNMET if no product has exactly 10 or none has exactly 11 available.",url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/<category of the product with 10 available>
+[WAIT] product cards rendered
+[ACT] click 'Switch to grid view' if the list view is selected
+[WAIT] product cards rendered in grid view
+[ASSERT] record that product's stock chip text and its available quantity
+[ACT] click 'Switch to list view'
+[WAIT] the list rows show their stock cell
+[ASSERT] record the stock cell text of the same product
+[NAV] {{FRONT_URL}}/<category of the product with 11 available>
+[WAIT] product cards rendered
+[ASSERT] record the stock cell (list view) of that product
+[ACT] click 'Switch to grid view'
+[WAIT] product cards rendered in grid view
+[ASSERT] record its stock chip text, title and screen-reader text
+[NAV] {{FRONT_URL}}/<category of the product with more than 9999 available>
+[WAIT] product cards rendered in grid view
+[ASSERT] record that card's stock chip text, title and screen-reader text
+[ACT] click 'Switch to list view'
+[WAIT] the list rows show their stock cell
+[ASSERT] record the stock cell text of the same product
+[NAV] {{FRONT_URL}}/<category with a variations product>
+[WAIT] the list rows show their stock cell (click 'Switch to list view' if the grid is selected)
+[ASSERT] record the stock cell of the variations product row","[REL] the product with 10 available reads 'Low stock: 10' in grid and in list {OBSERVED} (vcst 2026-12-24)
+[REL] the product with 11 available reads 'In stock: 11' in list; in grid its chip has 'In stock: 11' as title and screen-reader text {OBSERVED} (vcst 2026-12-24)
+[REL] a product with more than 9999 available shows '9999+' in grid with 'In stock: 9999+' as title and screen-reader text, and reads 'In stock: 9999+' in list {OBSERVED} (vcst 2026-12-24)
+[DOM] a variations product row in list view has its own stock cell reading 'In stock: <number>', 'Low stock: <number>' or 'In stock' {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)",[CONSOLE] no TypeError or JS errors,10 available reads In stock; 11 available reads Low stock; a quantity above 9999 shown uncapped in any of the forms; the grid count has no spoken or tooltip name; a variations row has no stock cell,none -- read-only,"VCST-6246 | Archetype:BOUNDARY · Technique:BVA | Source: VirtoCommerce/vc-frontend#2786, #2798 | Catches: low-stock threshold off by one, unnamed bare count, missing list stock cell | Promoted: REG-2026-12-24-1427 (2026-12-24)",Automated
+CAT-093,Catalog loads 24 products per page - the next batch appends without repeats,Catalog > Pagination > Page size,Medium,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080. A listing with more than 48 products (the /catalog root).",url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/catalog
+[WAIT] product cards rendered
+[ASSERT] record `first` and `after` of the SearchProducts request and the card links in order
+[ACT] scroll to the end of the list (or click 'Load more')
+[WAIT] the next SearchProducts response is rendered
+[ASSERT] record `first`, `after` and the card links in order","[COUNT] the first request asks first=24 and after=0, and 24 cards render {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[COUNT] the next request asks first=24, after=24 and the list holds 48 cards {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[REL] the 48 card links are unique and the first 24 are unchanged {OBSERVED} (vcst 2026-12-24)",[CONSOLE] no TypeError or JS errors,16 cards per page; a card repeated or skipped at the batch boundary,none -- read-only,"VCST-6246 | Archetype:BOUNDARY · Technique:BVA | Source: VirtoCommerce/vc-frontend#2801 | Catches: page size not applied, offset drift between batches | Promoted: REG-2026-12-24-1427 (2026-12-24)",Automated
+CAT-094,Demo home - /demo-home renders the demo page while / keeps the store's own home page,Catalog > Demo home,High,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080. The store's home page at / is its own content page, not the demo home.",url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/
+[WAIT] the home content is rendered
+[ASSERT] record the first headings of /
+[NAV] {{FRONT_URL}}/demo-home
+[WAIT] the demo home hero and its categories are rendered
+[ASSERT] record the h1 and the headings","[DOM] /demo-home has the h1 'Source electronics the way your business buys.' and the sections 'Shop by category' and 'Popular with buyers' {OBSERVED} (vcst 2026-12-24)
+[COUNT] 0 demo home sections on / {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[REL] the headings of / differ from the headings of /demo-home {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)",[CONSOLE] no TypeError or JS errors,/demo-home is 404 or blank; the demo home replaced the store's page at /,none -- read-only,"VCST-7415 | Archetype:CONFIG · Technique:EP | Source: VirtoCommerce/vc-frontend#2816 | Catches: demo home taking over /, or 404/blank page | Promoted: REG-2026-12-24-1316 (2026-12-24)",Automated
+CAT-095,"Demo home - categories and Popular with buyers come from the store catalog; tiles, chips and cards open their targets and a guest can add a product to the cart",Catalog > Demo home,High,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080, then 375x812; empty cart. The subcategory chips are shown only on a wide tile (hidden at 375). Live-discover the categories: never fix names.","url={{FRONT_URL}}, store_id={{STORE_ID}}","[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/demo-home
+[WAIT] category tiles rendered
+[ASSERT] record the tile names and links
+[ACT] click 'All products' in the header
+[WAIT] the catalog menu is open
+[ASSERT] record the category names the menu lists
+[KEY] Escape
+[ACT] click one category tile
+[WAIT] the category page is rendered
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click one subcategory chip of a tile
+[WAIT] the subcategory page is rendered
+[NAV] {{FRONT_URL}}/demo-home
+[SCROLL] to 'Popular with buyers'
+[WAIT] product cards rendered
+[ACT] click the title of one product card
+[WAIT] the product page is rendered
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] on a card with a quantity stepper click 'Increase quantity'
+[WAIT] the header cart count updates
+[NAV] {{FRONT_URL}}/cart
+[ASSERT] record the cart lines
+[VIEWPORT] 375x812
+[ASSERT] window.innerWidth=375 (gate)
+[ACT] click 'Remove from cart' on the line
+[WAIT] the empty view is shown and the header cart badge is cleared
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click one category tile
+[WAIT] the category page is rendered
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click the title of one card in 'Popular with buyers'
+[WAIT] the product page is rendered
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click 'Increase quantity' on a card with a quantity stepper
+[WAIT] the header cart count updates","[REL] each clicked tile or chip opens the path of its own link or a path under it, not a 404, and the page h1 names the clicked category or one of its subcategories (a store content page on a category path may show a subcategory) {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1337)
+[REL] the product page h1 equals the clicked card title {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1337)
+[COUNT] after one 'Increase quantity' the guest cart holds exactly 1 line, that product, quantity 1 {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1337)
+[REL] the tile names are categories of the store catalog (same names as the catalog menu) {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1337)",[CONSOLE] no TypeError or JS errors,hardcoded category or product names that are not in the store catalog; a tile or card leading to 404; add to cart failing for a guest,"Remove the added product from the cart (cart must end empty: after removing, wait until the empty view is shown and the header cart badge is cleared)","VCST-7415 | Archetype:PARITY · Technique:EP | Source: VirtoCommerce/vc-frontend#2816 | Catches: demo content detached from the catalog, dead tiles, guest add-to-cart broken | Synced: REG-2026-12-24-1316 triage (2026-12-24) | Promoted: REG-2026-12-24-1412 (2026-12-24)",Automated
+CAT-096,"Demo home guest actions at 1440 and 375 - catalog, sales, cart, customer and quote links lead somewhere, none is covered, no horizontal scroll",Catalog > Demo home > Guest actions,Medium,BL-UI-004,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1440x900, then 375x812. The quotes module is on (the 'Request a quote' button is shown only then).",url={{FRONT_URL}},"[VIEWPORT] 1440x900
+[ASSERT] window.innerWidth=1440 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/demo-home
+[WAIT] the page and its product cards are rendered
+[ASSERT] check every visible link of the page receives the pointer (nothing covers it)
+[ASSERT] try a horizontal wheel scroll and record whether the h1 moves
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click 'Browse catalog'
+[WAIT] the catalog page is rendered
+[ASSERT] record the URL
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click 'Talk to sales'
+[WAIT] the catalog page is rendered
+[ASSERT] record the URL
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click the demo home link to '/cart'
+[WAIT] the cart page is rendered
+[ASSERT] record the URL
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click 'Become a customer'
+[WAIT] the sign-up page is rendered
+[ASSERT] record the URL
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click 'Request a quote'
+[WAIT] the sign-in page is rendered
+[ASSERT] record the URL
+[VIEWPORT] 375x812
+[ASSERT] window.innerWidth=375 (gate)
+[NAV] {{FRONT_URL}}/demo-home
+[WAIT] the page and its product cards are rendered
+[ASSERT] every visible link receives the pointer and the h1 does not move on a horizontal wheel scroll
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click 'Browse catalog'
+[WAIT] the catalog page is rendered
+[ASSERT] record the URL
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click 'Talk to sales'
+[WAIT] the catalog page is rendered
+[ASSERT] record the URL
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click the demo home link to '/cart'
+[WAIT] the cart page is rendered
+[ASSERT] record the URL
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click 'Become a customer'
+[WAIT] the sign-up page is rendered
+[ASSERT] record the URL
+[NAV] {{FRONT_URL}}/demo-home
+[ACT] click 'Request a quote'
+[WAIT] the sign-in page is rendered
+[ASSERT] record the URL","[NAV] 'Browse catalog' and 'Talk to sales' land on /catalog {OBSERVED} (vcst 2026-12-24)
+[NAV] the cart link lands on /cart and 'Become a customer' on /sign-up {OBSERVED} (vcst 2026-12-24)
+[NAV] 'Request a quote' for a guest lands on /sign-in with returnUrl=/account/quotes, not a 404 or a blank page {OBSERVED} (vcst 2026-12-24)
+[COUNT] 0 covered links at both widths {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[OVERFLOW] horizontal == false {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)",[CONSOLE] no TypeError or JS errors,a dead or 404 action; a link covered by an overlapping block; the page scrolls sideways,none -- read-only,"VCST-7415 | Archetype:RENDER · Technique:EG | Source: VirtoCommerce/vc-frontend#2816 | Catches: dead-end guest action, covered link, horizontal overflow | Promoted: REG-2026-12-24-1316 (2026-12-24)",Automated
+CAT-097,Brands search with no match shows No brands match your search and clearing it restores the list,Catalog > Brands > Empty state,Medium,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080. The store has brands.",url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/brands
+[WAIT] the alphabetical brand list is rendered
+[ASSERT] record the number of brand links
+[ACT] type a term that matches no brand (random string) into the brand search
+[KEY] Enter
+[WAIT] the empty view is shown
+[ACT] delete the typed term from the 'Search' field
+[KEY] Enter
+[WAIT] the list is rendered
+[ASSERT] record the number of brand links","[DOM] the empty view reads 'No brands match your search' with 'Check the spelling or try another keyword.' {OBSERVED} (vcst 2026-12-24)
+[COUNT] 0 brand links while the empty view is shown {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1337)
+[REL] after clearing the number of brand links equals the number before the search {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1337)",[CONSOLE] no TypeError or JS errors,a blank area instead of the empty view; the old list left under the empty view; the list not restored after clearing,none -- read-only,VCST-7306 | Archetype:RENDER · Technique:EP | Source: VirtoCommerce/vc-frontend#2685 | Catches: empty state missing or stuck after clearing | Synced: REG-2026-12-24-1316 triage (2026-12-24) | Promoted: REG-2026-12-24-1337 (2026-12-24),Automated
