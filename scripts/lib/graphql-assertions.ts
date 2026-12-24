@@ -1028,6 +1028,18 @@ export function getByPath(obj: unknown, path: string): unknown {
     //   foo[*?key=value]   → ARRAY of ALL elements where item.key === value
     //   foo[*?key!=value]  → ARRAY of ALL elements where item.key !== value
     //                       (chain .0 / .1 / .length on filtered result)
+    // Quoted key: foo['a.b'] / ['a.b'] — a property whose name holds dots (a setting name).
+    const quotedMatch = p.match(/^([^[\]]*)\[(['"])(.+)\2\]$/);
+    if (quotedMatch) {
+      const [, propName, , key] = quotedMatch;
+      if (propName) {
+        if (typeof cur !== "object" || cur === null) return undefined;
+        cur = (cur as Record<string, unknown>)[propName];
+      }
+      if (typeof cur !== "object" || cur === null) return undefined;
+      cur = (cur as Record<string, unknown>)[key];
+      continue;
+    }
     const filterMatch = p.match(/^(\w+)?\[(\*)?\?(\w+)(!?=)([^\]]+)\]$/);
     if (filterMatch) {
       const [, propName, allFlag, key, op, val] = filterMatch;
