@@ -1,6 +1,6 @@
 // scripts/tools/guard.mjs — what every bridge-launched vc-loadtest tool checks first.
 //
-// The tools (today: dispatch, and stand with whoami only; stage 2 adds publish, stage 3 the rest of stand) run only as the inner side of vc-init's $VC_RUN bridge (VCST-6073):
+// The tools (today: dispatch, and stand with whoami only; the stand stage adds the rest of stand) run only as the inner side of vc-init's $VC_RUN bridge (VCST-6073):
 // vc-secrets started them with their group's secrets, and the bridge handed them the pins of their trusted task
 // declaration in VC_LOADTEST_PINS, after dropping whatever the caller had exported. Run any other way they refuse:
 // without the bridge there are no pins, and without pins the tool would not know what it is allowed to touch.

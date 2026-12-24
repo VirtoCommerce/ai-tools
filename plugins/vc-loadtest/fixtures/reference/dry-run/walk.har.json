@@ -1,0 +1,12 @@
+{
+  "log": {
+    "version": "1.2",
+    "entries": [
+      {
+        "startedDateTime": "2026-12-16T10:00:00.000Z",
+        "request": { "method": "POST", "url": "https://storefront.invalid/graphql", "headers": [], "postData": { "mimeType": "application/json", "text": "{\"operationName\":\"GetMe\",\"query\":\"query GetMe { me { id userName } }\",\"variables\":{}}" } },
+        "response": { "status": 200, "headers": [], "content": { "mimeType": "application/json", "text": "{\"data\":{\"me\":{\"id\":\"u-1\",\"userName\":\"loadtest1@example.invalid\"}}}" } }
+      }
+    ]
+  }
+}

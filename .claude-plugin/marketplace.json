@@ -1,7 +1,7 @@
 {
   "name": "ai-tools",
   "description": "Virto Commerce internal QA tooling, published as a Claude Code marketplace for VC customers running the VC platform.",
-  "version": "0.18.0",
+  "version": "0.19.1",
   "owner": {
     "name": "Virto Commerce",
     "email": "support@virtocommerce.com"
@@ -40,7 +40,7 @@
     {
       "name": "vc-loadtest",
       "source": "./plugins/vc-loadtest",
-      "description": "IN DEVELOPMENT — load testing for Virto Commerce, built stage by stage. Stage 1: /loadtest-init sets a project up from an empty folder (three answers; the harness cloned, the run workflow, default branch and stand read from it, the repository token and the stand's two passwords stored by the operator in vc-secrets, a browser lane bound to the pool password); /loadtest-script brings the k6 script in step with the live storefront on the sprint branch (two browser walks per group, the comparison with the script's files, the fixes, a short CI smoke, one before/after HTML page); /loadtest-run launches the run in CI and downloads run.json and summary.json; /loadtest does both once per sprint. Depends on vc-init and vc-secrets. Can make mistakes: check what it writes before relying on it."
+      "description": "IN DEVELOPMENT — load testing for Virto Commerce, built stage by stage. /loadtest-init sets a project up from an empty folder (three answers; the harness cloned, the run workflow, default branch and stand read from it, the repository token and the stand's two passwords stored by the operator in vc-secrets, a browser lane bound to the pool password); /loadtest-script brings the k6 script in step with the live storefront on the sprint branch — two browser walks per group, the comparison with the script's files, the fixes (operations, pages, step map, new pauses, carried-over thresholds) checked by meaning against the harness rules, a dry-run in Node, a short CI smoke in the debug index, one interactive HTML report (each group's user path with its choices, repeats and the requests the update changed, then the critical changes), and ONE pull request per sprint that the operator is asked in chat to merge; /loadtest-data prepares our stand before a run (GO/NO-GO, including the stand on the newest module and platform releases, with its updated vc-package.json prepared when it is behind — the modules the new versions require added, the module set taken from VirtoStart for Virto's own stands, a pull request offered and opened after the operator's yes, never merged, and the stand then checked against that plan's target; the pool's orders since the zero point deleted after the operator's yes, carts cleared, stock to the target, reindex only if the search lags); /loadtest-run launches the run in CI (every unofficial run in the debug index) and downloads run.json and summary.json; /loadtest-report judges the run (PASS / DEGRADED / FAIL / INCONCLUSIVE by the thresholds in model.json, against the first clean run of its history line) and writes one report.html into the sprint folder of the PR; /loadtest does all four once per sprint. Depends on vc-init and vc-secrets. Can make mistakes: check what it writes before relying on it."
     }
   ]
 }

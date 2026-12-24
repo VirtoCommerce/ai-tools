@@ -1,12 +1,17 @@
-# vc-loadtest — load testing for Virto Commerce (in development; stage 1: script update + run)
+# vc-loadtest — load testing for Virto Commerce (in development: setup, script update, stand, run, report)
 
 **This file is the plugin's normative description.** Change it in the same commit as the behaviour it describes.
 
 > Can make mistakes: check what it writes before relying on it.
 
-This stage ships four commands: `/loadtest-init` (set up), `/loadtest-script` (bring the k6 script in step with the
-live storefront), `/loadtest-run` (the CI run) and `/loadtest` (both, once per sprint). The report and the stand
-preparation come in the next stages, one at a time; until then the stand is prepared by hand.
+It ships six commands: `/loadtest-init` (set up), `/loadtest-script` (bring the k6 script in step with the live
+storefront, in one pull request per sprint), `/loadtest-data` (prepare the stand), `/loadtest-run` (the CI run),
+`/loadtest-report` (the verdict and its page) and `/loadtest` (all four, once per sprint).
+What a sprint branch may change in the harness is **[`knowledge/harness-rules.md`](knowledge/harness-rules.md)**, the
+one normative list (D-063, D-071). **D-051 superseded by D-063 (knowledge/harness-rules.md).** Since 0.5.0 the plugin
+works only with **harness v2** — the TypeScript script in layers (`journeys/` → `pages/` → `operations/` → `core/`,
+every load lever in `model.json` `methodology`); on the old script it stops with «harness is not v2». The stand
+preparation (`/loadtest-data`) is for our stand only so far.
 
 ## Install
 
@@ -24,9 +29,10 @@ Working on the plugin itself, load it from a checkout instead, together with its
 claude --plugin-dir <ai-tools>/plugins/vc-loadtest --plugin-dir <ai-tools>/plugins/vc-init --plugin-dir <ai-tools>/plugins/vc-secrets
 ```
 
-Depends on **vc-init ≥ 0.14.0** (the short profile, profile-set, the secret declarations with vc-loadtest's tasks and
+Depends on **vc-init ≥ 0.15.0** (`--debug` of the dispatch tool through the bridge; the short profile, profile-set, the secret declarations with vc-loadtest's tasks and
 its browser lane, the `$VC_RUN` bridge, install-deps) and **vc-secrets ≥ 0.4.0** (`has`: is the token stored, without
-reading it). Node ≥ 22; one npm dependency, `graphql`, installed by `/loadtest-init` through vc-init's install-deps.
+reading it). Node ≥ 22; two npm dependencies, `graphql` and `typescript` (pinned to the harness's own version; the
+dry-run transpiles the harness with it), installed by `/loadtest-init` through vc-init's install-deps.
 
 ## `/loadtest-init`
 
@@ -105,8 +111,10 @@ and stop; 3 = an answer refused: ask it again.
 ## The harness contract
 
 The plugin reads only: `K6_Platform/load-tests/model.json` (`schemaVersion: 1` — groups, profiles, thresholds, verdict
-parameters) with the harness's own `lib/model.js`; the run workflow's inputs `profile`, `runId`, `thresholdFactor`
-(smoke only); the artifact `loadtest-<runId>` with `run.json`, `summary.json`, `report.html`; the `LOADTEST_ERROR {json}`
+parameters, `methodology`) with the harness's own `lib/model.js` (`modelVersion` = the hash of `modelVersionInput`:
+groups, methodology and data); the files of harness v2 (`main.ts`, `operations/`, `pages/`, `journeys/`, `graphql/`,
+`core/Step.ts` for the dry-run's step map, `core/AuthClient.ts` for the names of its REST calls); the run workflow's inputs `profile`, `runId`, `thresholdFactor`
+(smoke only) and `debugMode` (when the workflow declares it, harness-rules.md §Debug mode); the artifact `loadtest-<runId>` with `run.json`, `summary.json`, `report.html`; the `LOADTEST_ERROR {json}`
 lines of the job log. No versioning: before every run the plugin checks the script against the live site and updates
 it (ADR, D-044).
 
@@ -114,27 +122,68 @@ it (ADR, D-044).
 
 On the sprint branch `loadtest/sprint-<NN-NN>` (made from the harness's default branch, or continued from origin):
 
-1. **Two browser walks per VU group** on the lane above, signed in as the first account of the order-creating group's
-   pool — the login typed as text, the password by its NAME `LOADTEST_ACCOUNT_PASSWORD`; each step marked before it
-   starts; the HAR saved per walk.
+1. **Two browser walks per VU group** on the lane above, signed in as the first account of the shared pool
+   (`model.json` `accounts`, D-084; in an older harness, of the order-creating group's range) — the login typed as text, the password by its NAME `LOADTEST_ACCOUNT_PASSWORD`; each step marked before it
+   starts; the HAR saved per walk. Then **one coverage walk** of no group (D-104): every kind of product the
+   catalogue has — simple, with variations, configurable, sold in packs, with a minimum quantity — added to the cart
+   with the page's own controls, then the checkout; its HAR feeds the forms and the hard-coded values only and never
+   changes a group's steps, path or dry-run.
 2. **Triage** against the script's **files** (no request dump, D-046): the calls of each group from `model.json`
-   (`steps` × `requestMap`), the documents from `graphql/`, the variables' shape from `getVars()` in `requests/`. Every
+   (`steps` × `requestMap`), the documents from `graphql/`, the variables' shape from the object `variables()` returns
+   in the operation class of `operations/` that sends each operation (`super('<Name>'[, '<sub>'])`). Every
    difference and every misbehaviour goes into one bin — follow, finding, noise — by rule; nobody is asked (D-052).
    Only the steps a walk performed are compared (a step marked missing — no control, no password — is left out),
    and a step whose calls the previous step's action already sent is not a stop. A finding that stops a user action
-   the run needs blocks the run.
-3. **Fix** on the branch: the mechanical follows are applied (documents, variables, renames); the agent wires the rest
-   in `requests/` / `scenarios/`. Before every push the whole branch diff against the default branch may touch only
-   `graphql/`, `requests/`, `scenarios/` and `reports/<NN-NN>/`, and no `check()` / `assertions()` may be removed or
-   changed (D-051).
-4. **Smoke** in CI on the branch at the pushed sha, at most three attempts: complete, k6 exit 0, no k6 exception, no
-   `LOADTEST_ERROR` of class product or script, every changed operation called. Its sha is where the official run goes.
-5. **One before/after HTML page**, `K6_Platform/load-tests/reports/<NN-NN>/script-update.html`, built from the one
-   journal `reports/<NN-NN>/decisions.json` (D-053): what the live site does, what the script did, what changed (the
-   diff), what was left as a finding, the smoke. A person reviews the branch through a normal PR.
+   the run needs blocks the run. **H1** holds every constant of every `variables()` against what the page sent in
+   every walk, the coverage walk included, and names the earlier answer's field the page took the value from — the
+   script takes such a value from that answer, never as a constant (D-103; sprint 26-27 lost 21 % of its orders to a
+   hard-coded `quantity: 1`).
+3. **Fix** on the branch: the mechanical follows are applied (documents, variables, renames in `operations/`); the
+   agent wires the rest — an operation class, its call in a page, and the step map, a carried-over threshold, a new
+   pause in `methodology.think` or a journey when the storefront's path needs it. The base must be harness v2, else
+   `fix` stops («harness is not v2»). Before every push the whole branch diff against the default branch is
+   classified by the zones of [`knowledge/harness-rules.md`](knowledge/harness-rules.md)
+   (`scripts/lib/branch-rules.mjs` `classifyBranchDiff`: `script` or `critical: comparability | load | thresholds`,
+   `modelVersion` before and after), and a refused zone, a threshold number, a changed methodology value, a broken
+   code rule of the sprint zone (its code is read against an allowlist: a k6 import, `http.`, `sleep(`, `__ENV`, a pause
+   or chance that is not a methodology key, a number in a journey, anything the list lacks), a new host, or a removed or changed `checks()` entry stops the push. The classes go
+   into the journal.
+4. **Dry-run** in Node: every group once on this sprint's HAR — the TypeScript transpiled on load with `typescript`'s
+   `transpileModule`, stub k6 modules, no stand, no password (D-076). It catches exceptions, journeys that end
+   `failed` (or `skipped` at sign-in) in their `journey_outcome` sample, `console.error`, think names `methodology`
+   lacks, requests the HAR has no answer for, loops (over 500 requests in one iteration), failing checks, and the
+   actual step map against `requestMap` (an operation in an undeclared step, a request outside every `step()`, a step
+   that sent none of its operations; an unreached step is listed as not covered). The smoke does not start until it
+   passed at the branch head.
+5. **Smoke** in CI on the branch at the pushed sha, always in the debug index, at most three attempts: complete, k6
+   exit 0, no k6 exception, no `LOADTEST_ERROR` of class product or script, every changed operation called; the
+   journeys' outcomes (`journey_outcome` per group and result, the «journey failed» lines) are shown next to the
+   verdict as information, not part of it. Its sha is
+   where the official run goes. An attempt at another sha is discarded, never reused; when every sign-in in CI failed
+   with `invalid_grant` while the pool account signs in with the stored password, the attempt is `blocked-secret`,
+   does not count, and the operator gets `gh secret set LOADTEST_ACCOUNT_PASSWORD -R <repo>` (the plugin never sees
+   the value).
+6. **One interactive report page**, `K6_Platform/load-tests/reports/<NN-NN>/script-update.html`, made right after the
+   update for a reader who does not read code (D-086): every group's user path as blocks and arrows, read from the
+   branch's `journeys/` and `pages/` code — the user's choices with their probabilities, the repeats, every request of
+   each step with what the update added, removed or replaced in colour, what a step changes on the stand, a side panel
+   per step and «Play a visit». Below it the details for the reviewer, built from the one journal
+   `reports/<NN-NN>/decisions.json` (D-053) and the classes: the critical changes first (versions and «new history
+   line», pages and journeys, thresholds, pauses, what the owner decides), the step map before and after, every
+   operation with its evidence, the findings, dry-run and smoke with the journeys' outcomes, the full diff with
+   critical files marked. One self-contained file: it loads nothing from outside.
+7. **One pull request per sprint** from the sprint branch into the default branch — script, configuration and report
+   together — opened, or its description updated, through the bridge's `gh`. Its description: the smoke and
+   `passedSha`, the page, «Critical — owner approval needed», the rest. The plugin never merges it: the command hands
+   the operator the page and the PR link and asks them in chat to merge it.
 
-Script: `scripts/script-check.mjs` — `begin`, `walk-plan`, `mark`, `save-har`, `triage`, `schema`, `fix`, `smoke`,
-`report`.
+Script: `scripts/script-check.mjs` — `begin`, `walk-plan`, `mark`, `save-har`, `triage`, `schema`, `fix`, `dry-run`,
+`smoke`, `report`, `pr`.
+
+Running `/loadtest-script <NN-NN>` again — in a new session, after a plugin update — continues the sprint's open check
+where it stopped: no new walks, the same smoke attempts (at most 3 per check). A new check (fresh walks, three new
+attempts) is opened when asked (`begin --new`), or when the branch moved since the check, was cut anew, or the check's
+HARs are gone while a step still reads them (triage to smoke; an ended check needs none — D-085).
 
 ## `/loadtest-run [sprint|smoke]` — the CI run
 
@@ -142,18 +191,53 @@ Dispatches the run workflow through the pinned bridge tool `loadtest-dispatch` (
 branch are the trusted task's pins), waits (polls every 5 minutes, resumable), and downloads the artifact and the job
 log into `test-results/<runId>/`. Where a run starts: the default branch or the sprint branch; an **official** run only
 from the sprint branch, at the sha its smoke passed (a later commit that touches only `reports/<NN-NN>/` keeps it). The
-tool itself refuses a sha that is not the head of the ref, and a sprint branch that leaves the allowed paths or loosens a
-check. One run on the stand at a time. Aborted runs are recorded as such; exit 99 (thresholds breached) is a result.
-Every run carries `resetId: "unknown"` until the stand stage. Script: `scripts/run.mjs` — `start`, `wait`,
+tool itself refuses a sha that is not the head of the ref, a workflow without the input `sha` (the run executes exactly
+the checked commit), and a sprint branch that breaks `harness-rules.md` or loosens a check. **Debug:** every run but the official one goes to the `debug__` index with no statistics (`--debug`, sent by
+`start` on its own for a smoke, a diagnostic run or a branch without a passed smoke); `run.json` gets `debug` and
+`official = !debug && profile !== "smoke" && factor === 1`, and a debug run whose index lacks `debug__` is refused. A
+transient artifact download failure is retried four times before "register again". One run on the stand at a time. Aborted runs are recorded as such; exit 99 (thresholds breached) is a result.
+A run takes the `resetId` of the `/loadtest-data` check before it (`"unknown"` when the stand was prepared by hand); the check goes into the run folder as `stand.json`. Script: `scripts/run.mjs` — `start [--debug]`, `wait`,
 `register`, `resume`.
 
 ## `/loadtest <NN-NN>` — once per sprint
 
-The script update, then the run, resumable from the first unfinished step (`scripts/chain.mjs`). The verdict and the
-report come with the next stage.
+The script update, then the run, then the report, resumable from the first unfinished step (`scripts/chain.mjs`).
+
+## `/loadtest-data [--unattended]` — prepare the stand (our stand only)
+
+Before a run (D-039): `loadtest-stand check` (through the bridge, the pinned host only) gives GO / NO-GO with reasons —
+the pool's edge accounts exist and a sample signs in (each sign-in once; a refusal is recorded and never retried
+until `/loadtest-init --retry-sign-in`), no order of the pool after the zero point `stand.ordersBaselineAt` (D-092),
+every stock-tracked product at least `stand.stockTarget` (9999, D-093), the search agrees with the stock. The fixes in
+order: `cleanup` deletes the pool's orders after the zero point **only after the operator's yes in chat to the exact
+count and order set** (D-091; unattended ⇒ NO-GO, nothing deleted) and waits for their stock; `clear-carts` empties
+the pool's carts; `restock` sets every product below the target to it at the main warehouse; `reindex` only when the
+search lags and no stock reason explains it (D-094); then the repeat check. Every stand-changing verb refuses unless
+`stand-step.mjs record` found the stand free after the latest check. `record` also checks the stand is on the newest releases (D-097, D-098): every module's newest release in the module registries the stand's own `vc-package.json` names (vc-build's standard deploy manifest; its link is the one setting, `project-profile.json` `loadtest.stand.deployManifest`, asked by `/loadtest-init`) and the platform's newest release (`knowledge/virto-releases.json`) — behind ⇒ NO-GO `STAND_OUTDATED`. `scripts/stand-versions.mjs plan` writes the manifest moved to the newest releases — versions raised, and every module the new versions require added — and the table; while that plan stands (14 days, same link) the stand is checked against its target, so a release published meanwhile is a note, not a NO-GO (D-100). When the token can push to the manifest's GitHub repository the plugin offers the pull request and opens it after the operator's yes (`stand-versions.mjs pr`); it never merges and never deploys (D-099). The check goes into the next run's folder;
+the report judges it. Scripts: `scripts/tools/stand-verbs.mjs` (verbs), `scripts/lib/stand-decision.mjs` (rules),
+`scripts/lib/platform-api.mjs` (the platform REST client), `scripts/stand-step.mjs` (the busy check).
+
+## `/loadtest-report [<runId>] [--dry-run]` — the verdict and its page
+
+Judges a downloaded run — PASS / DEGRADED / FAIL / INCONCLUSIVE, on the plateau, by `model.json` `thresholds.<profile>`
+and `verdict` (spec §7.4a) — and writes ONE page, `report.html` (D-090): the verdict, a headline sentence and state
+chips at the top; key numbers with their history, breached thresholds, operations against the base and the threshold,
+a heat table of every run, history charts (threshold, base, usual range) and the user actions that moved; folded at
+the bottom, errors by signature and class (`knowledge/error-classes.json`, the one class table — the smoke uses it
+too), all thresholds and the conditions. Built by a
+script, deterministic, no script or outside asset in the page. The base is the first clean run of the run's
+**history line** (environment, profile, profile version, load version — the hash of `methodology`, `data`,
+`accounts` and the groups' shares; steps and requests are not in it, D-088); operations whose request the sprint
+changed are marked. A judged, non-debug run of the sprint branch is recorded in `reports/<NN-NN>/` (run.json,
+summary.json, signatures.json, verdict.json, report.html) and pushed, so the sprint's PR carries it; the earlier
+folders are the history. No Jira comment, no pinning yet (D-087); a judged run without a `/loadtest-data` check before it is INCONCLUSIVE (D-096). Script:
+`scripts/report.mjs`; design: `docs/superpowers/plans/vc-loadtest/stage-report.md` (ai-tools).
 
 ## Offline reference cases
 
 `node scripts/reference-check.mjs` (from the plugin folder) runs the real modules on
-`fixtures/reference/` — preflight, branch rules, run.json, the log lines, the script side from files, the comparison
-with a walk, the smoke judge, the page. No bridge, no network.
+`fixtures/reference/` — the zone rules of harness v2 (`classifyBranchDiff`, the code rules, the oracle, «harness is
+not v2»), preflight and debug, run.json, the artifact
+retry, the log lines, the script side from files, the comparison with a walk, the smoke judge and loop (another sha,
+`blocked-secret`, the dry-run gate, the journeys' outcomes), the dry-run of TypeScript with its step map, the page,
+the PR description, and the report (the error classes, the verdict, the history line and history, the run page), and the stand verbs against a mock stand. No bridge, no network.

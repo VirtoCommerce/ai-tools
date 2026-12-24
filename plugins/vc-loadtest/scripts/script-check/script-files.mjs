@@ -1,19 +1,22 @@
 // scripts/script-check/script-files.mjs — the SCRIPT side of the /loadtest-script comparison, read from the harness's
-// FILES (D-046: no request dump, no smoke before the walk).
+// FILES (D-046: no request dump, no smoke before the walk). Harness v2 (D-066, D-071).
 //
-//   which calls a group makes, in order   model.json groups.<G>.steps × groups.<G>.requestMap (the harness declares
-//                                         every step's request classes; k6 uses the same map for step_duration)
+//   which calls a group makes, in order   model.json groups.<G>.steps × groups.<G>.requestMap (the declaration; the
+//                                         dry-run compares the step() each request is actually sent in with it, D-070)
 //   the document of an operation          load-tests/graphql/<operationName>.graphql (variants such as
 //                                         AddOrUpdateCartShipment_Init share their base operation's file)
-//   the variables a call sends            the object literal getVars() returns in requests/<Class>.js (or the class it
-//                                         extends), read statically: keys exactly, values only as a SHAPE — a nested
+//   the variables a call sends            the object literal `variables(input, scope)` returns in the operation class
+//                                         that sends the full name (operations/*.ts: `super('<operationName>'[,
+//                                         '<sub>'])`), read statically: keys exactly, values only as a SHAPE — a nested
 //                                         object or array is followed, any expression is "null" (unknown, compatible
 //                                         with any shape in diff.mjs shapeDiff)
 //
-// The result has the shape har.mjs gives the walk, so diff.mjs compares the two unchanged. Request classes without a
-// graphql document (Token, Logout: plain HTTP) are not GraphQL calls and are left out. Node built-ins only.
+// The result has the shape har.mjs gives the walk, so diff.mjs compares the two unchanged. The REST calls of the core's
+// AuthClient (`this.post('<Name>', …)` in core/AuthClient.ts: Token, Logout) are not GraphQL calls and are left out.
+// Node built-ins only.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { methodOf, returnedObject, tsClasses } from "../lib/branch-rules.mjs";
 
 /** The script's GraphQL documents: { operationName: text } from <loadTests>/graphql/*.graphql. */
 export function readScriptDocuments(loadTestsDir) {
@@ -26,14 +29,6 @@ export function readScriptDocuments(loadTestsDir) {
 
 /** The base operation of a request class's full name: AddOrUpdateCartShipment_Init → AddOrUpdateCartShipment. Pure. */
 export const baseOperation = (op) => String(op).replace(/_.*$/, "");
-
-/** The request class file a full operation name lives in (its own file, else its base). */
-export function requestClassFile(loadTestsDir, op) {
-  const own = join(loadTestsDir, "requests", `${op}.js`);
-  if (existsSync(own)) return own;
-  const base = join(loadTestsDir, "requests", `${baseOperation(op)}.js`);
-  return existsSync(base) ? base : null;
-}
 
 /** The text from `open` (an index of "(", "{" or "[") to its balanced close, strings and comments skipped. Pure. */
 export function balancedFrom(src, open) {
@@ -102,34 +97,116 @@ export function literalShape(text) {
   return "null";
 }
 
-/** The shape getVars() returns in one class source, or undefined when the class has no getVars returning a literal. */
-export function getVarsShape(source) {
-  const src = String(source || "");
-  const m = /(^|[\s;}])getVars\s*\(([^)]*)\)\s*\{/m.exec(src);
-  if (!m) return undefined;
-  const body = balancedFrom(src, m.index + m[0].length - 1);
-  if (!body) return undefined;
-  const r = /\breturn\s*(?=[{[])/.exec(body);
-  if (!r) return {}; // getVars returns no literal (nothing, or a computed value): unknown variables
-  return literalShape(body.slice(r.index + r[0].length));
+/** Code without its comments (line and block), strings kept as written: a comment is never a key or a value. Pure. */
+export function withoutComments(src) {
+  const t = String(src || "");
+  let out = "";
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (c === "/" && t[i + 1] === "/") { const e = t.indexOf("\n", i); if (e === -1) break; i = e - 1; continue; }
+    if (c === "/" && t[i + 1] === "*") { const e = t.indexOf("*/", i + 2); if (e === -1) break; out += " "; i = e + 1; continue; }
+    if (c === '"' || c === "'" || c === "`") {
+      const start = i;
+      for (i++; i < t.length && t[i] !== c; i++) if (t[i] === "\\") i++;
+      out += t.slice(start, i + 1);
+      continue;
+    }
+    out += c;
+  }
+  return out;
 }
 
-/** The class a source extends (`class X extends Y`), or null. Pure. */
-export const parentClass = (source) => (/\bclass\s+\w+\s+extends\s+(\w+)/.exec(String(source || "")) || [])[1] || null;
+/** A constant written in the code: a number, a quoted string (no `${…}`), true / false; else undefined. Pure. */
+export function constantOf(text) {
+  // A trailing TS cast (`1 as number`, `'x' as const`) does not change the constant.
+  const t = String(text || "").trim().replace(/\s+as\s+[A-Za-z_$][\w$.<>\[\]]*$/, "");
+  if (/^-?\d+(\.\d+)?$/.test(t)) return Number(t);
+  if (t === "true" || t === "false") return t === "true";
+  const m = /^(?:"([^"\\]*)"|'([^'\\]*)'|`([^`$\\]*)`)$/.exec(t);
+  return m ? (m[1] ?? m[2] ?? m[3]) : undefined;
+}
 
-/** The variables shape of a request class, following `extends` until a getVars is found (at most 5 levels). */
-export function classVariables(loadTestsDir, op) {
-  let file = requestClassFile(loadTestsDir, op);
-  for (let depth = 0; file && depth < 5; depth++) {
-    const src = readFileSync(file, "utf8");
-    const shape = getVarsShape(src);
-    if (shape !== undefined) return shape;
-    const parent = parentClass(src);
-    if (!parent || parent === "Request") return {};
-    file = join(loadTestsDir, "requests", `${parent}.js`);
-    if (!existsSync(file)) return {};
+/**
+ * The constants an object literal sends: { "command.items[].quantity": 1, … } — every leaf written as a number, a
+ * string or true/false (an expression, a variable, a spread is not a constant and is left out). The hard-coded values
+ * H1 (coverage.mjs) holds against what the storefront sends. Pure.
+ */
+export function literalConstants(text, prefix = "", out = {}) {
+  // The comments go first: topLevelParts reads an apostrophe in a comment as a string and would swallow the keys after it.
+  const t = (prefix ? String(text || "") : withoutComments(text)).trim();
+  if (t.startsWith("{")) {
+    const body = balancedFrom(t, 0);
+    if (!body) return out;
+    for (const part of topLevelParts(body.slice(1, -1))) {
+      if (part.startsWith("...")) continue;
+      const m = /^(?:"([^"]+)"|'([^']+)'|([A-Za-z_$][\w$]*))\s*:/.exec(part);
+      if (!m) continue;
+      literalConstants(part.slice(m[0].length), prefix ? `${prefix}.${m[1] ?? m[2] ?? m[3]}` : (m[1] ?? m[2] ?? m[3]), out);
+    }
+    return out;
   }
-  return {};
+  if (t.startsWith("[")) {
+    const body = balancedFrom(t, 0);
+    if (!body) return out;
+    for (const part of topLevelParts(body.slice(1, -1))) literalConstants(part, `${prefix}[]`, out);
+    return out;
+  }
+  const v = constantOf(t);
+  if (v !== undefined && prefix) out[prefix] = v;
+  return out;
+}
+
+/** The constants each operation class's variables() sends: full name → { path: value } (only classes that have some). */
+export function classConstants(loadTestsDir, classes = operationClasses(loadTestsDir)) {
+  const out = {};
+  for (const [op, at] of classes) {
+    const c = tsClasses(readFileSync(at.file, "utf8")).find((x) => x.name === at.className);
+    const m = c && methodOf(c.body, "variables");
+    const r = m && returnedObject(m.text);
+    const k = r ? literalConstants(r.text) : {};
+    if (Object.keys(k).length) out[op] = { operationName: at.operationName || baseOperation(op), file: at.file, constants: k };
+  }
+  return out;
+}
+
+/** Every operation class of the harness: full name → { file, className, operationName } (operations/**\/*.ts, the base
+ * class aside); operationName is the class's super() first argument. */
+export function operationClasses(loadTestsDir) {
+  const out = new Map();
+  const dir = join(loadTestsDir, "operations");
+  if (!existsSync(dir)) return out;
+  for (const f of readdirSync(dir, { recursive: true }).map(String).filter((x) => x.endsWith(".ts") && x !== "GraphQLOperation.ts").sort()) {
+    const file = join(dir, f);
+    for (const c of tsClasses(readFileSync(file, "utf8"))) if (c.operation && !out.has(c.operation)) out.set(c.operation, { file, className: c.name, operationName: c.opName });
+  }
+  return out;
+}
+
+/** Does an operation class open a graphql file of its own (`open('../graphql/<file>.graphql')`, a Rule 5 variant) that exists? */
+function ownDocument(at) {
+  const c = at && tsClasses(readFileSync(at.file, "utf8")).find((x) => x.name === at.className);
+  const m = c && /\bopen\(\s*(['"])([^'"]+\.graphql)\1\s*\)/.exec(c.body);
+  return Boolean(m && existsSync(join(dirname(at.file), m[2])));
+}
+
+/** The operation class that sends a full operation name, or null. */
+export const operationClass = (loadTestsDir, op) => operationClasses(loadTestsDir).get(op) || null;
+
+/** The variables shape of an operation class: the object its variables() returns, `{}` when it returns no literal. */
+export function classVariables(loadTestsDir, op, classes = operationClasses(loadTestsDir)) {
+  const at = classes.get(op);
+  if (!at) return {};
+  const c = tsClasses(readFileSync(at.file, "utf8")).find((x) => x.name === at.className);
+  const m = c && methodOf(c.body, "variables");
+  const r = m && returnedObject(m.text);
+  return r ? literalShape(r.text) : {};
+}
+
+/** The REST calls of the core's AuthClient (`this.post('<Name>', …)`): they have no document and no operation class. */
+export function restOperations(loadTestsDir) {
+  const file = join(loadTestsDir, "core", "AuthClient.ts");
+  if (!existsSync(file)) return [];
+  return [...new Set([...readFileSync(file, "utf8").matchAll(/\.post\(\s*(['"])([A-Za-z_$][\w$]*)\1/g)].map((m) => m[2]))];
 }
 
 /**
@@ -138,6 +215,8 @@ export function classVariables(loadTestsDir, op) {
  */
 export function scriptCalls(model, loadTestsDir) {
   const docs = readScriptDocuments(loadTestsDir);
+  const classes = operationClasses(loadTestsDir);
+  const rest = new Set(restOperations(loadTestsDir));
   const groups = {};
   const notes = [];
   const cache = new Map();
@@ -146,15 +225,12 @@ export function scriptCalls(model, loadTestsDir) {
     const list = [];
     for (const step of def.steps || []) {
       for (const op of (def.requestMap || {})[step] || []) {
-        const operationName = baseOperation(op);
-        if (!(operationName in docs)) {
-          // Plain HTTP (Token, Logout) has no document by design; a GraphQL class without one is a broken script.
-          const file = requestClassFile(loadTestsDir, op);
-          if (file && !/['"]http['"]/.test(readFileSync(file, "utf8"))) notes.push(`${g}/${step}: requests/ has ${op}, but graphql/${operationName}.graphql is missing`);
-          continue;
-        }
-        if (!requestClassFile(loadTestsDir, op)) { notes.push(`${g}/${step}: requestMap names ${op}, but requests/ has no such class`); continue; }
-        if (!cache.has(op)) cache.set(op, classVariables(loadTestsDir, op));
+        if (rest.has(op)) continue; // Token, Logout: plain HTTP of the core's AuthClient
+        if (!classes.has(op)) { notes.push(`${g}/${step}: requestMap names ${op}, but no class in operations/ sends it`); continue; }
+        // The class's own super() operation name, never the full name cut at a _ (an operation name may contain one).
+        const operationName = classes.get(op).operationName || baseOperation(op);
+        if (!(operationName in docs) && !ownDocument(classes.get(op))) { notes.push(`${g}/${step}: operations/ sends ${op}, but graphql/${operationName}.graphql is missing`); continue; }
+        if (!cache.has(op)) cache.set(op, classVariables(loadTestsDir, op, classes));
         list.push({ op, operationName, step, variables: cache.get(op), headers: {} });
       }
     }

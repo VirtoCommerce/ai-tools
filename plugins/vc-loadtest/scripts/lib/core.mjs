@@ -65,14 +65,31 @@ export function readSettings(root = outputRoot()) {
   return lt;
 }
 
-/** The harness's own model helpers (canonical form, profile resolution) — one implementation, k6's. */
+/** The harness's own model helpers (canonical form, modelVersionInput, profile resolution) — one implementation, k6's. */
 export async function harnessModelLib(root = outputRoot()) {
   const lib = harness.modelLib(root);
   if (!existsSync(lib)) throw new Stop(`${lib} is missing — this folder is not a harness clone with the vc-loadtest contract (model.json + lib/model.js); run /loadtest-init`, 2);
   return import(pathToFileURL(lib).href);
 }
 
-/** model.json, validated by the harness's own rules, plus its two version hashes. */
+/**
+ * What modelVersion hashes, by the harness's own lib/model.js: `modelVersionInput(model)` (harness v2, D-069: groups,
+ * methodology and data together); a lib/model.js without it is the old harness, which hashed the groups alone.
+ */
+export const versionInput = (lib, model) => (typeof lib.modelVersionInput === "function" ? lib.modelVersionInput(model) : model.groups);
+
+/**
+ * What the history line's loadVersion hashes (D-088): the load itself — methodology, data, the account pool and each
+ * group's share — and not the steps or the requests, which a script update changes almost every sprint.
+ */
+export const loadInput = (model) => ({
+  methodology: model.methodology ?? null,
+  data: model.data ?? null,
+  accounts: model.accounts ?? null,
+  shares: Object.fromEntries(Object.entries(model.groups || {}).map(([g, v]) => [g, v?.share ?? null])),
+});
+
+/** model.json, validated by the harness's own rules, plus its version hashes. */
 export async function loadModel(root = outputRoot(), file = harness.model(root)) {
   const model = readJson(file);
   if (!model) throw new Stop(`${file} is missing — the load model lives in the harness`, 2);
@@ -83,15 +100,26 @@ export async function loadModel(root = outputRoot(), file = harness.model(root))
   return {
     model,
     lib,
-    modelVersion: short(model.groups),
+    modelVersion: short(versionInput(lib, model)),
+    loadVersion: short(loadInput(model)),
     profileVersion: (name) => short(model.profiles[lib.resolveProfileName(model, name)]),
     resolveProfile: (name) => lib.resolveProfileName(model, name),
   };
 }
 
+/**
+ * The two version hashes of ANY model object, by the harness's own canonical form — what classifyBranchDiff needs to
+ * say whether a branch opens a new history line: model → { modelVersion, loadVersion, profiles: { name: profileVersion } }.
+ */
+export async function harnessVersions(root = outputRoot()) {
+  const lib = await harnessModelLib(root);
+  const short = (v) => createHash("sha256").update(lib.canonical(v), "utf8").digest("hex").slice(0, 8);
+  return (model) => ({ modelVersion: short(versionInput(lib, model)), loadVersion: short(loadInput(model)), profiles: Object.fromEntries(Object.entries(model.profiles || {}).map(([k, v]) => [k, short(v)])) });
+}
+
 // ── chain state (.vc-loadtest/state.json: a repeated /loadtest continues from the first unfinished step) ──
 
-export const CHAIN_STEPS = Object.freeze(["script", "run"]); // stage 2 adds "report", stage 3 "data"
+export const CHAIN_STEPS = Object.freeze(["script", "data", "run", "report"]); // D-033: the stand is prepared after the script, before the run
 
 export function readState(root = outputRoot()) {
   return readJson(harness.state(root), { schemaVersion: 1, chain: null, script: null, runs: {} });
