@@ -16,14 +16,15 @@ report has been posted.
 | 044 Security | 36 | 30 | 1 | 1 | 4 |
 | 031 Login & register | 37 | 22 | 1 | 3 | 11 |
 
-**Verdict: one security-relevant finding — impersonation session handling after revert (IMP-012, details kept for the tracker).** Not seen in sprint-26-24, but 082 did not get that far
+**Verdict: one security-relevant finding — impersonation session handling after revert (IMP-012, filed as VCST-7439).** Not seen in sprint-26-24, but 082 did not get that far
 there, so whether it is new in this build is unknown. (The missing desktop "logged in as" banner is intended: PR #2701.) Every other FAIL is a known bug,
 a pending product decision or a broken case. The themeSnapshot 400 was never the only failing check.
 
 ## FAILs and BLOCKEDs by verdict
 
-- **REAL_BUG, DRAFT (3 defects, not filed):**
-  - **IMP-012** (+ IMP-046): session handling after Back to operator; details in the run folder, not here.
+- **REAL_BUG, filed:**
+  - **IMP-012** (+ IMP-046) → [VCST-7439](https://virtocommerce.atlassian.net/browse/VCST-7439): session handling after Back to operator; details in the tracker, not here.
+- **REAL_BUG, DRAFT (2 defects, not filed):**
   - **IMP-049:** impersonating a locked target returns the right 400, but the storefront shows the generic "server is
     experiencing technical issues" message and /403.
   - **OBS-AUTH-080:** on /account/profile the Last name and Email fields show the placeholder "Enter your first name"
