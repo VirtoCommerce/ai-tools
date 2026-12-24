@@ -1,23 +1,67 @@
 {
-  "runId": "REG-2026-12-23-1939-W0",
+  "runId": "REG-2026-12-24-0543-WS",
   "status": "completed",
   "env": "vcst",
   "release": "sprint-26-25",
-  "wave": "W0",
-  "selection": "042 (Sprint 26-25 W0, persona set S1, Platform 3.1120.0 / theme alpha.2764)",
-  "startedAt": "2026-12-23T19:41:03.000Z",
+  "wave": "WS",
+  "selection": "014,014b,120,009,072",
+  "startedAt": "2026-12-24T05:45:29.580Z",
   "suites": {
-    "042": {
-      "status": "done",
+    "120": {
+      "status": "completed",
       "lane": "browser",
-      "cases": 34,
+      "cases": 35,
+      "browser": "playwright-firefox",
+      "resultsFile": "reports/regression/REG-2026-12-24-0543-WS/suite-120-results.json",
+      "passed": 28,
+      "failed": 3,
+      "blocked": 4,
+      "skipped": 0
+    },
+    "014": {
+      "status": "completed",
+      "lane": "browser",
+      "cases": 70,
       "browser": "playwright-chrome",
-      "dispatchedAt": "2026-12-23T19:41:03.000Z",
-      "pass": 0,
-      "fail": 0,
+      "resultsFile": "reports/regression/REG-2026-12-24-0543-WS/suite-014-results.json",
+      "passed": 59,
+      "failed": 11,
       "blocked": 0,
-      "finishedAt": "2026-12-23T20:59:31.230Z"
+      "skipped": 1
+    },
+    "014b": {
+      "status": "completed",
+      "lane": "browser",
+      "cases": 45,
+      "browser": "playwright-edge",
+      "resultsFile": "reports/regression/REG-2026-12-24-0543-WS/suite-014b-results.json",
+      "passed": 33,
+      "failed": 12,
+      "blocked": 0,
+      "skipped": 5
+    },
+    "009": {
+      "status": "completed",
+      "lane": "browser",
+      "cases": 8,
+      "browser": "playwright-edge",
+      "resultsFile": "reports/regression/REG-2026-12-24-0543-WS/suite-009-results.json",
+      "passed": 4,
+      "failed": 3,
+      "blocked": 1,
+      "skipped": 23
+    },
+    "072": {
+      "status": "completed",
+      "lane": "browser",
+      "cases": 5,
+      "browser": "playwright-firefox",
+      "resultsFile": "reports/regression/REG-2026-12-24-0543-WS/suite-072-results.json",
+      "passed": 5,
+      "failed": 0,
+      "blocked": 0,
+      "skipped": 39
     }
   },
-  "finishedAt": "2026-12-23T20:59:37.227Z"
+  "finishedAt": "2026-12-24T08:47:29.368Z"
 }

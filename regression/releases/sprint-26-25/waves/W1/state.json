@@ -1,7 +1,21 @@
 {
-  "wave": "W1",
-  "owner": null,
-  "status": "NOT_STARTED",
-  "runIds": [],
-  "updatedAt": "2026-12-23"
+ "wave": "W1",
+ "owner": "Elena Kutasina",
+ "status": "TRIAGED",
+ "runIds": [
+  "REG-2026-12-23-2311-W1"
+ ],
+ "updatedAt": "2026-12-24",
+ "personas": "S2 (persona:use -- S2 --release sprint-26-25 --wave W1)",
+ "totals": {
+  "planned": 195,
+  "executed": 195,
+  "pass": 136,
+  "fail": 17,
+  "blocked": 17,
+  "skipped": 25,
+  "ambiguous": 0
+ },
+ "untriaged": 0,
+ "note": "Triaged overnight 2026-12-24; verdicts await review; report not posted"
 }
