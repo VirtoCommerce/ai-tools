@@ -1,21 +1,22 @@
 {
- "wave": "W6",
- "owner": "Elena Kutasina",
- "status": "TRIAGED",
- "runIds": [
-  "REG-2026-12-24-0043-W6"
- ],
- "updatedAt": "2026-12-24",
- "personas": "S6 (persona:use -- S6 --release sprint-26-25 --wave W6)",
- "totals": {
-  "planned": 216,
-  "executed": 216,
-  "pass": 82,
-  "fail": 25,
-  "blocked": 20,
-  "skipped": 87,
-  "ambiguous": 2
- },
- "untriaged": 0,
- "note": "Triaged overnight 2026-12-24; verdicts await review; report not posted"
+  "wave": "W6",
+  "owner": "Elena Kutasina",
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-24-0043-W6",
+    "REG-2026-12-24-2216-WX"
+  ],
+  "updatedAt": "2026-12-25",
+  "personas": "S6 (persona:use -- S6 --release sprint-26-25 --wave W6)",
+  "totals": {
+    "planned": 216,
+    "executed": 216,
+    "pass": 94,
+    "fail": 25,
+    "blocked": 8,
+    "skipped": 87,
+    "ambiguous": 2
+  },
+  "untriaged": 0,
+  "note": "Triaged overnight 2026-12-24; verdicts await review; report not posted"
 }
