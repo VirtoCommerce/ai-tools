@@ -1,7 +1,21 @@
 {
   "wave": "WS",
-  "owner": null,
-  "status": "NOT_STARTED",
-  "runIds": [],
-  "updatedAt": "2026-12-23"
+  "owner": "Elena Kutasina",
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-24-0543-WS"
+  ],
+  "updatedAt": "2026-12-24",
+  "personas": "S1 (persona:use -- S1 --release sprint-26-25 --wave WS)",
+  "totals": {
+    "planned": 231,
+    "executed": 231,
+    "pass": 129,
+    "fail": 29,
+    "blocked": 5,
+    "skipped": 68,
+    "ambiguous": 0
+  },
+  "untriaged": 0,
+  "note": "Suites triaged 2026-12-24 (review pending); the eight /qa-test story runs are still to do; report not posted"
 }
