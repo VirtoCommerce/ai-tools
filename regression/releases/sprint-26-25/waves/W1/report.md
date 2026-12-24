@@ -24,11 +24,11 @@ a pending product decision or a broken case. The themeSnapshot 400 was never the
 
 - **REAL_BUG, filed:**
   - **IMP-012** (+ IMP-046) → [VCST-7439](https://virtocommerce.atlassian.net/browse/VCST-7439): session handling after Back to operator; details in the tracker, not here.
-- **REAL_BUG, DRAFT (2 defects, not filed):**
+- **REAL_BUG (2 defects; one filed, one DRAFT):**
   - **IMP-049:** impersonating a locked target returns the right 400, but the storefront shows the generic "server is
     experiencing technical issues" message and /403.
-  - **OBS-AUTH-080:** on /account/profile the Last name and Email fields show the placeholder "Enter your first name"
-    (seen by two lanes).
+  - **OBS-AUTH-080** → [VCST-7458](https://virtocommerce.atlassian.net/browse/VCST-7458) (filed 2026-12-24): on /account/profile the
+    Last name field shows the placeholder "Enter your first name". The disabled Email field is not a bug.
 - **REAL_BUG, filed (1):** SEC-PCI-007 → VCST-7034, reproduced again.
 - **DUPLICATE (1):** PKS-011 → VCST-6594.
 - **PENDING_DECISION (2):**

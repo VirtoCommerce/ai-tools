@@ -1,19 +1,19 @@
 {
-  "runId": "REG-2026-12-24-1433",
+  "runId": "REG-2026-12-24-2359-WX111",
   "status": "completed",
+  "startedAt": "2026-12-24T21:01:20.478Z",
   "env": "vcst",
-  "ticket": "VCST-7308",
-  "selection": "072f --ids (6 cases, PR #816 review fixes)",
-  "startedAt": "2026-12-24T11:34:01.319Z",
+  "selection": "111",
+  "caller": "/qa-run sprint:26-25 WX (suite 111, three operator windows)",
   "suites": {
-    "072f": {
+    "111": {
       "status": "done",
       "lane": "browser",
       "browser": "playwright-chrome",
-      "pass": 6,
-      "fail": 0,
-      "blocked": 0
+      "pass": 19,
+      "fail": 2,
+      "blocked": 7
     }
   },
-  "finishedAt": "2026-12-24T11:51:16.345Z"
+  "finishedAt": "2026-12-24T22:15:57.756Z"
 }

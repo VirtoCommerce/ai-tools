@@ -1,8 +1,20 @@
 {
   "wave": "WX",
   "owner": "Elena Kutasina",
-  "status": "CLAIMED",
-  "runIds": [],
-  "updatedAt": "2026-12-24",
-  "personas": "shared accounts — WX runs alone, after every other wave"
+  "status": "TRIAGED",
+  "runIds": [
+    "REG-2026-12-24-2359-WX111"
+  ],
+  "updatedAt": "2026-12-25",
+  "personas": "shared accounts — WX runs alone, after every other wave",
+  "totals": {
+    "planned": 28,
+    "executed": 28,
+    "pass": 19,
+    "fail": 2,
+    "blocked": 7,
+    "skipped": 0,
+    "ambiguous": 0
+  },
+  "untriaged": 0
 }

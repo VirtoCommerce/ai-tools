@@ -3,16 +3,17 @@
   "owner": "Elena Kutasina",
   "status": "TRIAGED",
   "runIds": [
-    "REG-2026-12-23-2133-W2"
+    "REG-2026-12-23-2133-W2",
+    "REG-2026-12-24-2216-WX"
   ],
-  "updatedAt": "2026-12-24",
+  "updatedAt": "2026-12-25",
   "personas": "S3 (persona:use -- S3 --release sprint-26-25 --wave W2)",
   "totals": {
     "planned": 233,
     "executed": 233,
-    "pass": 141,
+    "pass": 152,
     "fail": 30,
-    "blocked": 16,
+    "blocked": 5,
     "skipped": 46,
     "ambiguous": 0
   },
