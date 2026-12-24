@@ -217,10 +217,10 @@ Cart starts empty; in-stock product @td(BUYABLE_NO_MIN_QTY.sku) is reachable on 
 [WAIT] item removed; cart becomes empty; subtotal recalculates to $0.00","[DOM] removed item absent from cart item list ('.vc-line-item[data-product-sku]' count = 0)
 [DOM] cart subtotal ('[data-test-id=""cart-subtotal-label""]') updates to $0.00 after removal
 [MATH] new subtotal = $0.00 (BL-PRICE-008)
-[DOM] empty cart message visible ('.vc-empty-page')","[GQL] removeCartItem returns 200, errors[] empty
+[DOM] empty cart message visible ('.vc-empty-view'); no '.vc-empty-page' element","[GQL] removeCartItem returns 200, errors[] empty
 [GQL] cart.items no longer contains removed product
 [CONSOLE] no errors during remove
-[NETWORK] no 4xx/5xx on removeCartItem",Item remains visible after remove; subtotal not recalculating; errors[] non-empty on removeCartItem,Cart is left empty (RESET_CART already executed),VCST-4499,Automated
+[NETWORK] no 4xx/5xx on removeCartItem",Item remains visible after remove; subtotal not recalculating; errors[] non-empty on removeCartItem,Cart is left empty (RESET_CART already executed),VCST-4499 | Synced: VCST-7306 (2026-12-24),Automated
 SMK-012,Checkout — Delivery Address and Shipping Method,Smoke > Checkout,Critical,"BL-CHK-001, BL-CHK-005, BL-CHK-006","ECL-1.2, ECL-6.2, ECL-6.3","[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Cart has at least 1 item","front_url={{FRONT_URL}}, addr_fixture=ADDR_NY","[NAV] {{FRONT_URL}}/cart
@@ -690,3 +690,34 @@ Lean daily GO/NO-GO guard for the saved-Skyflow-card cart-payment revenue path (
 [DOM] order confirmation page renders with a visible order number (e.g. 'CO' + digits format)
 [STATE] 'Place order' disabled immediately after first click (BL-CHK-002)","[GQL] createOrderFromCart / authorizePayment returns isSuccess: true, errors[] empty
 [NETWORK] no 4xx/5xx on the payment mutations",saved Mastercard ending 0015 absent from the dropdown (saved-card list broken); 'Place order' silently no-ops or stays clickable after first click (BL-CHK-002); redirect to /checkout/payment for the cart-context saved-card flow; order number absent; authorizePayment isSuccess=false on the canonical card,Note created order ID; cancel order via admin if needed. Saved card left in place.,VCST-5009; vc-frontend PR#2328; Skyflow module 3.1003.0,Reviewed
+SMK-035,Home slider - the arrows move between slides,Smoke > Home,High,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080. The home page has a slider with at least 2 slides; guard BLOCKED:PRECONDITION_UNMET:NO_SLIDER otherwise.",url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/
+[WAIT] the slider is rendered
+[ASSERT] record which slide sits at the slider's left edge
+[ACT] click the next arrow
+[WAIT] the slide movement has finished
+[ASSERT] record which slide sits at the left edge
+[ACT] click the previous arrow
+[WAIT] the slide movement has finished
+[ASSERT] record which slide sits at the left edge","[REL] after next the second slide is at the left edge {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[REL] after previous the first slide is at the left edge again {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[DOM] the previous arrow is disabled on the first slide and the next arrow on the last {OBSERVED} (vcst 2026-12-24)",[CONSOLE] no TypeError or JS errors,an arrow click does nothing; the slide moves but the arrows stay disabled,none -- read-only,VCST-6300 | Archetype:RENDER · Technique:ST | Source: VirtoCommerce/vc-frontend#2794 | Catches: dead slider arrows | Promoted: REG-2026-12-24-1316 (2026-12-24),Automated
+SMK-036,"Status pages /404 and /403 - a heading, Error code: N, Home page goes to /, header and footer render",Smoke > Status pages,High,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 1920x1080.",url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/404
+[WAIT] the status page is rendered
+[ASSERT] record h1, the error code line, header and footer
+[ACT] click 'Home page'
+[WAIT] the home page is rendered
+[NAV] {{FRONT_URL}}/403
+[WAIT] the status page is rendered
+[ASSERT] record h1, the error code line, header and footer
+[ACT] click 'Home page'
+[WAIT] the home page is rendered","[DOM] /404 has one h1 'Page not found' {OBSERVED} (vcst 2026-12-24)
+[DOM] /403 has one h1 'You don't have access to this page' {OBSERVED} (vcst 2026-12-24)
+[DOM] the pages show 'Error code: 404' and 'Error code: 403' {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[NAV] 'Home page' on each lands on / {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[COUNT] exactly 1 header and 1 footer render on each status page {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)",[CONSOLE] no TypeError or JS errors,the code shown as the heading; missing header or footer; Home page leading elsewhere,none -- read-only,VCST-7306 | Archetype:RENDER · Technique:EP | Source: VirtoCommerce/vc-frontend#2685 | Catches: broken status page or dead Home page button | Promoted: REG-2026-12-24-1316 (2026-12-24),Automated

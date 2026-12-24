@@ -78,7 +78,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 30,
+      "testCount": 43,
       "estimatedMinutes": 13,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -118,7 +118,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 30,
+      "testCount": 32,
       "estimatedMinutes": 20,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -850,7 +850,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 65,
+      "testCount": 66,
       "estimatedMinutes": 41,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -1214,7 +1214,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P0",
-      "testCount": 34,
+      "testCount": 36,
       "estimatedMinutes": 18,
       "agent": "qa-testing-expert",
       "tags": [
@@ -1280,7 +1280,7 @@
       "layer": "frontend",
       "concern": "non-functional",
       "priority": "P2",
-      "testCount": 35,
+      "testCount": 37,
       "estimatedMinutes": 16,
       "agent": "qa-testing-expert",
       "tags": [
@@ -2738,7 +2738,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 57,
+      "testCount": 60,
       "estimatedMinutes": 36,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2752,7 +2752,7 @@
       "clickDriven": true,
       "lanes": {
         "machine": 2,
-        "browser": 37,
+        "browser": 40,
         "manual": 15,
         "deprecated": 3
       }

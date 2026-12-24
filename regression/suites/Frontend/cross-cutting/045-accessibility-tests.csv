@@ -405,3 +405,40 @@ Viewport 1440x900; guest session with an empty cart.","front_url={{FRONT_URL}}, 
 [REL] no paint is within 1.3:1 of the page, i.e. none rendered black or merged into the page; the drawing's deliberate dark ink parts measure 1.75-2.37:1 and are allowed {OBSERVED} (vcst_dev, 2026-12-18)","[CONSOLE] no JS exception and no console.error other than failed third-party image loads
 [NETWORK] no 4xx/5xx on the storefront API calls made by the steps (the 404 of the missing path itself is expected)","a drawing whose paper or highlights render black on the dark page (the round-2 shape: tokens mixed toward additional-950 once it turned black)
 only dark paints are left (no paint at least 3:1) or the svg is missing","Select System in Appearance (data-test-id=""preferences-menu-color-mode-system"" > button) and press Escape","VCST-6531 · PR vc-frontend#2606 · Archetype:RENDER · Technique:EP · Catches:VCST-6531 round 2 (drawing tokens mix toward additional-950, black in dark: xl drawings lose their light parts) | Synced: vc-frontend#2606 VCST-6531 (2026-12-18) | Promoted: REG-2026-12-18-1434 (2026-12-18)",Automated
+A11Y-KB-008,Mobile menu at 390px - the burger moves focus into the menu; Escape and Close each close it and return focus to the burger,Keyboard > Focus > Mobile menu,High,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 390x844.",url={{FRONT_URL}},"[VIEWPORT] 390x844
+[ASSERT] window.innerWidth=390 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/
+[ACT] click the 'Main menu' button in the mobile header
+[WAIT] the mobile menu (data-test-id mobile-menu) is shown
+[ASSERT] record the focused element
+[KEY] Escape
+[WAIT] the menu is gone
+[ASSERT] record the focused element
+[ACT] click 'Main menu' again
+[WAIT] the menu is shown
+[ACT] click the menu's 'Close' button
+[WAIT] the menu is gone
+[ASSERT] record the focused element","[STATE] after each opening the focused element is inside the mobile menu {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[DOM] the close control has the accessible name 'Close' {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[COUNT] 0 mobile menus after Escape and 0 after 'Close' {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)
+[REL] after Escape and after 'Close' the focused element is the same 'Main menu' button that opened the menu {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1316)",[CONSOLE] no TypeError or JS errors,Escape leaves the menu open; focus falls to the document body after closing; the close button has no accessible name; focus stays on the burger behind the open menu,none -- read-only,"VCST-6244 | Archetype:RENDER · Technique:ST | Source: VirtoCommerce/vc-frontend#2792 | Catches: Escape dead in the menu, focus lost on close | Promoted: REG-2026-12-24-1316 (2026-12-24)",Automated
+A11Y-KB-009,"Tablet menu at 768px - the page behind does not scroll, the dimmed area is not a Tab stop, a tap on it closes the menu and scroll returns",Keyboard > Focus > Mobile menu,Medium,,,"[PRE:CLEAR_SESSION]
+Anonymous visitor on the storefront (classic design). Viewport 768x1024 (the dimmed area beside the panel exists from 768px only).",url={{FRONT_URL}},"[VIEWPORT] 768x1024
+[ASSERT] window.innerWidth=768 (gate: do not judge any control before this holds)
+[NAV] {{FRONT_URL}}/
+[WAIT] the home content is rendered and is taller than the viewport
+[ACT] click the 'Main menu' button
+[WAIT] the menu panel has finished sliding in (its left edge is at 0)
+[ASSERT] record the position of a heading in the page behind the menu
+[ACT] mouse wheel down over the dimmed area beside the panel
+[ASSERT] record the heading position again
+[KEY] Tab through at least 60 stops, noting whether the focused element is ever the dimmed area (data-test-id mobile-menu-overlay)
+[ACT] click the dimmed area
+[WAIT] the menu is gone
+[ACT] mouse wheel down on the page
+[ASSERT] record the heading position","[DOM] the dimmed area is visible beside the panel {OBSERVED} (vcst 2026-12-24)
+[SHIFT] the heading does not move while the menu is open {SPEC}
+[COUNT] 0 Tab stops land on the dimmed area {SPEC}
+[COUNT] 0 mobile menus after the click on the dimmed area {SPEC}
+[REL] after closing, the same wheel gesture moves the heading up (scroll is restored) {SPEC}",[CONSOLE] no TypeError or JS errors,the page behind scrolls under the open menu; a Tab stop on the dimmed area; a tap on it does nothing; the page stays locked after closing,none -- read-only,"VCST-6244 | Archetype:RENDER · Technique:EG | Source: VirtoCommerce/vc-frontend#2792 | Catches: scroll lock left on, dimmed area focusable or dead to a tap",Draft
