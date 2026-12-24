@@ -3,7 +3,7 @@
   "_meta": {
     "version": "3.0",
     "description": "Regression test suite manifest for parallel orchestration with module-aligned directories under Frontend/Backend layers",
-    "generated": "2026-12-16",
+    "generated": "2026-12-24",
     "totalSuites": 194,
     "csvFormat": "Enriched Agent-Native CSV (ID, Title, Section, Priority, Business_Rule, Edge_Case_Refs, Preconditions, Test_Data, Steps, Assertions, Cross_Layer_Checks, Failure_Signals, Cleanup, References, Automation_Status)",
     "domains": [
@@ -690,7 +690,7 @@
       "layer": "backend",
       "concern": "admin",
       "priority": "P1",
-      "testCount": 25,
+      "testCount": 31,
       "estimatedMinutes": 18,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1259,7 +1259,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P0",
-      "testCount": 35,
+      "testCount": 36,
       "estimatedMinutes": 23,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1280,7 +1280,7 @@
       "layer": "frontend",
       "concern": "non-functional",
       "priority": "P2",
-      "testCount": 32,
+      "testCount": 35,
       "estimatedMinutes": 16,
       "agent": "qa-testing-expert",
       "tags": [
@@ -1406,7 +1406,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P0",
-      "testCount": 75,
+      "testCount": 76,
       "estimatedMinutes": 23,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1419,7 +1419,7 @@
       "customerApplicability": "universal",
       "lanes": {
         "machine": 3,
-        "browser": 72,
+        "browser": 73,
         "manual": 0
       }
     },
@@ -1683,7 +1683,7 @@
       "layer": "backend",
       "concern": "api",
       "priority": "P1",
-      "testCount": 9,
+      "testCount": 10,
       "estimatedMinutes": 4,
       "agent": "qa-backend-expert",
       "tags": [
@@ -1694,7 +1694,7 @@
       ],
       "customerApplicability": "universal",
       "lanes": {
-        "machine": 9,
+        "machine": 10,
         "browser": 0,
         "manual": 0
       }
@@ -2786,7 +2786,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 44,
+      "testCount": 42,
       "estimatedMinutes": 14,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2807,7 +2807,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 76,
+      "testCount": 77,
       "estimatedMinutes": 40,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2827,7 +2827,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 30,
+      "testCount": 29,
       "estimatedMinutes": 16,
       "agent": "qa-testing-expert",
       "tags": [
@@ -2848,7 +2848,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 38,
+      "testCount": 36,
       "estimatedMinutes": 15,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2869,7 +2869,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 56,
+      "testCount": 57,
       "estimatedMinutes": 27,
       "agent": "qa-frontend-expert",
       "tags": [
@@ -2891,7 +2891,7 @@
       "layer": "frontend",
       "concern": "functional",
       "priority": "P1",
-      "testCount": 41,
+      "testCount": 54,
       "estimatedMinutes": 13,
       "agent": "qa-frontend-expert",
       "tags": [

@@ -161,8 +161,8 @@ rules:
     violation_signal: Duplicate orders on retry; double payment charge; inventory decremented twice; different results on identical retry.
     status: ACTIVE
     verified:
-      date: 2026-10-27
-      by: REG-2026-10-27-SR-SWEEP
+      date: 2026-12-18
+      by: REG-2026-12-18-1358
   - id: BL-CROSS-011
     title: Graceful degradation when dependent service is down
     rule: "When a dependent service is unavailable (Elasticsearch down, payment gateway timeout, email service failure, analytics endpoint unreachable), the platform must degrade gracefully: (1) search down → show \"Search unavailable\" message, catalog browsing via categories still works; (2) payment gateway down → show error at checkout, don't create orphan orders; (3) email down → order still placed, email queued for retry; (4) analytics down → order still placed, events lost (acceptable)."

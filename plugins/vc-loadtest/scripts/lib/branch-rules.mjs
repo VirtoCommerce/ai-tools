@@ -515,9 +515,12 @@ export function classifyBranchDiff(baseFiles = {}, branchFiles = {}, { sprint = 
       try {
         const before = versionsOf(m.base);
         const after = versionsOf(m.branch);
-        result.versions = { before, after, newHistoryLine: before.modelVersion !== after.modelVersion };
+        // D-088: a new history line is a change of the load (loadVersion) or of a profile — not of steps or requests.
+        const profileMoved = Object.keys(after.profiles || {}).some((p) => before.profiles?.[p] !== after.profiles[p]);
+        result.versions = { before, after, newHistoryLine: (before.loadVersion ?? before.modelVersion) !== (after.loadVersion ?? after.modelVersion) || profileMoved };
         for (const p of Object.keys(after.profiles || {})) if (before.profiles?.[p] !== after.profiles[p]) changes.unshift({ zone: "model", path: `model.json#profileVersion.${p}`, kind: "changed", class: "critical", critical: "comparability", detail: `profileVersion ${p} ${before.profiles?.[p]} → ${after.profiles[p]}` });
-        if (before.modelVersion !== after.modelVersion) changes.unshift({ zone: "model", path: "model.json#modelVersion", kind: "changed", class: "critical", critical: "comparability", detail: `modelVersion ${before.modelVersion} → ${after.modelVersion}: new history line` });
+        if (before.loadVersion !== undefined && before.loadVersion !== after.loadVersion) changes.unshift({ zone: "model", path: "model.json#loadVersion", kind: "changed", class: "critical", critical: "comparability", detail: `loadVersion ${before.loadVersion} → ${after.loadVersion}: the load itself changed — new history line` });
+        if (before.modelVersion !== after.modelVersion) changes.unshift({ zone: "model", path: "model.json#modelVersion", kind: "changed", class: "critical", critical: "comparability", detail: `modelVersion ${before.modelVersion} → ${after.modelVersion}${before.loadVersion !== undefined && before.loadVersion === after.loadVersion ? ": steps or requests changed — the history line continues (D-088)" : ": new history line"}` });
       } catch (e) {
         refusals.push(`model.json: its versions could not be computed with the harness's lib/model.js (${e.message})`);
       }

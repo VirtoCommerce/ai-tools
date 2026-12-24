@@ -692,12 +692,50 @@ async function cmdLaunch(kind, name, cfg, deps = {}) {
     // process.stdin.
     const stdin = kind === "servers" && process.platform !== "win32" ? deps.stdin ?? process.stdin : null;
     const relayStdin = stdin !== null && !stdin.isTTY;
-    const child = (deps.spawnFn ?? spawn)(invocation.cmd, invocation.args, {
-        stdio: relayStdin ? ["pipe", "inherit", "inherit"] : "inherit",
-        env: childEnv,
-        detached: process.platform !== "win32",   // own process group -> we can kill the whole tree
-        ...invocation.opts,
-    });
+
+    // The handlers below are installed BEFORE the spawn. Node catches a signal only from its first process.on, so
+    // one that lands after the spawn and before the registration kills the launcher by the default action, which
+    // runs no "exit" handler: the detached group is left running with the secrets in its environment. Nothing is
+    // awaited between here and the spawn, so no handler runs before `child` is assigned.
+    let child = null;
+
+    // The escalation is armed by the FIRST signal only: a second one (a client's SIGINT after its own
+    // SIGTERM) re-signals the group but must not restart the clock the first one set.
+    let escalationTimer = null;
+    let stdinGraceTimer = null;
+    const onSignal = (signal) => {
+        // A signal has already started the teardown the grace timer would start; left armed, it would
+        // signal the group a second time after the first one's escalation has been running.
+        clearTimeout(stdinGraceTimer);
+        const timer = killProcessTree(child, signal,
+            { escalation: escalationTimer === null ? LAUNCH_KILL_ESCALATION[kind] : null });
+        escalationTimer ??= timer;
+    };
+    // SIGHUP as well: it is what a closing terminal delivers, and the child is detached into a group of
+    // its own, so without a handler the launcher dies of it (129) and the whole group lives on. SIGQUIT
+    // is the same door from a keyboard: Ctrl-\ in a task's terminal reaches only the launcher, because the
+    // child sits in its own session, and the default action kills the launcher without running its
+    // "exit" handlers -- the group is left standing. (Not on win32: see forwardedSignalsFor.)
+    const forwardedSignals = forwardedSignalsFor(deps.signalPlatform);
+    for (const signal of forwardedSignals) {
+        process.on(signal, onSignal);
+    }
+    const unforwardSignals = () => {
+        for (const signal of forwardedSignals) {
+            process.off(signal, onSignal);
+        }
+    };
+    try {
+        child = (deps.spawnFn ?? spawn)(invocation.cmd, invocation.args, {
+            stdio: relayStdin ? ["pipe", "inherit", "inherit"] : "inherit",
+            env: childEnv,
+            detached: process.platform !== "win32",   // own process group -> we can kill the whole tree
+            ...invocation.opts,
+        });
+    } catch (e) {
+        unforwardSignals();
+        throw e;
+    }
     resolver.resolvedValues.length = 0;   // shrink the in-heap window
 
     let unattachedTicks = 0;
@@ -778,27 +816,6 @@ async function cmdLaunch(kind, name, cfg, deps = {}) {
         renewalTimer.unref();   // must not keep the launcher alive after the child is gone
     }
 
-    // The escalation is armed by the FIRST signal only: a second one (a client's SIGINT after its own
-    // SIGTERM) re-signals the group but must not restart the clock the first one set.
-    let escalationTimer = null;
-    let stdinGraceTimer = null;
-    const onSignal = (signal) => {
-        // A signal has already started the teardown the grace timer would start; left armed, it would
-        // signal the group a second time after the first one's escalation has been running.
-        clearTimeout(stdinGraceTimer);
-        const timer = killProcessTree(child, signal,
-            { escalation: escalationTimer === null ? LAUNCH_KILL_ESCALATION[kind] : null });
-        escalationTimer ??= timer;
-    };
-    // SIGHUP as well: it is what a closing terminal delivers, and the child is detached into a group of
-    // its own, so without a handler the launcher dies of it (129) and the whole group lives on. SIGQUIT
-    // is the same door from a keyboard: Ctrl-\ in a task's terminal reaches only the launcher, because the
-    // child sits in its own session, and the default action kills the launcher without running its
-    // "exit" handlers -- the group is left standing. (Not on win32: see forwardedSignalsFor.)
-    const forwardedSignals = forwardedSignalsFor(deps.signalPlatform);
-    for (const signal of forwardedSignals) {
-        process.on(signal, onSignal);
-    }
     // The one place every way this process leaves ON ITS OWN passes: the child's close, a spawn error,
     // fail(), an uncaught exception. Not a SIGKILL of the launcher itself (the MCP client's last step, or
     // the OOM killer) -- nothing runs then, which is why a forwarded signal also arms the short
@@ -880,9 +897,7 @@ async function cmdLaunch(kind, name, cfg, deps = {}) {
         dispose: async () => {
             process.off("exit", cleanup);
             process.off("exit", onExit);
-            for (const signal of forwardedSignals) {
-                process.off(signal, onSignal);
-            }
+            unforwardSignals();
             child.removeListener("error", onChildError);
             child.removeListener("close", onChildClose);
             clearTimeout(stdinGraceTimer);

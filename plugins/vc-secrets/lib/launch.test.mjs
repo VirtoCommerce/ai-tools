@@ -509,6 +509,23 @@ test("cmdLaunch: dispose detaches the handlers that would exit the process", asy
     assert.equal(process.listenerCount("exit"), exitBefore);
 });
 
+test("cmdLaunch: a spawn that throws leaves no signal listener behind", async () => {
+    // The listeners go on before the spawn, so a spawn that throws returns no handle whose dispose could take
+    // them off; each one left holds a closure over a child that never existed.
+    const cfg = m.loadConfig(projectPaths({ secrets: {},
+        servers: { github: { command: process.execPath, args: ["-e", ""], env: {} } } }));
+    const signals = ["SIGINT", "SIGTERM", "SIGHUP", ...(process.platform === "win32" ? [] : ["SIGQUIT"])];
+    const before = signals.map((s) => process.listenerCount(s));
+    let listening = null;
+    await assert.rejects(launch("servers", "github", cfg, { trustState: trustedStateFor(cfg),
+        spawnFn: () => {
+            listening = signals.map((s) => process.listenerCount(s));
+            throw new Error("spawn refused");
+        } }), /spawn refused/);
+    assert.deepEqual(listening, before.map((n) => n + 1), "the signals are caught from before the spawn");
+    assert.deepEqual(signals.map((s) => process.listenerCount(s)), before);
+});
+
 // The win32 launch path, driven on any OS: `bindPlatform` says what the bind decision sees, and the
 // batched call is stubbed. The per-name reader is pointed at a PowerShell that does not exist, so a
 // launch that fell back to reading names one by one would fail rather than pass quietly.

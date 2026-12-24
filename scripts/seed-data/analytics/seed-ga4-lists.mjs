@@ -25,8 +25,7 @@ import '../../lib/sync-stdio.mjs';
 import {
   BACK_URL, FRONT_URL, STORE_ID, DRY_RUN, VERBOSE, TEARDOWN, ONLY, log, verbose, assertSafeTarget, auth, api,
   ensureVirtualCatalog, ensureCategoryPath, storeMainFulfillmentCenter, buildStoreSeo, writeEnvAliasOverride,
-  verifyRemoved, idsParam, enrichProductContent,
-} from '../../lib/seed-common.mjs';
+  verifyRemoved, idsParam, enrichProductContent, deleteListEntries } from '../../lib/seed-common.mjs';
 import { storefrontToken } from '../../lib/loyalty-ephemeral-account.mjs';
 import { productSlug } from '../products/standard-specs.mjs';
 import {
@@ -422,7 +421,7 @@ async function teardown() {
     }
     if (found.length && !DRY_RUN) {
       for (let i = 0; i < found.length; i += 50) {
-        await api('POST', '/api/catalog/listentries/delete', { objectIds: found.slice(i, i + 50), objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] });
+        await deleteListEntries(found.slice(i, i + 50), 'CatalogProduct', { expectStatus: [200, 204, 404], via: api });
       }
       // Event-based indexation is off on vcst: purge the deleted documents or they linger in search.
       await api('POST', '/api/search/indexes/index', [{ documentType: 'Product', documentIds: found, rebuild: false }], { expectStatus: [200, 204] }).catch(() => {});

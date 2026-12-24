@@ -8,6 +8,100 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## The loadtest stand deploys VirtoStart's module set — `vc-loadtest` `0.8.4` — 2026-12-23
+
+### Changed
+
+- **`/loadtest-data` takes the stand's module set from VirtoStart (D-105).** The stand had run API-only since platform
+  3.1092 moved the admin UI into `VirtoCommerce.AdminAngularJs`: its hand-kept manifest never got the module.
+  `stand-versions.mjs plan` now adds the modules VirtoStart's `backend/packages.json` lists and the stand lacks (at their
+  newest releases), and removes registry modules VirtoStart does not list, unless a kept module requires them. A module no
+  registry knows stays. Versions still come from the newest releases. Applies to stands whose manifest is in
+  `VirtoCommerce/vc-deploy-dev` (knowledge `moduleSet`); a project sets its own reference with `loadtest.stand.moduleSet`
+  (a link, or `false`). The stand check reports a missing or extra module as `STAND_OUTDATED`, and the plan's table and
+  PR description list what is added and removed by the set. A VirtoStart module no registry of the stand knows is named
+  and skipped, not a stop; a plan made before 0.8.4 does not stand, so `/loadtest-data` plans again. `VirtoCommerce.MFA` is taken
+  out of the set for every load stand (it put a code step into every password sign-in); a project adds its own exclusions
+  with `loadtest.stand.moduleSetExclude`.
+
+## A test mailbox password is not a stand account — `vc-fix` `0.21.3`, `vc-init` `0.15.1`, `vc-test` `0.22.2` — 2026-12-23
+
+### Fixed
+
+- **`MAILBOX_USER` / `MAILBOX_PASSWORD` stay where they are put.** The env loader (`scripts/lib/test-accounts.mjs`,
+  copied into each plugin) took `MAILBOX_PASSWORD` in `.env.local` for a test-account credential left behind: every
+  load warned, and `creds:migrate` would have moved the inbox password into the store of stand accounts. A test
+  mailbox's login now counts with the tracker and code-host logins as a credential that is not a stand account.
+
+### Added (repo toolset, not in a plugin)
+
+- **`MAILBOX_KIND=imap`** — any IMAP inbox over TLS as the test mailbox `npm run email` reads (one reused session,
+  read-only), and **`npm run mail:read`** to list the inbox itself. vcptcore reads its mail from the Ethereal
+  inbox its SMTP now sends to.
+
+## The guard closes the copy that runs, not checkouts, and reads shell commands — `vc-secrets` `0.5.0` — 2026-12-19
+
+### Changed
+
+- **Agents may edit a checkout of `vc-secrets`; the installed copy is closed whole.** The guard used to match the
+  package's files by name, anywhere on the machine. That refused an edit in a checkout, where nothing runs, and a
+  same-named file in an unrelated repository, while a file the package does not ship (a new hook, a command) could
+  be added to the installed copy. It now matches by place: the plugin cache, the marketplace clone and its catalog
+  (Codex's and Cursor's too), Cursor's local install, and the folder the hook runs from. Declarations, the trust file and the installed shim
+  are refused everywhere, as before. **This is a relaxation:** for a checkout, the PR review is now the only check.
+- **The guard reads shell commands** (`hooks/shell-targets.mjs`): `cp`, `rm`, `sed -i`, a redirect and other writes
+  to a declaration, the trust file, the shim or the running copy are refused in Bash, PowerShell and Claude Code's
+  Monitor, and so is removing a folder that holds the running copy; reading them is not. The hook now also runs on
+  every shell command, one Node process each time.
+- **Codex: trust the hook again after this update.** Codex drops its trust in a plugin's hook whenever the plugin's
+  files change, and does not run the hook until then.
+- README: the Codex route installs from GitHub. A checkout as the source is for developing the plugin: Codex takes a
+  new version from it by itself, with no PR in between.
+
+### Fixed
+
+- **A token endpoint answer whose `error` is not a string no longer asks for a new sign-in.** Entra's `error` is a
+  code string, but any non-empty value was read as its refusal, so a gateway answering
+  `{"error":{"code":"Forbidden"}}` got `[object Object] -- run "vc-secrets login <name>"`: advice that cannot help,
+  and the HTTP status lost. The message is now `HTTP 403 with an unrecognised body`, with no sign-in advice. A
+  string `error` is handled as before, a code the launcher has never seen included.
+- **Only a code a sign-in fixes advises one.** A refused renewal said `run "vc-secrets login <name>"` for every
+  Entra code. Now only `invalid_grant`, `interaction_required` and `consent_required` do, the codes Microsoft's
+  token-endpoint documentation answers with a new sign-in; `invalid_client`, `invalid_scope` and the other
+  registration and request codes, `temporarily_unavailable`, and any code not yet documented print the code and
+  its AADSTS number with no advice.
+- **A signal that reaches the launcher just as it starts a server no longer leaves the server running.** The
+  launcher started the server, in a process group of its own, before it installed its signal handlers, so a
+  SIGTERM or SIGINT in between ended the launcher by the default action and the server, with the secrets in its
+  environment, stayed up. The handlers are now in place before the server starts.
+
+## `/loadtest-script` continues where it stopped — `vc-loadtest` `0.5.7` — 2026-12-19
+
+Found by the from-scratch client test (F-49): run again in a new session after a plugin update, `/loadtest-script 99-02`
+walked the storefront again (two more real orders) and started its smoke attempts from 1 of 3, although the sprint
+was at its smoke. Every `begin` opened a new check. D-085.
+
+### Changed
+
+- `script-check.mjs begin` continues the sprint's open check (`"status": "resumed"`, its `phase` and `next`): the walks
+  still missing (`walksMissing`), this check's smoke attempts (`attempts`, a `running` one waited for, never launched
+  again), or «nothing left» with the PR. A new check — fresh walks, three new smoke attempts — only with `begin --new`,
+  or when the branch moved since the check, was cut anew, or the check's HARs are gone while a step still reads them (`newCheckBecause`).
+  The decision is `scripts/script-check/resume.mjs` `openCheck`. A resumed walk gets its HAR folder back, and the
+  step marks of a walk cut off before its HAR was saved are removed (`staleRemoved`), so the walk done again is not read
+  against the old walk's steps.
+- `commands/loadtest-script.md` §0 and the README say what the agent does with a resumed check.
+
+### Added
+
+- Reference cases for `openCheck`: every phase, `--new`, a moved or re-cut branch, lost HARs, a running attempt.
+
+## A renamed or removed operation does not fail the smoke — `vc-loadtest` `0.5.6` — 2026-12-18
+
+Found by the from-scratch client test: after a sprint branch renamed an operation, the smoke demanded the old name be
+called. `fix.mjs` `opsOfFiles` no longer counts a deleted document; `judgeSmoke` requires only operations the script
+still sends (`requestMap`, variants as `<op>_<variant>`).
+
 ## The shared account pool — `vc-loadtest` `0.5.5` — 2026-12-18
 
 The harness (VirtoCommerce/vc-loadtests, "harness: one shared account pool, striped across all groups") moves the
@@ -597,6 +691,21 @@ token in vc-secrets.
 - **ai-tools hook:** a bridge lane without a manifest (vc-init < 0.11.0) is let through with a warning instead of blocked; `{{NAME}}` placeholders are blocked on every lane; names a lane took from vc-secrets are not reported stale when the test-account store disagrees.
 - **vc-init `scaffold-env`:** a project key in `.env.defaults` is never written into an env file, and a key copied into a new `.env.<env>` from the team's git-tracked env files is announced by name.
 - **ai-tools `qa-local-env` on Linux:** the work dir defaults to the OS temp dir instead of a folder in the repo (an existing `.local-env-tmp` stack is still found); `stop` without its WorkDir warns and stops the compose containers instead of a ✅ that did nothing; PR modules pinned by `BlobName` alone are verified (`{Id}_{Version}.zip`); Linux prerequisites documented.
+
+## `mf-upgrade-plugin` — `vc-frontend` `0.4.0` — 2026-12-01
+
+### Added
+
+- **`/vc-frontend:mf-upgrade-plugin <*.Web path> [<facade version>]`** moves a backend module's storefront plugin onto a newer storefront and moves only what has to move: the `@module-federation/vite` of a vc-frontend checkout when the plugin's is a minor or major version behind it (`check:plugin-module` fails that; a patch behind is shown as available — passkeys and product-comparison on 1.23.3 already build without the `remoteEntry.js` import), and the `@vc-frontend/core` facade only when it must. The facade pin is the plugin's floor (`requiredHostVersion` equals it, older storefronts skip the plugin), so the pin moves only off an older line (0.x: an older minor), or to a version the user names (`--facade latest | <version>`); a newer patch on the same line is shown as available. (The first sales-rep run moved 0.2.11 → 0.2.15 for nothing and so raised its floor to theme 2.63.0; the plugin is pinned back in vc-module-sales-rep#55.) Dependencies move through `corepack yarn up` (the facade tarball, the bundler, a shared library on a new major), never by editing `package.json`; only `requiredHostVersion` and the generated MSBuild file are edited by hand. It follows vc-frontend's guide "Upgrade a plugin to a new host or facade", stops for the user after the preflight (versions current → target, the facade changes the plugin imports, the planned diffs), edits only `StorefrontApp/` (plus `module.manifest` floors the check asks for, on the user's yes), builds, and is done when `yarn check:plugin-module` passes and none of the chunks `mf-manifest.json` lists fetches `remoteEntry.js` itself. Plugins built with an older bundler have chunks that import `remoteEntry.js` without the version the storefront adds to its URL, so a copy a browser or CDN cached before the module's deploy breaks the plugin (seen on vcst-qa with the sales-rep plugin). Then it asks once: a draft PR *(recommended)*, a ready PR, or none, and commits only the plugin's files on a PR answer.
+- **Batch mode, like `yarn upgrade-interactive`** (`batch.md`, `plan.mjs`): with `--all`, a list, or no module named, `plan.mjs` finds every VirtoCommerce repo whose default branch pins the facade (GitHub code search; `--repo owner/name@branch` and `--web <path>` add more), picks the targets by the same rule and prints one table, current → target, per module. The user picks; the picked modules are analysed side by side (subagents, two at a time), confirmed with one question, upgraded each in its own clone, and the same PR question is asked once for all of them. `--outdated` prints only the table, like `yarn outdated`.
+
+### Verified
+
+- Headless run (`claude -p --plugin-dir`) on `vc-module-sales-rep` `dev`, facade 0.2.11 → 0.2.15 and `@module-federation/vite` 1.18.2 → 1.23.6: one pause answered, type-check, lint, 1114 tests and the build passed, `check:plugin-module` exit 0, about $2.50. The run found two defects that are fixed here: the preflight stopped on a fresh clone with no `yarn install`, and the `remoteEntry.js` grep also matched the standalone page's bootstrap chunk. The manifest-scoped check lists none of the new build's 68 chunks and 24 chunks of the 1.18.2 build. `yarn up` on a clean sales-rep `dev` copy wrote the same `package.json` versions and a `yarn.lock` identical to the hand-edit-plus-install one.
+- `plan.mjs --discover` on 2026-12-01: passkeys (facade 0.2.5 → 0.2.15, bundler 1.23.3 → 1.23.6), product-comparison (bundler 1.23.3 → 1.23.6) and sales-rep (0.2.11 → 0.2.15, 1.18.2 → 1.23.6) behind; `--repo …/vc-module-product-subscription` reports no plugin on `dev`; `--web` on the upgraded sales-rep clone reports it current; exit 2 with a message on a missing checkout or no modules named. Headless `--all` run up to the pick: it read `batch.md`, printed the table, left the user's dirty or default-branch clones alone, and asked the three questions; about $0.70. The pick → analyse → upgrade legs of the batch were not run.
+- Bundler rule on fixtures: 1.18.2 against 1.23.6 moves, 1.23.3 and `^1.23.0` stay (1.23.6 shown as available), 1.24.0 is "ahead". On the live org passkeys and product-comparison now read "current". When code search counts more matches than it returns (its index lags a recent push), the table says so under it.
+- Reviewed by Codex and in this repo: the commit now includes a replaced `storefront-plugin.targets`; `plan.mjs` never offers a module whose facade or bundler is newer than the target (the upgrade would lower it), rejects a pre-release or invalid pin and a missing `vite.config.ts`, reads every page of the releases (published, non-pre-release only) and of the code search, handles a pre-release checkout version, keeps a GitHub error's cause instead of calling it a missing file, and lists one row per module; a batch worker returns `needs-decision` for a changed test or manifest floor and is resumed after the answer. Checked on fixtures for each case and on the live org.
+- Headless `--outdated` run: the table and nothing else, about $0.30. The PR question on the upgraded sales-rep clone: draft (recommended), ready or none, the three files to commit and the message shown, nothing committed before the answer.
 
 ## The real-user hook stops blocking and only warns — `vc-fix` `0.20.0`, `vc-test` `0.19.3` — 2026-11-30
 

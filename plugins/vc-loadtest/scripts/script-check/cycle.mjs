@@ -14,7 +14,8 @@ import { buildDecisions, differenceKey, earlierJournals, fingerprint, readDecisi
 import { compareScriptToWalk, diffGroup } from "./diff.mjs";
 import { harRequests, maskHarFile } from "./har.mjs";
 import { validateDocuments } from "./schema.mjs";
-import { scriptCalls } from "./script-files.mjs";
+import { classConstants, scriptCalls } from "./script-files.mjs";
+import { COVERAGE_GROUP, COVERAGE_STEPS, detectHardcoded } from "./coverage.mjs";
 import { triage } from "./triage.mjs";
 import { readWalk } from "./walk.mjs";
 import { checkRequests, matchVariants, readForms } from "./forms.mjs";
@@ -25,11 +26,16 @@ const WALK_RE = /^(.+)\.walk([0-9]+)\.har(\.json)?$/i;
 export function markStep(harDir, { group, walk, step, missing = false, at = new Date().toISOString() }) {
   if (!group || !walk || !step) throw new Stop("mark needs --group <G> --walk <N> --step <step name>", 2);
   const p = join(harDir, `${group}.walk${walk}.steps.json`);
+  // A walk already saved (its HAR is here) that is walked again would add its marks to the failed walk's: the old
+  // marks, with no call of the new HAR after them, would each read as a step that sent nothing (S8).
+  if (existsSync(p) && walkHarSaved(harDir, group, walk)) throw new Stop(`${group} walk ${walk} is saved already — to walk it again, first move ${group}.walk${walk}.steps.json to ${group}.walk${walk}.failed.steps.json (and copy its HAR to ${group}.walk${walk}.failed.har)`, 2);
   const marks = existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : [];
   marks.push({ step, at, ...(missing ? { missing: true } : {}) });
   writeFileSync(p, `${JSON.stringify(marks, null, 2)}\n`);
   return { status: "ok", file: p, marks: marks.length };
 }
+
+const walkHarSaved = (harDir, g, n) => existsSync(join(harDir, `${g}.walk${n}.har`)) || existsSync(join(harDir, `${g}.walk${n}.har.json`));
 
 /** The walk files of a check: { group: [1, 2] }. */
 export function walkFiles(harDir) {
@@ -43,6 +49,22 @@ export function walkFiles(harDir) {
 }
 
 /** The steps a walk performed (marked, not missing), or null when the walk has no marks (then every step counts). */
+/**
+ * Whether a walk request was sent while a step marked missing was being looked for (the walk opened the cart to find
+ * it empty): such calls are the walk's probe, not a user action the script repeats — never compared. Pure over the
+ * marks file; a walk without marks keeps every request.
+ */
+export function inMissingStep(harDir, group, walk) {
+  const p = join(harDir, `${group}.walk${walk}.steps.json`);
+  if (!existsSync(p)) return () => false;
+  const marks = JSON.parse(readFileSync(p, "utf8")).slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  return (at) => {
+    let cur = null;
+    for (const m of marks) if (String(m.at) <= String(at || "")) cur = m;
+    return !!(cur && cur.missing);
+  };
+}
+
 export function performedSteps(harDir, group, walk) {
   const p = join(harDir, `${group}.walk${walk}.steps.json`);
   if (!existsSync(p)) return null;
@@ -75,7 +97,14 @@ export function keepDecided(prevJournal, decisions) {
     const was = (e.applied === null || e.applied === undefined) && decided.get(key(e));
     if (was) { e.applied = false; e.change = was.change; }
   }
-  if (decisions.summary) decisions.summary.notApplied = (decisions.entries || []).filter((e) => e.bin === "follow" && e.applied === false).length;
+  // A finding the agent journaled by hand (M1, `decide --finding`) no detector will find again: it is carried over.
+  const n0 = (decisions.entries || []).length;
+  const manual = (prevJournal.entries || []).filter((e) => e.manual && e.detector === "M1");
+  decisions.entries = [...(decisions.entries || []), ...manual.map((e, i) => ({ ...e, id: `D${n0 + i + 1}` }))];
+  if (decisions.summary) {
+    decisions.summary.notApplied = (decisions.entries || []).filter((e) => e.bin === "follow" && e.applied === false).length;
+    decisions.summary.findings = (decisions.entries || []).filter((e) => e.bin === "finding").length;
+  }
   return decisions;
 }
 
@@ -89,6 +118,15 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   if (!Object.keys(files).length) throw new Stop(`no <Group>.walk<N>.har in ${harDir} — walk each group twice (walk-plan)`, 2);
   // Mask every HAR first (authorization, cookies, token bodies), so no file keeps the walk's session secrets.
   for (const [g, ns] of Object.entries(files)) for (const n of ns) maskHarFile(harPath(harDir, g, n));
+  // The coverage walk (coverage.mjs) is no group: it is read for the forms and the hard-coded values only, never
+  // compared step by step with a group's requestMap.
+  const coverageNs = files[COVERAGE_GROUP] || [];
+  delete files[COVERAGE_GROUP];
+  for (const n of coverageNs) {
+    const unknown = [...(performedSteps(harDir, COVERAGE_GROUP, n) || [])].filter((s) => !COVERAGE_STEPS.includes(s));
+    if (unknown.length) throw new Stop(`${COVERAGE_GROUP}.walk${n}: the marks name ${unknown.map((s) => JSON.stringify(s)).join(", ")}, not steps of the coverage walk (${COVERAGE_STEPS.join(", ")}) — fix the marks, then triage again`, 3);
+  }
+  if (!Object.keys(files).length) throw new Stop(`no group walk in ${harDir} — the coverage walk alone compares nothing: walk each group twice (walk-plan)`, 2);
   // A mark that names no step of its group would silently leave that step's script calls out of the comparison.
   for (const [g, ns] of Object.entries(files)) {
     const known = new Set(((model.groups || {})[g] || {}).steps || []);
@@ -118,7 +156,8 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
     for (const c of calls) scriptCounts[g][c.operationName] = (scriptCounts[g][c.operationName] || 0) + 1;
     diffs[g] = ns.map((n) => {
       const har = JSON.parse(readFileSync(harPath(harDir, g, n), "utf8"));
-      const reqs = harRequests(har, { group: g }).requests.map((r) => ({ ...r, variant: variantOf(r) }));
+      const probe = inMissingStep(harDir, g, n);
+      const reqs = harRequests(har, { group: g }).requests.filter((r) => !probe(r.at)).map(({ at, ...r }) => ({ ...r, variant: variantOf(r) }));
       for (const r of reqs) if (!walkDocs[r.operationName]) walkDocs[r.operationName] = r.query;
       // Only the steps this walk performed are compared: a step marked missing (no control, no password) sent nothing,
       // and the script's calls there are not "removed" by the site.
@@ -129,9 +168,21 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   }
   const schema = validateDocuments(introspection || { skipped: true, note: "no introspection" }, walkDocs);
   // Every walk call of an operation with variants against the forms the harness declares (Rule 5, D-078).
-  const walkCalls = Object.values(walks).flat().flatMap((w) => w.calls.filter((c) => c.graphql).map((c) => ({ ...c, step: c.stepIndex < 0 ? null : (w.steps[c.stepIndex] || {}).step || null })));
+  // The coverage walk's calls, without those made while a product kind marked missing was looked for.
+  const coverageWalks = coverageNs.map((n) => {
+    const w = readWalk(harDir, COVERAGE_GROUP, n, firstPartyHosts);
+    if (!w) return null;
+    const probe = inMissingStep(harDir, COVERAGE_GROUP, n);
+    return { ...w, calls: w.calls.filter((c) => !probe(c.at)) };
+  }).filter(Boolean);
+  const walkCalls = [...Object.values(walks).flat(), ...coverageWalks].flatMap((w) => w.calls.filter((c) => c.graphql).map((c) => ({ ...c, step: c.stepIndex < 0 ? null : (w.steps[c.stepIndex] || {}).step || null })));
   const forms = { ...checkRequests(declared.byOp, walkCalls), errors: declared.errors };
-  const t = triage({ model, walks, diffs, scriptCounts, schemaWalk: schema.skipped ? [] : schema.documents, forms, firstPartyHosts });
+  // H1: the constants of variables() against what the page sent, in every walk (the coverage walk's data included).
+  const callers = {};
+  for (const [g, list] of Object.entries(script.groups)) for (const c of list) (callers[c.op] = callers[c.op] || []).push({ group: g, step: c.step });
+  const hardcoded = detectHardcoded({ constants: classConstants(loadTests), walks: [...Object.values(walks).flat(), ...coverageWalks], variantOf })
+    .map((h) => ({ ...h, callers: callers[h.op] || [] }));
+  const t = triage({ model, walks, diffs, scriptCounts, schemaWalk: schema.skipped ? [] : schema.documents, forms, firstPartyHosts, hardcoded });
   const fingerprints = {};
   const steps = {};
   for (const [g, ws] of Object.entries(walks)) {
@@ -147,7 +198,7 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
     for (const k of Object.keys(fingerprints)) if (k.startsWith(`${g}/`)) fingerprints[k] = [...new Set(fingerprints[k])].sort();
   }
   const earlier = earlierJournals(loadTests, sprint);
-  const decisions = buildDecisions({ sprint, branch: sprintBranch(sprint), checkId, triage: t, earlier, walks, fingerprints, steps, now });
+  const decisions = buildDecisions({ sprint, branch: sprintBranch(sprint), checkId, triage: t, earlier, walks: coverageWalks.length ? { ...walks, [COVERAGE_GROUP]: coverageWalks } : walks, fingerprints, steps, now });
   if (!schema.skipped) decisions.schema = { valid: schema.valid, documents: schema.documents.length };
   if (script.notes.length) decisions.scriptNotes = script.notes;
   // The forms: how many calls each variant took, and the variants no walk sent (not a finding: a walk may not reach one).
@@ -211,5 +262,6 @@ export function runTriage({ root, checkId, sprint, model, harDir, introspection 
   writeJson(out.compare, compare);
   out.triage = join(dir, "triage.json");
   writeJson(out.triage, { schemaVersion: 1, kind: "vc-loadtest-triage", ...t, entries: t.entries.map(({ difference, fix, ...e }) => e) });
-  return { triage: t, decisions, compare, files: out };
+  // Whether the coverage walk was read (D-104: one per check): without it the data only that walk reaches is unseen.
+  return { triage: t, decisions, compare, files: out, coverageWalk: coverageWalks.length > 0 };
 }

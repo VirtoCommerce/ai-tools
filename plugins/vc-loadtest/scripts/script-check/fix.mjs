@@ -344,7 +344,9 @@ export function opsOfFiles(names, textOf = null, baseTextOf = null) {
  */
 export function journalFix(decisions, plan, root) {
   if (!decisions) return decisions;
-  const match = (e, x) => e.bin === "follow" && e.op === x.op && (!e.group || (x.groups ? x.groups.includes(e.group) : !x.group || e.group === x.group));
+  // H1 (a hard-coded value, coverage.mjs) is no difference fix.mjs applies: only `decide` closes it, never a change
+  // of the same operation's class.
+  const match = (e, x) => e.bin === "follow" && e.detector !== "H1" && e.op === x.op && (!e.group || (x.groups ? x.groups.includes(e.group) : !x.group || e.group === x.group));
   const lines = new Map(plan.edits.map((e) => [e.path, changedLines(e.before, e.after)]));
   for (const x of plan.applied || []) {
     for (const e of decisions.entries.filter((en) => match(en, x))) {

@@ -41,7 +41,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
  *   'BACK_URL_VCPTCORE_DEV from .env.vcptcore_dev' — print it next to any target you act on.
  */
 export function loadEnv({ fallback = 'vcst', ambientWins = false, root = ROOT, ticket, testAccounts = true } = {}) {
-  return loadEnvFor(selectTestEnv(fallback), { ambientWins, root, ticket, testAccounts });
+  return loadEnvFor(selectTestEnv(fallback, root), { ambientWins, root, ticket, testAccounts });
 }
 
 /**
@@ -50,8 +50,9 @@ export function loadEnv({ fallback = 'vcst', ambientWins = false, root = ROOT, t
  * so under `ambientWins` they would beat what CI passed and a `.env.local` pin. The test-account credentials come from
  * the store (test-accounts.local.json), which `layered` reads itself.
  */
-export function selectTestEnv(fallback = 'vcst') {
-  const { env, source } = testEnvChoice(fallback);
+export function selectTestEnv(fallback = 'vcst', root = ROOT) {
+  // The selector (session binding, .env.test-env) comes from the root the layers come from, never from the cwd.
+  const { env, source } = testEnvChoice(fallback, root);
   process.env.TEST_ENV = env;
   process.env.TEST_ENV_SOURCE = `${env}|${source}`;
   return env;

@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 
 let TS = undefined;
 /** The plugin's own `typescript` (package.json pins it), or null when it cannot be loaded. */
-function loadTs() {
+export function loadTs() {
   if (TS !== undefined) return TS;
   try {
     const mod = createRequire(import.meta.url)("typescript");

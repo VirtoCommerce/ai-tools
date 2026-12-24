@@ -135,6 +135,7 @@ export function harRequests(har, { group = null } = {}) {
         filled: filledPaths(body.variables || {}),
         headers: cleanHeaders(req.headers),
         status: e.response ? e.response.status : null,
+        at: e.startedDateTime || null,
       });
     }
   }

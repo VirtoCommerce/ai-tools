@@ -33,62 +33,21 @@
 // harness v2 catches a script exception inside the journey, so k6 no longer logs it as an exception — the old gate
 // "k6 logged no exception" is kept through this one. A skipped journey (a reason the user would also hit) is shown only.
 import { join } from "node:path";
-import { readDecisions, writeDecisions } from "../lib/decisions.mjs";
+import { pendingFollows, readDecisions, writeDecisions } from "../lib/decisions.mjs";
 import { branchHead, harness, outputRoot, readJson, readSettings, readState, Stop, updateState, vcRun } from "../lib/core.mjs";
 import { errorLines, launch, pollOnce, registerRun } from "../run.mjs";
+import { classify, recordOf, signatureOf } from "../lib/signatures.mjs";
 
 export const MAX_ATTEMPTS = 3;
 export const POLL_MS = 5 * 60 * 1000;
 
-// ── error classes (the minimal rules; the report's full table comes with stage 2) ──
+// ── error classes: the plugin's one table (knowledge/error-classes.json, lib/signatures.mjs) ──
 
-export const CLASS_RULES = Object.freeze([
-  { class: "script", codes: [/^GRAPHQL_(VALIDATION|PARSE)_FAILED$/], message: /Cannot query field|Unknown (type|argument|fragment|directive)|Variable "\$[^"]+" (of required type|got invalid value|of type .* used in position)|is never used|is not defined|Syntax Error|must have a selection of subfields|argument "[^"]+" of type "[^"]+" is required/i },
-  { class: "environment-data", codes: [/QTY|STOCK|INVENTORY|UNAVAILABLE|NOT_AVAILABLE|FFC/i], message: /out of stock|not enough|insufficient|unavailable|not available/i },
-  { class: "environment-data", ops: /^Token$/, status: [400, 401] },
-  { class: "network", status: [0, 502, 504], transport: true },
-  { class: "product", status: (s) => s >= 500 },
-]);
-
-function graphqlErrorsOf(body) {
-  try {
-    const b = typeof body === "string" ? JSON.parse(body) : null;
-    const errs = b && Array.isArray(b.errors) ? b.errors : [];
-    return { codes: errs.map((e) => e && e.extensions && e.extensions.code).filter(Boolean), messages: errs.map((e) => e && e.message).filter(Boolean) };
-  } catch {
-    return { codes: [], messages: [] };
-  }
-}
-
-/** Operation + code, or the first message line without ids, numbers and e-mails. Pure. */
-export function signatureOf(line) {
-  const code = (line.codes || [])[0];
-  const msg = String((line.messages || [])[0] || line.transportError || `HTTP ${line.status}`).split("\n")[0]
-    .replace(/[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}/gi, "<id>")
-    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "<email>")
-    .replace(/\d+/g, "<n>");
-  return `${line.op || "?"}:${code || msg}`;
-}
-
-/**
- * One LOADTEST_ERROR line → { class, classDetermined, signature }. Message rules test only GraphQL / validation
- * messages, never a raw body (a 503 page saying "Service Unavailable" is not environment data). Pure.
- */
+/** One LOADTEST_ERROR line → { class, classDetermined, signature }. Pure (the table is read once). */
 export function classifyError(line) {
-  const fromBody = graphqlErrorsOf(line.body);
-  const codes = [...(line.codes || []), ...(line.codes && line.codes.length ? [] : fromBody.codes)].map(String);
-  const messages = [...(line.messages || []), ...(line.messages && line.messages.length ? [] : fromBody.messages)].map(String);
-  const text = messages.join("\n");
-  const status = Number(line.status ?? -1);
-  for (const r of CLASS_RULES) {
-    const conds = [];
-    if (r.codes) conds.push(codes.some((c) => r.codes.some((re) => re.test(c))) || (r.message ? r.message.test(text) : false));
-    else if (r.message) conds.push(r.message.test(text));
-    if (r.ops) conds.push(r.ops.test(String(line.op || "")));
-    if (r.status) conds.push(typeof r.status === "function" ? r.status(status) : r.status.includes(status) || (r.transport && !!line.transportError));
-    if (conds.length && conds.every(Boolean)) return { class: r.class, classDetermined: true, signature: signatureOf(line) };
-  }
-  return { class: "product", classDetermined: false, signature: signatureOf(line) };
+  const rec = recordOf(line);
+  const c = classify(rec);
+  return { class: c.class, classDetermined: c.classDetermined, signature: signatureOf(rec) };
 }
 
 /** k6 exception lines (level=error with a stacktrace, a GoError, an Uncaught error) and the interrupted count. Pure. */
@@ -276,6 +235,10 @@ export async function runSmoke({
   }
   if (!current) {
     if (attempts.filter((a) => a.status === "failed").length >= MAX_ATTEMPTS) throw new Stop(`${MAX_ATTEMPTS} smokes failed already`, 3);
+    // D-019: every followed change is decided before a smoke — wired, or not applied with its reason. Nothing goes to
+    // the run as "not wired" by default.
+    const pending = pendingFollows(readDecisions(harness.loadTests(root), sc.sprint));
+    if (pending.length) return { status: "refused", pending: pending.map((e) => ({ id: e.id, kind: e.kind, group: e.group, step: e.step, op: e.op })), reasons: [`${pending.length} followed change(s) not decided (${pending.slice(0, 8).map((e) => `${e.id} ${e.kind} ${e.op || ""}`.trim()).join(", ")}${pending.length > 8 ? ", …" : ""}) — wire each and \`decide --id <id> --wired --files <…>\`, or \`decide --id <id> --reason "<why the script does not follow it>"\``] };
     if (!dryRunPassed(sc, head)) return { status: "refused", reasons: [`dry-run has not passed at the branch head ${String(head || "?").slice(0, 10)}${sc.dryRun ? ` (last: ${sc.dryRun.pass ? "passed" : "failed"} at ${String(sc.dryRun.sha).slice(0, 10)}${sc.dryRun.dirty ? ", uncommitted changes" : ""})` : ""} — run script-check.mjs dry-run first`] };
     const r = await launchSmoke();
     if (r.status === "refused") return { status: "refused", reasons: r.reasons };
@@ -334,8 +297,6 @@ export async function runSmoke({
     dj.outcome = verdict.pass ? "ready-for-run" : phase.startsWith("blocked") ? phase : dj.outcome;
     if (verdict.pass) {
       dj.smokes.passedSha = current.sha;
-      // A followed change nobody wired before the run is journaled as such (D-019).
-      for (const e of dj.entries || []) if (e.bin === "follow" && e.applied === null) { e.applied = false; e.change = { reason: "not wired before the run" }; }
     }
   });
   return { status: phase, attempt: current.n, runId: current.runId, sha: current.sha, pass: verdict.pass, reasons: verdict.reasons, errors: verdict.errors, journeys: verdict.journeys, runFolder: reg.dir };

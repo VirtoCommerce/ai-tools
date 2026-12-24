@@ -27,8 +27,7 @@ import {
   ROOT, DRY_RUN, VERBOSE, TEARDOWN,
   log, verbose, assertSafeTarget, auth, api,
   ensureVirtualCatalog, ensureCategoryPath, storeMainFulfillmentCenter, buildStoreSeo,
-  syncEnvAliases, verifyRemoved, idsParam,
-} from '../../lib/seed-common.mjs';
+  syncEnvAliases, verifyRemoved, idsParam, deleteListEntries } from '../../lib/seed-common.mjs';
 import {
   CSV_SOURCE, FIXTURE_KEY, SEED_PREFIX, MAIN_FFC,
   loadFixture, validateFixtureShape, stockPlan,
@@ -239,7 +238,7 @@ async function teardown() {
     ids.push(p.id);
   }
   if (ids.length && !DRY_RUN) {
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: ids, objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] })
+    await deleteListEntries(ids, 'CatalogProduct', { expectStatus: [200, 204, 404], via: api })
       .catch((e) => log(`⚠ delete: ${e.message.slice(0, 120)}`));
     log(`✗ deleted ${ids.length} product(s) (variation first, then master)`);
   } else log('– no seeded products found');
