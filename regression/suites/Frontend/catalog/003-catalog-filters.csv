@@ -57,17 +57,20 @@ Category with 20+ products. Storefront catalog pagination mode is infinite_scrol
 [MATH] Appended products are distinct — no duplicates of already-shown items","[NETWORK] next-page catalog/search request fires on scroll and returns 200
 [CONSOLE] no TypeError or JS errors","Scrolling does not load more products; numbered pagination / Prev-Next / 'Load more' controls appear (would indicate a different mode than infinite_scroll); duplicate products appended; console TypeError","none","regression-qa-theme-26.csv; VCST-2799 (catalog Load More mode)","Automated"
 "CAT-009","Category - View Mode Toggle & No Per-Page Selector","Catalog > Listing Toolbar","Low","BL-CAT-005",,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Category with many products","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
+Category with many products","url={{FRONT_URL}}","[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any sort control before this holds)
+[NAV] Navigate to any category page on {{FRONT_URL}}
 [WAIT] Wait for the product grid and listing toolbar to render
 [ASSERT] Verify the toolbar has NO items-per-page / 'per page' selector (by design — page size is fixed and paging is infinite scroll)
-[ASSERT] Verify the toolbar DOES expose a Sort-by dropdown and a Grid/List view toggle
-[ACT] Click the view-mode toggle (e.g. 'Switch to list view')
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ASSERT] Verify the toolbar DOES expose the radiogroup 'Sort by' (sort tabs) and [data-test-id=view-switcher] with grid-view-tab and list-view-tab
+[ACT] click [data-test-id=list-view-tab] inside [data-test-id=view-switcher]
 [WAIT] Wait for the layout to re-render
 [ASSERT] Verify the product layout switched (grid <-> list)","[STATE] No items-per-page selector exists in the listing toolbar (by design)
-[DOM] Sort-by dropdown (combobox) is present in the toolbar
-[DOM] Grid/List view toggle is present and switches the product card layout when clicked
+[DOM] At 1920 the toolbar holds the radiogroup 'Sort by' with exactly one checked tab, and no sort combobox
+[DOM] view-switcher (grid-view-tab / list-view-tab) is present and switches the product card layout when clicked
 [STATE] Switching view mode does not reload the page or lose loaded products","[NETWORK] no 4xx/5xx on view-mode change
-[CONSOLE] no TypeError or JS errors","A per-page selector is expected but the storefront has none (test-vs-design mismatch — absence is correct); view-mode toggle missing or does not change layout; console TypeError","none","regression-qa-theme-26.csv","Automated"
+[CONSOLE] no TypeError or JS errors","A per-page selector is expected but the storefront has none (test-vs-design mismatch — absence is correct); view-mode toggle missing or does not change layout; console TypeError","none",regression-qa-theme-26.csv; Synced: VCST-6299 (2026-12-24),"Automated"
 "CAT-014","Filter Chips - Facet Filter Chip Display","Catalog > Filters > Chips","High","BL-CAT-002",,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Category with faceted products","url={{FRONT_URL}}","[NAV] Navigate to any category page on {{FRONT_URL}}
 [ASSERT] Verify facet panel is visible

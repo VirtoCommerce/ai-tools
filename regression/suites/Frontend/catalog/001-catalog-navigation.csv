@@ -22,32 +22,38 @@
 [DOM] More detail visible per product compared to grid
 [DOM] Quantity stepper (+) accessible in list view","[NETWORK] no 4xx/5xx on layout toggle request
 [CONSOLE] no TypeError or JS errors","List layout not switching; products missing in list view; actions inaccessible; console TypeError","none","regression-qa-theme-26.csv","Automated"
-"CAT-007","Category - Sorting Options (API-driven sortings)","Catalog > Sorting","Medium","BL-CAT-005",,"Category with multiple products; storefront uses vc-frontend theme 2.52+ which builds sort dropdown from API sortings","url={{FRONT_URL}}","[NAV] Navigate to a category page on {{FRONT_URL}}
-[WAIT] Wait for sort dropdown to render
-[ASSERT] Snapshot the sort dropdown — capture all visible option labels (live-discover from DOM; do NOT assume specific label text)
-[ASSERT] Verify at least 2 sort options are present
-[ASSERT] Identify the price-ascending option by code match (code: price-ascending); note its live label as {price_asc_label}
-[ASSERT] Capture first product card ID before sorting → {first_id_default}
-[ACT] Click the combobox to open the sort dropdown (VcSelect: click the combobox to open, then click the option by accessible name — do NOT use native select-option)
-[ACT] Click the {price_asc_label} option by accessible name
-[WAIT] Wait for products to reorder; verify ?sort=price-ascending in URL
-[ASSERT] Verify combobox accessible name = {price_asc_label} (selection reflected)
-[ASSERT] Capture first product card ID → {first_id_asc}
-[ACT] Click the combobox and select the price-descending option (code: price-descending) by its live label
-[WAIT] Wait for products to reorder; verify ?sort=price-descending in URL
-[ASSERT] Verify combobox accessible name = price-descending label
-[ASSERT] Capture first product card ID → {first_id_desc}
-[ASSERT] Verify {first_id_asc} != {first_id_desc} (ascending and descending produce different first items — server-authoritative direction oracle; do NOT assert monotonic price order — indexed price diverges from pack/variation-resolved price.actual)
-[ACT] Scroll to the bottom of the product grid to trigger infinite-scroll load-more (storefront uses infinite scroll on category pages — no numbered pager)
-[WAIT] Wait for the next batch to append
-[ASSERT] Verify combobox accessible name still = price-descending label after scroll-load (sort persists)
-[ASSERT] Verify URL still contains ?sort=price-descending after scroll (no ?page param)","[DOM] Sort dropdown combobox visible with options sourced from API sortings (at least 2 options; no hardcoded label assumptions)
-[STATE] Combobox accessible name reflects the selected option after each selection
-[STATE] {first_id_asc} != {first_id_desc} — sort direction has observable effect on result order (server-authoritative oracle; no monotonic-price assertion)
-[STATE] Sort combobox accessible name persists after infinite-scroll load-more
-[NAV] URL contains ?sort=<code> for non-default selections; no ?page param (infinite scroll)","[NETWORK] no 4xx/5xx on sort change request
-[NETWORK] POST /graphql (products) includes sort parameter in request; scroll fires continuation with same sort code
-[CONSOLE] no TypeError or JS errors","Sort dropdown combobox not rendering; native select-option failing on VcSelect; combobox accessible name not updating on selection; {first_id_asc} == {first_id_desc} (sort direction not applied); combobox name resetting after infinite-scroll load-more; console TypeError","none","VCST-5177; regression-qa-theme-26.csv; Synced: VCST-5177 (2026-06-26); Corrected: VcSelect combobox + infinite-scroll + no-monotonic-price oracle (2026-06-26)",Draft
+"CAT-007","Category - Sort Rail Journey: Sort, Load More, Deep Link, Back to Featured [JOURNEY]","Catalog > Sorting","Medium","BL-CAT-005",,Anonymous visitor. A category page rendered as a grid with sort tabs and more than one batch of results (more than 24; live-discover from the main menu; observed on vcst 2026-12-24: Accessories). Page-builder categories with horizontal filters keep their own dropdown and do not qualify.,url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any sort control before this holds)
+--- SCREEN: category listing ---
+[NAV] {{FRONT_URL}}/<category path>
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ASSERT] record the first product card ID → {first_id_default}
+[ACT] click [data-test-id=sort-tab-price-ascending]
+[WAIT] products re-rendered and tabs enabled
+[ASSERT] record ?sort, checked tab and first card ID → {first_id_asc}
+[ACT] click [data-test-id=sort-tab-price-descending]
+[WAIT] products re-rendered and tabs enabled
+[ASSERT] record ?sort, checked tab and first card ID → {first_id_desc}
+[ACT] click [data-test-id=sort-tab-createddate-descending]
+[WAIT] products re-rendered and tabs enabled
+[ASSERT] record ?sort, checked tab and first card ID → {first_id_new}
+[SCROLL] to the bottom of the product grid
+[WAIT] the next batch is appended
+[ASSERT] ?sort=createddate-descending and sort-tab-createddate-descending still checked
+--- SCREEN: the same URL reloaded ---
+[NAV] open the current URL again (deep link)
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ASSERT] sort-tab-createddate-descending checked; first card ID = {first_id_new}
+[ACT] click [data-test-id=sort-tab-default]
+[WAIT] products re-rendered and tabs enabled","[DOM] on the clean URL in radiogroup 'Sort by', sort-tab-default is aria-checked=true and is the only checked one (label 'Featured') and the URL has no ?sort {OBSERVED} (vcst 2026-12-24)
+[COUNT] radiogroup 'Sort by' is present; 0 visible 'Sort by' comboboxes and 0 'Sort by:' labels {OBSERVED} (vcst 2026-12-24)
+[STATE] after each of price-ascending, price-descending, createddate-descending: that tab is the only checked one and the URL carries ?sort=<that id> {SPEC}
+[REL] {first_id_asc}, {first_id_desc} and {first_id_default} differ: {first_id_asc} != {first_id_desc}, and at least one of the three sorted first cards != {first_id_default} (no monotonic-price check: indexed price differs from the shown price) {OBSERVED} (vcst 2026-12-24)
+[REL] load-more appends a batch (card count grows) and keeps the tab and ?sort {OBSERVED} (vcst 2026-12-24)
+[REL] deep-link reload keeps ?sort, the checked tab and the first card {OBSERVED} (vcst 2026-12-24)
+[STATE] after Featured: in radiogroup 'Sort by', sort-tab-default is aria-checked=true and is the only checked one, ?sort is gone and the first card = {first_id_default} {OBSERVED} (vcst 2026-12-24)","[NETWORK] POST /graphql (SearchProducts) carries the sort id of the clicked tab; the scroll request carries the same sort with an after cursor
+[NETWORK] no 4xx/5xx on sort change (assert the result order, not only success: xAPI accepts an unknown sort silently)
+[CONSOLE] no TypeError or JS errors",No sort tabs at 1920; a visible sort combobox at 1920; checked tab resets after load-more or reload; same first card for price-ascending and price-descending; ?sort kept after Featured,"none",VCST-5177; regression-qa-theme-26.csv; Synced: VCST-5177 (2026-06-26); Corrected: VcSelect combobox + infinite-scroll + no-monotonic-price oracle (2026-06-26); Synced: VCST-6299 (2026-12-24); Technique:FLOW; Audited: 2026-12-24 (TCA-2026-12-24); Source: VirtoCommerce/vc-frontend@b547c934/client-app/shared/catalog/components/category/category-sort.vue; Docs: N/A — no doc page for the sort rail,Draft
 "CAT-035","Brands Page Loads","Catalog > Brands","Medium","BL-CAT-001",,"Store has brand data configured; brands page enabled","url={{FRONT_URL}}/Brands","[NAV] Navigate to {{FRONT_URL}}/Brands
 [WAIT] Wait for page to load completely
 [ASSERT] Verify brand list or grid is displayed
@@ -308,18 +314,19 @@
 [GQL-VARS verify_sort_order] {""storeId"": ""{{STORE_ID}}"", ""currencyCode"": ""{{CURRENCY_CODE}}"", ""cultureName"": ""{{CULTURE_NAME}}""}
 [GQL-EXEC verify_sort_order]
 --- LAYER: Storefront (Manual) ---
+[MANUAL] Set the window to 1920x1080 and confirm window.innerWidth=1920
 [MANUAL] Navigate to {{FRONT_URL}}/catalog on storefront (hard refresh)
-[MANUAL] Open the sort dropdown
-[MANUAL] Verify the first option in the dropdown matches the option now at the top of the admin sorting blade
-[MANUAL] Verify the first option is shown as selected (no ?sort in URL — it is now the default)","[ADMIN] DEFAULT badge (green pill) moves to the new first visible option after drag-reorder
+[MANUAL] Wait for the sort tabs (radiogroup 'Sort by')
+[MANUAL] Verify the first sort tab matches the option now at the top of the admin sorting blade (a sorting that is normally hidden from the tabs is expected to show as a tab once it is the default; unverified)
+[MANUAL] Verify that first tab is checked (no ?sort in URL — it is now the default)","[ADMIN] DEFAULT badge (green pill) moves to the new first visible option after drag-reorder
 [ADMIN] Save succeeds without error toast
 [DATA verify_sort_order] data.products.sortings[0].id = the id of the newly-reordered first option
 [COUNT verify_sort_order] data.products.sortings[?(@.isDefault==true)].length = 1
 [DATA verify_sort_order] data.products.sortings[?(@.isDefault==true)].id = the id of the new first visible option
-[DOM] Storefront sort dropdown first option matches admin-configured new first option
+[DOM] At 1920 the first tab of radiogroup 'Sort by' is the admin-configured new first option and is aria-checked=true
 [STATE] No ?sort param in storefront URL (new default selected)","[ADMIN] Save completed without error
 [NETWORK] sortings[0].id in API response matches the new top option
-[NETWORK] API errors[] empty after reorder","Admin save fails; DEFAULT badge does not shift to new top option; sortings[0] in API still points to old first option after 60s; storefront dropdown order not reflecting admin reorder","[MANUAL] Restore original sort order in Admin","VCST-5177; BL-CAT-005; Admin cross-layer; Live-verified PASS 2026-06-26 vcptcore-qa1 (reorder A-Z to top -> DEFAULT badge shifted -> storefront sortings[0]=name-ascending immediately)","Manual"
+[NETWORK] API errors[] empty after reorder",Admin save fails; DEFAULT badge does not shift to new top option; sortings[0] in API still points to old first option after 60s; storefront first sort tab not reflecting admin reorder,"[MANUAL] Restore original sort order in Admin",VCST-5177; BL-CAT-005; Admin cross-layer; Live-verified PASS 2026-06-26 vcptcore-qa1 (reorder A-Z to top -> DEFAULT badge shifted -> storefront sortings[0]=name-ascending immediately); Synced: VCST-6299 (2026-12-24),"Manual"
 "CAT-065","Hide Sort Option in Admin → Excluded from Storefront sortings[] But Code Still Resolves (VCST-5177)","Catalog > Sorting > Admin Cross-Layer","High","BL-CAT-005","ECL-2.1; ECL-10.2","[ADMIN_BROWSER_BLOCKED: Admin SPA storageState gap — automation blocked; run as Manual. API verification via GraphQL remains automated.] A non-default sort option is visible on the sorting blade. Hiding it must exclude it from storefront sortings[] but the code must still be accepted by the products query (hidden != invalid).","store_id={{STORE_ID}}; back_url={{BACK_URL}}; front_url={{FRONT_URL}}","--- LAYER: Admin (Manual) ---
 [MANUAL] Sign in to {{BACK_URL}}/ui as admin
 [MANUAL] Navigate to Stores > {{STORE_ID}} > Search configuration > Sorting
@@ -352,9 +359,9 @@
 [ERRORS label=hidden_code_still_resolves] errors[] empty
 [DATA hidden_code_still_resolves] data.products.totalCount >= 0 (hidden code accepted — not an error)
 [COUNT hidden_code_still_resolves] data.products.sortings[?(@.selected==true)].length = 0 (hidden code: no option selected)
-[EVIDENCE] Hidden code is excluded from sortings[] visible list but the sort is still applied to results — record both sortings arrays as evidence","[ADMIN] Hidden option no longer appears in storefront dropdown (confirm by manual inspection)
+[EVIDENCE] Hidden code is excluded from sortings[] visible list but the sort is still applied to results — record both sortings arrays as evidence","[ADMIN] Hidden option has no rail tab at 1920x1080 and no option in the 'Sort by' select at 375x812 (confirm by manual inspection)
 [NETWORK] API sortings[] does not include the hidden code id
-[NETWORK] Products query with hidden sort code returns results (no 500)","Admin save fails; hidden option still appears in API sortings[]; products query 500s on hidden code; any sortings entry has selected=true for the hidden code","[MANUAL] Re-enable (un-hide) the option after test","VCST-5177; BL-CAT-005; Admin cross-layer; error-guessing; Live-verified PASS 2026-06-26 vcptcore-qa1 (hid price-descending -> excluded from sortings[], ?sort=price-descending still sorted with selected=false)","Manual"
+[NETWORK] Products query with hidden sort code returns results (no 500)","Admin save fails; hidden option still appears in API sortings[]; products query 500s on hidden code; any sortings entry has selected=true for the hidden code","[MANUAL] Re-enable (un-hide) the option after test","VCST-5177; BL-CAT-005; Admin cross-layer; error-guessing; Live-verified PASS 2026-06-26 vcptcore-qa1 (hid price-descending -> excluded from sortings[], ?sort=price-descending still sorted with selected=false); Synced: VCST-6299 (2026-12-24)","Manual"
 "CAT-066","Add CUSTOM Sort Option in Admin → Appears in Storefront; Only CUSTOM Deletable (VCST-5177)","Catalog > Sorting > Admin Cross-Layer","Medium","BL-CAT-005","ECL-2.1","[ADMIN_BROWSER_BLOCKED: Admin SPA storageState gap — automation blocked; run as Manual.] Admin blade shows CUSTOM badge (grey outline, deletable) on user-added options. READ-ONLY badge shows on locked built-in options. CUSTOM option must appear in storefront sortings[] after save. Only CUSTOM options have a delete button (not READ-ONLY).","store_id={{STORE_ID}}; back_url={{BACK_URL}}; front_url={{FRONT_URL}}","--- LAYER: Admin (Manual) ---
 [MANUAL] Sign in to {{BACK_URL}}/ui as admin
 [MANUAL] Navigate to Stores > {{STORE_ID}} > Search configuration > Sorting
@@ -493,3 +500,146 @@ typed_quantity=345","[NAV] navigate to {{FRONT_URL}}/search?q=@td(BUYABLE_NO_MIN
 [NETWORK] no request in QTY_SENT carries quantity 34 or 3: no cart mutation is built from an intermediate Backspace state {SPEC} (VCST-6768 Expected; Actual: UpdateShortCartItemQuantity quantity:4 from the catalog card)","[API] every cart quantity mutation response in QTY_SENT has errors[] empty
 [CONSOLE] no JS errors during the Backspace sequence and the blur
 [NETWORK] no 4xx/5xx on /graphql during the window","card spinbutton shows 3 or 34 after blur; 'in Cart' indicator shows 3 or 34 while the field is empty or after blur; UpdateShortCartItemQuantity with quantity 34 or 3 in the request log; card field, indicator and cart quantity disagree",Remove @td(BUYABLE_NO_MIN_QTY.sku) from the cart if still present; no other state change,"VCST-6768; Archetype:STALE · Technique:ST · Purpose:FUNC · Catches:VCST-6768; STALE: the last non-empty value kept in the stepper serves a superseded quantity back to the field; no BL-* states the empty-field rule (BL-CART-001 cited as the nearest rule for the listing quantity control); Source: VirtoCommerce/vc-frontend@dev client-app/ui-kit/components/organisms/quantity-stepper/vc-quantity-stepper.vue (watch(model) writes every non-empty value into lastNonEmptyValue; normalize() on blur restores it when the model is undefined) + client-app/shared/common/components/quantity-control.vue (watch(stepperQuantity) -> handleStepperChange emits update:cartItemQuantity per value); kb KB-9314E8DA (SUSPECTED DEFECT, proof the commit-before-blur reproduces on /cart, never an expected result); kb KB-98A231B6 (PDP and card stepper send UpdateShortCartItemQuantity, /cart line sends ChangeFullCartItemsQuantity); Docs: StorefrontUserGuide is silent on empty-field and partial-typing behaviour, so no {DOC} tag is possible",Draft
+CAT-085,Sort Rail - Hidden Sorting Shows as a Checked Tab Only While Applied,Catalog > Sorting,High,,,Anonymous visitor. A category page rendered as a grid with sort tabs (live-discover; observed on vcst 2026-12-24: Printers),url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any sort control before this holds)
+[NAV] {{FRONT_URL}}/<category path>?sort=name-ascending
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ASSERT] record the tabs of radiogroup 'Sort by' and which is checked
+[ACT] click [data-test-id=sort-tab-price-ascending]
+[WAIT] products re-rendered and tabs enabled
+[ASSERT] record the tabs again
+[NAV] {{FRONT_URL}}/<category path>?sort=name-descending
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ASSERT] record the tabs of radiogroup 'Sort by' and which is checked
+[ACT] click [data-test-id=sort-tab-price-ascending]
+[WAIT] products re-rendered and tabs enabled
+[ASSERT] record the tabs again
+[NAV] {{FRONT_URL}}/<category path>?sort=createddate-ascending
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ASSERT] record the tabs of radiogroup 'Sort by' and which is checked
+[ACT] click [data-test-id=sort-tab-price-ascending]
+[WAIT] products re-rendered and tabs enabled
+[ASSERT] record the tabs again","[COUNT] on each of the three deep links the rail has 5 tabs: the 4 default ones plus sort-tab-<applied id> {OBSERVED} (vcst 2026-12-24)
+[STATE] on each deep link the extra tab is the only checked one, captioned 'Alphabetically, A-Z' / 'Alphabetically, Z-A' / 'Date, old to new' {OBSERVED} (vcst 2026-12-24)
+[COUNT] after clicking Price ↑ the extra tab is gone (4 tabs), sort-tab-price-ascending is the only checked one and the URL is ?sort=price-ascending {OBSERVED} (vcst 2026-12-24)","[NETWORK] SearchProducts carries the deep-linked sort id
+[CONSOLE] no TypeError or JS errors",Shared link shows no checked sort; hidden tab never disappears; hidden tab shown on a clean URL,none — read-only,VCST-6299; Archetype:FALLBACK Technique:ST; Source: VirtoCommerce/vc-frontend#2771 | Promoted: REG-2026-12-24-1212 (2026-12-24),Automated
+CAT-086,"Sort Rail - Keyboard: Arrows with Wrap, Home/End, Space, Focus Kept After Fetch",Catalog > Sorting > Keyboard,High,,,Anonymous visitor. A category page rendered as a grid with sort tabs (live-discover; observed on vcst 2026-12-24: Printers),url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any sort control before this holds)
+[NAV] {{FRONT_URL}}/<category path>
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ACT] focus the checked tab (sort-tab-default) with the keyboard
+[KEY] press [ArrowRight] x4 (price-ascending, price-descending, createddate-descending, wrap to default) — after every press wait until tabs are enabled, then record the checked tab, the focused element and ?sort
+[KEY] press [ArrowLeft] x2 (wrap to createddate-descending, then price-descending) — after every press wait until tabs are enabled, then record the checked tab, the focused element and ?sort
+[KEY] press [Home] — after every press wait until tabs are enabled, then record the checked tab, the focused element and ?sort
+[KEY] press [End] — after every press wait until tabs are enabled, then record the checked tab, the focused element and ?sort
+[KEY] press [Home] — after every press wait until tabs are enabled, then record the checked tab, the focused element and ?sort
+[KEY] press [ArrowRight] then [Space] — after every press wait until tabs are enabled, then record the checked tab, the focused element and ?sort
+[KEY] press [Shift+Tab], then [Tab], then [Tab]; record the focused element after each","[DOM] the group's accessible name is 'Sort by' {OBSERVED} (vcst 2026-12-24)
+[STATE] every arrow/Home/End press both moves and selects: ArrowRight wraps from the last tab to Featured, ArrowLeft wraps from Featured to the last tab; Home = first, End = last {OBSERVED} (vcst 2026-12-24)
+[STATE] focus stays on the newly checked tab after each fetch; ?sort follows it (absent for Featured) {OBSERVED} (vcst 2026-12-24)
+[STATE] Space on the checked tab changes nothing {OBSERVED} (vcst 2026-12-24)
+[REL] with a tab checked the group is ONE Tab stop: Shift+Tab leaves the group, Tab returns to the checked tab, the next Tab leaves the group {OBSERVED} (vcst 2026-12-24)","[NETWORK] one SearchProducts request per selection change
+[CONSOLE] no TypeError or JS errors",Focus lost to the page body after a fetch; arrows move focus without selecting; no wrap; more than one Tab stop with a checked tab,none — read-only,VCST-6299; Archetype:RENDER Technique:EG; Source: VirtoCommerce/vc-frontend#2771 | Promoted: REG-2026-12-24-1212 (2026-12-24),Automated
+CAT-087,"Sort Rail - Slow Network: Instant Highlight, Tabs Disabled While Fetching, One Request",Catalog > Sorting > Loading,High,,,Anonymous visitor. A category page rendered as a grid with sort tabs (live-discover; observed on vcst 2026-12-24: Printers). Chromium lane.,url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any sort control before this holds)
+[NAV] {{FRONT_URL}}/<category path>
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ACT] simulate a slow network: hold the SearchProducts GraphQL request for 4 s (browser_run_code_unsafe with page.route, as its own call carrying /* @simulate: network delay */, no click in that call)
+[WAIT] the delay handler is installed
+[ACT] click [data-test-id=sort-tab-price-ascending]
+[WAIT] 0.3 s (the request is still held)
+[ASSERT] within 0.5 s, before results arrive: record checked and disabled state of every tab
+[ACT] try to click [data-test-id=sort-tab-price-descending] while the tabs are disabled (normal click, no force, 1 s timeout)
+[WAIT] products re-rendered and tabs enabled
+[ASSERT] record the checked tab, focus, the SearchProducts requests sent since the first click, and the first product card","[STATE] sort-tab-price-ascending is aria-checked=true before the results arrive and never moves back {OBSERVED} (vcst 2026-12-24)
+[DOM] all tabs are disabled while the request is in flight and enabled after it {OBSERVED} (vcst 2026-12-24)
+[STATE] the second click is ignored: sort-tab-price-descending is not checked, ?sort stays price-ascending {OBSERVED} (vcst 2026-12-24)
+[COUNT] exactly 1 SearchProducts request, sort=price-ascending {OBSERVED} (vcst 2026-12-24)
+[REL] the listing after the delay equals the listing for ?sort=price-ascending; focus is on the clicked tab {OBSERVED} (vcst 2026-12-24)",[CONSOLE] no TypeError or JS errors,Late or bouncing highlight; tabs clickable while fetching; two requests; results of a different sort,"Remove the delay: page.unroute('**/graphql**') (its own call, /* @simulate: restore */)",VCST-6299; Archetype:RACE Technique:EG; Source: VirtoCommerce/vc-frontend#2771 | Promoted: REG-2026-12-24-1212 (2026-12-24),Automated
+CAT-088,Sort Rail - Changing Sort After Load-More Restarts the Listing,Catalog > Sorting,Medium,,,Anonymous visitor. /search?q=a returns at least 3 batches (observed: 24 per batch),url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any sort control before this holds)
+[NAV] {{FRONT_URL}}/search?q=a&sort=price-ascending
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[SCROLL] to the bottom of the grid twice, waiting for each batch to append
+[ASSERT] record the product card count and the first batch item ids from the SearchProducts response
+[ACT] click [data-test-id=sort-tab-price-descending]
+[WAIT] products re-rendered and tabs enabled
+[ASSERT] record the card count, the scroll position and the new SearchProducts request and response","[REL] card count returns from 3 batches to exactly the item count of the new first-batch response {OBSERVED} (vcst 2026-12-24)
+[COUNT] the new request has after=0 and sort=price-descending, and its item ids are all unique {OBSERVED} (vcst 2026-12-24)
+[REL] the new first batch differs from the price-ascending first batch {OBSERVED} (vcst 2026-12-24)
+[STATE] in radiogroup 'Sort by', sort-tab-price-descending is aria-checked=true and is the only checked one {OBSERVED} (vcst 2026-12-24)","[NETWORK] no 4xx/5xx on the sort change (besides product images)
+[CONSOLE] no TypeError or JS errors",Old batches stay below the new order; continuation cursor reused; duplicate items,none — read-only,VCST-6299; Archetype:STALE Technique:ST; Source: VirtoCommerce/vc-frontend#2771 | Promoted: REG-2026-12-24-1212 (2026-12-24),Automated
+CAT-089,Sort Rail - German Captions and Group Name via the Header Switcher,Catalog > Sorting > Localization,Medium,,,Anonymous visitor. A category page rendered as a grid with sort tabs (live-discover; observed on vcst 2026-12-24: Printers). Store offers Deutsch; page starts in English,url={{FRONT_URL}},"[VIEWPORT] 1920x1080
+[ASSERT] window.innerWidth=1920 (gate: do not judge any sort control before this holds)
+[NAV] {{FRONT_URL}}/<category path>
+[WAIT] [data-test-id=sort-tab-default] visible (tabs can render ~5 s late; wait for the tab, never a fixed time)
+[ACT] click the header 'Preferences' button
+[WAIT] the Preferences dialog is open
+[ACT] click option 'Deutsch' in the Language list
+[WAIT] URL has the /de/ prefix and the sort tabs are visible
+[ASSERT] record the group name, the tab captions and their vertical positions","[DOM] the radiogroup's accessible name is 'Sortieren nach' {OBSERVED} (vcst 2026-12-24)
+[DOM] the price and date tabs read 'Preis ↑', 'Preis ↓', 'Neueste' {OBSERVED} (vcst 2026-12-24)
+[FORMAT] no tab caption or group name is a raw translation key {OBSERVED} (vcst 2026-12-24)
+[REL] all tabs share one row (same top coordinate) {OBSERVED} (vcst 2026-12-24)",[CONSOLE] no TypeError or missing-translation warnings,English captions on /de/; raw i18n keys; rail wraps to two rows,Switch the language back to English in Preferences,VCST-6299; Archetype:MONEY Technique:EP; Source: VirtoCommerce/vc-frontend#2771,Draft
+CAT-090,"Sort Control Breakpoint - Select Below 768px, Tabs From 768px",Catalog > Sorting > Responsive,High,,,Anonymous visitor. A category page rendered as a grid with sort tabs (live-discover; observed on vcst 2026-12-24: Printers),url={{FRONT_URL}},"[VIEWPORT] 375x812
+[ASSERT] window.innerWidth=375 (gate)
+[NAV] {{FRONT_URL}}/<category path>
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[ACT] click the 'Sort by' select
+[WAIT] the option list is open
+[ASSERT] record the options and the selected one
+[KEY] press [Escape]
+[NAV] {{FRONT_URL}}/<category path>?sort=name-ascending
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[ACT] click the 'Sort by' select
+[WAIT] the option list is open
+[ASSERT] record the options and the selected one
+[KEY] press [Escape]
+[NAV] {{FRONT_URL}}/<category path>?sort=name-descending
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[NAV] {{FRONT_URL}}/<category path>?sort=createddate-ascending
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[VIEWPORT] 767x900
+[ASSERT] window.innerWidth=767 (gate)
+[NAV] {{FRONT_URL}}/<category path>
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[ACT] click the 'Sort by' select
+[WAIT] the option list is open
+[ASSERT] record the options and the selected one
+[KEY] press [Escape]
+[NAV] {{FRONT_URL}}/<category path>?sort=name-ascending
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[ACT] click the 'Sort by' select
+[WAIT] the option list is open
+[ASSERT] record the options and the selected one
+[KEY] press [Escape]
+[NAV] {{FRONT_URL}}/<category path>?sort=name-descending
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[NAV] {{FRONT_URL}}/<category path>?sort=createddate-ascending
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[VIEWPORT] 768x900
+[ASSERT] window.innerWidth=768 (gate)
+[NAV] {{FRONT_URL}}/<category path>
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[NAV] {{FRONT_URL}}/<category path>?sort=name-ascending
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[NAV] {{FRONT_URL}}/<category path>?sort=name-descending
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value
+[NAV] {{FRONT_URL}}/<category path>?sort=createddate-ascending
+[WAIT] product grid and toolbar rendered
+[ASSERT] record visible sort tabs and visible 'Sort by' select with its value","[DOM] at 375 and 767: the select 'Sort by' is visible and shows the applied sorting (including each of the three hidden ones); 0 visible sort tabs {OBSERVED} (vcst 2026-12-24)
+[COUNT] the open select lists all 7 sortings with the applied one selected {OBSERVED} (vcst 2026-12-24)
+[DOM] at 768: the radiogroup 'Sort by' is visible and there is 0 visible sort select; the applied sorting is the checked tab {OBSERVED} (vcst 2026-12-24)
+[REL] at every width exactly one of the two controls is shown: never both, never neither {OBSERVED} (vcst 2026-12-24)
+[STATE] the select below 768 is the expected control (owner decision on VCST-6299, although the ticket AC says the rail scrolls) {OBSERVED} (vcst 2026-12-24, REG-2026-12-24-1212)",[CONSOLE] no TypeError or JS errors,Both controls or neither at a width; select not showing the applied sort; select missing a sorting,none — read-only,VCST-6299; Archetype:RENDER Technique:BVA; Source: VirtoCommerce/vc-frontend#2771 | Promoted: REG-2026-12-24-1212 (2026-12-24),Automated
