@@ -23,6 +23,7 @@ import { accessWhy, liveRateHold, pushConfirmRequired, queueDir } from './core/q
 
 /** Minutes after which a still-queued line means the queue is not draining (`stat`, VCST-6378). */
 const STALE_QUEUE_MIN = 6 * 60;
+import { heldPath, readHeld, resolveHeld } from './core/hold.mjs';
 import { resolveWho } from './core/who.mjs';
 import { repoRoot, writeToken } from './core/token.mjs';
 import { HOP, RELAYED_PUSH_FLAGS, publishBlock, pushDenial, pushTaskEnv, relayedPushFlags, viaSecrets } from './core/via-secrets.mjs';
@@ -94,6 +95,8 @@ const USAGE = `kb — the knowledge base (PLAN v1)
   npm run kb -- calibrate --base <dir> [--set <labelled-set.json>] [--out <ranker.json>]
                                                     fit the verdict on dev, threshold it on calibration
   npm run kb -- push [--dry-run] [--no-sweep]       send the queue to the base as ONE commit
+  npm run kb -- held [--release <id|all> | --drop <id|all>]   writes that read like a security problem:
+                                                    list them, publish with the next push, or discard
 
 exit: 0 answered · 1 no coverage (or capture refused as a duplicate) · 2 no base · 3 unreachable
 
@@ -125,7 +128,7 @@ const emit = (lines) => { for (const line of lines) out(line); };
 
 /** A queued write this machine cannot publish says so, in the MCP reply's words (kb-capture-contract.md §Not written). */
 const withPublishNote = (lines, r) => {
-  const block = r?.state === 'queued' ? publishBlock() : null;
+  const block = r?.state === 'queued' && !r.logWrite?.held ? publishBlock() : null;
   return block ? [...lines, `  ⚠ NOT PUBLISHED YET — ${block.why}`] : lines;
 };
 
@@ -339,6 +342,29 @@ async function main(argv) {
     else emit(withPublishNote(evidenceLines(verb, r), r));
     if (r.state === 'invalid') return EXIT.NO_COVERAGE;
     return r.state === 'queued' ? EXIT.ANSWER : r.state === 'disabled' ? EXIT.NO_BASE : exitFor(r.state);
+  }
+
+  if (verb === 'held') {
+    const action = args.flags.release ? 'release' : args.flags.drop ? 'drop' : null;
+    if (!action) {
+      const rows = readHeld();
+      if (json) { out(JSON.stringify(rows, null, 2)); return EXIT.ANSWER; }
+      out(`kb held: ${rows.length} write(s) waiting for you  (${heldPath()})`);
+      for (const { term, line } of rows) {
+        const p = line.payload ?? {};
+        out(`  ${line.id}  ${line.kind}, matched "${term}"`);
+        out(`    ${line.subject ?? p.item?.note ?? ''}`);
+        if (p.body) out(`    ${p.body}`);
+      }
+      return EXIT.ANSWER;
+    }
+    const id = args.flags[action];
+    // `--release` with no id parses as `true`: never "everything" by accident.
+    const taken = id === true ? [] : resolveHeld(id, action);
+    out(taken.length
+      ? `kb held: ${taken.length} write(s) ${action === 'release' ? 'released — they go with the next push' : 'discarded'}: ${taken.map((r) => r.line.id).join(', ')}`
+      : `kb held: nothing matches; name an entry id from \`npm run kb -- held\`, or all`);
+    return taken.length ? EXIT.ANSWER : EXIT.NO_COVERAGE;
   }
 
   if (verb === 'push' || verb === 'flush') {
