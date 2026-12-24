@@ -1,7 +1,12 @@
 // scripts/lib/resolve-test-env.js — which env is active. Self-contained: it names no project.
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parse } from 'dotenv';
+
+/** The project this copy of the file lives in (`<root>/scripts/lib/`). A script run from another cwd (a scratch
+ *  folder) still finds its project's session binding here; in a plugin's copy this is the plugin, which holds none. */
+const MODULE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** Valid TEST_ENV names: lowercase letters, digits and underscores, so `KEY${envSuffix(env)}` is a valid variable name. */
 export const TEST_ENV_PATTERN = /^[a-z0-9_]+$/;
@@ -46,11 +51,18 @@ export function testEnvChoice(fallback = 'vcst', dir = '.') {
     const [env, source] = (process.env.TEST_ENV_SOURCE ?? '').split('|');
     return { env: fromEnv, source: env === fromEnv && source ? source : 'TEST_ENV' };
   }
-  const session = sessionEnvFile(undefined, dir);
-  const bound = session ? readSelector(session) : undefined;
-  if (bound) return { env: bound, source: 'session' };
-  const checkout = readSelector(join(envDir(dir), '.env.test-env'));
-  if (checkout) return { env: checkout, source: '.env.test-env' };
+  // The caller's dir first, then this file's own project — never the cwd alone (2026-12-21: a scratch-folder cwd
+  // missed the binding and the run fell back to vcst). Under the bridge only VC_FIX_HOME counts.
+  const dirs = process.env.VC_BRIDGE === '1' && process.env.VC_FIX_HOME ? [envDir(dir)] : [...new Set([resolve(envDir(dir)), MODULE_ROOT])];
+  for (const d of dirs) {
+    const session = sessionEnvFile(undefined, d);
+    const bound = session ? readSelector(session) : undefined;
+    if (bound) return { env: bound, source: 'session' };
+  }
+  for (const d of dirs) {
+    const checkout = readSelector(join(envDir(d), '.env.test-env'));
+    if (checkout) return { env: checkout, source: '.env.test-env' };
+  }
   return { env: fallback, source: 'default' };
 }
 

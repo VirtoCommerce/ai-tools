@@ -9,8 +9,9 @@
 // the guard — `deleteListEntries` in scripts/lib/seed-common.mjs refuses an empty or malformed id list — but an ad-hoc
 // script never reached it, and a prompt rule would not have either: the agent wrote the request itself.
 //
-// WHAT IT BLOCKS. A Bash / PowerShell command, or a Write / Edit / MultiEdit, whose text names `listentries/delete`
-// and does not go through `deleteListEntries(`. The check is on the text, so it catches a heredoc scratch script, an
+// WHAT IT BLOCKS. A Bash / PowerShell command, or a Write / Edit / MultiEdit, with a code line (not a comment) that
+// names `listentries/delete` — also when the same text calls `deleteListEntries(` elsewhere. Only seed-common.mjs
+// (the guard) and this hook are exempt. The check is on the text, so it catches a heredoc scratch script, an
 // inline `node -e`, curl and Invoke-RestMethod alike. It does not look at the body: any raw call is refused, because a
 // body that looks right to the author is exactly how the incident happened.
 //
@@ -22,7 +23,11 @@
 import { readFileSync } from 'node:fs';
 
 const RAW = /listentries\/delete/i;
-const GUARDED = /\bdeleteListEntries\s*\(/;
+// The guard's own implementation and this hook may name the endpoint in code; nothing else may.
+const OWNERS = /(^|[\\/])(scripts[\\/]lib[\\/]seed-common\.mjs|\.claude[\\/]hooks[\\/]block-catalog-wipe\.mjs)$/;
+// A comment line may name it (the seeders explain why they use the helper); a code line may not, even beside a
+// deleteListEntries( call — the mention of the helper used to clear the whole text.
+const COMMENT = /^\s*(\/\/|\/\*|\*|#)/;
 
 function texts(tool, input = {}) {
   switch (tool) {
@@ -42,8 +47,9 @@ function texts(tool, input = {}) {
 
 try {
   const event = JSON.parse(readFileSync(0, 'utf8'));
+  if (OWNERS.test(String(event.tool_input?.file_path ?? ''))) process.exit(0);
   const text = texts(event.tool_name ?? '', event.tool_input).filter((t) => typeof t === 'string').join('\n');
-  if (!RAW.test(text) || GUARDED.test(text)) process.exit(0);
+  if (!text.split(/\r?\n/).some((line) => RAW.test(line) && !COMMENT.test(line))) process.exit(0);
   const reason =
     'Blocked: a raw call to POST /api/catalog/listentries/delete. With an empty or missing objectIds — and a body of ' +
     'any other shape, e.g. { listEntries: [...] } or { ids: [...] } — it deletes EVERY product and category in scope ' +
