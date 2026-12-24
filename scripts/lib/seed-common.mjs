@@ -1078,7 +1078,8 @@ export async function ensureStore(api, { storeId = STORE_ID, catalogId = null, e
   // is read on that path, so only these two are provisioned here. Before this, the create body carried
   // no email at all and stores.csv had no column for one, so a store created from scratch was born in
   // the StoreNotConfigured state and no fixture data could repair it (found via BUG_008_006 on vcst-qa).
-  const desiredEmail = row?.store_email || undefined;
+  // STORE_SENDER_EMAIL (.env.<env>) beats the CSV: a stand whose SMTP needs its own sender keeps it on re-seed.
+  const desiredEmail = process.env.STORE_SENDER_EMAIL || row?.store_email || undefined;
 
   const store = existing !== undefined
     ? existing
