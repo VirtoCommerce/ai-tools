@@ -54,7 +54,7 @@ Same enriched agent-native format as every other suite. The runner reads exactly
 | `Assertions` | ✅ — verdict-affecting | See §4 |
 | `Cross_Layer_Checks` | ⚠ informational only | Not evaluated; recorded in evidence |
 | `Failure_Signals` | informational | What "wrong" looks like in prose — for human triage |
-| `Cleanup` | ✅ — best-effort post-verdict | `[AUTH]` + `[REST]` blocks only; failures never alter verdict |
+| `Cleanup` | ✅ — best-effort post-verdict | `[AUTH]`, `[REST]`, `[REST-OP]`+`[REST-EXEC]`, `[GQL-*]`, `[REST-CAPTURE]`; failures never alter verdict |
 | `References` | informational | JIRA / sprint IDs |
 | `Automation_Status` | informational | `Automated` for runner-native |
 
@@ -646,7 +646,7 @@ CSV-backed aliases declare `file` + `filter` + `fields` and pull a single column
 
 ## 7. Cleanup column — best-effort post-verdict
 
-Runner parses `Cleanup` AFTER computing the verdict and runs only `[AUTH]` and `[REST]` blocks (not `[GQL-*]` — for GraphQL cleanup put it in `Steps` as `cleanup_post`). Failures are recorded in `evidence.cleanup.blocks[]` but never alter the verdict.
+Runner parses `Cleanup` AFTER computing the verdict and runs `[AUTH]`, `[REST]`, `[REST-OP]`+`[REST-EXEC]` pairs (a restore with a JSON body or a captured value) and, through the case's own step executor, `[GQL-OP]`/`[GQL-VARS]`/`[GQL-EXEC]`/`[GQL-CAPTURE]`/`[REST-CAPTURE]` (a GraphQL delete keyed by ids read in Cleanup itself). A block that still names an uncaptured `{{VAR}}` is skipped. Failures are recorded in `evidence.cleanup.blocks[]` but never alter the verdict. Cart state still goes in `Steps` as `cleanup_post`.
 
 ```csv
 "[AUTH role=ADMIN_DEFAULT]
@@ -698,7 +698,7 @@ When you write a new runner-native GraphQL case, walk this list:
 8. **Verdict-critical checks live in `[ERRORS]` / `[DATA]` / `[NULL]` / `[COUNT]` / `[VAR]`** — not inside info tags.
 9. **State-mutating tests**: inline `cleanup_pre` (clearCart) before action, inline `cleanup_post` after — both in `Steps`.
 10. **Capture every dynamic ID** before referencing it; use filter paths (`[?sectionId={{X}}]`) to insulate against ordering shifts.
-11. **`Cleanup` column** carries only `[AUTH]` + `[REST]` blocks for non-cart resources; never put GraphQL there.
+11. **`Cleanup` column** is for non-cart resources: `[AUTH]` + `[REST]` / `[REST-OP]` blocks, or GraphQL when the resource has no REST delete (xProfile addresses). Cart state stays in `Steps`.
 12. **Lint passes** — `npm run graphql:lint-labels -- <csv>`.
 13. **Dry-run executes** — `npx tsx scripts/graphql/graphql-runner.ts --case <csv>:<ID> --dry-run` validates the query against the schema without sending HTTP.
 14. **Live execution PASSes** — `npx tsx scripts/graphql/graphql-runner.ts --case <csv>:<ID>` returns exit code 0.
@@ -738,7 +738,7 @@ Walks: AUTH → set up vars → declare op + vars + body → execute → capture
 | `[MATH] sum of items = subtotal` (info-only on math) | Not verdict-affecting; bug slips through | `[DATA] data.cart.subTotal.amount = data.cart.items.0.extendedPrice.amount + …` |
 | `[EVIDENCE] response shape OK` | Not verdict-affecting | `[DATA label=L] data.X is non-null` |
 | `[GQL-CAPTURE r.data.foo.0.id → ID]` then `[DATA] data.foo.0.id = abc` | Brittle to ordering shifts | filter path: `data.foo[?type=Product].id` |
-| Cleanup: `clearCart mutation in Cleanup column` | Runner skips GQL-* in Cleanup | put `cleanup_post` in `Steps` |
+| Cleanup: `clearCart mutation in Cleanup column` | Cleanup runs after the verdict, so the cart stays dirty for the steps of later cases | put `cleanup_post` in `Steps` |
 | `[GQL-OP foo]` body + `[GQL-EXEC bar]` (label mismatch) | EXEC has no matching OP | match labels |
 | Hardcoded password in `[GQL-VARS]` | Leaks creds; breaks multi-env | use `[AUTH role=…]` |
 | Mixed OR + AND in single predicate | Parser only handles homogeneous composition | split into multiple assertion lines |

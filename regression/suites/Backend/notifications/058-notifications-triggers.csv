@@ -480,9 +480,9 @@ Content assertions read the DELIVERED mail from a test mailbox the stand's SMTP 
 [GRID] search the list for the notification type that has no attachments configured
 [ACT] click the matching notification row
 [CAPTURE] NOTIF_TYPE = the notification type name shown in the Details blade (for example OrderCreateEmailNotification)
+[AUTH role=ADMIN_DEFAULT]
 [REST-OP read_type]
 GET {{BACK_URL}}/api/notifications/{{NOTIF_TYPE}}
-Authorization: Bearer <the signed-in admin token, or [AUTH role=ADMIN_DEFAULT]>
 [REST-EXEC read_type]
 [WAIT] the '...: Details' blade opens
 [ACT] open the notification's template from the Details blade (template row or 'Templates' widget)
