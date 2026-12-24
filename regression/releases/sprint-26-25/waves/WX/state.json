@@ -1,7 +1,8 @@
 {
   "wave": "WX",
-  "owner": null,
-  "status": "NOT_STARTED",
+  "owner": "Elena Kutasina",
+  "status": "CLAIMED",
   "runIds": [],
-  "updatedAt": "2026-12-23"
+  "updatedAt": "2026-12-24",
+  "personas": "shared accounts — WX runs alone, after every other wave"
 }
