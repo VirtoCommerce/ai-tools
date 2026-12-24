@@ -26,6 +26,7 @@ A write that does not land is never silent and never a question. The run goes on
 | `disabled` (`KB_ENABLED=0`) | `⚠ kb NOT WRITTEN` |
 | no `kb` tools in the session and `npm run kb -- …` exits 2 or 3, or the tool call errors | `⚠ kb NOT WRITTEN` |
 | `queued`, with a `⚠ NOT PUBLISHED YET — …` line (no token, a token that cannot write, a rate hold, a failed push) | `⚠ kb NOT PUBLISHED` |
+| `queued`, with a `⚠ HELD — …` line (it reads like a security problem; `core/hold.mjs`) | `⚠ kb NOT PUBLISHED` |
 
 One line per write: `⚠ kb NOT WRITTEN — <capture|confirm|dispute> <subject or id> — <reason, as the tool
 printed it> — <the fix it named>`. It goes in the message the operator reads: the closing message, and the
@@ -37,6 +38,10 @@ The tools say it too. A queued write that cannot be published returns `⚠ NOT P
 (`publishBlock`, [`scripts/kb/core/via-secrets.mjs`](../../../scripts/kb/core/via-secrets.mjs)), and the
 `Stop` hook ([`../../hooks/kb-flush.mjs`](../../hooks/kb-flush.mjs)) shows the same reason to the operator
 as a `⚠` system message, once per session, while writes wait on this machine.
+
+A **held** write is the operator's to release (`npm run kb -- held`), because the base is public and a
+published weakness cannot be taken back. An agent never releases one, and never rewords a capture to get
+past the hold.
 
 ## Why it is written down (VCST-6156)
 

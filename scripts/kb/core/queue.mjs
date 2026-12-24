@@ -26,6 +26,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
+import { HOLD_WHY, heldPath, holdLine, sensitiveTerm } from './hold.mjs';
 import { cachedWho } from './who.mjs';
 import { ACCESS_CODES, RATE_HOLD_MAX_MS } from './github-api.mjs';
 
@@ -464,16 +465,19 @@ export async function log(record, { env = process.env, who, run } = {}) {
   // unset, which is the opposite of what turning it off asked for.
   if (kbDisabled(env)) return { ok: false, disabled: true, path: queuePath(env), line: null, why: DISABLED_WHY };
   const line = composeLine(record, { env, who, run });
-  const path = queuePath(env);
+  // A write that reads like a security problem waits for the operator, outside every push (core/hold.mjs).
+  const held = sensitiveTerm(line);
+  const path = held ? heldPath(env) : queuePath(env);
   try {
     await mkdir(queueDir(env), { recursive: true });
-    await appendFile(path, `${JSON.stringify(line)}\n`, 'utf8');
+    if (held) holdLine(line, held, env);
+    else await appendFile(path, `${JSON.stringify(line)}\n`, 'utf8');
   } catch (err) {
     return { ok: false, path, line, why: `${err.code ?? 'EUNKNOWN'}: ${err.message}` };
   }
   await noteLine(env, line);
   await noteLoop(env, line);
-  return { ok: true, path, line };
+  return { ok: true, path, line, ...(held ? { held: `"${held}" ${HOLD_WHY}` } : {}) };
 }
 
 /**

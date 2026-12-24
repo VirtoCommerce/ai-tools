@@ -96,11 +96,27 @@ function* transcripts(dirs, sinceMs, names, only = null) {
 }
 
 /**
+ * What the two passes need from one transcript: the ids it holds and its kb shell calls. NOT the text:
+ * a push used to keep every transcript of the window in memory (1 GB of files, 2-3 GB of heap, the
+ * 2026-12-24 out-of-memory crashes). The ids are COPIED out: a regexp match is a slice that would keep
+ * the whole text alive.
+ */
+const ID_FIELD = /"id":"([^"\\]+)"/g;
+function factsOf(text) {
+  const ids = new Set();
+  for (const m of text.matchAll(ID_FIELD)) ids.add(Buffer.from(m[1]).toString());
+  return { ids, calls: text.includes('kb') ? kbShellCalls(text) : [] };
+}
+
+/**
  * A transcript reader that reads each file once per `cache` — one push holds one cache across its
  * queue files and across the MCP and CLI passes, which read the same transcripts.
  */
 const reader = (cache = new Map()) => (path) => {
-  if (!cache.has(path)) { try { cache.set(path, readFileSync(path, 'utf8')); } catch { cache.set(path, null); } }
+  const had = cache.get(path);
+  if (had === undefined || typeof had === 'string') {
+    try { cache.set(path, factsOf(had ?? readFileSync(path, 'utf8'))); } catch { cache.set(path, null); }
+  }
   return cache.get(path);
 };
 
@@ -115,9 +131,9 @@ export function resolveCallers(callIds, { dirs, sinceMs = 0, names = knownAgentN
   // Matched as the `tool_use` record's own `"id"` — never as a bare substring, which would also hit
   // any transcript that merely QUOTES the id (a debugging session printing log lines, for one).
   for (const { path, who } of transcripts(dirs, sinceMs, names)) {
-    const text = read(path);
-    if (text === null) continue;
-    for (const id of [...pending]) if (text.includes(`"id":"${id}"`)) { out.set(id, who); pending.delete(id); }
+    const facts = read(path);
+    if (facts === null) continue;
+    for (const id of [...pending]) if (facts.ids.has(id)) { out.set(id, who); pending.delete(id); }
     if (!pending.size) break;
   }
   return out;
@@ -273,9 +289,7 @@ export function resolveCliCalls(lines, { dirs, sinceMs = 0, names = knownAgentNa
   if (!wanted.length) return out;
   const calls = [];
   for (const { path, who } of transcripts(dirs, sinceMs, names, only)) {
-    const text = read(path);
-    if (!text?.includes('kb')) continue;
-    for (const c of kbShellCalls(text)) if (Number.isFinite(c.atMs)) calls.push({ ...c, who });
+    for (const c of read(path)?.calls ?? []) if (Number.isFinite(c.atMs)) calls.push({ ...c, who });
   }
   const spent = new Map();
   for (const w of wanted.sort((a, b) => a.atMs - b.atMs)) {

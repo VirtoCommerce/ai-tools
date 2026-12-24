@@ -320,7 +320,7 @@ const text = (lines, isError = false) => ({
  * line to the operator (kb-capture-contract.md §Not written).
  */
 function withAccessNote(lines, r, env) {
-  if (r?.state !== 'queued') return lines;
+  if (r?.state !== 'queued' || r.logWrite?.held) return lines;
   const block = publishBlock(env);
   return block ? [...lines, `  ⚠ NOT PUBLISHED YET — ${block.why}`] : lines;
 }
