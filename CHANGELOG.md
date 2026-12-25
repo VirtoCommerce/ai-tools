@@ -8,6 +8,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
+## `code-review`: a review as deep as the change is risky — `vc-frontend` `0.5.0` — 2026-12-25
+
+### Added
+
+- `/vc-frontend:code-review`: a script sets how far a mistake reaches (tier) and how much there is to get wrong (depth),
+  plans the reviewers, checks literal rules, translations and the plugin contract; a refuter drops findings only with proof.
+
+---
+
 ## The loadtest stand deploys VirtoStart's module set — `vc-loadtest` `0.8.4` — 2026-12-23
 
 ### Changed

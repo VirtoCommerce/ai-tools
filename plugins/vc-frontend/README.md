@@ -28,6 +28,7 @@ It installs disabled. Enable it in `/plugin`, or with `claude plugin enable vc-f
 | Bring upstream into the fork (`upstream/dev`, a release tag, or `origin/<base>` into a redesign branch) | `/vc-frontend:merge-upstream <ref>` |
 | Find upstream fixes the fork never got, because it renders its own component instead | `/vc-frontend:port-upstream-to-fork` |
 | Make a backend module ship a storefront plugin (Module Federation) | `/vc-frontend:mf-new-plugin <name> <*.Web path>` |
+| Review a branch or PR as deep as the change is risky | `/vc-frontend:code-review [PR number \| --base <ref>] [--own]` |
 | Move modules' storefront plugins onto a newer storefront (facade, bundler): one, a list, or all, picked from a table | `/vc-frontend:mf-upgrade-plugin [<*.Web path>... \| --all] [--outdated] [--facade latest \| <version>]` |
 
 `merge-upstream` runs `port-upstream-to-fork` itself. Run the second one alone only to audit a fork.
@@ -93,6 +94,12 @@ It needs:
 - for the vc-frontend checkout, corepack and a Node version its `engines.node` accepts; the module build takes 22 or 24;
 - the module repo on a branch, with no uncommitted changes;
 - for the package: the .NET SDK the module targets, and `vc-build`.
+
+## Reviewing a change
+
+`code-review` reviews a branch or a pull request as deep as the change needs: a script picks the reviewers, and every
+finding has to survive an attempt to disprove it. With `--own` an agent reviews and fixes its own branch. How to use
+and change it: [`skills/code-review/README.md`](skills/code-review/README.md).
 
 ## Upgrading a module's storefront plugin
 
