@@ -33,8 +33,7 @@ import {
   ROOT, STORE_ID, BACK_URL, DRY_RUN, VERBOSE, TEARDOWN,
   log, verbose, assertSafeTarget, auth, api,
   ensureVirtualCatalog, ensureCategoryPath, ensureFulfillmentCenter, buildStoreSeo,
-  syncEnvAliases, verifyRemoved, idsParam,
-} from '../../lib/seed-common.mjs';
+  syncEnvAliases, verifyRemoved, idsParam, deleteListEntries } from '../../lib/seed-common.mjs';
 import {
   authenticate as userAuth, setFlags as setUserFlags, ensureSecurityAccount, accountUnset,
   findUserByEmail, findContactByEmail, resolvePassword, isPasswordDeclared,
@@ -510,7 +509,7 @@ async function teardown() {
     productIds.push(p.id);
   }
   if (productIds.length && !DRY_RUN) {
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: productIds, objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] })
+    await deleteListEntries(productIds, 'CatalogProduct', { expectStatus: [200, 204, 404], via: api })
       .catch((e) => log(`⚠ product delete: ${e.message.slice(0, 120)}`));
     log(`✗ deleted ${productIds.length} product(s)`);
   } else log('– no seeded products found');

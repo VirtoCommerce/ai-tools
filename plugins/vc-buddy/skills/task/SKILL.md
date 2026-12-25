@@ -23,7 +23,7 @@ sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-req
 [deploy.md](deploy.md) (builds on a test environment),
 [new-environment.md](new-environment.md) (an environment with no store yet),
 [task-status.md](task-status.md) (where the task stands),
-[digest.md](digest.md) (all their tasks), [journal.md](journal.md), [finishing.md](finishing.md).
+[digest.md](digest.md), [journal.md](journal.md), [finishing.md](finishing.md).
 
 ## Ground rules
 

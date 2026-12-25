@@ -167,6 +167,52 @@ How each check is made:
     is permanent (Rule 5) — the storefront's own merge is D-081, above;
   - the dry-run fails a variant whose `variables()` does not send its own form, or also matches a sibling's.
 
+## Values from answers (D-103)
+
+**A value the storefront takes from an earlier answer is taken from that answer in the script too — never written as
+a constant.** Sprint 26-27's official run lost 21 % of its orders (`CreateOrderFromCart` · `PRODUCT_PACK_SIZE_LIMIT`
+«Order in packs of 2»): the script added every product with `quantity: 1`, while the page adds a product sold in packs
+with its pack size, which `GetProduct` returns. Applies when the script is written and at every update:
+
+- In `variables()` a constant is allowed only for what the storefront itself sends as a constant: a page size the page
+  fixes (`first: 6`), a sort the page fixes, a flag of the document (`skipQuery: false`, `withFacets`). Everything that
+  depends on the data — a quantity, a price, a shipment method or option, a payment method, an id, a code, an address,
+  a currency — comes from an earlier answer the journey already has (`parse()` of that operation, carried by the
+  page or the session), exactly as the page does.
+- **Where the value comes from is the page's rule, not a guess**: the field of the earlier answer (`GetProduct`
+  `product.packSize` / `minQuantity`, `GetFullCart` `availableShippingMethods`, `availablePaymentMethods`) and the
+  storefront's own rule for it (the quantity control's start value and step). Check it with VirtoOZ or the storefront's
+  source before wiring; the walk's value alone is evidence, not the rule.
+- The triage holds every constant of every `variables()` against what the page sent (detector **H1**,
+  `scripts/script-check/coverage.mjs`): where the page sent another value, the entry names the earlier answer's field
+  it equals (`source`), says the storefront changed the constant (`changed`), or that the value varies with no answer
+  holding it (`varies`). H1 is a `follow` of kind `wiring`: wired (`parse()` returns the field, the page passes it to
+  the call), or decided with its reason — like every follow, before the smoke. A value is never stored: the entry names
+  paths and fields only.
+- Wiring a value from an answer changes what a request sends (`critical: comparability` when it is in `pages/`) —
+  the request, not the user's path: no step, journey or pause changes for it.
+
+## The coverage walk (D-104)
+
+**Every update walks one more time, for the data, not for a group.** A group's walk reaches only the products its path
+happens to pick; a run of thousands of iterations picks every kind the catalogue has. The coverage walk opens each
+kind of product the storefront offers — simple, with variations, configurable, sold in packs, with a minimum
+quantity — adds each to the cart through the page's own controls, opens the cart and checks out, so the HAR holds every
+form of every request those kinds send (`walk-plan` → `coverage`; `commands/loadtest-script.md` §1a).
+
+- **Its HAR is a separate group of the check**, `Coverage.walk1.har` with `Coverage.walk1.steps.json` (the steps:
+  `scripts/script-check/coverage.mjs` `COVERAGE_STEPS`; a kind the catalogue does not have is marked `--missing`). It is
+  one walk, after the groups' walks; `begin` lists it among the walks still missing.
+- **It feeds the data only**: the forms of each operation (a variant only that data sends — F1, `wire: true`; which
+  declared variants are still sent, so `unseen` and `replaceable` know a data-dependent variant is alive) and H1.
+- **It never touches the groups' flows**: it is not compared step by step with any group (no `requestMap`, no added
+  or removed call, no S8), the dry-run does not answer from it, and nothing it shows changes a group's `steps`,
+  `requestMap`, a journey or a pause. What it finds is wired **inside the page and step that already send the
+  operation**, in the branch for the data that needs it (the configurable branch of `CartPage.add`, the quantity of a
+  product sold in packs) — never as a new step, a new path or a new call order.
+- It places an order on the stand, like the order-creating group's walks: `/loadtest-data` deletes it with the rest
+  after the operator's yes.
+
 ## Rules learned in sprint 26-25
 
 - **Pauses.** A pause goes only between user actions. The requests of one page go out in one burst: in the HAR they

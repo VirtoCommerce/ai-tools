@@ -44,8 +44,7 @@ import {
   ROOT, STORE_ID, BACK_URL, DRY_RUN, TEARDOWN, VERBOSE,
   log, verbose, assertSafeTarget, auth, api,
   ensureVirtualCatalog, ensureCategoryPath, ensureCurrencies, buildStoreSeo, SEED_FAMILY,
-  writeEnvAliasOverride, verifyRemoved, idsParam, loadAliases, loadCsv,
-} from '../../lib/seed-common.mjs';
+  writeEnvAliasOverride, verifyRemoved, idsParam, loadAliases, loadCsv, deleteListEntries } from '../../lib/seed-common.mjs';
 import { STORE_SETTING, resolveCurrencies, readingValues } from './missions-specs.mjs';
 import {
   createEphemeralAccount, sweepEphemeralAccounts, findEphemeralAccounts, storefrontToken, password,
@@ -1543,7 +1542,7 @@ async function deleteProducts() {
     seenCatalogId = seenCatalogId || p.catalogId || null;
     if (!String(p.code).startsWith(SEED_PREFIX)) { log(`  ⚠ skip ${p.code}: lacks the ${SEED_PREFIX} guard prefix`); continue; }
     if (DRY_RUN) { log(`  [DRY] would delete product ${spec.sku}`); continue; }
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: [p.id], objectType: 'CatalogProduct' }, { expectStatus: [200, 204, 404] })
+    await deleteListEntries([p.id], 'CatalogProduct', { expectStatus: [200, 204, 404], via: api })
       .catch((e) => log(`  ⚠ delete ${spec.sku}: ${String(e.message).slice(0, 120)}`));
     removed += 1;
   }
@@ -1632,7 +1631,7 @@ async function deleteCatalogScaffolding(catalogIdHint = null) {
     // between a code typo and deleting somebody else's category.
     if (!String(code || '').startsWith(`${SEED_FAMILY}-`)) { log(`  ⚠ skip category ${code}: lacks the ${SEED_FAMILY}- guard prefix — refusing to delete`); continue; }
     if (DRY_RUN) { log(`  [DRY] would delete category ${code} (${id})`); continue; }
-    await api('POST', '/api/catalog/listentries/delete', { objectIds: [id], objectType: 'Category' }, { expectStatus: [200, 204, 404] })
+    await deleteListEntries([id], 'Category', { expectStatus: [200, 204, 404], via: api })
       .catch((e) => log(`  ⚠ category ${code}: ${String(e.message).slice(0, 120)}`));
     const back = await api('GET', `/api/catalog/categories/${id}`, null, { expectStatus: [200, 404] }).catch(() => null);
     log(back?.id ? `  ⚠ category ${code} (${id}) still present` : `  ✗ deleted category ${code} (${id})`);
