@@ -256,3 +256,14 @@ export function environmentCheck({ live = null, runs = {}, others = [], changes 
   const down = live === false || failedRuns.length > 0;
   return { live, failedRuns, others: othersOut, replaces, down, collides: othersOut.some((o) => o.overlap.length) };
 }
+
+// What the operator meets on the pull request's page: "plain" (an ordinary merge), "bypass" (GitHub says it is blocked
+// and lets this account go past the rule), "team" (it does not), "conflict", or "unknown". `bypasses` holds
+// `current_user_can_bypass` of each ruleset on the branch; `admin` is `viewerCanMergeAsAdmin`.
+export function mergeWay({ mergeable, state, admin = false, bypasses = [] }) {
+  if (mergeable === "CONFLICTING" || state === "DIRTY") return "conflict";
+  if (["CLEAN", "UNSTABLE", "HAS_HOOKS"].includes(state)) return "plain";
+  if (state !== "BLOCKED") return "unknown";
+  const allowed = bypasses.length > 0 && bypasses.every((b) => b === "always" || b === "pull_requests_only");
+  return admin || allowed ? "bypass" : "team";
+}

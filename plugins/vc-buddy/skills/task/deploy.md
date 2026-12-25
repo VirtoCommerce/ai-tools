@@ -121,10 +121,15 @@ put it on the environment (`prepare --release <ModuleId>=<version>`), and update
    push the branch to origin, and open the pull request into `<env>` with title `<branch>` and a short body: one line
    per change (from → to, with the PR link), the ticket link, and "Revert when <KEY> is verified." Then the merge
    (the agent never merges): the operator does it, asked in the form of asking.md, "When only they can do it", with
-   what the merge is for ("так серверная часть попадёт на тестовую среду"). GitHub may say "Merging is blocked" and offer a
-   checkbox "Merge without waiting for requirements to be met": in this repository that is the usual way for those who
-   have the right, so the first line names it ("отметь галочку, здесь так и надо, и нажми «Squash and merge»"). No checkbox and no
-   button, or "Пусть вольют разработчики": the team message below. `canPush` false: no fork; the team message with the
+   what the merge is for ("так серверная часть попадёт на тестовую среду"). First
+   `node "<plugin folder>/bin/deploy.mjs" merge-way --pr <deployment PR url>` says what they will meet:
+   - `plain`: the first line is only "влей", with the link.
+   - `bypass`: GitHub shows the merge as blocked and still lets them do it. The first line says so: "GitHub напишет, что
+     слияние заблокировано: здесь это нормально, всё равно влей".
+   - `team`: they have no right to it: no request to them, the team message below at once.
+   - `conflict`: yours to fix first. `unknown`: ask as `plain`, and add "если GitHub не даёт, нажми «Не получается»".
+   They answer "Не получается": ask for a screenshot or look at the page yourself, never guess what is on it.
+   They answer "Пусть вольют разработчики": the team message. `canPush` false: no fork; the team message with the
    `compare` link at once. Then wait for the merge in the background:
    `node "<plugin folder>/bin/deploy.mjs" wait-merge --pr <deployment PR url> --env <env>` as a background command
    (it costs nothing while it waits, wakes you when the PR is merged or closed, and remembers when the operator's

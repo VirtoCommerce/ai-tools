@@ -18,6 +18,8 @@
 //     Read-only: is each build pinned on the branch, how did the last deploy runs end, does the storefront serve it.
 //   packages --file <storefront worktree>/backend-packages.json --release <ModuleId>=<version> ...
 //     After a module's release, lists that release in the storefront's backend-packages.json (edits that file only).
+//   merge-way --pr <deployment PR url>
+//     What the operator will meet on its page: an ordinary merge, one GitHub calls blocked but lets them do, or neither.
 //   wait-merge --pr <deployment PR url> --env <branch> [--hours <n, default 8>]
 //     Waits, checking once a minute, until the deployment pull request is merged or closed; meant to run as a
 //     background command, which costs nothing while it waits. When the operator's own account merged it, remembers
@@ -48,7 +50,7 @@ import {
   storefrontUrl,
   targetEnvironment,
   themeUrl,
-  typesState,
+  typesState, mergeWay,
 } from "../lib/deploy.mjs";
 
 const REPO = "VirtoCommerce/vc-deploy-dev";
@@ -510,6 +512,30 @@ function status(o) {
   out({ ok: true, env: o.env, storefront: site, builds, runs, storefrontServesBuild: live });
 }
 
+async function howToMerge(o) {
+  const m = String(o.pr[0] ?? "").match(/^https:\/\/github\.com\/(VirtoCommerce)\/(vc-deploy-dev)\/pull\/(\d+)/);
+  if (!m) return out({ ok: false, stop: "usage: merge-way --pr <deployment PR url in VirtoCommerce/vc-deploy-dev>" }, 1);
+  const query = `{repository(owner:"${m[1]}",name:"${m[2]}"){pullRequest(number:${m[3]}){mergeable mergeStateStatus viewerCanMergeAsAdmin baseRefName}}}`;
+  let pr;
+  // GitHub works the state out on the first read and answers UNKNOWN meanwhile.
+  for (let i = 0; i < 4; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 3000));
+    pr = ghJson("api", "graphql", "-f", `query=${query}`).data.repository.pullRequest;
+    if (pr.mergeStateStatus !== "UNKNOWN") break;
+  }
+  let bypasses = [];
+  if (pr.mergeStateStatus === "BLOCKED") {
+    try {
+      const repo = `repos/${m[1]}/${m[2]}`;
+      const ids = [...new Set(ghJson("api", `${repo}/rules/branches/${encodeURIComponent(pr.baseRefName)}`).map((r) => r.ruleset_id))];
+      bypasses = ids.map((id) => ghJson("api", `${repo}/rulesets/${id}`).current_user_can_bypass);
+    } catch {
+      // Rules that cannot be read count as no right to bypass.
+    }
+  }
+  out({ ok: true, way: mergeWay({ mergeable: pr.mergeable, state: pr.mergeStateStatus, admin: pr.viewerCanMergeAsAdmin, bypasses }) });
+}
+
 async function waitMerge(o) {
   const url = o.pr[0];
   if (!url || !o.env) return out({ ok: false, stop: "usage: wait-merge --pr <deployment PR url> --env <branch> [--hours <n>]" }, 1);
@@ -547,8 +573,9 @@ try {
   else if (cmd === "prepare") prepare(args(rest));
   else if (cmd === "packages") packages(args(rest));
   else if (cmd === "status") status(args(rest));
+  else if (cmd === "merge-way") await howToMerge(args(rest));
   else if (cmd === "wait-merge") await waitMerge(args(rest));
-  else out({ ok: false, stop: "commands: plan, prepare, status, packages, wait-merge" }, 1);
+  else out({ ok: false, stop: "commands: plan, prepare, status, packages, merge-way, wait-merge" }, 1);
 } catch (err) {
   out({ ok: false, stop: String(err.stderr || err.message).trim().split("\n").slice(-3).join(" ") }, 3);
 }

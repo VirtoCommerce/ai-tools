@@ -128,13 +128,14 @@ Whatever can wait for the show waits there.
 A merge, a sign-in, an access, a setting: the operator has to do something, and that is all the message is about. First
 do everything you can without them. Then one message, one action, in this form:
 
-> **Нужна твоя помощь, 1 минута:** влей [обновление среды](<link>), внизу страницы «Squash and merge».
+> **Нужна твоя помощь, 1 минута:** влей [обновление среды](<link>) на GitHub.
 > **Зачем:** так серверная часть попадёт на тестовую среду. Без этого новую сумму на странице не увидеть.
 > **Дальше я сам:** замечу, когда вольёшь, и через несколько минут покажу результат. Можно закрыть и уйти.
 >
 > [Влил] [Не получается] [Пусть вольют разработчики]
 
-- **The first line is the action**, with the link and the exact button: whoever reads only it knows what to do.
+- **The first line is the action**, with the link: whoever reads only it knows what to do. Name a button or describe a page only
+  when you have just seen it: other people's sites change, and accounts see different things.
 - **Why** is what they will get, in one sentence, with any unusual word explained by its purpose.
 - **Then** is what you do next and whether they can leave. Never ask them to report what you can see yourself; a
   button that says it is done only saves waiting.

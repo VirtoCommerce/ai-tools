@@ -27,7 +27,7 @@ import {
   requiredModules,
   requiredPlatform,
   storefrontUrl,
-  targetEnvironment,
+  targetEnvironment, mergeWay,
 } from "./deploy.mjs";
 
 const P = "https://vc3prerelease.blob.core.windows.net/packages/";
@@ -245,4 +245,14 @@ test("plan and prepare refuse another task's environment before reading GitHub",
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("merge-way tells an ordinary merge from a blocked one the operator may or may not pass", () => {
+  assert.equal(mergeWay({ mergeable: "MERGEABLE", state: "CLEAN" }), "plain");
+  assert.equal(mergeWay({ mergeable: "MERGEABLE", state: "BLOCKED", bypasses: ["always", "pull_requests_only"] }), "bypass");
+  assert.equal(mergeWay({ mergeable: "MERGEABLE", state: "BLOCKED", admin: true }), "bypass");
+  assert.equal(mergeWay({ mergeable: "MERGEABLE", state: "BLOCKED", bypasses: ["always", "never"] }), "team");
+  assert.equal(mergeWay({ mergeable: "MERGEABLE", state: "BLOCKED" }), "team");
+  assert.equal(mergeWay({ mergeable: "CONFLICTING", state: "DIRTY" }), "conflict");
+  assert.equal(mergeWay({ mergeable: "UNKNOWN", state: "UNKNOWN" }), "unknown");
 });
