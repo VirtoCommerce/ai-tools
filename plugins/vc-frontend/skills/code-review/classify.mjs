@@ -20,7 +20,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { changeGraph, flows, graphCoverage } from "./lib/changegraph.mjs";
 import { contractCheck, localeChecks, ruleChecks } from "./lib/checks.mjs";
-import { rulesWarning } from "./lib/context.mjs";
+import { kitComponents, rulesWarning } from "./lib/context.mjs";
 import { reviewDepth } from "./lib/depth.mjs";
 import { globMatch } from "./lib/globs.mjs";
 import { changedFiles, defaultBase, exactRenames, git, gitShow, readHead, whitespaceOnly } from "./lib/git.mjs";
@@ -166,6 +166,7 @@ const result = {
   tokens,
   visual,
   rules: matchedRules,
+  kit: kitComponents(git(["ls-tree", "-r", "--name-only", mergeBase, "--", "client-app/ui-kit/components"]).split("\n")),
   checks,
   lenses,
   clusters: clusterList,

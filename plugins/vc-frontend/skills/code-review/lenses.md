@@ -59,6 +59,11 @@ block of markup by what it does, not only by its name.
 
 - It exists already: name the kit component, composable, helper or type (file and line), and what it lacks, if
   anything. A near-copy of a neighbouring component counts.
+- Hand-built UI. For each new block of markup say what it is (a table, a menu, a dialog, a counter, an empty state) and
+  find the nearest component in "The kit" of your brief. Rows under a header, with sorting, paging or a loading
+  skeleton, are a table whatever the tags. Open its props and slots before you say it does not fit: a new look is
+  no reason when a slot can draw it. Name the component and the slots. Under `## Coverage`, one line per block: what it
+  is, the nearest component, used or why not.
 - Two copies inside this change: a condition, a list, a query choice, a type, a storage key. Name both places and
   the edit that would have to be made in both.
 - A rule the parent or another file already decides (which rows can be selected, whether something is ready) decided
@@ -419,6 +424,5 @@ Authors here rejected these again and again; do not raise them:
 - Performance micro-costs with no user-visible effect.
 - Security-scanner patterns in `scripts/`, test fixtures and sanitizer tests; mutable tags on the
   organization's own GitHub actions; `target="_blank"` on a locally created blob.
-- Version-compatibility warnings on `backend-packages.json` bumps, translation quality of non-English
-  locales, "remove unused field" on a mutation result.
+- Version-compatibility warnings on `backend-packages.json` bumps, taste in the wording of a translation, "remove unused field" on a mutation result.
 - Requests to split a PR, or failing end-to-end runs not tied to the diff.
