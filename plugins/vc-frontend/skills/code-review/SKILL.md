@@ -1,7 +1,7 @@
 ---
 name: code-review
 description: "Use when asked to review a branch, a pull request or local commits in vc-frontend or a theme fork, when the review should be as deep as the change is risky, or when someone asks how risky a change is, what it can break, or who consumes the code it touches."
-argument-hint: "[PR number | --base <ref>] [--lenses a,b,c] [--yes]"
+argument-hint: "[PR number | --base <ref>] [--lenses a,b,c] [--yes] [--own] [--context <file>]"
 ---
 
 # code-review — review as deep as the change is risky
@@ -13,7 +13,7 @@ ones the user picks, and reports only findings that survive a refutation pass.
 
 | Tier | Typical change | Default lenses | Human approval to suggest |
 |---|---|---|---|
-| R0 | tests, stories, docs, locales, images, package version or metadata | none alone; trivial when tests changed | as usual |
+| R0 | tests, stories, docs, locales, images, package version or metadata | trivial | as usual |
 | R1 | a page or module component with ≤2 consumers | correctness, conventions, ui | one reviewer |
 | R2 | shared code, core, router, global styles, a changed design token; >2 consumers; exported from a `shared/*/index.ts` | + reuse, consumers, architecture, design | one reviewer who reads the consumer list |
 | R3 | ui-kit, core-api / federation, cart, checkout, payment, company, auth, build, CI, `v-html`, a removed token | + security, commerce, ui-kit, as zones demand | two reviewers |
@@ -28,8 +28,9 @@ depth from what the changed lines do and how many there are (`depth`, `mode.reas
 
 | Depth, mode | When | Agents |
 |---|---|---|
-| none | translations, docs, generated files, versions, stories | none: the script's checks and CI. Changed tests or a repeated edit get one cheap pass |
-| small, S | a few files; also a few lines of kit, money or shared code | one reviewer with every lens; a refuter if it found something |
+| none | a release number, images, generated files | none |
+| light | no logic: translations, dependencies, versions, docs, stories, tests | one cheap reader, no refuter: check its findings yourself |
+| small, S | a few files; also a few lines of kit, money or shared code | one reviewer with every lens, then a refuter if it found something |
 | normal, M | more than that; any size when permissions, untrusted HTML or store settings change | up to three reviewers (behaviour; the rest of the code; rules and styles), a refuter |
 | large, L | too much for one behaviour reader | the same with behaviour split by parts of the code, a seams pass, a refuter |
 | huge, XL | past the `huge` limits | [huge-changes.md](huge-changes.md): split offer, mechanical guide, depth per cluster, coverage |
@@ -102,14 +103,16 @@ hotfix or revert that this review would have missed is a new question for that f
 
 Present the `lenses` list from the script with its reasons, recommended ones first, and add any lens
 your own reading of the diff calls for, with the reason. Ask which to run (one multi-select question
-per group of up to four lenses; mark recommended options). Skip the pause only when the user passed
-`--yes` or `--lenses`.
+per group of up to four lenses; mark recommended options). Skip the pause only with `--yes`, `--own` or
+`--lenses`.
 
 If the lenses, a raise or the budget changed, run step 2's command again with `--lenses <chosen>`
 (the recommended ones plus or minus the user's picks), your `--raise` list and any `--budget`, into
 the same `--units-dir`; its plan is the review. The script warns when a recommended lens was left out.
 
 What each lens checks, and what it must not report: [lenses.md](lenses.md).
+
+The script's `checks` are findings already: with `--own`, fix the true ones and classify again before any agent starts.
 
 ## 4. Run the lenses
 
@@ -133,6 +136,7 @@ Write `context.md` once, for every agent:
 - review comments on earlier merged PRs that touched the same files (`gh`; skip bots), because
   reviewers repeat what a file needs: first for files with a `fixes/` entry, then for changed public
   files; at most five PRs in all, each once;
+- with `--context <file>`, that file as it is: what the caller knows (the task, behaviour that must stay);
 - paths worth reading: specs for the ticket (`client-app/**/specs/<TICKET>-*`), the README of each
   touched module, `core-api/README.md` when the facade moved.
 
@@ -171,7 +175,8 @@ the units are a guess and the seam pass matters more.
 | global: architecture, design | the whole change, condensed (no full diff) | layering and new patterns are whole-change properties |
 | ui-kit | kit files by kit tier | public API for forks and plugins |
 
-One subagent per plan agent, at most five at once.
+One subagent per plan agent, at most five at once: `vc-frontend:reviewer`, which can only read, and
+`vc-frontend:refuter` in step 5. Where they are not installed, a general-purpose agent told to follow the same brief.
 
 Start each agent with the plan's `model` and `effort`: `inherit` means leave the model unset (the
 session's), `sonnet` and `haiku` are passed as they are, and an `effort` of null is left unset. For
@@ -191,11 +196,8 @@ drops a finding only with proof from the code; what it can neither prove nor dis
 stays in the report, marked so. **It sets the severity. Nobody lowers it afterwards**, least of all the author of
 the change. No finding at all: skip the refuter.
 
-**When the caller fixes the findings** (an agent reviewing its own change), one fresh agent looks at the final
-state: after the fixes and any simplification, it gets the kept findings, the diff of everything written since
-the review, and the whole changed files. It answers two things: is each finding really gone, and did the fixes
-break something. Its findings are fixed and looked at once more; two such passes at most. Then stop and say
-what is open.
+**`--own`: the change is yours and you fix it.** Follow [own-change.md](own-change.md) from here instead of steps 6
+to 8.
 
 ## 6. [PAUSE] Offer the visual check
 

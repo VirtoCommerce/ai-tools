@@ -11,23 +11,21 @@ export function hugeMode(nonTrivialFiles, changedLines) {
   return { on: why.length > 0, reason: why.length ? why.join(", ") : null, nonTrivialFiles };
 }
 
-// How much machinery the review needs, from the depth (depth.mjs): S one reviewer, M one per kind of work,
+// How much machinery the review needs, from the depth (depth.mjs): S one reviewer (a cheap one when no logic changed), M one per kind of work,
 // L the same with the behaviour split between readers, XL the huge procedure. A file the reviewer raised by
 // a risk question needs at least M: the script did not see what they saw.
-const MODE_OF = { none: "S", small: "S", normal: "M", large: "L" };
+const MODE_OF = { none: "S", light: "S", small: "S", normal: "M", large: "L" };
 export function changeMode(depth, huge, raises = 0) {
   if (huge.on) return { id: "XL", reason: `huge (${huge.reason})` };
   if (raises && depth.level !== "large" && depth.level !== "normal") return { id: "M", reason: `${depth.level}: ${depth.why}; ${raises} file(s) raised by the reviewer → M` };
   return { id: MODE_OF[depth.level], reason: `${depth.level}: ${depth.why}` };
 }
 
-// Changes with nothing for the code lenses to read: say which, and what review is left.
-export function reviewGates(files, depth) {
-  if (depth.level !== "none") return [];
-  const repeated = files.some((f) => f.mechanical);
-  const tests = files.some((f) => f.zone === "tests" && !f.mechanical);
-  const left = [repeated && "one representative of each repeated edit", tests && "the changed tests"].filter(Boolean);
-  return [{ id: "no-review", lenses: tests ? ["trivial"] : [], note: left.length ? `no code to review; one cheap pass over ${left.join(" and ")}` : "no code to review: no agent starts, the script's checks and CI are enough" }];
+// Changes with nothing for the code lenses to read: what review is left.
+export function reviewGates(depth) {
+  if (depth.level === "none") return [{ id: "none", lenses: [], note: "nothing to read: no agent starts, CI is enough" }];
+  if (depth.level === "light") return [{ id: "light", lenses: ["trivial"], note: "no logic changed: one cheap agent reads it" }];
+  return [];
 }
 
 // The zone when the file has one, else its domain folder, else its top directory. ui-kit is one zone

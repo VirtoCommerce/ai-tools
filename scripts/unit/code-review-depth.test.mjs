@@ -30,20 +30,24 @@ test("a moved button is a small change", () => {
   assert.deepEqual(d.raised, {});
 });
 
-test("translations and version bumps start no agent", () => {
-  assert.equal(depth({ "locales/de.json": ['"a": "x"', '"a": "y"'] }).level, "none");
-  const bump = depth({ ".github/workflows/ci.yml": ["uses: a/b@1", "uses: a/b@2"] });
-  assert.equal(bump.level, "none");
-  const plan = reviewPlan({ mode: changeMode(bump, NO_HUGE), chosen: ["correctness"], units: null, files: [], tier: "R3", gates: reviewGates([], bump) });
-  assert.equal(plan.agents.length + plan.overhead.length, 0);
+const planOf = (d, files) => reviewPlan({ mode: changeMode(d, NO_HUGE), chosen: ["trivial"], units: null, files, tier: "R0", gates: reviewGates(d) });
+
+test("translations, dependencies and pinned versions get one cheap reader", () => {
+  for (const [path, before, after] of [["locales/de.json", '"a": "x"', '"a": "y"'], ["package.json", '"vue": "3"', '"vue": "4"'], [".github/workflows/ci.yml", "uses: a/b@1", "uses: a/b@2"]]) {
+    const { files, read } = change({ [path]: [before, after] });
+    const d = reviewDepth(files, read);
+    assert.equal(d.level, "light", path);
+    const plan = planOf(d, files);
+    assert.deepEqual(plan.agents.map((a) => [a.kind, a.model, a.files]), [["light", "sonnet", [path]]]);
+    assert.equal(plan.overhead.length, 0);
+  }
 });
 
-test("changed tests alone get one cheap pass", () => {
-  const files = [file("client-app/a.test.ts", { tier: 0, zone: "tests" })];
-  const none = { level: "none", why: "" };
-  const plan = reviewPlan({ mode: changeMode(none, NO_HUGE), chosen: [], units: null, files, tier: "R0", gates: reviewGates(files, none) });
-  assert.deepEqual(plan.agents.map((a) => [a.kind, a.model]), [["trivial", "haiku"]]);
-  assert.equal(plan.overhead.length, 0);
+test("a release number and generated files start no agent", () => {
+  const files = [file("package.json", { tier: 0, zone: "build-version" }), file("client-app/api/graphql/types.ts", { zone: "generated", mechanical: "generated" })];
+  const d = reviewDepth(files, { base: () => "", head: () => "" });
+  assert.equal(d.level, "none");
+  assert.equal(planOf(d, files).agents.length, 0);
 });
 
 test("a changed workflow step gets a reviewer", () => {

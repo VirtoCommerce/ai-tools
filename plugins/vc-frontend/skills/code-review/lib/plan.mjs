@@ -24,7 +24,7 @@ import {
   TIERS,
 } from "./zones.mjs";
 
-const KIND_ORDER = ["global", "behaviour", "flow", "consumers", "ui-kit", "styles", "contract", "rules", "trivial", "single", "mechanical"];
+const KIND_ORDER = ["global", "behaviour", "flow", "consumers", "ui-kit", "styles", "contract", "rules", "trivial", "single", "light", "mechanical"];
 const tierN = (t) => TIERS.indexOf(t);
 const maxTier = (us) => TIERS[Math.max(...us.map((u) => tierN(u.tier)))];
 
@@ -188,6 +188,7 @@ function rulesAgents(units, kind = "rules") {
 export function rank(a) {
   if (a.kind === "global" || (a.kind === "behaviour" && a.core)) return 0;
   if (a.kind === "trivial" || a.tier === "R0") return 9;
+  if (a.kind === "light") return { model: "sonnet", effort: "low" };
   if (a.kind === "rules") return a.tier === "R1" ? 8 : 6;
   if (a.kind === "styles") return a.tier === "R3" ? 2 : 5;
   const behaviour = a.kind === "behaviour";
@@ -207,6 +208,7 @@ const OWNER = { model: "inherit", effort: "high" };
 const SECOND = { model: "sonnet", effort: "high" };
 export function grade(a, mode, unowned = false) {
   if (a.kind === "trivial" || a.kind === "mechanical") return { model: "haiku", effort: null };
+  if (a.kind === "light") return { model: "sonnet", effort: "low" };
   if (a.kind === "rules") return a.lenses?.includes("styles") && tierN(a.tier) >= tierN("R2") ? SECOND : { model: "sonnet", effort: "low" };
   if (a.kind === "flow") return unowned ? OWNER : SECOND;
   if (["consumers", "ui-kit", "styles"].includes(a.kind)) return SECOND;
@@ -254,27 +256,24 @@ export function readers(files, clusters) {
   return parts.filter((p) => p.length);
 }
 
-// A change with no code to review: one cheap agent looks at a representative of each repeated edit, one at
-// the changed tests. Generated files, versions, docs and translations start nobody.
-function gateAgents(gate, mechanicalGroups, files, tier) {
+// No logic changed: one cheap agent reads what is left, and one file of each repeated edit. Not the cheapest
+// model: a translation is checked for meaning.
+function lightAgents(mechanicalGroups, files, tier) {
   const reps = mechanicalGroups.flatMap((g) => (g.representative ? [g.representative] : []));
-  const tests = files.filter((f) => f.zone === "tests" && !f.mechanical).map((f) => f.path);
-  const out = [];
-  if (reps.length) out.push({ kind: "mechanical", lenses: [], units: ["mechanical"], files: reps, tier, diffFiles: ["full.diff"] });
-  if (tests.length) out.push({ kind: "trivial", lenses: ["trivial"], units: ["full"], files: tests, tier, diffFiles: ["full.diff"] });
-  return out;
+  const paths = [...files.filter((f) => !f.mechanical && !["assets", "generated"].includes(f.zone)).map((f) => f.path), ...reps];
+  return paths.length ? [{ kind: "light", lenses: ["trivial"], units: ["full"], files: paths, tier, diffFiles: ["full.diff"] }] : [];
 }
 
 // mode: { id }; chosen: lens ids that run; units: buildUnits output or null; clusters, files: as in
 // the result; tier: the change's tier; gates: reviewGates output; budget: every agent, overhead included.
 export function reviewPlan({ mode, chosen, units, files, clusters = [], tier, budget = null, gates = [], mechanicalGroups = [] }) {
   const total = budget ?? PLAN_BUDGET[mode.id];
-  const gate = gates.find((g) => g.id === "no-review");
+  const gate = gates[0];
   const overheadKinds = gate ? [] : PLAN_OVERHEAD[mode.id] ?? [];
   const overhead = overheadKinds.slice(0, Math.max(0, total - 1)).map((kind) => ({ kind, ...grade({ kind }, mode.id) }));
   const cap = Math.max(1, total - overhead.length);
   const core = coreClusters(clusters, files);
-  const built = gate ? gateAgents(gate, mechanicalGroups, files, tier) : units ? largeAgents(units, core) : smallAgents(mode.id, chosen, files, tier, clusters);
+  const built = gate ? (gate.id === "light" ? lightAgents(mechanicalGroups, files, tier) : []) : units ? largeAgents(units, core) : smallAgents(mode.id, chosen, files, tier, clusters);
   const ordered = built
     .map((a, i) => ({ a, i }))
     .sort((x, y) => rank(x.a) - rank(y.a) || KIND_ORDER.indexOf(x.a.kind) - KIND_ORDER.indexOf(y.a.kind) || tierN(y.a.tier) - tierN(x.a.tier) || y.a.files.length - x.a.files.length || x.i - y.i)

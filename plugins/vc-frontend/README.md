@@ -107,7 +107,8 @@ It needs:
 
 | Depth | Who reviews |
 |---|---|
-| none (translations, docs, versions, generated files) | nobody; changed tests get one cheap pass |
+| none (a release number, images, generated files) | nobody |
+| light (translations, dependencies, versions, docs, tests) | one cheap reader |
 | small | one reviewer, then a refuter if it found something |
 | normal | up to three reviewers (behaviour; the rest of the code; rules and styles), a refuter |
 | large | the same, with the behaviour split between readers, and a pass over the seams |
@@ -116,7 +117,8 @@ It needs:
 A reviewer starts only when there is work for it, and every changed code file has a reader. The script itself checks
 what needs no judgement: literal rule violations, English copied into other locales, a plugin export with an
 untouched contract. The refuter drops a finding only with proof and sets the severity. The skill pauses for you to
-pick lenses and to agree to a pixel check; `--yes` skips the first. What needs a browser is listed by topic
+pick lenses and to agree to a pixel check; `--yes` skips the first, and
+`--own` is for an agent reviewing its own change: it fixes what was found and lets a fresh agent look at the result. What needs a browser is listed by topic
 (keyboard, slow and failed requests, print).
 
 It needs a vc-frontend checkout (or a fork with the same layout) with `node_modules` installed. Without

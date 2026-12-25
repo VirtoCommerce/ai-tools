@@ -100,9 +100,12 @@ time and drop the rest):
   job), it counts as a rule file.
 - The script's `checks` already list literal violations (focused tests, banned selectors, imports):
   confirm or drop each, do not hunt for them again.
+- Comments, a rule of this lens itself: an added comment says only "why" or "what for", and only where the code cannot
+  say it: a non-obvious reason, a constraint, a workaround with its link. Short. One that repeats the code, narrates the
+  change, names the ticket or the agent, marks a section, or is false is a finding, in every language.
 - A naming rule written in a rule file is a finding like any other rule; only naming with no rule behind it is not.
 
-Not a finding: anything you cannot quote a rule for. Anything a check that runs in CI already
+Not a finding: anything you cannot quote a rule for, comments aside. Anything a check that runs in CI already
 enforces (`vue-tsc`, dependency-cruiser, Prettier). ESLint counts only if CI runs it: where it does
 not (vc-frontend), an ESLint rule an added line breaks is a finding.
 
@@ -364,19 +367,24 @@ Not a finding: missing tests in general.
 
 ## trivial
 
-One cheap pass over the R0 files: tests, stories, docs, locales, assets, a version bump. It checks
+One pass over the files with no logic: tests, stories, docs, translations, dependencies and versions. It checks
 that they really are trivial and catches what hides there.
 
 - Tests: assertions removed or loosened, cases deleted, expectations rewritten to match new
   behaviour, `.only` / `.skip` left in, snapshots updated together with a behaviour change.
 - Locales: a removed or renamed key still referenced in code (`git grep` the key), a key added to
   `en` only, placeholders (`{count}`, `{name}`) or plural forms that differ between languages, a
-  message whose meaning changed while its key stayed.
+  message whose meaning changed while its key stayed. Read each new translation next to the English text: does it say
+  the same, in this shop's sense of the word ("order", "return", "quote", "stock"), with the terms the same locale
+  already uses?
+- Dependencies and versions: a major version or a new package, and what in the repository uses it; a downgrade; a range
+  loosened or a pin removed; a workflow action moved to a branch or to an owner not used before; a package version
+  that the rest of the change does not match. Its release notes go under `## Needs context`.
 - Stories and docs: examples that use a prop, slot, event or token the change removed or renamed.
 - Anything in these files that is not trivial after all (a test helper or fixture that production
   code imports, a JSON file read at runtime): say so and name the tier it should have.
 
-Not a finding: wording, translation style, story layout.
+Not a finding: a matter of taste in wording or translation, story layout.
 
 ## clean-code (on request)
 
