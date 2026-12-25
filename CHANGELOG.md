@@ -8,12 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ---
 
-## `/frontend-release` releases vc-frontend — 2026-12-25
+## `frontend-release` — `vc-frontend` `0.5.0` — 2026-12-25
 
-### Added (repo toolset, not in a plugin)
+### Added
 
-- **`/frontend-release`** takes a regular vc-frontend release from the environment check to the `vc-deploy-dev` config
-  release, with a yes before each write.
+- **`/vc-frontend:frontend-release [<env branch>]`**, for vc-frontend's maintainers, takes the regular release from the
+  environment check to the `vc-deploy-dev` config release, with a yes before each write.
 
 ## The loadtest stand deploys VirtoStart's module set — `vc-loadtest` `0.8.4` — 2026-12-23
 

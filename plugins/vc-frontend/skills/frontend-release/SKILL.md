@@ -1,12 +1,15 @@
 ---
 name: frontend-release
-description: "[QA Methodology] Release vc-frontend from dev: the regular release, end to end. Use when asked to release the frontend / 'выпустить релиз фронта'. Covers the environment check, the GraphQL types and backend packages PR, a smoke on localhost, the Release workflow, the breaking changes section of the notes and the vc-deploy-dev config release. Not for a hotfix (/qa-hotfix), a theme fork or the @vc-frontend/core facade. Gated writes; never merges."
+description: "Use when a Virto Commerce maintainer asks to cut the regular release of vc-frontend itself ('release the frontend', 'выпусти релиз фронта'): environment check, GraphQL types and backend packages PR, localhost smoke, the Release workflow, breaking changes in the notes, the vc-deploy-dev config release. Not for a hotfix, a theme fork's own release, or the @vc-frontend/core facade."
 argument-hint: "[<env branch>, default vcst-qa]"
 ---
 
-# Release vc-frontend
+# frontend-release — the regular vc-frontend release
 
-The process itself is the team's "Release Process for Developers" page; this skill is how to carry it out.
+For maintainers of `VirtoCommerce/vc-frontend`. Start it when the regression is finished and QA has approved the release.
+`gh api repos/VirtoCommerce/vc-frontend --jq .permissions.push` must print `true`; otherwise stop: a theme fork releases
+by its own process.
+
 Repos: `VirtoCommerce/vc-frontend` (releases are cut from `dev`) and `VirtoCommerce/vc-deploy-dev` (one branch per
 environment). `<env>` below is the environment branch, `vcst-qa` unless the operator names another; `<ver>` is the
 version being released, `<prev>` the previous `X.Y.0` release (not a hotfix, not a `core-v*` tag).
@@ -27,8 +30,6 @@ gh api "repos/VirtoCommerce/vc-deploy-dev/contents/backend/packages.json?ref=<en
 - `PlatformImageTag` equals `PlatformVersion`; the image tag is what actually runs.
 - Compare the module list with the previous config, tag `v<prev>_vc-frontend` in vc-deploy-dev (the newest existing
   one if that is missing). A module that disappeared is a question for the operator.
-- Look at the branch's recent commits and open PRs. If QA is running a regression on this environment, agree the time
-  of step 8 with them now: it changes the theme under their run.
 
 After a fix lands on the branch, wait until its deploy is done before step 2.
 
@@ -72,9 +73,8 @@ APP_BACKEND_URL=https://<env>.govirto.com TRUST_STORES=none npx vite --port 3064
 ```
 
 If a PR was merged after the worktree was made, move the worktree to the new `origin/dev` first. The certificate is
-self-signed, so the operator accepts the browser warning once. Browser and sign-in rules:
-[`vc-browser.md`](../../rules/vc-browser.md); the buyer is an account of this environment that may place orders for its
-organization ([`test-accounts.md`](../../knowledge/execution/test-accounts.md)).
+self-signed, so the operator accepts the browser warning once. The buyer is a test account of this environment that may
+place orders for its organization. The operator types the password in the browser; never ask for it in chat.
 
 Path: home → sign in with a password → catalog, add two products → cart → Pickup and a pick point → billing address →
 **Manual** payment → Place order → `/checkout/completed` with an order number. The confirmation can take several
@@ -110,10 +110,10 @@ The asset `vc-theme-b2b-vue-<ver>.zip` is there and downloads, and `<ver>` is th
 
 | It broke | Do |
 |---|---|
-| Release failed | Check whether `master` moved and `dev` was bumped before anything else. Neither → fix the cause and dispatch again. Only one of them → stop and hand over |
-| Release passed, Theme CI on `master` failed | Re-run its failed jobs. **Do not dispatch Release again**: `dev` already has the next version, so that would release `<ver>` + 1 |
+| Release failed | Check whether `master` moved and `dev` was bumped before anything else. Neither → report the cause; dispatch again only on a new yes. Only one of them → stop and hand over |
+| Release passed, Theme CI on `master` failed | Show the failed job, re-run it on a yes. **Do not dispatch Release again**: `dev` already has the next version, so that would release `<ver>` + 1 |
 | No GitHub release, or one without the zip | Same: re-run Theme CI on `master`. Never create the release by hand, it would have no zip |
-| A serious defect found after the release | Point the environment back to the previous zip (step 8), fix it on `dev`, and let the operator choose: a patch from `support/<X.Y>` (Theme Release Hotfix workflow) or the next regular release. Never delete or replace a published release |
+| A serious defect found after the release | Investigate read-only: what breaks, for whom, since which PR. Report it to the operator with the evidence and stop. No rollback, no patch, no edit or deletion of the release: a person decides |
 
 ## 6. Breaking changes in the release notes
 
@@ -136,7 +136,7 @@ GitHub generates only a list of PRs, so breaking changes stay hidden in their de
 ## 7. Check the environment again
 
 Hours may have passed since step 1. Compare `backend/packages.json` on `<env>` with `backend-packages.json` at tag
-`<ver>`: the config release promises that these versions work together. A difference → show it; the operator decides
+`<ver>` (through `jq -S .`, their formatting differs): the config release promises that these versions work together. A difference → show it; the operator decides
 whether to go on, or which vc-deploy-dev commit to release from.
 
 ## 8. Point the environment at the release
