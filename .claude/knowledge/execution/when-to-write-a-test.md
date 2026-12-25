@@ -53,7 +53,9 @@ after that the drift guards, `context:check` and the other gates are what run on
   And **permission boundaries**: a hook that approves or denies tool calls, and a script such a hook
   approves without a prompt. A regression there silently widens what runs without the user's yes. Today
   that is `scripts/unit/review-pr-allow.test.mjs` (`.claude/hooks/review-pr-allow.mjs` +
-  `/review-pr-gh-workflow`'s `prepare.mjs`).
+  `/review-pr-gh-workflow`'s `prepare.mjs`), and `plugins/vc-buddy/` — the guard (`hooks/guard.test.mjs`: pushes to
+  protected branches, merges, workflow edits, env-file reads, secrets in text) and the state store
+  (`lib/state.test.mjs`: which branches and worktrees the flow created, which decides what the guard allows).
 
 ### Writing the temporary test — derivation, never declaration
 

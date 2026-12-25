@@ -32,7 +32,7 @@ a gate before 5-status is the same shape: the opening hop stays, and the close-o
 **Confirmation is asymmetric, and that is deliberate.** The Stage 0 opening hop is **never** confirmed
 (reversible, and the operator implied it by invoking the command); this closing hop **always is** (it is
 terminal for the run, it notifies watchers, and REOPEN hands work to another team). `--yes` does not
-answer it.
+answer it; a `status` answer given in advance does ([`qa-test.md`](../../commands/qa-test.md) §Answers given in advance).
 
 **`qa-lead` is the only actor.** No specialist, runner, verifier, doer or sub-agent transitions a ticket,
 including while it is already in the tracker posting a comment; it reports up instead.

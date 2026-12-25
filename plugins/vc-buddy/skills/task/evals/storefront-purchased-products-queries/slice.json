@@ -1,0 +1,22 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2789,
+  "base": "a2ca3cb27d99455d900b39bb77d937b4fbb58479",
+  "commit": "96a395bac47e47d04901f2bfc71c17313e24369d",
+  "change": "Items view of purchased products on the orders page",
+  "files": [
+    "client-app/shared/account/components/purchased-products/purchased-product-row.vue",
+    "client-app/shared/account/components/purchased-products/purchased-product-row.test.ts",
+    "client-app/core/api/graphql/orders/queries/getPurchasedProducts/index.ts",
+    "client-app/core/api/graphql/orders/queries/getOrganizationPurchasedProducts/index.ts",
+    "client-app/core/api/graphql/orders/queries/getPurchasedProductOrders/index.ts",
+    "client-app/core/api/graphql/orders/queries/getOrganizationPurchasedProductOrders/index.ts"
+  ],
+  "remarks": [
+    5002833298,
+    5002833555,
+    5002833497,
+    5002833512,
+    5002833468
+  ]
+}

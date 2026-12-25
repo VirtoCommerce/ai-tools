@@ -1,0 +1,24 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2784,
+  "base": "4881ee101afbdf8f3f07fa77067955bfa0a7d3ea",
+  "commit": "27d184a6a01d70d3e70354cb09a182be4b8b943e",
+  "change": "Quick reorder list replaces the account orders table",
+  "files": [
+    "client-app/shared/account/components/orders/orders-list-row.vue",
+    "client-app/shared/account/components/orders/order-lines-preview.vue",
+    "client-app/shared/account/components/orders/order-thumbnails.vue",
+    "client-app/shared/account/components/orders/order-line-photo.vue",
+    "client-app/core/api/graphql/orders/queries/getOrders/getOrdersQuery.graphql",
+    "client-app/core/api/graphql/orders/queries/getOrganizationOrders/getOrganizationOrdersQuery.graphql"
+  ],
+  "remarks": [
+    4950777575,
+    4950777698,
+    4950777646,
+    4950777816,
+    4950777772,
+    4974868883,
+    4974868928
+  ]
+}

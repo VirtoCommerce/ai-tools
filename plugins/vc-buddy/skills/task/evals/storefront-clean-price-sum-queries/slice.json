@@ -1,0 +1,14 @@
+{
+  "repo": "VirtoCommerce/vc-frontend",
+  "pullRequest": 2785,
+  "base": "827a6e89746787c891f3acecc6ec28a9c1511ed2",
+  "commit": "0b5c26d731a7e471ff28d8fd4aecd1051cbde5e2",
+  "change": "Reorder an order from the orders list",
+  "files": [
+    "client-app/core/api/graphql/cart/queries/getProductsPricesSum/index.ts",
+    "client-app/core/api/graphql/cart/queries/getProductsPricesSum/getProductsPricesSumQuery.graphql",
+    "client-app/core/api/graphql/catalog/queries/getProductsAvailability/index.ts",
+    "client-app/core/api/graphql/catalog/queries/getProductsAvailability/getProductsAvailabilityQuery.graphql"
+  ],
+  "remarks": []
+}
