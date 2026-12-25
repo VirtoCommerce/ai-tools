@@ -25,8 +25,9 @@ They are asked only when the answer changes what the shop does or shows, one que
 - **A fix changed what they saw:** show the new look and say why.
 - **A choice the task does not settle** goes to them in product terms, as in phase 3 of the `task` skill.
 
-A technical choice, a disagreement between reviewers, an agent that failed or a second look are yours. Close with a journal line (journal.md): `journal.mjs review <round> <found> <fixed>
-<dropped>`, where dropped is what the refuter rejected with proof.
+A technical choice, a disagreement between reviewers, an agent that failed or a second look are yours.
+
+Close with a journal line (journal.md): `journal.mjs review <round> <found> <fixed> <dropped>`, where dropped is what the refuter rejected with proof.
 
 **A style line changed** means: a class binding, a `<style>` block, a stylesheet, a design, a preset or the
 Tailwind config changed. Only that sends `vc-buddy:visual-check` over every preset, dark mode and design.
