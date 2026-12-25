@@ -55,3 +55,38 @@ export function ruleChecks(files, rules, readRule) {
   }
   return out;
 }
+
+const LOCALE = /^(.*locales\/)([\w-]+)\.json$/;
+const ENTRY = /^\s*"((?:[^"\\]|\\.)+)"\s*:\s*"((?:[^"\\]|\\.)*)"/;
+const entries = (f) => f.addedText.map((text, i) => ({ text, line: f.addedLines[i] ?? null, m: text.match(ENTRY) })).filter((e) => e.m);
+
+// Translations: a text added to en.json and added word for word to another locale of the same folder, and a
+// locale the change left out. One-word texts are skipped: many languages keep "Email" or "SKU".
+// localesOf(folder): the locale files there.
+export function localeChecks(files, localesOf) {
+  const out = [];
+  const locales = files.filter((f) => LOCALE.test(f.path) && f.status !== "D" && !f.mechanical);
+  for (const en of locales.filter((f) => f.path.endsWith("/en.json"))) {
+    const folder = en.path.match(LOCALE)[1];
+    const added = new Map(entries(en).map((e) => [e.m[1], e.m[2]]));
+    const isText = (value) => /\p{L}\s+\p{L}/u.test(value.replace(/\{[^}]*\}|@:\S+/g, ""));
+    if (![...added.values()].some(isText)) continue;
+    for (const path of localesOf(folder).filter((p) => p !== en.path)) {
+      const f = locales.find((x) => x.path === path);
+      if (!f) out.push({ check: "locale-left-out", path: en.path, line: null, text: path, rule: "i18n", says: "texts were added to en.json and this locale was not touched" });
+      for (const e of f ? entries(f) : []) {
+        if (added.get(e.m[1]) === e.m[2] && isText(e.m[2])) out.push({ check: "locale-in-english", path, line: e.line, text: e.text.trim().slice(0, 160), rule: "i18n", says: "the English text was copied into this locale" });
+      }
+    }
+  }
+  return out;
+}
+
+// The plugin contract is generated from what core-api exports: a changed export with an untouched contract
+// may be stale.
+export function contractCheck(files, facadeExports) {
+  if (files.some((f) => f.path.startsWith("client-app/core-api/contract/"))) return [];
+  return files
+    .filter((f) => facadeExports.has(f.path) && !f.mechanical)
+    .map((f) => ({ check: "contract-not-regenerated", path: f.path, line: null, text: f.path, rule: "core-api", says: "plugins import this file through core-api and `core-api/contract/index.d.ts` did not change: confirm its public types did not either" }));
+}

@@ -4,11 +4,14 @@ import { planLine } from "./plan.mjs";
 import { CODE_FILE, HUGE_DIFF_FILES, HUGE_DIFF_LINES, HUGE_LARGEST_FILES, HUGE_TOP_FILES, TIERS, TRIVIAL_KINDS } from "./zones.mjs";
 
 // files: classified files; tier: the change's tier as a number; tokens and matchedRules as in the result.
-export function suggestLenses({ files, tier, tokens, matchedRules }) {
+// depth: reviewDepth output for the whole change; without it (a cluster on its own) every lens is judged by files.
+export function suggestLenses({ files, tier, tokens, matchedRules, depth = null }) {
   const nonTrivial = files.filter((f) => f.tier >= 1);
   const touched = (id) => files.some((f) => f.zone === id || f.reaches?.zone === id);
   const out = [];
-  const add = (id, on, why) => out.push({ id, recommended: Boolean(on), why });
+  // A change of looks alone has no logic to trace: only the lenses that read styling, markup and rules run.
+  const looksOnly = depth && depth.level !== "none" && !depth.has.behaviour;
+  const add = (id, on, why) => out.push({ id, recommended: Boolean(on) && !(looksOnly && LOGIC_LENSES.includes(id)), why });
 
   add("correctness", nonTrivial.length, "bugs, broken UI states, races, edge cases in the changed lines");
   const exposed = files.filter((f) => f.consumers.length || f.external.length);
@@ -17,6 +20,7 @@ export function suggestLenses({ files, tier, tokens, matchedRules }) {
   add("architecture", tier >= 2 || added.length, added.length ? `${added.length} new code file(s): is each in the right layer and folder` : "layer boundaries and patterns others will copy");
   const addedCode = nonTrivial.filter((f) => CODE_FILE.test(f.path)).reduce((n, f) => n + f.added, 0);
   add("design", tier >= 2 && addedCode >= 80, `${addedCode} added code lines: responsibilities, coupling, reuse instead of duplication`);
+  add("reuse", addedCode >= REUSE_MIN_LINES, `${addedCode} added code lines: what already exists in the repository, and what is written twice`);
   add("conventions", matchedRules.length && nonTrivial.length, matchedRules.length ? `${matchedRules.length} path-scoped rule file(s) apply` : "no path-scoped rules match");
   add("security", files.some((f) => ["html-injection", "federation", "ci"].includes(f.zone)) || touched("auth") || touched("company") || touched("commerce") || touched("content"), "auth, permissions, untrusted HTML, payment, CI or the plugin boundary");
   add("commerce", touched("commerce") || touched("add-to-cart") || touched("context-switch"), "money, cart state, checkout steps, what goes into the cart");
@@ -47,6 +51,9 @@ function kindCounts(r0) {
     .join(", ");
 }
 
+const LOGIC_LENSES = ["correctness", "architecture", "design", "reuse", "security", "commerce"];
+const REUSE_MIN_LINES = 5;
+
 const byRisk = (a, b) => b.tier.localeCompare(a.tier) || a.path.localeCompare(b.path);
 const consumerCell = (f) => (f.consumers.length ? `${f.consumers.length}: ${f.consumers.slice(0, 4).map((c) => "`" + c + "`").join(", ")}${f.consumers.length > 4 ? ", …" : ""}` : "—");
 const fileRow = (f) => `| ${f.tier} | \`${f.path}\` (${f.status}, +${f.added}/−${f.deleted}) | ${f.reasons.join("; ")} | ${consumerCell(f)} | ${f.external.join("; ") || "—"} |`;
@@ -56,6 +63,7 @@ function header(r, lines) {
   lines.push(`# Risk ${r.tier} — ${r.head} against ${r.base} (merge-base ${r.mergeBase})`, "");
   if (r.mode) lines.push(`Mode ${r.mode.id}: ${r.mode.reason}.`, "");
   if (r.plan) lines.push(planLine(r.plan), "");
+  if (r.depth?.browser.length) lines.push(`Try in a browser: ${r.depth.browser.join(", ")}.`, "");
   for (const g of r.gates ?? []) lines.push(`Gate **${g.id}**: ${g.note}.`, "");
   if (r.escalation) lines.push(`Raised one tier: ${r.escalation}.`, "");
 }

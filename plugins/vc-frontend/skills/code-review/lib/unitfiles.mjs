@@ -121,6 +121,10 @@ export function writeUnitsDir(dir, r, { fullMergeBase, diff = (files) => git(["d
     writeFileSync(path.join(dir, "full.diff"), all.length ? diff(all) : "");
     written.push("full.diff");
   }
+  for (const a of r.mode?.id === "L" ? r.plan.agents : []) {
+    writeFileSync(path.join(dir, a.diffFiles[0]), diff(a.files));
+    written.push(a.diffFiles[0]);
+  }
   for (const u of r.units ?? []) {
     if (!u.diffFile) continue;
     const text = u.diffFile.endsWith(".md") ? condensed : diff(u.files);

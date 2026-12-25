@@ -10,6 +10,8 @@ import {
   BEHAVIOUR_MAX_FILES,
   CORE_MIN_SHARE,
   CORE_MAX_CLUSTERS,
+  LARGE_MAX_READERS,
+  LARGE_READER_LINES,
   PLAN_BEHAVIOUR_LENSES,
   PLAN_BUDGET,
   PLAN_CONTRACT_LENSES,
@@ -113,7 +115,7 @@ function mergeSameFiles(agents) {
   return [...byFiles.values()];
 }
 
-// L and XL: agents built from the units.
+// XL: agents built from the units.
 function largeAgents(units, core) {
   const real = units.filter((u) => u.id);
   const out = [];
@@ -208,32 +210,58 @@ export function grade(a, mode, unowned = false) {
   if (a.kind === "rules") return a.lenses?.includes("styles") && tierN(a.tier) >= tierN("R2") ? SECOND : { model: "sonnet", effort: "low" };
   if (a.kind === "flow") return unowned ? OWNER : SECOND;
   if (["consumers", "ui-kit", "styles"].includes(a.kind)) return SECOND;
-  if (a.kind === "behaviour" && (mode === "L" || mode === "XL") && !a.core && a.tier !== "R3") return SECOND;
+  if (a.kind === "behaviour" && mode === "XL" && !a.core && a.tier !== "R3") return SECOND;
   return OWNER;
 }
 
-// S: one agent, every chosen lens. M: one agent per kind of work that has a lens; tests are read once,
-// by the behaviour agent.
-function smallAgents(mode, chosen, files, tier) {
+// S: one agent, every chosen lens. M and L: one agent per kind of work that has a lens; tests are read once,
+// with the code they test. In L the behaviour is split between readers and each agent gets a diff of its own.
+function smallAgents(mode, chosen, files, tier, clusters) {
   if (!chosen.length) return [];
-  const all = files.filter((f) => !f.mechanical).map((f) => f.path);
-  const code = all.filter((p) => !TEST_LIKE.test(p));
-  const make = (kind, lenses, paths) => ({ kind, lenses, units: ["full"], files: paths, tier, diffFiles: ["full.diff"] });
+  const live = files.filter((f) => !f.mechanical);
+  const all = live.map((f) => f.path);
+  const code = live.filter((f) => !TEST_LIKE.test(f.path) && f.tier !== "R0" && f.tier !== 0).map((f) => f.path);
+  const make = (kind, lenses, paths, extra = {}) => ({ kind, lenses, units: ["full"], files: paths, tier, diffFiles: ["full.diff"], ...extra });
   if (mode === "S") return [make("single", chosen, all)];
   const behaviour = chosen.filter((l) => PLAN_BEHAVIOUR_LENSES.includes(l) || PLAN_FLOW_LENSES.includes(l));
   const contract = chosen.filter((l) => PLAN_CONTRACT_LENSES.includes(l));
   const rules = chosen.filter((l) => !behaviour.includes(l) && !contract.includes(l));
-  return [make("behaviour", behaviour, all), make("contract", contract, code), make("rules", rules, code)].filter((a) => a.lenses.length && a.files.length);
+  const read = live.filter((f) => code.includes(f.path) || f.zone === "tests");
+  const parts = mode === "L" ? readers(read, clusters) : [read.map((f) => f.path)];
+  const part = (i) => (parts.length > 1 ? { cluster: `part ${i + 1} of ${parts.length}` } : {});
+  return [
+    ...parts.map((paths, i) => make("behaviour", behaviour, paths, { core: true, ...part(i) })),
+    make("contract", contract, code),
+    make("rules", rules, rules.includes("trivial") || rules.includes("ui") ? all.filter((p) => code.includes(p) || !read.some((f) => f.path === p)) : code),
+  ].filter((a) => a.lenses.length && a.files.length);
 }
 
-// A change with nothing for the code lenses: one cheap agent checks the mechanical groups'
-// representatives, the trivial sweep runs if R0 files are left.
+// The files in cluster order, a test right after its subject, cut into parts of about equal changed lines.
+// Files of one cluster call each other, so they stay with one reader as far as the cut allows.
+export function readers(files, clusters) {
+  const size = (f) => f.added + f.deleted;
+  const total = files.reduce((n, f) => n + size(f), 0);
+  const count = Math.min(LARGE_MAX_READERS, Math.max(1, Math.ceil(total / LARGE_READER_LINES)), files.length);
+  const order = new Map(clusters.flatMap((c, i) => c.files.map((p) => [subjectOf(p).replace(/\.(ts|tsx|js|vue)$/, ""), i])));
+  const keyed = files.map((f) => ({ f, key: subjectOf(f.path).replace(/\.(ts|tsx|js|vue)$/, "") }));
+  keyed.sort((a, b) => (order.get(a.key) ?? 1e9) - (order.get(b.key) ?? 1e9) || a.key.localeCompare(b.key));
+  const parts = [...Array(count)].map(() => []);
+  let seen = 0;
+  for (const { f } of keyed) {
+    parts[Math.min(count - 1, Math.floor((seen + size(f) / 2) / ((total || 1) / count)))].push(f.path);
+    seen += size(f);
+  }
+  return parts.filter((p) => p.length);
+}
+
+// A change with no code to review: one cheap agent looks at a representative of each repeated edit, one at
+// the changed tests. Generated files, versions, docs and translations start nobody.
 function gateAgents(gate, mechanicalGroups, files, tier) {
-  const reps = mechanicalGroups.flatMap((g) => (g.representative ? [g.representative] : g.files.slice(0, 1)));
-  const r0 = files.filter((f) => !f.mechanical).map((f) => f.path);
+  const reps = mechanicalGroups.flatMap((g) => (g.representative ? [g.representative] : []));
+  const tests = files.filter((f) => f.zone === "tests" && !f.mechanical).map((f) => f.path);
   const out = [];
   if (reps.length) out.push({ kind: "mechanical", lenses: [], units: ["mechanical"], files: reps, tier, diffFiles: ["full.diff"] });
-  if (gate.lenses.includes("trivial") && r0.length) out.push({ kind: "trivial", lenses: ["trivial"], units: ["full"], files: r0, tier, diffFiles: ["full.diff"] });
+  if (tests.length) out.push({ kind: "trivial", lenses: ["trivial"], units: ["full"], files: tests, tier, diffFiles: ["full.diff"] });
   return out;
 }
 
@@ -241,12 +269,12 @@ function gateAgents(gate, mechanicalGroups, files, tier) {
 // the result; tier: the change's tier; gates: reviewGates output; budget: every agent, overhead included.
 export function reviewPlan({ mode, chosen, units, files, clusters = [], tier, budget = null, gates = [], mechanicalGroups = [] }) {
   const total = budget ?? PLAN_BUDGET[mode.id];
-  const overheadKinds = PLAN_OVERHEAD[mode.id] ?? [];
+  const gate = gates.find((g) => g.id === "no-review");
+  const overheadKinds = gate ? [] : PLAN_OVERHEAD[mode.id] ?? [];
   const overhead = overheadKinds.slice(0, Math.max(0, total - 1)).map((kind) => ({ kind, ...grade({ kind }, mode.id) }));
   const cap = Math.max(1, total - overhead.length);
   const core = coreClusters(clusters, files);
-  const gate = gates.find((g) => g.id === "mechanical-only" || g.id === "no-non-trivial");
-  const built = gate ? gateAgents(gate, mechanicalGroups, files, tier) : units ? largeAgents(units, core) : smallAgents(mode.id, chosen, files, tier);
+  const built = gate ? gateAgents(gate, mechanicalGroups, files, tier) : units ? largeAgents(units, core) : smallAgents(mode.id, chosen, files, tier, clusters);
   const ordered = built
     .map((a, i) => ({ a, i }))
     .sort((x, y) => rank(x.a) - rank(y.a) || KIND_ORDER.indexOf(x.a.kind) - KIND_ORDER.indexOf(y.a.kind) || tierN(y.a.tier) - tierN(x.a.tier) || y.a.files.length - x.a.files.length || x.i - y.i)
@@ -258,7 +286,10 @@ export function reviewPlan({ mode, chosen, units, files, clusters = [], tier, bu
   const byPath = new Map(files.map((f) => [f.path, f]));
   const needsOwner = (p) => !owned.has(p) && !TEST_LIKE.test(p) && !byPath.get(p)?.mechanical && byPath.get(p)?.tier !== "R0" && byPath.get(p)?.tier !== 0;
   const agents = kept.map((a, i) => ({ id: `a${i + 1}`, ...a, ...grade(a, mode.id, a.kind === "flow" && a.files.some(needsOwner)) }));
-  return { mode: mode.id, budget: total, core, agents, overhead, dropped };
+  // With one behaviour reader there are no seams between readers to check.
+  const needed = overhead.filter((o) => o.kind !== "seams" || agents.filter((a) => a.kind !== "contract" && a.kind !== "rules").length > 1);
+  if (mode.id === "L" && !gate) for (const a of agents) a.diffFiles = [`${a.id}.diff`];
+  return { mode: mode.id, budget: total, core, agents, overhead: needed, dropped };
 }
 
 export function planLine(plan) {

@@ -15,18 +15,6 @@ export const HUGE_DIFF_LINES = 3000;
 // The same hunk in this many files is a mechanical edit (an import path, a renamed prop), not logic.
 export const REPEATED_HUNK_FILES = 5;
 export const HUGE_TOP_FILES = 30;
-// Review modes by the non-trivial part (not R0, not mechanical): S and M are read whole by each lens;
-// only L and XL pay for the change graph, flows and per-lens units. XL is huge mode.
-export const MODE_S_FILES = 3;
-export const MODE_S_LINES = 150;
-export const MODE_M_FILES = 20;
-export const MODE_M_LINES = 1000;
-// Size alone misjudges this codebase: a two-file change that spans checkout and the facade needs the
-// flow picture as much as a big one. Each signal below is known before the graph work runs.
-export const MODE_CRITICAL_ZONES = ["commerce", "add-to-cart", "auth", "company", "context-switch", "federation", "ui-kit"];
-export const MODE_L_CRITICAL_ZONES = 2;
-export const MODE_L_LAYERS = 3;
-export const MODE_L_EXPOSED_FILES = 3;
 export const HUGE_LARGEST_FILES = 10;
 
 // First match wins. A rule's tier is the floor for the file; fan-out can only raise it.
@@ -37,7 +25,7 @@ export const ZONES = [
   { id: "stories", tier: 0, globs: ["**/*.stories.ts", "**/*.stories.vue", ".storybook/**"], reason: "Storybook only" },
   { id: "docs", tier: 0, globs: ["**/*.md", "docs/**"], reason: "documentation" },
   { id: "locales", tier: 0, globs: ["**/locales/*.json"], reason: "translations" },
-  { id: "assets", tier: 0, globs: ["**/*.{png,jpg,jpeg,webp,gif,ico,woff,woff2}"], reason: "binary asset" },
+  { id: "assets", tier: 0, globs: ["**/*.{png,jpg,jpeg,webp,gif,ico,svg,woff,woff2}"], reason: "image or font" },
   { id: "generated", tier: 1, globs: ["**/api/graphql/types.ts"], reason: "generated from the GraphQL schema: review the operation or schema change, not this file" },
 
   { id: "ui-kit", tier: 3, globs: ["client-app/ui-kit/**"], reason: "ui-kit is public API: forks restyle it, plugins import it through core-api" },
@@ -158,6 +146,7 @@ export const LENS_KINDS = {
   styles: "local",
   ui: "local",
   tests: "local",
+  reuse: "local",
   trivial: "local",
   "clean-code": "local",
   performance: "local",
@@ -176,8 +165,8 @@ export const FLOW_LENS_MATCH = {
 export const FLOW_UNIT_MAX_FILES = 25;
 // Every agent a review starts, per mode: the review agents plus the overhead below (one refuter gets
 // all findings at once). Past the budget, review agents are dropped in reverse priority and listed.
-export const PLAN_BUDGET = { S: 2, M: 5, L: 18, XL: 28 };
-export const PLAN_OVERHEAD = { S: ["refute"], M: ["seams", "refute"], L: ["map", "seams", "refute"], XL: ["map", "seams", "refute"] };
+export const PLAN_BUDGET = { S: 2, M: 4, L: 8, XL: 28 };
+export const PLAN_OVERHEAD = { S: ["refute"], M: ["refute"], L: ["seams", "refute"], XL: ["map", "seams", "refute"] };
 // One behaviour agent reads at most this many files, its cluster's tests included.
 export const BEHAVIOUR_MAX_FILES = 25;
 // Local lenses split by the work they are: behaviour needs judgement and the session's model, one
@@ -186,7 +175,10 @@ export const BEHAVIOUR_MAX_FILES = 25;
 export const PLAN_BEHAVIOUR_LENSES = ["correctness", "tests", "performance"];
 export const PLAN_RULES_LENSES = ["conventions", "styles", "ui", "clean-code"];
 export const PLAN_RULES_PACK = { clusters: 3, files: 40 };
-export const PLAN_CONTRACT_LENSES = ["architecture", "design", "consumers", "ui-kit"];
+export const PLAN_CONTRACT_LENSES = ["reuse", "consumers", "ui-kit", "architecture", "design"];
+// A large change: one behaviour reader per this many changed lines, so each still reads whole files.
+export const LARGE_READER_LINES = 700;
+export const LARGE_MAX_READERS = 4;
 export const PLAN_FLOW_LENSES = ["security", "commerce"];
 // The core of a change: every cluster holding at least this share of its changed lines (the largest one
 // always), at most CORE_MAX_CLUSTERS. Their behaviour review ranks with the global view, first.

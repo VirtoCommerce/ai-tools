@@ -13,62 +13,43 @@ ones the user picks, and reports only findings that survive a refutation pass.
 
 | Tier | Typical change | Default lenses | Human approval to suggest |
 |---|---|---|---|
-| R0 | tests, stories, docs, locales, package version or metadata | trivial (one cheap pass; tests if tests changed) | as usual |
+| R0 | tests, stories, docs, locales, images, package version or metadata | none alone; trivial when tests changed | as usual |
 | R1 | a page or module component with ≤2 consumers | correctness, conventions, ui | one reviewer |
-| R2 | shared code, core, router, global styles, a changed design token; >2 consumers; exported from a `shared/*/index.ts` | + consumers, architecture, design | one reviewer who reads the consumer list |
+| R2 | shared code, core, router, global styles, a changed design token; >2 consumers; exported from a `shared/*/index.ts` | + reuse, consumers, architecture, design | one reviewer who reads the consumer list |
 | R3 | ui-kit, core-api / federation, cart, checkout, payment, company, auth, build, CI, `v-html`, a removed token | + security, commerce, ui-kit, as zones demand | two reviewers |
 
 Any tier adds `styles` when a changed line is a class binding, a `<style>` block, a stylesheet or a
 design token, and `ui-kit` when a kit file changed. A change of more than 400 lines or 20 non-trivial
 files goes one tier up.
 
-**The tier says how deep; the mode says how much machinery.** The script picks the mode from size
-and risk together (`mode.id`; `mode.reason` lists every rule that fired). Each step below says which
-modes run it. Spend agents only where the mode calls for them:
+**The tier says how far a mistake reaches; the depth says how much there is to get wrong.** A moved button
+in checkout and a new total in checkout are both R3 and are not the same review. The script picks the
+depth from what the changed lines do and how many there are (`depth`, `mode.reason`):
 
-| Mode | Pipeline |
-|---|---|
-| S | no map, no units: one agent runs all chosen lenses over `full.diff`; refute only if it found something |
-| M | no map: three agents over `full.diff` (behaviour, contract, rules), `overview.md` as context; seams only if clusters link |
-| L | map, units per lens kind, seams, refute |
-| XL | L plus [huge-changes.md](huge-changes.md): split offer, mechanical guide, depth per cluster, coverage |
+| Depth, mode | When | Agents |
+|---|---|---|
+| none | translations, docs, generated files, versions, stories | none: the script's checks and CI. Changed tests or a repeated edit get one cheap pass |
+| small, S | a few files; also a few lines of kit, money or shared code | one reviewer with every lens; a refuter if it found something |
+| normal, M | more than that; any size when permissions, untrusted HTML or store settings change | up to three reviewers (behaviour; the rest of the code; rules and styles), a refuter |
+| large, L | too much for one behaviour reader | the same with behaviour split by parts of the code, a seams pass, a refuter |
+| huge, XL | past the `huge` limits | [huge-changes.md](huge-changes.md): split offer, mechanical guide, depth per cluster, coverage |
 
-How the mode is chosen: size first (S up to 3 non-trivial files and about 150 lines, M up to 20 files
-and about 1,000 lines, L above, XL when huge), then risk moves it. Any R3 file makes it at least M;
-two critical zones, three architecture layers or three externally visible files make it at least L,
-because those changes interact across the codebase; a change that is all R1 inside one cluster stays
-at most M, however many files it has.
+**You may raise the depth, never lower it:** `--raise <path>=<tier>` makes a small change a normal one.
 
-`gates` cut further: an R0-only change gets the `trivial` pass alone; a mechanical-only change gets
-its groups checked and nothing else. A one-line R3 change is still R3: in mode S it gets all its
-lenses, in one pass.
+**`plan` is the spend, decided before any agent starts, and the only list of agents to start.** Start one
+subagent per `plan.agents` entry, plus the `plan.overhead` ones. An agent is planned only when a lens has
+work for it: a change of looks alone starts nobody for behaviour. In S, M and L every changed code file is in
+somebody's list and nothing is dropped; in XL what is over `--budget` is in `plan.dropped` and in the
+coverage report. Agent kinds:
 
-**`plan` is the spend, decided before any agent starts, and the only list of agents to start.** Units
-are what agents read, not jobs: start one subagent per `plan.agents` entry, plus the `plan.overhead`
-ones (map, seams, one refuter for all findings). The budget counts all of them (S 2, M 5, L 18,
-XL 28; `--budget` overrides). Agent kinds:
+- `behaviour`: correctness, tests, commerce and security of its files. The session's model;
+- `contract`: the rest of the repository against this change, that is reuse, consumers, ui-kit, architecture and
+  design. The session's model;
+- `rules`: written rules, styles, accessibility and texts. Sonnet, low effort unless styles reach far;
+- `single` (S): all of these in one pass.
 
-- `behaviour` — correctness and tests of one cluster: the correctness owner of its files;
-- `rules` — conventions, ui and R1 styles of up to three clusters: checking the diff against written
-  rules is checklist work, and in the behaviour agent it would thin attention;
-- `styles` — styles of R2 and R3 files (tokens, presets, kit, global styles): how a value spreads
-  through presets, dark mode and forks takes judgement;
-- `global` (architecture and design over the whole change), `flow` (security, commerce),
-  `consumers`, `ui-kit`, and `trivial` for R0 files.
-
-Each agent carries the `model` and `effort` it runs on. The correctness owners and the passes every
-finding goes through reason, so they get the session's model: map, seams, refute, global, and
-behaviour of the core and of R3 clusters (in S and M, every behaviour and contract agent), and a flow
-holding code no planned behaviour agent reads. A second opinion on files a behaviour agent already
-reads (flow, consumers, ui-kit, styles) and behaviour of other clusters in L and XL run on Sonnet; rules on Sonnet at low effort; trivial and mechanical on Haiku.
-
-Order within the budget: a correctness owner before any second opinion. The global view and the
-behaviour agents of the `core` clusters (most of the changed lines: what the PR is about) first, then
-R3 behaviour, R3 flows, consumers and kit, then the same for R2, rules, then R1 and R0. A test file
-is reviewed once, with the file it tests, by that cluster's behaviour agent. Agents over budget land
-in `plan.dropped` and in the coverage report. Show the plan's count at step 3, so the user sees the
-cost and can raise the budget or pick units. Never start more agents than the plan holds, and at
-most five at once.
+Each agent carries its `model` and `effort`. Show the plan's count at step 3, so the user sees the cost.
+Never start more agents than the plan holds, and at most five at once.
 
 ## 1. Get the change into a checkout
 
@@ -159,10 +140,10 @@ Write `context.md` once, for every agent:
 tier and reasons, what to read, its part of `impact.md`, its risk questions, its lens sections and
 the rules every reviewer follows ([agent-brief.md](agent-brief.md): reading in batches, no shell,
 severity, output with coverage). Start each subagent with only: the path of its brief, `context.md`,
-the map (L and XL), and the risk questions you answered yes for its files. Copy nothing else in.
+the map (XL), and the risk questions you answered yes for its files. Copy nothing else in.
 
-**Mode S:** the plan's one agent over `full.diff`. **Mode M:** its three agents over `full.diff`, with
-`overview.md` as context. Then step 5. Modes L and XL:
+**S and M:** the plan's agents over `full.diff`, `overview.md` as context. **L:** the same, each agent over its own
+`<id>.diff`. Then step 5. The rest of this step is for XL:
 
 **First, one agent writes the map of the change** from `overview.md` and the PR description: what
 the change is for, the flows (groups of changed files that call each other), the seams where
@@ -198,22 +179,23 @@ R3, a second opinion from another model family is optional: offer it, never bloc
 
 ## 5. Check the seams, then refute
 
-**Seams** (L and XL; M only when files of different clusters link). One agent gets the map (or
+**Seams** (when the plan has it: L and XL). One agent gets the map (or
 `overview.md`), every finding so far and the cross-cluster edges, and looks only at the places
 where units meet: a contract one cluster changed and another consumes, a value one
 flow produces and another trusts. Units cannot see these on their own. It reads only the files on
 both sides of an edge, in batches, about fifteen in all.
 
-**Refute.** Merge duplicates across agents into one finding listing every lens that found it, then
-give all findings to one fresh subagent whose only job is to disprove each from the code: does the
-path really reach this line, does a guard elsewhere already handle it, did the behaviour exist before
-this change (`base/` under `--units-dir`; `fixes/` when a recent fix is involved). For a rule finding:
-is the quoted rule really in `rules/`, do its paths cover this file, does it apply to this line. For a race:
-can the input change while the same instance lives (a parent `:key` on it remounts the component),
-and does the late result write state the next instance sees? If neither, there is no race. Give
-it each finding with its quoted lines, so it opens only the files a finding names. Keep a finding only
-if it survives with a concrete trigger, and set its severity by the scale in agent-brief.md. A page that crashes for a whole class of users, or a
-payment or order that skips a required check, is `high`, even behind a flag that is off by default.
+**Refute.** Merge duplicates across agents into one finding listing every lens that found it, then give all
+findings, with their quoted lines, to one fresh subagent whose brief is [refuter-brief.md](refuter-brief.md). It
+drops a finding only with proof from the code; what it can neither prove nor disprove comes back `unproven` and
+stays in the report, marked so. **It sets the severity. Nobody lowers it afterwards**, least of all the author of
+the change. No finding at all: skip the refuter.
+
+**When the caller fixes the findings** (an agent reviewing its own change), one fresh agent looks at the final
+state: after the fixes and any simplification, it gets the kept findings, the diff of everything written since
+the review, and the whole changed files. It answers two things: is each finding really gone, and did the fixes
+break something. Its findings are fixed and looked at once more; two such passes at most. Then stop and say
+what is open.
 
 ## 6. [PAUSE] Offer the visual check
 
@@ -231,7 +213,19 @@ component changed), a static review cannot see the result. Offer, with the reaso
 Run it only on the user's yes; it takes minutes. Otherwise put the stories and the toolbar settings
 to check by hand into the report.
 
-## 7. Report
+## 7. Try it in a browser
+
+`depth.browser` names what reading cannot settle. Whoever has the change running tries exactly these; in a
+review without a running storefront they go to the report as steps for a person.
+
+| Topic | Try |
+|---|---|
+| `look` | the changed screen on desktop and at 375px; with long text and an empty list |
+| `keyboard` | reach and use each changed control with Tab, Enter and Escape; where focus lands after it closes, hides or disables itself; browser Back with a modal open |
+| `requests` | the same action with a slow network, a failed request, and twice in a row; what stays on the screen meanwhile |
+| `print` | print preview of the page, one and several sheets |
+
+## 8. Report
 
 In this order, nothing else:
 
@@ -240,7 +234,7 @@ In this order, nothing else:
    trigger path, proof, lenses that found it. Say plainly when there are none.
 3. **For the human reviewer:** the consumers and external surfaces to check by eye, what the lenses
    could not verify statically (`## Needs a run` items), and the approval to suggest for the tier.
-4. **Lenses run** and lenses skipped.
+4. **Not covered:** lenses skipped, files left unread, findings the refuter dropped (one line each, with its proof).
 
 When an agent's coverage names files it left unread, or the plan dropped agents, say so before the
 findings, and never call that review clean: "no findings in what was read". Post nothing to GitHub
@@ -248,9 +242,8 @@ unless the user asks.
 
 ## Common mistakes
 
-- Choosing depth from diff size: a one-line ui-kit fix is R3, a 300-line page rewrite may be R1.
-- Skipping R0. Tests rewritten to pass and removed locale keys hide there; the `trivial` pass is
-  cheap.
+- Reading the tier as the depth: a one-line ui-kit fix is R3 and needs one good reader, not twelve.
+- Fixing findings and calling it reviewed: the fixes are new code nobody has read.
 - Reviewing a huge change as if it were small: lenses that sampled it report "no findings" with the
   same confidence as lenses that read it.
 - Treating a token or preset change as local because few files name it: Tailwind utilities, kit

@@ -13,6 +13,14 @@ Does the changed code do what it means to, in every state the UI can reach?
   double submit.
 - Null and undefined from GraphQL fields that are optional in the schema.
 - Edge values: zero, negative, very long text, empty lists, the last page.
+- Content taller than the screen: can its top and its end be reached?
+- What the data means: a field with several values treated as one, sorting or comparing formatted text, two
+  entries with the same id (a key, a map, a sum), a value put unescaped into a query, filter or URL.
+- State that outlives its reason: an open modal after browser Back, an error or result of the previous scope,
+  keyword or selection, a stored choice the user may no longer use.
+- The rest of the product: open the sibling components, the component this one replaces and another screen that
+  shows the same thing. Name what they handle and the change does not.
+- A request sent again though nothing it depends on changed.
 
 Not a finding: a defect that needs inputs the types or the backend cannot produce.
 
@@ -25,6 +33,8 @@ The change is safe for every place that uses the changed code. You get the consu
 - Removed or renamed export, prop, emit, slot, CSS variable or i18n key: who still uses it?
 - Visible outside the repository (ui-kit, `core-api` facade, `shared/*/index.ts`, extension points):
   would a plugin or a fork that uses the public API as documented break? Name the usage.
+- A type reachable from `client-app/core-api/index.ts`, wherever its file is: is `core-api/contract/index.d.ts`
+  regenerated in the change?
 
 Not a finding: a consumer that already behaved the same before the change.
 
@@ -41,6 +51,23 @@ The code sits in the right place and does not bend the structure others will cop
 - GraphQL: one operation per folder with its `useXQuery` wrapper; generated `types.ts` untouched.
 
 Not a finding: a layout preference with no rule or consumer behind it.
+
+## reuse
+
+One thing is written once. Search the repository for each new component, composable, helper, type, constant and
+block of markup by what it does, not only by its name.
+
+- It exists already: name the kit component, composable, helper or type (file and line), and what it lacks, if
+  anything. A near-copy of a neighbouring component counts.
+- Two copies inside this change: a condition, a list, a query choice, a type, a storage key. Name both places and
+  the edit that would have to be made in both.
+- A rule the parent or another file already decides (which rows can be selected, whether something is ready) decided
+  again, differently or not.
+- Code nothing reaches or needs: a branch its own guard excludes, a parameter every caller fills with the same value, a
+  prop or listener someone else already handles, an intermediate value used once.
+
+Not a finding: an existing piece that does not fit the case (say why it does not); two short lines that only look
+alike and would change for different reasons.
 
 ## design
 
@@ -73,6 +100,7 @@ time and drop the rest):
   job), it counts as a rule file.
 - The script's `checks` already list literal violations (focused tests, banned selectors, imports):
   confirm or drop each, do not hunt for them again.
+- A naming rule written in a rule file is a finding like any other rule; only naming with no rule behind it is not.
 
 Not a finding: anything you cannot quote a rule for. Anything a check that runs in CI already
 enforces (`vue-tsc`, dependency-cruiser, Prettier). ESLint counts only if CI runs it: where it does
@@ -101,6 +129,13 @@ Money and orders.
 - Checkout: a step reachable with incomplete data; a double "place order"; payment results handled on
   every return path (success, failure, cancel, reload).
 - B2B: contract prices, company and role restrictions, purchase limits respected where shown.
+- For each amount on the screen name the API field it comes from. Multiplying, adding or subtracting prices in the
+  browser is a finding (tier prices, promotions), and so is another price field than the one other screens show for
+  the same thing.
+- An amount next to a selection or quantity belongs to that selection: while it loads, after an error and after a
+  quick change it never shows the previous one, zero or "N/A" as if it were the answer.
+- Quantities: minimum, maximum, pack size, stock (also zero, negative and backorder) and what is already in the cart,
+  together. Can a line start selected that can never be valid, and does it block the others?
 
 Not a finding: a pricing rule the backend owns and the frontend only displays.
 
@@ -303,7 +338,15 @@ Accessibility and i18n of changed templates and messages.
 
 - Accessibility: names for controls and icons, focus moved and returned in dialogs and menus, roles and
   `aria-*` that match behaviour, keyboard operation.
-- i18n: user-visible text through `$t`, no concatenated sentences, plural forms, new keys in `en.json`.
+- i18n: user-visible text through `$t`, no concatenated sentences, plural forms, new keys in `en.json`, and
+  every new or changed key translated in every locale of its scope: English text in a non-English locale is a finding
+  (brand names and terms the language keeps in English are not).
+- Focus outside dialogs: a control that disables, hides or removes itself (a chip, a tab, a stepper, a search field
+  while loading) drops the focus to the top of the page; focus that moves without the user asking; a panel over the
+  page that Tab walks out of.
+- What a screen reader hears: errors, counts and totals that change are announced from a live region that was there
+  before its text; a label passed to a component reaches the real input; a list of rows does not repeat one name.
+- Numbers and dates in text go through the formatters, in every locale.
 
 Not a finding: styling, colour and contrast (the `styles` lens); a visual choice a design document
 made.

@@ -19,8 +19,9 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { changeGraph, flows, graphCoverage } from "./lib/changegraph.mjs";
-import { ruleChecks } from "./lib/checks.mjs";
+import { contractCheck, localeChecks, ruleChecks } from "./lib/checks.mjs";
 import { rulesWarning } from "./lib/context.mjs";
+import { reviewDepth } from "./lib/depth.mjs";
 import { globMatch } from "./lib/globs.mjs";
 import { changedFiles, defaultBase, exactRenames, git, gitShow, readHead, whitespaceOnly } from "./lib/git.mjs";
 import { facadeExportSet, moduleGraph } from "./lib/graph.mjs";
@@ -104,7 +105,8 @@ const zones = [...new Set(files.filter((f) => f.tier >= 2).map((f) => f.zone).fi
 const matchedRules = rules
   .map((r) => ({ file: r.file, files: files.filter((f) => (f.tier >= 1 || TEST_FILE.test(f.path)) && r.globs.some((g) => globMatch(g, f.path))).map((f) => f.path) }))
   .filter((r) => r.files.length);
-const lenses = suggestLenses({ files, tier, tokens, matchedRules });
+const depth = reviewDepth(files, read);
+const lenses = suggestLenses({ files, tier, tokens, matchedRules, depth });
 const unknownLens = args.lenses?.find((id) => !lenses.some((l) => l.id === id));
 if (unknownLens) fail(`Unknown lens in --lenses: ${unknownLens}. Lenses: ${lenses.map((l) => l.id).join(", ")}.`);
 // --lenses replaces the recommendation: a recommended lens missing from it is said out loud, since a
@@ -116,7 +118,7 @@ if (leftOut.length) warnings.push(`--lenses leaves out recommended lens(es) ${le
 // S or M change is read whole by every lens, so the graph, the soft-link greps and the per-unit diffs
 // would be waste.
 const clusterList = clusters({ files, tokens, matchedRules });
-const mode = changeMode(files, huge, clusterList.length);
+const mode = changeMode(depth, huge, (args.raise ?? []).length);
 const split = ["L", "XL"].includes(mode.id);
 const clusterOf = new Map(clusterList.flatMap((c) => c.files.map((p) => [p, c.key])));
 const cg = split ? changeGraph({ graph: ctx.graph, files, clusterOf }) : null;
@@ -124,9 +126,9 @@ const flowList = split ? flows(cg, files, clusterOf) : null;
 const surface = split ? publicSurface(files, read) : null;
 // Every mode: a small change in a critical file is judged by what it touches.
 const impact = impactMap(files, hunks, { read: readHead, graph: ctx.graph });
-const units = split ? buildUnits({ files, clusters: clusterList, flows: flowList, surface, lenses, clusterOf, chosen: args.lenses }) : null;
+const units = mode.id === "XL" ? buildUnits({ files, clusters: clusterList, flows: flowList, surface, lenses, clusterOf, chosen: args.lenses }) : null;
 
-const gates = reviewGates(files);
+const gates = reviewGates(files, depth);
 const plan = reviewPlan({
   mode,
   chosen: args.lenses ?? lenses.filter((l) => l.recommended).map((l) => l.id),
@@ -140,7 +142,8 @@ const plan = reviewPlan({
 });
 
 // Literal rule checks on added lines, against the rules as they are at the merge-base.
-const checks = ruleChecks(files, rules, (p) => gitShow(`${mergeBase}:${p}`));
+const localesOf = (folder) => git(["ls-files", "--", `${folder}*.json`]).split("\n").filter((p) => p && p.lastIndexOf("/") === folder.length - 1);
+const checks = [...ruleChecks(files, rules, (p) => gitShow(`${mergeBase}:${p}`)), ...localeChecks(files, localesOf), ...contractCheck(files, ctx.facadeExports)];
 
 // Reviewers read rules/ from the merge-base; say so when the change edits them.
 const rulesNote = args.unitsDir ? rulesWarning({ rules: matchedRules, files }) : null;
@@ -152,6 +155,7 @@ const result = {
   head,
   tier: TIERS[tier],
   escalation,
+  depth,
   mode,
   gates,
   huge,

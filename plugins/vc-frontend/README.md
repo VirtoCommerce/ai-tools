@@ -97,32 +97,27 @@ It needs:
 
 ## Reviewing a change by its risk
 
-`code-review` sets the depth of a review from what the change can break, not from its size. A one-line
-fix in `VcPopover` is R3: plugins import it through `core-api` and forks restyle it. A page column used
-once is R1.
+`code-review` answers two questions with a script before any agent starts.
 
-1. `classify.mjs` gives every changed file a tier from:
-   - its zone: checkout, payment, add-to-cart, ui-kit, core-api, auth, catalog search, CI…;
-   - the repository's own module graph (dependency-cruiser): consumers through barrel files, ui-kit
-     tags in templates, exports to plugins, critical flows that render the file;
-   - the diff itself: payment and cart-mutation calls, Apollo cache policy, error plumbing, browser
-     storage, design tokens (who reads a changed or removed `--vc-*` / `--color-*` token), styling
-     lines, and lines that rewrite a recent fix.
+- **How far does a mistake reach?** The tier, R0 to R3, per file: from its zone (checkout, ui-kit, core-api, auth…), the
+  repository's own module graph (who imports it, through barrels and kit tags, and which plugins see it) and signals
+  in the diff. The agent may raise it by answering `risk-questions.md`, mined from this codebase's reviews and fixes.
+- **How much is there to get wrong?** The depth, from what the changed lines do: a moved button in checkout is small, a
+  new total in checkout is not. Permissions, untrusted HTML and store settings always get more than one reader.
 
-   The change's tier is the highest file's, one higher for a big diff.
-2. The agent answers `risk-questions.md` for every file below R3 and may raise a tier, never lower
-   it. The questions come from this codebase's review and fix history; each names the PRs where it
-   broke before.
-3. **[PAUSE] You pick the lenses**: correctness, consumers, architecture, design, conventions,
-   security, commerce, styles, ui-kit, ui, tests, and a cheap `trivial` pass over R0 files; clean
-   code and performance on request. A huge change is offered as a split into clusters first, then
-   reviewed cluster by cluster at a depth you agree, with a coverage report.
-4. One agent per lens reviews statically; every finding then has to survive an agent that tries to
-   disprove it from the code.
-5. **[PAUSE] A pixel check, when tokens, global styles or a styled kit component changed:** the
-   plugin's `visual/` scripts shoot the affected Storybook stories before and after, per design,
-   preset and dark mode.
-6. The report: the tier and why, findings by blast radius, and what a person still has to check.
+| Depth | Who reviews |
+|---|---|
+| none (translations, docs, versions, generated files) | nobody; changed tests get one cheap pass |
+| small | one reviewer, then a refuter if it found something |
+| normal | up to three reviewers (behaviour; the rest of the code; rules and styles), a refuter |
+| large | the same, with the behaviour split between readers, and a pass over the seams |
+| huge | a split into clusters is offered first |
+
+A reviewer starts only when there is work for it, and every changed code file has a reader. The script itself checks
+what needs no judgement: literal rule violations, English copied into other locales, a plugin export with an
+untouched contract. The refuter drops a finding only with proof and sets the severity. The skill pauses for you to
+pick lenses and to agree to a pixel check; `--yes` skips the first. What needs a browser is listed by topic
+(keyboard, slow and failed requests, print).
 
 It needs a vc-frontend checkout (or a fork with the same layout) with `node_modules` installed. Without
 dependency-cruiser it falls back to paths only and says so.
