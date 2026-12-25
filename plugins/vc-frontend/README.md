@@ -28,7 +28,7 @@ It installs disabled. Enable it in `/plugin`, or with `claude plugin enable vc-f
 | Bring upstream into the fork (`upstream/dev`, a release tag, or `origin/<base>` into a redesign branch) | `/vc-frontend:merge-upstream <ref>` |
 | Find upstream fixes the fork never got, because it renders its own component instead | `/vc-frontend:port-upstream-to-fork` |
 | Make a backend module ship a storefront plugin (Module Federation) | `/vc-frontend:mf-new-plugin <name> <*.Web path>` |
-| Review a branch or PR as deep as the change is risky | `/vc-frontend:code-review [PR number \| --base <ref>]` |
+| Review a branch or PR as deep as the change is risky | `/vc-frontend:code-review [PR number \| --base <ref>] [--own]` |
 | Move modules' storefront plugins onto a newer storefront (facade, bundler): one, a list, or all, picked from a table | `/vc-frontend:mf-upgrade-plugin [<*.Web path>... \| --all] [--outdated] [--facade latest \| <version>]` |
 
 `merge-upstream` runs `port-upstream-to-fork` itself. Run the second one alone only to audit a fork.
@@ -95,34 +95,11 @@ It needs:
 - the module repo on a branch, with no uncommitted changes;
 - for the package: the .NET SDK the module targets, and `vc-build`.
 
-## Reviewing a change by its risk
+## Reviewing a change
 
-`code-review` answers two questions with a script before any agent starts.
-
-- **How far does a mistake reach?** The tier, R0 to R3, per file: from its zone (checkout, ui-kit, core-api, auth…), the
-  repository's own module graph (who imports it, through barrels and kit tags, and which plugins see it) and signals
-  in the diff. The agent may raise it by answering `risk-questions.md`, mined from this codebase's reviews and fixes.
-- **How much is there to get wrong?** The depth, from what the changed lines do: a moved button in checkout is small, a
-  new total in checkout is not. Permissions, untrusted HTML and store settings always get more than one reader.
-
-| Depth | Who reviews |
-|---|---|
-| none (a release number, images, generated files) | nobody |
-| light (translations, dependencies, versions, docs, tests) | one cheap reader |
-| small | one reviewer, then a refuter if it found something |
-| normal | up to three reviewers (behaviour; the rest of the code; rules and styles), a refuter |
-| large | the same, with the behaviour split between readers, and a pass over the seams |
-| huge | a split into clusters is offered first |
-
-A reviewer starts only when there is work for it, and every changed code file has a reader. The script itself checks
-what needs no judgement: literal rule violations, English copied into other locales, a plugin export with an
-untouched contract. The refuter drops a finding only with proof and sets the severity. The skill pauses for you to
-pick lenses and to agree to a pixel check; `--yes` skips the first, and
-`--own` is for an agent reviewing its own change: it fixes what was found and lets a fresh agent look at the result. What needs a browser is listed by topic
-(keyboard, slow and failed requests, print).
-
-It needs a vc-frontend checkout (or a fork with the same layout) with `node_modules` installed. Without
-dependency-cruiser it falls back to paths only and says so.
+`code-review` reviews a branch or a pull request as deep as the change needs: a script picks the reviewers, and every
+finding has to survive an attempt to disprove it. With `--own` an agent reviews and fixes its own branch. How to use
+and change it: [`skills/code-review/README.md`](skills/code-review/README.md).
 
 ## Upgrading a module's storefront plugin
 
@@ -149,8 +126,7 @@ table, like `yarn outdated`.
 It needs a vc-frontend checkout whose `check:plugin-module` compares the bundler, and each module repo on a branch,
 with no uncommitted changes; `gh` signed in for the table and the PRs.
 
-Full details: [`skills/code-review/SKILL.md`](skills/code-review/SKILL.md),
-[`skills/merge-upstream/SKILL.md`](skills/merge-upstream/SKILL.md),
+Full details: [`skills/merge-upstream/SKILL.md`](skills/merge-upstream/SKILL.md),
 [`skills/port-upstream-to-fork/SKILL.md`](skills/port-upstream-to-fork/SKILL.md),
 [`skills/mf-new-plugin/SKILL.md`](skills/mf-new-plugin/SKILL.md) and
 [`skills/mf-upgrade-plugin/SKILL.md`](skills/mf-upgrade-plugin/SKILL.md).
