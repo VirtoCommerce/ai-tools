@@ -35,6 +35,7 @@ live counts; they are never transcribed here — `CLAUDE.md` §Where the rules l
 | **Deploy a PR's prerelease artifacts to a test env** | `/qa-deploy-pr <ticket-key> [--apply] [--verify]` | Command |
 | **Upgrade an env to the latest released modules + platform** | `/qa-env-upgrade <env>` | Skill |
 | **Check a stable bundle for missed hotfixes** | `/qa-bundle-check vN \| <package.json-url>` | Command |
+| **Release vc-frontend** (the regular release from `dev`) | `/frontend-release [<env branch>]` | Skill |
 | **Release a hotfix into stable bundles** | `/qa-hotfix VCST-XXXX [bundles] [--dry-run]` | Command |
 | **Deliver a released hotfix onto the deployed envs** | `/qa-hotfix-check VCST-XXXX [--envs=…] [--dry-run]` | Command |
 | **Monitor live errors (App Insights)** | `/qa-monitoring [frontend\|backend\|both] [--since=MIN] [--dry-run]` | Command |
@@ -93,6 +94,7 @@ live counts; they are never transcribed here — `CLAUDE.md` §Where the rules l
 - `/qa-verify-fix` — Reproduce the original bug, confirm the fix, regression checks, transition the ticket (stops at TESTED)
 - `/qa-deploy-pr` — Gather every fresh CI prerelease artifact a change produced and deploy them together in ONE `vc-deploy-dev` manifest update. Unblocks `/qa-test <TICKET>` and `/qa-verify-fix`
 - `/qa-env-upgrade` — Compare an env's `vc-deploy-dev` manifest with the latest releases (`modules_v3.json` + `vc-platform`), move PR/alpha pins to the release that contains them, ask where none does, and open ONE deploy PR on a yes. Never merges
+- `/frontend-release` — The regular vc-frontend release: environment check, types and backend packages PR, localhost smoke, the Release workflow, breaking changes in the notes, the `vc-deploy-dev` config release. A yes before each write; never merges
 - `/qa-bundle-check` → `/qa-hotfix` → `/qa-hotfix-check` — the three-link hotfix chain: find bundles missing a shipped patch → cherry-pick onto `support/<X.Y>` and release → deliver onto the deployed envs and close the ticket
 - `/qa-monitoring` — App Insights: query → dedup by fingerprint → triage → live repro → report. Detect-and-report only.
 - `/qa-perf-measure` — Backend work per request on a **deployed** env (dependency counts via the `operation_Id` join, N+1 by input scaling, paired controls). Measure-and-report only
