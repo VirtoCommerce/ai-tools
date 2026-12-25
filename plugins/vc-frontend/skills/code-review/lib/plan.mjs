@@ -22,7 +22,6 @@ import {
   TIERS,
 } from "./zones.mjs";
 
-const MODEL = { global: "inherit", flow: "inherit", consumers: "inherit", "ui-kit": "inherit", behaviour: "inherit", contract: "inherit", single: "inherit", rules: "cheap", styles: "inherit", trivial: "cheap", mechanical: "cheap", map: "inherit", seams: "inherit", refute: "inherit" };
 const KIND_ORDER = ["global", "behaviour", "flow", "consumers", "ui-kit", "styles", "contract", "rules", "trivial", "single", "mechanical"];
 const tierN = (t) => TIERS.indexOf(t);
 const maxTier = (us) => TIERS[Math.max(...us.map((u) => tierN(u.tier)))];
@@ -30,7 +29,6 @@ const maxTier = (us) => TIERS[Math.max(...us.map((u) => tierN(u.tier)))];
 function agent(kind, us, extra = {}) {
   return {
     kind,
-    model: MODEL[kind],
     lenses: [...new Set(us.map((u) => u.lens))],
     units: us.map((u) => u.id),
     files: [...new Set(us.flatMap((u) => u.files))],
@@ -196,20 +194,36 @@ export function rank(a) {
   return 7;
 }
 
+// The model and effort each agent runs on. The correctness owners and the passes every finding goes
+// through (map, seams, refute, the global view) reason: the session's model. A second opinion on
+// files a planned behaviour agent already reads (flows, consumers, kit, styles), and behaviour outside
+// the core and R3 of a large change, run on Sonnet. A flow holding code no planned behaviour agent
+// reads (its owner fell over budget) is that code's only reader, so it reasons on the session's model. Rules is checklist work: Sonnet at low effort,
+// except R2 and R3 styles, where a value spreads through presets, dark mode and forks. Trivial and
+// mechanical are a sweep: Haiku, at its default effort. S and M have one correctness owner each.
+const OWNER = { model: "inherit", effort: "high" };
+const SECOND = { model: "sonnet", effort: "high" };
+export function grade(a, mode, unowned = false) {
+  if (a.kind === "trivial" || a.kind === "mechanical") return { model: "haiku", effort: null };
+  if (a.kind === "rules") return a.lenses?.includes("styles") && tierN(a.tier) >= tierN("R2") ? SECOND : { model: "sonnet", effort: "low" };
+  if (a.kind === "flow") return unowned ? OWNER : SECOND;
+  if (["consumers", "ui-kit", "styles"].includes(a.kind)) return SECOND;
+  if (a.kind === "behaviour" && (mode === "L" || mode === "XL") && !a.core && a.tier !== "R3") return SECOND;
+  return OWNER;
+}
+
 // S: one agent, every chosen lens. M: one agent per kind of work that has a lens; tests are read once,
 // by the behaviour agent.
 function smallAgents(mode, chosen, files, tier) {
   if (!chosen.length) return [];
   const all = files.filter((f) => !f.mechanical).map((f) => f.path);
   const code = all.filter((p) => !TEST_LIKE.test(p));
-  const make = (kind, lenses, paths) => ({ kind, model: MODEL[kind], lenses, units: ["full"], files: paths, tier, diffFiles: ["full.diff"] });
+  const make = (kind, lenses, paths) => ({ kind, lenses, units: ["full"], files: paths, tier, diffFiles: ["full.diff"] });
   if (mode === "S") return [make("single", chosen, all)];
   const behaviour = chosen.filter((l) => PLAN_BEHAVIOUR_LENSES.includes(l) || PLAN_FLOW_LENSES.includes(l));
   const contract = chosen.filter((l) => PLAN_CONTRACT_LENSES.includes(l));
   const rules = chosen.filter((l) => !behaviour.includes(l) && !contract.includes(l));
-  // An R2 or R3 change with styles in the rules agent's lenses runs that agent on the session's model.
-  const rulesAgent = { ...make("rules", rules, code), ...(rules.includes("styles") && tierN(tier) >= tierN("R2") ? { model: MODEL.styles } : {}) };
-  return [make("behaviour", behaviour, all), make("contract", contract, code), rulesAgent].filter((a) => a.lenses.length && a.files.length);
+  return [make("behaviour", behaviour, all), make("contract", contract, code), make("rules", rules, code)].filter((a) => a.lenses.length && a.files.length);
 }
 
 // A change with nothing for the code lenses: one cheap agent checks the mechanical groups'
@@ -218,8 +232,8 @@ function gateAgents(gate, mechanicalGroups, files, tier) {
   const reps = mechanicalGroups.flatMap((g) => (g.representative ? [g.representative] : g.files.slice(0, 1)));
   const r0 = files.filter((f) => !f.mechanical).map((f) => f.path);
   const out = [];
-  if (reps.length) out.push({ kind: "mechanical", model: MODEL.mechanical, lenses: [], units: ["mechanical"], files: reps, tier, diffFiles: ["full.diff"] });
-  if (gate.lenses.includes("trivial") && r0.length) out.push({ kind: "trivial", model: MODEL.trivial, lenses: ["trivial"], units: ["full"], files: r0, tier, diffFiles: ["full.diff"] });
+  if (reps.length) out.push({ kind: "mechanical", lenses: [], units: ["mechanical"], files: reps, tier, diffFiles: ["full.diff"] });
+  if (gate.lenses.includes("trivial") && r0.length) out.push({ kind: "trivial", lenses: ["trivial"], units: ["full"], files: r0, tier, diffFiles: ["full.diff"] });
   return out;
 }
 
@@ -228,7 +242,7 @@ function gateAgents(gate, mechanicalGroups, files, tier) {
 export function reviewPlan({ mode, chosen, units, files, clusters = [], tier, budget = null, gates = [], mechanicalGroups = [] }) {
   const total = budget ?? PLAN_BUDGET[mode.id];
   const overheadKinds = PLAN_OVERHEAD[mode.id] ?? [];
-  const overhead = overheadKinds.slice(0, Math.max(0, total - 1)).map((kind) => ({ kind, model: MODEL[kind] }));
+  const overhead = overheadKinds.slice(0, Math.max(0, total - 1)).map((kind) => ({ kind, ...grade({ kind }, mode.id) }));
   const cap = Math.max(1, total - overhead.length);
   const core = coreClusters(clusters, files);
   const gate = gates.find((g) => g.id === "mechanical-only" || g.id === "no-non-trivial");
@@ -237,12 +251,13 @@ export function reviewPlan({ mode, chosen, units, files, clusters = [], tier, bu
     .map((a, i) => ({ a, i }))
     .sort((x, y) => rank(x.a) - rank(y.a) || KIND_ORDER.indexOf(x.a.kind) - KIND_ORDER.indexOf(y.a.kind) || tierN(y.a.tier) - tierN(x.a.tier) || y.a.files.length - x.a.files.length || x.i - y.i)
     .map((x) => x.a);
-  const agents = [];
-  const dropped = [];
-  for (const a of ordered) {
-    if (agents.length < cap) agents.push({ id: `a${agents.length + 1}`, ...a });
-    else dropped.push({ ...a, reason: "over budget" });
-  }
+  const kept = ordered.slice(0, cap);
+  const dropped = ordered.slice(cap).map((a) => ({ ...a, ...grade(a, mode.id), reason: "over budget" }));
+  // Code a planned behaviour agent reads; a file the result does not know counts as code.
+  const owned = new Set(kept.filter((a) => a.kind === "behaviour").flatMap((a) => a.files));
+  const byPath = new Map(files.map((f) => [f.path, f]));
+  const needsOwner = (p) => !owned.has(p) && !TEST_LIKE.test(p) && !byPath.get(p)?.mechanical && byPath.get(p)?.tier !== "R0" && byPath.get(p)?.tier !== 0;
+  const agents = kept.map((a, i) => ({ id: `a${i + 1}`, ...a, ...grade(a, mode.id, a.kind === "flow" && a.files.some(needsOwner)) }));
   return { mode: mode.id, budget: total, core, agents, overhead, dropped };
 }
 
@@ -250,5 +265,8 @@ export function planLine(plan) {
   const units = plan.dropped.reduce((n, d) => n + d.units.length, 0);
   const core = plan.core.length ? `; core: ${plan.core.join(", ")}` : "";
   const extra = plan.overhead.length ? ` + ${plan.overhead.map((o) => o.kind).join(", ")}` : "";
-  return `Plan: ${plan.agents.length} review agent(s)${extra} = ${plan.agents.length + plan.overhead.length} of budget ${plan.budget}${core}; ${units} unit(s) over budget${units ? ", listed in coverage" : ""}.`;
+  const byModel = new Map();
+  for (const a of [...plan.agents, ...plan.overhead]) byModel.set(a.model, (byModel.get(a.model) ?? 0) + 1);
+  const models = ["inherit", "sonnet", "haiku"].filter((m) => byModel.has(m)).map((m) => `${byModel.get(m)} on ${m === "inherit" ? "the session's model" : m}`).join(", ");
+  return `Plan: ${plan.agents.length} review agent(s)${extra} = ${plan.agents.length + plan.overhead.length} of budget ${plan.budget}${core}; ${units} unit(s) over budget${units ? ", listed in coverage" : ""}. Models: ${models}.`;
 }

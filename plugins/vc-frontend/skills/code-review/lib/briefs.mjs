@@ -33,7 +33,7 @@ export function agentBriefs(r, questions, { lenses = readFileSync(path.join(SKIL
   for (const a of r.plan?.agents ?? []) {
     const files = a.files.map((p) => byPath.get(p)).filter(Boolean);
     const mine = new Set(a.files);
-    const lines = [`# Review agent ${a.id}: ${a.kind}${a.cluster ? ` — ${a.cluster}` : ""}`, "", `Lenses: ${a.lenses.join(", ") || "—"}. Model: ${a.model}.`];
+    const lines = [`# Review agent ${a.id}: ${a.kind}${a.cluster ? ` — ${a.cluster}` : ""}`, "", `Lenses: ${a.lenses.join(", ") || "—"}. Model: ${a.model}${a.effort ? `, effort ${a.effort}` : ""}.`];
 
     lines.push("", "## Your files", "", "Review only these; your diffs may hold others.", "", "| Tier | File | Why |", "|---|---|---|");
     for (const f of files) lines.push(`| ${f.tier} | ${code(f.path)} (${f.status}, +${f.added}/−${f.deleted}) | ${f.reasons.join("; ")} |`);

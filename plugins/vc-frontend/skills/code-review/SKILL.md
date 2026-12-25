@@ -48,13 +48,19 @@ are what agents read, not jobs: start one subagent per `plan.agents` entry, plus
 ones (map, seams, one refuter for all findings). The budget counts all of them (S 2, M 5, L 18,
 XL 28; `--budget` overrides). Agent kinds:
 
-- `behaviour` — correctness and tests of one cluster, on the session's model: reasoning work;
-- `rules` — conventions, ui and R1 styles of up to three clusters, on a cheaper model: checking the
-  diff against written rules is checklist work, and in the behaviour agent it would thin attention;
-- `styles` — styles of R2 and R3 files (tokens, presets, kit, global styles) on the session's model:
-  how a value spreads through presets, dark mode and forks takes judgement;
+- `behaviour` — correctness and tests of one cluster: the correctness owner of its files;
+- `rules` — conventions, ui and R1 styles of up to three clusters: checking the diff against written
+  rules is checklist work, and in the behaviour agent it would thin attention;
+- `styles` — styles of R2 and R3 files (tokens, presets, kit, global styles): how a value spreads
+  through presets, dark mode and forks takes judgement;
 - `global` (architecture and design over the whole change), `flow` (security, commerce),
-  `consumers`, `ui-kit` on the session's model; `trivial` on the cheaper one.
+  `consumers`, `ui-kit`, and `trivial` for R0 files.
+
+Each agent carries the `model` and `effort` it runs on. The correctness owners and the passes every
+finding goes through reason, so they get the session's model: map, seams, refute, global, and
+behaviour of the core and of R3 clusters (in S and M, every behaviour and contract agent), and a flow
+holding code no planned behaviour agent reads. A second opinion on files a behaviour agent already
+reads (flow, consumers, ui-kit, styles) and behaviour of other clusters in L and XL run on Sonnet; rules on Sonnet at low effort; trivial and mechanical on Haiku.
 
 Order within the budget: a correctness owner before any second opinion. The global view and the
 behaviour agents of the `core` clusters (most of the changed lines: what the PR is about) first, then
@@ -186,9 +192,9 @@ the units are a guess and the seam pass matters more.
 
 One subagent per plan agent, at most five at once.
 
-Use the model the plan names: the session's model for `inherit`, a cheaper one (Sonnet or Haiku)
-for `cheap`. For R3, a second opinion from another model family is optional: offer it, never block
-on it.
+Start each agent with the plan's `model` and `effort`: `inherit` means leave the model unset (the
+session's), `sonnet` and `haiku` are passed as they are, and an `effort` of null is left unset. For
+R3, a second opinion from another model family is optional: offer it, never block on it.
 
 ## 5. Check the seams, then refute
 
