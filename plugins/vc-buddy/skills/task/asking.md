@@ -46,15 +46,15 @@ The operator is a designer or a product manager. They judge the result, not the 
 ## Saying how it goes
 
 While you work without the operator, write one or two short lines whenever a step of the task list begins, and at the
-start of every self-review round: what you are doing now, what the step before gave, what is left, and how long.
+start of every self-review round (review.md, "What the operator hears"): what you are doing now, what the step before gave, what is left, and how long.
 
-> Код готов, проверки зелёные. Сейчас самопроверка, круг 1: пять проверяющих читают код.
-> Осталось: исправить, что найдут, и открыть PR. Планирую ещё 2 круга, но может выйти больше.
+> Код готов, проверки зелёные. Сейчас его независимо проверяют на ошибки, обычно это минут 10.
+> Осталось: исправить, что найдут, перепроверить и открыть PR.
 
 - **A time needs a basis.** `journal.mjs step` (journal.md) prints how long the step usually took in past
-  tasks: "обычно минут 25". Without that, use what this task has shown ("прошлый круг занял 8 минут"). With neither,
+  tasks: "обычно минут 25". Without that, use what this task has shown ("прошлая проверка заняла 8 минут"). With neither,
   say so: "сколько займёт, пока не знаю". Never a number out of the air.
-- **A plan is said as a plan:** "планирую ещё 2 круга, но может выйти больше", never "осталось 2 круга".
+- **A plan is said as a plan:** "планирую одну перепроверку, но может понадобиться вторая", never "осталась одна".
 - **A wrong estimate is corrected at once,** not when they ask: "Обещал 20 минут, выйдет около 40: тесты нашли ошибку
   в старом коде."
 - Something runs longer than ten minutes with nothing new: one line that it is still running and what it is.

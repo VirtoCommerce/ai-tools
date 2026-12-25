@@ -5,9 +5,27 @@ storefront change (also under a module's `StorefrontApp/`), `review-pr-virto` fo
 how the code is read, how deep, and how findings are checked; this file holds what you give it and what you do with
 the result. Never review from memory instead of the skill.
 
-The operator is asked nothing here, but hears how it goes (asking.md, "Saying how it goes"): what is being looked at,
-what was found and how much of it is fixed, what is left. A genuine product ambiguity goes to them in product terms, as
-in phase 3 of the `task` skill. Close with a journal line (journal.md): `journal.mjs review <round> <found> <fixed>
+## What the operator hears
+
+A review skill speaks to developers. **Its output is for you: never pass it on**, not as a table, a list of findings or a
+quote, also when the skill says to show or ask. No tiers, severities, file names or agents. Three lines at most:
+
+- **At the start:** what is happening and how long, with a basis (asking.md, "Saying how it goes").
+  > Код готов. Сейчас его независимо проверяют на ошибки, обычно это минут 10. От тебя ничего не нужно.
+- **When the findings are in:** how many are real, the one or two a user would have noticed, what is next.
+  > Нашлось 4 проблемы, исправляю. Самая заметная: при медленном интернете кнопка срабатывала дважды.
+- **At the end:** the result, and honestly what is left. Nothing found is one short line.
+  > Всё исправил и перепроверил. На экране ничего не поменялось. Открываю PR.
+
+They are asked only when the answer changes what the shop does or shows, one question at a time (asking.md, "How to ask"):
+
+- **A finding against what they decided or approved** is never fixed silently. Say what happens to the shopper, and
+  recommend: "Ты просил скрывать пустой блок. Но тогда покупатель не поймёт, что доставки нет. Предлагаю короткую
+  надпись вместо пустоты."
+- **A fix changed what they saw:** show the new look and say why.
+- **A choice the task does not settle** goes to them in product terms, as in phase 3 of the `task` skill.
+
+A technical choice, a disagreement between reviewers, an agent that failed or a second look are yours. Close with a journal line (journal.md): `journal.mjs review <round> <found> <fixed>
 <dropped>`, where dropped is what the refuter rejected with proof.
 
 **A style line changed** means: a class binding, a `<style>` block, a stylesheet, a design, a preset or the
@@ -19,6 +37,8 @@ Tailwind config changed. Only that sends `vc-buddy:visual-check` over every pres
 2. **Write what you know** into `<worktree>/.claude/tmp/review/context.md`:
    - two or three sentences on what the change does and why; the task in the operator's words, marked as context, not a
      spec to check against; never your own opinion of the code;
+   - what the operator decided or approved, one line each, from the task notes, and: "a finding against one of these is
+     a question, not a fix";
    - what the task notes' `KB:` line relied on, one sentence each (an entry with its id and trust, a domain map section
      with the map's name), and: "a change that alters one of these, when the task did not ask for it, is a finding".
 3. **Run `code-review`** (the Skill tool; the name as the session lists it, `vc-frontend:code-review`) with
@@ -27,10 +47,11 @@ Tailwind config changed. Only that sends `vc-buddy:visual-check` over every pres
    `claude plugin install vc-frontend@ai-tools` and ask the operator to open a new session in the same folder.
 4. **Its browser step** is `vc-buddy:visual-check` on the dev server from phase 5, with the route or story, the task in
    plain words, any Figma frame, the worktree path, whether a style line changed, and the topics the script named that
-   phase 5 did not try. Ask the operator again only if the visible result now differs from what they approved.
+   phase 5 did not try.
 5. **What it hands back:**
-   - a product decision goes to the operator in their terms. So does a breaking change to the kit or to what plugins use:
-     "this would change something other shops rely on", with a recommendation and a ready message for the developers;
+   - its questions: "What the operator hears". A breaking change to the kit or to what plugins use is said as "this would
+     change something other shops rely on", with a recommendation and a ready message for the developers;
+   - a proposed split: yours to decide by parts.md; the operator is offered it only when parts.md would offer it;
    - a `high` or `medium` still open: the PR opens as a Draft (phase 7), its Description says what is open, and the
      operator hears it in the PR summary (pull-request.md, "After it opens");
    - what was not covered goes into the task notes, for the PR description.
