@@ -1,22 +1,22 @@
 ID,Title,Section,Priority,Business_Rule,Edge_Case_Refs,Preconditions,Test_Data,Steps,Assertions,Cross_Layer_Checks,Failure_Signals,Cleanup,References,Automation_Status
 ORD-037,Return - Reason Selection Required,Orders > Returns,High,PROPOSED-BL-RTN-001,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Buyer logged in as {{USER_EMAIL}}; completed/delivered order exists; return feature enabled",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
-[ACT] click on a delivered order
-[WAIT] Wait for the resulting view to settle
-[ACT] click 'Return' or 'Request Return'
-[WAIT] wait for return form
-[ASSERT] verify return reason dropdown or selection present
-[ASSERT] verify predefined reason options available (e.g. Defective and Wrong Item and Changed Mind)
-[ACT] attempt to submit return without selecting a reason
-[WAIT] Wait for the resulting view to settle
-[ASSERT] verify validation error prevents submission
-[ACT] select a reason from dropdown
-[ACT] submit return request
-[WAIT] Wait for the resulting view to settle","[DOM] reason selection control present and required
-[DOM] predefined reason options available in dropdown
-[STATE] submission blocked without reason selection — validation error shown
-[STATE] submission succeeds after selecting a valid reason
-[DOM] selected reason visible in confirmation",[API] return mutation payload includes reason field; [CONSOLE] no errors on reason validation; [NETWORK] 2xx on return submission with reason,reason selection absent from return form; return accepted without any reason; dropdown has no predefined options; validation does not fire on empty reason,none,ENV-BLOCKED: Returns module not installed on vcst-qa (Coverage Gap Analysis),Draft
+Return module enabled; the case creates its own AGENT-TEST order (REST: Completed, shipment delivered today with items) so it has returnable lines.",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[SETUP] create and deliver the order
+[NAV] Navigate to /account/orders
+[ACT] open the delivered order
+[ACT] click 'Request return'
+[WAIT] the return wizard loads; select an eligible line
+[ACT] click 'Continue'
+[WAIT] the reason step opens
+[ASSERT] a required 'Reason' combobox is present on the line with predefined options
+[ASSERT] with no reason chosen, 'Submit return' is disabled and a hint says a line still needs a reason
+[ACT] choose a reason
+[ACT] click 'Submit return'
+[WAIT] the return page opens","[DOM] reason control present and required, with at least 2 predefined options {OBSERVED}
+[STATE] 'Submit return' disabled while the selected line has no reason; hint visible {OBSERVED}
+[STATE] with a reason chosen, submission succeeds and the return shows status 'Requested' {OBSERVED}
+[API] the submitted return carries the chosen reason code for the line {OBSERVED}","[API] return mutation payload includes the reason code; errors[] empty
+[CONSOLE] no errors on reason validation
+[NETWORK] 2xx on return submission",return accepted without a reason; no predefined options; Submit enabled with no reason,cancel the return,"ENV-BLOCKED: Returns module not installed on vcst-qa (Coverage Gap Analysis) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} The wizard disables Submit until each line has a reason; the chosen reason is not displayed on the return page (domain map returns.md Details), so that assertion is dropped. Catches: a return submitted without a reason. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 ORD-038,Return - Status Tracking Display,Orders > Returns,High,PROPOSED-BL-RTN-001,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Buyer signed in as {{USER_EMAIL}}; fixture RETURNS_AUTH_PARTIAL_LINE (order carrying a return already decided PartiallyApproved by an agent) exists on this account -- REPAIRED 2026-09-29: the return module is deployed (vc-module-return PR #27) and the prior {{ORDER_WITH_RETURN}} fixture was DEFERRED/never resolvable (test-data/README.md).",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};order=@td(RETURNS_AUTH_PARTIAL_LINE.orderNumber),"[NAV] Navigate to /account/orders
 [ACT] locate order @td(RETURNS_AUTH_PARTIAL_LINE.orderNumber) and click to open detail
@@ -30,7 +30,7 @@ Buyer signed in as {{USER_EMAIL}}; fixture RETURNS_AUTH_PARTIAL_LINE (order carr
 [DOM] RMA ID or return reference number displayed
 [DOM] returned items listed with correct quantities
 [DOM] return status badge visually distinct from order status
-[STATE] return appears in returns list if such page exists",[API] GET order detail includes return/RMA status data; [CONSOLE] no errors rendering return status section; [NETWORK] 2xx on order detail with return data,return status absent from order detail; RMA ID missing; returned items not listed; return status shows stale/incorrect state,none,"VCST-5883; SUPERSEDED proposal (5-triage, 2026-09-29, TRI-006 -- retirement is a human decision, not auto-applied): asserts return status on the ORDER page with no spec citation; superseded by 014c ORD-RET-012 (the [JOURNEY] case) and ORD-RET-015 (decided/cancelled action visibility), both of which assert the same surface against a real, current fixture and a {SPEC} oracle.",Draft
+[STATE] return appears in returns list if such page exists",[API] GET order detail includes return/RMA status data; [CONSOLE] no errors rendering return status section; [NETWORK] 2xx on order detail with return data,return status absent from order detail; RMA ID missing; returned items not listed; return status shows stale/incorrect state,none,"VCST-5883; SUPERSEDED proposal (5-triage, 2026-09-29, TRI-006 -- retirement is a human decision, not auto-applied): asserts return status on the ORDER page with no spec citation; superseded by 014c ORD-RET-012 (the [JOURNEY] case) and ORD-RET-015 (decided/cancelled action visibility), both of which assert the same surface against a real, current fixture and a {SPEC} oracle. | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} RETIRED: it asserted return status on the order detail page, which does not show it (KB-67D0AB31); the status, number and items on /account/returns are covered by 014c ORD-RET-008, ORD-RET-012 and ORD-RET-015.",Deprecated
 ORD-039,Return - Partial Return Quantity Selection,Orders > Returns,Medium,PROPOSED-BL-RTN-001,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Buyer logged in as {{USER_EMAIL}}; delivered order has line item with quantity >= 3; return feature enabled",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
 [ACT] click on delivered order with item qty >= 3
@@ -48,18 +48,16 @@ Buyer logged in as {{USER_EMAIL}}; delivered order has line item with quantity >
 [DOM] return confirmation reflects partial quantity
 [STATE] remaining quantity (2) not included in return",[API] return mutation payload includes qty=1 for the item; [CONSOLE] no errors on partial quantity; [NETWORK] 2xx on partial return submission,quantity field does not allow partial return (forced to full qty); return created with full quantity despite entering partial; quantity field rejects values less than ordered qty,none,ENV-BLOCKED: Returns module not installed on vcst-qa (Coverage Gap Analysis),Draft
 ORD-040,Return - Window Expiry Enforcement,Orders > Returns,Medium,PROPOSED-BL-RTN-001,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
-{{ORDER_PAST_RETURN_WINDOW}} env var set (completed order delivered 30+ days ago, past configured return window); buyer logged in as {{USER_EMAIL}}; RETURNS_FEATURE_ENABLED=true; return window policy configured for the store",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};past_return_order_id={{ORDER_PAST_RETURN_WINDOW}},"[NAV] Navigate to /account/orders
-[ACT] locate order {{ORDER_PAST_RETURN_WINDOW}} and click to open detail
-[WAIT] wait for detail page
-[ASSERT] verify 'Return' button is either absent or disabled
-[ASSERT] verify message indicates return window has expired (e.g. 'Return period has ended')
-[ASSERT] verify no way to initiate return request for expired order
-[ACT] if button visible but disabled then attempt to click
-[WAIT] Wait for the resulting view to settle","[DOM] 'Return' button absent or disabled on expired-window order
-[DOM] expiry message or tooltip visible explaining return window has passed
-[STATE] no return request can be initiated for expired order
-[DOM] recent deliverable orders still show active 'Return' button for comparison
-[STATE] click has no effect or shows explanation",[API] order detail returns returnEligible=false or return window metadata; [CONSOLE] no errors on expired order detail; [NETWORK] no return creation request sent for expired order,'Return' button active on expired-window order allowing submission; no message about return window expiry; return request accepted for order past return window,none,ENV-BLOCKED: Returns module not installed on vcst-qa (Coverage Gap Analysis),Draft
+Return module enabled. The case creates two AGENT-TEST orders for {{USER_EMAIL}} (REST: Completed, shipment with items): OLD with deliveryDate 45 days ago and RECENT delivered today; the store's return window is shorter than 45 days (read it in the return wizard).",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}};orders=create-on-fly,"[SETUP] create OLD and RECENT
+[NAV] Navigate to /account/orders
+[ACT] open RECENT
+[ASSERT] 'Request return' is shown (control)
+[NAV] back to /account/orders
+[ACT] open OLD","[DOM] RECENT shows 'Request return' {OBSERVED}
+[DOM] OLD shows no 'Request return' button {OBSERVED}
+[STATE] returnableItems for OLD has no item with isReturnable = true {OBSERVED}
+[NETWORK] no return creation request is sent from OLD {OBSERVED}","[API] returnableItems(orderId: OLD) reports each line not returnable with a window reason
+[CONSOLE] no errors on either order detail",'Request return' on OLD; no 'Request return' on RECENT (the absence on OLD would then prove nothing),none - AGENT-TEST orders are left for teardown,"ENV-BLOCKED: Returns module not installed on vcst-qa (Coverage Gap Analysis) | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} An order outside the return window shows no Request return button and no message (KB-1187CB14); message assertions dropped. Catches: a return offered for an order past its window, or withheld from one inside it. The case creates both orders. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 ORD-041,Invoice PDF - Content Contains Correct Order Data,Orders > Documents,Medium,BL-ORD-005,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Buyer logged in as {{USER_EMAIL}}; completed order exists with known order number and items and totals; invoice PDF download available",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
 [ACT] click on a completed order
@@ -72,7 +70,7 @@ Buyer logged in as {{USER_EMAIL}}; completed order exists with known order numbe
 [MATH] grand total in PDF = order grand total on storefront
 [MANUAL] PDF includes date and company information
 [STATE] PDF file downloads successfully (non-zero file size)
-[STATE] PDF is openable (not corrupted)",[NETWORK] PDF download response Content-Type = application/pdf; [NETWORK] Content-Length > 0; [CONSOLE] no JS errors on download initiation,PDF file corrupted or 0 bytes; order number missing from PDF; line items absent from PDF; grand total in PDF does not match order total,none,Coverage Gap Analysis — GAP-F28,Draft
+[STATE] PDF is openable (not corrupted)",[NETWORK] PDF download response Content-Type = application/pdf; [NETWORK] Content-Length > 0; [CONSOLE] no JS errors on download initiation,PDF file corrupted or 0 bytes; order number missing from PDF; line items absent from PDF; grand total in PDF does not match order total,none,"Coverage Gap Analysis — GAP-F28 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} RETIRED: the storefront offers no invoice or packing-slip download (KB-E2CD66B4); invoice PDF is back-office only, covered by CHK-047 and ORD-014 (014).",Deprecated
 ORD-042,Invoice PDF - Multiple Document Types Available,Orders > Documents,Medium,BL-ORD-005,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Buyer logged in as {{USER_EMAIL}}; completed order exists; store configured with multiple document types (invoice and packing slip)",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
 [ACT] click on a completed order
@@ -85,7 +83,7 @@ Buyer logged in as {{USER_EMAIL}}; completed order exists; store configured with
 [STATE] both downloads complete successfully with non-zero file size
 [FORMAT] invoice includes pricing data
 [FORMAT] packing slip focuses on items and shipping info
-[STATE] the two documents have different content (invoice includes prices and packing slip may not)",[NETWORK] each download returns 2xx with Content-Type application/pdf; [CONSOLE] no errors on multiple downloads; [NETWORK] both files have Content-Length > 0,only one document type available when multiple configured; second download fails; both documents contain identical content; document type selector absent,none,Coverage Gap Analysis — GAP-F28,Draft
+[STATE] the two documents have different content (invoice includes prices and packing slip may not)",[NETWORK] each download returns 2xx with Content-Type application/pdf; [CONSOLE] no errors on multiple downloads; [NETWORK] both files have Content-Length > 0,only one document type available when multiple configured; second download fails; both documents contain identical content; document type selector absent,none,"Coverage Gap Analysis — GAP-F28 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} RETIRED: the storefront offers no invoice or packing-slip download (KB-E2CD66B4); invoice PDF is back-office only, covered by CHK-047 and ORD-014 (014).",Deprecated
 ORD-043,Invoice PDF - Download Without Page Navigation,Orders > Documents,Medium,BL-ORD-005,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Buyer logged in as {{USER_EMAIL}}; completed order with invoice available",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
 [ACT] click on a completed order
@@ -98,7 +96,7 @@ Buyer logged in as {{USER_EMAIL}}; completed order with invoice available",url={
 [STATE] download starts without navigating away from order detail page
 [STATE] order detail page remains fully visible and functional after download
 [STATE] no full-page redirect occurs
-[STATE] download progress or completion indicator shown (browser download bar)",[NETWORK] download request uses Content-Disposition: attachment; [CONSOLE] no errors during download; [NETWORK] response status 2xx on download endpoint,clicking download navigates away from order detail; page goes blank during download; download opens PDF in same tab instead of downloading; page content lost after download,none,Coverage Gap Analysis — GAP-F28,Draft
+[STATE] download progress or completion indicator shown (browser download bar)",[NETWORK] download request uses Content-Disposition: attachment; [CONSOLE] no errors during download; [NETWORK] response status 2xx on download endpoint,clicking download navigates away from order detail; page goes blank during download; download opens PDF in same tab instead of downloading; page content lost after download,none,"Coverage Gap Analysis — GAP-F28 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} RETIRED: the storefront offers no invoice or packing-slip download (KB-E2CD66B4); invoice PDF is back-office only, covered by CHK-047 and ORD-014 (014).",Deprecated
 ORD-044,Order Cancellation - Cancel with Reason Selection,Orders > Cancellation,High,BL-ORD-002,ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Fresh New order owned by {{USER_EMAIL}} available; STORE_CONFIG_BUYER_CANCEL=true; buyer logged in as {{USER_EMAIL}}",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
 [ACT] click on a 'New' order
@@ -126,7 +124,7 @@ ORD-045,Order Cancellation - Blocked for Partially Shipped Orders,Orders > Cance
 [STATE] order status correctly shows partially shipped label
 [DOM] shipped and pending items distinguished in order detail
 [DOM] no workaround allows cancellation
-[STATE] message explains order cannot be cancelled because it has been partially shipped",[API] order detail returns status indicating partial shipment and cancellation not available; [CONSOLE] no errors on partially shipped order detail; [NETWORK] 2xx on order detail load,'Cancel Order' button active on partially shipped order; no explanation about why cancellation blocked; status shows incorrect value; shipped and pending items not distinguished,none,"Coverage Gap Analysis — GAP-F30; PARKED — asserts a storefront ""partially shipped"" status label, but that value is absent from $cfg.orders_statuses (verified 2026-07-25 vs vc-frontend@dev), and the PARTIALLY_SHIPPED_ORDER fixture is still deferred pending a product call on the mixed-shipment aggregate status string. Left at Draft deliberately — do NOT promote or run until both are settled.",Draft
+[STATE] message explains order cannot be cancelled because it has been partially shipped",[API] order detail returns status indicating partial shipment and cancellation not available; [CONSOLE] no errors on partially shipped order detail; [NETWORK] 2xx on order detail load,'Cancel Order' button active on partially shipped order; no explanation about why cancellation blocked; status shows incorrect value; shipped and pending items not distinguished,none,"Coverage Gap Analysis — GAP-F30; PARKED — asserts a storefront ""partially shipped"" status label, but that value is absent from $cfg.orders_statuses (verified 2026-07-25 vs vc-frontend@dev), and the PARTIALLY_SHIPPED_ORDER fixture is still deferred pending a product call on the mixed-shipment aggregate status string. Left at Draft deliberately — do NOT promote or run until both are settled. | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} PARKED (Manual): the storefront has no partial-shipment display (status reads Processing) and offers buyers no Cancel action at all (see ORD-047), so neither the no-cancel nor the label assertions can fail meaningfully. Pending a product decision on a partial-shipment display. Catches: cancel offered or partial shipment hidden once that display exists.",Manual
 ORD-046,Order Cancellation - Triggers Refund Notification,Orders > Cancellation,Medium,"BL-ORD-002, BL-ORD-004",ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Fresh New order owned by {{USER_EMAIL}} with payment already authorized or captured; STORE_CONFIG_BUYER_CANCEL=true; buyer logged in as {{USER_EMAIL}}",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to /account/orders
 [ACT] click on a 'New' order with captured payment
@@ -176,16 +174,24 @@ Buyer just placed order; on order confirmation page",url={{FRONT_URL}};user={{US
 [STATE] no order-related data persists in cart",[CONSOLE] no JS errors on navigation from confirmation; [NETWORK] 2xx on home/catalog page load; [API] cart query returns empty items after order placement,'Continue Shopping' link absent; link navigates to wrong page; cart still contains ordered items; cart badge shows stale count,none,Coverage Gap Analysis — GAP-F31,Draft
 ORD-050,Order Confirmation - Order Number Format and Email Reference,Orders > Confirmation,High,"BL-ORD-005, BL-CHK-006",ECL-11.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
-Buyer just placed order; on order confirmation page; email notification expected",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Complete checkout and arrive at confirmation page
+Buyer just placed order; on order confirmation page; email notification expected",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] {{FRONT_URL}}/cart
+[ACT] choose the delivery option
+[WAIT] the delivery methods are shown
+[ACT] choose the delivery method
+[WAIT] the delivery method is applied
+[ACT] choose the 'Manual' payment method
+[WAIT] the payment method is applied
+[ACT] click 'Place order'
+[WAIT] the confirmation page loads
 [ASSERT] verify order number displayed in consistent format (e.g. prefix + number)
 [ASSERT] verify order number matches the format used in /account/orders
-[ASSERT] verify confirmation page mentions email notification (e.g. 'A confirmation email has been sent to {{USER_EMAIL}}')
-[NAV] navigate to /account/orders","[DOM] order number displayed prominently on confirmation page
-[FORMAT] order number format consistent with /account/orders format
-[DOM] email notification message present referencing buyer email
-[STATE] order number in /account/orders matches confirmation
-[DOM] order number is not a temporary/placeholder ID
-[STATE] newly placed order appears with same order number",[API] GET orders list returns order with matching order number; [CONSOLE] no errors on confirmation page; [NETWORK] 2xx on orders list after placement,order number absent from confirmation; order number format differs between confirmation and orders list; no email notification message; order not found in /account/orders after placement,none,Coverage Gap Analysis — GAP-F31,Draft
+[ASSERT] verify confirmation page shows 'You will be notified via email about the order status change.'
+[NAV] navigate to /account/orders","[DOM] a non-empty order number is shown on the confirmation page {OBSERVED}
+[FORMAT] order number format consistent with /account/orders format {OBSERVED}
+[DOM] the notice 'You will be notified via email about the order status change.' is present {OBSERVED}
+[STATE] order number in /account/orders matches confirmation {OBSERVED}
+[DOM] order number matches the CO-number pattern used in the list, not a temporary ID {OBSERVED}
+[STATE] newly placed order appears with same order number {OBSERVED}",[API] GET orders list returns order with matching order number; [CONSOLE] no errors on confirmation page; [NETWORK] 2xx on orders list after placement,order number absent from confirmation; order number format differs between confirmation and orders list; the email notice missing; order not found in /account/orders after placement,none,"Coverage Gap Analysis — GAP-F31 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} The confirmation email notice is generic and does not name the buyer address. Catches: a confirmation page with no order number or no notice, or a number that differs from the order list. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25)",Automated
 ORD-051,Order Confirmation - All Order Totals Breakdown Displayed (via Show Order),Orders > Confirmation,High,"BL-CHK-006, BL-PRICE-002",ECL-7.1,"[PRE:SIGNIN_AS:USER_DEFAULT]
 [PRE:RESET_CART]
 Buyer just placed order with multiple items and shipping and applicable tax; order confirmation page ({{FRONT_URL}}/checkout/completed) is intentionally minimal — totals breakdown is verified on the order-detail page reached via 'Show order'",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Complete checkout and arrive at confirmation page ({{FRONT_URL}}/checkout/completed)
@@ -646,16 +652,14 @@ Buyer logged in as {{USER_EMAIL}}; Filters popover available on /account/orders"
 [DOM] neither button has an empty or null accessible name
 [STATE] the two buttons do NOT share identical accessible names — each should have a unique label (e.g. 'Open Start date calendar' and 'Open End date calendar', or similar disambiguation)
 [STATE] both buttons have non-empty, non-duplicate accessible names that convey which date field they control",[CONSOLE] no a11y-related JS errors; [NETWORK] no requests triggered by this accessibility check (no Apply),"Both buttons share the identical aria-label='Open calendar' with no disambiguation (A6 anomaly, VCST-5718 — this is the current observed state, expected to FAIL until VCST-5718 is fixed); one or both buttons have no accessible name at all; buttons not discoverable via aria-label query",none,Coverage Gap Analysis — COV-2026-05-26-1430 — DP-15,Draft
-ORD-077,Date Picker — Touch Target Height for Date Inputs is at Least 24px on Mobile Viewport,Orders > Date Filter,Medium,BL-ORD-001,ECL-3.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
-Buyer logged in as {{USER_EMAIL}}; browser viewport resized to 375×812 (mobile); Filters popover available on /account/orders",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to {{FRONT_URL}}/account/orders (with viewport set to 375×812 or narrower — ensure mobile breakpoint active)
+ORD-077,Date Picker — Date Inputs Meet WCAG 2.2 SC 2.5.8 Target Size (Size or Spacing Exception) on Mobile,Orders > Date Filter,Medium,BL-ORD-001,ECL-3.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
+Buyer logged in as {{USER_EMAIL}}; browser viewport resized to 375×812 (mobile); Filters dialog available on /account/orders",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to {{FRONT_URL}}/account/orders (with viewport set to 375×812 or narrower — ensure mobile breakpoint active)
 [WAIT] orders list rendered at mobile viewport
-[ACT] click 'Filters' button
-[WAIT] popover visible with date inputs","[DOM] aria-label='Start date' bounding rect height >= 24px at 375px viewport
-[DOM] aria-label='End date' bounding rect height >= 24px at 375px viewport
-[DOM] both inputs fully visible and not overlapping other controls at 375px
-[STATE] both inputs remain interactive (focusable and typeable) at mobile viewport
-[STATE] inspect the bounding rect height of aria-label='Start date' input — height must be >= 24px (WCAG 2.2 SC 2.5.8 AA minimum touch target)
-[STATE] both inputs remain visible and are not obscured by the virtual keyboard placeholder at this viewport width",[CONSOLE] no layout-related JS errors at 375px; [NETWORK] no failed resource requests at mobile viewport,"Input height is 36px (current measured value from exploration — A5 anomaly, expected to FAIL); inputs obscured or overlapping at 375px; inputs not focusable at mobile viewport; popover not scrollable to reach date inputs at mobile viewport",Resize viewport back to 1920×1080 before next test,Coverage Gap Analysis — COV-2026-05-26-1430 — DP-16,Draft
+[ACT] click the 'Filters' button (icon-only at this width)
+[WAIT] the full-height 'Filters' dialog with the date inputs is visible
+[KEY] record the input and field-box rects and the nearest-target distance","[REL] for each of the Start date and End date inputs: bounding rect is at least 24x24 CSS px, OR a 24px-diameter circle centred on it intersects no other target and no circle of another undersized target (SC 2.5.8 spacing exception) {SPEC} (WCAG 2.2 SC 2.5.8)
+[DOM] both inputs fully visible and not overlapping other controls at 375px {OBSERVED}
+[STATE] both inputs remain interactive (focusable and typeable) at mobile viewport {OBSERVED}",[CONSOLE] no layout-related JS errors at 375px; [NETWORK] no failed resource requests at mobile viewport,"an input below 24px whose circle collides with a neighbouring target; inputs obscured or overlapping at 375px; inputs not focusable; dialog not scrollable to the date inputs",Resize viewport back to 1920×1080 before next test,Coverage Gap Analysis — COV-2026-05-26-1430 — DP-16 | Corrected: 2026-12-25 sprint-26-25 triage REG-2026-12-24-0543-WS {OBSERVED} Judged with the SC 2.5.8 spacing exemption (KB-FD4363C6): the inputs are about 19px tall. Catches: date inputs under 24px whose 24px target circles collide with another target. | Promoted: REG-2026-12-25-0116-REPAIRS (2026-12-25),Automated
 ORD-078,"Date Picker — Keyboard Navigation in Calendar Grid (Arrow + Enter Selects, Escape Closes)",Orders > Date Filter,Medium,BL-ORD-001,ECL-3.2,"[PRE:SIGNIN_AS:USER_DEFAULT]
 Buyer logged in as {{USER_EMAIL}}; account has at least 1 order; Filters popover available on /account/orders; keyboard navigation enabled",url={{FRONT_URL}};user={{USER_EMAIL}};password={{USER_PASSWORD}},"[NAV] Navigate to {{FRONT_URL}}/account/orders
 [WAIT] orders list rendered

@@ -41,16 +41,21 @@ export const MEMBERSHIP_STATUSES = Object.freeze(['Approved', 'Invited', 'Reject
 export const ORG_ROLE_MEMBER = 'org-employee';
 export const ORG_ROLE_OPERATOR = 'org-maintainer'; // carries platform:security:loginOnBehalf (live 2026-10-23) — UNSCOPED, so refused since VCST-6608
 /**
- * The run's own org role for the VCST-6597 company MFA switch: the permissions of ORG_ROLE_MEMBER read live,
- * plus ORG_MFA_PERMISSION. No stock org role carries that permission (domain-map auth rev 4 D28), and a
- * stock role is never edited for a run — so the maintainer/member pair differs in that permission only.
+ * The VCST-6597 company MFA permission. No stock org role carries it (domain-map auth rev 4 D28), a stock role
+ * is never edited for a run, and a run role cannot sit on a membership once Customer.MembershipRolesWhitelist is
+ * saved (vc-module-customer OrganizationRoleAssignmentAuthorizer: 400 "Role '…' is not allowed for organization
+ * memberships") — a GLOBAL setting the creator never writes. So the maintainer holds it through a run role on the
+ * ACCOUNT (RUN_ROLES.OrgMfa) beside the same org-employee membership as its member: the token carries the
+ * account's own permissions plus the current org's membership ones (OrganizationIdClaimProvider), and
+ * MfaUserResolver.CanManageOrganizationAsync checks that principal plus membership of the organization.
+ * Limit: a permission in user.Roles makes the maintainer a Backoffice account (KB-1C1755AC), which a Disabled
+ * store treats differently — read the pair on a CustomerChoice / company-Required store, never a Disabled one.
  */
-export const ORG_ROLE_MFA_MANAGER = 'run:OrgMfa';
 export const ORG_MFA_PERMISSION = 'xapi:my_organization:mfa:manage';
 /** A back-office role we create per run, read-only, so the Manager/Customer pair differs only by userType. */
 export const BACKOFFICE_PERMISSIONS = Object.freeze(['platform:security:read']);
 /**
- * Every run role, by tag → the permissions it holds (null = derived live, see ORG_ROLE_MFA_MANAGER). The
+ * Every run role, by tag → the permissions it holds. The
  * ids are roleNameFor(runId, tag): teardown deletes exactly these and nothing else. The MFA permission
  * names are checked against the stand's permission list before a role is written (fail loud, never assumed).
  */
@@ -61,7 +66,7 @@ export const RUN_ROLES = Object.freeze({
   // still differs in mfa:manage only.
   MfaRead: Object.freeze(['platform:security:access', 'platform:security:read', 'mfa:read']),
   MfaManage: Object.freeze(['platform:security:access', 'platform:security:read', 'mfa:read', 'mfa:manage']),
-  OrgMfa: null,
+  OrgMfa: Object.freeze([ORG_MFA_PERMISSION]), // on the account, see ORG_MFA_PERMISSION — nothing else, so the pair differs in it only
   // VCST-6608 (vc-platform#3191 + vc-module-store#201): the impersonate grant is allowed only when the
   // target's StoreId is in the operator's STORE-SCOPED loginOnBehalf grants; an org-role (unscoped) grant
   // is refused 403. One run role per store an operator kind is bound to, scoped to exactly that store
@@ -132,6 +137,9 @@ export const KINDS = Object.freeze({
     purpose: 'Org maintainer + a run role with loginOnBehalf scoped to the bound store (VCST-6608), and a target member of the same org: does impersonation bypass MFA' },
   'impersonation-target': { ...BASE, orgs: 1, storeScope: 'b2b', sibling: 'impersonation-operator', discriminates: 'impersonateRoleTag',
     purpose: `Org employee in the operator's org, the account impersonation-operator impersonates: created BY that kind (targetKind), never alone` },
+  // No supported API yields this on a default stand: users/create's Identity CreateAsync re-enables lockout
+  // (Lockout.AllowedForNewUsers) and PUT users restores it unless AllowUpdateProtectedUserFields is on (vc-platform
+  // SecurityController). enforceFlags then reports a FIXTURE-GAP, so a case that needs this kind is BLOCKED there.
   'lockout-disabled': { ...BASE, lockoutEnabled: false, sibling: 'customer-confirmed', discriminates: 'lockoutEnabled',
     purpose: 'lockoutEnabled false (data.auth.account.lockout-disabled): what MFA does with an account it cannot lock' },
   'per-user-2fa': { ...BASE, twoFactorEnabled: true, sibling: 'customer-confirmed', discriminates: 'twoFactorEnabled',
@@ -142,13 +150,14 @@ export const KINDS = Object.freeze({
   'manager-mfa-manage': { ...BASE, userType: 'Manager', hasContact: false, backofficeRole: true, backofficeRoleTag: 'MfaManage', storeScope: 'none',
     sibling: 'manager-mfa-read', discriminates: 'backofficeRoleTag',
     purpose: 'The same Manager with mfa:read + mfa:manage: the mode can be changed and saved, PUT 200' },
-  'org-mfa-maintainer': { ...BASE, orgs: 1, orgRole: ORG_ROLE_MFA_MANAGER, targetKind: 'org-mfa-member',
-    sibling: 'org-mfa-member', discriminates: 'orgRole',
+  'org-mfa-maintainer': { ...BASE, orgs: 1, backofficeRole: true, backofficeRoleTag: 'OrgMfa', targetKind: 'org-mfa-member',
+    sibling: 'org-mfa-member', discriminates: 'backofficeRole',
     allowedConfounds: {
+      backofficeRoleTag: `Names WHICH account-level run role backofficeRole grants; the member holds none (backofficeRole false), so the tag it inherits from the baseline is never applied and cannot decide anything the pair observes.`,
       targetKind: `targetKind provisions the OTHER side of this pair: the maintainer's fixture creates its org-mfa-member in the maintainer's own org on the same store, so both sides see the same organization; it is not a property of either account's sign-in or of the company MFA switch.`,
     },
-    purpose: 'Org member whose run org role adds xapi:my_organization:mfa:manage (data.auth.role.org-mfa-manage): Company › Info widget, updateMfaOrganizationMode accepted' },
-  'org-mfa-member': { ...BASE, orgs: 1, sibling: 'org-mfa-maintainer', discriminates: 'orgRole',
+    purpose: 'Org employee whose account-level run role adds xapi:my_organization:mfa:manage (data.auth.role.org-mfa-manage): Company › Info widget, updateMfaOrganizationMode accepted' },
+  'org-mfa-member': { ...BASE, orgs: 1, sibling: 'org-mfa-maintainer', discriminates: 'backofficeRole',
     purpose: `Org employee in the maintainer's org: no company widget, mfa_organization_not_allowed — created BY org-mfa-maintainer (targetKind), never alone` },
   // VCST-6530: a Disabled store skips the code only for its own customers that are not Backoffice accounts, and the
   // default admin-UI access policy counts ANY permission — a back-office role or a storefront org role alike.
@@ -365,7 +374,9 @@ export function specProblems(kinds = KINDS) {
   for (const [tag, perms] of Object.entries(RUN_ROLES)) {
     if (perms?.includes(LOGIN_ON_BEHALF) && !RUN_ROLE_STORE_SCOPE[tag]) out.push(`RUN_ROLES.${tag} carries ${LOGIN_ON_BEHALF} without a store scope (RUN_ROLE_STORE_SCOPE) — refused since VCST-6608`);
   }
-  if (kinds['org-mfa-maintainer']?.orgRole !== ORG_ROLE_MFA_MANAGER) out.push('org-mfa-maintainer must hold the run org role that carries the company MFA permission');
+  const om = kinds['org-mfa-maintainer'];
+  if (!(om?.backofficeRole && om.backofficeRoleTag === 'OrgMfa' && om.orgRole === kinds['org-mfa-member']?.orgRole)) out.push('org-mfa-maintainer must hold run role OrgMfa on the account and the SAME org role as org-mfa-member');
+  if (JSON.stringify(RUN_ROLES.OrgMfa) !== JSON.stringify([ORG_MFA_PERMISSION])) out.push(`RUN_ROLES.OrgMfa must carry ${ORG_MFA_PERMISSION} and nothing else — the pair would differ in more than it`);
   for (const [name, k] of Object.entries(kinds)) {
     if (k.backofficeRole && !(k.backofficeRoleTag in RUN_ROLES)) out.push(`${name}: backofficeRoleTag "${k.backofficeRoleTag}" is not a run role`);
   }

@@ -2187,6 +2187,15 @@
     "seed": "seed:white-labeling:disposable",
     "_notes": "FR-3 (FWL-077), PER RUN: a fresh AGENT-TEST-WL-Disposable-<ts> organization with a DISABLED white-labeling record (record_id). Empty here; aliases.<env>.json carries the armed round. Re-arm right before the case with npm run seed:white-labeling:disposable (it tears the previous round down first); npm run seed:white-labeling:disposable:teardown clears it. The organization's platform GUID is WL_DISPOSABLE_ORG_PLATFORM_ID. Records have no REST delete (KB-52D2F554): each round leaves its record(s) disabled and orphaned."
   },
+  "WL_DISPOSABLE_ORG_PLATFORM_ID": {
+    "_inline": true,
+    "id": "",
+    "fields": {
+      "id": "id"
+    },
+    "seed": "seed:white-labeling:disposable",
+    "_notes": "FR-3 (FWL-077), PER RUN: the platform GUID of WL_DISPOSABLE_ORG. Empty here; aliases.<env>.json carries the armed round (written by seed:white-labeling:disposable). It was missing from this registry, so the per-env value never resolved (unknown alias)."
+  },
   "WL_DISPOSABLE_MAINTAINER": {
     "_inline": true,
     "email": "",
