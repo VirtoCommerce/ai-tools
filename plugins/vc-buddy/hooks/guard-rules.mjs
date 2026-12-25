@@ -21,6 +21,10 @@ const REASON = {
   envGlob: "vc-buddy: environment files other than .env.local and .env.example stay closed; search the directory with a plain glob instead",
   plugin: "vc-buddy: the plugin's own files and its state are outside what operator mode may change",
   braces: "vc-buddy: shell brace expansion is outside what the guard reads; write the words out",
+  beforeYes: "vc-buddy: the code review starts after the operator's yes to the result. Show it and ask the closing question (review.md, \"Before it starts\"), then, in the task's worktree, `state.mjs shown`. Nothing to see in this change: run it at once",
+  beforeReview: "vc-buddy: this code has not been through the self-review, so it stays a Draft. Finish the review (review.md), or, after a small fix since then, read its diff yourself; then, in the task's worktree, `state.mjs reviewed`",
+  readyWhere: "vc-buddy: run it from the task's worktree, `cd <worktree> && gh pr ready <number>`, so that the review of its code can be checked",
+  questions: "vc-buddy: one question at a time (asking.md, \"How to ask\"). Ask the one everything else depends on, wait for the answer, then the next",
   allow: "vc-buddy: part of the operator flow",
 };
 const deny = (reason) => ({ decision: "deny", reason });
@@ -564,6 +568,11 @@ function gh(args, cwd, ctx) {
   const words = ghWords(args);
   const [group, action] = words.slice(0, 2).map((k) => args[k]);
   if (group === "pr" && action === "merge") return deny(REASON.outside("gh pr merge"));
+  if (group === "pr" && action === "ready" && !args.includes("--undo")) {
+    const gate = cwd === null ? null : ctx.host.gates(cwd, ctx.state);
+    if (!gate) return deny(REASON.readyWhere);
+    return gate.reviewed ? null : { ...deny(REASON.beforeReview), rule: "ready_before_review" };
+  }
   if (group === "repo" && (action === "edit" || action === "delete")) return deny(REASON.outside(`gh repo ${action}`));
   if (group === "secret" || group === "variable") return deny(REASON.outside(`gh ${group}`));
   if (group === "workflow" && ["enable", "disable", "run"].includes(action)) return deny(REASON.outside(`gh workflow ${action}`));
@@ -829,7 +838,9 @@ function bash(command, start, ctx) {
     let verdict = null;
     if (cmd?.name === "git") verdict = git(cmd.args, cwd, ctx, cmd.env);
     else if (cmd?.name === "gh") verdict = gh(cmd.args, cwd, ctx);
-    else if (cmd && READERS.has(cmd.name)) verdict = reader(cmd.args);
+    else if (cmd?.name === "node" && cwd !== null && isReviewScript(cmd.args[0], cwd, ctx.host)) {
+      if (ctx.host.gates(cwd, ctx.state)?.shown === false) verdict = { ...deny(REASON.beforeYes), rule: "review_before_yes" };
+    } else if (cmd && READERS.has(cmd.name)) verdict = reader(cmd.args);
     if (verdict === HOLD) flow = false;
     else if (verdict) return verdict;
     // After a cd, a command that may run whether or not the cd succeeded no longer knows its cwd.
@@ -857,7 +868,8 @@ function ownFiles(path, host) {
  * @param {(cwd: string) => string | null} gitBranch
  * @param {{ cwd: string, home: string, platform: string, pluginRoot: string | null, stateDir: string | null,
  *   readText: (path: string) => string | null, realpath: (path: string) => string | null,
- *   remoteBranch: (cwd: string, branch: string) => boolean | null }} host
+ *   remoteBranch: (cwd: string, branch: string) => boolean | null,
+ *   gates: (cwd: string, state: object) => { shown: boolean, reviewed: boolean } | null }} host
  */
 export function decide(input, state, gitBranch, host) {
   if (!input || typeof input !== "object" || !input.tool_input || typeof input.tool_input !== "object") return null;
@@ -865,6 +877,7 @@ export function decide(input, state, gitBranch, host) {
   const ctx = { state, gitBranch, host };
   const cwd = posix.normalize(slash(typeof input.cwd === "string" && input.cwd ? input.cwd : host.cwd));
   if (tool === "Bash") return typeof params.command === "string" ? bash(params.command, cwd, ctx) : null;
+  if (tool === "AskUserQuestion") return Array.isArray(params.questions) && params.questions.length > 1 ? { ...deny(REASON.questions), rule: "many_questions" } : null;
   if (tool === "Grep") return pathReachesEnv(params.path) || grepReachesEnv(params.glob) ? deny(REASON.envGlob) : null;
   if (!["Edit", "MultiEdit", "Write", "NotebookEdit", "Read"].includes(tool)) return null;
   const path = tool === "NotebookEdit" ? (params.notebook_path ?? params.file_path) : params.file_path;

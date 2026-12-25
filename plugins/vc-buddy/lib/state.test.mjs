@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { addBranch, addWorktree, bindTaskEnvironment, isFlowBranch, isInWorktree, readState, releaseTaskEnvironment, statePath, taskEnvironmentOf, useDeployEnvironment, useDeployMerge, useEnvironment } from "./state.mjs";
 
 const CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "bin", "state.mjs");
-const EMPTY = { environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [], taskEnvironments: [] };
+const EMPTY = { environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [], taskEnvironments: [], gates: {} };
 
 const dirs = [];
 process.on("exit", () => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));

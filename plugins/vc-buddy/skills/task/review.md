@@ -1,6 +1,6 @@
 # Phase 6 — review of your own change
 
-An independent review before the PR opens, done by a review skill: `code-review` of the vc-frontend plugin for a
+An independent review before the PR goes to people, done by a review skill: `code-review` of the vc-frontend plugin for a
 storefront change (also under a module's `StorefrontApp/`), `review-pr-virto` for a `vc-module-*` change. The skill owns
 how the code is read, how deep, and how findings are checked; this file holds what you give it and what you do with
 the result. Never review from memory instead of the skill.
@@ -12,7 +12,8 @@ mobile states named when the change has them, ask your own open product question
 the reason in one sentence: "Всё работает и выглядит так, как ты хотел? Дальше проверка кода. Если хочешь что-то
 поменять, лучше сейчас: после правок её придётся запускать ещё раз, а это долго и дорого." Buttons: yes, check the code /
 I want changes. A change with nothing to see
-needs no question.
+needs no question. After the yes, or at once without a question: `cd <worktree> && node "<plugin folder>/bin/state.mjs" shown`
+(a hook stops the review without it).
 
 When they want something changed later, do it:
 
@@ -31,7 +32,7 @@ quote, also when the skill says to show or ask. No tiers, severities, file names
 - **When the findings are in:** how many are real, the one or two a user would have noticed, what is next.
   > Нашлось 4 проблемы, исправляю. Самая заметная: при медленном интернете кнопка срабатывала дважды.
 - **At the end:** the result, and honestly what is left. Nothing found is one short line.
-  > Всё исправил и перепроверил. На экране ничего не поменялось. Открываю PR.
+  > Всё исправил и перепроверил. На экране ничего не поменялось. Пройдут проверки, позову ревьюеров.
 
 They are asked only when the answer changes what the shop does or shows, one question at a time (asking.md, "How to ask"):
 
@@ -43,6 +44,10 @@ They are asked only when the answer changes what the shop does or shows, one que
 
 A technical choice, a disagreement between reviewers, an agent that failed or a second look are yours.
 
+When it is over, on the final commit: `cd <worktree> && node "<plugin folder>/bin/state.mjs" reviewed`. A hook keeps the PR a
+Draft while its code is newer than that. After a small later fix (CI, a typo) read its diff yourself and run it again; after
+anything more, "Before it starts" above.
+
 Close with a journal line (journal.md): `journal.mjs review <round> <found> <fixed> <dropped>`, where dropped is what the refuter rejected with proof.
 
 **A style line changed** means: a class binding, a `<style>` block, a stylesheet, a design, a preset or the
@@ -50,7 +55,9 @@ Tailwind config changed. Only that sends `vc-buddy:visual-check` over every pres
 
 ## A storefront change
 
-1. **Checks green and committed** (phase 4): the skill reads commits.
+1. **Checks green and committed** (phase 4): the skill reads commits. Then open the pull request as a **Draft**
+   (pull-request.md, "Open it"), so CI and its build run while you review; one line to the operator with the link. Its
+   summary ("After it opens") waits for the end of the review.
 2. **Write what you know** into `<worktree>/.claude/tmp/review/context.md`:
    - two or three sentences on what the change does and why; the task in the operator's words, marked as context, not a
      spec to check against; never your own opinion of the code;
@@ -69,7 +76,7 @@ Tailwind config changed. Only that sends `vc-buddy:visual-check` over every pres
    - its questions: "What the operator hears". A breaking change to the kit or to what plugins use is said as "this would
      change something other shops rely on", with a recommendation and a ready message for the developers;
    - a proposed split: yours to decide by parts.md; the operator is offered it only when parts.md would offer it;
-   - a `high` or `medium` still open: the PR opens as a Draft (phase 7), its Description says what is open, and the
+   - a `high` or `medium` still open: the PR stays a Draft, its Description says what is open, and the
      operator hears it in the PR summary (pull-request.md, "After it opens");
    - what was not covered goes into the task notes, for the PR description.
 

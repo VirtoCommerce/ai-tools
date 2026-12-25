@@ -2,7 +2,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Edit|MultiEdit|Write|NotebookEdit|Read|Grep|Glob",
+        "matcher": "Bash|Edit|MultiEdit|Write|NotebookEdit|Read|Grep|Glob|AskUserQuestion",
         "hooks": [
           {
             "type": "command",
@@ -39,6 +39,10 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/journal.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/merge-request.mjs\""
           }
         ]
       }

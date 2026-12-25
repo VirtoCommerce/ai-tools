@@ -5,7 +5,7 @@ import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileS
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-const emptyState = () => ({ environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [], taskEnvironments: [] });
+const emptyState = () => ({ environments: [], branches: [], worktrees: [], deployEnvironments: [], deployMerges: [], taskEnvironments: [], gates: {} });
 
 // One fixed folder: Claude Code gives CLAUDE_PLUGIN_DATA only to the plugin's hooks, and a command run by the session
 // sees none, or another plugin's, so the guard and the commands would keep two different states.
@@ -27,13 +27,14 @@ export function readState(file = statePath()) {
       deployEnvironments: strings(raw.deployEnvironments),
       deployMerges: strings(raw.deployMerges),
       taskEnvironments: bindings(raw.taskEnvironments),
+      gates: raw.gates && typeof raw.gates === "object" && !Array.isArray(raw.gates) ? raw.gates : {},
     };
   } catch {
     return emptyState();
   }
 }
 
-function writeState(state, file) {
+export function writeState(state, file) {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`);

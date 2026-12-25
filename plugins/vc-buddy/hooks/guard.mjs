@@ -8,6 +8,8 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { readState, statePath } from "../lib/state.mjs";
 import { reviewScript } from "../lib/code-review.mjs";
+import { gates } from "../lib/gates.mjs";
+import { logBlocked } from "../lib/journal.mjs";
 import { decide } from "./guard-rules.mjs";
 
 function gitBranch(cwd) {
@@ -74,12 +76,15 @@ const host = {
   realpath: orNull((path) => realpathSync.native(path)),
   repoRoot: orNull(repoRoot),
   stageableEnvFiles: orNull(stageableEnvFiles),
+  gates: (cwd, state) => orNull((c) => gates(c, state))(cwd),
   isDirectory: (path) => orNull((p) => statSync(p).isDirectory())(path) === true,
   remoteBranch: (cwd, branch) => orNull((c) => remoteBranch(c, branch))(cwd),
 };
 
 try {
-  const verdict = decide(JSON.parse(readFileSync(0, "utf8")), readState(), gitBranch, host);
+  const input = JSON.parse(readFileSync(0, "utf8"));
+  const verdict = decide(input, readState(), gitBranch, host);
+  if (verdict?.rule) logBlocked(input.session_id, verdict.rule);
   if (verdict) {
     process.stdout.write(JSON.stringify({
       hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: verdict.decision, permissionDecisionReason: verdict.reason },

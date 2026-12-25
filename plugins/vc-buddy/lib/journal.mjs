@@ -9,6 +9,8 @@ import { statePath } from "./state.mjs";
 
 export const STEPS = ["planning", "building", "showing", "self_review", "pull_request", "remarks", "deployment"];
 export const KEY = /^[A-Z][A-Z0-9]+-\d+$/;
+// The rules of the flow a hook stops.
+const RULES = ["review_before_yes", "ready_before_review", "many_questions", "foreign_merge"];
 const MINUTE = 60e3;
 // A longer silence inside a turn is a sleeping computer, not work.
 const LONGEST_STEP = 60 * MINUTE;
@@ -32,6 +34,10 @@ export function makeEvent(type, a = {}, at = new Date().toISOString()) {
     return { at, type, step: a.step };
   }
   if (type === "review") return { at, type, round: count(a.round, "round"), found: count(a.found, "found"), fixed: count(a.fixed, "fixed"), dropped: count(a.dropped, "dropped") };
+  if (type === "blocked") {
+    if (!RULES.includes(a.rule)) throw new Error(`not a rule: ${a.rule}`);
+    return { at, type, rule: a.rule };
+  }
   if (type === "promise") return { at, type, minutes: count(a.minutes, "minutes") };
   if (type === "pr") {
     const m = String(a.url ?? "").match(/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/);
@@ -45,6 +51,15 @@ export function append(session, event, dir = journalDir()) {
   if (!SESSION.test(session ?? "")) throw new Error("no session id: run this inside a Claude Code session");
   mkdirSync(dir, { recursive: true });
   appendFileSync(join(dir, `${session}.jsonl`), `${JSON.stringify(event)}\n`);
+}
+
+// A hook stopped the session: kept only in a session that has a journal, and never an error.
+export function logBlocked(session, rule, dir = journalDir()) {
+  try {
+    if (SESSION.test(session ?? "") && existsSync(join(dir, `${session}.jsonl`))) append(session, makeEvent("blocked", { rule }), dir);
+  } catch {
+    // the journal is never in the way
+  }
 }
 
 const lines = (text) => text.split("\n").flatMap((l) => {

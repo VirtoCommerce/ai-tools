@@ -200,19 +200,22 @@ cd <worktree> && gh pr create --draft --base dev --head <branch> --title "<title
 A repository without the label refuses it: then open the pull request without `--label`; the operator need not
 hear about it.
 
-Always with `--draft`: an open PR notifies the reviewers, so they are called only once CI is green too. (A module:
+Always with `--draft`: an open PR notifies the reviewers, so they are called only once the self-review is over and CI is green. (A module:
 `--base <its default branch>`; its review runs on the Draft, review.md, "A `vc-module-*` change".) CODEOWNERS picks
 reviewers; you do not.
+
+It opens before the self-review (review.md, "A storefront change", step 1); after the review push the fixes and check the
+description once against them ("Keeping it alive", "After every push").
 
 Right after opening, wait for CI in the background: `cd <worktree> && gh pr checks <number> --watch` as a background
 command, which costs nothing while it waits and wakes you when it ends. No checks reported yet: start it again a
 minute later; still none after ten minutes, leave it a Draft and say in one line that the checks have not started and
 that you will send it for review once they pass (the task status does it when the session has ended). When CI
 ends, first what keeps it a Draft whatever CI says: a paired pull request waits for its pair (backend.md, "Paired
-pull requests"), a module PR for its own review, a later part of a split task for its previous part ("Parts
+pull requests"), its own self-review (review.md), a later part of a split task for its previous part ("Parts
 stacked on each other"). Otherwise:
 
-- all green, and nothing in phases 4–6 left open: `journal.mjs pr <url>` (journal.md), `gh pr ready <number>` and a short message ending in its "➡️ Что
+- all green, and nothing in phases 4–6 left open: `journal.mjs pr <url>` (journal.md), `cd <worktree> && gh pr ready <number>` and a short message ending in its "➡️ Что
   дальше" block: "Проверки прошли, позвал ревьюеров. ➡️ Что дальше: жду ревью; от тебя ничего".
 - a check failed: phase 8, "CI failure", then wait again the same way; after the third failed round, tell the
   operator what is stuck, per phase 8.
@@ -248,7 +251,7 @@ Your browser-pane screenshots come back to you as images, not files, so you cann
 
 ## After it opens
 
-Tell the operator in a short summary, a few lines: what was done, what was checked (pages, mobile, presets, dark
+Once the self-review is over, tell the operator in a short summary, a few lines: what was done, what was checked (pages, mobile, presets, dark
 mode, the ticket's criteria, the code review), what is still open (offer to keep working on it), and the pull
 request's link. In a split task, one line says which part starts next. In a task with more than one pull request,
 the task status's lines come next ([task-status.md](task-status.md)). Then the one "➡️ Что дальше" block

@@ -579,7 +579,7 @@ test("allows git only in the flow's subcommands and shapes", () => {
 });
 
 test("allows gh only in the flow's group and action pairs", () => {
-  for (const cmd of ["gh pr view 1", "gh pr checks 1", "gh pr list", "gh pr diff 1", "gh pr status", "gh pr ready 1",
+  for (const cmd of ["gh pr view 1", "gh pr checks 1", "gh pr list", "gh pr diff 1", "gh pr status",
     "gh pr edit 1 --add-label x", "gh pr comment 1 --body ok", "gh issue view 1", "gh issue list", "gh run view 1",
     "gh run list", "gh run watch 1", "gh run rerun 1 --failed", "gh repo view", "gh auth status", "gh pr -R o/r view 1"])
     assert.deepEqual(run(bash(cmd)), allow, cmd);
@@ -1223,4 +1223,60 @@ test("gives no decision and exit 0 on a payload without tool_input", () => {
   assert.deepEqual(run({ tool_name: "Bash", cwd: TMP }), none);
   assert.deepEqual(run({ tool_name: "Bash", tool_input: { command: 42 }, cwd: TMP }), none);
   assert.deepEqual(run({ tool_name: "Write", tool_input: {}, cwd: TMP }), none);
+});
+
+// A task branch with one commit, a remote to name the repository, and its state.
+function taskRepo(name) {
+  const dir = repo("feat/gate");
+  const git = (...a) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", "-C", dir, ...a], { env: BASE_ENV, encoding: "utf8" });
+  git("remote", "add", "origin", `https://github.com/o/${name}.git`);
+  git("commit", "-q", "--allow-empty", "-m", "one");
+  const { env } = fresh({ branches: ["feat/gate"] });
+  return { dir, git, env, mark: (what) => execFileSync(process.execPath, [CLI, what], { cwd: dir, env }) };
+}
+const REVIEW = join(PLUGIN, "..", "vc-frontend", "skills", "code-review", "classify.mjs");
+
+test("the code review waits for the operator's yes, on a task branch only", () => {
+  const { dir, env, mark } = taskRepo("gate-yes");
+  const review = bash(`node ${JSON.stringify(REVIEW)} --base origin/dev`, dir);
+  assert.equal(run(review, env).decision, "deny");
+  assert.match(run(review, env).reason, /closing question/);
+  mark("shown");
+  assert.deepEqual(run(review, env), allow);
+  assert.deepEqual(run({ ...review, cwd: repo("someone/else") }, env), allow);
+});
+
+test("a Draft goes to people only when its current code was reviewed", () => {
+  const { dir, git, env, mark } = taskRepo("gate-ready");
+  const ready = bash("gh pr ready 7", dir);
+  assert.match(run(ready, env).reason, /stays a Draft/);
+  assert.deepEqual(run(bash("gh pr create --draft --title x --body y", dir), env), allow, "a Draft opens freely");
+  mark("reviewed");
+  assert.deepEqual(run(ready, env), allow);
+  git("commit", "-q", "--allow-empty", "-m", "two");
+  assert.equal(run(ready, env).decision, "deny");
+  mark("reviewed");
+  git("checkout", "-q", "-b", "base", "HEAD~1");
+  git("commit", "-q", "--allow-empty", "-m", "base moved");
+  git("checkout", "-q", "feat/gate");
+  git("merge", "-q", "--no-ff", "-m", "sync", "base");
+  assert.deepEqual(run(ready, env), allow, "a merge of the base needs no new review");
+  assert.match(run(bash("gh pr ready 7"), env).reason, /from the task's worktree/);
+});
+
+test("one question at a time", () => {
+  const ask = (n) => ({ tool_name: "AskUserQuestion", tool_input: { questions: Array.from({ length: n }, () => ({ question: "?" })) }, cwd: TMP });
+  assert.deepEqual(run(ask(1)), none);
+  assert.match(run(ask(2)).reason, /one question at a time/);
+});
+
+test("a stopped step is written to the journal of a session that has one", () => {
+  const { data, env } = fresh();
+  const ask = { session_id: "session-1234", tool_name: "AskUserQuestion", tool_input: { questions: [{}, {}] }, cwd: TMP };
+  run(ask, env);
+  const file = join(data, "journal", "session-1234.jsonl");
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, "");
+  run(ask, env);
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).rule, "many_questions");
 });
