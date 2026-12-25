@@ -48,3 +48,17 @@ goes through steps 2 and 3.
 - a fix that changed what a user sees or does, and how;
 - the proposed split, when the change was huge;
 - not covered: files nobody read, what could not be tried. "No findings" is said only about what was read.
+- the commit this review ended on: a later review starts from it.
+
+## A change after the review
+
+New code can change how the reviewed code behaves, so the later review reads both.
+
+- **The whole branch again** (the usual base) when the new change alters what the reviewed code relies on: shared state, a
+  query or its fields, a prop, event or type, a condition or calculation; or when it touches most of the reviewed files.
+  When unsure, this one.
+- **Otherwise from the last reviewed commit** (`--base <that commit>`). Add to the context file: the files the branch had
+  changed before (`git diff --name-only <usual base>...<that commit>`), the findings fixed then, and: "The earlier part
+  of this branch was reviewed without the new change. Read whole each of these files that the new change edits, uses or is
+  used by. Does it still do what it did, and are the fixed findings still fixed? A break there is a finding of this
+  change, also on a line the diff does not show."
