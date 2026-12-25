@@ -192,7 +192,7 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
 - For a visible change, start `vc-buddy:visual-check` first, with the route (or story), the task in plain words,
   any Figma frame, the prototype states (`Design:`, when the operator said yes before the work), the worktree path, the dev server address and the "before" from phase 4 (the notes' description of
   what the page showed at `origin/dev`) and the observed behaviour of the page from the `KB:` line that must stay as it is. It sweeps another preset, dark mode and every design only when a style line
-  changed (review.md, section 2); a text-only change is checked on desktop and at 375px. Fix what it finds; a prototype difference the ticket does not settle is a product question.
+  changed (review.md); a text-only change is checked on desktop and at 375px. Fix what it finds; a prototype difference the ticket does not settle is a product question.
 - **The ticket's criteria**, when the operator said yes before the work: start `vc-buddy:env-check` on the dev server
   address with the acceptance criteria in the ticket's order, the changed pages, the task and the notes' test data.
   A quick pass, not testing: each criterion once, on its main path; what needs a role or data comes back "could not
@@ -208,7 +208,7 @@ Follow [environment.md](environment.md) for the dev server, the browser pane and
 ### 6 · Review
 
 Follow [review.md](review.md). The operator hears its result in the PR summary (phase 7). Re-showing after review
-fixes: review.md, "Visual check".
+fixes: review.md, step 4.
 
 ### 7 · Open the pull request
 

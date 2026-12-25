@@ -609,6 +609,12 @@ function isPluginScript(path, cwd, host) {
   return fold(full, host).startsWith(`${fold(posix.normalize(slash(host.pluginRoot)), host).replace(/\/+$/, "")}/`);
 }
 
+// The script of the review skill this plugin depends on: it reads the checkout and writes the review's files.
+const isReviewScript = (path, cwd, host) => {
+  const full = host.reviewScript && path ? join(cwd, path) : null;
+  return full !== null && fold(full, host) === fold(posix.normalize(slash(host.reviewScript)), host);
+};
+
 const isSafeCd = (args) => args.length === 1;
 
 const isSafeMkcert = (args) => args.every((a) => a === "-install" || a === "-CAROOT" || !a.startsWith("-"));
@@ -798,7 +804,7 @@ function isSafeShape(tokens, cwd, ctx) {
   if (cmd === "gh") return isSafeGh(args, cwd, ctx);
   if (cmd === "mkcert") return isSafeMkcert(args);
   if (cmd === "dotnet") return isSafeDotnet(args, cwd, ctx);
-  if (cmd === "node") return isPluginScript(args[0], cwd, ctx.host);
+  if (cmd === "node") return isPluginScript(args[0], cwd, ctx.host) || isReviewScript(args[0], cwd, ctx.host);
   return false;
 }
 

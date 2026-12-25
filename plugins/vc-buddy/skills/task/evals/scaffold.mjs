@@ -72,4 +72,4 @@ write("review/context.md", `The change under review is a part of: ${change}.\n`)
 
 cpSync(skill, "plugin/skills/task", { recursive: true, filter: (path) => path !== join(skill, "evals") });
 cpSync(join(plugin, "agents"), "plugin/agents", { recursive: true });
-cpSync(codeReview, "code-review", { recursive: true });
+if (existsSync("review/classification.json")) cpSync(codeReview, "code-review", { recursive: true });

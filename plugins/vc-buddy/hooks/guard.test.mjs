@@ -360,6 +360,12 @@ test("gives no decision when the shell would run or write something the guard ca
     assert.deepEqual(run(bash(cmd)), none, cmd);
 });
 
+test("allows the review skill's script, not its neighbours", () => {
+  const skill = join(PLUGIN, "..", "vc-frontend", "skills", "code-review");
+  assert.deepEqual(run(bash(`node ${JSON.stringify(join(skill, "classify.mjs"))} --base origin/dev`)), allow);
+  assert.deepEqual(run(bash(`node ${JSON.stringify(join(skill, "lib", "plan.mjs"))}`)), none);
+});
+
 test("allows node only for scripts under the plugin root", () => {
   assert.deepEqual(run(bash(`node ${JSON.stringify(join(PLUGIN, "..", "evil.mjs"))}`)), none);
   assert.deepEqual(run(bash("node -e 1")), none);

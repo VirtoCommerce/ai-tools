@@ -1,5 +1,5 @@
 // Where the vc-frontend plugin's code-review skill is: next to this plugin in a checkout of ai-tools, or in
-// Claude Code's plugin cache, <marketplace>/<plugin>/<version>/. Buddy reviews by it and keeps no copy.
+// Claude Code's plugin cache, <marketplace>/<plugin>/<version>/. The guard lets its script run.
 import { existsSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -18,4 +18,9 @@ export function codeReviewDir(pluginRoot) {
   const versions = join(dirname(dirname(pluginRoot)), "vc-frontend");
   if (!existsSync(versions)) return null;
   return readdirSync(versions).sort(newestFirst).map((version) => join(versions, version, SKILL)).find(found) ?? null;
+}
+
+export function reviewScript(pluginRoot) {
+  const dir = pluginRoot && codeReviewDir(pluginRoot);
+  return dir ? join(dir, "classify.mjs") : null;
 }

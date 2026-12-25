@@ -53,7 +53,7 @@ The agent plays the development team and the operator plays the product owner.
    a storefront change, whose unreleased build it puts on a test environment the operator picks. Before showing,
    it can walk the ticket's acceptance criteria on the local page (a quick pass, not testing). A task that splits cleanly (the look first, then the behaviour) can, if the operator agrees,
    go out as two or three smaller pull requests under one ticket, each built on the one before.
-4. **Reviews its own code** as deep as the change needs: nobody for a translation, one reviewer for a moved button, several
+4. **Reviews its own code** as deep as the change needs: a cheap reader for a translation, one reviewer for a moved button, several
    for more, then a fresh agent that tries to refute their findings and one that looks at the fixes; a backend change is
    reviewed by the `review-pr-virto` skill on a Draft pull request.
 5. **Opens the pull request** as a Draft, following the repository's template, and calls the reviewers once CI is
@@ -139,10 +139,11 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/task/backend.md` | Phases 2 to 7 on a `vc-module-*` repository: precedent search, platform patterns, compatibility, `dotnet build` / `dotnet test`, review by `review-pr-virto`, paired PRs |
 | `skills/task/parts.md` | Offering a split into two or three pull requests under one ticket, and running the parts in order |
 | `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
-| `skills/task/review.md`, `lib/code-review.mjs`, `bin/code-review.mjs` | The self-review, and where the shared `code-review` skill is |
+| `skills/task/review.md` | The self-review: which skill reviews, what it is given, what happens with the result |
+| `lib/code-review.mjs` | Where the `code-review` skill's script is, for the guard |
 | `skills/task/journal.md`, `finishing.md` | The task's numbers, and how a task ends |
 | `skills/task/evals/` | The self-review measured on pieces of real pull requests ("The self-review evals") |
-| `agents/` | `reviewer`, `refuter`, `visual-check` (also side by side with a Claude Design prototype), `env-check` (the acceptance criteria walked on the local page before the PR, or on a test environment after a deployment) |
+| `agents/` | `reviewer`, `refuter` (for modules, next to `review-pr-virto`), `visual-check` (also side by side with a Claude Design prototype), `env-check` (the acceptance criteria walked on the local page before the PR, or on a test environment after a deployment) |
 | `hooks/` | `guard.mjs` and its rules (PreToolUse), `journal.mjs` (Stop, SessionEnd: the task journal), `session-context.mjs` and `operator-context.md` (SessionStart: the operator-mode briefing), `kb-reminder.mjs` (PostToolUse: a reminder to look up observed behaviour before changing code), with tests |
 | `lib/state.mjs`, `bin/state.mjs` | The flow's state store: which branches and worktrees the flow created, the environments the operator chose, each task's own test environment, and where they merged a deployment themselves |
 | `lib/kb.mjs`, `bin/kb.mjs` | Read-only lookups: `ask` / `show` in `vc-knowledge`, `domains` / `domain <name> ["<heading>"]` / `find <name> "<words>"` in the `ai-tools` domain maps, capped at about 3k tokens a read; cached for six hours |
@@ -152,10 +153,9 @@ The plugin has no `package.json` and imports only Node's own modules. It depends
 
 ## The storefront review
 
-A storefront change is reviewed by the `code-review` skill of the `vc-frontend` plugin, a declared dependency; this
-plugin holds no copy of it. `bin/code-review.mjs` finds its folder. The skill's script picks how many reviewers start
-from what the change does; `review.md` adds what an author reviewing their own change needs: what to fix, the final
-look at the fixes, the browser topics.
+A storefront change is reviewed by the `code-review` skill of the `vc-frontend` plugin, a declared dependency, called with
+`--own`; the plugin holds no copy of its steps, lenses or briefs. `review.md` says what the skill is given and what
+happens with the result. The guard lets the skill's script run without a question.
 
 ## The backend review
 

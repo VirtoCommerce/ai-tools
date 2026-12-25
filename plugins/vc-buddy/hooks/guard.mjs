@@ -7,6 +7,7 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { readState, statePath } from "../lib/state.mjs";
+import { reviewScript } from "../lib/code-review.mjs";
 import { decide } from "./guard-rules.mjs";
 
 function gitBranch(cwd) {
@@ -66,6 +67,7 @@ const host = {
   home: homedir(),
   platform: process.platform,
   pluginRoot: process.env.CLAUDE_PLUGIN_ROOT || null,
+  reviewScript: orNull(reviewScript)(process.env.CLAUDE_PLUGIN_ROOT),
   stateDir: slash(dirname(statePath())),
   // Only regular files: a FIFO or a device could block or stand for stdin.
   readText: orNull((path) => (statSync(path).isFile() ? readFileSync(path, "utf8") : null)),

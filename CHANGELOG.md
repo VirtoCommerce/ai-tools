@@ -10,8 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 ## Self-review as deep as the change needs — `vc-buddy` `0.1.61` — 2026-12-25
 
-- **The review is `vc-frontend`'s `code-review` skill**, now a dependency; Buddy's own copy of the lenses is gone.
-- **A script picks the depth:** nobody for a translation, one reviewer for a moved button, up to eight agents for a large change.
+- **The storefront review is `vc-frontend`'s `code-review` skill**, now a dependency; Buddy keeps no copy of its steps or lenses.
+- **A script picks the depth:** a cheap reader for a translation, one reviewer for a moved button, up to eight agents for a large change.
 - **Findings are dropped only with proof**, the author cannot lower a severity, and a fresh agent looks at the fixes.
 - **Browser checks by topic:** focus and Back, slow and failed requests, print.
 

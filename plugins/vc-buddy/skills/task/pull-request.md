@@ -76,7 +76,7 @@ holds for every part, with these differences. This section owns everything about
   checks after such a merge only if it had conflicts. When the merge brought anything in and this part is on origin,
   push it as "Staying in sync" says for a merge commit, before new work.
 - **Comparing with the base.** Wherever the flow compares with `origin/dev` to find the task's own change (the
-  "before" look in SKILL.md phase 4, `full.diff` and `base/` in review.md, the description check in "Keeping it
+  "before" look in SKILL.md phase 4, the base of the review in review.md, the description check in "Keeping it
   alive"), a later part compares with `origin/<previous part's branch>`, so it sees only its own part. The
   repository's rules are still read from `origin/dev`.
 - **Its pull request** opens on the previous part's branch ("Open it"), as a Draft. In vc-frontend the lint, build
@@ -216,7 +216,7 @@ stacked on each other"). Otherwise:
   дальше" block: "Проверки прошли, позвал ревьюеров. ➡️ Что дальше: жду ревью; от тебя ничего".
 - a check failed: phase 8, "CI failure", then wait again the same way; after the third failed round, tell the
   operator what is stuck, per phase 8.
-- something in phases 4–6 is open (a check you could not make pass, a review finding still open after three rounds,
+- something in phases 4–6 is open (a check you could not make pass, a review finding still open after the final look,
   a look at the result that could not be done): it stays a Draft, and the summary says what is open.
 
 If the session ended before CI did, the task status turns it ready later (task-status.md, `ready`); the message

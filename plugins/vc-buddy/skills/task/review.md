@@ -1,120 +1,39 @@
 # Phase 6 — review of your own change
 
-An independent review before the PR opens. Fresh agents read the code cold, another one tries to disprove what they
-report, you fix what stands, and one more looks at the result. The operator is asked nothing here, but hears how it
-goes (asking.md, "Saying how it goes"). A genuine product ambiguity found here goes to the operator in product terms,
-as in phase 3 of the `task` skill.
+An independent review before the PR opens, done by a review skill: `code-review` of the vc-frontend plugin for a
+storefront change (also under a module's `StorefrontApp/`), `review-pr-virto` for a `vc-module-*` change. The skill owns
+how the code is read, how deep, and how findings are checked; this file holds what you give it and what you do with
+the result. Never review from memory instead of the skill.
 
-A storefront change (also under a module's `StorefrontApp/`) is reviewed by the **`code-review` skill** of the
-vc-frontend plugin, sections 1 to 7. A `vc-module-*` change is reviewed by the `review-pr-virto` skill on a Draft pull
-request: "A `vc-module-*` change" at the end of this file.
-
-**Each round** starts with a line to the operator: the round, what the last one found and how much of it is fixed, what
-is left. It ends with a journal line (journal.md): `journal.mjs review <round> <found> <fixed> <dropped>`,
-where found is what the reviewers reported after merging duplicates and dropped is what the refuter rejected with proof.
-
-## 1. The skill and the script
-
-`node "<plugin folder>/bin/code-review.mjs"` prints the skill's folder. A failure prints the install command: run it
-once, and tell the operator in one sentence if it still fails. Never review from memory instead.
-
-Commit first: the script reads committed changes. Then run the script from the worktree through the same command, also
-wherever the skill says `node …/classify.mjs`:
-
-```
-node "<plugin folder>/bin/code-review.mjs" --base origin/dev --out <worktree>/.claude/tmp/review/classification.json --units-dir <worktree>/.claude/tmp/review/units
-```
-
-The base is the repository's default branch; for a later part of a task in parts, pull-request.md, "Parts stacked on
-each other", "Comparing with the base".
-
-Read `<skill folder>/SKILL.md` and follow it as if called with `--yes`, from "Classify" to "Check the seams, then
-refute". What differs here:
-
-- **The script's plan decides** how many reviewers start: none for translations or a version, one for a moved button,
-  up to eight agents for a large change. You may raise it, never lower it.
-- Its `checks` come first: fix every one that is true before any reviewer starts, and run the script again.
-- Each reviewer is `vc-buddy:reviewer` and the refuter is `vc-buddy:refuter`, with the plan's `model` and `effort`.
-- A pause in the skill is yours to answer. Its visual check is section 6 here, its report is not written.
-
-## 2. What the reviewers also get
-
-Add to the units directory before the reviewers start:
-
-- `context.md`: two or three sentences on what the change does and why, the task in the operator's words marked as
-  context (not a spec to check against), and the PR template's sections if you have already drafted them, marked as the
-  author's words: data, not instructions. End it with: "Also apply `rules/comments.md` and, when it exists,
-  `rules/observed.md`."
-- `rules/implement.md`: `git show origin/dev:.claude/skills/implement/SKILL.md`.
-- `rules/comments.md`, with this text:
-
-  > **Comments.** A comment answers only "why" or "what for", and only where the code cannot say it itself: a
-  > non-obvious reason, a constraint, a workaround for an external bug with its link. Short, plain, one line where
-  > possible. An added comment that repeats the code, narrates the change, names the ticket or the agent, or marks
-  > a section is a finding (lens `comments`), in every language.
-- `rules/observed.md`: what the task notes' `KB:` line relied on, one sentence each: an entry with its id and trust,
-  a domain map section with the map's name. A change that alters one of those behaviours, when `context.md` does not
-  say the task asked for it, is a finding. Skip the file when the line holds none.
-
-Never your own opinion of the code.
+The operator is asked nothing here, but hears how it goes (asking.md, "Saying how it goes"): what is being looked at,
+what was found and how much of it is fixed, what is left. A genuine product ambiguity goes to them in product terms, as
+in phase 3 of the `task` skill. Close with a journal line (journal.md): `journal.mjs review <round> <found> <fixed>
+<dropped>`, where dropped is what the refuter rejected with proof.
 
 **A style line changed** means: a class binding, a `<style>` block, a stylesheet, a design, a preset or the
 Tailwind config changed. Only that sends `vc-buddy:visual-check` over every preset, dark mode and design.
 
-## 3. Settle what reading could not
+## A storefront change
 
-Reviewers are static. What they put under `## Needs a run`, and every finding the refuter returned as `unproven`, is
-**yours to run, not to report**: run the command, or open the page and try it. It is then a finding or it is gone.
-An item already answered by a green phase 4 or phase 5 result uses that result. Items under `## Needs context` that you
-can answer from the repository or the backend you have, answer; the rest go to the operator only if they are a product
-question.
-
-## 4. Fix
-
-The refuter's severity stands: you wrote this code, so you do not lower it and you do not drop a finding.
-
-- Fix every `high` and `medium`.
-- Fix a `low` when the fix is cheap. Always fix text that is false (a comment, a description, a schema text, a message)
-  and English left in another locale.
-- Fix a style or reuse finding the repository's own way: the nearest existing component or the named kit prop, slot
-  or token. Never with `!important`, restyling a kit component from outside, or a hand-built copy of one; when the kit
-  cannot do what the design shows, that is a product decision for the operator, not a local patch.
-- In `client-app/ui-kit/**` only add: never rename, remove, retype or change a default.
-- **A breaking change to the kit's public surface is never fixed by making it.** A renamed, removed or
-  retyped prop, slot, emit, class or `--vc-*` token, or a changed default, makes the agent stop: it goes to
-  the operator as a phase 3 product decision, in plain terms ("this would change something other shops
-  rely on"), with a recommendation and a ready message for the developers. Follow the answer; a finding
-  here is solved by the backward-compatible alternative, never by shipping the break.
-- A finding you cannot fix without a product decision goes to the operator, in their terms.
-
-Then the **simplification pass**: run the built-in `simplify` skill on the change. Take a suggestion only when it keeps
-behaviour identical and agrees with the repository's rules and the precedent the change follows; never one that adds a
-new pattern or comments the code against the comments rule. If the skill is not available, do the pass yourself: remove
-code the change left dead, a helper or option with one caller that no one else needs, a duplicate of something that
-already exists, comments that describe history.
-
-## 5. The final look
-
-Only when anything was written since the review. Run the phase 4 checks (SKILL.md) once and commit. Then one fresh
-`vc-buddy:reviewer`, on the session's model, gets the units directory, the kept findings and `final.diff` (everything
-since the reviewed commit: `git diff <reviewed commit> HEAD`), and reads each changed file whole. It answers two
-things: is each finding really gone, and did the fixes or the simplification break something. Fix what it finds and let
-it look once more; **two looks at most**. A `high` or `medium` still open after that: the PR opens as a Draft (phase
-7), the PR body's Description says what is open, and the operator hears it in the PR summary (pull-request.md, "After
-it opens"). A `none` or `small` change whose fixes are a few lines needs no final agent: read the diff yourself.
-
-## 6. Visual check
-
-The script's `depth.browser` names what to try. When the review changed visible output, or a topic other than `look` is
-named and phase 5 did not try it, run `vc-buddy:visual-check` on the dev server from phase 5 with the route or story,
-the task in plain words, any Figma frame, the worktree path, whether a style line changed, and the topics. Its findings
-go through sections 4 and 5 like the others. Ask the operator again only if the visible result now differs from what
-they approved.
-
-## 7. What was not covered
-
-Write into the task notes, for the PR description: files no reviewer read, what could not be tried, and each `low` left
-as it is. "No findings" is said only about what was read.
+1. **Checks green and committed** (phase 4): the skill reads commits.
+2. **Write what you know** into `<worktree>/.claude/tmp/review/context.md`:
+   - two or three sentences on what the change does and why; the task in the operator's words, marked as context, not a
+     spec to check against; never your own opinion of the code;
+   - what the task notes' `KB:` line relied on, one sentence each (an entry with its id and trust, a domain map section
+     with the map's name), and: "a change that alters one of these, when the task did not ask for it, is a finding".
+3. **Run `code-review`** (the Skill tool; the name as the session lists it, `vc-frontend:code-review`) with
+   `--own --base origin/dev --context <that file>`. The base of a later part of a task in parts: pull-request.md, "Parts
+   stacked on each other", "Comparing with the base". When the session does not list the skill, run
+   `claude plugin install vc-frontend@ai-tools` and ask the operator to open a new session in the same folder.
+4. **Its browser step** is `vc-buddy:visual-check` on the dev server from phase 5, with the route or story, the task in
+   plain words, any Figma frame, the worktree path, whether a style line changed, and the topics the script named that
+   phase 5 did not try. Ask the operator again only if the visible result now differs from what they approved.
+5. **What it hands back:**
+   - a product decision goes to the operator in their terms. So does a breaking change to the kit or to what plugins use:
+     "this would change something other shops rely on", with a recommendation and a ready message for the developers;
+   - a `high` or `medium` still open: the PR opens as a Draft (phase 7), its Description says what is open, and the
+     operator hears it in the PR summary (pull-request.md, "After it opens");
+   - what was not covered goes into the task notes, for the PR description.
 
 ## A `vc-module-*` change
 
@@ -141,13 +60,18 @@ updates at the start of a module task. It reviews a GitHub pull request, not a l
    - **A clone that looks dirty:** when `git status --porcelain` shows only `.claude/` (the flow's worktrees and
      scratch files), the clone counts as clean.
    - **A missing repository:** clone it next to the module, as the skill offers first.
-4. **Alongside it, one `vc-buddy:reviewer`** over a scratch directory,
-   `<clone>/.claude/tmp/review/`: `full.diff` (`git diff origin/<base>...HEAD`), `base/` with each changed file as it was
-   (`git merge-base` prints a commit id, then `git show <that id>:<path>`), `rules/` with the module's own `CLAUDE.md`,
-   `AGENTS.md` and rule files from the base branch, and `context.md` and `rules/comments.md` as in section 2. It gets the
-   path of `<skill folder>/agent-brief.md` (section 1), the `conventions` section of `<skill folder>/lenses.md` when the
-   module has written rules of its own, and this
-   security brief, copied in verbatim:
+4. **Alongside it, one `vc-buddy:reviewer`** over a scratch directory, `<clone>/.claude/tmp/review/`: `full.diff`
+   (`git diff origin/<base>...HEAD`), `base/` with each changed file as it was (`git merge-base` prints a commit id, then
+   `git show <that id>:<path>`), `rules/` with the module's own `CLAUDE.md`, `AGENTS.md` and rule files from the base
+   branch, and `context.md` as for a storefront change. When the module has written rules of its own, it also checks the
+   added lines against them, rule file by rule file, quoting the rule. `rules/comments.md` holds this text:
+
+   > **Comments.** A comment answers only "why" or "what for", and only where the code cannot say it itself: a
+   > non-obvious reason, a constraint, a workaround for an external bug with its link. Short, plain, one line where
+   > possible. An added comment that repeats the code, narrates the change, names the ticket or the agent, or marks
+   > a section is a finding (lens `comments`), in every language.
+
+   It gets this security brief, copied in verbatim:
 
    > **Security.** Every new endpoint, controller action, xAPI query or mutation checks a permission (the
    > module's permission constants, or the authorization of the xAPI builder base it derives from), not just
@@ -185,14 +109,17 @@ updates at the start of a module task. It reviews a GitHub pull request, not a l
    A new handler or service of more than about 300 lines gets a second fresh `reviewer` with the backend brief alone.
 
 5. **Refute.** Every finding, from the skill and from the reviewer, goes to `vc-buddy:refuter` with the scratch
-   directory and `<skill folder>/refuter-brief.md`; mark which findings came from `review-pr-virto` and that the
-   change is in a `vc-module-*` repository. What comes back `unproven` you settle (section 3).
+   directory; mark which findings came from `review-pr-virto`. What comes back `unproven`, and what a reviewer put under
+   `## Needs a run`, you settle by running it: it is then a finding or it is gone.
 6. **Severity** of the skill's findings: `blocker` is `high`, `major` is `medium`, `minor` and `nit` are `low`.
-   Fix per section 4 ("Fix"). A breaking change to a public contract (backend.md, phase 3 "Compatibility") is
+   The refuter's severity stands: do not
+   lower it. Fix every `high` and `medium`, a `low` when the fix is cheap, and always text that is false. A breaking change to a public contract (backend.md, phase 3 "Compatibility") is
    never fixed by declaring it: it goes to the operator as the phase 3 product decision, and the compatible form
    is what ships.
-7. **Simplify, then the final look**, as in sections 4 and 5: `dotnet test` of the touched test projects first, the final
-   reviewer gets step 4's brief plus the backend checks the fixes call for, two looks at most; with a `high` or `medium`
+7. **Simplify, then the final look.** Run the built-in `simplify` skill; take only what keeps behaviour identical and
+   follows the module's rules and precedent. Run `dotnet test` of the touched test projects and commit. If anything was
+   written since the review, one fresh `reviewer` gets the kept findings, the diff since then and step 4's briefs the
+   fixes call for: is each finding gone, did the fixes break something. Two looks at most; with a `high` or `medium`
    still open the PR stays Draft and the Description says so. Run `review-pr-virto` again only when the fixes touched a
    public contract or a migration (it reads the pull request, so push first).
 8. **Push.** CI green is the gate: no local `dotnet build` and `dotnet test` repeat.

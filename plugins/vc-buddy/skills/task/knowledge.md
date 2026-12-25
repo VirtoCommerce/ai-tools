@@ -58,7 +58,7 @@ node "<plugin folder>/bin/kb.mjs" show KB-XXXXXXXX
   the observed behaviour of what the change touches beyond the `KB:` line (added to it) (a shared component, the
   operation behind the page): behaviour next to the change that must stay as it is.
 - **Phases 5 and 6:** the facts you relied on go to `vc-buddy:visual-check` (what to check stays as it was) and
-  to the reviewers (review.md, section 1).
+  to the reviewers (review.md).
 
 ## How to weigh an observed entry
 
