@@ -24,7 +24,8 @@ changed code, and says so.
    English text copied into another language.
 2. **Reviewers read the code**, each with their own topics. They cannot run or change anything.
 3. **A refuter tries to disprove every finding.** One is dropped only with proof from the code.
-4. **You get the report.** With `--own` the agent fixes the findings, and a fresh reviewer checks the fixes.
+4. **You get the report.** With `--own` the agent fixes the findings, and a fresh reviewer checks the fixes. A change made
+   after that is reviewed together with the code it affects.
 
 ## How deep it goes
 
