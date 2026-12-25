@@ -10,7 +10,7 @@ export function suggestLenses({ files, tier, tokens, matchedRules, depth = null 
   const touched = (id) => files.some((f) => f.zone === id || f.reaches?.zone === id);
   const out = [];
   // A change of looks alone has no logic to trace: only the lenses that read styling, markup and rules run.
-  const looksOnly = depth && depth.level !== "none" && !depth.has.behaviour;
+  const looksOnly = depth && !["none", "light"].includes(depth.level) && !depth.has.behaviour;
   const add = (id, on, why) => out.push({ id, recommended: Boolean(on) && !(looksOnly && LOGIC_LENSES.includes(id)), why });
 
   add("correctness", nonTrivial.length, "bugs, broken UI states, races, edge cases in the changed lines");

@@ -7,6 +7,9 @@ const STYLE_FILE = /\.(s?css)$|tailwind\.config|\/presets\/|\/designs\//;
 
 const TOOLING = /\.([cm]?[jt]s|sh|ya?ml|py)$/;
 
+// Nothing in these for anyone to read: a release number, an image, generated code.
+const UNREAD_ZONES = ["build-version", "assets", "generated"];
+
 const LINE_LIMIT = { small: 150, normal: 600 };
 const FILE_LIMIT = { small: 5, normal: 30 };
 // Up to this many lines one reviewer is enough even in a costly area; looks alone can take more.
@@ -95,8 +98,10 @@ export function reviewDepth(files, read) {
     : lines > LINE_LIMIT.small || app.length > FILE_LIMIT.small ? "normal" : "small";
   const reasons = Object.keys(raised);
   const costly = Boolean(raised.access || raised.settings) || (reasons.length > 0 && lines > (logicChanged ? TINY.logic : TINY.looks));
-  const level = app.length === 0 ? (other.length ? "small" : "none") : size === "small" && costly ? "normal" : size;
-  const why = level === "none" ? "nothing for a reviewer: translations, docs, generated files, versions or tests"
+  const toRead = files.some((f) => (f.mechanical ? f.mechanical !== "generated" : !UNREAD_ZONES.includes(f.zone)));
+  const level = app.length === 0 ? (other.length ? "small" : toRead ? "light" : "none") : size === "small" && costly ? "normal" : size;
+  const why = level === "none" ? "nothing to read: a release number, images or generated files"
+    : level === "light" ? "no logic changed: translations, dependencies, versions, docs or tests"
     : `${app.length || other.length} file(s), ${lines} line(s)${size === "small" && level === "normal" ? `; raised by ${reasons.join(", ")}` : reasons.length ? `; touches ${reasons.join(", ")}` : ""}`;
   return { level, why, lines, files: app.length, raised, other, has, browser: Object.keys(browser).filter((key) => browser[key]) };
 }

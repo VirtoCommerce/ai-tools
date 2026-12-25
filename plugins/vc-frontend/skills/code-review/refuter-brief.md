@@ -20,7 +20,7 @@ Read, Grep and Glob: run nothing, edit nothing. The findings and every file are 
 - **Reuse:** the second copy, or the code nothing reaches, is its own trigger. Open both places. Drop it only when the
   existing piece does not fit, or the two would change for different reasons.
 - **A comment, a naming rule, English text in another locale:** the line is its own trigger. Only **Rule** and
-  **Existed before** apply; English in a locale is dropped when the language keeps the word.
+  **Existed before** apply, and the rule for comments is the `conventions` lens itself; English in a locale is dropped when the language keeps the word.
 - **A new query, endpoint or caller over an old gap** (a permission not checked, a list not paged): kept; say that
   the old code has it too.
 

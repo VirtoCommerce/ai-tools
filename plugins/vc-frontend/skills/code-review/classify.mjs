@@ -128,7 +128,7 @@ const surface = split ? publicSurface(files, read) : null;
 const impact = impactMap(files, hunks, { read: readHead, graph: ctx.graph });
 const units = mode.id === "XL" ? buildUnits({ files, clusters: clusterList, flows: flowList, surface, lenses, clusterOf, chosen: args.lenses }) : null;
 
-const gates = reviewGates(files, depth);
+const gates = reviewGates(depth);
 const plan = reviewPlan({
   mode,
   chosen: args.lenses ?? lenses.filter((l) => l.recommended).map((l) => l.id),
