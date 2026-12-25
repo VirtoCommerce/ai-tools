@@ -7,7 +7,7 @@ looks the same as one that read everything. The script switches `huge.on` when t
 of the change crosses its thresholds (`huge.reason`). Then:
 
 With `--yes` nobody answers the pauses: show the split, take the default depth per cluster, and go
-on.
+on. With `--own` do the same without showing it: the split goes into the hand-back.
 
 1. **Say so first, and offer a split.** Show the `clusters` table as the proposed split into
    separate PRs, highest tier first. If the user splits, stop here.

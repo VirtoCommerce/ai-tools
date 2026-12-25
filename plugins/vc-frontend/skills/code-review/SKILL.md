@@ -52,6 +52,10 @@ coverage report. Agent kinds:
 Each agent carries its `model` and `effort`. Show the plan's count at step 3, so the user sees the cost.
 Never start more agents than the plan holds, and at most five at once.
 
+**With `--own` nothing is shown, offered or asked on the way.** Where a step below says to show, tell, offer or ask, take
+the recommended option and keep what matters for the hand-back ([own-change.md](own-change.md), step 5). The caller
+decides what a person hears.
+
 ## 1. Get the change into a checkout
 
 The script reads `HEAD` and the module graph from the working tree, so HEAD must be the change.

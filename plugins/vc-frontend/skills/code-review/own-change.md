@@ -43,5 +43,8 @@ goes through steps 2 and 3.
 
 - counts: found after merging duplicates, fixed, dropped with proof;
 - every `high` or `medium` still open, and each `low` left as it is;
-- questions for the caller: a product decision, a breaking change;
+- questions for the caller: a product decision, a breaking change, a finding that contradicts a decision named in the
+  context file (never fix that one yourself);
+- a fix that changed what a user sees or does, and how;
+- the proposed split, when the change was huge;
 - not covered: files nobody read, what could not be tried. "No findings" is said only about what was read.
