@@ -75,7 +75,7 @@ refused (the limit is reached, no rights): one line, "Отдельную сре�
 for any other task not asked unless the operator brings it up. It carries both plans in plain words and says that a
 new environment starts empty: "Сделать для этой задачи отдельную тестовую среду, vcptcore-vcst1234? Там будет только
 наша сборка, никто её не перезапишет. Займёт платную мощность проекта (план B1), пока её не удалят; поднимется минут
-за 30–40. Магазина в ней сначала, скорее всего, нет: настрою его сам, но несколько шагов в админке будут за тобой.
+за 30–40. Сначала она пустая: магазин и товары заведу сам, за тобой будет вход в админку и пара настроек, минут десять.
 Рекомендую да." Under it, one line of details: the platform image, the storefront version, the cluster, the base, the
 two addresses. The options: "Yes, create it", "No, use the shared one". That yes covers exactly the two plans shown. A
 plan that changed or expired (30 minutes) before it was used is planned again and needs a new yes.
@@ -92,6 +92,8 @@ plan that changed or expired (30 minutes) before it was used is planned again an
    branch (`deploy_new_env_create`), then `deploy_env_status` until its runs end. The storefront's address starts to
    answer about 20 minutes after `Healthy`. Not healthy after 40 minutes: say so in one line, go on with the shared
    one and give the devops message ([asking.md](asking.md), "Who to go to").
+   A theme run missing from `deploy_env_status` ten minutes after the branch was created: you may not start it, the
+   developers message asks for it ("Cloud theme deployment" on that branch).
 3. Check the store ("Choosing the backend", step 5). On `no-store` follow [new-environment.md](new-environment.md);
    this yes is its "Set this one up". Until the store is there, the dev server stays on the shared backend; then
    `.env.local` gets the platform address of the task's environment.

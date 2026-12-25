@@ -16,8 +16,14 @@ branch's `infra/environments.yml`).
 | Through | What |
 |---|---|
 | A pull request into the environment's branch | the platform's configuration: MCP sign-in, the lock prefix |
-| A person, in the back office | currencies, the self-approval setting, rebuilding the search index, price lists and their assignments, accounts and passwords |
-| The agent, with the platform's admin MCP tools | the store, its main warehouse, copying prices, checking what is still missing |
+| A person, in the back office | the first sign-in, currencies, the self-approval setting, building the search index when it is empty, accounts and passwords |
+| The agent, with the platform's admin MCP tools | the store, its main warehouse, categories, products, pictures, stock and prices, checking what is still missing |
+
+**What it asks of the operator.** Gather their steps instead of coming back for each: one message for the back office
+(first sign-in, currencies, self-approval: steps 2 to 4, about ten minutes), one yes to everything the agent then puts in.
+That yes names the store, the warehouse and how many products from which environment; it covers approving exactly those
+changes with `approve_pending_change`, each after a clean dry run. A dry run that refuses something or shows more than
+was named: a new question. Say what is ready now and what comes next at each stop.
 
 For every step a person does, give the address and the values from this file, one line each, then wait for
 "done". The addresses here are checked against the modules' code; a screen name taken from a tool's message is not,
@@ -44,15 +50,14 @@ missing:
       DistributedLock__KeyPrefix: <name>
 ```
 
-Use the next free `<n>` when `Authorization__Resources__<n>` lines exist. Without the first two, signing in to the
+Read the file first: a branch made from another environment may carry these lines already, renamed. Use the next free `<n>` when `Authorization__Resources__<n>` lines exist. Without the first two, signing in to the
 admin tools ends in `invalid_target` ("One of the specified 'resource' parameters is invalid"). Without the prefix,
 this platform takes the same Redis locks as every other environment without one, and its search indexing never
 runs (step 9). One pull request for all of them.
 
 ### 2. The admin tools (agent, then the operator)
 
-The platform's MCP server is `<url>/admin/mcp`. None connected for this environment: ask "Add this environment's
-admin tools to Claude Code?" and on a yes run
+The platform's MCP server is `<url>/admin/mcp`. None connected for this environment: add it (part of the yes to setting this environment up)
 
 ```
 claude mcp add --transport http --scope local vc-admin-<name> <url>/admin/mcp
@@ -60,7 +65,9 @@ claude mcp add --transport http --scope local vc-admin-<name> <url>/admin/mcp
 
 A server added during a session cannot be signed in to from it. Write the task notes, then ask the operator to
 restart Claude (or open a new session in the same folder; intake.md resumes the task there), type `/mcp`, choose
-`vc-admin-<name>`, sign in with an admin account of this environment, and say when done. No admin account: "Ask
+`vc-admin-<name>`, sign in with an admin account of this environment, and say when done. An environment nobody signed in to yet: they
+first open `<url>`, sign in with the platform's documented first account and set their own password; the wizard that
+offers sample data is skipped. The password is theirs: never ask for it, and one sent in the chat is not used. No admin account: "Ask
 the team".
 
 ### 3. Currencies (person)
@@ -86,7 +93,7 @@ symbol exchangeRate } }` on its `/graphql`.
 Every change the admin tools make waits in Agent approvals, and by default nobody approves their own. In the back
 office: **Settings → MCP → Approval → Allow self-approval** on (`MCP.Approval.AllowSelfApproval`, no restart). The
 account needs `mcp:approve` (an administrator has it). Then the agent approves each change with
-`approve_pending_change`, only after the operator's yes in the chat to that change id. Without it, give the change
+`approve_pending_change`, only what the operator's yes in the chat named ("What it asks of the operator"). Without it, give the change
 ids; the tools' message names the screen (Admin Shell → Configuration → AI agents (MCP) → Agent approvals, at
 `<url>/apps/admin-shell/`).
 
@@ -100,7 +107,7 @@ another environment's admin tools are connected, its store of the same id (`get_
 | Section | Value |
 |---|---|
 | basics | name = the store id; languages `en-US`, `de-DE`, `fr-FR` (those the options list); default currency `USD`, currencies `USD`, `EUR`; url `<storefront>`; email `noreply@mail.com`; country `USA` |
-| catalog | the existing virtual catalog `B2B-mixed`, by the id the options list (not a new empty one) |
+| catalog | the existing virtual catalog `B2B-mixed`, by the id the options list; on a platform without catalogs, only a `name` (`Demo`), which creates a new empty one |
 | settings | `Stores.IsSpa` true, `Stores.SeoLinksType` Long, `Quotes.EnableQuotes` true, `Customer.ContactDefaultStatus` Approved, `Frontend.CatalogMenuLinkListName` catalog-menu, `Frontend.PageTitleDivider` `\|` |
 | payment | `DefaultManualPaymentMethod`, `AuthorizeNetPaymentMethod` |
 | shipping | `FixedRate` (Ground 10, Air 50), `BuyOnlinePickupInStore` |
@@ -120,14 +127,34 @@ address when there is one.
 sign-in form. A request for `themeSnapshot` answered 400 in the console is the theme asking for a field this
 platform lacks; the page works.
 
-The storefront now opens. Steps 8 to 11 only when the task's pages need products, prices or a signed-in buyer: say
+The storefront now opens. In a task, steps 8 to 11 only when its pages need products, prices or a signed-in buyer: say
 which.
 
-### 8. Products in the search index (person)
+### 8. Products (agent)
 
-The storefront lists only what the search index holds. `<url>/#!/workspace/searchIndex`: tick **Product** (and
-**Category**), **Build index**. The agent checks with `get_catalog_overview` and the store id (`in_search_index`),
-or `products(storeId: …, first: 1) { totalCount }` on `<url>/graphql`.
+`get_catalog_overview` with the store id says what there is.
+
+**The catalog has products, the index none:** the storefront lists only what the search index holds, and a person builds
+it: `<url>/#!/workspace/searchIndex`, tick **Product** and **Category**, **Build index**. Check with
+`get_catalog_overview` (`in_search_index`). Products the agent adds reach the index by themselves, within a minute.
+
+**No products:** demo products come from another test environment, the shared one the operator uses when it has them:
+
+```
+node "<plugin folder>/bin/demo-data.mjs" products <source url> --count 30
+```
+
+It takes whole categories with real pictures and prices and prints the folder, the categories and the pictures. `--query
+"<words>"` aims it at what the task shows. Look at the category names before going on: they are what the operator sees;
+odd ones, another `--query`. Then, each write with `dryRun` first:
+
+1. `setup_catalog` with the content of `categories.json` and the id of the store's physical catalog.
+2. `upload_product_image` per picture with `store_id`, `sku` and `image_file` from the output, several at a time.
+3. `save_products` with `store_id` and `products_file: <folder>/products.json`; a plugin hook sends the rows, so never
+   retype them. It needs the store's main warehouse (step 6). A missing price list is created on the way. After approval
+   `get_job_status` until it ends; `find_products_not_for_sale` says what still keeps any from being bought.
+
+The hook works only for a server named `vc-admin-…` (step 2) and only for these files.
 
 ### 9. When indexing does not run
 
@@ -136,31 +163,18 @@ logging "the 'IndexationJob' lock is held by another run": the prefix of step 1 
 not help: another environment holds the lock in the shared Redis. Add the prefix (step 1), wait for the redeploy,
 and the person builds the index again.
 
-### 10. Prices (person, then agent)
+### 10. Prices for products already there (agent)
 
-A price list holds prices in one currency and reaches the storefront only once assigned. At
-`<url>/#!/workspace/pricing`:
+Products of step 8 bring their prices. Products that were there before may show $0.00, with no cart. Copy the prices from an
+environment that sells the same products:
 
-- **Price lists → Add**: Name (`usd`), Currency (`USD`).
-- **Price list assignments → Add**: Assignment name, Price list (`usd`), Store (the store) or Catalog (`B2B-mixed`),
-  Priority `0`, no conditions and no dates, so every buyer gets it.
+```
+node "<plugin folder>/bin/demo-data.mjs" prices <source url> --for <url>
+```
 
-A new price list is empty, and the storefront shows $0.00 with no cart until it has prices. When another
-environment sells the same products, offer to copy its prices (the agent):
-
-1. Read this storefront's products: `products(storeId, cultureName: "en-US", currencyCode: "USD", first: 50,
-   after: "<offset>") { totalCount items { id code } }` on `<url>/graphql`.
-2. Read the same ids on the other environment (`vcst-qa` held the most):
-   `products(…, currencyCode: "USD", productIds: [...]) { items { id price { list { amount } sale { amount } } } }`.
-   Product ids match between environments copied from the same data; SKUs (`code`) may not. A script calling
-   `/graphql` needs a `user-agent` header such as `curl/8.5.0`: the default one of Python's urllib gets 403.
-3. `save_products` with the store id and rows `{ "sku": "<this environment's code>", "price": { "list": …, "sale":
-   … } }` (sale only when below list; `"currency": "EUR"` for another currency), sent inline (the file form needs
-   a client hook), `expected_count`, `dryRun` first. The dry run names the price list the prices go into. After
-   approval, `get_job_status` follows the job.
-
-Products the other environment has no price for stay without one. A currency it barely covers: ask whether to
-convert from another currency or leave it out.
+It matches products by id, then by SKU, and says how many got a price; then `save_products` with that `products_file`,
+as in step 8. The dry run names the price list the prices go into. Products the source has no price for stay without one:
+say how many. Never make a price up. Another currency: `--currency EUR`; one the source barely covers is left out.
 
 ### 11. A buyer (person)
 

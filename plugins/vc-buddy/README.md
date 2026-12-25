@@ -140,6 +140,9 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/task/parts.md` | Offering a split into two or three pull requests under one ticket, and running the parts in order |
 | `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
 | `skills/task/review.md` | The self-review: which skill reviews, what it is given, what happens with the result |
+| `skills/environment/SKILL.md` | A test environment asked for on its own: create, set up, fill, hand over |
+| `bin/demo-data.mjs`, `lib/demo-data.mjs` | Demo products with pictures and prices, or prices alone, read from another test storefront for the catalog tools |
+| `hooks/file-hook.mjs` | Sends those files with `save_products` and `upload_product_image`, so the agent never retypes them; no other file, no other server |
 | `lib/gates.mjs`, `hooks/merge-request.mjs` | What hooks hold in the flow: the review waits for the operator's yes, a Draft goes to people only with its current code reviewed, one question at a time, the operator is asked to merge only deployments. Each stop is a `blocked` event in the journal |
 | `lib/code-review.mjs` | Where the `code-review` skill's script is, for the guard |
 | `skills/task/journal.md`, `finishing.md` | The task's numbers, and how a task ends |

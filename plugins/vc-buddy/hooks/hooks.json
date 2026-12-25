@@ -9,6 +9,15 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs\""
           }
         ]
+      },
+      {
+        "matcher": "^mcp__vc-admin-.+__(save_products|upload_product_image)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/file-hook.mjs\""
+          }
+        ]
       }
     ],
     "PostToolUse": [
