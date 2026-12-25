@@ -3,6 +3,9 @@
 // It works only on an environment nobody has set up: the platform's documented first account still opens it, or this
 // script's own saved passwords do. Passwords go into the credentials it returns and saves, never into its messages.
 import { randomInt } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { statePath } from "./state.mjs";
 
 export const DEMO = "B2B Sample Store";
 const FIRST = { user: "admin", password: "store" };
@@ -11,6 +14,12 @@ const STORE = "B2B-store";
 const INDEXES = ["Category", "Product", "Member", "CustomerOrder", "ContentFile", "Pages"];
 
 export class Stop extends Error {}
+
+export const credentialsFile = (name) => join(dirname(statePath()), "environments", `${name}.md`);
+export function readCredentials(name) {
+  const file = credentialsFile(name);
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8").match(/```json\n([\s\S]+?)\n```/)?.[1] ?? "null") : null;
+}
 
 const LOCAL = /^(localhost|127\.0\.0\.1)$/;
 /** Only a new environment of the vcptcore project, or a platform on this computer: never a customer's or a shared one. */

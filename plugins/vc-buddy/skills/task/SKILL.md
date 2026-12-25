@@ -1,6 +1,6 @@
 ---
 name: task
-description: "Use for every change request from the operator (a designer or PM in operator mode): a Jira VCST link, or plain words such as \"make …\", \"fix …\", \"change …\", \"add …\", \"сделай …\", \"поправь …\", with or without a screenshot or a Figma link; and for questions about where a task stands (\"что по задаче VCST-1234\", \"покажи статус\", \"how is VCST-1234 going\") and about all their tasks at once (\"что по моим задачам\", \"what's on my plate\", \"what's with my PRs\"). Carries the task from the ticket through understanding, plan, build, show and review to an open pull request, and keeps the PR alive afterwards."
+description: "Use for every change request from the operator (a designer or PM in operator mode): a Jira VCST link, or plain words such as \"make …\", \"fix …\", \"change …\", \"add …\", \"сделай …\", \"поправь …\", with or without a screenshot or a Figma link; for testing a finished task as a whole (\"запускай тестирование\", \"протестируй всю задачу\"); and for questions about where a task stands (\"что по задаче VCST-1234\", \"покажи статус\", \"how is VCST-1234 going\") and about all their tasks at once (\"что по моим задачам\", \"what's on my plate\", \"what's with my PRs\"). Carries the task from the ticket through understanding, plan, build, show and review to an open pull request, and keeps the PR alive afterwards."
 argument-hint: "<jira-url | what to do>"
 ---
 
@@ -20,7 +20,7 @@ Files next to this one: [intake.md](intake.md) (phase 1), [environment.md](envir
 sign-in, settings), [review.md](review.md) (phase 6), [pull-request.md](pull-request.md) (phases 7 and 8),
 [backend.md](backend.md) (phases 2 to 7 on a `vc-module-*` repository), [asking.md](asking.md),
 [knowledge.md](knowledge.md) (domain maps, observed behaviour),
-[deploy.md](deploy.md) (builds on a test environment),
+[deploy.md](deploy.md) (builds on a test environment), [testing.md](testing.md) (the finished task tested whole),
 [new-environment.md](new-environment.md) (an environment with no store yet),
 [task-status.md](task-status.md) (where the task stands),
 [digest.md](digest.md), [journal.md](journal.md), [finishing.md](finishing.md).
@@ -218,20 +218,19 @@ from the repository's template, screenshots, the In Review question.
 ### 8 · Keep it alive
 
 Follow [pull-request.md](pull-request.md), "After it opens": PR monitoring, CI failures, conflicts and review comments
-handled by you, explained to the operator in one or two plain sentences.
+handled by you, explained to the operator in one or two plain sentences. Everything approved, or "запускай тестирование", "протестируй
+всю задачу": [testing.md](testing.md).
 
 ## Backend modules
 
 When intake decides the task is about a backend module, follow [backend.md](backend.md) for phases 2 to 7 on that
-module: the precedent search across VirtoCommerce, the platform's patterns, compatibility, security and performance,
-`dotnet build` and `dotnet test`, the review by the `review-pr-virto` skill on a Draft PR, and the module's PR
-conventions. A task that needs both repositories (a storefront change that consumes a new server-side field or
+module. A task that needs both repositories (a storefront change that consumes a new server-side field or
 action) runs both flows, each in its own worktree, and pairs the pull requests (backend.md, "Paired pull
 requests").
 
 ## A task in parts
 
-An agreed split stays one task under one ticket, its parts run phases 3 to 8 in order: [parts.md](parts.md).
+An agreed split stays one task under one ticket: [parts.md](parts.md).
 
 ## Finishing
 

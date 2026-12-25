@@ -22,8 +22,8 @@ Spell `${CLAUDE_PLUGIN_ROOT}` out as its expanded path in the command you run. P
 operator already keeps vc-frontend somewhere else. When the task skill sent you here it has just run the doctor (for a backend task with
 `--repo <module clone> --module`, its backend.md): work from that output instead of running it again.
 
-It prints `{ ok, checks: [{ id, ok, detail }] }`. If `ok` is true, do section 3, section 4 when it applies,
-section 5 for a backend task, then section 6. Otherwise handle each failed check below, top to bottom.
+It prints `{ ok, checks: [{ id, ok, detail }], extras: [the same] }`; `extras` is section 6 and never makes `ok` false. If `ok` is true, do section 3, section 4 when it applies,
+section 5 for a backend task, then sections 6 and 7. Otherwise handle each failed check below, top to bottom.
 
 ## 2. Fix the failed checks
 
@@ -136,11 +136,22 @@ The module clone itself is made by the task skill (backend.md); this section cov
   prerequisites, such as a database server, go through the rules of section 2), and write the platform's folder and
   address into the task notes. It is never required: a failure here does not stop the task.
 
-- **A test environment per task, optional.** The task skill can create one through the `vc-start` plugin. Only when
-  the operator asks for it or for an environment: lead them through [environment-keys.md](environment-keys.md), step by
-  step. Until it is done tasks use a shared environment. Otherwise do not mention it.
+## 6. The other skills Buddy uses (the doctor's `extras`)
 
-## 6. Finish
+On the operator's first setup, and whenever a skill sends you here for one of them. None of them stops a task from starting.
+
+| `extras` | What for | Missing |
+|---|---|---|
+| `storefront-review` | the code review of a storefront change | fix now: it comes with this plugin, so ask the operator to type `/plugin update vc-buddy@ai-tools`, or `/plugin install vc-frontend@ai-tools`, and to open a new session |
+| `module-review` | the code review of a backend change | fix now, quietly: `review-skill.mjs` (section 5) |
+| `own-environment` | a test environment for a task | offer: [environment-keys.md](environment-keys.md), about fifteen minutes; without it tasks use a shared one |
+| `full-testing` | testing the finished task | offer: [testing-setup.md](testing-setup.md), about twenty minutes; without it Buddy writes a message for the QA team |
+
+The two offers are one question, once, after everything else is ready: "Всё готово, можно начинать. Ещё могу настроить две вещи: отдельные тестовые
+среды для задач (минут 15) и полное тестирование готовой задачи (минут 20). Сделать сейчас или когда понадобится?" Recommended: when needed. Only
+what is missing is named. When a task was waiting for this setup, do not ask: go back to the task, each is offered when its moment comes.
+
+## 7. Finish
 
 When you fixed something, rerun the doctor. When `ok` is true, say "Everything is ready." When this run cloned
 vc-frontend, add one plain line with the folder spelled out: from now on, start each new task's session in that

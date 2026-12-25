@@ -1,7 +1,7 @@
 # Work in a session of its own
 
-Two long jobs do not hold the conversation about the task: **creating a test environment** (environment.md) and **the code
-review** (review.md). Each runs in its own session, a row in the app's list that the operator can open, watch and stop. Not a
+Three long jobs do not hold the conversation about the task: **creating a test environment** (environment.md), **the code
+review** (review.md) and **the full test of the finished task** (testing.md, which has its brief and its result). Each runs in its own session, a row in the app's list that the operator can open, watch and stop. Not a
 subagent and not a background command.
 
 **Starting it.** The app's session tool (`start_session`), after the operator's yes to that job, which is their request

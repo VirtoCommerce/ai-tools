@@ -290,7 +290,7 @@ test("the status says who moves next and what the operator does", () => {
   assert.match(status([today], "ru").text, /➡️ \*\*Что дальше:\*\* делать ничего не нужно, ждём ревью\. Если за 2 дня никто не посмотрит, статус задачи предложит сообщение команде\./);
   assert.match(status([pr({ createdAt: "2026-12-13T09:00:00Z" })], "ru").text, /Что дальше:\*\* отправь команде сообщение \(сам я писать не могу\):/);
   assert.match(status([pr({ draft: true })], "ru").text, /Что дальше:\*\*\n\nДелаю сам, от тебя ничего не нужно:\n- перевожу из черновика в ревью/);
-  assert.match(status([pr({ review: "APPROVED" })], "ru").text, /Что дальше:\*\* проверить задачу целиком: скажи, и я выкачу её на тестовую среду\./);
+  assert.match(status([pr({ review: "APPROVED" })], "ru").text, /Что дальше:\*\* всё одобрено, могу протестировать задачу целиком: скажи «запускай тестирование»\./);
   const t = status([today], "ru").text;
   assert.ok(t.indexOf("Коротко") < t.indexOf("Что дальше"));
   assert.equal(t.match(/Что дальше/g).length, 1);

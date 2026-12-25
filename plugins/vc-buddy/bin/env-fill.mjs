@@ -3,12 +3,10 @@
 //   env-fill.mjs <platform url> <storefront url>
 // Prints { ok, name, credentials, ... } without passwords: they are in the file `credentials` names, in the plugin's data
 // folder, for the operator to open. Run it again after a failure: it goes on where it stopped. Exit 0 ready, 1 not.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fill, isReady, Stop, target } from "../lib/env-fill.mjs";
-import { statePath } from "../lib/state.mjs";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { credentialsFile, fill, isReady, readCredentials, Stop, target } from "../lib/env-fill.mjs";
 
-const FENCE = /```json\n([\s\S]+?)\n```/;
 const page = (name, c) => `# ${name}
 
 | | Address | Login | Password |
@@ -28,12 +26,10 @@ try {
   const [platformUrl, storefrontUrl] = process.argv.slice(2);
   if (!platformUrl || !storefrontUrl) throw new Stop("usage: env-fill.mjs <platform url> <storefront url>");
   const { name, platform, storefront } = target(platformUrl, storefrontUrl);
-  const folder = join(dirname(statePath()), "environments");
-  const file = join(folder, `${name}.md`);
-  mkdirSync(folder, { recursive: true });
-  const saved = existsSync(file) ? JSON.parse(readFileSync(file, "utf8").match(FENCE)?.[1] ?? "null") : null;
+  const file = credentialsFile(name);
+  mkdirSync(dirname(file), { recursive: true });
   const result = await fill({
-    platform, storefront, saved,
+    platform, storefront, saved: readCredentials(name),
     save: (c) => writeFileSync(file, page(name, c), { mode: 0o600 }),
     say: (line) => process.stderr.write(`${line}\n`),
   });

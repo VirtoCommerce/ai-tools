@@ -349,5 +349,6 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
 - After each round, tell the operator in one or two plain sentences what the reviewer asked and what changed. When
   a fix changes what the page looks like, show it first: the page in the browser pane and "Ревьюер попросил <что>,
   теперь так. Нормально?"; push after the yes (a "change this" goes back to the fix). Nothing else is asked.
+- **Everything approved**, checks green, no open comment, in every pull request of the task: offer the full test once ([testing.md](testing.md)).
 - When the PR is merged or closed: finishing.md. When a part of a split task is
   merged, the next part follows "Parts stacked on each other", "When the previous part is merged".

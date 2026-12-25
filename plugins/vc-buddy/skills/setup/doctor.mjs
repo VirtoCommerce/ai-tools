@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 // Machine readiness probe for the vc-buddy plugin. Prints one JSON object, always exits 0.
-// Usage: node doctor.mjs [--repo <path>] [--module]
+// Usage: node doctor.mjs [--repo <path>] [--module] [--qa <ai-tools clone>]
+// `extras`: the other skills Buddy uses and the QA clone; a missing one never makes `ok` false.
 // --module: the repo is a vc-module-* clone; the Node toolchain checks (corepack, yarn, deps) are skipped.
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { extras } from "./extras.mjs";
 
 const TIMEOUT_MS = 10_000;
 const DEFAULT_SLUG = "VirtoCommerce/vc-frontend";
@@ -16,6 +18,7 @@ const repoFlag = args.indexOf("--repo");
 const repoValue = repoFlag >= 0 ? args[repoFlag + 1] : undefined;
 const repo = repoValue && !repoValue.startsWith("--") ? repoValue : join(homedir(), "vc", "vc-frontend");
 const withModule = args.includes("--module");
+const qa = args.includes("--qa") ? args[args.indexOf("--qa") + 1] : undefined;
 
 /** Runs a command; returns { ok, out } (plus err on failure). Never throws. */
 function run(cmd, cmdArgs, cwd) {
@@ -106,5 +109,5 @@ try {
   }
 }
 
-process.stdout.write(`${JSON.stringify({ ok: checks.every((c) => c.ok), checks }, null, 2)}\n`);
+process.stdout.write(`${JSON.stringify({ ok: checks.every((c) => c.ok), checks, extras: extras({ home: homedir(), repo, qa }) }, null, 2)}\n`);
 process.exit(0);

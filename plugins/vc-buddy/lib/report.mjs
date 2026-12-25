@@ -101,7 +101,7 @@ const hoursBetween = (a, b) => (a && b ? (Date.parse(b) - Date.parse(a)) / 3600e
 const span = (h) => (h === null ? "—" : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`);
 const show = (x, unit = "") => (x === null || x === undefined ? "—" : `${x.toLocaleString("en-US")}${unit}`);
 const yaml = (v) => (v !== null && typeof v === "object" && !Array.isArray(v) ? `{ ${Object.entries(v).map(([k, x]) => `${k}: ${x ?? null}`).join(", ")} }` : JSON.stringify(v ?? null));
-const STEP_NAMES = { planning: "Planning", building: "Building", showing: "Showing the result", self_review: "Self-review", pull_request: "Pull request", remarks: "Answering remarks", deployment: "Test environment" };
+const STEP_NAMES = { planning: "Planning", building: "Building", showing: "Showing the result", self_review: "Self-review", pull_request: "Pull request", remarks: "Answering remarks", deployment: "Test environment", testing: "Full test" };
 
 // The report as a file. `shared`: the copy for the public repository, without what the task cost.
 export function reportText(f, { files = [], shared = false } = {}) {

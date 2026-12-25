@@ -142,6 +142,8 @@ before they run. The same hook auto-allows the commands of the flow itself, so t
 | `skills/task/parts.md` | Offering a split into two or three pull requests under one ticket, and running the parts in order |
 | `skills/task/knowledge.md` | When and how the flow reads the domain maps and the observed platform behaviour in `vc-knowledge` |
 | `skills/task/review.md` | The self-review: which skill reviews, what it is given, what happens with the result |
+| `skills/task/testing.md`, `bin/test-stand.mjs`, `lib/test-stand.mjs` | The finished task tested whole by the QA team's `/qa-test` in a session of its own: when, the one question, the task's environment made known to the QA tools, the result in plain words, fixing what it found |
+| `skills/setup/extras.mjs`, `testing-setup.md`, `environment-keys.md` | The other skills Buddy uses and whether they are there: both reviews, own environments, full testing; how each is set up |
 | `skills/environment/SKILL.md` | A test environment asked for on its own: create, set up, fill, hand over |
 | `bin/demo-data.mjs`, `lib/demo-data.mjs` | Demo products with pictures and prices, or prices alone, read from another test storefront for the catalog tools |
 | `bin/env-fill.mjs`, `lib/env-fill.mjs` | Fills a new, empty environment: the platform's demo store, an admin and a buyer with random passwords saved in the plugin's data folder, the store's address, the search index, a check |

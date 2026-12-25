@@ -115,7 +115,7 @@ confirmation: "среда общая, сборку может заменить �
 merged (finishing.md) or the task is dropped: "Среда vcptcore-vcst1234 больше не нужна. Удали её, пожалуйста,
 на портале, https://portal.virtocommerce.cloud, раздел Environments, и скажи мне." They do not see it there or may not
 delete it: the devops message. A merged module that still has to be checked after its release keeps the environment
-until then. Only when they say it is deleted: `node "<plugin folder>/bin/state.mjs" task-env-release <KEY>`, and take
+until then. Only when they say it is deleted: when the task was tested here, `node "<plugin folder>/bin/test-stand.mjs" forget <KEY> --qa <ai-tools clone>`, then `node "<plugin folder>/bin/state.mjs" task-env-release <KEY>`, and take
 the `Env:` line out of the notes. "Later" is a fine answer: the binding stays, and you remind them the next time they
 ask about the task.
 

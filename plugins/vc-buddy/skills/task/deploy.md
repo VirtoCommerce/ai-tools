@@ -87,7 +87,7 @@ The storefront build was made for the modules in its `backend-packages.json`. Wh
 
 ## After the task is tested
 
-The team merges only once the whole task is tested (Jira says so), never because a part is approved. Then the
+The full test is [testing.md](testing.md). The team merges only once the whole task is tested (Jira says so), never because a part is approved. Then the
 module goes first: the team merges and releases it (the release is theirs, not yours). Once the release is out,
 put it on the environment (`prepare --release <ModuleId>=<version>`), and update the FE part to it: in its worktree
 `node "<plugin folder>/bin/deploy.mjs" packages --file <worktree>/backend-packages.json --release

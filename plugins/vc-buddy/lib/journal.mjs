@@ -7,7 +7,7 @@ import { basename, dirname, join } from "node:path";
 import { median } from "./metrics.mjs";
 import { statePath } from "./state.mjs";
 
-export const STEPS = ["planning", "building", "showing", "self_review", "pull_request", "remarks", "deployment"];
+export const STEPS = ["planning", "building", "showing", "self_review", "pull_request", "remarks", "deployment", "testing"];
 export const KEY = /^[A-Z][A-Z0-9]+-\d+$/;
 // The rules of the flow a hook stops.
 const RULES = ["review_before_yes", "ready_before_review", "many_questions", "foreign_merge"];

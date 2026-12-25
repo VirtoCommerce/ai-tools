@@ -12,6 +12,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 
 - **`/vc-buddy:environment`:** creates a test environment and fills it: a script installs the platform's demo store, makes the admin and buyer logins and builds the search index; the result is two links and a file with the logins.
 - **Long jobs get their own session:** creating an environment and the code review no longer hold the conversation about the task; the environment's name is offered and can be changed.
+- **Full testing of a finished task:** once everything is approved, or on "run the testing", Buddy asks once, runs `/qa-test` in its own session, retells the result in plain words and fixes what it found.
+- **Setup checks the other skills too:** both code reviews, own environments and full testing.
 - **Keys for creating environments:** a step-by-step guide Buddy leads a non-developer through, once per computer.
 - **Hooks hold the order of the flow:** the review waits for the operator's yes, a Draft goes to people only with its current code reviewed, one question at a time, only deployments are the operator's to merge.
 - **The storefront review is `vc-frontend`'s `code-review` skill**, now a dependency; Buddy keeps no copy of its steps or lenses.
