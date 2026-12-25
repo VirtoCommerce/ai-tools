@@ -8,15 +8,18 @@ the result. Never review from memory instead of the skill.
 ## Before it starts
 
 The product is settled first, so that nothing is reviewed and then redone. With the page open, and its empty, error and
-mobile states named when the change has them, ask your own open product questions, then the closing one: "Всё работает и
-выглядит так, как ты хотел? Если да, запускаю проверку кода." Buttons: yes / I want changes. A change with nothing to see
+mobile states named when the change has them, ask your own open product questions, then the closing one, always with
+the reason in one sentence: "Всё работает и выглядит так, как ты хотел? Дальше проверка кода. Если хочешь что-то
+поменять, лучше сейчас: после правок её придётся запускать ещё раз, а это долго и дорого." Buttons: yes, check the code /
+I want changes. A change with nothing to see
 needs no question.
 
 When they want something changed later, do it:
 
 - **while the review runs:** stop it, build the change, show it, ask the closing question again, start the review anew;
-- **after the review:** build, show, ask, commit, and review only what is new: `--base <the commit reviewed last>`
-  instead of `origin/dev`. Keep that commit in the task notes.
+- **after the review:** build, show, ask, commit, and review again: the skill's `own-change.md`, "A change after the review", says
+  from which base and what to add to the context, because new code can change how the reviewed code behaves. Keep the
+  commit the review ended on, and what it fixed, in the task notes.
 
 ## What the operator hears
 
