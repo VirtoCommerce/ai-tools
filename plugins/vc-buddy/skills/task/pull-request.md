@@ -328,18 +328,16 @@ Each event the PR monitoring brings back (CI failure, merge conflict, review com
   `node "<plugin folder>/bin/review.mjs" rerequest --pr <PR url> --threads <id,id,…>` (it also asks whoever
   requested changes, never the PR's author or a bot). A remark left in a review's text, outside any thread: answer
   it with `gh pr comment <number> --body-file <file>`, quoting it.
-- **The third round with remarks of substance** (wrong behaviour, a wrong place for the code, a missed case; not wording or names)
-  is a sign that the approach is wrong, not that one more fix is missing. Stop answering one by one:
-  1. Put all the rounds' remarks side by side and name what they share: a misread requirement, code in the wrong layer, an
-     existing piece not used, one case never tried.
-  2. Go through the plan again (SKILL.md, phase 3, with the precedent search) for the part they point at, and rewrite that part when
-     a patch would keep the cause. A requirement or an architecture nobody has settled goes to the people who can settle it, before
-     any code: the operator for the first, the developers for the second (asking.md, "Who to go to").
-  3. A whole self-review of the pull request (review.md), not of the last commits only. People are asked to look again once it is
-     clean, with one PR comment on what changed in the approach; each thread still gets its answer.
+- **The third round with remarks of substance** (wrong behaviour, code in the wrong place, a missed case; not wording or names) is
+  a reason to stop and think before fixing, not a verdict on the approach. Read the remarks of all the rounds together:
+  - **Unrelated** (the reviewer reached another part, or saw a new case): fix them as in any round and check the fixes.
+  - **One cause behind several** (the same thing comes up in different places, or an earlier fix broke what is next to it): fix the
+    cause. Rework only the part it sits in, then review that part and what depends on it (review.md, "Before it starts", "after
+    the review"). A whole self-review only when most of the pull request was rewritten.
+  - **A requirement or an architecture nobody has settled:** ask who can settle it before writing code: the operator for the
+    first, the developers for the second (asking.md, "Who to go to").
 
-  The operator hears it in one line: "Ревьюер третий раз находит серьёзное, поэтому не латаю дальше, а переделываю эту часть и
-  проверяю всё заново." with a time as asking.md has it. It is never a reason to give up on the pull request.
+  The operator hears of it only when the time you promised changes or a decision is theirs.
 - **Product question from a reviewer** (what the feature should do, not how the code should look): ask the operator in
   their terms, then act on the answer and reply.
 - **After every push, keep the description true.** Check that round's own commits against the body: an identifier

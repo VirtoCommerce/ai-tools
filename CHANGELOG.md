@@ -17,7 +17,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Semver 
 - **The storefront review is `vc-frontend`'s `code-review` skill**, now a dependency; Buddy keeps no copy of its steps or lenses.
 - **A script picks the depth:** a cheap reader for a translation, one reviewer for a moved button, up to eight agents for a large change.
 - **Findings are dropped only with proof**, the author cannot lower a severity, and a fresh agent looks at the fixes.
-- **The third round of serious remarks changes the approach** instead of adding one more fix.
+- **At the third round of serious remarks Buddy looks for a common cause** before fixing, and reworks only the part it sits in.
 - **Module review knows the SQL Server parameter limit:** long lists of values are read in batches.
 - **Browser checks by topic:** focus and Back, slow and failed requests, print.
 
