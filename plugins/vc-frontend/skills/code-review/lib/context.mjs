@@ -58,6 +58,18 @@ export function writeFixDiffs(dir, r, show = (sha, paths) => git(["show", "--for
   return out;
 }
 
+const KIT_COMPONENT = /^client-app\/ui-kit\/components\/([^/]+)\/(?:.+\/)?(vc-[^/]+)\.vue$/;
+
+// The kit's components by layer, so a reviewer compares new markup with a list and not with memory.
+export function kitComponents(paths) {
+  const out = {};
+  for (const p of paths) {
+    const m = p.match(KIT_COMPONENT);
+    if (m) (out[m[1]] ??= []).push(m[2].replace(/(^|-)([a-z0-9])/g, (_, _dash, c) => c.toUpperCase()));
+  }
+  return out;
+}
+
 // Review rules come from the merge-base, so a change cannot rewrite the rules it is reviewed by: the
 // path-scoped rule files the script matched, and the agent files at the repository root.
 export const ROOT_RULE_FILES = ["CLAUDE.md", "AGENTS.md", "REVIEW.md"];

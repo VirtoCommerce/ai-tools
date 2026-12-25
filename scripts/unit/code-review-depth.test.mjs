@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { agentBriefs } from "../../plugins/vc-frontend/skills/code-review/lib/briefs.mjs";
 import { contractCheck, localeChecks } from "../../plugins/vc-frontend/skills/code-review/lib/checks.mjs";
+import { kitComponents } from "../../plugins/vc-frontend/skills/code-review/lib/context.mjs";
 import { reviewDepth } from "../../plugins/vc-frontend/skills/code-review/lib/depth.mjs";
 import { changeMode, reviewGates } from "../../plugins/vc-frontend/skills/code-review/lib/huge.mjs";
 import { readers, reviewPlan } from "../../plugins/vc-frontend/skills/code-review/lib/plan.mjs";
@@ -125,4 +127,14 @@ test("a changed plugin export without a new contract is named", () => {
   const exports = new Set(["client-app/core/a.ts"]);
   assert.equal(contractCheck([file("client-app/core/a.ts")], exports).length, 1);
   assert.equal(contractCheck([file("client-app/core/a.ts"), file("client-app/core-api/contract/index.d.ts")], exports).length, 0);
+});
+
+test("the reviewer who looks for reuse gets the list of kit components", () => {
+  const kit = kitComponents(["client-app/ui-kit/components/organisms/table/vc-table.vue", "client-app/ui-kit/components/atoms/icon/vc-icon.stories.ts", "client-app/shared/a/vc-b.vue"]);
+  assert.deepEqual(kit, { organisms: ["VcTable"] });
+  const f = { ...file("client-app/shared/account/list.vue"), status: "A", added: 90, deleted: 0, reasons: [], consumers: [], external: [] };
+  const agent = (id, lenses) => ({ id, kind: id, lenses, files: [f.path], diffFiles: ["full.diff"], model: "inherit" });
+  const briefs = agentBriefs({ files: [f], kit, plan: { agents: [agent("a1", ["reuse"]), agent("a2", ["styles"])] } }, []);
+  assert.match(briefs.get("a1"), /organisms: VcTable/);
+  assert.doesNotMatch(briefs.get("a2"), /## The kit/);
 });

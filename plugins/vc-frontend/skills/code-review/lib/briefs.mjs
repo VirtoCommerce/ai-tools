@@ -29,6 +29,7 @@ export function agentBriefs(r, questions, { lenses = readFileSync(path.join(SKIL
   const shared = [...sections.entries()].find(([k]) => k === "Not")?.[1] ?? "";
   const byPath = new Map(r.files.map((f) => [f.path, f]));
   const qText = new Map(questions.map((q) => [q.id, q.text]));
+  const kitLens = (r.plan?.agents ?? []).some((a) => a.lenses.includes("reuse")) ? "reuse" : "styles";
   const out = new Map();
   for (const a of r.plan?.agents ?? []) {
     const files = a.files.map((p) => byPath.get(p)).filter(Boolean);
@@ -64,6 +65,12 @@ export function agentBriefs(r, questions, { lenses = readFileSync(path.join(SKIL
       const styled = files.filter((f) => f.styling).map((f) => code(f.path));
       lines.push("", "## Styling inputs", "", `- Files with styling lines: ${styled.join(", ") || "none"}.`, `- Style rules: ${STYLE_RULES.map((n) => code(`rules/.claude/rules/${n}`)).join(", ")} (those that exist).`);
       if (r.tokens?.length) lines.push(`- Changed tokens: ${r.tokens.map((t) => code(t.name)).join(", ")}; users in the classification JSON (\`tokens\`).`);
+    }
+
+    const layers = Object.entries(r.kit ?? {});
+    if (layers.length && a.lenses.includes(kitLens) && files.some((f) => f.path.endsWith(".vue") && f.added)) {
+      lines.push("", "## The kit", "", "What new markup is compared with, in `client-app/ui-kit/components/<layer>/`:", "");
+      for (const [layer, names] of layers) lines.push(`- ${layer}: ${names.join(", ")}`);
     }
 
     lines.push("", "## Your lenses", "");
